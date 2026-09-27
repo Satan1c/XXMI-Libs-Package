@@ -17,6 +17,22 @@ public:
 	STDMETHOD(Close)(LPCVOID pData);
 };
 
+// Definitions handed to every HLSL compile, such as INI_PARAMS_REGISTER.
+// Owns the storage the D3D_SHADER_MACRO array points at:
+// it must outlive the compile call and cannot be copied.
+class ShaderCompileMacros
+{
+	char ini_params_register[8];
+	std::vector<D3D_SHADER_MACRO> macros;
+public:
+	// extra: additional definitions to keep, terminated by a NULL name.
+	ShaderCompileMacros(const D3D_SHADER_MACRO *extra = NULL);
+	ShaderCompileMacros(const ShaderCompileMacros&) = delete;
+	ShaderCompileMacros& operator=(const ShaderCompileMacros&) = delete;
+
+	const D3D_SHADER_MACRO* Get() const { return macros.data(); }
+};
+
 void TimeoutHuntingBuffers();
 void ParseHuntingSection();
 void DumpUsage(wchar_t *dir);

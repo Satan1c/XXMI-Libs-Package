@@ -12,6 +12,16 @@
 const int opcodeSize = 128;
 const int stringSize = 256;
 
+// Registers t0..t127 exist and ini_params=-1 turns IniParams off.
+// The decompiler emits the macro, and the compiler defines it,
+// under this one condition: a dump never names an undefined macro.
+const int iniParamsRegisterCount = 128;
+
+inline bool IniParamsRegisterDefined(int reg)
+{
+	return reg >= 0 && reg < iniParamsRegisterCount;
+}
+
 struct DecompilerSettings
 {
 	int StereoParamsReg;
