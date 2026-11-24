@@ -67,6 +67,9 @@
     <ClCompile Include="CommandList.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="PendingBinds.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="Override.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -264,6 +267,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="Override.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="PendingBinds.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="FrameAnalysis.h">
