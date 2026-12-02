@@ -9370,11 +9370,7 @@ void InitialTexturesSnapshot::ResetMatches()
 	for (UINT slot = first_srv_slot; slot <= last_srv_slot; ++slot)
 	{
 		if (initial_textures[slot])
-		{
-			// Reset the best accepted Hamming distance for this slot.
-			// 65 indicates that no matching filter has been accepted.
-			hamming_distance[slot] = 65;
-		}
+			matches[slot] = {};
 	}
 }
 
@@ -9393,9 +9389,7 @@ void InitialTexturesSnapshot::Clear()
 			initial_textures[slot]->Release();
 			initial_textures[slot] = nullptr;
 
-			// Reset the best accepted Hamming distance for this slot.
-			// 65 indicates that no matching filter has been accepted.
-			hamming_distance[slot] = 65;
+			matches[slot] = {};
 		}
 	}
 
@@ -9490,14 +9484,6 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 		// PSGetShaderResources AddRefs each returned non-null view.
 		// These references are retained by the cache until next SnapshotInitialTextures or Clear.
 		state->mOrigContext1->PSGetShaderResources(first, count, initial_textures.data() + first);
-
-		// Initialize the best Hamming distance for each captured, non-null initial SRV.
-		// A value of 65 means no filter has matched yet.
-		for (UINT i = first; i < first + count; ++i)
-		{
-			if (initial_textures[i])
-				hamming_distance[i] = 65;
-		}
 	}
 }
 
@@ -9640,10 +9626,9 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter
 	return best_distance;
 }
 
-// Replace the initial SRVs whose distance equals the best distance found for the current filter,
-// provided that distance improves on the best distance previously accepted for each individual slot.
 void SlotFilterOperation::ReplaceBestMatchingTextures(
-	CommandListState* state, ID3D11Resource* source_resource, ID3D11View* source_view, UINT stride, UINT offset, DXGI_FORMAT format, UINT buf_size, const std::array<uint8_t, SLOT_COUNT>& distances, unsigned best_distance
+	CommandListState* state, ID3D11Resource* source_resource, ID3D11View* source_view, UINT stride, UINT offset, DXGI_FORMAT format, UINT buf_size,
+	const std::array<uint8_t, SLOT_COUNT>& distances, unsigned best_distance, uint64_t filter_id
 )
 {
 	InitialTexturesSnapshot& snapshot = state->mHackerContext->GetInitialTexturesSnapshot();
@@ -9656,25 +9641,23 @@ void SlotFilterOperation::ReplaceBestMatchingTextures(
 
 		const uint8_t distance = distances[slot];
 
-		// Replace only slots tied at this filter's global best distance.
-		// Also require the distance to improve on the best match already accepted for this slot during the current draw.
-		if (distance != best_distance || distance >= snapshot.hamming_distance[slot])
+		if (distance != best_distance)
 			continue;
 
-		// Configure the inherited destination to target this pixel-shader slot.
-		dst.slot = slot;
+		// Repeated assignments through the same filter tie because they use the initial texture.
+		auto& match = snapshot.matches[slot];
+		if (distance > match.distance || (distance == match.distance && filter_id != match.filter_id))
+			continue;
 
-		// Use the base resource-copy operation to create and bind the compatible SRV reference in the destination slot.
+		dst.slot = slot;
 		CopyResourceToResource(state, source_resource, source_view, stride, offset, format, buf_size);
 
-		// Record the improved match so a less accurate filter cannot replace it later in the same draw.
-		snapshot.hamming_distance[slot] = distance;
+		match = { filter_id, distance };
 	}
 }
 
 // Find the best matching initial texture slots for this filter and replace
-// every slot tied at the best distance when the match is within the confidence
-// threshold and improves on that slot's previously accepted match.
+// the eligible slots when the best distance is within the confidence threshold.
 void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 {
 	if (!state || !state->mHackerContext || !dst.slot_filter)
@@ -9728,10 +9711,9 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 		return;
 	}
 
-	// Pass 2: replace all slots tied at the filter's global best distance.
-	// A slot is updated only when this filter improves on the best distance
-	// already accepted for that slot during the current draw.
-	ReplaceBestMatchingTextures(state, source_resource, source_view, stride, offset, format, buf_size, distances, best_distance);
+	// Pass 2: apply eligible replacements at this filter's global best distance.
+	ReplaceBestMatchingTextures(
+		state, source_resource, source_view, stride, offset, format, buf_size, distances, best_distance, slot_filter->match_id);
 
 	// Release the temporary references returned while resolving the source.
 	if (source_view)

@@ -2209,6 +2209,9 @@ static void ParseResourceSections()
 
 static ResourceFilter* ParseFilterSection(const wchar_t* section_name)
 {
+	// A draw snapshot can outlive the filter objects replaced by an INI reload.
+	static uint64_t last_match_id = 0;
+
 	wchar_t setting[MAX_PATH];
 
 	wstring filter_id(section_name);
@@ -2218,6 +2221,7 @@ static ResourceFilter* ParseFilterSection(const wchar_t* section_name)
 
 	ResourceFilter* filter = &resourceFilters[filter_id];
 	filter->name = filter_id;
+	filter->match_id = ++last_match_id;
 
 	if (GetIniString(section_name, L"match_format", 0, setting, MAX_PATH)) {
 		filter->match_format = ParseFormatString(setting, true);

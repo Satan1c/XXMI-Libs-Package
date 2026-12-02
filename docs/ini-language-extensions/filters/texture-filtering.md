@@ -92,7 +92,7 @@ match_dhash = 56577a2d6a2759a8
 
 Each Filter is matched against the initial texture snapshot, rather than against a texture installed by an earlier Filter-based assignment. This gives all assignments a consistent baseline.
 
-If multiple Filter assignments target the same slot, a later assignment replaces the current match only when it finds a better match. A weaker match therefore does not overwrite a stronger one.
+If multiple assignments use the same resolved Filter for a slot, a later assignment can replace an equally close match. A different Filter must find a closer match to replace the current one. With `unless_null`, a null source keeps the previous binding.
 
 ### Capturing the Initial Texture Snapshot
 

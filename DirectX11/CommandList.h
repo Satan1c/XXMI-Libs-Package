@@ -220,19 +220,19 @@ struct InitialTexturesSnapshot
 	// Non-null means that the slot is eligible for matching.
 	std::array<ID3D11ShaderResourceView*, SLOT_COUNT> initial_textures{};
 
-	// Hamming distance accepted for each slot during this draw.
-	std::array<uint8_t, SLOT_COUNT> hamming_distance{};
+	struct Match
+	{
+		uint64_t filter_id = 0;
+		uint8_t distance = 65; // Beyond the maximum Hamming distance of 64.
+	};
+
+	std::array<Match, SLOT_COUNT> matches{};
 
 	bool active = false;
 	unsigned call_number = 0;
 
 	UINT first_srv_slot = 0;
 	UINT last_srv_slot = 0;
-
-	InitialTexturesSnapshot()
-	{
-		hamming_distance.fill(65);
-	}
 
 	~InitialTexturesSnapshot();
 	void Clear();
@@ -554,6 +554,7 @@ class ResourceFilter
 {
 public:
 	wstring name;
+	uint64_t match_id = 0;
 	bool is_empty = true;
 
 	uint64_t match_dhash = 0;
@@ -1497,7 +1498,9 @@ class SlotFilterOperation : public ResourceCopyOperation
 public:
 	static constexpr UINT SLOT_COUNT = D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT;
 
-	void ReplaceBestMatchingTextures(CommandListState* state, ID3D11Resource* source_resource, ID3D11View* source_view, UINT stride, UINT offset, DXGI_FORMAT format, UINT buf_size, const std::array<uint8_t, SLOT_COUNT>& distances, unsigned best_distance);
+	void ReplaceBestMatchingTextures(
+		CommandListState* state, ID3D11Resource* source_resource, ID3D11View* source_view, UINT stride, UINT offset, DXGI_FORMAT format, UINT buf_size,
+		const std::array<uint8_t, SLOT_COUNT>& distances, unsigned best_distance, uint64_t filter_id);
 
 	void OverrideMatchingTextures(CommandListState* state);
 
