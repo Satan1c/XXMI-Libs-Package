@@ -40,10 +40,13 @@ std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 
 // Adds consistent "3DMigoto" prefix to frame analysis log with appropriate
 // level of indentation for the current recursion level. Using a
-// macro instead of a function for this to concatenate static strings:
+// macro instead of a function for this to concatenate static strings.
+// It is also what keeps the arguments from being evaluated
+// (a slot name, say) when neither the frame analysis log nor the debug log is on:
 #define COMMAND_LIST_LOG(state, fmt, ...) \
 	do { \
-		(state)->mHackerContext->FrameAnalysisLog("3DMigoto%*s " fmt, state->recursion + state->extra_indent, "", __VA_ARGS__); \
+		if (G->analyse_frame || gLogDebug) \
+			(state)->mHackerContext->FrameAnalysisLog("3DMigoto%*s " fmt, state->recursion + state->extra_indent, "", __VA_ARGS__); \
 	} while (0)
 
 // %f prints the tiny floats an @ identity encodes to as 0.000000,
@@ -1584,14 +1587,16 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 	if (target.IsRange() && !target.ResolveRange(state, &first, &count))
 		return;
 
+	// Each slot or element of a range is checked through a local target,
+	// rather than rewriting the command's own, which every context running it shares.
+	// Kept across the slots so that none of them pays to build it or to grow the matches again:
+	TextureOverrideMatches matches;
+	ResourceCopyTarget range_target;
+	ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
+
 	saved_this = state->this_target;
 	for (unsigned s = 0; s < count; s++) {
-		TextureOverrideMatches matches;
-		// Each slot or element of a range is checked through a local target,
-		// rather than rewriting the command's own, which every context
-		// running it shares:
-		ResourceCopyTarget range_target;
-		ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
+		matches.clear();
 
 		if (target.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE) {
 			// Range bounds are element indices on every pool type, and
