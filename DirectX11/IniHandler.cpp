@@ -2908,6 +2908,7 @@ static void ParseShaderOverrideSections()
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
 	G->mShaderOverrideMap.clear();
+	G->shader_override_generation++;
 
 	lower = ini_sections.lower_bound(wstring(L"ShaderOverride"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderOverride"));
@@ -2958,6 +2959,7 @@ static void ParseShaderOverrideSections()
 
 		warn_deprecated_shaderoverride_options(id, override);
 	}
+	G->shader_override_generation++;
 	LeaveCriticalSection(&G->mCriticalSection);
 }
 
