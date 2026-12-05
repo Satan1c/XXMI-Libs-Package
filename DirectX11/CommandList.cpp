@@ -517,6 +517,15 @@ static void CommandListFlushState(CommandListState* state)
 	}
 }
 
+// An empty list leaves the context exactly as it found it:
+// no state to set up, nothing to resolve, nothing to flush.
+// Binds pending on the context are the exception, since a run flushes them on its way out.
+static bool run_has_nothing_to_do(HackerContext *mHackerContext, CommandList *command_list)
+{
+	return command_list->ResolveCommandList()->commands.empty()
+		&& mHackerContext->mPendingBinds.Empty();
+}
+
 static void RunCommandListComplete(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list,
@@ -525,6 +534,9 @@ static void RunCommandListComplete(HackerDevice *mHackerDevice,
 		ID3D11View *view,
 		bool post)
 {
+	if (run_has_nothing_to_do(mHackerContext, command_list))
+		return;
+
 	CommandListState state;
 	state.mHackerDevice = mHackerDevice;
 	state.mHackerContext = mHackerContext;
@@ -585,6 +597,10 @@ void RunViewCommandList(HackerDevice *mHackerDevice,
 		bool post)
 {
 	ID3D11Resource *res = NULL;
+
+	// Before GetResource(), whose AddRef and Release are the cost being skipped:
+	if (run_has_nothing_to_do(mHackerContext, command_list))
+		return;
 
 	if (view)
 		view->GetResource(&res);
