@@ -1390,6 +1390,19 @@ static SoundEngine::Section *find_sound(const wstring *name, const wstring *ini_
 	return SoundEngine::Find(*name);
 }
 
+// As above, but NULL with a warning naming the line if there is none.
+// The operand parser uses the lookup alone: it tries other readings of a token,
+// and reports the token itself if none of them fit.
+static SoundEngine::Section *find_sound(const wstring *name, const wstring *ini_namespace,
+		const wchar_t *section, const wchar_t *key)
+{
+	SoundEngine::Section *sound = find_sound(name, ini_namespace);
+	if (!sound)
+		LogOverlayW(LOG_WARNING, L"Unknown sound \"%ls\"\n - [%ls] %ls\n", name->c_str(), section, key);
+
+	return sound;
+}
+
 void PlaySoundCommand::run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
@@ -1417,7 +1430,7 @@ static bool ParsePlaySound(const wchar_t *section, const wchar_t *key, wstring *
 	if (!args.GetToken(&name))
 		return args.Fail();
 
-	SoundEngine::Section *sound = find_sound(&name, ini_namespace);
+	SoundEngine::Section *sound = find_sound(&name, ini_namespace, section, key);
 	if (!sound)
 		return false;
 
@@ -1449,7 +1462,7 @@ static bool ParseStopSound(const wchar_t *section, const wchar_t *key, wstring *
 {
 	wstring name = *val;
 
-	SoundEngine::Section *sound = find_sound(&name, ini_namespace);
+	SoundEngine::Section *sound = find_sound(&name, ini_namespace, section, key);
 	if (!sound)
 		return false;
 
