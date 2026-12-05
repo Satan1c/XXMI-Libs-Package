@@ -223,6 +223,7 @@ public:
 
 	// public to allow CommandList access
 	void FrameAnalysisLog(const char *fmt, ...) override;
+	bool FrameAnalysisLogIsOpen() const override { return frame_analysis_log != NULL; }
 	void FrameAnalysisLogW(const wchar_t* fmt, ...);
 	void vFrameAnalysisLog(const char *fmt, va_list ap);
 	void vFrameAnalysisLogW(const wchar_t* fmt, va_list ap);

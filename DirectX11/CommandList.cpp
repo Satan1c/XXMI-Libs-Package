@@ -42,10 +42,11 @@ std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 // level of indentation for the current recursion level. Using a
 // macro instead of a function for this to concatenate static strings.
 // It is also what keeps the arguments from being evaluated
-// (a slot name, say) when neither the frame analysis log nor the debug log is on:
+// (a slot name, say) when neither the frame analysis log nor the debug log is on.
+// An open log file still gets the call, because that is what closes it once analysis ends:
 #define COMMAND_LIST_LOG(state, fmt, ...) \
 	do { \
-		if (G->analyse_frame || gLogDebug) \
+		if (G->analyse_frame || gLogDebug || (state)->mHackerContext->FrameAnalysisLogIsOpen()) \
 			(state)->mHackerContext->FrameAnalysisLog("3DMigoto%*s " fmt, state->recursion + state->extra_indent, "", __VA_ARGS__); \
 	} while (0)
 
