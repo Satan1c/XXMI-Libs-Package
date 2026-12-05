@@ -10,20 +10,21 @@
 // Hierarchy:
 //  HackerContext <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
 
-#include "Hunting.h"
+#include <d3d11_3.h>
 
-//#include "HookedContext.h"
+#include "Hunting.h"
 
 #include "log.h"
 #include "Globals.h"
 
 #include "HackerDevice.h"
-#include "D3D11Wrapper.h"
 //#include "ResourceHash.h"
 //#include "Override.h"
 #include "ShaderRegex.h"
 #include "FrameAnalysis.h"
 #include "profiling.h"
+#include "ReShadeRuntime.hpp"
+#include "com_utils.hpp"
 
 #include <bit>
 
@@ -65,11 +66,40 @@ HackerContext* HackerContextFactory(ID3D11Device1 *pDevice1, ID3D11DeviceContext
 	return new HackerContext(pDevice1, pContext1);
 }
 
+HackerContext* HackerContext::Create(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, HackerDevice* pHackerDevice, bool immediate)
+{
+	if (pDevice1 == nullptr || pContext1 == nullptr || pHackerDevice == nullptr)
+		return nullptr;
+
+	const D3D11_DEVICE_CONTEXT_TYPE type = pContext1->GetType();
+
+	HackerContext* context = HackerContextFactory(pDevice1, pContext1);
+	if (context == nullptr)
+		return nullptr;
+
+	// A deferred context must keep its HackerDevice alive independently.
+	// The immediate context is owned by HackerDevice, so it must not acquire another device reference here.
+	if (type == D3D11_DEVICE_CONTEXT_DEFERRED)
+		pHackerDevice->AddRef();
+
+	// Establish the relationship before binding resources.
+	// Binding can access the owning HackerDevice through the context.
+	context->SetHackerDevice(pHackerDevice);
+	context->Bind3DMigotoResources();
+
+	if (immediate && !G->constants_run)
+		context->InitIniParams();
+
+	COM_LOG_INFO("[HackerContext][CREATE]: this=%p@%p type=%s device=%p",
+		context, pContext1, type == D3D11_DEVICE_CONTEXT_IMMEDIATE ? "immediate" : "deferred", pHackerDevice);
+
+	return context;
+}
+
 HackerContext::HackerContext(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1)
 {
 	mOrigDevice1 = pDevice1;
-	mOrigContext1 = pContext1;
-	mRealOrigContext1 = pContext1;
+	_orig = pContext1;
 	mHackerDevice = NULL;
 
 	memset(mCurrentVertexBuffers, 0, sizeof(mCurrentVertexBuffers));
@@ -113,6 +143,9 @@ HackerContext::~HackerContext()
 		if (buffer)
 			buffer->Release();
 	});
+
+	if (_orig->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED)
+		mHackerDevice->Release();
 }
 
 // Save the corresponding HackerDevice, as we need to use it periodically to get
@@ -128,34 +161,12 @@ HackerDevice* HackerContext::GetHackerDevice()
 	return mHackerDevice;
 }
 
-// Returns the "real" DirectX object. Note that if hooking is enabled calls
-// through this object will go back into 3DMigoto, which would then subject
-// them to extra logging and any processing 3DMigoto applies, which may be
-// undesirable in some cases. This used to cause a crash if a command list
-// issued a draw call, since that would then trigger the command list and
-// recurse until the stack ran out:
-ID3D11DeviceContext1* HackerContext::GetPossiblyHookedOrigContext1(void)
-{
-	return mRealOrigContext1;
-}
-
 // Use this one when you specifically don't want calls through this object to
 // ever go back into 3DMigoto. If hooking is disabled this is identical to the
 // above, but when hooking this will be the trampoline object instead:
 ID3D11DeviceContext1* HackerContext::GetPassThroughOrigContext1(void)
 {
-	return mOrigContext1;
-}
-
-void HackerContext::HookContext()
-{
-	// This will install hooks in the original context (if they have not
-	// already been installed from a prior context) which will call the
-	// equivalent function in this HackerContext. It returns a trampoline
-	// interface which we use in place of mOrigContext1 to call the real
-	// original context, thereby side stepping the problem that calling the
-	// old mOrigContext1 would be hooked and call back into us endlessly:
-	mOrigContext1 = hook_context(mOrigContext1, this);
+	return _orig;
 }
 
 // -----------------------------------------------------------------------------
@@ -248,7 +259,7 @@ void HackerContext::RecordShaderResourceUsage(std::map<UINT64, ShaderInfoData> &
 	ID3D11ShaderResourceView *views[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT];
 	ShaderInfoData *info;
 
-	(mOrigContext1->*GetShaderResources)(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, views);
+	(_orig->*GetShaderResources)(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, views);
 
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
@@ -344,8 +355,8 @@ void HackerContext::RecordComputeShaderStats()
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
 
-	mOrigContext1->CSGetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, srvs);
-	mOrigContext1->CSGetUnorderedAccessViews(0, num_uavs, uavs);
+	_orig->CSGetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, srvs);
+	_orig->CSGetUnorderedAccessViews(0, num_uavs, uavs);
 
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
@@ -439,8 +450,8 @@ ID3D11VertexShader* HackerContext::SwitchVSShader(ID3D11VertexShader *shader)
 	UINT NumClassInstances = 0, i;
 
 	// We can possibly save the need to get the current shader by saving the ClassInstances
-	mOrigContext1->VSGetShader(&pVertexShader, &pClassInstances, &NumClassInstances);
-	mOrigContext1->VSSetShader(shader, &pClassInstances, NumClassInstances);
+	_orig->VSGetShader(&pVertexShader, &pClassInstances, &NumClassInstances);
+	_orig->VSSetShader(shader, &pClassInstances, NumClassInstances);
 
 	for (i = 0; i < NumClassInstances; i++)
 		pClassInstances[i].Release();
@@ -456,8 +467,8 @@ ID3D11PixelShader* HackerContext::SwitchPSShader(ID3D11PixelShader *shader)
 	UINT NumClassInstances = 0, i;
 
 	// We can possibly save the need to get the current shader by saving the ClassInstances
-	mOrigContext1->PSGetShader(&pPixelShader, &pClassInstances, &NumClassInstances);
-	mOrigContext1->PSSetShader(shader, &pClassInstances, NumClassInstances);
+	_orig->PSGetShader(&pPixelShader, &pClassInstances, &NumClassInstances);
+	_orig->PSSetShader(shader, &pClassInstances, NumClassInstances);
 
 	for (i = 0; i < NumClassInstances; i++)
 		pClassInstances[i].Release();
@@ -483,7 +494,7 @@ void HackerContext::ProcessShaderOverride(ShaderOverride *shaderOverride, bool i
 		if (shaderOverride->depth_filter != DepthBufferFilter::NONE) {
 			ID3D11DepthStencilView *pDepthStencilView = NULL;
 
-			mOrigContext1->OMGetRenderTargets(0, NULL, &pDepthStencilView);
+			_orig->OMGetRenderTargets(0, NULL, &pDepthStencilView);
 
 			// Remember - we are NOT switching to the original shader when the condition is true
 			if (shaderOverride->depth_filter == DepthBufferFilter::DEPTH_ACTIVE && !pDepthStencilView) {
@@ -698,8 +709,8 @@ void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 
 	// HackerContext, even though the member pointer we were passed very
 	// clearly points to a member function of ID3D11DeviceContext. VS2015
 	// toolchain does not suffer from this bug.
-	(mOrigContext1->*GetShaderVS2013BUGWORKAROUND)(&orig_shader, class_instances, &num_instances);
-	(mOrigContext1->*SetShaderVS2013BUGWORKAROUND)(patched_shader, class_instances, num_instances);
+	(_orig->*GetShaderVS2013BUGWORKAROUND)(&orig_shader, class_instances, &num_instances);
+	(_orig->*SetShaderVS2013BUGWORKAROUND)(patched_shader, class_instances, num_instances);
 	if (orig_shader)
 		orig_shader->Release();
 	for (i = 0; i < num_instances; i++) {
@@ -876,7 +887,7 @@ void HackerContext::BeforeDraw(DrawContext &data)
 	{
 		IndexBufferBinding& b = mCurrentIndexBufferBinding;
 		if (!b.is_explicit && b.buffer && data.call_info.IndexCount) {
-			mOrigContext1->IASetIndexBuffer(b.buffer, b.format, b.offset);
+			_orig->IASetIndexBuffer(b.buffer, b.format, b.offset);
 		}
 		b.is_explicit = false;
 	}
@@ -1127,88 +1138,180 @@ void HackerContext::AfterDraw(DrawContext &data)
 
 ULONG STDMETHODCALLTYPE HackerContext::AddRef(void)
 {
-	return mOrigContext1->AddRef();
+	ID3D11DeviceContext1* const orig = _orig;
+
+	// The immediate context is owned by HackerDevice.
+	// External references share the device's reference count.
+	if (orig->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)
+	{
+		HackerDevice* const device = mHackerDevice;
+		const ULONG ref_device = device->AddRef();
+		const ULONG ref = ref_device > 0 ? ref_device - 1 : 0;
+		//LogDebug("[HackerContext]: AddRef(%p) -> ref=%lu ref_device=%lu (type=immediate device=%p this=%p@%p)", this, ref, ref_device, device, this, orig);
+		return ref;
+	}
+
+	// Deferred contexts have an independent wrapper reference count.
+	// The native reference is also incremented to keep the underlying
+	// context alive for this wrapper reference.
+	const ULONG ref_orig = orig->AddRef();
+	const ULONG ref = static_cast<ULONG>(InterlockedIncrement(&_ref));
+	//LogDebug("[HackerContext]: AddRef(%p) -> ref=%lu ref_orig=%lu (type=deferred this=%p@%p)", this, ref, ref_orig, this, orig);
+	return ref;
 }
-
-
-// Must set the reference that the HackerDevice uses to null, because otherwise
-// we see that dead reference reused in GetImmediateContext, in FC4.
 
 STDMETHODIMP_(ULONG) HackerContext::Release(THIS)
 {
-	ULONG ulRef = mOrigContext1->Release();
-	LogDebug("HackerContext::Release counter=%d, this=%p\n", ulRef, this);
+	const void* const wrapper = this;
+	ID3D11DeviceContext1* const orig = _orig;
 
-	if (ulRef <= 0)
+	// Immediate context references are delegated to HackerDevice.
+	if (orig->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)
 	{
-		LogInfo("  deleting self\n");
-
-		if (mHackerDevice != nullptr) {
-			if (mHackerDevice->GetHackerContext() == this) {
-				LogInfo("  clearing mHackerDevice->mHackerContext\n");
-				mHackerDevice->SetHackerContext(nullptr);
-			}
-		} else
-			LogInfo("HackerContext::Release - mHackerDevice is NULL\n");
-
-		delete this;
-		return 0L;
+		HackerDevice* const device = mHackerDevice;
+		// Release may destroy this context wrapper, so save values first.
+		const ULONG device_ref = device->Release();
+		const ULONG ref = device_ref > 0 ? device_ref - 1 : 0;
+		//LogDebug("[HackerContext]: Release(%p) -> ref=%lu device_ref=%lu (type=immediate device=%p this=%p@%p)\n", wrapper, ref, device_ref, device, wrapper, orig);
+		return ref;
 	}
-	return ulRef;
+
+	// Release one wrapper reference.
+	const LONG ref = InterlockedDecrement(&_ref);
+
+	if (ref != 0)
+	{
+		const ULONG ref_orig = orig->Release();
+		//LogDebug("[HackerContext]: Release(%p) -> ref=%ld ref_orig=%lu (type=deferred this=%p@%p)\n", wrapper, ref, ref_orig, wrapper, orig);
+		return static_cast<ULONG>(ref);
+	}
+
+	HackerDevice* const device = mHackerDevice;
+
+	// The destructor releases the deferred context's device reference.
+	delete this;
+
+	const ULONG ref_orig = orig->Release();
+
+	COM_LOG_INFO("[HackerContext][DESTROY]: ref=0 ref_orig=%lu (type=deferred device=%p this=%p@%p)", ref_orig, device, wrapper, orig);
+
+	return 0;
 }
 
-// In a strange case, Mafia 3 calls this hacky interface with the request for
-// the ID3D11DeviceContext.  That's right, it calls to get the exact
-// same object that it is using to call.  I swear.
+// Releases the one native immediate-context reference owned by HackerDevice.
+// This must not call HackerDevice::Release again, since the device is already in its final-release path.
+void HackerContext::ReleaseDeviceReference()
+{
+	const void* const wrapper = this;
+	ID3D11DeviceContext1* const orig = _orig;
+	HackerDevice* const device = mHackerDevice;
+
+	mHackerDevice = nullptr;
+
+	// The wrapper destructor still needs the native context to be alive.
+	delete this;
+
+	const ULONG ref_orig = orig->Release();
+
+	COM_LOG_INFO("[HackerContext][DESTROY]: ref=0 ref_orig=%lu (type=immediate device=%p this=%p@%p)", ref_orig, device, wrapper, orig);
+}
+
+bool HackerContext::check_and_upgrade_interface(REFIID riid)
+{
+	if (riid == __uuidof(this) ||
+		riid == __uuidof(IUnknown) ||
+		riid == __uuidof(ID3D11DeviceChild))
+		return true;
+
+	static constexpr IID iid_lookup[] = {
+		__uuidof(ID3D11DeviceContext),  // {C0BFA96C-E089-44FB-8EAF-26F8796190DA}
+		__uuidof(ID3D11DeviceContext1), // {BB2C6FAA-B5FB-4082-8E6B-388B8CFA90E1}
+		//__uuidof(ID3D11DeviceContext2), // {420D5B32-B90C-4DA4-BEF0-359F6A24A83A}
+		//__uuidof(ID3D11DeviceContext3), // {B4E3C01D-E79E-4637-91B2-510E9F4C9B8F}
+		//__uuidof(ID3D11DeviceContext4), // {917600DA-F58C-4C33-98D8-3E15B390FA24}
+	};
+
+	for (unsigned short version = 0; version < std::size(iid_lookup); ++version)
+	{
+		if (riid != iid_lookup[version])
+			continue;
+
+		if (version > _interface_version)
+		{
+			IUnknown* new_interface = nullptr;
+			if (FAILED(_orig->QueryInterface(riid, reinterpret_cast<void**>(&new_interface))))
+				return false;
+//#if RESHADE_VERBOSE_LOG
+//			reshade::log::message(reshade::log::level::debug, "Upgrading ID3D11DeviceContext%hu object %p to ID3D11DeviceContext%hu.", _interface_version, this, version);
+//#endif
+			ID3D11DeviceContext1* const previous = _orig;
+			const unsigned short previous_version = _interface_version;
+
+			_orig->Release();
+			_orig = static_cast<ID3D11DeviceContext1*>(new_interface);
+			_interface_version = version;
+
+			COM_LOG_INFO("[HackerContext][INTERFACE_UPGRADE]: ID3D11DeviceContext%hu -> ID3D11DeviceContext%hu (wrapper=%p original_before=%p original_after=%p)",
+				static_cast<unsigned int>(previous_version), static_cast<unsigned int>(_interface_version), this, previous, _orig);
+		}
+
+		return true;
+	}
+
+	return false;
+}
 
 HRESULT STDMETHODCALLTYPE HackerContext::QueryInterface(
 	/* [in] */ REFIID riid,
-	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject)
+	/* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR * ppvObj)
 {
-	LogDebug("HackerContext::QueryInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+	if (!ppvObj)
+	{
+		LogDebug("[HackerContext]: QueryInterface(%s) -> NULL_OUTPUT_POINTER (hr=0x%08X via=error this=%p@%p)\n",
+			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_POINTER), this, _orig);
+		return E_POINTER;
+	}
 
-	if (ppvObject && IsEqualIID(riid, IID_HackerContext)) {
-		// This is a special case - only 3DMigoto itself should know
-		// this IID, so this is us checking if it has a HackerContext.
-		// There's no need to call through to DX for this one.
+	*ppvObj = nullptr;
+
+	if (check_and_upgrade_interface(riid))
+	{
 		AddRef();
-		*ppvObject = this;
+		*ppvObj = this;
+		LogDebug("[HackerContext]: QueryInterface(%s) -> %p (hr=0x%08X via=wrapper this=%p@%p)\n",
+			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
 		return S_OK;
 	}
 
-	HRESULT hr = mOrigContext1->QueryInterface(riid, ppvObject);
-	if (FAILED(hr))
+	// Interface ID to query the original object from a proxy object
+	if (riid == IID_UnwrappedObject)
 	{
-		LogDebug("  failed result = %x for %p\n", hr, ppvObject);
-		return hr;
+		_orig->AddRef();
+		*ppvObj = _orig;
+		LogDebug("[HackerContext]: QueryInterface(%s) -> %p (hr=0x%08X via=unwrapped_original this=%p@%p)\n",
+			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
+		return S_OK;
 	}
 
-	// To avoid letting the game bypass our hooked object, we need to return the 
-	// HackerContext/this in this case.
-	if (riid == __uuidof(ID3D11DeviceContext))
+	if (riid == __uuidof(ID3D11DeviceContext2) ||
+		riid == __uuidof(ID3D11DeviceContext3) ||
+		riid == __uuidof(ID3D11DeviceContext4))
 	{
-		*ppvObject = this;
-		LogDebug("  return HackerContext(%s@%p) wrapper of %p\n", type_name(this), this, mOrigContext1);
-	}
-	else if (riid == __uuidof(ID3D11DeviceContext1))
-	{
-		if (!G->enable_platform_update) 
-		{
-			LogInfo("***  returns E_NOINTERFACE as error for ID3D11DeviceContext1 (try allow_platform_update=1 if the game refuses to run).\n");
-			*ppvObject = NULL;
-			return E_NOINTERFACE;
-		}
-
-		// For Batman: TellTale games, they call this to fetch the DeviceContext1.
-		// We need to return a hooked version as part of fleshing it out for games like this
-		// that require the evil-update to run.
-
-		// In this case, we are already an ID3D11DeviceContext1, so just return self.
-		*ppvObject = this;
-		LogDebug("  return HackerContext(%s@%p) wrapper of %p\n", type_name(this), this, ppvObject);
+		LogDebug("[HackerContext]: QueryInterface(%s) -> NOT_IMPLEMENTED (hr=0x%08X via=blocked this=%p@%p)\n",
+			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_NOINTERFACE), this, _orig);
+		return E_NOINTERFACE;
 	}
 
-	LogDebug("  returns result = %x for %p\n", hr, ppvObject);
+	// Unimplemented interfaces:
+	//   ID3D11VideoContext  {61F21C45-3C0E-4a74-9CEA-67100D9AD5E4}
+	//   ID3D11VideoContext1 {A7F026DA-A5F8-4487-A564-15E34357651E}
+	//   ID3D11VideoContext2 {C4E7374C-6243-4D1B-AE87-52B4F740E261}
+	//   ID3D11VideoContext3 {A9E2FAA0-CB39-418F-A0B7-D8AAD4DE672E}
+
+	HRESULT hr = _orig->QueryInterface(riid, ppvObj);
+	LogDebug("[HackerContext]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
+		NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
+
 	return hr;
 }
 
@@ -1228,19 +1331,19 @@ STDMETHODIMP_(void) HackerContext::GetDevice(THIS_
 	/* [annotation] */
 	__out  ID3D11Device **ppDevice)
 {
+	if (ppDevice == nullptr)
+		return;
+
 	LogDebug("HackerContext::GetDevice(%s@%p) returns %p\n", type_name(this), this, mHackerDevice);
 
-	// Fix ref counting bug that slowly eats away at the device until we
-	// crash. In FC4 this can happen after about 10 minutes, or when
-	// running in windowed mode during launch.
-	
-	// Follow our rule of always calling the original call first to ensure that
-	// any side-effects (including ref counting) are activated.
-	mOrigContext1->GetDevice(ppDevice);
-
-	// Return our wrapped device though.
-	if (!(G->enable_hooks & EnableHooks::DEVICE))
+	if (mHackerDevice != nullptr)
+	{
+		mHackerDevice->AddRef();
 		*ppDevice = mHackerDevice;
+		return;
+	}
+
+	_orig->GetDevice(ppDevice);
 }
 
 STDMETHODIMP HackerContext::GetPrivateData(THIS_
@@ -1253,7 +1356,7 @@ STDMETHODIMP HackerContext::GetPrivateData(THIS_
 {
 	LogDebug("HackerContext::GetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
-	HRESULT hr = mOrigContext1->GetPrivateData(guid, pDataSize, pData);
+	HRESULT hr = _orig->GetPrivateData(guid, pDataSize, pData);
 	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
 
 	return hr;
@@ -1270,7 +1373,7 @@ STDMETHODIMP HackerContext::SetPrivateData(THIS_
 	LogInfo("HackerContext::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 	LogInfo("  DataSize = %d\n", DataSize);
 
-	HRESULT hr = mOrigContext1->SetPrivateData(guid, DataSize, pData);
+	HRESULT hr = _orig->SetPrivateData(guid, DataSize, pData);
 	LogInfo("  returns result = %x\n", hr);
 
 	return hr;
@@ -1284,7 +1387,7 @@ STDMETHODIMP HackerContext::SetPrivateDataInterface(THIS_
 {
 	LogInfo("HackerContext::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
-	HRESULT hr = mOrigContext1->SetPrivateDataInterface(guid, pData);
+	HRESULT hr = _orig->SetPrivateDataInterface(guid, pData);
 	LogInfo("  returns result = %x\n", hr);
 
 	return hr;
@@ -1306,7 +1409,7 @@ STDMETHODIMP_(void) HackerContext::VSSetConstantBuffers(THIS_
 	/* [annotation] */
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
-	mOrigContext1->VSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	_orig->VSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 bool HackerContext::MapDenyCPURead(
@@ -1514,61 +1617,57 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 void HackerContext::TrackAndDivertUnmap(ID3D11Resource *pResource, UINT Subresource)
 {
 	Profiling::State profiling_state;
-	bool deallocate_diverted_memory;
-	MappedResources::mapped_type::iterator subresource_it;
-	MappedResourceInfo* map_info;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
 
 	auto resource_it = mMappedResources.find(pResource);
 
-	if (resource_it == mMappedResources.end())
-		goto out_profile;
+	if (resource_it != mMappedResources.end())
+	{
+		auto subresource_it = resource_it->second.find(Subresource);
 
-	subresource_it = resource_it->second.find(Subresource);
+		if (subresource_it != resource_it->second.end())
+		{
+			MappedResourceInfo* map_info = &subresource_it->second;
 
-	if (subresource_it == resource_it->second.end())
-		goto out_profile;
+			bool deallocate_diverted_memory = true;
 
-	map_info = &subresource_it->second;
+			if ((map_info->bind_flags & (D3D11_BIND_FLAG)G->cache_resource_data) != 0)
+				UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
 
-	deallocate_diverted_memory = true;
+			if (G->track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
+				UpdateResourceHashFromCPU(pResource, map_info->map.pData, map_info->map.RowPitch, map_info->map.DepthPitch);
 
-	if ((map_info->bind_flags & (D3D11_BIND_FLAG)G->cache_resource_data) != 0)
-		UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
+			if (map_info->orig_pData) {
+				if (map_info->mapped_writable)
+					memcpy(map_info->orig_pData, map_info->map.pData, map_info->size);
 
-	if (G->track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
-		UpdateResourceHashFromCPU(pResource, map_info->map.pData, map_info->map.RowPitch, map_info->map.DepthPitch);
+				if (deallocate_diverted_memory) {
+					free(map_info->map.pData);
+				}
+			}
 
-	if (map_info->orig_pData) {
-		if (map_info->mapped_writable)
-			memcpy(map_info->orig_pData, map_info->map.pData, map_info->size);
+			// A writable mapping has now completed.
+			// Treat it as an upload to this subresource.
+			if (map_info->tracks_texture_subresource && map_info->mapped_writable)
+			{
+				const bool discard = map_info->map_type == D3D11_MAP_WRITE_DISCARD;
 
-		if (deallocate_diverted_memory) {
-			free(map_info->map.pData);
+				// Map doesn't tell us which pixels/bytes were written.
+				const bool full_subresource = true;
+
+				UpdateTextureSubresourceState(pResource, map_info->subresource, full_subresource, discard);
+			}
+
+			// Remove only this mapped subresource.
+			resource_it->second.erase(subresource_it);
+
+			if (resource_it->second.empty())
+				mMappedResources.erase(resource_it);
 		}
 	}
 
-	// A writable mapping has now completed.
-	// Treat it as an upload to this subresource.
-	if (map_info->tracks_texture_subresource && map_info->mapped_writable)
-	{
-		const bool discard = map_info->map_type == D3D11_MAP_WRITE_DISCARD;
-
-		// Map doesn't tell us which pixels/bytes were written.
-		const bool full_subresource = true;
-
-		UpdateTextureSubresourceState(pResource, map_info->subresource, full_subresource, discard);
-	}
-
-	// Remove only this mapped subresource.
-	resource_it->second.erase(subresource_it);
-
-	if (resource_it->second.empty())
-		mMappedResources.erase(resource_it);
-
-out_profile:
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::map_overhead);
 }
@@ -1587,7 +1686,7 @@ STDMETHODIMP HackerContext::Map(THIS_
 {
 	HRESULT hr;
 
-	hr = mOrigContext1->Map(pResource, Subresource, MapType, MapFlags, pMappedResource);
+	hr = _orig->Map(pResource, Subresource, MapType, MapFlags, pMappedResource);
 
 	TrackAndDivertMap(hr, pResource, Subresource, MapType, MapFlags, pMappedResource);
 
@@ -1601,7 +1700,7 @@ STDMETHODIMP_(void) HackerContext::Unmap(THIS_
 	__in  UINT Subresource)
 {
 	TrackAndDivertUnmap(pResource, Subresource);
-	mOrigContext1->Unmap(pResource, Subresource);
+	_orig->Unmap(pResource, Subresource);
 }
 
 STDMETHODIMP_(void) HackerContext::PSSetConstantBuffers(THIS_
@@ -1612,7 +1711,7 @@ STDMETHODIMP_(void) HackerContext::PSSetConstantBuffers(THIS_
 	/* [annotation] */
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
-	 mOrigContext1->PSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->PSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::IASetInputLayout(THIS_
@@ -1629,7 +1728,7 @@ STDMETHODIMP_(void) HackerContext::IASetInputLayout(THIS_
 	if (mCurrentInputLayout)
 		mCurrentInputLayout->AddRef();
 
-	mOrigContext1->IASetInputLayout(mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr);
+	_orig->IASetInputLayout(mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr);
 }
 
 STDMETHODIMP_(void) HackerContext::IASetVertexBuffers(THIS_
@@ -1644,7 +1743,7 @@ STDMETHODIMP_(void) HackerContext::IASetVertexBuffers(THIS_
 	/* [annotation] */
 	__in_ecount(NumBuffers)  const UINT *pOffsets)
 {
-	 mOrigContext1->IASetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
+	 _orig->IASetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
 
 	 // Register hashes of vertex buffers for browsing in Shader Hunting Mode.
 	 if (G->hunting == HUNTING_MODE_ENABLED) {
@@ -1684,7 +1783,7 @@ STDMETHODIMP_(void) HackerContext::GSSetConstantBuffers(THIS_
 	/* [annotation] */
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
-	 mOrigContext1->GSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->GSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::GSSetShader(THIS_
@@ -1706,7 +1805,7 @@ STDMETHODIMP_(void) HackerContext::IASetPrimitiveTopology(THIS_
 	/* [annotation] */
 	__in D3D11_PRIMITIVE_TOPOLOGY Topology)
 {
-	 mOrigContext1->IASetPrimitiveTopology(Topology);
+	 _orig->IASetPrimitiveTopology(Topology);
 }
 
 STDMETHODIMP_(void) HackerContext::VSSetSamplers(THIS_
@@ -1717,7 +1816,7 @@ STDMETHODIMP_(void) HackerContext::VSSetSamplers(THIS_
 	/* [annotation] */
 	__in_ecount(NumSamplers) ID3D11SamplerState *const *ppSamplers)
 {
-	 mOrigContext1->VSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->VSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::PSSetSamplers(THIS_
@@ -1728,21 +1827,21 @@ STDMETHODIMP_(void) HackerContext::PSSetSamplers(THIS_
 	/* [annotation] */
 	__in_ecount(NumSamplers) ID3D11SamplerState *const *ppSamplers)
 {
-	mOrigContext1->PSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	_orig->PSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::Begin(THIS_
 	/* [annotation] */
 	__in  ID3D11Asynchronous *pAsync)
 {
-	mOrigContext1->Begin(pAsync);
+	_orig->Begin(pAsync);
 }
 
 STDMETHODIMP_(void) HackerContext::End(THIS_
 	/* [annotation] */
 	__in  ID3D11Asynchronous *pAsync)
 {
-	 mOrigContext1->End(pAsync);
+	 _orig->End(pAsync);
 }
 
 STDMETHODIMP HackerContext::GetData(THIS_
@@ -1755,7 +1854,7 @@ STDMETHODIMP HackerContext::GetData(THIS_
 	/* [annotation] */
 	__in  UINT GetDataFlags)
 {
-	return mOrigContext1->GetData(pAsync, pData, DataSize, GetDataFlags);
+	return _orig->GetData(pAsync, pData, DataSize, GetDataFlags);
 }
 
 STDMETHODIMP_(void) HackerContext::SetPredication(THIS_
@@ -1764,7 +1863,7 @@ STDMETHODIMP_(void) HackerContext::SetPredication(THIS_
 	/* [annotation] */
 	__in  BOOL PredicateValue)
 {
-	return mOrigContext1->SetPredication(pPredicate, PredicateValue);
+	return _orig->SetPredication(pPredicate, PredicateValue);
 }
 
 STDMETHODIMP_(void) HackerContext::GSSetShaderResources(THIS_
@@ -1786,7 +1885,7 @@ STDMETHODIMP_(void) HackerContext::GSSetSamplers(THIS_
 	/* [annotation] */
 	__in_ecount(NumSamplers) ID3D11SamplerState *const *ppSamplers)
 {
-	 mOrigContext1->GSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->GSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::OMSetBlendState(THIS_
@@ -1797,7 +1896,7 @@ STDMETHODIMP_(void) HackerContext::OMSetBlendState(THIS_
 	/* [annotation] */
 	__in  UINT SampleMask)
 {
-	 mOrigContext1->OMSetBlendState(pBlendState, BlendFactor, SampleMask);
+	 _orig->OMSetBlendState(pBlendState, BlendFactor, SampleMask);
 }
 
 STDMETHODIMP_(void) HackerContext::OMSetDepthStencilState(THIS_
@@ -1806,7 +1905,7 @@ STDMETHODIMP_(void) HackerContext::OMSetDepthStencilState(THIS_
 	/* [annotation] */
 	__in  UINT StencilRef)
 {
-	 mOrigContext1->OMSetDepthStencilState(pDepthStencilState, StencilRef);
+	 _orig->OMSetDepthStencilState(pDepthStencilState, StencilRef);
 }
 
 STDMETHODIMP_(void) HackerContext::SOSetTargets(THIS_
@@ -1817,7 +1916,7 @@ STDMETHODIMP_(void) HackerContext::SOSetTargets(THIS_
 	/* [annotation] */
 	__in_ecount_opt(NumBuffers)  const UINT *pOffsets)
 {
-	 mOrigContext1->SOSetTargets(NumBuffers, ppSOTargets, pOffsets);
+	 _orig->SOSetTargets(NumBuffers, ppSOTargets, pOffsets);
 }
 
 bool HackerContext::BeforeDispatch(DispatchContext *context)
@@ -1875,7 +1974,7 @@ STDMETHODIMP_(void) HackerContext::Dispatch(THIS_
 	DispatchContext context{ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ};
 
 	if (BeforeDispatch(&context))
-		mOrigContext1->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
+		_orig->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 	else
 		Profiling::skipped_draw_calls++;
 
@@ -1891,7 +1990,7 @@ STDMETHODIMP_(void) HackerContext::DispatchIndirect(THIS_
 	DispatchContext context{&pBufferForArgs, AlignedByteOffsetForArgs};
 
 	if (BeforeDispatch(&context))
-		mOrigContext1->DispatchIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		_orig->DispatchIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
 	else
 		Profiling::skipped_draw_calls++;
 
@@ -1902,7 +2001,7 @@ STDMETHODIMP_(void) HackerContext::RSSetState(THIS_
 	/* [annotation] */
 	__in_opt  ID3D11RasterizerState *pRasterizerState)
 {
-	 mOrigContext1->RSSetState(pRasterizerState);
+	 _orig->RSSetState(pRasterizerState);
 }
 
 STDMETHODIMP_(void) HackerContext::RSSetViewports(THIS_
@@ -1911,7 +2010,7 @@ STDMETHODIMP_(void) HackerContext::RSSetViewports(THIS_
 	/* [annotation] */
 	__in_ecount_opt(NumViewports)  const D3D11_VIEWPORT *pViewports)
 {
-	 mOrigContext1->RSSetViewports(NumViewports, pViewports);
+	 _orig->RSSetViewports(NumViewports, pViewports);
 }
 
 STDMETHODIMP_(void) HackerContext::RSSetScissorRects(THIS_
@@ -1920,7 +2019,7 @@ STDMETHODIMP_(void) HackerContext::RSSetScissorRects(THIS_
 	/* [annotation] */
 	__in_ecount_opt(NumRects)  const D3D11_RECT *pRects)
 {
-	 mOrigContext1->RSSetScissorRects(NumRects, pRects);
+	 _orig->RSSetScissorRects(NumRects, pRects);
 }
 
 /*
@@ -2060,7 +2159,7 @@ STDMETHODIMP_(void) HackerContext::CopySubresourceRegion(THIS_
 	if (ExpandRegionCopy(pDstResource, DstX, DstY, pSrcResource, pSrcBox, &replaceDstX, &replaceSrcBox))
 		pSrcBox = &replaceSrcBox;
 
-	 mOrigContext1->CopySubresourceRegion(pDstResource, DstSubresource, replaceDstX, DstY, DstZ,
+	 _orig->CopySubresourceRegion(pDstResource, DstSubresource, replaceDstX, DstY, DstZ,
 		pSrcResource, SrcSubresource, pSrcBox);
 
 	 // Track actual destination subresource modifications.
@@ -2110,7 +2209,7 @@ STDMETHODIMP_(void) HackerContext::CopyResource(THIS_
 		}
 
 		if (override_byte_width != -1) {
-			mOrigContext1->CopySubresourceRegion(
+			_orig->CopySubresourceRegion(
 				pDstResource,           // pDstResource
 				0,                      // DstSubresource (0 for buffers)
 				0,                      // DstX (byte offset into destination buffer)
@@ -2127,7 +2226,7 @@ STDMETHODIMP_(void) HackerContext::CopyResource(THIS_
 		}
 	}
 	
-	mOrigContext1->CopyResource(pDstResource, pSrcResource);
+	_orig->CopyResource(pDstResource, pSrcResource);
 
 	// Propagate subresource initialization state.
 	UpdateTextureResourceStateFromCopy(pDstResource, pSrcResource);
@@ -2162,7 +2261,7 @@ STDMETHODIMP_(void) HackerContext::UpdateSubresource(THIS_
 	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pDstResource);
 
-	 mOrigContext1->UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch,
+	 _orig->UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch,
 		SrcDepthPitch);
 
 	 // Handle full subresource upload.
@@ -2187,7 +2286,7 @@ STDMETHODIMP_(void) HackerContext::CopyStructureCount(THIS_
 	/* [annotation] */
 	__in  ID3D11UnorderedAccessView *pSrcView)
 {
-	 mOrigContext1->CopyStructureCount(pDstBuffer, DstAlignedByteOffset, pSrcView);
+	 _orig->CopyStructureCount(pDstBuffer, DstAlignedByteOffset, pSrcView);
 }
 
 STDMETHODIMP_(void) HackerContext::ClearUnorderedAccessViewUint(THIS_
@@ -2197,7 +2296,7 @@ STDMETHODIMP_(void) HackerContext::ClearUnorderedAccessViewUint(THIS_
 	__in  const UINT Values[4])
 {
 	RunViewCommandList(mHackerDevice, this, &G->clear_uav_uint_command_list, pUnorderedAccessView, false);
-	mOrigContext1->ClearUnorderedAccessViewUint(pUnorderedAccessView, Values);
+	_orig->ClearUnorderedAccessViewUint(pUnorderedAccessView, Values);
 	RunViewCommandList(mHackerDevice, this, &G->post_clear_uav_uint_command_list, pUnorderedAccessView, true);
 }
 
@@ -2208,7 +2307,7 @@ STDMETHODIMP_(void) HackerContext::ClearUnorderedAccessViewFloat(THIS_
 	__in  const FLOAT Values[4])
 {
 	RunViewCommandList(mHackerDevice, this, &G->clear_uav_float_command_list, pUnorderedAccessView, false);
-	mOrigContext1->ClearUnorderedAccessViewFloat(pUnorderedAccessView, Values);
+	_orig->ClearUnorderedAccessViewFloat(pUnorderedAccessView, Values);
 	RunViewCommandList(mHackerDevice, this, &G->post_clear_uav_float_command_list, pUnorderedAccessView, true);
 }
 
@@ -2223,7 +2322,7 @@ STDMETHODIMP_(void) HackerContext::ClearDepthStencilView(THIS_
 	__in  UINT8 Stencil)
 {
 	RunViewCommandList(mHackerDevice, this, &G->clear_dsv_command_list, pDepthStencilView, false);
-	mOrigContext1->ClearDepthStencilView(pDepthStencilView, ClearFlags, Depth, Stencil);
+	_orig->ClearDepthStencilView(pDepthStencilView, ClearFlags, Depth, Stencil);
 	RunViewCommandList(mHackerDevice, this, &G->post_clear_dsv_command_list, pDepthStencilView, true);
 }
 
@@ -2231,7 +2330,7 @@ STDMETHODIMP_(void) HackerContext::GenerateMips(THIS_
 	/* [annotation] */
 	__in  ID3D11ShaderResourceView *pShaderResourceView)
 {
-	 mOrigContext1->GenerateMips(pShaderResourceView);
+	 _orig->GenerateMips(pShaderResourceView);
 	 UpdateTextureGenerateMipsState(pShaderResourceView);
 }
 
@@ -2240,14 +2339,14 @@ STDMETHODIMP_(void) HackerContext::SetResourceMinLOD(THIS_
 	__in  ID3D11Resource *pResource,
 	FLOAT MinLOD)
 {
-	 mOrigContext1->SetResourceMinLOD(pResource, MinLOD);
+	 _orig->SetResourceMinLOD(pResource, MinLOD);
 }
 
 STDMETHODIMP_(FLOAT) HackerContext::GetResourceMinLOD(THIS_
 	/* [annotation] */
 	__in  ID3D11Resource *pResource)
 {
-	FLOAT ret = mOrigContext1->GetResourceMinLOD(pResource);
+	FLOAT ret = _orig->GetResourceMinLOD(pResource);
 
 	return ret;
 }
@@ -2264,7 +2363,7 @@ STDMETHODIMP_(void) HackerContext::ResolveSubresource(THIS_
 	/* [annotation] */
 	__in  DXGI_FORMAT Format)
 {
-	 mOrigContext1->ResolveSubresource(pDstResource, DstSubresource, pSrcResource, SrcSubresource,
+	 _orig->ResolveSubresource(pDstResource, DstSubresource, pSrcResource, SrcSubresource,
 		Format);
 
 	 UpdateTextureSubresourceStateFromResolve(pDstResource, DstSubresource, pSrcResource, SrcSubresource);
@@ -2276,7 +2375,7 @@ STDMETHODIMP_(void) HackerContext::ExecuteCommandList(THIS_
 	BOOL RestoreContextState)
 {
 	if (G->deferred_contexts_enabled)
-		mOrigContext1->ExecuteCommandList(pCommandList, RestoreContextState);
+		_orig->ExecuteCommandList(pCommandList, RestoreContextState);
 
 	if (!RestoreContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we
@@ -2320,7 +2419,7 @@ STDMETHODIMP_(void) HackerContext::HSSetSamplers(THIS_
 	/* [annotation] */
 	__in_ecount(NumSamplers)  ID3D11SamplerState *const *ppSamplers)
 {
-	 mOrigContext1->HSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->HSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::HSSetConstantBuffers(THIS_
@@ -2331,7 +2430,7 @@ STDMETHODIMP_(void) HackerContext::HSSetConstantBuffers(THIS_
 	/* [annotation] */
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
-	 mOrigContext1->HSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->HSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::DSSetShaderResources(THIS_
@@ -2368,7 +2467,7 @@ STDMETHODIMP_(void) HackerContext::DSSetSamplers(THIS_
 	/* [annotation] */
 	__in_ecount(NumSamplers)  ID3D11SamplerState *const *ppSamplers)
 {
-	 mOrigContext1->DSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->DSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::DSSetConstantBuffers(THIS_
@@ -2379,7 +2478,7 @@ STDMETHODIMP_(void) HackerContext::DSSetConstantBuffers(THIS_
 	/* [annotation] */
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
-	 mOrigContext1->DSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->DSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::CSSetShaderResources(THIS_
@@ -2412,7 +2511,7 @@ STDMETHODIMP_(void) HackerContext::CSSetUnorderedAccessViews(THIS_
 		}
 	}
 
-	mOrigContext1->CSSetUnorderedAccessViews(StartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
+	_orig->CSSetUnorderedAccessViews(StartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
 }
 
 
@@ -2503,7 +2602,7 @@ STDMETHODIMP_(void) HackerContext::SetShader(THIS_
 	}
 
 	// Call through to original XXSetShader, but pShader may have been replaced.
-	(mOrigContext1->*OrigSetShader)(repl_shader, ppClassInstances, NumClassInstances);
+	(_orig->*OrigSetShader)(repl_shader, ppClassInstances, NumClassInstances);
 }
 
 STDMETHODIMP_(void) HackerContext::CSSetShader(THIS_
@@ -2529,7 +2628,7 @@ STDMETHODIMP_(void) HackerContext::CSSetSamplers(THIS_
 	/* [annotation] */
 	__in_ecount(NumSamplers)  ID3D11SamplerState *const *ppSamplers)
 {
-	 mOrigContext1->CSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->CSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::CSSetConstantBuffers(THIS_
@@ -2540,7 +2639,7 @@ STDMETHODIMP_(void) HackerContext::CSSetConstantBuffers(THIS_
 	/* [annotation] */
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
-	 mOrigContext1->CSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->CSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::VSGetConstantBuffers(THIS_
@@ -2551,7 +2650,7 @@ STDMETHODIMP_(void) HackerContext::VSGetConstantBuffers(THIS_
 	/* [annotation] */
 	__out_ecount(NumBuffers)  ID3D11Buffer **ppConstantBuffers)
 {
-	 mOrigContext1->VSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->VSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::PSGetShaderResources(THIS_
@@ -2562,7 +2661,7 @@ STDMETHODIMP_(void) HackerContext::PSGetShaderResources(THIS_
 	/* [annotation] */
 	__out_ecount(NumViews)  ID3D11ShaderResourceView **ppShaderResourceViews)
 {
-	 mOrigContext1->PSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	 _orig->PSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) HackerContext::PSGetShader(THIS_
@@ -2573,7 +2672,7 @@ STDMETHODIMP_(void) HackerContext::PSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	 mOrigContext1->PSGetShader(ppPixelShader, ppClassInstances, pNumClassInstances);
+	 _orig->PSGetShader(ppPixelShader, ppClassInstances, pNumClassInstances);
 }
 
 STDMETHODIMP_(void) HackerContext::PSGetSamplers(THIS_
@@ -2584,7 +2683,7 @@ STDMETHODIMP_(void) HackerContext::PSGetSamplers(THIS_
 	/* [annotation] */
 	__out_ecount(NumSamplers)  ID3D11SamplerState **ppSamplers)
 {
-	 mOrigContext1->PSGetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->PSGetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::VSGetShader(THIS_
@@ -2595,7 +2694,7 @@ STDMETHODIMP_(void) HackerContext::VSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	 mOrigContext1->VSGetShader(ppVertexShader, ppClassInstances, pNumClassInstances);
+	 _orig->VSGetShader(ppVertexShader, ppClassInstances, pNumClassInstances);
 
 	// Todo: At GetShader, we need to return the original shader if it's been reloaded.
 }
@@ -2608,7 +2707,7 @@ STDMETHODIMP_(void) HackerContext::PSGetConstantBuffers(THIS_
 	/* [annotation] */
 	__out_ecount(NumBuffers)  ID3D11Buffer **ppConstantBuffers)
 {
-	 mOrigContext1->PSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->PSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::IAGetInputLayout(THIS_
@@ -2636,7 +2735,7 @@ STDMETHODIMP_(void) HackerContext::IAGetVertexBuffers(THIS_
 	/* [annotation] */
 	__out_ecount_opt(NumBuffers)  UINT *pOffsets)
 {
-	 mOrigContext1->IAGetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
+	 _orig->IAGetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
 }
 
 STDMETHODIMP_(void) HackerContext::IAGetIndexBuffer(THIS_
@@ -2647,7 +2746,7 @@ STDMETHODIMP_(void) HackerContext::IAGetIndexBuffer(THIS_
 	/* [annotation] */
 	__out_opt  UINT *Offset)
 {
-	 mOrigContext1->IAGetIndexBuffer(pIndexBuffer, Format, Offset);
+	 _orig->IAGetIndexBuffer(pIndexBuffer, Format, Offset);
 }
 
 STDMETHODIMP_(void) HackerContext::GSGetConstantBuffers(THIS_
@@ -2658,7 +2757,7 @@ STDMETHODIMP_(void) HackerContext::GSGetConstantBuffers(THIS_
 	/* [annotation] */
 	__out_ecount(NumBuffers)  ID3D11Buffer **ppConstantBuffers)
 {
-	 mOrigContext1->GSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->GSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::GSGetShader(THIS_
@@ -2669,14 +2768,14 @@ STDMETHODIMP_(void) HackerContext::GSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	 mOrigContext1->GSGetShader(ppGeometryShader, ppClassInstances, pNumClassInstances);
+	 _orig->GSGetShader(ppGeometryShader, ppClassInstances, pNumClassInstances);
 }
 
 STDMETHODIMP_(void) HackerContext::IAGetPrimitiveTopology(THIS_
 	/* [annotation] */
 	__out  D3D11_PRIMITIVE_TOPOLOGY *pTopology)
 {
-	 mOrigContext1->IAGetPrimitiveTopology(pTopology);
+	 _orig->IAGetPrimitiveTopology(pTopology);
 }
 
 STDMETHODIMP_(void) HackerContext::VSGetShaderResources(THIS_
@@ -2687,7 +2786,7 @@ STDMETHODIMP_(void) HackerContext::VSGetShaderResources(THIS_
 	/* [annotation] */
 	__out_ecount(NumViews)  ID3D11ShaderResourceView **ppShaderResourceViews)
 {
-	 mOrigContext1->VSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	 _orig->VSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) HackerContext::VSGetSamplers(THIS_
@@ -2698,7 +2797,7 @@ STDMETHODIMP_(void) HackerContext::VSGetSamplers(THIS_
 	/* [annotation] */
 	__out_ecount(NumSamplers)  ID3D11SamplerState **ppSamplers)
 {
-	 mOrigContext1->VSGetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->VSGetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::GetPredication(THIS_
@@ -2707,7 +2806,7 @@ STDMETHODIMP_(void) HackerContext::GetPredication(THIS_
 	/* [annotation] */
 	__out_opt  BOOL *pPredicateValue)
 {
-	 mOrigContext1->GetPredication(ppPredicate, pPredicateValue);
+	 _orig->GetPredication(ppPredicate, pPredicateValue);
 }
 
 STDMETHODIMP_(void) HackerContext::GSGetShaderResources(THIS_
@@ -2718,7 +2817,7 @@ STDMETHODIMP_(void) HackerContext::GSGetShaderResources(THIS_
 	/* [annotation] */
 	__out_ecount(NumViews)  ID3D11ShaderResourceView **ppShaderResourceViews)
 {
-	 mOrigContext1->GSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	 _orig->GSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) HackerContext::GSGetSamplers(THIS_
@@ -2729,7 +2828,7 @@ STDMETHODIMP_(void) HackerContext::GSGetSamplers(THIS_
 	/* [annotation] */
 	__out_ecount(NumSamplers)  ID3D11SamplerState **ppSamplers)
 {
-	 mOrigContext1->GSGetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->GSGetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::OMGetRenderTargets(THIS_
@@ -2740,7 +2839,7 @@ STDMETHODIMP_(void) HackerContext::OMGetRenderTargets(THIS_
 	/* [annotation] */
 	__out_opt  ID3D11DepthStencilView **ppDepthStencilView)
 {
-	 mOrigContext1->OMGetRenderTargets(NumViews, ppRenderTargetViews, ppDepthStencilView);
+	 _orig->OMGetRenderTargets(NumViews, ppRenderTargetViews, ppDepthStencilView);
 }
 
 STDMETHODIMP_(void) HackerContext::OMGetRenderTargetsAndUnorderedAccessViews(THIS_
@@ -2757,7 +2856,7 @@ STDMETHODIMP_(void) HackerContext::OMGetRenderTargetsAndUnorderedAccessViews(THI
 	/* [annotation] */
 	__out_ecount_opt(NumUAVs)  ID3D11UnorderedAccessView **ppUnorderedAccessViews)
 {
-	 mOrigContext1->OMGetRenderTargetsAndUnorderedAccessViews(NumRTVs, ppRenderTargetViews, ppDepthStencilView,
+	 _orig->OMGetRenderTargetsAndUnorderedAccessViews(NumRTVs, ppRenderTargetViews, ppDepthStencilView,
 		UAVStartSlot, NumUAVs, ppUnorderedAccessViews);
 }
 
@@ -2769,7 +2868,7 @@ STDMETHODIMP_(void) HackerContext::OMGetBlendState(THIS_
 	/* [annotation] */
 	__out_opt  UINT *pSampleMask)
 {
-	 mOrigContext1->OMGetBlendState(ppBlendState, BlendFactor, pSampleMask);
+	 _orig->OMGetBlendState(ppBlendState, BlendFactor, pSampleMask);
 }
 
 STDMETHODIMP_(void) HackerContext::OMGetDepthStencilState(THIS_
@@ -2778,7 +2877,7 @@ STDMETHODIMP_(void) HackerContext::OMGetDepthStencilState(THIS_
 	/* [annotation] */
 	__out_opt  UINT *pStencilRef)
 {
-	 mOrigContext1->OMGetDepthStencilState(ppDepthStencilState, pStencilRef);
+	 _orig->OMGetDepthStencilState(ppDepthStencilState, pStencilRef);
 }
 
 STDMETHODIMP_(void) HackerContext::SOGetTargets(THIS_
@@ -2787,14 +2886,14 @@ STDMETHODIMP_(void) HackerContext::SOGetTargets(THIS_
 	/* [annotation] */
 	__out_ecount(NumBuffers)  ID3D11Buffer **ppSOTargets)
 {
-	 mOrigContext1->SOGetTargets(NumBuffers, ppSOTargets);
+	 _orig->SOGetTargets(NumBuffers, ppSOTargets);
 }
 
 STDMETHODIMP_(void) HackerContext::RSGetState(THIS_
 	/* [annotation] */
 	__out  ID3D11RasterizerState **ppRasterizerState)
 {
-	 mOrigContext1->RSGetState(ppRasterizerState);
+	 _orig->RSGetState(ppRasterizerState);
 }
 
 STDMETHODIMP_(void) HackerContext::RSGetViewports(THIS_
@@ -2803,7 +2902,7 @@ STDMETHODIMP_(void) HackerContext::RSGetViewports(THIS_
 	/* [annotation] */
 	__out_ecount_opt(*pNumViewports)  D3D11_VIEWPORT *pViewports)
 {
-	 mOrigContext1->RSGetViewports(pNumViewports, pViewports);
+	 _orig->RSGetViewports(pNumViewports, pViewports);
 }
 
 STDMETHODIMP_(void) HackerContext::RSGetScissorRects(THIS_
@@ -2812,7 +2911,7 @@ STDMETHODIMP_(void) HackerContext::RSGetScissorRects(THIS_
 	/* [annotation] */
 	__out_ecount_opt(*pNumRects)  D3D11_RECT *pRects)
 {
-	 mOrigContext1->RSGetScissorRects(pNumRects, pRects);
+	 _orig->RSGetScissorRects(pNumRects, pRects);
 }
 
 STDMETHODIMP_(void) HackerContext::HSGetShaderResources(THIS_
@@ -2823,7 +2922,7 @@ STDMETHODIMP_(void) HackerContext::HSGetShaderResources(THIS_
 	/* [annotation] */
 	__out_ecount(NumViews)  ID3D11ShaderResourceView **ppShaderResourceViews)
 {
-	 mOrigContext1->HSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	 _orig->HSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) HackerContext::HSGetShader(THIS_
@@ -2834,7 +2933,7 @@ STDMETHODIMP_(void) HackerContext::HSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	 mOrigContext1->HSGetShader(ppHullShader, ppClassInstances, pNumClassInstances);
+	 _orig->HSGetShader(ppHullShader, ppClassInstances, pNumClassInstances);
 }
 
 STDMETHODIMP_(void) HackerContext::HSGetSamplers(THIS_
@@ -2845,7 +2944,7 @@ STDMETHODIMP_(void) HackerContext::HSGetSamplers(THIS_
 	/* [annotation] */
 	__out_ecount(NumSamplers)  ID3D11SamplerState **ppSamplers)
 {
-	 mOrigContext1->HSGetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->HSGetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::HSGetConstantBuffers(THIS_
@@ -2856,7 +2955,7 @@ STDMETHODIMP_(void) HackerContext::HSGetConstantBuffers(THIS_
 	/* [annotation] */
 	__out_ecount(NumBuffers)  ID3D11Buffer **ppConstantBuffers)
 {
-	 mOrigContext1->HSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->HSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::DSGetShaderResources(THIS_
@@ -2867,7 +2966,7 @@ STDMETHODIMP_(void) HackerContext::DSGetShaderResources(THIS_
 	/* [annotation] */
 	__out_ecount(NumViews)  ID3D11ShaderResourceView **ppShaderResourceViews)
 {
-	 mOrigContext1->DSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	 _orig->DSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) HackerContext::DSGetShader(THIS_
@@ -2878,7 +2977,7 @@ STDMETHODIMP_(void) HackerContext::DSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	 mOrigContext1->DSGetShader(ppDomainShader, ppClassInstances, pNumClassInstances);
+	 _orig->DSGetShader(ppDomainShader, ppClassInstances, pNumClassInstances);
 }
 
 STDMETHODIMP_(void) HackerContext::DSGetSamplers(THIS_
@@ -2889,7 +2988,7 @@ STDMETHODIMP_(void) HackerContext::DSGetSamplers(THIS_
 	/* [annotation] */
 	__out_ecount(NumSamplers)  ID3D11SamplerState **ppSamplers)
 {
-	 mOrigContext1->DSGetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->DSGetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::DSGetConstantBuffers(THIS_
@@ -2900,7 +2999,7 @@ STDMETHODIMP_(void) HackerContext::DSGetConstantBuffers(THIS_
 	/* [annotation] */
 	__out_ecount(NumBuffers)  ID3D11Buffer **ppConstantBuffers)
 {
-	 mOrigContext1->DSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->DSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::CSGetShaderResources(THIS_
@@ -2911,7 +3010,7 @@ STDMETHODIMP_(void) HackerContext::CSGetShaderResources(THIS_
 	/* [annotation] */
 	__out_ecount(NumViews)  ID3D11ShaderResourceView **ppShaderResourceViews)
 {
-	 mOrigContext1->CSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
+	 _orig->CSGetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) HackerContext::CSGetUnorderedAccessViews(THIS_
@@ -2922,7 +3021,7 @@ STDMETHODIMP_(void) HackerContext::CSGetUnorderedAccessViews(THIS_
 	/* [annotation] */
 	__out_ecount(NumUAVs)  ID3D11UnorderedAccessView **ppUnorderedAccessViews)
 {
-	 mOrigContext1->CSGetUnorderedAccessViews(StartSlot, NumUAVs, ppUnorderedAccessViews);
+	 _orig->CSGetUnorderedAccessViews(StartSlot, NumUAVs, ppUnorderedAccessViews);
 }
 
 STDMETHODIMP_(void) HackerContext::CSGetShader(THIS_
@@ -2933,7 +3032,7 @@ STDMETHODIMP_(void) HackerContext::CSGetShader(THIS_
 	/* [annotation] */
 	__inout_opt  UINT *pNumClassInstances)
 {
-	 mOrigContext1->CSGetShader(ppComputeShader, ppClassInstances, pNumClassInstances);
+	 _orig->CSGetShader(ppComputeShader, ppClassInstances, pNumClassInstances);
 }
 
 STDMETHODIMP_(void) HackerContext::CSGetSamplers(THIS_
@@ -2944,7 +3043,7 @@ STDMETHODIMP_(void) HackerContext::CSGetSamplers(THIS_
 	/* [annotation] */
 	__out_ecount(NumSamplers)  ID3D11SamplerState **ppSamplers)
 {
-	 mOrigContext1->CSGetSamplers(StartSlot, NumSamplers, ppSamplers);
+	 _orig->CSGetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) HackerContext::CSGetConstantBuffers(THIS_
@@ -2955,12 +3054,12 @@ STDMETHODIMP_(void) HackerContext::CSGetConstantBuffers(THIS_
 	/* [annotation] */
 	__out_ecount(NumBuffers)  ID3D11Buffer **ppConstantBuffers)
 {
-	 mOrigContext1->CSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 _orig->CSGetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) HackerContext::ClearState(THIS)
 {
-	 mOrigContext1->ClearState();
+	 _orig->ClearState();
 
 	 // ClearState() will unbind StereoParams and IniParams, so we need to
 	 // rebind them now:
@@ -2969,17 +3068,17 @@ STDMETHODIMP_(void) HackerContext::ClearState(THIS)
 
 STDMETHODIMP_(void) HackerContext::Flush(THIS)
 {
-	 mOrigContext1->Flush();
+	 _orig->Flush();
 }
 
 STDMETHODIMP_(D3D11_DEVICE_CONTEXT_TYPE) HackerContext::GetType(THIS)
 {
-	return mOrigContext1->GetType();
+	return _orig->GetType();
 }
 
 STDMETHODIMP_(UINT) HackerContext::GetContextFlags(THIS)
 {
-	return mOrigContext1->GetContextFlags();
+	return _orig->GetContextFlags();
 }
 
 STDMETHODIMP HackerContext::FinishCommandList(THIS_
@@ -2987,7 +3086,7 @@ STDMETHODIMP HackerContext::FinishCommandList(THIS_
 	/* [annotation] */
 	__out_opt  ID3D11CommandList **ppCommandList)
 {
-	BOOL ret = mOrigContext1->FinishCommandList(RestoreDeferredContextState, ppCommandList);
+	BOOL ret = _orig->FinishCommandList(RestoreDeferredContextState, ppCommandList);
 
 	if (!RestoreDeferredContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we
@@ -3017,7 +3116,7 @@ void HackerContext::BindResources()
 	if (mHackerDevice->mIniResourceView && G->IniParamsReg >= 0) {
 		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
 
-		(mOrigContext1->*OrigSetShaderResources)(G->IniParamsReg, 1, &mHackerDevice->mIniResourceView);
+		(_orig->*OrigSetShaderResources)(G->IniParamsReg, 1, &mHackerDevice->mIniResourceView);
 	}
 }
 
@@ -3057,7 +3156,7 @@ void HackerContext::InitIniParams()
 	// list being run. This situation is unlikely, and even if it does
 	// happen is unlikely to cause any issues in practice, so let's not try
 	// to do anything heroic to deal with it.
-	if (mOrigContext1->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE) {
+	if (_orig->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE) {
 		LogInfo("BUG: InitIniParams called on a deferred context\n");
 		DoubleBeepExit();
 	}
@@ -3078,10 +3177,10 @@ void HackerContext::InitIniParams()
 	// further command list optimisations cause [Constants] to bail out
 	// early and not consider update_params at all.
 	if (mHackerDevice->mIniTexture) {
-		hr = mOrigContext1->Map(mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+		hr = _orig->Map(mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 		if (SUCCEEDED(hr)) {
 			memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
-			mOrigContext1->Unmap(mHackerDevice->mIniTexture, 0);
+			_orig->Unmap(mHackerDevice->mIniTexture, 0);
 			Profiling::iniparams_updates++;
 		} else {
 			LogInfo("InitIniParams: Map failed\n");
@@ -3142,10 +3241,10 @@ void HackerContext::SetShaderResources(UINT StartSlot, UINT NumViews,
 	}
 
 	if (override_srvs) {
-		(mOrigContext1->*OrigSetShaderResources)(StartSlot, NumViews, override_srvs);
+		(_orig->*OrigSetShaderResources)(StartSlot, NumViews, override_srvs);
 		delete [] override_srvs;
 	} else {
-		(mOrigContext1->*OrigSetShaderResources)(StartSlot, NumViews, ppShaderResourceViews);
+		(_orig->*OrigSetShaderResources)(StartSlot, NumViews, ppShaderResourceViews);
 	}
 }
 
@@ -3198,7 +3297,7 @@ STDMETHODIMP_(void) HackerContext::PSSetShader(THIS_
 		{
 			LogDebug("  adding Z buffer to shader resources in slot 126.\n");
 
-			mOrigContext1->PSSetShaderResources(126, 1, &mHackerDevice->mZBufferResourceView);
+			_orig->PSSetShaderResources(126, 1, &mHackerDevice->mZBufferResourceView);
 		}
 	}
 }
@@ -3215,7 +3314,7 @@ STDMETHODIMP_(void) HackerContext::DrawIndexed(THIS_
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
-		 mOrigContext1->DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
+		 _orig->DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
 	AfterDraw(c);
 }
 
@@ -3229,7 +3328,7 @@ STDMETHODIMP_(void) HackerContext::Draw(THIS_
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
-		 mOrigContext1->Draw(VertexCount, StartVertexLocation);
+		 _orig->Draw(VertexCount, StartVertexLocation);
 	AfterDraw(c);
 }
 
@@ -3241,7 +3340,7 @@ STDMETHODIMP_(void) HackerContext::IASetIndexBuffer(THIS_
 	/* [annotation] */
 	__in  UINT Offset)
 {
-	mOrigContext1->IASetIndexBuffer(pIndexBuffer, Format, Offset);
+	_orig->IASetIndexBuffer(pIndexBuffer, Format, Offset);
 
 	// Register hash of index buffer for browsing in Shader Hunting Mode.
 	if (G->hunting == HUNTING_MODE_ENABLED) {
@@ -3281,7 +3380,7 @@ STDMETHODIMP_(void) HackerContext::DrawIndexedInstanced(THIS_
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
-		mOrigContext1->DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation,
+		_orig->DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation,
 		BaseVertexLocation, StartInstanceLocation);
 	AfterDraw(c);
 }
@@ -3300,7 +3399,7 @@ STDMETHODIMP_(void) HackerContext::DrawInstanced(THIS_
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
-		mOrigContext1->DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
+		_orig->DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
 	AfterDraw(c);
 }
 
@@ -3351,7 +3450,7 @@ STDMETHODIMP_(void) HackerContext::OMSetRenderTargets(THIS_
 		}
 	}
 
-	mOrigContext1->OMSetRenderTargets(NumViews, ppRenderTargetViews, pDepthStencilView);
+	_orig->OMSetRenderTargets(NumViews, ppRenderTargetViews, pDepthStencilView);
 }
 
 STDMETHODIMP_(void) HackerContext::OMSetRenderTargetsAndUnorderedAccessViews(THIS_
@@ -3404,7 +3503,7 @@ STDMETHODIMP_(void) HackerContext::OMSetRenderTargetsAndUnorderedAccessViews(THI
 		LeaveCriticalSection(&G->mCriticalSection);
 	}
 
-	mOrigContext1->OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs, ppRenderTargetViews, pDepthStencilView,
+	_orig->OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs, ppRenderTargetViews, pDepthStencilView,
 		UAVStartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
 }
 
@@ -3414,7 +3513,7 @@ STDMETHODIMP_(void) HackerContext::DrawAuto(THIS)
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
-		mOrigContext1->DrawAuto();
+		_orig->DrawAuto();
 	AfterDraw(c);
 }
 
@@ -3428,7 +3527,7 @@ STDMETHODIMP_(void) HackerContext::DrawIndexedInstancedIndirect(THIS_
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
-		mOrigContext1->DrawIndexedInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		_orig->DrawIndexedInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
 	AfterDraw(c);
 }
 
@@ -3442,7 +3541,7 @@ STDMETHODIMP_(void) HackerContext::DrawInstancedIndirect(THIS_
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
-		mOrigContext1->DrawInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+		_orig->DrawInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
 	AfterDraw(c);
 }
 
@@ -3453,7 +3552,7 @@ STDMETHODIMP_(void) HackerContext::ClearRenderTargetView(THIS_
 	__in  const FLOAT ColorRGBA[4])
 {
 	RunViewCommandList(mHackerDevice, this, &G->clear_rtv_command_list, pRenderTargetView, false);
-	mOrigContext1->ClearRenderTargetView(pRenderTargetView, ColorRGBA);
+	_orig->ClearRenderTargetView(pRenderTargetView, ColorRGBA);
 	RunViewCommandList(mHackerDevice, this, &G->post_clear_rtv_command_list, pRenderTargetView, true);
 }
 
@@ -3489,7 +3588,7 @@ void STDMETHODCALLTYPE HackerContext::CopySubresourceRegion1(
 	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pDstResource);
 
-	mOrigContext1->CopySubresourceRegion1(pDstResource, DstSubresource, DstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox, CopyFlags);
+	_orig->CopySubresourceRegion1(pDstResource, DstSubresource, DstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox, CopyFlags);
 	
 	UpdateTextureSubresourceStateFromCopy(pDstResource, DstSubresource, DstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox, CopyFlags);
 }
@@ -3513,7 +3612,7 @@ void STDMETHODCALLTYPE HackerContext::UpdateSubresource1(
 	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pDstResource);
 
-	mOrigContext1->UpdateSubresource1(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch, CopyFlags);
+	_orig->UpdateSubresource1(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch, CopyFlags);
 
 	// TODO: Track resource hash updates
 
@@ -3532,14 +3631,14 @@ void STDMETHODCALLTYPE HackerContext::DiscardResource(
 	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pResource);
 
-	mOrigContext1->DiscardResource(pResource);
+	_orig->DiscardResource(pResource);
 }
 
 void STDMETHODCALLTYPE HackerContext::DiscardView(
 	/* [annotation] */
 	_In_  ID3D11View *pResourceView)
 {
-	mOrigContext1->DiscardView(pResourceView);
+	_orig->DiscardView(pResourceView);
 }
 
 
@@ -3555,7 +3654,7 @@ void STDMETHODCALLTYPE HackerContext::VSSetConstantBuffers1(
 	/* [annotation] */
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
-	mOrigContext1->VSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->VSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3571,7 +3670,7 @@ void STDMETHODCALLTYPE HackerContext::HSSetConstantBuffers1(
 	/* [annotation] */
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
-	mOrigContext1->HSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->HSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3587,7 +3686,7 @@ void STDMETHODCALLTYPE HackerContext::DSSetConstantBuffers1(
 	/* [annotation] */
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
-	mOrigContext1->DSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->DSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3604,7 +3703,7 @@ void STDMETHODCALLTYPE HackerContext::GSSetConstantBuffers1(
 	/* [annotation] */
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
-	mOrigContext1->GSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->GSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3621,7 +3720,7 @@ void STDMETHODCALLTYPE HackerContext::PSSetConstantBuffers1(
 	/* [annotation] */
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
-	mOrigContext1->PSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->PSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3638,7 +3737,7 @@ void STDMETHODCALLTYPE HackerContext::CSSetConstantBuffers1(
 	/* [annotation] */
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
-	mOrigContext1->CSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->CSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3655,7 +3754,7 @@ void STDMETHODCALLTYPE HackerContext::VSGetConstantBuffers1(
 	/* [annotation] */
 	_Out_writes_opt_(NumBuffers)  UINT *pNumConstants)
 {
-	mOrigContext1->VSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->VSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3672,7 +3771,7 @@ void STDMETHODCALLTYPE HackerContext::HSGetConstantBuffers1(
 	/* [annotation] */
 	_Out_writes_opt_(NumBuffers)  UINT *pNumConstants)
 {
-	mOrigContext1->HSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->HSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3689,7 +3788,7 @@ void STDMETHODCALLTYPE HackerContext::DSGetConstantBuffers1(
 	/* [annotation] */
 	_Out_writes_opt_(NumBuffers)  UINT *pNumConstants)
 {
-	mOrigContext1->DSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->DSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3705,7 +3804,7 @@ void STDMETHODCALLTYPE HackerContext::GSGetConstantBuffers1(
 	/* [annotation] */
 	_Out_writes_opt_(NumBuffers)  UINT *pNumConstants)
 {
-	mOrigContext1->GSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->GSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3721,7 +3820,7 @@ void STDMETHODCALLTYPE HackerContext::PSGetConstantBuffers1(
 	/* [annotation] */
 	_Out_writes_opt_(NumBuffers)  UINT *pNumConstants)
 {
-	mOrigContext1->PSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->PSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3737,7 +3836,7 @@ void STDMETHODCALLTYPE HackerContext::CSGetConstantBuffers1(
 	/* [annotation] */
 	_Out_writes_opt_(NumBuffers)  UINT *pNumConstants)
 {
-	mOrigContext1->CSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	_orig->CSGetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -3747,7 +3846,7 @@ void STDMETHODCALLTYPE HackerContext::SwapDeviceContextState(
 	/* [annotation] */
 	_Out_opt_  ID3DDeviceContextState **ppPreviousState)
 {
-	mOrigContext1->SwapDeviceContextState(pState, ppPreviousState);
+	_orig->SwapDeviceContextState(pState, ppPreviousState);
 
 	// If a game or overlay creates separate context state objects we won't
 	// have had a chance to bind the 3DMigoto resources when it was
@@ -3769,7 +3868,7 @@ void STDMETHODCALLTYPE HackerContext::ClearView(
 	// the existing RTV / DSV / UAV clear command lists instead for
 	// compatibility with engines that might use this if the feature level
 	// is high enough, and the others if it is not.
-	mOrigContext1->ClearView(pView, Color, pRect, NumRects);
+	_orig->ClearView(pView, Color, pRect, NumRects);
 }
 
 
@@ -3780,5 +3879,5 @@ void STDMETHODCALLTYPE HackerContext::DiscardView1(
 	_In_reads_opt_(NumRects)  const D3D11_RECT *pRects,
 	UINT NumRects)
 {
-	mOrigContext1->DiscardView1(pResourceView, pRects, NumRects);
+	_orig->DiscardView1(pResourceView, pRects, NumRects);
 }

@@ -17,7 +17,6 @@
 #include "HackerDevice.h"
 #include "HackerContext.h"
 #include "Override.h"
-#include "D3D11Wrapper.h"
 #include "IniHandler.h"
 #include "profiling.h"
 #include "Hunting.h"
@@ -948,7 +947,7 @@ static bool ParseClearView(const wchar_t *section,
 	// allows a single value to be specified to clear all channels in RTVs
 	// and UAVs. Note that this is done after noting the DSV values because
 	// we never want to propagate the depth value to the stencil value:
-	for (idx = max(1, idx); idx < 4; idx++) {
+	for (idx = std::max(1, idx); idx < 4; idx++) {
 		operation->uval[idx] = operation->uval[idx - 1];
 		operation->fval[idx] = operation->fval[idx - 1];
 	}
@@ -1513,9 +1512,6 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		return ParseFrameAnalysisDump(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
 	if (!wcscmp(key, L"special")) {
-		if (!wcscmp(val->c_str(), L"upscaling_switch_bb"))
-			return AddCommandToList(new UpscalingFlipBBCommand(section), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
-
 		if (!wcscmp(val->c_str(), L"draw_3dmigoto_overlay"))
 			return AddCommandToList(new Draw3DMigotoOverlayCommand(section), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
 	}
@@ -1965,6 +1961,8 @@ void StoreCommand::run(CommandListState* state)
 	if (!src_resource)
 	{
 		LogInfo("StoreCommand: Failed to acquire source resource\n");
+		if (src_view)
+			src_view->Release();
 		return;
 	}
 
@@ -2019,6 +2017,8 @@ void StoreCommand::run(CommandListState* state)
 	}
 
 	src_resource->Release();
+	if (src_view)
+		src_view->Release();
 }
 
 // Calculate the source copy region needed to retrieve a value from the buffer.
@@ -2332,7 +2332,7 @@ static void FillInMissingInfo(ResourceCopyTargetType type, ID3D11Resource *resou
 		// Do not allow an existing buffer size to exceed the actual resource size.
 		// Otherwise, use the complete buffer.
 		if (*buf_size)
-			*buf_size = min(*buf_size, desc.ByteWidth);
+			*buf_size = std::min(*buf_size, desc.ByteWidth);
 		else
 			*buf_size = desc.ByteWidth;
 
@@ -2450,24 +2450,6 @@ void FrameAnalysisDumpCommand::run(CommandListState *state)
 bool FrameAnalysisDumpCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
 	return (G->hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
-}
-
-UpscalingFlipBBCommand::UpscalingFlipBBCommand(wstring section) :
-	ini_section(section)
-{
-	G->upscaling_command_list_using_explicit_bb_flip = true;
-}
-
-UpscalingFlipBBCommand::~UpscalingFlipBBCommand()
-{
-	G->upscaling_command_list_using_explicit_bb_flip = false;
-}
-
-void UpscalingFlipBBCommand::run(CommandListState *state)
-{
-	COMMAND_LIST_LOG(state, "[%S] special = upscaling_switch_bb\n", ini_section.c_str());
-
-	G->bb_is_upscaling_bb = false;
 }
 
 void Draw3DMigotoOverlayCommand::run(CommandListState *state)
@@ -3642,7 +3624,7 @@ static void UpdateWindowInfo(CommandListState *state)
 		return;
 
 	if (G->hWnd)
-		CursorUpscalingBypass_GetClientRect(G->hWnd, &state->window_rect);
+		GetClientRect(G->hWnd, &state->window_rect);
 	else
 		LogDebug("UpdateWindowInfo: No hWnd\n");
 }
@@ -3653,11 +3635,11 @@ static void UpdateCursorInfo(CommandListState *state)
 		return;
 
 	state->cursor_info.cbSize = sizeof(CURSORINFO);
-	CursorUpscalingBypass_GetCursorInfo(&state->cursor_info);
+	GetCursorInfo(&state->cursor_info);
 	memcpy(&state->cursor_window_coords, &state->cursor_info.ptScreenPos, sizeof(POINT));
 
 	if (G->hWnd)
-		CursorUpscalingBypass_ScreenToClient(G->hWnd, &state->cursor_window_coords);
+		ScreenToClient(G->hWnd, &state->cursor_window_coords);
 	else
 		LogDebug("UpdateCursorInfo: No hWnd\n");
 }
@@ -4995,7 +4977,7 @@ bool CommandArgumentReader::Fail() const
 		L"%*s^ %ls\n"
 		L"  [%ls] @ [%ls]\n",
 		prefix.c_str(), m_input.c_str(),
-		(int)(min(prefix.size() + m_error_pos, prefix.size() + m_input.size())), L"", error,
+		(int)(std::min(prefix.size() + m_error_pos, prefix.size() + m_input.size())), L"", error,
 		m_section, m_ini_namespace->c_str());
 
 	return false;
@@ -5621,7 +5603,7 @@ DEFINE_OPERATOR(exp2_operator,          "exp2",      exp2(rhs));
 DEFINE_OPERATOR(log_operator,           "log",       log(rhs));
 DEFINE_OPERATOR(log2_operator,          "log2",      log2(rhs));
 
-DEFINE_OPERATOR(saturate_operator,      "saturate",  max(0.0, min(rhs, 1.0)));
+DEFINE_OPERATOR(saturate_operator,      "saturate",  std::max(0.0f, std::min(rhs, 1.0f)));
 
 DEFINE_OPERATOR(random_operator,        "random",    random(rhs));
 
@@ -6359,7 +6341,7 @@ bool CommandListOperand::parse_ini_param(const wstring* operand, const wstring* 
 	if (ParseIniParamName(operand->c_str(), &param_idx, &param_component)) {
 		type = ParamOverrideType::INI_PARAM;
 		// Reserve space in IniParams for this variable:
-		G->iniParamsReserved = max(G->iniParamsReserved, param_idx + 1);
+		G->iniParamsReserved = std::max(G->iniParamsReserved, param_idx + 1);
 		return operand_allowed_in_context(type, scope);
 	}
 	return false;
@@ -6518,7 +6500,7 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 		goto bail;
 
 	// Reserve space in IniParams for this variable:
-	G->iniParamsReserved = max(G->iniParamsReserved, param->param_idx + 1);
+	G->iniParamsReserved = std::max(G->iniParamsReserved, param->param_idx + 1);
 
 	param->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
 	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(param));
@@ -7866,7 +7848,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 
 			for (item = 0; item < tex1d_desc.ArraySize; item++) {
 				for (level = 0; level < tex1d_desc.MipLevels; level++) {
-					index = D3D11CalcSubresource(level, item, max(tex1d_desc.MipLevels, 1));
+					index = D3D11CalcSubresource(level, item, std::max(tex1d_desc.MipLevels, 1u));
 					reason = "Error mapping source staging Texture1D\n";
 					if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 						goto err;
@@ -7930,7 +7912,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 
 			for (item = 0; item < tex2d_desc.ArraySize; item++) {
 				for (level = 0; level < tex2d_desc.MipLevels; level++) {
-					index = D3D11CalcSubresource(level, item, max(tex2d_desc.MipLevels, 1));
+					index = D3D11CalcSubresource(level, item, std::max(tex2d_desc.MipLevels, 1u));
 					reason = "Error mapping source staging Texture2D\n";
 					if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 						goto err;
@@ -9728,13 +9710,14 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 	if (!state || !state->mHackerContext || !state->mOrigContext1)
 		return;
 
+	const unsigned current_frame_number = G->frame_no;
 	const unsigned current_call_number = state->mHackerContext->GetCallNumber();
 
 	// A snapshot is taken at most once per draw.
 	if (active)
 	{
-		// In particular, don't reset distances when another snapshot operation runs in the same draw.
-		if (call_number == current_call_number)
+        // A snapshot is reusable only within the same frame AND draw.
+        if (frame_number == current_frame_number && call_number == current_call_number)
 			return;
 
 		// Clear existing snapshot.
@@ -9743,6 +9726,7 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 
 	// Mark the snapshot as active for this draw.
 	active = true;
+	frame_number = current_frame_number;
 	call_number = current_call_number;
 
 	// Resolve the resource slots declared by the currently bound pixel shader.
@@ -9837,9 +9821,9 @@ void RestoreInitialTexturesOperation::run(CommandListState* state)
 	if (!snapshot.active)
 		return;
 
-	// The snapshot must be restored using the same draw in which it was captured.
+	// The snapshot must be restored using the same frame AND draw in which it was captured.
 	// Clear it if that invariant has been violated.
-	if (snapshot.call_number != state->mHackerContext->GetCallNumber())
+	if (snapshot.frame_number != G->frame_no || snapshot.call_number != state->mHackerContext->GetCallNumber())
 	{
 		assert(false);
 		snapshot.Clear();
@@ -9956,8 +9940,8 @@ void SlotFilterOperation::ReplaceBestMatchingTextures(
 		const uint8_t distance = distances[slot];
 
 		// Replace only slots tied at this filter's global best distance.
-		// Also require the distance to improve on the best match already accepted for this slot during the current draw.
-		if (distance != best_distance || distance >= snapshot.hamming_distance[slot])
+		// Also require the distance to be the same or improve on the best match already accepted for this slot during the current draw.
+		if (distance != best_distance || distance > snapshot.hamming_distance[slot])
 			continue;
 
 		// Configure the inherited destination to target this pixel-shader slot.
@@ -9984,12 +9968,12 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 	unsigned current_call_number = state->mHackerContext->GetCallNumber();
 
 	// All matching operations must use the snapshot captured for the current draw.
-	if (!snapshot.active || current_call_number != snapshot.call_number)
+	if (!snapshot.active || snapshot.frame_number != G->frame_no || snapshot.call_number != current_call_number)
 	{
 		// Try to capture a snapshot automatically.
 		snapshot.SnapshotInitialTextures(state);
 
-		if (!snapshot.active || current_call_number != snapshot.call_number)
+		if (!snapshot.active || snapshot.frame_number != G->frame_no || snapshot.call_number != current_call_number)
 		{
 			assert(false);
 			return;
@@ -10018,7 +10002,7 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 	// Resolve the replacement resource and view using the inherited source target.
 	source_info.resource = src.GetResource(state, &source_info, &dst);
 
-	if (!source_info.resource)
+if (!source_info.resource && src.type != ResourceCopyTargetType::EMPTY)
 	{
 		if (source_info.view)
 			source_info.view->Release();
@@ -10034,7 +10018,8 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 	if (source_info.view)
 		source_info.view->Release();
 
-	source_info.resource->Release();
+	if (source_info.resource)
+		source_info.resource->Release();
 }
 
 void SlotFilterOperation::run(CommandListState* state)
@@ -11163,23 +11148,17 @@ static ID3D11Resource *share_resource(ID3D11Resource *res, ID3D11View *held_view
 	return res;
 }
 
-// The back buffer, either the one the game was given or the one really being presented.
-// They differ when upscaling is on,
-// which is what makes "bb" worth spelling out as two more targets.
-static ID3D11Resource *get_back_buffer(CommandListState *state, bool fake, const char *which)
+static ID3D11Resource *get_back_buffer(CommandListState *state)
 {
 	HackerSwapChain *mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
 	ID3D11Resource *res = NULL;
 
 	if (!mHackerSwapChain) {
-		COMMAND_LIST_LOG(state, "  Unable to get access to %sswap chain\n", which);
+		COMMAND_LIST_LOG(state, "  Unable to get access to swap chain\n");
 		return NULL;
 	}
 
-	if (fake)
-		mHackerSwapChain->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
-	else
-		mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+	mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 
 	return res;
 }
@@ -11313,16 +11292,10 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		COMMAND_LIST_LOG(state, "  \"this\"  is not valid in this context\n");
 		return NULL;
 
-	// bb is the one the game presents to,
-	// which is the fake swap chain's buffer only while upscaling is on:
 	case ResourceCopyTargetType::SWAP_CHAIN:
-		return get_back_buffer(state, G->bb_is_upscaling_bb, "");
-
 	case ResourceCopyTargetType::REAL_SWAP_CHAIN:
-		return get_back_buffer(state, false, "real ");
-
 	case ResourceCopyTargetType::FAKE_SWAP_CHAIN:
-		return get_back_buffer(state, true, "fake ");
+		return get_back_buffer(state);
 	}
 
 	return NULL;
@@ -12457,12 +12430,12 @@ static ID3D11Buffer *RecreateCompatibleBuffer(
 	// currently bound range, while buf_src_size retains the backing-buffer size.
 	UINT max_dst_size = new_desc.ByteWidth;
 	if (src_is_cb && *buf_src_size)
-		max_dst_size = max(max_dst_size, *buf_src_size);
+		max_dst_size = std::max(max_dst_size, *buf_src_size);
 
 	if (dst_size > 0) {
 		// Preserve the requested copy length up to the available buffer extent.
 		// Do not truncate it to the visible constant-buffer range.
-		dst_size = min(dst_size, max_dst_size);
+		dst_size = std::min(dst_size, max_dst_size);
 	} else {
 		dst_size = new_desc.ByteWidth;
 	}
@@ -12473,7 +12446,7 @@ static ID3D11Buffer *RecreateCompatibleBuffer(
 		// be a multiple of 16, so round up if necessary, and it cannot
 		// be larger than 4096 x 4 component x 4 byte constants.
 		dst_size = (dst_size + 15) & ~0xf;
-		dst_size = min(dst_size, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16);
+		dst_size = std::min(dst_size, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16u);
 
 		// Constant buffers cannot be structured, so clear that flag
 		// and the stride that came with it. D3D11 ignores a stride
@@ -13443,7 +13416,7 @@ static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resour
 
 	for (item = 0; item < desc.ArraySize; item++) {
 		for (level = 0; level < desc.MipLevels; level++) {
-			index = D3D11CalcSubresource(level, item, max(desc.MipLevels, 1));
+			index = D3D11CalcSubresource(level, item, std::max(desc.MipLevels, 1u));
 			state->mOrigContext1->ResolveSubresource(dst, index, src, index, fmt);
 		}
 	}
@@ -13462,7 +13435,7 @@ static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource 
 	// byte count. Calculate the requested end and clamp it to the source buffer's
 	// total size so the copy does not extend beyond the source.
 	UINT available_size = buf_src_size - *src_offset;
-	UINT copy_size = min(buf_dst_size, available_size);
+	UINT copy_size = std::min(buf_dst_size, available_size);
 	src_box.left = *src_offset;
 	src_box.right = *src_offset + copy_size;
 
