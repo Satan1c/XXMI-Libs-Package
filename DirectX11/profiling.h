@@ -73,6 +73,7 @@ namespace Profiling {
 	extern Overhead shaderregex_overhead;
 	extern Overhead cursor_overhead;
 	extern std::wstring text;
+	extern UINT64 text_revision;
 	extern std::wstring cto_warning;
 	extern INT64 interval;
 	extern bool freeze;

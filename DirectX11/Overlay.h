@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
 #include <wrl.h>
@@ -35,6 +36,16 @@ private:
 	HackerContext* mHackerContext;
 
 	DirectX::XMUINT2 mResolution;
+
+	// Profiling text clipped to the lines that fit on screen.
+	// Rebuilt only when the text, back buffer size or start y changes.
+	bool mProfilingCacheValid = false;
+	UINT64 mProfilingRevision = 0;
+	DirectX::XMUINT2 mProfilingResolution = {};
+	float mProfilingY = 0;
+	std::wstring mProfilingVisibleText;
+	DirectX::XMFLOAT2 mProfilingSize = {};
+
 	std::unique_ptr<DirectX::SpriteBatch> mSpriteBatch;
 	std::unique_ptr<DirectX::CommonStates> mStates;
 	std::unique_ptr<DirectX::BasicEffect> mEffect;
@@ -93,6 +104,7 @@ private:
 	void DrawShaderInfoLines(float *y);
 	void DrawNotices(float *y);
 	void DrawProfiling(float *y);
+	void UpdateProfilingLayout(float y);
 	void DrawRectangle(float x, float y, float w, float h, float r, float g, float b, float opacity);
 	void DrawOutlinedString(DirectX::SpriteFont *font, wchar_t const *text, DirectX::XMFLOAT2 const &position, DirectX::FXMVECTOR color);
 
