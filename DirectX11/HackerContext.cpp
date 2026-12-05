@@ -553,6 +553,7 @@ template <class ID3D11Shader,
 void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 hash, const wchar_t *shader_type)
 {
 	ID3D11Shader *orig_shader = NULL, *patched_shader = NULL;
+	ID3D11ClassLinkage *linkage = NULL;
 	ID3D11ClassInstance *class_instances[256];
 	ShaderReloadMap::iterator orig_info_i;
 	OriginalShaderInfo *orig_info = NULL;
@@ -768,14 +769,43 @@ void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 
 		goto out_drop;
 
 	// We have bytecode for a replacement shader - create it and bind it in
-	// time for this draw call:
+	// time for this draw call.
+	// The driver call can be slow and Create* is free-threaded,
+	// so make it without holding the global lock.
+	// The linkage is referenced:
+	// another thread can release the map entry while we are unlocked:
+	linkage = orig_info->linkage;
+	if (linkage)
+		linkage->AddRef();
+	LeaveCriticalSection(&G->mCriticalSection);
+
 	hr = (mOrigDevice1->*CreateShader)(patched_bytecode.data(), patched_bytecode.size(),
-			orig_info->linkage, &patched_shader);
+			linkage, &patched_shader);
+	if (linkage)
+		linkage->Release();
+
+	EnterCriticalSectionPretty(&G->mCriticalSection);
 	CleanupShaderMaps(patched_shader);
 	if (FAILED(hr)) {
 		LogInfo("    *** Creating replacement shader failed\n");
 		goto out_drop;
 	}
+
+	// While we were unlocked the map entry may have been released,
+	// its handle reused, or a replacement published by another thread
+	// (e.g. a shader reload).
+	// In those cases ours is redundant:
+	// release it rather than leak it or overwrite the published one:
+	orig_info_i = lookup_reloaded_shader(shader);
+	if (orig_info_i == G->mReloadedShaders.end()
+	 || orig_info_i->second.hash != hash
+	 || orig_info_i->second.replacement) {
+		LogInfo("%S %016I64x replacement was published or the shader released during creation, dropping ours\n",
+				shader_type, hash);
+		patched_shader->Release();
+		goto out_drop;
+	}
+	orig_info = &orig_info_i->second;
 
 	// Update replacement map so we don't have to repeat this process.
 	// Not updating the bytecode in the replaced shader map - we do that
