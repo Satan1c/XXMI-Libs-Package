@@ -14050,7 +14050,7 @@ void ResourceCopyOperation::LogBindFlags(CommandListState* state, ResourceCopyTa
 // False if there is no such resource to bind.
 bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info)
 {
-	RecreateCompatibleResource(&ini_line, &src, &dst_target, src_info->resource, cache.resource, cache.pool, src_info->view, cache.view,
+	RecreateCompatibleResource(log_line ? log_line : &ini_line, &src, &dst_target, src_info->resource, cache.resource, cache.pool, src_info->view, cache.view,
 		state, options, src_info->stride, src_info->offset, src_info->format, &src_info->size, &dst_info->size);
 
 	if (!*cache.resource) {
@@ -15445,15 +15445,18 @@ void PoolRangeCopyOperation::run(CommandListState *state)
 	if (order == Order::SKIP)
 		return;
 
-	// A local operation, as the command itself is shared by every context running it:
-	ResourceCopyOperation element_op;
+	// Per thread, as the command itself is shared by every context running it,
+	// and reused because building one per draw allocates:
+	thread_local ResourceCopyOperation element_op;
 	element_op.options = options;
-	element_op.ini_line = ini_line;
+	element_op.log_line = &ini_line;
 	element_op.src.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
 	element_op.dst.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
 
 	for (unsigned n = 0; n < src_count; n++)
 		CopyElement(state, element_op, src_first, dst_first, order == Order::BACKWARD ? src_count - 1 - n : n);
+
+	element_op.log_line = nullptr;
 }
 
 #pragma endregion PoolRangeCopyOperation

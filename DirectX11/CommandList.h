@@ -1510,6 +1510,10 @@ public:
 	// resolved binding is handed back through here instead of being bound.
 	DeferredBinding *deferred = nullptr;
 
+	// Logged in place of ini_line by an operation standing in for a command,
+	// which has no ini_line of its own.
+	wstring *log_line = nullptr;
+
 	ResourceCopyOperation();
 	~ResourceCopyOperation();
 
