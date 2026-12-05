@@ -2026,6 +2026,7 @@ static void LogRegionCopy(ID3D11Texture2D *srcTex, ID3D11Texture2D *dstTex,
 
 	srcTex->GetDesc(&srcDesc);
 	dstTex->GetDesc(&dstDesc);
+
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 		srcHash = GetResourceHash(srcTex);
 		dstHash = GetResourceHash(dstTex);
