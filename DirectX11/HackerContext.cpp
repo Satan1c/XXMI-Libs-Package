@@ -2023,6 +2023,24 @@ STDMETHODIMP_(void) HackerContext::RSSetScissorRects(THIS_
 	 _orig->RSSetScissorRects(NumRects, pRects);
 }
 
+static void LogRegionCopy(ID3D11Texture2D *srcTex, ID3D11Texture2D *dstTex,
+		UINT DstX, UINT DstY, const D3D11_BOX *pSrcBox)
+{
+	D3D11_TEXTURE2D_DESC srcDesc, dstDesc;
+	uint32_t srcHash, dstHash;
+
+	srcTex->GetDesc(&srcDesc);
+	dstTex->GetDesc(&dstDesc);
+	EnterCriticalSectionPretty(&G->mCriticalSection);
+		srcHash = GetResourceHash(srcTex);
+		dstHash = GetResourceHash(dstTex);
+	LeaveCriticalSection(&G->mCriticalSection);
+
+	LogDebug("CopySubresourceRegion %08lx (%u:%u x %u:%u / %u x %u) -> %08lx (%u x %u / %u x %u)\n",
+			srcHash, pSrcBox->left, pSrcBox->right, pSrcBox->top, pSrcBox->bottom, srcDesc.Width, srcDesc.Height,
+			dstHash, DstX, DstY, dstDesc.Width, dstDesc.Height);
+}
+
 /*
  * Used for CryEngine games like Lichdom that copy a 2D rectangle from the
  * colour render target to a texture as an input for transparent refraction
@@ -2034,9 +2052,9 @@ bool HackerContext::ExpandRegionCopy(ID3D11Resource *pDstResource, UINT DstX,
 {
 	ID3D11Texture2D *srcTex = (ID3D11Texture2D*)pSrcResource;
 	ID3D11Texture2D *dstTex = (ID3D11Texture2D*)pDstResource;
-	D3D11_TEXTURE2D_DESC srcDesc, dstDesc;
+	D3D11_TEXTURE2D_DESC dstDesc;
 	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
-	uint32_t srcHash, dstHash;
+	uint32_t dstHash;
 	TextureOverrideMap::iterator i;
 
 	if (!pSrcResource || !pDstResource || !pSrcBox)
@@ -2047,16 +2065,15 @@ bool HackerContext::ExpandRegionCopy(ID3D11Resource *pDstResource, UINT DstX,
 	if (srcDim != dstDim || srcDim != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
 		return false;
 
-	srcTex->GetDesc(&srcDesc);
-	dstTex->GetDesc(&dstDesc);
+	if (gLogVerbosity >= LogVerbosity::DEBUG)
+		LogRegionCopy(srcTex, dstTex, DstX, DstY, pSrcBox);
+
+	if (G->mTextureOverrideMap.empty())
+		return false;
+
 	EnterCriticalSectionPretty(&G->mCriticalSection);
-		srcHash = GetResourceHash(srcTex);
 		dstHash = GetResourceHash(dstTex);
 	LeaveCriticalSection(&G->mCriticalSection);
-
-	LogDebug("CopySubresourceRegion %08lx (%u:%u x %u:%u / %u x %u) -> %08lx (%u x %u / %u x %u)\n",
-			srcHash, pSrcBox->left, pSrcBox->right, pSrcBox->top, pSrcBox->bottom, srcDesc.Width, srcDesc.Height, 
-			dstHash, DstX, DstY, dstDesc.Width, dstDesc.Height);
 
 	i = lookup_textureoverride(dstHash);
 	if (i == G->mTextureOverrideMap.end())
@@ -2064,6 +2081,8 @@ bool HackerContext::ExpandRegionCopy(ID3D11Resource *pDstResource, UINT DstX,
 
 	if (!i->second.begin()->expand_region_copy)
 		return false;
+
+	dstTex->GetDesc(&dstDesc);
 
 	memcpy(replaceBox, pSrcBox, sizeof(D3D11_BOX));
 	*replaceDstX = 0;
