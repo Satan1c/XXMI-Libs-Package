@@ -2907,8 +2907,8 @@ static void ParseShaderOverrideSections()
 	//  We actually already lock the entire config reload, so this is redundant -DSS
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
-	G->mShaderOverrideMap.clear();
 	G->shader_override_generation++;
+	G->mShaderOverrideMap.clear();
 
 	lower = ini_sections.lower_bound(wstring(L"ShaderOverride"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderOverride"));
