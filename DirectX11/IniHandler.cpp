@@ -23,6 +23,8 @@
 #include "vector"
 #include <locale>
 #include <cmath>
+#include <limits>
+#include <cwctype>
 
 #define INI_FILENAME L"d3dx.ini"
 
@@ -1226,44 +1228,137 @@ inline bool ConvertExpressionToFloat(float expr, float& out) noexcept
 	return true;
 }
 
-// std::from_chars only accepts narrow characters. Numeric literals are pure
-// ASCII, so a value containing anything else is left to the expression parser.
+// std::from_chars only accepts narrow characters.
+// Numeric literals are pure ASCII once the leading whitespace is skipped,
+// so a value containing anything else is left to the expression parser.
+// The whitespace set is iswspace, as wcstoll and wcstof used,
+// and a single '+' is dropped since from_chars rejects it.
 static bool NarrowNumericLiteral(const wstring& val, std::string& out)
 {
 	out.clear();
 	out.reserve(val.size());
 
-	for (wchar_t c : val)
+	size_t i = 0;
+	while (i < val.size() && std::iswspace(val[i]))
+		i++;
+
+	for (; i < val.size(); i++)
 	{
-		if (c > 0x7F)
+		if (val[i] > 0x7F)
 			return false;
-		out.push_back(static_cast<char>(c));
+		out.push_back(static_cast<char>(val[i]));
 	}
+
+	// Leave the '+' of "+-5" or "++5" in place so from_chars rejects them.
+	if (out.size() > 1 && out[0] == '+' && out[1] != '+' && out[1] != '-')
+		out.erase(0, 1);
 
 	return true;
 }
 
-bool ParseFloatValue(const wchar_t* section, const wchar_t* key, const wstring& val, float& out, bool warn = true, const wstring* ini_namespace_override = nullptr)
+// Returns false when the value is not a plain numeric literal.
+// On out_of_range from_chars leaves the output untouched,
+// so the caller picks the value from the text in `narrow`.
+template <typename T, typename... Args>
+static bool TryParseNumericLiteral(const wstring& val, std::string& narrow, T& out, std::errc& ec, Args... args)
+{
+	// wcstoll and wcstof read an empty value as a literal zero.
+	if (val.empty())
+	{
+		out = T{};
+		ec = std::errc{};
+		narrow.clear();
+		return true;
+	}
+
+	if (!NarrowNumericLiteral(val, narrow))
+		return false;
+
+	const char* first = narrow.data();
+	const char* last = first + narrow.size();
+	auto result = std::from_chars(first, last, out, args...);
+	ec = result.ec;
+
+	return result.ptr == last && ec != std::errc::invalid_argument;
+}
+
+// Hex floats (0x1p3) have no from_chars equivalent without stripping the prefix,
+// so anything it rejects gets the wcstof it replaced; this keeps the accepted set.
+static bool TryParseFloatWithWcstof(const wstring& val, float& out)
+{
+	wchar_t* end = nullptr;
+	float parsed = std::wcstof(val.c_str(), &end);
+
+	if (*end != L'\0')
+		return false;
+
+	// wcstof returns ±HUGE_VALF on overflow and ±0 or a denormal on underflow:
+	// ERANGE needs no remapping.
+	out = parsed;
+
+	return true;
+}
+
+// Without an exponent a decimal literal underflows only as a pure fraction
+// (0.000...1); with one, the exponent sign decides.
+// Mantissa digit counts that offset the exponent are not considered.
+static bool DecimalLiteralUnderflows(const std::string& narrow)
+{
+	const size_t exponent = narrow.find_first_of("eE");
+	if (exponent != std::string::npos)
+		return exponent + 1 < narrow.size() && narrow[exponent + 1] == '-';
+
+	const size_t digits = (narrow[0] == '-') ? 1 : 0;
+	return digits < narrow.size() && (narrow[digits] == '0' || narrow[digits] == '.');
+}
+
+// from_chars leaves the output untouched on out_of_range.
+// It does not say whether the literal overflowed or underflowed.
+// A double parse covers values that are out of range only for float:
+// narrowing it gives a denormal, ±0 or ±inf as wcstof would.
+// Beyond double the literal text decides, since nothing wider is available.
+static float FloatLiteralOutOfRangeValue(const std::string& narrow)
+{
+	const char* first = narrow.data();
+	const char* last = first + narrow.size();
+
+	double wide = 0;
+	if (std::from_chars(first, last, wide).ec == std::errc{})
+	{
+		// Narrowing a double beyond float's finite range is undefined behaviour.
+		if (std::fabs(wide) > std::numeric_limits<float>::max())
+			return std::copysign(std::numeric_limits<float>::infinity(), wide);
+
+		return static_cast<float>(wide);
+	}
+
+	const bool negative = narrow[0] == '-';
+	if (DecimalLiteralUnderflows(narrow))
+		return negative ? -0.0f : 0.0f;
+
+	return negative ? -std::numeric_limits<float>::infinity() : std::numeric_limits<float>::infinity();
+}
+
+// Whole-string literal only: for callers that must not use the expression parser.
+bool TryParseFloatLiteral(const wstring& val, float& out)
 {
 	std::string narrow;
+	std::errc ec;
 
-	if (NarrowNumericLiteral(val, narrow))
+	if (TryParseNumericLiteral(val, narrow, out, ec))
 	{
-		const char* first = narrow.data();
-		const char* last = first + narrow.size();
-		auto [ptr, ec] = std::from_chars(first, last, out);
-
-		if (ptr == last && ec != std::errc::invalid_argument)
-		{
-			if (ec == std::errc::result_out_of_range)
-			{
-				// from_chars left `out` untouched: overflow -> ±inf, underflow -> ±0.
-				float magnitude = FloatLiteralUnderflows(first, ptr, std::chars_format::general) ? 0.0f : std::numeric_limits<float>::infinity();
-				out = (narrow[0] == '-') ? -magnitude : magnitude;
-			}
-			return true;
-		}
+		if (ec == std::errc::result_out_of_range)
+			out = FloatLiteralOutOfRangeValue(narrow);
+		return true;
 	}
+
+	return TryParseFloatWithWcstof(val, out);
+}
+
+bool ParseFloatValue(const wchar_t* section, const wchar_t* key, const wstring& val, float& out, bool warn = true, const wstring* ini_namespace_override = nullptr)
+{
+	if (TryParseFloatLiteral(val, out))
+		return true;
 
 	return ParseIniExpression(ini_namespace_override, section, key, val, out, warn, ConvertExpressionToFloat);
 }
@@ -1296,21 +1391,22 @@ inline bool ConvertExpressionToInt(float expr, int& out) noexcept
 bool ParseIntValue(const wchar_t* section, const wchar_t* key, const wstring& val, int& out, bool warn = false, const wstring* ini_namespace_override = nullptr)
 {
 	std::string narrow;
+	std::errc ec;
+	long long n = 0;
 
-	if (NarrowNumericLiteral(val, narrow))
+	if (TryParseNumericLiteral(val, narrow, n, ec, 10))
 	{
-		const char* first = narrow.data();
-		const char* last = first + narrow.size();
-		long long n = 0;
-		auto [ptr, ec] = std::from_chars(first, last, n, 10);
-
-		if (ptr == last && ec != std::errc::invalid_argument)
+		if (ec == std::errc::result_out_of_range)
 		{
-			if (ec == std::errc::result_out_of_range)
-			{
-				// Saturate integer literal overflow.
-				out = (narrow[0] == '-') ? INT_MIN : INT_MAX;
-			}
+			// Saturate integer literal overflow.
+			out = (narrow[0] == '-') ? INT_MIN : INT_MAX;
+		}
+		else
+		{
+			if (n < INT_MIN)
+				out = INT_MIN;
+			else if (n > INT_MAX)
+				out = INT_MAX;
 			else
 			{
 				if (n < INT_MIN)
