@@ -225,6 +225,11 @@ struct XInputState_t {
 };
 static XInputState_t XInputState[4];
 
+// Polling XInputGetState is slow, so only do it while a controller binding exists.
+// Set by the XInputButton constructor, including via button lists;
+// cleared along with the bindings on reload.
+static bool xinput_binding_registered = false;
+
 bool XInputButton::_CheckState(int controller)
 {
 	XINPUT_GAMEPAD *gamepad = &XInputState[controller].state.Gamepad;
@@ -288,6 +293,7 @@ XInputButton::XInputButton(const wchar_t *keyName) :
 	if (_wcsnicmp(keyName, L"XB", 2))
 		throw keyParseError;
 	keyName += 2;
+	xinput_binding_registered = true;
 
 	if (*keyName >= L'1' && *keyName <= L'4') {
 		controller = *keyName - L'1';
@@ -537,6 +543,7 @@ void ClearKeyBindings()
 		delete *i;
 
 	actions.clear();
+	xinput_binding_registered = false;
 }
 
 static bool IsAdditionalForegroundWindow(HWND hwnd)
@@ -581,7 +588,7 @@ bool DispatchInputEvents(HackerDevice *device)
 	if (!CheckForegroundWindow())
 		return false;
 
-	for (j = 0; j < 4; j++) {
+	for (j = 0; xinput_binding_registered && j < 4; j++) {
 		// Stagger polling controllers that were not connected last
 		// frame over four seconds to minimise performance impact,
 		// which has been observed to be extremely significant.
