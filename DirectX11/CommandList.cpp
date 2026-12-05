@@ -40,10 +40,14 @@ std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 
 // Adds consistent "3DMigoto" prefix to frame analysis log with appropriate
 // level of indentation for the current recursion level. Using a
-// macro instead of a function for this to concatenate static strings:
+// macro instead of a function for this to concatenate static strings.
+// It is also what keeps the arguments from being evaluated
+// (a slot name, say) when neither the frame analysis log nor the debug log is on.
+// An open log file still gets the call, because that is what closes it once analysis ends:
 #define COMMAND_LIST_LOG(state, fmt, ...) \
 	do { \
-		(state)->mHackerContext->FrameAnalysisLog("3DMigoto%*s " fmt, state->recursion + state->extra_indent, "", __VA_ARGS__); \
+		if (G->analyse_frame || gLogDebug || (state)->mHackerContext->FrameAnalysisLogIsOpen()) \
+			(state)->mHackerContext->FrameAnalysisLog("3DMigoto%*s " fmt, state->recursion + state->extra_indent, "", __VA_ARGS__); \
 	} while (0)
 
 // %f prints the tiny floats an @ identity encodes to as 0.000000,
@@ -517,6 +521,15 @@ static void CommandListFlushState(CommandListState* state)
 	}
 }
 
+// An empty list leaves the context exactly as it found it:
+// no state to set up, nothing to resolve, nothing to flush.
+// Binds pending on the context are the exception, since a run flushes them on its way out.
+static bool run_has_nothing_to_do(HackerContext *mHackerContext, CommandList *command_list)
+{
+	return command_list->ResolveCommandList()->commands.empty()
+		&& mHackerContext->mPendingBinds.Empty();
+}
+
 static void RunCommandListComplete(HackerDevice *mHackerDevice,
 		HackerContext *mHackerContext,
 		CommandList *command_list,
@@ -525,6 +538,9 @@ static void RunCommandListComplete(HackerDevice *mHackerDevice,
 		ID3D11View *view,
 		bool post)
 {
+	if (run_has_nothing_to_do(mHackerContext, command_list))
+		return;
+
 	CommandListState state;
 	state.mHackerDevice = mHackerDevice;
 	state.mHackerContext = mHackerContext;
@@ -585,6 +601,10 @@ void RunViewCommandList(HackerDevice *mHackerDevice,
 		bool post)
 {
 	ID3D11Resource *res = NULL;
+
+	// Before GetResource(), whose AddRef and Release are the cost being skipped:
+	if (run_has_nothing_to_do(mHackerContext, command_list))
+		return;
 
 	if (view)
 		view->GetResource(&res);
@@ -1568,14 +1588,16 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 	if (target.IsRange() && !target.ResolveRange(state, &first, &count))
 		return;
 
+	// Each slot or element of a range is checked through a local target,
+	// rather than rewriting the command's own, which every context running it shares.
+	// Kept across the slots so that none of them pays to build it or to grow the matches again:
+	TextureOverrideMatches matches;
+	ResourceCopyTarget range_target;
+	ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
+
 	saved_this = state->this_target;
 	for (unsigned s = 0; s < count; s++) {
-		TextureOverrideMatches matches;
-		// Each slot or element of a range is checked through a local target,
-		// rather than rewriting the command's own, which every context
-		// running it shares:
-		ResourceCopyTarget range_target;
-		ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
+		matches.clear();
 
 		if (target.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE) {
 			// Range bounds are element indices on every pool type, and
@@ -12035,15 +12057,15 @@ void ResolvedResource::Release()
 ResolvedResourceScope::ResolvedResourceScope(CommandListState *state) :
 	owner(state)
 {
-	owner->resolved_resources = resolved;
-	owner->resolved_capacity = ARRAYSIZE(resolved);
+	owner->resolved_resources = reinterpret_cast<ResolvedResource*>(storage);
+	owner->resolved_capacity = CAPACITY;
 	owner->resolved_count = 0;
 }
 
 ResolvedResourceScope::~ResolvedResourceScope()
 {
 	for (unsigned i = 0; i < owner->resolved_count; i++)
-		resolved[i].Release();
+		owner->resolved_resources[i].Release();
 
 	owner->resolved_resources = NULL;
 	owner->resolved_capacity = 0;
@@ -12104,7 +12126,7 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 		}
 
 		if (state->resolved_count < state->resolved_capacity) {
-			entry = &state->resolved_resources[state->resolved_count++];
+			entry = new (&state->resolved_resources[state->resolved_count++]) ResolvedResource();
 			entry->key = key;
 		}
 	}
