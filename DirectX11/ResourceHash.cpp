@@ -1622,9 +1622,13 @@ ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 		// lock held to protect it's notices data structure.      //
 		//                                                        //
 		////////////////////////////////////////////////////////////
-		EnterCriticalSectionPretty(&G->mResourcesLock);
-		G->mResources.erase(resource);
-		LeaveCriticalSection(&G->mResourcesLock);
+		// Detach the entry under the lock but free it after the unlock:
+		// freeing large cached buffers under it stalls the render thread.
+		{
+			EnterCriticalSectionPretty(&G->mResourcesLock);
+			auto detached = G->mResources.extract(resource);
+			LeaveCriticalSection(&G->mResourcesLock);
+		}
 		delete this;
 	}
 	return ret;
