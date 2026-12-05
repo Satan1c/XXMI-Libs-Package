@@ -7397,11 +7397,27 @@ static HRESULT ReadFileToMemory(const wstring &filename, std::vector<uint8_t> &d
 	return hr;
 }
 
+// Reads the file first so that only resource creation runs under the lock.
+template <typename CreateFn>
+static HRESULT CreateFromFileData(const wstring &filename, CreateFn create)
+{
+	std::vector<uint8_t> data;
+
+	HRESULT hr = ReadFileToMemory(filename, data);
+	if (FAILED(hr))
+		return hr;
+
+	LockResourceCreationMode();
+	hr = create(data);
+	UnlockResourceCreationMode();
+
+	return hr;
+}
+
 void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 {
 	wstring ext;
 	HRESULT hr;
-	std::vector<uint8_t> data;
 
 	switch (override_type) {
 		case CustomResourceType::BUFFER:
@@ -7441,27 +7457,21 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	ext = filename.substr(filename.rfind(L"."));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = ReadFileToMemory(filename, data);
-		if (SUCCEEDED(hr)) {
-			LockResourceCreationMode();
-			hr = DirectX::CreateDDSTextureFromMemoryEx(mOrigDevice1,
+		hr = CreateFromFileData(filename, [&](std::vector<uint8_t> &data) {
+			return DirectX::CreateDDSTextureFromMemoryEx(mOrigDevice1,
 					data.data(), data.size(), 0,
 					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
 					GetDDSFlags(), &resource, NULL, NULL);
-			UnlockResourceCreationMode();
-		}
+		});
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = ReadFileToMemory(filename, data);
-		if (SUCCEEDED(hr)) {
-			DirectX::WIC_LOADER_FLAGS wic_flags = GetWICFlags(filename);
-			LockResourceCreationMode();
-			hr = DirectX::CreateWICTextureFromMemoryEx(mOrigDevice1,
+		DirectX::WIC_LOADER_FLAGS wic_flags = GetWICFlags(filename);
+		hr = CreateFromFileData(filename, [&](std::vector<uint8_t> &data) {
+			return DirectX::CreateWICTextureFromMemoryEx(mOrigDevice1,
 					data.data(), data.size(), 0,
 					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
 					wic_flags, &resource, NULL);
-			UnlockResourceCreationMode();
-		}
+		});
 	}
 	if (SUCCEEDED(hr)) {
 		device = mOrigDevice1;
