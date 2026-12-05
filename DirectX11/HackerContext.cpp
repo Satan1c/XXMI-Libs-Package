@@ -532,6 +532,16 @@ void HackerContext::ProcessShaderOverride(ShaderOverride *shaderOverride, bool i
 	}
 }
 
+// RevertMissingShaders leaves the original shader in the replacement slot,
+// holding its own reference. That is not a published patch: overwrite it.
+static bool is_reverted_replacement(ShaderReloadMap::iterator orig_info_i, ID3D11DeviceChild *shader)
+{
+	ShaderReplacementMap::iterator original = lookup_original_shader(shader);
+
+	return original != G->mOriginalShaders.end()
+		&& orig_info_i->second.replacement == original->second;
+}
+
 // This function will run the ShaderRegex engine to automatically patch shaders
 // on the fly and/or insert command lists on the fly. This may seem like a
 // slightly unusual place to run this, but the reason is because of another
@@ -803,13 +813,18 @@ void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 
 	}
 	orig_info = &orig_info_i->second;
 
-	if (orig_info->replacement) {
-		// Another thread published a replacement (e.g. a shader reload):
+	if (orig_info->replacement && !is_reverted_replacement(orig_info_i, shader)) {
+		// Another thread published a patched replacement (e.g. a shader reload):
 		// release ours rather than overwrite it, and bind the published one.
 		// The map keeps owning that reference, as it does for ours below.
 		patched_shader->Release();
 		patched_shader = static_cast<ID3D11Shader*>(orig_info->replacement);
 	} else {
+		// Drop the reference RevertMissingShaders took on the original:
+		// the map will own ours instead.
+		if (orig_info->replacement)
+			orig_info->replacement->Release();
+
 		// Update replacement map so we don't have to repeat this process.
 		// Not updating the bytecode in the replaced shader map:
 		// we do that elsewhere, but I think that is a bug.
