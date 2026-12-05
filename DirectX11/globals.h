@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <memory>
+#include <atomic>
 
 #include "DllMain.h"
 #include "DirectXMath.h"
@@ -603,6 +604,9 @@ struct Globals
 	int mSelectedHullShaderPos;
 
 	ShaderOverrideMap mShaderOverrideMap;
+	// Bumped whenever mShaderOverrideMap gains or loses entries:
+	// contexts then know their cached ShaderOverride pointers are stale.
+	std::atomic<UINT64> shader_override_generation{1};
 	TextureOverrideMap mTextureOverrideMap;
 	FuzzyTextureOverrides mFuzzyTextureOverrides;
 

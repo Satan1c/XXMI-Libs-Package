@@ -1165,45 +1165,47 @@ void HackerContext::BeforeDraw(DrawContext &data)
 
 	// Override settings?
 	if (!G->mShaderOverrideMap.empty()) {
-		ShaderOverrideMap::iterator i;
+		ShaderOverride *shader_override;
 
 		// One flush for the binds of all the runs below, before the draw:
 		PendingBindsHold hold(this);
 
-		i = lookup_shaderoverride(mCurrentVertexShader);
-		if (i != G->mShaderOverrideMap.end()) {
-			data.post_commands[0] = &i->second.post_command_list;
-			ProcessShaderOverride(&i->second, false, &data);
+		// Fetched right before each run, not up front:
+		// a run may reload the ini and leave earlier pointers dangling.
+		shader_override = GetBoundShaderOverride(mVertexShaderOverride, mCurrentVertexShader);
+		if (shader_override) {
+			data.post_commands[0] = &shader_override->post_command_list;
+			ProcessShaderOverride(shader_override, false, &data);
 		}
 
 		if (mCurrentHullShader) {
-			i = lookup_shaderoverride(mCurrentHullShader);
-			if (i != G->mShaderOverrideMap.end()) {
-				data.post_commands[1] = &i->second.post_command_list;
-				ProcessShaderOverride(&i->second, false, &data);
+			shader_override = GetBoundShaderOverride(mHullShaderOverride, mCurrentHullShader);
+			if (shader_override) {
+				data.post_commands[1] = &shader_override->post_command_list;
+				ProcessShaderOverride(shader_override, false, &data);
 			}
 		}
 
 		if (mCurrentDomainShader) {
-			i = lookup_shaderoverride(mCurrentDomainShader);
-			if (i != G->mShaderOverrideMap.end()) {
-				data.post_commands[2] = &i->second.post_command_list;
-				ProcessShaderOverride(&i->second, false, &data);
+			shader_override = GetBoundShaderOverride(mDomainShaderOverride, mCurrentDomainShader);
+			if (shader_override) {
+				data.post_commands[2] = &shader_override->post_command_list;
+				ProcessShaderOverride(shader_override, false, &data);
 			}
 		}
 
 		if (mCurrentGeometryShader) {
-			i = lookup_shaderoverride(mCurrentGeometryShader);
-			if (i != G->mShaderOverrideMap.end()) {
-				data.post_commands[3] = &i->second.post_command_list;
-				ProcessShaderOverride(&i->second, false, &data);
+			shader_override = GetBoundShaderOverride(mGeometryShaderOverride, mCurrentGeometryShader);
+			if (shader_override) {
+				data.post_commands[3] = &shader_override->post_command_list;
+				ProcessShaderOverride(shader_override, false, &data);
 			}
 		}
 
-		i = lookup_shaderoverride(mCurrentPixelShader);
-		if (i != G->mShaderOverrideMap.end()) {
-			data.post_commands[4] = &i->second.post_command_list;
-			ProcessShaderOverride(&i->second, true, &data);
+		shader_override = GetBoundShaderOverride(mPixelShaderOverride, mCurrentPixelShader);
+		if (shader_override) {
+			data.post_commands[4] = &shader_override->post_command_list;
+			ProcessShaderOverride(shader_override, true, &data);
 		}
 
 		OverrideInputLayout();
@@ -1914,7 +1916,8 @@ STDMETHODIMP_(void) HackerContext::GSSetShader(THIS_
 		 &G->mVisitedGeometryShaders,
 		 G->mSelectedGeometryShader,
 		 &mCurrentGeometryShader,
-		 &mCurrentGeometryShaderHandle);
+		 &mCurrentGeometryShaderHandle,
+		 &mGeometryShaderOverride);
 }
 
 STDMETHODIMP_(void) HackerContext::IASetPrimitiveTopology(THIS_
@@ -2056,16 +2059,14 @@ bool HackerContext::BeforeDispatch(DispatchContext *context)
 
 	// Override settings?
 	if (!G->mShaderOverrideMap.empty()) {
-		ShaderOverrideMap::iterator i;
-
-		i = lookup_shaderoverride(mCurrentComputeShader);
-		if (i != G->mShaderOverrideMap.end()) {
-			context->post_commands = &i->second.post_command_list;
+		ShaderOverride *shader_override = GetBoundShaderOverride(mComputeShaderOverride, mCurrentComputeShader);
+		if (shader_override) {
+			context->post_commands = &shader_override->post_command_list;
 			// XXX: Not using ProcessShaderOverride() as a
 			// lot of it's logic doesn't really apply to
 			// compute shaders. The main thing we care
 			// about is the command list, so just run that:
-			RunCommandList(mHackerDevice, this, &i->second.command_list, &context->call_info, false);
+			RunCommandList(mHackerDevice, this, &shader_override->command_list, &context->call_info, false);
 			return !context->call_info.skip;
 		}
 	}
@@ -2544,7 +2545,8 @@ STDMETHODIMP_(void) HackerContext::HSSetShader(THIS_
 		 &G->mVisitedHullShaders,
 		 G->mSelectedHullShader,
 		 &mCurrentHullShader,
-		 &mCurrentHullShaderHandle);
+		 &mCurrentHullShaderHandle,
+		 &mHullShaderOverride);
 }
 
 STDMETHODIMP_(void) HackerContext::HSSetSamplers(THIS_
@@ -2592,7 +2594,8 @@ STDMETHODIMP_(void) HackerContext::DSSetShader(THIS_
 		 &G->mVisitedDomainShaders,
 		 G->mSelectedDomainShader,
 		 &mCurrentDomainShader,
-		 &mCurrentDomainShaderHandle);
+		 &mCurrentDomainShaderHandle,
+		 &mDomainShaderOverride);
 }
 
 STDMETHODIMP_(void) HackerContext::DSSetSamplers(THIS_
@@ -2651,6 +2654,28 @@ STDMETHODIMP_(void) HackerContext::CSSetUnorderedAccessViews(THIS_
 }
 
 
+void HackerContext::ResolveShaderOverride(BoundShaderOverride *bound, UINT64 hash)
+{
+	// Read before the lookup: if the map changes in between,
+	// the next draw sees a newer generation and resolves again.
+	bound->generation = G->shader_override_generation;
+	bound->override = NULL;
+
+	if (!G->mShaderOverrideMap.empty()) {
+		ShaderOverrideMap::iterator i = lookup_shaderoverride(hash);
+		if (i != G->mShaderOverrideMap.end())
+			bound->override = &i->second;
+	}
+}
+
+ShaderOverride* HackerContext::GetBoundShaderOverride(BoundShaderOverride &bound, UINT64 hash)
+{
+	if (bound.generation != G->shader_override_generation)
+		ResolveShaderOverride(&bound, hash);
+
+	return bound.override;
+}
+
 // C++ function template of common code shared by all XXSetShader functions:
 template <class ID3D11Shader,
 	 void (__stdcall ID3D11DeviceContext::*OrigSetShader)(THIS_
@@ -2667,7 +2692,8 @@ STDMETHODIMP_(void) HackerContext::SetShader(THIS_
 	std::set<UINT64> *visitedShaders,
 	UINT64 selectedShader,
 	UINT64 *currentShaderHash,
-	ID3D11Shader **currentShaderHandle)
+	ID3D11Shader **currentShaderHandle,
+	BoundShaderOverride *currentShaderOverride)
 {
 	ID3D11Shader *repl_shader = pShader;
 
@@ -2737,6 +2763,8 @@ STDMETHODIMP_(void) HackerContext::SetShader(THIS_
 		*currentShaderHash = 0;
 	}
 
+	ResolveShaderOverride(currentShaderOverride, *currentShaderHash);
+
 	// Call through to original XXSetShader, but pShader may have been replaced.
 	(_orig->*OrigSetShader)(repl_shader, ppClassInstances, NumClassInstances);
 }
@@ -2753,7 +2781,8 @@ STDMETHODIMP_(void) HackerContext::CSSetShader(THIS_
 		 &G->mVisitedComputeShaders,
 		 G->mSelectedComputeShader,
 		 &mCurrentComputeShader,
-		 &mCurrentComputeShaderHandle);
+		 &mCurrentComputeShaderHandle,
+		 &mComputeShaderOverride);
 }
 
 STDMETHODIMP_(void) HackerContext::CSSetSamplers(THIS_
@@ -3399,7 +3428,8 @@ STDMETHODIMP_(void) HackerContext::VSSetShader(THIS_
 		 &G->mVisitedVertexShaders,
 		 G->mSelectedVertexShader,
 		 &mCurrentVertexShader,
-		 &mCurrentVertexShaderHandle);
+		 &mCurrentVertexShaderHandle,
+		 &mVertexShaderOverride);
 }
 
 STDMETHODIMP_(void) HackerContext::PSSetShaderResources(THIS_
@@ -3425,7 +3455,8 @@ STDMETHODIMP_(void) HackerContext::PSSetShader(THIS_
 		 &G->mVisitedPixelShaders,
 		 G->mSelectedPixelShader,
 		 &mCurrentPixelShader,
-		 &mCurrentPixelShaderHandle);
+		 &mCurrentPixelShaderHandle,
+		 &mPixelShaderOverride);
 
 	if (pPixelShader) {
 		// Set custom depth texture.

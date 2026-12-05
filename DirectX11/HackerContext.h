@@ -31,6 +31,15 @@ class HackerDevice;
 enum class FrameAnalysisOptions;
 struct ShaderOverride;
 
+// The ShaderOverride of a bound shader, resolved when the shader is set.
+// Valid only while generation matches G->shader_override_generation:
+// the map may have been rebuilt since.
+struct BoundShaderOverride
+{
+	ShaderOverride *override = NULL;
+	UINT64 generation = 0;
+};
+
 
 struct DrawContext
 {
@@ -187,6 +196,8 @@ private:
 		D3D11_MAPPED_SUBRESOURCE *pMappedResource);
 	void TrackAndDivertUnmap(ID3D11Resource *pResource, UINT Subresource);
 	void ProcessShaderOverride(ShaderOverride *shaderOverride, bool isPixelShader, DrawContext *data);
+	void ResolveShaderOverride(BoundShaderOverride *bound, UINT64 hash);
+	ShaderOverride* GetBoundShaderOverride(BoundShaderOverride &bound, UINT64 hash);
 	ID3D11PixelShader* SwitchPSShader(ID3D11PixelShader *shader);
 	ID3D11VertexShader* SwitchVSShader(ID3D11VertexShader *shader);
 	void RecordDepthStencil(ID3D11DepthStencilView *target);
@@ -219,7 +230,8 @@ private:
 		std::set<UINT64> *visitedShaders,
 		UINT64 selectedShader,
 		UINT64 *currentShaderHash,
-		ID3D11Shader **currentShaderHandle);
+		ID3D11Shader **currentShaderHandle,
+		BoundShaderOverride *currentShaderOverride);
 	template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 			UINT StartSlot,
 			UINT NumViews,
@@ -242,6 +254,14 @@ protected:
 	UINT64 mCurrentGeometryShader;
 	UINT64 mCurrentPixelShader;
 	UINT64 mCurrentComputeShader;
+
+	// Resolved at SetShader time so draws need no hash lookups:
+	BoundShaderOverride mVertexShaderOverride;
+	BoundShaderOverride mHullShaderOverride;
+	BoundShaderOverride mDomainShaderOverride;
+	BoundShaderOverride mGeometryShaderOverride;
+	BoundShaderOverride mPixelShaderOverride;
+	BoundShaderOverride mComputeShaderOverride;
 
 public:
 	// Takes ownership of one reference to pContext1.
