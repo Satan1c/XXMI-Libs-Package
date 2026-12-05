@@ -768,8 +768,8 @@ void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 
 	else
 		goto out_drop;
 
-	// We have bytecode for a replacement shader - create it and bind it in
-	// time for this draw call.
+	// We have bytecode for a replacement shader:
+	// create it and bind it in time for this draw call.
 	// The driver call can be slow and Create* is free-threaded,
 	// so make it without holding the global lock.
 	// The linkage is referenced:
@@ -792,28 +792,31 @@ void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 
 	}
 
 	// While we were unlocked the map entry may have been released,
-	// its handle reused, or a replacement published by another thread
-	// (e.g. a shader reload).
-	// In those cases ours is redundant:
-	// release it rather than leak it or overwrite the published one:
+	// or its handle reused: then there is nothing to bind to.
 	orig_info_i = lookup_reloaded_shader(shader);
 	if (orig_info_i == G->mReloadedShaders.end()
-	 || orig_info_i->second.hash != hash
-	 || orig_info_i->second.replacement) {
-		LogInfo("%S %016I64x replacement was published or the shader released during creation, dropping ours\n",
+	 || orig_info_i->second.hash != hash) {
+		LogInfo("%S %016I64x shader released during replacement creation, dropping ours\n",
 				shader_type, hash);
 		patched_shader->Release();
 		goto out_drop;
 	}
 	orig_info = &orig_info_i->second;
 
-	// Update replacement map so we don't have to repeat this process.
-	// Not updating the bytecode in the replaced shader map - we do that
-	// elsewhere, but I think that is a bug. Need to untangle that first.
-	if (orig_info->replacement)
-		orig_info->replacement->Release();
-	orig_info->replacement = patched_shader;
-	orig_info->infoText = tagline;
+	if (orig_info->replacement) {
+		// Another thread published a replacement (e.g. a shader reload):
+		// release ours rather than overwrite it, and bind the published one.
+		// The map keeps owning that reference, as it does for ours below.
+		patched_shader->Release();
+		patched_shader = static_cast<ID3D11Shader*>(orig_info->replacement);
+	} else {
+		// Update replacement map so we don't have to repeat this process.
+		// Not updating the bytecode in the replaced shader map:
+		// we do that elsewhere, but I think that is a bug.
+		// Need to untangle that first.
+		orig_info->replacement = patched_shader;
+		orig_info->infoText = tagline;
+	}
 
 	// Now that we've finished updating our data structures we can drop the
 	// critical section before calling into DirectX to bind the replacement
