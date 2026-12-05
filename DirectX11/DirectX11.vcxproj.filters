@@ -52,6 +52,7 @@
     <ClCompile Include="ShaderRegex.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
+    <ClCompile Include="ShaderFixesIndex.cpp" />
     <ClCompile Include="SoundEngine.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -254,6 +255,7 @@
     <ClInclude Include="ShaderRegex.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
+    <ClInclude Include="ShaderFixesIndex.h" />
     <ClInclude Include="SoundEngine.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>

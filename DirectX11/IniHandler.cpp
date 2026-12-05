@@ -17,6 +17,7 @@
 #include "Override.h"
 #include "Hunting.h"
 #include "ShaderRegex.h"
+#include "ShaderFixesIndex.h"
 #include "cursor.h"
 #include <chrono>
 
@@ -4994,6 +4995,7 @@ void LoadConfigFile()
 		}
 		// Create directory?
 		CreateDirectoryEnsuringAccess(G->SHADER_PATH);
+		RebuildShaderFixesIndex();
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->SHADER_CACHE_PATH, MAX_PATH))
 	{

@@ -195,6 +195,7 @@
     <ClCompile Include="ShaderRegex.cpp" />
     <ClCompile Include="SoundEngine.cpp" />
     <ClCompile Include="SoundWav.cpp" />
+    <ClCompile Include="ShaderFixesIndex.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -277,6 +278,7 @@
     <ClInclude Include="ShaderRegex.h" />
     <ClInclude Include="SoundEngine.h" />
     <ClInclude Include="SoundWav.h" />
+    <ClInclude Include="ShaderFixesIndex.h" />
     <ClInclude Include="..\vkeys.h" />
   </ItemGroup>
   <ItemGroup>

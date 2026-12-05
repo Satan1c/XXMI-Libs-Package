@@ -17,6 +17,7 @@
 #include "profiling.h"
 #include "FrameAnalysis.h"
 #include "ShaderRegex.h"
+#include "ShaderFixesIndex.h"
 
 // bo3b: For this routine, we have a lot of warnings in x64, from converting a size_t result into the needed
 //  DWORD type for the Write calls.  These are writing 256 byte strings, so there is never a chance that it 
@@ -844,6 +845,8 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 		return false;
 	}
 
+	ShaderFixesIndexAdd(fullName);
+
 	if (tagline)
 		fprintf_s(f, "%S\n", tagline->c_str());
 
@@ -914,6 +917,7 @@ static bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 	}
 
 	LogInfoW(L"    storing patched shader to %s\n", fullName);
+	ShaderFixesIndexAdd(fullName);
 
 	fwrite(hlslText->c_str(), 1, hlslText->size(), fw);
 
@@ -1154,6 +1158,8 @@ static void ReloadFixes(HackerDevice *device, void *private_data)
 
 		for (ShaderReloadMap::iterator iter = G->mReloadedShaders.begin(); iter != G->mReloadedShaders.end(); iter++)
 			iter->second.found = false;
+
+		RebuildShaderFixesIndex();
 
 		// Strict file name format, to allow renaming out of the way. 
 		// "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt"
