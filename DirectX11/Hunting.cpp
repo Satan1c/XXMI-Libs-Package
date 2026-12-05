@@ -1300,6 +1300,7 @@ static void AnalysePerf(HackerDevice *device, void *private_data)
 		Profiling::mode = Profiling::Mode::NONE;
 
 	Profiling::text.clear();
+	Profiling::text_revision++;
 	Profiling::clear();
 }
 
