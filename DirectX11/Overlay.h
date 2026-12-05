@@ -45,6 +45,7 @@ private:
 	float mProfilingY = 0;
 	std::wstring mProfilingVisibleText;
 	DirectX::XMFLOAT2 mProfilingSize = {};
+
 	std::unique_ptr<DirectX::SpriteBatch> mSpriteBatch;
 	std::unique_ptr<DirectX::CommonStates> mStates;
 	std::unique_ptr<DirectX::BasicEffect> mEffect;
