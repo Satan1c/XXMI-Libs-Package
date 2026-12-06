@@ -263,6 +263,9 @@
     <ClInclude Include="CommandList.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="UavCounter.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="Override.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>

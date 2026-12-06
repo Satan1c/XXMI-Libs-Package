@@ -12,6 +12,7 @@
 #include <DDSTextureLoader.h>
 
 #include "DrawCallInfo.h"
+#include "UavCounter.h"
 #include "ResourceHash.h"
 #include "HackerInputLayout.h"
 
@@ -618,6 +619,10 @@ public:
 	UINT buf_size;
 	DXGI_FORMAT format;
 
+	// Applied to a UAV slot whenever this resource is bound there;
+	// D3D11 only reads it for a view created with an append or counter flag:
+	UINT uav_counter;
+
 	UINT source_stride;
 
 	int max_copies_per_frame;
@@ -1095,6 +1100,7 @@ struct ResourceCopyInfo {
 	UINT offset = 0; // In bytes
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 	UINT size = 0;   // In bytes
+	UINT uav_counter = UAV_COUNT_KEEP; // Only for a UAV slot
 
 	ResourceCopyInfo() {}
 	ResourceCopyInfo(ID3D11Resource *resource, ID3D11View *view) :
@@ -1347,6 +1353,7 @@ struct DeferredBinding {
 	ID3D11View *view = nullptr;
 	UINT offset = 0;   // Constant buffers only, in bytes
 	UINT size = 0;
+	UINT uav_counter = UAV_COUNT_KEEP; // UAV slots only
 	bool assigned = false; // false: unless_null kept the current binding
 };
 
