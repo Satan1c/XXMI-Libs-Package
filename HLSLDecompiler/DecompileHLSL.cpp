@@ -6734,10 +6734,9 @@ public:
 		declaration +=
 			"#define cmp -\n";
 
-		if (G->IniParamsReg >= 0) {
-			declaration +=
-				"Texture1D<float4> IniParams : register(t" + std::to_string(G->IniParamsReg) + ");\n";
-		}
+		// Dumps need INI_PARAMS_REGISTER defined to compile;
+		// elsewhere, substitute the register on this line.
+		declaration += IniParamsDeclaration(G->IniParamsReg);
 
 		if (G->StereoParamsReg >= 0) {
 			declaration +=

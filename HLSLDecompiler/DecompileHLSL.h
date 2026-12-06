@@ -22,6 +22,15 @@ inline bool IniParamsRegisterDefined(int reg)
 	return reg >= 0 && reg < iniParamsRegisterCount;
 }
 
+// Empty when the macro is not defined for compiles, see above.
+inline std::string IniParamsDeclaration(int reg)
+{
+	if (!IniParamsRegisterDefined(reg))
+		return "";
+
+	return "Texture1D<float4> IniParams : register(INI_PARAMS_REGISTER);\n";
+}
+
 struct DecompilerSettings
 {
 	int StereoParamsReg;
