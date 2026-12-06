@@ -396,6 +396,21 @@ struct TextureOverrideCandidates
 	std::vector<TextureOverride*> fuzzy_matches;
 };
 
+// Deleter for malloc'd snapshot buffers that can hand their memory over.
+// Setting released stops it freeing a buffer that was moved to the spare.
+struct DataCacheDeleter
+{
+	size_t capacity = 0;
+	bool released = false;
+
+	void operator()(void* p) const { if (!released) free(p); }
+};
+
+struct FreeDeleter
+{
+	void operator()(void* p) const { free(p); }
+};
+
 // Tracks info about specific resource instances:
 struct ResourceHandleInfo
 {
@@ -420,6 +435,11 @@ struct ResourceHandleInfo
 	size_t cached_data_offset = 0;
 	size_t cached_data_size = 0;
 	//uint32_t cached_data_hash = 0;
+
+	// Spare buffer reused as the shadow of the next diverted Map.
+	// Never visible to snapshot readers; guarded like cached_data.
+	std::unique_ptr<uint8_t, FreeDeleter> spare_map_shadow;
+	size_t spare_map_shadow_capacity = 0;
 
 	std::unique_ptr<RegionHashesCache> region_hashes_cache;
 
@@ -453,6 +473,11 @@ struct ResourceHandleInfo
 	// Should be called when the underlying resource contents change.
 	void ClearDataCache();
 	uint8_t* GetCachedData();
+
+	uint8_t* TakeSpareMapShadow(size_t size);
+	// Takes ownership of buf, which must be malloc'd with capacity bytes.
+	void GiveSpareMapShadow(uint8_t* buf, size_t capacity);
+	void RecycleCachedData();
 
 	void CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash);
 	uint32_t GetCachedRegionHash(const RegionHashKeyL2& key);

@@ -2354,6 +2354,7 @@ void RegionHashesCache::Clear()
 void ResourceHandleInfo::InitializeDataCache(size_t size, size_t offset)
 {
 	//LogInfo("InitializeDataCache size=%d\n", size);
+	RecycleCachedData();
 	cached_data.reset();
 	cached_data_offset = offset;
 	cached_data_size = size;
@@ -2373,7 +2374,7 @@ void ResourceHandleInfo::SetDataCache(void* src, size_t size)
 	InitializeDataCache(size);
 
 	// Adopt memory pointer as shared_ptr, no re-allocation involved.
-	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), free);
+	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), DataCacheDeleter{size});
 
 	//cached_data_hash = crc32c_hw(0, GetCachedData(), size);
 	//LogInfo("SetDataCache size=%d, data_hash=%08lx\n", size, cached_data_hash);
@@ -2411,6 +2412,44 @@ void ResourceHandleInfo::SetDataCacheRegion(const void* src, size_t region_size,
 		region_hashes_cache->Invalidate(offset, offset + (UINT)region_size);
 
 	//cached_data_hash = crc32c_hw(0, cached_data, cached_data_size);
+}
+
+// Detaches the spare buffer if it holds at least size bytes. The caller owns it.
+uint8_t* ResourceHandleInfo::TakeSpareMapShadow(size_t size)
+{
+	if (!spare_map_shadow || spare_map_shadow_capacity < size)
+		return NULL;
+
+	spare_map_shadow_capacity = 0;
+	return spare_map_shadow.release();
+}
+
+// Keeps the larger of the new buffer and the current spare, freeing the other.
+void ResourceHandleInfo::GiveSpareMapShadow(uint8_t* buf, size_t capacity)
+{
+	if (!buf)
+		return;
+
+	if (spare_map_shadow && spare_map_shadow_capacity >= capacity) {
+		free(buf);
+		return;
+	}
+
+	spare_map_shadow.reset(buf);
+	spare_map_shadow_capacity = capacity;
+}
+
+// Moves the snapshot buffer to the spare when nothing else shares it.
+// Shared snapshots (use_count > 1) and buffers not from SetDataCache are left alone.
+void ResourceHandleInfo::RecycleCachedData()
+{
+	DataCacheDeleter* deleter = std::get_deleter<DataCacheDeleter>(cached_data);
+
+	if (!deleter || cached_data.use_count() != 1)
+		return;
+
+	deleter->released = true;
+	GiveSpareMapShadow(cached_data.get(), deleter->capacity);
 }
 
 uint8_t* ResourceHandleInfo::GetCachedData() {
