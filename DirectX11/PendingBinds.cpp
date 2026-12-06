@@ -1,4 +1,5 @@
 #include "PendingBinds.h"
+#include "log.h"
 
 static_assert(D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT % 64 == 0, "the dirty masks are whole words");
 static_assert(D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT <= 64, "the constant buffer dirty mask is one word");
@@ -224,6 +225,28 @@ void PendingBinds::BindConstantBufferRun(const Stage &stage, wchar_t shader_type
 		cb_region_setter(context, shader_type, first, end - first, buffers, cb_first, cb_counts);
 	else
 		cb_setter(context, shader_type, first, end - first, buffers);
+}
+
+// An unbalanced count would wrap, and KeptAtRunEnd() would then never let the binds go:
+// report it and stay at zero instead.
+void PendingBinds::Unhold()
+{
+	if (!held) {
+		LogOverlay(LOG_DIRE, "BUG: PendingBinds::Unhold without a matching Hold\n");
+		return;
+	}
+
+	held--;
+}
+
+void PendingBinds::LeaveRun()
+{
+	if (!run_depth) {
+		LogOverlay(LOG_DIRE, "BUG: PendingBinds::LeaveRun without a matching EnterRun\n");
+		return;
+	}
+
+	run_depth--;
 }
 
 // The stage mask is cleared before the references go, like the slot masks below:

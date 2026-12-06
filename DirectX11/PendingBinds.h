@@ -40,9 +40,9 @@ public:
 
 	// While held, the end of a top level run leaves the binds pending for the runs that follow:
 	void Hold() { held++; }
-	void Unhold() { held--; }
+	void Unhold();
 	void EnterRun() { run_depth++; }
-	void LeaveRun() { run_depth--; }
+	void LeaveRun();
 
 	// Only the outermost run may leave them pending:
 	// a nested one is started by a command that goes on to read the real slots.

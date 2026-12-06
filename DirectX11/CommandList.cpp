@@ -182,9 +182,6 @@ static bool has_pending_binds(CommandListState *state)
 
 void FlushPendingBinds(HackerContext *context)
 {
-	if (context->mPendingBinds.Empty())
-		return;
-
 	context->mPendingBinds.Flush(context->GetPassThroughOrigContext1(), SetShaderResourcesBatch, SetConstantBuffersBatch, SetConstantBufferRegionsBatch);
 }
 
