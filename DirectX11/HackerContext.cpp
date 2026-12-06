@@ -1454,6 +1454,37 @@ bool HackerContext::MapTrackRegionHashes(ID3D11Resource* pResource, D3D11_MAP Ma
 	return (buf_desc.BindFlags & (D3D11_BIND_FLAG)G->cache_resource_data) != 0;
 }
 
+// Takes the resource's spare buffer if it is big enough.
+// The lock matches UpdateResourceDataCacheFromMap, which publishes the snapshot.
+static void* TakeSpareMapShadow(ID3D11Resource *pResource, size_t size)
+{
+	void *spare = NULL;
+
+	EnterCriticalSectionPretty(&G->mCriticalSection);
+
+	ResourceHandleInfo *info = GetResourceHandleInfo(pResource);
+	if (info)
+		spare = info->TakeSpareMapShadow(size);
+
+	LeaveCriticalSection(&G->mCriticalSection);
+
+	return spare;
+}
+
+// Keeps a shadow buffer that was not adopted as the spare instead of freeing it.
+static void RecycleMapShadow(ID3D11Resource *pResource, void *shadow, size_t size)
+{
+	EnterCriticalSectionPretty(&G->mCriticalSection);
+
+	ResourceHandleInfo *info = GetResourceHandleInfo(pResource);
+	if (info)
+		info->GiveSpareMapShadow(static_cast<uint8_t*>(shadow), size);
+	else
+		free(shadow);
+
+	LeaveCriticalSection(&G->mCriticalSection);
+}
+
 void HackerContext::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
 		UINT Subresource, D3D11_MAP MapType, UINT MapFlags,
 		D3D11_MAPPED_SUBRESOURCE *pMappedResource)
@@ -1572,7 +1603,9 @@ void HackerContext::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
 			goto out_profile;
 	}
 
-	replace = malloc(map_info->size);
+	replace = TakeSpareMapShadow(pResource, map_info->size);
+	if (!replace)
+		replace = malloc(map_info->size);
 	if (!replace) {
 		LogInfo("TrackAndDivertMap out of memory\n");
 		goto out_profile;
@@ -1645,7 +1678,7 @@ void HackerContext::TrackAndDivertUnmap(ID3D11Resource *pResource, UINT Subresou
 					memcpy(map_info->orig_pData, map_info->map.pData, map_info->size);
 
 				if (deallocate_diverted_memory) {
-					free(map_info->map.pData);
+					RecycleMapShadow(pResource, map_info->map.pData, map_info->size);
 				}
 			}
 
