@@ -11,6 +11,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <sstream>
 #include <string_view>
 #include <system_error>
@@ -1592,8 +1593,10 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 	// rather than rewriting the command's own, which every context running it shares.
 	// Kept across the slots so that none of them pays to build it or to grow the matches again:
 	TextureOverrideMatches matches;
-	ResourceCopyTarget range_target;
-	ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
+	std::optional<ResourceCopyTarget> range_target;
+	if (target.IsRange())
+		range_target.emplace();
+	ResourceCopyTarget &checked = target.IsRange() ? *range_target : target;
 
 	saved_this = state->this_target;
 	for (unsigned s = 0; s < count; s++) {
@@ -1604,14 +1607,14 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 			// checking an element does not count as updating it:
 			CustomResource *element = pool_element(target.custom_resource_pool, first, s, false);
 
-			range_target.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
-			range_target.SetCustomResource(element);
+			range_target->type = ResourceCopyTargetType::CUSTOM_RESOURCE;
+			range_target->SetCustomResource(element);
 			COMMAND_LIST_LOG(state, "  checktextureoverride = %S\n", element ? element->name.c_str() : L"null");
 		} else if (target.IsRange()) {
-			range_target.type = target.type;
-			range_target.shader_type = target.shader_type;
-			range_target.slot = (unsigned)first + s;
-			COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(range_target, range_target.slot).c_str());
+			range_target->type = target.type;
+			range_target->shader_type = target.shader_type;
+			range_target->slot = (unsigned)first + s;
+			COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(*range_target, range_target->slot).c_str());
 		}
 
 		// A "this" resolved for the previous target would answer for this one:
