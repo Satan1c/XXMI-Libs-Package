@@ -2081,7 +2081,7 @@ public:
 	// Compound assignment: the expression "target op (rhs)",
 	// e.g. "$x + (1)" for "$x += 1", built from the tokens of both sides.
 	bool parse_compound(const wstring *target, const wstring *op, const wstring *rhs, const wstring *ini_namespace, CommandListScope *scope);
-	float evaluate(CommandListState *state, HackerDevice *device=NULL);
+	float evaluate(CommandListState *state, HackerDevice *device=NULL) { return evaluatable->evaluate(state, device); }
 	bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false);
 	bool optimise(HackerDevice *device);
 };

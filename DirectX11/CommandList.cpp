@@ -6057,11 +6057,6 @@ bool CommandListExpression::parse_compound(const wstring *target, const wstring 
 	}
 }
 
-float CommandListExpression::evaluate(CommandListState *state, HackerDevice *device)
-{
-	return evaluatable->evaluate(state, device);
-}
-
 bool CommandListExpression::static_evaluate(float *ret, HackerDevice *device, bool evaluate_variables)
 {
 	return evaluatable->static_evaluate(ret, device, evaluate_variables);
