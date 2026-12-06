@@ -212,3 +212,6 @@ public:
 
 	bool check_and_upgrade_interface(REFIID riid);
 };
+
+// Path of the _replace.bin that would be loaded or written for this shader.
+void ReplaceBinPath(wchar_t *path, const wchar_t *dir, UINT64 hash, const wchar_t *pShaderType);

@@ -641,6 +641,47 @@ static bool GetFileLastWriteTime(wchar_t *path, FILETIME *ftWrite)
 	return true;
 }
 
+// The cache name carries the register INI_PARAMS_REGISTER was compiled with:
+// changing ini_params then misses the old cache instead of reusing it.
+static void IniParamsCacheSuffix(wchar_t (&suffix)[16])
+{
+	suffix[0] = L'\0';
+	if (IniParamsRegisterDefined(G->IniParamsReg))
+		swprintf_s(suffix, L"_t%i", G->IniParamsReg);
+}
+
+// Steps `end` back over the suffix so the .txt name is derived from a keyed .bin name.
+static void StripIniParamsCacheSuffix(const wchar_t *path, wchar_t *&end)
+{
+	wchar_t suffix[16];
+	size_t len;
+
+	IniParamsCacheSuffix(suffix);
+	len = wcslen(suffix);
+	if (len && (size_t)(end - path) >= len && !wcsncmp(end - len, suffix, len))
+		end -= len;
+}
+
+static bool ReplaceSourceExists(const wchar_t *dir, UINT64 hash, const wchar_t *pShaderType)
+{
+	wchar_t txtPath[MAX_PATH];
+
+	swprintf_s(txtPath, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", dir, hash, pShaderType);
+	return GetFileAttributes(txtPath) != INVALID_FILE_ATTRIBUTES;
+}
+
+// With the source present the cache is ours: it gets the keyed name and is regenerated.
+// Without the source a shipped .bin cannot be recompiled,
+// so it keeps the unsuffixed name it was distributed under.
+void ReplaceBinPath(wchar_t *path, const wchar_t *dir, UINT64 hash, const wchar_t *pShaderType)
+{
+	wchar_t suffix[16] = L"";
+
+	if (ReplaceSourceExists(dir, hash, pShaderType))
+		IniParamsCacheSuffix(suffix);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace%ls.bin", dir, hash, pShaderType, suffix);
+}
+
 static bool CheckCacheTimestamp(HANDLE binHandle, wchar_t *binPath, FILETIME &pTimeStamp)
 {
 	FILETIME txtTime, binTime;
@@ -648,6 +689,7 @@ static bool CheckCacheTimestamp(HANDLE binHandle, wchar_t *binPath, FILETIME &pT
 
 	wcscpy_s(txtPath, MAX_PATH, binPath);
 	end = wcsstr(txtPath, L".bin");
+	StripIniParamsCacheSuffix(txtPath, end);
 	wcscpy_s(end, sizeof(L".bin"), L".txt");
 	if (GetFileLastWriteTime(txtPath, &txtTime) && GetFileTime(binHandle, NULL, NULL, &binTime)) {
 		// We need to compare the timestamp on the .bin and .txt files.
@@ -739,7 +781,7 @@ static bool LoadBinaryShaders(__in UINT64 hash, const wchar_t *pShaderType,
 {
 	wchar_t path[MAX_PATH];
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->SHADER_PATH, hash, pShaderType);
+	ReplaceBinPath(path, G->SHADER_PATH, hash, pShaderType);
 	if (LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp))
 		return true;
 
@@ -844,7 +886,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			// Cache binary replacement.
 			if (G->CACHE_SHADERS && pCode)
 			{
-				swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->SHADER_PATH, hash, pShaderType);
+				ReplaceBinPath(path, G->SHADER_PATH, hash, pShaderType);
 				FILE *fw;
 				wfopen_ensuring_access(&fw, path, L"wb");
 				if (fw)

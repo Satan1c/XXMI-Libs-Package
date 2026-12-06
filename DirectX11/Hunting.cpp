@@ -998,7 +998,9 @@ static bool shader_already_dumped(UINT64 hash, const char *type)
 		// could save them some hassle by dumping a new .txt file
 		// anyway... but for now erring on the side of warning and
 		// leaving it to the shaderhacker rather than assuming.
-		swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S_replace.bin", G->SHADER_PATH, hash, type);
+		wchar_t wtype[16];
+		swprintf_s(wtype, L"%S", type);
+		ReplaceBinPath(path, G->SHADER_PATH, hash, wtype);
 		ret += check_shader_file_already_exists(path, true);
 		swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S.bin", G->SHADER_PATH, hash, type);
 		ret += check_shader_file_already_exists(path, true);
