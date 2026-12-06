@@ -850,9 +850,9 @@ enum class ResourceCopyTargetType : uint32_t {
 	D3D_RESOURCE_MASK      = 0b00000000000000000000011111111110, // 0x000007FE
 
 	// Swap chains
-	SWAP_CHAIN             = 0b00000000000000000000100000000000, // 0x00000800
-	REAL_SWAP_CHAIN        = 0b00000000000000000001000000000000, // 0x00001000 - r_bb and f_bb read the same buffer as bb; kept for existing ini files
-	FAKE_SWAP_CHAIN        = 0b00000000000000000010000000000000, // 0x00002000
+	SWAP_CHAIN             = 0b00000000000000000000100000000000, // 0x00000800 - Meaning depends on whether or not upscaling has run yet this frame
+	REAL_SWAP_CHAIN        = 0b00000000000000000001000000000000, // 0x00001000 - need this for upscaling used with "r_bb"
+	FAKE_SWAP_CHAIN        = 0b00000000000000000010000000000000, // 0x00002000 - need this for upscaling used with "f_bb"
 	
 	SWAP_CHAIN_MASK        = 0b00000000000000000011100000000000, // 0x00003800
 
@@ -1134,7 +1134,8 @@ struct ResourceCopyInfo {
 
 // D3D11 keeps a resource's description behind a GetDesc() of its own per dimension,
 // with no field in common between the four.
-// This is whichever one applies, in the shape the <target>->Property accessors ask about.
+// This reads whichever one applies into the shape the <target>->Property accessors below ask about,
+// so that each of them is left with only the property it is for.
 struct ResourceDescInfo {
 	D3D11_RESOURCE_DIMENSION dimension = D3D11_RESOURCE_DIMENSION_UNKNOWN;
 	UINT width = 0;       // ByteWidth for a buffer
@@ -1185,6 +1186,10 @@ struct ResolvedResourceKey {
 // and the texture filter index worked out at most once however many conditions compare it.
 // Owns the references it resolved.
 struct ResolvedResource {
+	ResolvedResource() = default;
+	ResolvedResource(const ResolvedResource &) = delete;
+	ResolvedResource &operator=(const ResolvedResource &) = delete;
+
 	ResolvedResourceKey key;
 	ResourceCopyInfo info;
 
@@ -1286,7 +1291,6 @@ public:
 	ID3D11Resource *GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst=NULL,
 			CustomResource *resolved_custom=NULL);
 	void SetResource(CommandListState *state, const ResourceCopyInfo &binding);
-	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
 
 	void FindTextureOverrides(
 			CommandListState *state,
@@ -1327,6 +1331,8 @@ private:
 	ResolvedResource *ResolveForProperty(CommandListState *state, ResolvedResource *local);
 	bool PropertyCustomResource(CommandListState *state, CustomResource **custom_resource);
 	UINT BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info);
+
+	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
 
 	bool AcceptParsedTarget(IniParserResult ret, bool allow_range) const;
 	bool ParseRangeBounds(const wstring& text, size_t colon, const wstring* ini_namespace, CommandListScope* scope);
@@ -1519,7 +1525,7 @@ public:
 	void CopyResourceToPool(CommandListState* state, const ResourceCopyInfo& src_info);
 	// Copies a resolved source to the destination,
 	// then releases what the caller got from GetResource():
-	void CopyResolvedSource(CommandListState* state, ResourceCopyInfo& src_info);
+	void CopyResolvedSource(CommandListState* state, const ResourceCopyInfo& src_info);
 
 	void run(CommandListState*) override;
 	// Any option that affects pipeline state makes this false.
@@ -2036,6 +2042,8 @@ class ResolvedResourceScope {
 public:
 	explicit ResolvedResourceScope(CommandListState *state);
 	~ResolvedResourceScope();
+	ResolvedResourceScope(const ResolvedResourceScope &) = delete;
+	ResolvedResourceScope &operator=(const ResolvedResourceScope &) = delete;
 
 private:
 	// A run reads a handful of distinct things: vb0, vb2, so0, a couple of slots, a custom resource or two.
