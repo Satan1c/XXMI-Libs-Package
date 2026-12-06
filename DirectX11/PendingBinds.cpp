@@ -1,5 +1,7 @@
 #include "PendingBinds.h"
 
+#include <bit>
+
 static_assert(D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT % 64 == 0, "the dirty masks are whole words");
 static_assert(D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT <= 64, "the constant buffer dirty mask is one word");
 
@@ -231,20 +233,29 @@ void PendingBinds::ReleaseStage(Stage &stage)
 {
 	uint64_t released[MASK_WORDS];
 	uint64_t cb_released = stage.cb_dirty;
+	uint64_t any = cb_released;
 
 	for (unsigned i = 0; i < MASK_WORDS; i++) {
 		released[i] = stage.dirty[i];
+		any |= released[i];
 		stage.dirty[i] = 0;
 	}
 	stage.cb_dirty = 0;
 
-	for (unsigned slot = 0; slot < SLOT_COUNT; slot++) {
-		if ((released[slot / 64] >> (slot % 64) & 1) && stage.views[slot])
-			stage.views[slot]->Release();
+	if (!any)
+		return;
+
+	for (unsigned i = 0; i < MASK_WORDS; i++) {
+		for (uint64_t bits = released[i]; bits; bits &= bits - 1) {
+			ID3D11ShaderResourceView *view = stage.views[i * 64 + std::countr_zero(bits)];
+			if (view)
+				view->Release();
+		}
 	}
 
-	for (unsigned slot = 0; slot < CB_SLOT_COUNT; slot++) {
-		if ((cb_released >> slot & 1) && stage.cbs[slot].buffer)
-			stage.cbs[slot].buffer->Release();
+	for (uint64_t bits = cb_released; bits; bits &= bits - 1) {
+		ID3D11Buffer *buffer = stage.cbs[std::countr_zero(bits)].buffer;
+		if (buffer)
+			buffer->Release();
 	}
 }
