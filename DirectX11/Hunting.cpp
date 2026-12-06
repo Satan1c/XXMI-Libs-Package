@@ -377,6 +377,18 @@ ShaderCompileMacros::ShaderCompileMacros(const D3D_SHADER_MACRO *extra)
 	macros.push_back({ NULL, NULL });
 }
 
+// fxc only warns about a redefined macro (X4005) and the shader's own definition wins.
+// Warnings of a successful ShaderFixes compile only reach the log, so say it here.
+void WarnIfIniParamsRedefined(const char *path, ID3DBlob *errorMsgs)
+{
+	if (!errorMsgs)
+		return;
+
+	const char *msgs = (const char*)errorMsgs->GetBufferPointer();
+	if (strstr(msgs, "X4005") && strstr(msgs, "INI_PARAMS_REGISTER"))
+		LogOverlay(LOG_WARNING, "%s redefines INI_PARAMS_REGISTER, ini_params will not apply to it\n", path);
+}
+
 // This tracks any directories mentioned when including files, so that files in
 // those directories can include other files relative to themselves rather than
 // having to specify the include path relative to the initial source file.
@@ -572,6 +584,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 
 		LogInfo("    compile result for replacement HLSL shader: %x\n", ret);
 
+		WarnIfIniParamsRedefined(apath, pErrorMsgs);
 		if (pErrorMsgs)
 		{
 			LPVOID errMsg = pErrorMsgs->GetBufferPointer();

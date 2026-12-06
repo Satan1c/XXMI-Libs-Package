@@ -33,6 +33,7 @@ public:
 	const D3D_SHADER_MACRO* Get() const { return macros.data(); }
 };
 
+void WarnIfIniParamsRedefined(const char *path, ID3DBlob *errorMsgs);
 void TimeoutHuntingBuffers();
 void ParseHuntingSection();
 void DumpUsage(wchar_t *dir);

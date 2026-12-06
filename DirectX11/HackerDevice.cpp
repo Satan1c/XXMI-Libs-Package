@@ -880,6 +880,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 				fwrite(errMsg, 1, errSize - 1, LogFile);
 				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
 			}
+			WarnIfIniParamsRedefined(apath, errorMsgs);
 			if (errorMsgs)
 				errorMsgs->Release();
 
