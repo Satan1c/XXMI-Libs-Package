@@ -72,7 +72,7 @@ static bool can_share_call(ID3D11Buffer *buffer, bool region, UINT first, UINT c
 }
 
 PendingBinds::PendingBinds() :
-	pending(false)
+	dirty_stages(0)
 {
 	for (Stage &stage : stages) {
 		for (uint64_t &word : stage.dirty)
@@ -83,8 +83,7 @@ PendingBinds::PendingBinds() :
 
 PendingBinds::~PendingBinds()
 {
-	for (Stage &stage : stages)
-		ReleaseStage(stage);
+	ReleaseDirtyStages();
 }
 
 bool PendingBinds::RecordShaderResource(wchar_t shader_type, unsigned slot, ID3D11ShaderResourceView *view)
@@ -106,7 +105,7 @@ bool PendingBinds::RecordShaderResource(wchar_t shader_type, unsigned slot, ID3D
 
 	stage.views[slot] = view;
 	word |= bit;
-	pending = true;
+	dirty_stages |= 1u << index;
 
 	return true;
 }
@@ -132,7 +131,7 @@ bool PendingBinds::RecordConstantBuffer(wchar_t shader_type, unsigned slot, ID3D
 
 	stage.cbs[slot] = { buffer, first, count, region };
 	stage.cb_dirty |= bit;
-	pending = true;
+	dirty_stages |= 1u << index;
 
 	return true;
 }
@@ -142,14 +141,16 @@ bool PendingBinds::Flush(ID3D11DeviceContext1 *context, Setter setter, ConstantB
 	bool bound = false;
 
 	for (unsigned i = 0; i < STAGE_COUNT; i++) {
+		if (!(dirty_stages >> i & 1))
+			continue;
+
 		if (FlushStage(stages[i], STAGE_LETTERS[i], context, setter))
 			bound = true;
 		if (FlushConstantBuffers(stages[i], STAGE_LETTERS[i], context, cb_setter, cb_region_setter))
 			bound = true;
-		ReleaseStage(stages[i]);
 	}
 
-	pending = false;
+	ReleaseDirtyStages();
 
 	return bound;
 }
@@ -221,6 +222,19 @@ void PendingBinds::BindConstantBufferRun(const Stage &stage, wchar_t shader_type
 		cb_region_setter(context, shader_type, first, end - first, buffers, cb_first, cb_counts);
 	else
 		cb_setter(context, shader_type, first, end - first, buffers);
+}
+
+// The stage mask is cleared before the references go, like the slot masks below:
+// a release that ends up back here finds nothing left to release.
+void PendingBinds::ReleaseDirtyStages()
+{
+	unsigned released = dirty_stages;
+	dirty_stages = 0;
+
+	for (unsigned i = 0; i < STAGE_COUNT; i++) {
+		if (released >> i & 1)
+			ReleaseStage(stages[i]);
+	}
 }
 
 // The masks are cleared before the references go,

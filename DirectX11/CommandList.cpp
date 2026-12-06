@@ -193,6 +193,30 @@ static void flush_pending_binds(CommandListState *state)
 	invalidate_resolved_resources(state);
 }
 
+// A bind the pending binds cannot hold goes out at once, after the ones recorded before it.
+static void bind_shader_resource(CommandListState *state, wchar_t shader_type, unsigned slot, ID3D11ShaderResourceView *view)
+{
+	if (state->mHackerContext->mPendingBinds.RecordShaderResource(shader_type, slot, view))
+		return;
+
+	flush_pending_binds(state);
+	SetShaderResourcesBatch(state->mOrigContext1, shader_type, slot, 1, &view);
+}
+
+// first and count are in constants, and only read for a bind with a window.
+static void bind_constant_buffer(CommandListState *state, wchar_t shader_type, unsigned slot, ID3D11Buffer *buffer,
+		bool region, UINT first, UINT count)
+{
+	if (state->mHackerContext->mPendingBinds.RecordConstantBuffer(shader_type, slot, buffer, region, first, count))
+		return;
+
+	flush_pending_binds(state);
+	if (region)
+		SetConstantBufferRegionsBatch(state->mOrigContext1, shader_type, slot, 1, &buffer, &first, &count);
+	else
+		SetConstantBuffersBatch(state->mOrigContext1, shader_type, slot, 1, &buffer);
+}
+
 static void _RunCommandList(CommandList *command_list, CommandListState *state, bool recursive=true)
 {
 	CommandList::Commands::iterator i;
@@ -11208,10 +11232,10 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	ID3D11ShaderResourceView *resource_view = NULL;
 	ID3D11UnorderedAccessView *unordered_view = NULL;
 	UINT uav_counter = -1; // TODO: Allow this to be set
-	// The vertex buffer and constant buffer region calls take these by address,
+	UINT cb_first = 0, cb_count = 0;
+	// The vertex buffer call takes these by address,
 	// so they need somewhere of their own to live:
 	UINT vb_stride = 0, vb_offset = 0;
-	UINT cb_first = 0, cb_count = 0;
 
 	// Shadows the member for the dynamic slot case (ps-t[$i]):
 	unsigned slot = ResolveSlot(state);
@@ -11226,10 +11250,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		if (!binding.size) {
 			if (binding.offset > 0)
 				LogOverlayW(LOG_DIRE, L"BUG: SetResource called with offset=%d but buf_size=0 for CONSTANT_BUFFER, falling back to plugging the entire buffer\n", binding.offset);
-			if (state->mHackerContext->mPendingBinds.RecordConstantBuffer(shader_type, slot, buf, false, 0, 0))
-				return;
-			flush_pending_binds(state);
-			SetConstantBuffersBatch(mOrigContext1, shader_type, slot, 1, &buf);
+			bind_constant_buffer(state, shader_type, slot, buf, false, 0, 0);
 			return;
 		}
 
@@ -11240,18 +11261,12 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		// NumConstants define length of CB region in constants that is currently visible to shaders (bound via VSSetConstantBuffers1).
 		cb_count = binding.size / 16;
 
-		if (state->mHackerContext->mPendingBinds.RecordConstantBuffer(shader_type, slot, buf, true, cb_first, cb_count))
-			return;
-		flush_pending_binds(state);
-		SetConstantBufferRegionsBatch(mOrigContext1, shader_type, slot, 1, &buf, &cb_first, &cb_count);
+		bind_constant_buffer(state, shader_type, slot, buf, true, cb_first, cb_count);
 		return;
 
 	case ResourceCopyTargetType::SHADER_RESOURCE:
 		resource_view = (ID3D11ShaderResourceView*)binding.view;
-		if (state->mHackerContext->mPendingBinds.RecordShaderResource(shader_type, slot, resource_view))
-			break;
-		flush_pending_binds(state);
-		SetShaderResourcesBatch(mOrigContext1, shader_type, slot, 1, &resource_view);
+		bind_shader_resource(state, shader_type, slot, resource_view);
 		break;
 
 	// TODO: case ResourceCopyTargetType::SAMPLER: // Not an ID3D11Resource, need to think about this one
@@ -13943,10 +13958,7 @@ static void record_deferred_bind(CommandListState *state, const ResourceCopyTarg
 	if (binding.resource)
 		binding.resource->Release();
 
-	if (!state->mHackerContext->mPendingBinds.RecordShaderResource(target.shader_type, target.slot, view)) {
-		flush_pending_binds(state);
-		SetShaderResourcesBatch(state->mOrigContext1, target.shader_type, target.slot, 1, &view);
-	}
+	bind_shader_resource(state, target.shader_type, target.slot, view);
 
 	if (view)
 		view->Release();

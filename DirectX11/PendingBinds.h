@@ -36,7 +36,7 @@ public:
 	// A bind with a window goes out by a different call from one without, so a run of slots is split between them.
 	bool RecordConstantBuffer(wchar_t shader_type, unsigned slot, ID3D11Buffer *buffer, bool region, UINT first, UINT count);
 
-	bool Empty() const { return !pending; }
+	bool Empty() const { return !dirty_stages; }
 
 	// Returns whether anything was bound:
 	bool Flush(ID3D11DeviceContext1 *context, Setter setter, ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter);
@@ -64,7 +64,8 @@ private:
 	};
 
 	Stage stages[STAGE_COUNT];
-	bool pending;
+	// One bit per stage that has anything recorded, so a flush skips the rest without scanning their slots:
+	unsigned dirty_stages;
 
 	bool FlushStage(Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context, Setter setter);
 	bool FlushConstantBuffers(Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context,
@@ -73,4 +74,5 @@ private:
 	static void BindConstantBufferRun(const Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context, unsigned first, unsigned end,
 			ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter);
 	static void ReleaseStage(Stage &stage);
+	void ReleaseDirtyStages();
 };
