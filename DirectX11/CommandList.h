@@ -830,6 +830,11 @@ extern CustomResourcePools customResourcePools;
 void ClearDeferredBindFlags();
 void PropagateDeferredBindFlags();
 
+// Buffer types that region hashes and store can read from the data cache, collected while the command lists are parsed.
+void ClearRegionHashTypes();
+void NoteCacheReadTarget(const ResourceCopyTarget &target);
+DataCacheBindFlags RegionHashTypes();
+
 // Forward declaration since TextureOverride also contains a command list
 struct TextureOverride;
 
