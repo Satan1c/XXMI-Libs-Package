@@ -12126,10 +12126,11 @@ ResolvedResourceRead::~ResolvedResourceRead()
 
 // A custom resource answers for a property out of its own metadata,
 // which lets an ini line read back what it asked for before the resource exists.
+// Returns true with no metadata for ordinary targets.
 // Returns false for a pool element that is not assigned yet:
 // it has no metadata to answer from,
 // and must not reach GetResource(), whose CUSTOM_RESOURCE case dereferences it without a null check.
-bool ResourceCopyTarget::PropertyCustomResource(CommandListState *state, CustomResource **custom_resource)
+bool ResourceCopyTarget::TryResolvePropertyMetadata(CommandListState *state, CustomResource **custom_resource)
 {
 	*custom_resource = NULL;
 
@@ -12186,7 +12187,7 @@ float ResourceCopyTarget::GetResourceStride(CommandListState* state)
 		return 16.0f;
 
 	CustomResource *custom_resource;
-	if (!PropertyCustomResource(state, &custom_resource))
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
 		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
 	if (custom_resource) {
@@ -12214,7 +12215,7 @@ float ResourceCopyTarget::GetResourceStride(CommandListState* state)
 float ResourceCopyTarget::GetResourceFormat(CommandListState* state)
 {
 	CustomResource *custom_resource;
-	if (!PropertyCustomResource(state, &custom_resource))
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
 		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
 	if (custom_resource) {
@@ -12243,7 +12244,7 @@ float ResourceCopyTarget::GetResourceFormat(CommandListState* state)
 float ResourceCopyTarget::GetResourceWidth(CommandListState* state)
 {
 	CustomResource *custom_resource;
-	if (!PropertyCustomResource(state, &custom_resource))
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
 		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
 	if (custom_resource && custom_resource->override_width != -1)
@@ -12258,7 +12259,7 @@ float ResourceCopyTarget::GetResourceWidth(CommandListState* state)
 float ResourceCopyTarget::GetResourceHeight(CommandListState* state)
 {
 	CustomResource *custom_resource;
-	if (!PropertyCustomResource(state, &custom_resource))
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
 		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
 	if (custom_resource && custom_resource->override_height != -1)
@@ -12273,7 +12274,7 @@ float ResourceCopyTarget::GetResourceHeight(CommandListState* state)
 float ResourceCopyTarget::GetResourceArray(CommandListState* state)
 {
 	CustomResource *custom_resource;
-	if (!PropertyCustomResource(state, &custom_resource))
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
 		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
 	if (custom_resource && custom_resource->override_array != -1)
@@ -12291,7 +12292,7 @@ float ResourceCopyTarget::GetResourceArray(CommandListState* state)
 float ResourceCopyTarget::GetResourceMips(CommandListState* state)
 {
 	CustomResource *custom_resource;
-	if (!PropertyCustomResource(state, &custom_resource))
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
 		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
 	if (custom_resource && custom_resource->override_mips != -1)
@@ -12358,7 +12359,7 @@ cleanup:
 D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state)
 {
 	CustomResource *custom_resource;
-	if (!PropertyCustomResource(state, &custom_resource))
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
 		return (D3D11_BIND_FLAG)0;
 
 	if (custom_resource)
@@ -12378,7 +12379,7 @@ D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state
 float ResourceCopyTarget::GetResourceSize(CommandListState* state)
 {
 	CustomResource *custom_resource;
-	if (!PropertyCustomResource(state, &custom_resource))
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
 		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
 	if (custom_resource && custom_resource->buf_size > 0)
