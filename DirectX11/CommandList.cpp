@@ -11517,8 +11517,7 @@ void ResourceCopyTarget::StoreInCustomResource(CommandListState *state, const Re
 	custom_resource->buf_size = binding.size;
 
 	if (binding.resource == nullptr && binding.view == nullptr) {
-		// Optimisation to allow the resource to be set to null without throwing away the cache,
-		// so we don't endlessly create & destroy temporary resources.
+		// Keep the cached resource when the binding is cleared so it can be reused.
 		custom_resource->is_null = true;
 		return;
 	}
