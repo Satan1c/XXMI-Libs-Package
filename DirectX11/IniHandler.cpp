@@ -4767,6 +4767,20 @@ void BuildTextureOverrideDrawMaps()
 	}
 }
 
+// What the user wrote in cache_resource_data, kept apart from the types region hashing adds on top.
+static DataCacheBindFlags user_cache_resource_data = DataCacheBindFlags::INVALID;
+
+// Caching a buffer type diverts every Map of it, so region hashing only caches what the loaded INIs hash.
+static void apply_cache_resource_data()
+{
+	DataCacheBindFlags flags = user_cache_resource_data;
+
+	if (G->track_region_hashes)
+		flags |= RegionHashTypes();
+
+	G->cache_resource_data = flags;
+}
+
 void LoadConfigFile()
 {
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
@@ -5020,20 +5034,15 @@ void LoadConfigFile()
 
 	if (GetIniStringAndLog(L"Rendering", L"cache_resource_data", 0, setting, MAX_PATH)) {
 		if (wcscmp(setting, L"none") == 0)
-			G->cache_resource_data = DataCacheBindFlags::INVALID;
+			user_cache_resource_data = DataCacheBindFlags::INVALID;
 		else
-			G->cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
+			user_cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
 				(DataCacheBindFlagNames, setting, NULL);
 	}
 
 	G->track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, NULL);
-	// Force enable IB and VB data caching, since efficient region hashing requires data to be in RAM.
-	if (G->track_region_hashes) {
-		G->cache_resource_data |= DataCacheBindFlags::INDEX_BUFFER;
-		G->cache_resource_data |= DataCacheBindFlags::VERTEX_BUFFER;
-		// CB caching is not really required, but lets keep it there until everyone gets updated EFMI and XXMI Launcher.
-		G->cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
-	}
+	// The buffer types region hashing needs in RAM are only known once every command list is parsed.
+	ClearRegionHashTypes();
 
 	G->track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, NULL);
 	G->allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, NULL);
@@ -5234,6 +5243,7 @@ void LoadConfigFile()
 	// Every command list is parsed now, so bind flags can be resolved
 	// through chains of custom resource references:
 	PropagateDeferredBindFlags();
+	apply_cache_resource_data();
 
 	LogInfo("\n");
 

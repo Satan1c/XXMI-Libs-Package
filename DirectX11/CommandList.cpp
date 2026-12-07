@@ -1381,6 +1381,9 @@ bool ParseStoreCommand(const wchar_t* section,
 	if (!args.GetTarget(&operation->src, true))
 		return args.Fail();
 
+	// Without a cached copy of its source, store falls back to a GPU readback.
+	NoteCacheReadTarget(operation->src);
+
 	if (!args.ConsumeSeparator(SeparatorMode::Comma))
 		return args.Fail();
 
@@ -9539,9 +9542,61 @@ bool ResourceCopyTarget::IsRange() const
 		|| evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE;
 }
 
+static DataCacheBindFlags region_hash_types = DataCacheBindFlags::INVALID;
+
+void ClearRegionHashTypes()
+{
+	region_hash_types = DataCacheBindFlags::INVALID;
+}
+
+// The draw time consumers of region hashes only hash vertex and index buffers:
+// the TextureOverride match, the hunting overlay and frame analysis.
+// The last two can be switched on after load, so these two types are always included.
+DataCacheBindFlags RegionHashTypes()
+{
+	DataCacheBindFlags types = region_hash_types;
+
+	types |= DataCacheBindFlags::VERTEX_BUFFER;
+	types |= DataCacheBindFlags::INDEX_BUFFER;
+	return types;
+}
+
+static DataCacheBindFlags region_hash_target_types(ResourceCopyTargetType type)
+{
+	switch (type) {
+		case ResourceCopyTargetType::VERTEX_BUFFER:
+			return DataCacheBindFlags::VERTEX_BUFFER;
+		case ResourceCopyTargetType::INDEX_BUFFER:
+			return DataCacheBindFlags::INDEX_BUFFER;
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+			return DataCacheBindFlags::CONSTANT_BUFFER;
+	}
+
+	// A custom resource, pool, `this` or a view can hold a buffer of any type:
+	return DataCacheBindFlags::ALL_MASK;
+}
+
+void NoteCacheReadTarget(const ResourceCopyTarget &target)
+{
+	region_hash_types |= region_hash_target_types(target.type);
+}
+
+// Every ->HashRegion() and ->SpatialHash() operand is parsed through ParseTarget(),
+// so noting them here covers every command list and expression without walking them.
+static void note_region_hash_target(const ResourceCopyTarget &target)
+{
+	if (target.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_REGION_HASH
+	 || target.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_SPATIAL_HASH)
+		NoteCacheReadTarget(target);
+}
+
 bool ResourceCopyTarget::AcceptParsedTarget(IniParserResult ret, bool allow_range) const
 {
-	return ret == IniParserResult::TOKEN_FOUND && (allow_range || !IsRange());
+	if (ret != IniParserResult::TOKEN_FOUND || (!allow_range && IsRange()))
+		return false;
+
+	note_region_hash_target(*this);
+	return true;
 }
 
 bool ResourceCopyTarget::ParseTarget(const wchar_t *target, bool is_source, const wstring *ini_namespace, CommandListScope* scope, bool allow_custom, bool allow_range)
