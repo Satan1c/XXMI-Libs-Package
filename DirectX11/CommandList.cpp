@@ -560,12 +560,12 @@ void RunCommandList(HackerDevice *mHackerDevice,
 		DrawCallInfo *call_info,
 		bool post)
 {
-	ID3D11Resource **resource = NULL;
+	ID3D11Resource **resource = nullptr;
 	if (call_info)
 		resource = (ID3D11Resource**)call_info->indirect_buffer;
 
 	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
-		call_info, resource, NULL, post);
+		call_info, resource, nullptr, post);
 }
 
 void RunResourceCommandList(HackerDevice *mHackerDevice,
@@ -575,7 +575,7 @@ void RunResourceCommandList(HackerDevice *mHackerDevice,
 		bool post)
 {
 	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
-			NULL, resource, NULL, post);
+			nullptr, resource, nullptr, post);
 }
 
 void RunViewCommandList(HackerDevice *mHackerDevice,
@@ -584,13 +584,13 @@ void RunViewCommandList(HackerDevice *mHackerDevice,
 		ID3D11View *view,
 		bool post)
 {
-	ID3D11Resource *res = NULL;
+	ID3D11Resource *res = nullptr;
 
 	if (view)
 		view->GetResource(&res);
 
 	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
-			NULL, &res, view, post);
+			nullptr, &res, view, post);
 
 	if (res)
 		res->Release();
@@ -745,7 +745,7 @@ int find_local_variable(const wstring& name, CommandListScope* scope, CommandLis
 bool declare_local_variable(const wchar_t* section, wstring& name,
 	CommandList* pre_command_list, const wstring* ini_namespace)
 {
-	CommandListVariable* var = NULL;
+	CommandListVariable* var = nullptr;
 
 	if (!valid_variable_name(name)) {
 		LogOverlayW(LOG_WARNING, L"Illegal local variable name:  \"%ls\"\n - [%ls]\n", name.c_str(), section);
@@ -807,7 +807,7 @@ static bool ParseCheckTextureOverride(const wchar_t *section,
 		else if (post_command_list)
 			G->implicit_post_checktextureoverride_used = true;
 
-		return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+		return AddCommandToList(operation, explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 	}
 
 	delete operation;
@@ -855,7 +855,7 @@ static bool ParseResetPerFrameLimits(const wchar_t *section,
 		operation->shader = &shader->second;
 	}
 
-	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 bail:
 	delete operation;
@@ -952,7 +952,7 @@ static bool ParseClearView(const wchar_t *section,
 		operation->fval[idx] = operation->fval[idx - 1];
 	}
 
-	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 bail:
 	delete operation;
@@ -985,7 +985,7 @@ static bool ParseRunShader(const wchar_t *section,
 		goto bail;
 
 	operation->custom_shader = &shader->second;
-	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 bail:
 	delete operation;
@@ -1036,7 +1036,7 @@ bool ParseRunExplicitCommandList(const wchar_t *section,
 	if (explicit_command_list)
 		operation->run_pre_and_post_together = true;
 
-	return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 
 bail:
 	delete operation;
@@ -1097,7 +1097,7 @@ bool ParseCopyCommandListCommand(const wchar_t* section,
 	operation->dst->command_list.runtime_populated = true;
 	operation->dst->post_command_list.runtime_populated = true;
 
-	return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 
 bail:
 	delete operation;
@@ -1155,7 +1155,7 @@ static bool ParsePreset(const wchar_t *section,
 	operation->preset = &i->second;
 	operation->exclude = exclude;
 
-	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 bail:
 	delete operation;
@@ -1260,7 +1260,7 @@ static bool ParseDrawCommand(const wchar_t *section,
 		goto bail;
 
 	operation->ini_section = section;
-	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 bail:
 	delete operation;
@@ -1277,7 +1277,7 @@ static bool ParseFrameAnalysisDump(const wchar_t *section,
 	FrameAnalysisDumpCommand *operation = new FrameAnalysisDumpCommand();
 	wchar_t *buf;
 	size_t size = val->size() + 1;
-	const wchar_t *target = NULL;
+	const wchar_t *target = nullptr;
 
 	// parse_enum_option_string replaces spaces with NULLs, so it can't
 	// operate on the buffer in the wstring directly. I could potentially
@@ -1316,7 +1316,7 @@ static bool ParseFrameAnalysisDump(const wchar_t *section,
 	std::replace(operation->target_name.begin(), operation->target_name.end(), L'*', L'_');
 
 	delete [] buf;
-	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 bail:
 	delete [] buf;
@@ -1370,7 +1370,7 @@ bool ParseStoreCommand(const wchar_t* section,
 
 	operation->ini_section = section;
 
-	return AddCommandToList(operation.release(), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+	return AddCommandToList(operation.release(), explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 }
 
 // The [Sound*] an ini line named,
@@ -1453,7 +1453,7 @@ static bool ParsePlaySound(const wchar_t *section, const wchar_t *key, wstring *
 
 	operation->sound = sound;
 
-	return AddCommandToList(operation.release(), explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+	return AddCommandToList(operation.release(), explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 }
 
 static bool ParseStopSound(const wchar_t *section, const wchar_t *key, wstring *val,
@@ -1469,7 +1469,7 @@ static bool ParseStopSound(const wchar_t *section, const wchar_t *key, wstring *
 	StopSoundCommand *operation = new StopSoundCommand();
 	operation->sound = sound;
 
-	return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 }
 
 bool ParseCommandListGeneralCommands(const wchar_t *section,
@@ -1498,12 +1498,12 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		// skip only makes sense in pre command lists, since it needs
 		// to run before the original draw call:
 		if (!wcscmp(val->c_str(), L"skip"))
-			return AddCommandToList(new SkipCommand(section), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+			return AddCommandToList(new SkipCommand(section), explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 		// abort defaults to both command lists, to abort command list
 		// execution both before and after the draw call:
 		if (!wcscmp(val->c_str(), L"abort"))
-			return AddCommandToList(new AbortCommand(section), explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+			return AddCommandToList(new AbortCommand(section), explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 	}
 
 	if (!wcscmp(key, L"reset_per_frame_limits"))
@@ -1519,14 +1519,14 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		return ParseClearView(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
 	if (!wcscmp(key, L"analyse_options"))
-		return AddCommandToList(new FrameAnalysisChangeOptionsCommand(val), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+		return AddCommandToList(new FrameAnalysisChangeOptionsCommand(val), explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 	if (!wcscmp(key, L"dump"))
 		return ParseFrameAnalysisDump(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
 	if (!wcscmp(key, L"special")) {
 		if (!wcscmp(val->c_str(), L"draw_3dmigoto_overlay"))
-			return AddCommandToList(new Draw3DMigotoOverlayCommand(section), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+			return AddCommandToList(new Draw3DMigotoOverlayCommand(section), explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 	}
 
 	if (!wcscmp(key, L"store")) {
@@ -1537,10 +1537,10 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		return ParseCopyCommandListCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 
 	if (!wcscmp(val->c_str(), L"snapshotinitialtextures"))
-		return AddCommandToList(new SnapshotInitialTexturesOperation(), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+		return AddCommandToList(new SnapshotInitialTexturesOperation(), explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 	if (!wcscmp(val->c_str(), L"restoreinitialtextures"))
-		return AddCommandToList(new RestoreInitialTexturesOperation(), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
+		return AddCommandToList(new RestoreInitialTexturesOperation(), explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 	return ParseDrawCommand(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
 }
@@ -1555,7 +1555,7 @@ static CustomResource* pool_element(CustomResourcePool *pool, int pool_first, un
 
 void CheckTextureOverrideCommand::run(CommandListState *state)
 {
-	ResourceCopyTarget *saved_this = NULL;
+	ResourceCopyTarget *saved_this = nullptr;
 	bool saved_post;
 	unsigned i;
 
@@ -1595,7 +1595,7 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 		// A "this" resolved for the previous target would answer for this one:
 		invalidate_resolved_resources(state);
 		state->this_target = &checked;
-		checked.FindTextureOverrides(state, NULL, &matches);
+		checked.FindTextureOverrides(state, nullptr, &matches);
 
 		if (run_pre_and_post_together) {
 			saved_post = state->post;
@@ -2197,7 +2197,7 @@ FrameAnalysisChangeOptionsCommand::FrameAnalysisChangeOptionsCommand(wstring *va
 	wcscpy_s(buf, size, val->c_str());
 
 	analyse_options = parse_enum_option_string<const wchar_t *, FrameAnalysisOptions>
-		(FrameAnalysisOptionNames, buf, NULL);
+		(FrameAnalysisOptionNames, buf, nullptr);
 
 	delete [] buf;
 }
@@ -2514,14 +2514,14 @@ void CopyCommandListCommand::run(CommandListState* state)
 CustomShader::CustomShader() :
 	vs_override(false), hs_override(false), ds_override(false),
 	gs_override(false), ps_override(false), cs_override(false),
-	vs(NULL), hs(NULL), ds(NULL), gs(NULL), ps(NULL), cs(NULL),
-	vs_bytecode(NULL), hs_bytecode(NULL), ds_bytecode(NULL),
-	gs_bytecode(NULL), ps_bytecode(NULL), cs_bytecode(NULL),
-	blend_override(0), blend_state(NULL),
+	vs(nullptr), hs(nullptr), ds(nullptr), gs(nullptr), ps(nullptr), cs(nullptr),
+	vs_bytecode(nullptr), hs_bytecode(nullptr), ds_bytecode(nullptr),
+	gs_bytecode(nullptr), ps_bytecode(nullptr), cs_bytecode(nullptr),
+	blend_override(0), blend_state(nullptr),
 	blend_sample_mask(0xffffffff), blend_sample_mask_merge_mask(0xffffffff),
-	depth_stencil_override(0), depth_stencil_state(NULL),
+	depth_stencil_override(0), depth_stencil_state(nullptr),
 	stencil_ref(0), stencil_ref_mask(~0),
-	rs_override(0), rs_state(NULL),
+	rs_override(0), rs_state(nullptr),
 	topology(D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED),
 	substantiated(false),
 	max_executions_per_frame(0),
@@ -2583,11 +2583,11 @@ static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3
 	HANDLE f_cache;
 	DWORD filesize, readsize;
 
-	f_cache = CreateFile(cache_path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f_cache = CreateFile(cache_path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f_cache == INVALID_HANDLE_VALUE)
 		return false;
 
-	if (!GetFileTime(f_cache, NULL, NULL, &cache_timestamp)
+	if (!GetFileTime(f_cache, nullptr, nullptr, &cache_timestamp)
 	 || CompareFileTime(&hlsl_timestamp, &cache_timestamp)) {
 		LogInfo("    Discarding stale cached shader: %S\n", cache_path);
 		goto err_close;
@@ -2611,18 +2611,18 @@ static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3
 
 err_free:
 	(*ppBytecode)->Release();
-	*ppBytecode = NULL;
+	*ppBytecode = nullptr;
 err_close:
 	CloseHandle(f_cache);
 	return false;
 }
 
-static const D3D_SHADER_MACRO vs_macros[] = { "VERTEX_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO hs_macros[] = { "HULL_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO ds_macros[] = { "DOMAIN_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO gs_macros[] = { "GEOMETRY_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO ps_macros[] = { "PIXEL_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", NULL, NULL };
+static const D3D_SHADER_MACRO vs_macros[] = { "VERTEX_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO hs_macros[] = { "HULL_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO ds_macros[] = { "DOMAIN_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO gs_macros[] = { "GEOMETRY_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO ps_macros[] = { "PIXEL_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", nullptr, nullptr };
 
 // This is similar to the other compile routines, but still distinct enough to
 // get it's own function for now - TODO: Refactor out the common code
@@ -2635,9 +2635,9 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	vector<char> srcData;
 	HRESULT hr;
 	char shaderModel[7];
-	ID3DBlob **ppBytecode = NULL;
-	ID3DBlob *pErrorMsgs = NULL;
-	const D3D_SHADER_MACRO *macros = NULL;
+	ID3DBlob **ppBytecode = nullptr;
+	ID3DBlob *pErrorMsgs = nullptr;
+	const D3D_SHADER_MACRO *macros = nullptr;
 	bool found = false;
 	FILETIME timestamp;
 	wchar_t *ext;
@@ -2706,7 +2706,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 		wcscat(wpath, filename);
 	}
 
-	f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		LogOverlayW(LOG_WARNING, L"Shader not found: %ls\n", wpath);
 		goto err;
@@ -2725,7 +2725,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	else
 		swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
 
-	GetFileTime(f, NULL, NULL, &timestamp);
+	GetFileTime(f, nullptr, nullptr, &timestamp);
 	if (load_cached_shader(timestamp, cache_path, ppBytecode)) {
 		CloseHandle(f);
 		return false;
@@ -2799,40 +2799,40 @@ void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
 	substantiated = true;
 
 	if (vs_bytecode) {
-		mOrigDevice1->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs);
+		mOrigDevice1->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), nullptr, &vs);
 		CleanupShaderMaps(vs);
 		vs_bytecode->Release();
-		vs_bytecode = NULL;
+		vs_bytecode = nullptr;
 	}
 	if (hs_bytecode) {
-		mOrigDevice1->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs);
+		mOrigDevice1->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), nullptr, &hs);
 		CleanupShaderMaps(hs);
 		hs_bytecode->Release();
-		hs_bytecode = NULL;
+		hs_bytecode = nullptr;
 	}
 	if (ds_bytecode) {
-		mOrigDevice1->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds);
+		mOrigDevice1->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), nullptr, &ds);
 		CleanupShaderMaps(ds);
 		ds_bytecode->Release();
-		ds_bytecode = NULL;
+		ds_bytecode = nullptr;
 	}
 	if (gs_bytecode) {
-		mOrigDevice1->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs);
+		mOrigDevice1->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), nullptr, &gs);
 		CleanupShaderMaps(gs);
 		gs_bytecode->Release();
-		gs_bytecode = NULL;
+		gs_bytecode = nullptr;
 	}
 	if (ps_bytecode) {
-		mOrigDevice1->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps);
+		mOrigDevice1->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), nullptr, &ps);
 		CleanupShaderMaps(ps);
 		ps_bytecode->Release();
-		ps_bytecode = NULL;
+		ps_bytecode = nullptr;
 	}
 	if (cs_bytecode) {
-		mOrigDevice1->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs);
+		mOrigDevice1->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), nullptr, &cs);
 		CleanupShaderMaps(cs);
 		cs_bytecode->Release();
-		cs_bytecode = NULL;
+		cs_bytecode = nullptr;
 	}
 
 	if (blend_override == 1) // 2 will merge the blend state at draw time
@@ -2872,7 +2872,7 @@ void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_ble
 
 	if (blend_state)
 		blend_state->Release();
-	blend_state = NULL;
+	blend_state = nullptr;
 
 	if (src_state) {
 		src_state->GetDesc(&src_desc);
@@ -2914,7 +2914,7 @@ void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state
 
 	if (depth_stencil_state)
 		depth_stencil_state->Release();
-	depth_stencil_state = NULL;
+	depth_stencil_state = nullptr;
 
 	if (src_state) {
 		src_state->GetDesc(&src_desc);
@@ -2953,7 +2953,7 @@ void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3
 
 	if (rs_state)
 		rs_state->Release();
-	rs_state = NULL;
+	rs_state = nullptr;
 
 	if (src_state) {
 		src_state->GetDesc(&src_desc);
@@ -3002,15 +3002,15 @@ void RunCustomShaderCommand::run(CommandListState *state)
 {
 	ID3D11Device *mOrigDevice1 = state->mOrigDevice1;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
-	ID3D11VertexShader *saved_vs = NULL;
-	ID3D11HullShader *saved_hs = NULL;
-	ID3D11DomainShader *saved_ds = NULL;
-	ID3D11GeometryShader *saved_gs = NULL;
-	ID3D11PixelShader *saved_ps = NULL;
-	ID3D11ComputeShader *saved_cs = NULL;
-	ID3D11BlendState *saved_blend = NULL;
-	ID3D11DepthStencilState *saved_depth_stencil = NULL;
-	ID3D11RasterizerState *saved_rs = NULL;
+	ID3D11VertexShader *saved_vs = nullptr;
+	ID3D11HullShader *saved_hs = nullptr;
+	ID3D11DomainShader *saved_ds = nullptr;
+	ID3D11GeometryShader *saved_gs = nullptr;
+	ID3D11PixelShader *saved_ps = nullptr;
+	ID3D11ComputeShader *saved_cs = nullptr;
+	ID3D11BlendState *saved_blend = nullptr;
+	ID3D11DepthStencilState *saved_depth_stencil = nullptr;
+	ID3D11RasterizerState *saved_rs = nullptr;
 	UINT num_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
 	D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
 	FLOAT saved_blend_factor[4];
@@ -3054,27 +3054,27 @@ void RunCustomShaderCommand::run(CommandListState *state)
 
 	if (custom_shader->vs_override) {
 		mOrigContext1->VSGetShader(&saved_vs, vs_inst.instances, &vs_inst.num_instances);
-		mOrigContext1->VSSetShader(custom_shader->vs, NULL, 0);
+		mOrigContext1->VSSetShader(custom_shader->vs, nullptr, 0);
 	}
 	if (custom_shader->hs_override) {
 		mOrigContext1->HSGetShader(&saved_hs, hs_inst.instances, &hs_inst.num_instances);
-		mOrigContext1->HSSetShader(custom_shader->hs, NULL, 0);
+		mOrigContext1->HSSetShader(custom_shader->hs, nullptr, 0);
 	}
 	if (custom_shader->ds_override) {
 		mOrigContext1->DSGetShader(&saved_ds, ds_inst.instances, &ds_inst.num_instances);
-		mOrigContext1->DSSetShader(custom_shader->ds, NULL, 0);
+		mOrigContext1->DSSetShader(custom_shader->ds, nullptr, 0);
 	}
 	if (custom_shader->gs_override) {
 		mOrigContext1->GSGetShader(&saved_gs, gs_inst.instances, &gs_inst.num_instances);
-		mOrigContext1->GSSetShader(custom_shader->gs, NULL, 0);
+		mOrigContext1->GSSetShader(custom_shader->gs, nullptr, 0);
 	}
 	if (custom_shader->ps_override) {
 		mOrigContext1->PSGetShader(&saved_ps, ps_inst.instances, &ps_inst.num_instances);
-		mOrigContext1->PSSetShader(custom_shader->ps, NULL, 0);
+		mOrigContext1->PSSetShader(custom_shader->ps, nullptr, 0);
 	}
 	if (custom_shader->cs_override) {
 		mOrigContext1->CSGetShader(&saved_cs, cs_inst.instances, &cs_inst.num_instances);
-		mOrigContext1->CSSetShader(custom_shader->cs, NULL, 0);
+		mOrigContext1->CSSetShader(custom_shader->cs, nullptr, 0);
 	}
 	if (custom_shader->blend_override) {
 		mOrigContext1->OMGetBlendState(&saved_blend, saved_blend_factor, &saved_sample_mask);
@@ -3241,14 +3241,14 @@ static void ProcessParamRTSize(CommandListState *state)
 {
 	D3D11_RENDER_TARGET_VIEW_DESC view_desc;
 	D3D11_TEXTURE2D_DESC res_desc;
-	ID3D11RenderTargetView *view = NULL;
-	ID3D11Resource *res = NULL;
-	ID3D11Texture2D *tex = NULL;
+	ID3D11RenderTargetView *view = nullptr;
+	ID3D11Resource *res = nullptr;
+	ID3D11Texture2D *tex = nullptr;
 
 	if (state->rt_width != -1)
 		return;
 
-	state->mOrigContext1->OMGetRenderTargets(1, &view, NULL);
+	state->mOrigContext1->OMGetRenderTargets(1, &view, nullptr);
 	if (!view)
 		return;
 
@@ -3378,7 +3378,7 @@ float CommandListOperand::process_texture_filter(CommandListState *state)
 float CommandListOperand::process_shader_filter(CommandListState *state)
 {
 	HackerContext *mHackerContext = state->mHackerContext;
-	ID3D11DeviceChild *shader = NULL;
+	ID3D11DeviceChild *shader = nullptr;
 
 	switch (shader_target.shader_type)
 	{
@@ -3577,23 +3577,23 @@ bool CommandList::noop()
 }
 
 CommandListState::CommandListState() :
-	mHackerDevice(NULL),
-	mHackerContext(NULL),
-	mOrigDevice1(NULL),
-	mOrigContext1(NULL),
+	mHackerDevice(nullptr),
+	mHackerContext(nullptr),
+	mOrigDevice1(nullptr),
+	mOrigContext1(nullptr),
 	rt_width(-1),
 	rt_height(-1),
-	call_info(NULL),
-	this_target(NULL),
-	resource(NULL),
-	view(NULL),
+	call_info(nullptr),
+	this_target(nullptr),
+	resource(nullptr),
+	view(nullptr),
 	post(false),
 	update_params(false),
-	cursor_mask_tex(NULL),
-	cursor_mask_view(NULL),
-	cursor_color_tex(NULL),
-	cursor_color_view(NULL),
-	resolved_resources(NULL),
+	cursor_mask_tex(nullptr),
+	cursor_mask_view(nullptr),
+	cursor_color_tex(nullptr),
+	cursor_color_view(nullptr),
+	resolved_resources(nullptr),
 	resolved_count(0),
 	resolved_capacity(0),
 	recursion(0),
@@ -3669,8 +3669,8 @@ static void UpdateCursorInfoEx(CommandListState *state)
 static unsigned GetCursorFrame(HCURSOR cursor)
 {
 	typedef HCURSOR(WINAPI* GET_CURSOR_FRAME_INFO)(HCURSOR, LPCWSTR, DWORD, DWORD*, DWORD*);
-	static GET_CURSOR_FRAME_INFO fnGetCursorFrameInfo = NULL;
-	HMODULE libUser32 = NULL;
+	static GET_CURSOR_FRAME_INFO fnGetCursorFrameInfo = nullptr;
+	HMODULE libUser32 = nullptr;
 	DWORD period = 6, frames = 1;
 
 	if (!fnGetCursorFrameInfo) {
@@ -3774,7 +3774,7 @@ static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
 	return;
 err_release_tex:
 	(*tex)->Release();
-	*tex = NULL;
+	*tex = nullptr;
 err_free:
 	delete [] data.pSysMem;
 }
@@ -3830,7 +3830,7 @@ static void CreateTextureFromAnimatedCursor(
 	// draw it to another bitmap, then we can create a texture from that
 	// bitmap:
 	SelectObject(dc_mem, ani_bitmap);
-	if (!DrawIconEx(dc_mem, 0, 0, cursor, bitmap_obj.bmWidth, bitmap_obj.bmHeight, frame, NULL, flags)) {
+	if (!DrawIconEx(dc_mem, 0, 0, cursor, bitmap_obj.bmWidth, bitmap_obj.bmHeight, frame, nullptr, flags)) {
 		LogInfo("Software Mouse: DrawIconEx failed\n");
 		// Fall back to getting the first frame from the static_bitmap we already have:
 		_CreateTextureFromBitmap(dc, &bitmap_obj, static_bitmap, state, tex, view);
@@ -3859,7 +3859,7 @@ static void UpdateCursorResources(CommandListState *state)
 	UpdateCursorInfoEx(state);
 
 	// XXX: Should maybe be the device context for the window?
-	dc = GetDC(NULL);
+	dc = GetDC(nullptr);
 	if (!dc) {
 		LogInfo("Software Mouse: GetDC() failed\n");
 		return;
@@ -3902,7 +3902,7 @@ static void UpdateCursorResources(CommandListState *state)
 				&state->cursor_mask_view);
 	}
 
-	ReleaseDC(NULL, dc);
+	ReleaseDC(nullptr, dc);
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::cursor_overhead);
@@ -6697,13 +6697,13 @@ static ResourceType* GetResourceFromPool(
 		CommandListState *state,
 		DescType *desc)
 {
-	ResourceType *resource = NULL;
+	ResourceType *resource = nullptr;
 	DescType old_desc;
 	uint32_t hash;
 	size_t size;
 	HRESULT hr;
 	ResourcePoolCache::iterator pool_i;
-	ID3D11Device *old_device = NULL;
+	ID3D11Device *old_device = nullptr;
 
 	// We don't want to use the CalTexture2D/3DDescHash functions because
 	// the resolution override could produce the same hash for distinct
@@ -6716,11 +6716,11 @@ static ResourceType* GetResourceFromPool(
 		resource = (ResourceType*)pool_i->second.first;
 		old_device = pool_i->second.second;
 		if (!resource)
-			return NULL;
+			return nullptr;
 
 		if (old_device == state->mOrigDevice1) {
 			if (resource == dst_resource)
-				return NULL;
+				return nullptr;
 
 			LogDebug("Switching cached resource %S\n", ini_line->c_str());
 			Profiling::resource_pool_swaps++;
@@ -6736,7 +6736,7 @@ static ResourceType* GetResourceFromPool(
 	LogInfo("Creating cached resource %S\n", ini_line->c_str());
 	Profiling::resources_created++;
 
-	hr = (state->mOrigDevice1->*CreateResource)(desc, NULL, &resource);
+	hr = (state->mOrigDevice1->*CreateResource)(desc, nullptr, &resource);
 	if (FAILED(hr)) {
 		LogInfo("Resource copy failed %S: 0x%x\n", ini_line->c_str(), hr);
 		LogResourceDesc(desc);
@@ -6745,9 +6745,9 @@ static ResourceType* GetResourceFromPool(
 		LogResourceDesc(&old_desc);
 
 		// Prevent further attempts:
-		resource_pool->emplace(hash, NULL, NULL);
+		resource_pool->emplace(hash, nullptr, nullptr);
 
-		return NULL;
+		return nullptr;
 	}
 	resource_pool->emplace(hash, resource, state->mOrigDevice1);
 	size = resource_pool->cache.size();
@@ -7076,9 +7076,9 @@ bool ParseCommandListResourceFilterTargetDirective(
 #pragma region CustomResource
 
 CustomResource::CustomResource() :
-	resource(NULL),
-	device(NULL),
-	view(NULL),
+	resource(nullptr),
+	device(nullptr),
+	view(nullptr),
 	is_null(true),
 	substantiated(false),
 	bind_flags((D3D11_BIND_FLAG)0),
@@ -7108,7 +7108,7 @@ CustomResource::CustomResource() :
 	override_stride(-1),
 	width_multiply(1.0f),
 	height_multiply(1.0f),
-	initial_data(NULL),
+	initial_data(nullptr),
 	initial_data_size(0)
 {}
 
@@ -7252,7 +7252,7 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 			case CustomResourceType::BUFFER:
 			case CustomResourceType::STRUCTURED_BUFFER:
 			case CustomResourceType::RAW_BUFFER:
-				SubstantiateBuffer(mOrigDevice1, NULL, 0);
+				SubstantiateBuffer(mOrigDevice1, nullptr, 0);
 				break;
 			case CustomResourceType::TEXTURE1D:
 				SubstantiateTexture1D(mOrigDevice1);
@@ -7273,10 +7273,10 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 {
 	DWORD size, read_size;
-	void *buf = NULL;
+	void *buf = nullptr;
 	HANDLE f;
 
-	f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", filename.c_str(), GetLastError());
 		return;
@@ -7408,13 +7408,13 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 		hr = DirectX::CreateDDSTextureFromFileEx(mOrigDevice1,
 				filename.c_str(), 0,
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-				GetDDSFlags(), &resource, NULL, NULL);
+				GetDDSFlags(), &resource, nullptr, nullptr);
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
 		hr = DirectX::CreateWICTextureFromFileEx(mOrigDevice1,
 				filename.c_str(), 0,
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-				GetWICFlags(filename), &resource, NULL);
+				GetWICFlags(filename), &resource, nullptr);
 	}
 	if (SUCCEEDED(hr)) {
 		device = mOrigDevice1;
@@ -7427,7 +7427,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 
 void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
 {
-	D3D11_SUBRESOURCE_DATA data = {0}, *pInitialData = NULL;
+	D3D11_SUBRESOURCE_DATA data = {0}, *pInitialData = nullptr;
 	ID3D11Buffer *buffer;
 	D3D11_BUFFER_DESC desc;
 	HRESULT hr;
@@ -7506,7 +7506,7 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 	desc.MiscFlags = misc_flags;
 	OverrideTexDesc(&desc);
 
-	hr = mOrigDevice1->CreateTexture1D(&desc, NULL, &tex1d);
+	hr = mOrigDevice1->CreateTexture1D(&desc, nullptr, &tex1d);
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
@@ -7533,7 +7533,7 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 	desc.MiscFlags = misc_flags;
 	OverrideTexDesc(&desc);
 
-	hr = mOrigDevice1->CreateTexture2D(&desc, NULL, &tex2d);
+	hr = mOrigDevice1->CreateTexture2D(&desc, nullptr, &tex2d);
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
@@ -7560,7 +7560,7 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 	desc.MiscFlags = misc_flags;
 	OverrideTexDesc(&desc);
 
-	hr = mOrigDevice1->CreateTexture3D(&desc, NULL, &tex3d);
+	hr = mOrigDevice1->CreateTexture3D(&desc, nullptr, &tex3d);
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
@@ -7787,11 +7787,11 @@ static int is_dsv_format(DXGI_FORMAT fmt)
 //
 static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID3D11DeviceContext *dst_ctx, ID3D11Resource *src_res, wstring *name)
 {
-	ID3D11Device *src_dev = NULL;
-	ID3D11DeviceContext *src_ctx = NULL;
-	ID3D11Resource *stg_res = NULL;
-	ID3D11Resource *dtg_res = NULL;
-	ID3D11Resource *dst_res = NULL;
+	ID3D11Device *src_dev = nullptr;
+	ID3D11DeviceContext *src_ctx = nullptr;
+	ID3D11Resource *stg_res = nullptr;
+	ID3D11Resource *dtg_res = nullptr;
+	ID3D11Resource *dst_res = nullptr;
 	D3D11_RESOURCE_DIMENSION dimension;
 	D3D11_MAPPED_SUBRESOURCE src_map;
 	UINT item, level, index;
@@ -7832,7 +7832,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			if (buf_desc.Usage == D3D11_USAGE_IMMUTABLE)
 				buf_desc.Usage = D3D11_USAGE_DEFAULT;
 
-			dst_dev->CreateBuffer(&buf_desc, NULL, (ID3D11Buffer**)&dst_res);
+			dst_dev->CreateBuffer(&buf_desc, nullptr, (ID3D11Buffer**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Buffer\n";
 				LogResourceDesc(&buf_desc);
@@ -7842,7 +7842,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			buf_desc.Usage = D3D11_USAGE_STAGING;
 			buf_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 			buf_desc.BindFlags = 0;
-			src_dev->CreateBuffer(&buf_desc, NULL, (ID3D11Buffer**)&stg_res);
+			src_dev->CreateBuffer(&buf_desc, nullptr, (ID3D11Buffer**)&stg_res);
 			if (!stg_res) {
 				reason = "Error creating source staging Buffer\n";
 				LogResourceDesc(&buf_desc);
@@ -7855,7 +7855,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			reason = "Error mapping source staging Buffer\n";
 			if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 				goto err;
-			dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+			dst_ctx->UpdateSubresource(dst_res, index, nullptr, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
 			src_ctx->Unmap(stg_res, index);
 			break;
 		}
@@ -7884,7 +7884,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 						name->c_str(), TexFormatStr(tex1d_desc.Format));
 			}
 
-			dst_dev->CreateTexture1D(&tex1d_desc, NULL, (ID3D11Texture1D**)&dst_res);
+			dst_dev->CreateTexture1D(&tex1d_desc, nullptr, (ID3D11Texture1D**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Texture1D\n";
 				LogResourceDesc(&tex1d_desc);
@@ -7895,7 +7895,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			tex1d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 			tex1d_desc.BindFlags = 0;
 			tex1d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
-			src_dev->CreateTexture1D(&tex1d_desc, NULL, (ID3D11Texture1D**)&stg_res);
+			src_dev->CreateTexture1D(&tex1d_desc, nullptr, (ID3D11Texture1D**)&stg_res);
 			if (!stg_res) {
 				reason = "Error creating staging Texture1D\n";
 				LogResourceDesc(&tex1d_desc);
@@ -7909,7 +7909,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 					reason = "Error mapping source staging Texture1D\n";
 					if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 						goto err;
-					dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+					dst_ctx->UpdateSubresource(dst_res, index, nullptr, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
 					src_ctx->Unmap(stg_res, index);
 				}
 			}
@@ -7948,7 +7948,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 						name->c_str(), TexFormatStr(tex2d_desc.Format));
 			}
 
-			dst_dev->CreateTexture2D(&tex2d_desc, NULL, (ID3D11Texture2D**)&dst_res);
+			dst_dev->CreateTexture2D(&tex2d_desc, nullptr, (ID3D11Texture2D**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Texture2D\n";
 				LogResourceDesc(&tex2d_desc);
@@ -7959,7 +7959,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			tex2d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 			tex2d_desc.BindFlags = 0;
 			tex2d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
-			src_dev->CreateTexture2D(&tex2d_desc, NULL, (ID3D11Texture2D**)&stg_res);
+			src_dev->CreateTexture2D(&tex2d_desc, nullptr, (ID3D11Texture2D**)&stg_res);
 			if (!stg_res) {
 				reason = "Error creating staging Texture2D\n";
 				LogResourceDesc(&tex2d_desc);
@@ -7973,7 +7973,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 					reason = "Error mapping source staging Texture2D\n";
 					if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 						goto err;
-					dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+					dst_ctx->UpdateSubresource(dst_res, index, nullptr, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
 					src_ctx->Unmap(stg_res, index);
 				}
 			}
@@ -7991,7 +7991,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			if (tex3d_desc.Usage == D3D11_USAGE_IMMUTABLE)
 				tex3d_desc.Usage = D3D11_USAGE_DEFAULT;
 
-			dst_dev->CreateTexture3D(&tex3d_desc, NULL, (ID3D11Texture3D**)&dst_res);
+			dst_dev->CreateTexture3D(&tex3d_desc, nullptr, (ID3D11Texture3D**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Texture3D\n";
 				LogResourceDesc(&tex3d_desc);
@@ -8002,7 +8002,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			tex3d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 			tex3d_desc.BindFlags = 0;
 			tex3d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
-			src_dev->CreateTexture3D(&tex3d_desc, NULL, (ID3D11Texture3D**)&stg_res);
+			src_dev->CreateTexture3D(&tex3d_desc, nullptr, (ID3D11Texture3D**)&stg_res);
 			if (!stg_res) {
 				reason = "Error creating staging Texture3D\n";
 				LogResourceDesc(&tex3d_desc);
@@ -8016,7 +8016,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 				reason = "Error mapping source staging Texture3D\n";
 				if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 					goto err;
-				dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+				dst_ctx->UpdateSubresource(dst_res, index, nullptr, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
 				src_ctx->Unmap(stg_res, index);
 			}
 			break;
@@ -8040,13 +8040,13 @@ err:
 	LogOverlay(LOG_DIRE, "Inter-device transfer of [%S] failed: %s\n", name->c_str(), reason);
 	if (dst_res)
 		dst_res->Release();
-	dst_res = NULL;
+	dst_res = nullptr;
 	goto out;
 }
 
 void CustomResource::expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOrigContext1)
 {
-	ID3D11Resource *new_resource = NULL;
+	ID3D11Resource *new_resource = nullptr;
 
 	if (!resource || is_null)
 		return;
@@ -10154,7 +10154,7 @@ static CommandListCommand* parse_resource_copy_operation(
 	if (src.type == ResourceCopyTargetType::CUSTOM_RESOURCE && (options & ResourceCopyOptions::REFERENCE)) {
 		CustomResource* src_custom_resource = src.GetCustomResource(nullptr, true);
 		D3D11_RESOURCE_MISC_FLAG misc_flags = (D3D11_RESOURCE_MISC_FLAG)0;
-		if (!src_custom_resource->AddFlags(dst.BindFlags(NULL, &misc_flags), misc_flags, true)) {
+		if (!src_custom_resource->AddFlags(dst.BindFlags(nullptr, &misc_flags), misc_flags, true)) {
 			LogOverlayW(LOG_WARNING, L"To use resources with incompatible flags explicitly add 'copy' keyword, e.g. 'vs-cb0 = copy ResourceRWBufferCB'\n - [%ls] @ [%ls]\n", section, ini_namespace->c_str());
 			return nullptr;
 		}
@@ -10347,7 +10347,7 @@ void LayoutElementOperation::run(CommandListState* state)
 
 CommandListCommand* parse_pool_variable_operation(
 	const wchar_t *section, ResourceCopyTarget& dst, wstring *val, CommandList *command_list, const wstring *ini_namespace, const wchar_t* key,
-	const wstring *compound_op = NULL
+	const wstring *compound_op = nullptr
 )
 {
 	//LogInfoW(L"parse_pool_variable_operation dst_type=%ls, dst_mode=%ls, val=%ls\n",
@@ -10693,7 +10693,7 @@ bool ParseCommandListCompoundAssignment(const wchar_t *section,
 		command_list->commands.push_back(std::shared_ptr<CommandListCommand>(operation));
 		parsed = true;
 	} else if (target[0] == L'$') {
-		parsed = ParseCommandListVariableAssignment(section, target.c_str(), &rhs, NULL, command_list, pre_command_list, post_command_list, ini_namespace, &op);
+		parsed = ParseCommandListVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, post_command_list, ini_namespace, &op);
 	} else {
 		parsed = ParseCommandListIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, &op);
 	}
@@ -10724,7 +10724,7 @@ static bool ParseIfCommand(const wchar_t *section, const wstring *line,
 	// New scope level to isolate local variables:
 	pre_command_list->scope->emplace_front();
 
-	return AddCommandToList(operation, NULL, NULL, pre_command_list, post_command_list, section, line->c_str(), NULL);
+	return AddCommandToList(operation, nullptr, nullptr, pre_command_list, post_command_list, section, line->c_str(), nullptr);
 bail:
 	delete operation;
 	return false;
@@ -10746,8 +10746,8 @@ static bool ParseElseIfCommand(const wchar_t *section, const wstring *line, int 
 	// "else if" is implemented by nesting another if/endif inside the
 	// parent if command's else clause. We add both an ElsePlaceholder and
 	// an ElseIfCommand here, and will fix up the "endif" balance later.
-	AddCommandToList(new ElsePlaceholder(), NULL, NULL, pre_command_list, post_command_list, section, line->c_str(), NULL);
-	return AddCommandToList(operation, NULL, NULL, pre_command_list, post_command_list, section, line->c_str(), NULL);
+	AddCommandToList(new ElsePlaceholder(), nullptr, nullptr, pre_command_list, post_command_list, section, line->c_str(), nullptr);
+	return AddCommandToList(operation, nullptr, nullptr, pre_command_list, post_command_list, section, line->c_str(), nullptr);
 bail:
 	delete operation;
 	return false;
@@ -10759,7 +10759,7 @@ static bool ParseElseCommand(const wchar_t *section,
 	// Clear deepest scope level to isolate local variables:
 	pre_command_list->scope->front().clear();
 
-	return AddCommandToList(new ElsePlaceholder(), NULL, NULL, pre_command_list, post_command_list, section, L"else", NULL);
+	return AddCommandToList(new ElsePlaceholder(), nullptr, nullptr, pre_command_list, post_command_list, section, L"else", nullptr);
 }
 
 static bool _ParseEndIfCommand(const wchar_t *section,
@@ -10768,7 +10768,7 @@ static bool _ParseEndIfCommand(const wchar_t *section,
 	CommandList::Commands::reverse_iterator rit;
 	IfCommand *if_command;
 	ElseIfCommand *else_if_command;
-	ElsePlaceholder *else_command = NULL;
+	ElsePlaceholder *else_command = nullptr;
 	CommandList::Commands::iterator else_pos = command_list->commands.end();
 
 	for (rit = command_list->commands.rbegin(); rit != command_list->commands.rend(); rit++) {
@@ -11096,7 +11096,7 @@ static T* take_slot(T **array, unsigned slot)
 	for (unsigned i = 0; i < slot; i++) {
 		if (array[i]) {
 			array[i]->Release();
-			array[i] = NULL;
+			array[i] = nullptr;
 		}
 	}
 	return array[slot];
@@ -11220,7 +11220,7 @@ static void GetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t 
 		case L'p':
 			// XXX: Not clear if the start slot is ok like this from the docs?
 			// Particularly, what happens if we retrieve a subsequent UAV?
-			context->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, first, count, views);
+			context->OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, first, count, views);
 			break;
 	}
 }
@@ -11242,7 +11242,7 @@ static void SetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t 
 			// (render target, shader resource, stream output target).
 			// Binding ps-u2 therefore drops o2 and above.
 			context->OMSetRenderTargetsAndUnorderedAccessViews(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL,
-				NULL, NULL, first, count, views, initial_counts);
+				nullptr, nullptr, first, count, views, initial_counts);
 			break;
 	}
 }
@@ -11256,15 +11256,15 @@ static void SetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t 
 // which is also what an empty slot reads as.
 static ID3D11Resource *resource_from_view(ID3D11View *slot_view, ResourceCopyInfo *info)
 {
-	ID3D11Resource *res = NULL;
+	ID3D11Resource *res = nullptr;
 
 	if (!slot_view)
-		return NULL;
+		return nullptr;
 
 	slot_view->GetResource(&res);
 	if (!res) {
 		slot_view->Release();
-		return NULL;
+		return nullptr;
 	}
 
 	info->view = slot_view;
@@ -11288,11 +11288,11 @@ static ID3D11Resource *share_resource(ID3D11Resource *res, ID3D11View *held_view
 static ID3D11Resource *get_back_buffer(CommandListState *state)
 {
 	HackerSwapChain *mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
-	ID3D11Resource *res = NULL;
+	ID3D11Resource *res = nullptr;
 
 	if (!mHackerSwapChain) {
 		COMMAND_LIST_LOG(state, "  Unable to get access to swap chain\n");
-		return NULL;
+		return nullptr;
 	}
 
 	mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
@@ -11306,19 +11306,19 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 	HackerDevice *mHackerDevice = state->mHackerDevice;
 	ID3D11Device1 *mOrigDevice1 = state->mOrigDevice1;
 	ID3D11DeviceContext1 *mOrigContext1 = state->mOrigContext1;
-	ID3D11Buffer *buf = NULL;
+	ID3D11Buffer *buf = nullptr;
 	ID3D11Buffer *so_bufs[D3D11_SO_STREAM_COUNT];
-	ID3D11ShaderResourceView *resource_view = NULL;
+	ID3D11ShaderResourceView *resource_view = nullptr;
 	ID3D11RenderTargetView *render_view[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
-	ID3D11DepthStencilView *depth_view = NULL;
-	ID3D11UnorderedAccessView *unordered_view = NULL;
+	ID3D11DepthStencilView *depth_view = nullptr;
+	ID3D11UnorderedAccessView *unordered_view = nullptr;
 	D3D11_BIND_FLAG bind_flags = (D3D11_BIND_FLAG)0;
 	D3D11_RESOURCE_MISC_FLAG misc_flags = (D3D11_RESOURCE_MISC_FLAG)0;
 
 	// Shadows the member for the dynamic slot case (ps-t[$i]):
 	unsigned slot = ResolveSlot(state);
 	if (slot == UINT_MAX)
-		return NULL;
+		return nullptr;
 
 	switch(type) {
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
@@ -11366,12 +11366,12 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		return take_slot(so_bufs, slot);
 
 	case ResourceCopyTargetType::RENDER_TARGET:
-		mOrigContext1->OMGetRenderTargets(slot + 1, render_view, NULL);
+		mOrigContext1->OMGetRenderTargets(slot + 1, render_view, nullptr);
 		return resource_from_view(take_slot(render_view, slot), info);
 
 	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
 		// Depth buffers can't be buffers, so there is no stride or size to report:
-		mOrigContext1->OMGetRenderTargets(0, NULL, &depth_view);
+		mOrigContext1->OMGetRenderTargets(0, nullptr, &depth_view);
 		return resource_from_view(depth_view, info);
 
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
@@ -11401,8 +11401,8 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 				// Optimisation to allow the resource to be set to null
 				// without throwing away the cache so we don't
 				// endlessly create & destroy temporary resources.
-				info->view = NULL;
-				return NULL;
+				info->view = nullptr;
+				return nullptr;
 			}
 
 			return share_resource(custom_resource->resource, custom_resource->view, info);
@@ -11427,7 +11427,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 			return share_resource(*state->resource, state->view, info);
 
 		COMMAND_LIST_LOG(state, "  \"this\"  is not valid in this context\n");
-		return NULL;
+		return nullptr;
 
 	case ResourceCopyTargetType::SWAP_CHAIN:
 	case ResourceCopyTargetType::REAL_SWAP_CHAIN:
@@ -11435,7 +11435,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		return get_back_buffer(state);
 	}
 
-	return NULL;
+	return nullptr;
 }
 
 // Binds one stream output slot, which means rebinding all four:
@@ -11471,7 +11471,7 @@ static void set_stream_output_slot(ID3D11DeviceContext1 *context, unsigned slot,
 static void set_render_target_slot(ID3D11DeviceContext1 *context, unsigned slot, ID3D11RenderTargetView *rtv)
 {
 	ID3D11RenderTargetView *render_view[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
-	ID3D11DepthStencilView *depth_view = NULL;
+	ID3D11DepthStencilView *depth_view = nullptr;
 
 	context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, &depth_view);
 
@@ -11491,7 +11491,7 @@ static void set_render_target_slot(ID3D11DeviceContext1 *context, unsigned slot,
 static void set_depth_target(ID3D11DeviceContext1 *context, ID3D11DepthStencilView *dsv)
 {
 	ID3D11RenderTargetView *render_view[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
-	ID3D11DepthStencilView *depth_view = NULL;
+	ID3D11DepthStencilView *depth_view = nullptr;
 
 	context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, &depth_view);
 
@@ -11516,7 +11516,7 @@ void ResourceCopyTarget::StoreInCustomResource(CommandListState *state, const Re
 	custom_resource->format = binding.format;
 	custom_resource->buf_size = binding.size;
 
-	if (binding.resource == NULL && binding.view == NULL) {
+	if (binding.resource == nullptr && binding.view == nullptr) {
 		// Optimisation to allow the resource to be set to null without throwing away the cache,
 		// so we don't endlessly create & destroy temporary resources.
 		custom_resource->is_null = true;
@@ -11556,9 +11556,9 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	// and one of them could resolve a slot or pool that the copy before this has just replaced:
 	InvalidateResolvedAround invalidate(state);
 
-	ID3D11Buffer *buf = NULL;
-	ID3D11ShaderResourceView *resource_view = NULL;
-	ID3D11UnorderedAccessView *unordered_view = NULL;
+	ID3D11Buffer *buf = nullptr;
+	ID3D11ShaderResourceView *resource_view = nullptr;
+	ID3D11UnorderedAccessView *unordered_view = nullptr;
 	UINT uav_counter = -1; // TODO: Allow this to be set
 	// The vertex buffer and constant buffer region calls take these by address,
 	// so they need somewhere of their own to live:
@@ -12045,7 +12045,7 @@ ResolvedResourceScope::~ResolvedResourceScope()
 	for (unsigned i = 0; i < owner->resolved_count; i++)
 		resolved[i].Release();
 
-	owner->resolved_resources = NULL;
+	owner->resolved_resources = nullptr;
 	owner->resolved_capacity = 0;
 	owner->resolved_count = 0;
 }
@@ -12071,7 +12071,7 @@ static bool resolve_may_flush(const ResourceCopyTarget &target)
 ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state, ResolvedResource *local)
 {
 	ResolvedResource *entry = local;
-	CustomResource *custom_resource = NULL;
+	CustomResource *custom_resource = nullptr;
 	bool custom = type == ResourceCopyTargetType::CUSTOM_RESOURCE;
 
 	// Before the entry below is taken, never inside GetResource() or while it is in use:
@@ -12109,7 +12109,7 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 		}
 	}
 
-	entry->info.resource = GetResource(state, &entry->info, NULL, custom_resource);
+	entry->info.resource = GetResource(state, &entry->info, nullptr, custom_resource);
 	return entry;
 }
 
@@ -12132,13 +12132,13 @@ ResolvedResourceRead::~ResolvedResourceRead()
 // and must not reach GetResource(), whose CUSTOM_RESOURCE case dereferences it without a null check.
 bool ResourceCopyTarget::TryResolvePropertyMetadata(CommandListState *state, CustomResource **custom_resource)
 {
-	*custom_resource = NULL;
+	*custom_resource = nullptr;
 
 	if (type != ResourceCopyTargetType::CUSTOM_RESOURCE)
 		return true;
 
 	*custom_resource = GetCustomResource(state);
-	return *custom_resource != NULL;
+	return *custom_resource != nullptr;
 }
 
 // The bookkeeping every <target>->Property accessor shares:
@@ -12527,7 +12527,7 @@ static ID3D11Buffer *RecreateCompatibleBuffer(
 		UINT *buf_dst_size)
 {
 	D3D11_BUFFER_DESC new_desc;
-	ID3D11Buffer *buffer = NULL;
+	ID3D11Buffer *buffer = nullptr;
 
 	// Preserve an explicitly requested copy size before the compatibility
 	// logic below adjusts the destination size. Zero means use the default size.
@@ -12919,7 +12919,7 @@ static void RecreateCompatibleResource(
 	D3D11_RESOURCE_DIMENSION src_dimension;
 	D3D11_BIND_FLAG bind_flags = (D3D11_BIND_FLAG)0;
 	D3D11_RESOURCE_MISC_FLAG misc_flags = (D3D11_RESOURCE_MISC_FLAG)0;
-	ID3D11Resource *res = NULL;
+	ID3D11Resource *res = nullptr;
 	bool restore_create_mode = false;
 
 	if (dst)
@@ -12960,7 +12960,7 @@ static void RecreateCompatibleResource(
 
 		*dst_resource = res;
 		if (dst_view)
-			*dst_view = NULL;
+			*dst_view = nullptr;
 	}
 }
 
@@ -13094,7 +13094,7 @@ static D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutBufferDesc(ID3D11Buffer *buf,
 		UINT offset, UINT buf_src_size, ResourceCopyOptions options)
 {
 	// Depth views don't support buffers:
-	return NULL;
+	return nullptr;
 }
 
 
@@ -13326,7 +13326,7 @@ static D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutTex3DDesc(
 {
 	// DSV cannot be a Texture3D
 
-	return NULL;
+	return nullptr;
 }
 static D3D11_UNORDERED_ACCESS_VIEW_DESC* FillOutTex3DDesc(
 		D3D11_UNORDERED_ACCESS_VIEW_DESC *view_desc,
@@ -13361,8 +13361,8 @@ static ID3D11View* _CreateCompatibleView(ID3D11Resource *resource, CommandListSt
 	ID3D11Texture2D *tex2d;
 	D3D11_TEXTURE1D_DESC tex1d_desc;
 	D3D11_TEXTURE2D_DESC tex2d_desc;
-	ViewType *view = NULL;
-	DescType view_desc, *pDesc = NULL;
+	ViewType *view = nullptr;
+	DescType view_desc, *pDesc = nullptr;
 	HRESULT hr;
 
 	resource->GetType(&dimension);
@@ -13419,7 +13419,7 @@ static ID3D11View* _CreateCompatibleView(ID3D11Resource *resource, CommandListSt
 		if (pDesc)
 			LogViewDesc(pDesc);
 		LogResourceDesc(resource);
-		return NULL;
+		return nullptr;
 	}
 
 	if (pDesc)
@@ -13457,7 +13457,7 @@ static ID3D11View* CreateCompatibleView(ResourceCopyTarget *dst, ID3D11Resource 
 				return CreateCompatibleView(state->this_target, resource, state, info, options);
 			break;
 	}
-	return NULL;
+	return nullptr;
 }
 
 #pragma endregion CompatibleResourceCreation
@@ -13598,10 +13598,10 @@ static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource 
 static UINT get_resource_bind_flags(ID3D11Resource *resource)
 {
 	D3D11_RESOURCE_DIMENSION dimension;
-	ID3D11Buffer *buf = NULL;
-	ID3D11Texture1D *tex1d = NULL;
-	ID3D11Texture2D *tex2d = NULL;
-	ID3D11Texture3D *tex3d = NULL;
+	ID3D11Buffer *buf = nullptr;
+	ID3D11Texture1D *tex1d = nullptr;
+	ID3D11Texture2D *tex2d = nullptr;
+	ID3D11Texture3D *tex3d = nullptr;
 	D3D11_BUFFER_DESC buf_desc;
 	D3D11_TEXTURE1D_DESC tex1d_desc;
 	D3D11_TEXTURE2D_DESC tex2d_desc;
@@ -13688,14 +13688,14 @@ ID3D11View* ClearViewCommand::create_best_view(ID3D11Resource *resource, Command
 			       (resource, state, info, options);
 	}
 	// TODO: In DX 11.1 there is a generic clear routine, so SRVs might work?
-	return NULL;
+	return nullptr;
 }
 
 void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *state)
 {
-	ID3D11RenderTargetView *rtv = NULL;
-	ID3D11DepthStencilView *dsv = NULL;
-	ID3D11UnorderedAccessView *uav = NULL;
+	ID3D11RenderTargetView *rtv = nullptr;
+	ID3D11DepthStencilView *dsv = nullptr;
+	ID3D11UnorderedAccessView *uav = nullptr;
 
 	// We have a view, but we don't know what kind of view it is. We could
 	// infer that from the target type, but in the future CustomResource
@@ -13754,8 +13754,8 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 void ClearViewCommand::run(CommandListState *state)
 {
 	ResourceCopyInfo info;
-	ID3D11Resource *resource = NULL;
-	ID3D11View *view = NULL;
+	ID3D11Resource *resource = nullptr;
+	ID3D11View *view = nullptr;
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -13787,8 +13787,8 @@ void ClearViewCommand::run(CommandListState *state)
 
 ResourceCopyOperation::ResourceCopyOperation() :
 	options(ResourceCopyOptions::INVALID),
-	cached_resource(NULL),
-	cached_view(NULL)
+	cached_resource(nullptr),
+	cached_view(nullptr)
 {
 }
 
@@ -13803,7 +13803,7 @@ ResourceCopyOperation::~ResourceCopyOperation()
 
 static bool ViewMatchesResource(ID3D11View *view, ID3D11Resource *resource)
 {
-	ID3D11Resource *tmp_resource = NULL;
+	ID3D11Resource *tmp_resource = nullptr;
 
 	view->GetResource(&tmp_resource);
 	if (!tmp_resource)
@@ -13846,14 +13846,14 @@ static ID3D11View* UsableRefView(ResourceCopyTarget *dst, CommandListState *stat
 {
 	ResourceCopyTargetType type = dst->type;
 	const IID *iid;
-	void *typed = NULL;
+	void *typed = nullptr;
 
 	if (!view || !ViewMatchesResource(view, resource))
-		return NULL;
+		return nullptr;
 
 	if (type == ResourceCopyTargetType::THIS_RESOURCE) {
 		if (!state->this_target)
-			return NULL;
+			return nullptr;
 		type = state->this_target->type;
 	}
 
@@ -13873,11 +13873,11 @@ static ID3D11View* UsableRefView(ResourceCopyTarget *dst, CommandListState *stat
 			iid = &__uuidof(ID3D11UnorderedAccessView);
 			break;
 		default:
-			return NULL;
+			return nullptr;
 	}
 
 	if (FAILED(view->QueryInterface(*iid, &typed)))
-		return NULL;
+		return nullptr;
 	// The destination borrows the source's reference, as it did when this
 	// was a target type comparison. SetResource() AddRef()s what it stores:
 	((IUnknown*)typed)->Release();
@@ -13959,7 +13959,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 	if ((options & ResourceCopyOptions::NO_VIEW_CACHE || src.forbid_view_cache) && *cache.view)
 	{
 		(*cache.view)->Release();
-		*cache.view = NULL;
+		*cache.view = nullptr;
 	}
 }
 
@@ -14124,7 +14124,7 @@ void ResourceCopyOperation::ReferenceSource(CommandListState* state, ResourceCop
 		} else {
 			LogDebug("Resource copying: Releasing stale view cache\n");
 			(*cache.view)->Release();
-			*cache.view = NULL;
+			*cache.view = nullptr;
 		}
 	}
 }
@@ -14243,7 +14243,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 
 	ResourceCopyInfo src_info;
 
-	src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : NULL);
+	src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : nullptr);
 
 	CopyResolvedSource(state, src_info);
 }
@@ -14301,7 +14301,7 @@ void ShaderResourceBindBatch::run(CommandListState *state)
 
 		op->deferred = &binding;
 		op->run(state);
-		op->deferred = NULL;
+		op->deferred = nullptr;
 
 		if (!binding.assigned)
 			continue; // unless_null with a null source keeps the current binding
@@ -14340,7 +14340,7 @@ void ShaderResourceFetchBatch::run(CommandListState *state)
 		// Through BatchTarget(), not src,
 		// for the reason the bind batch gives above:
 		ID3D11ShaderResourceView *view = views[op->BatchTarget(BatchDirection::Fetch).slot - first_slot];
-		ID3D11Resource *resource = NULL;
+		ID3D11Resource *resource = nullptr;
 
 		if (view)
 			view->GetResource(&resource);
@@ -14430,9 +14430,9 @@ ConditionalSlotBranch* ConditionalSlotCopyOperation::MatchingBranch(CommandListS
 {
 	for (auto &branch : branches) {
 		if (!branch.condition || branch.condition->evaluate(state))
-			return branch.op ? &branch : NULL; // NULL op: no branch taken
+			return branch.op ? &branch : nullptr; // NULL op: no branch taken
 	}
-	return NULL;
+	return nullptr;
 }
 
 void ConditionalSlotCopyOperation::run(CommandListState *state)
@@ -14448,7 +14448,7 @@ void ConditionalSlotCopyOperation::run(CommandListState *state)
 	// exactly as if it had run standalone:
 	branch->op->deferred = deferred;
 	branch->op->run(state);
-	branch->op->deferred = NULL;
+	branch->op->deferred = nullptr;
 }
 
 // Fetch direction:
@@ -14783,12 +14783,12 @@ struct SlotRangeBindings {
 		if (is_cb) {
 			if (buffers[index])
 				buffers[index]->Release();
-			buffers[index] = NULL;
+			buffers[index] = nullptr;
 			cb_offsets[index] = cb_sizes[index] = 0;
 		} else {
 			if (views[index])
 				views[index]->Release();
-			views[index] = NULL;
+			views[index] = nullptr;
 		}
 	}
 
@@ -14814,7 +14814,7 @@ struct SlotRangeBindings {
 	// GetResource() hands a single slot operation. AddRef'd, may be NULL:
 	ID3D11Resource* Resource(unsigned index) const
 	{
-		ID3D11Resource *resource = NULL;
+		ID3D11Resource *resource = nullptr;
 
 		if (is_cb) {
 			resource = buffers[index];
@@ -14826,7 +14826,7 @@ struct SlotRangeBindings {
 
 		return resource;
 	}
-	ID3D11View* View(unsigned index) const { return is_cb ? NULL : views[index]; }
+	ID3D11View* View(unsigned index) const { return is_cb ? nullptr : views[index]; }
 	UINT Offset(unsigned index) const { return is_cb ? cb_offsets[index] : 0; }
 	UINT Size(unsigned index) const { return is_cb ? cb_sizes[index] : 0; }
 };
@@ -14952,7 +14952,7 @@ static CommandListCommand* parse_slot_range_operation(
 	if (bind && src.type != ResourceCopyTargetType::EMPTY && (options & ResourceCopyOptions::REFERENCE)) {
 		// Same parse time bind flag propagation as parse_resource_copy_operation:
 		D3D11_RESOURCE_MISC_FLAG misc_flags = (D3D11_RESOURCE_MISC_FLAG)0;
-		D3D11_BIND_FLAG bind_flags = dst.BindFlags(NULL, &misc_flags);
+		D3D11_BIND_FLAG bind_flags = dst.BindFlags(nullptr, &misc_flags);
 		bool ok = src.type == ResourceCopyTargetType::POOL
 			? src.custom_resource_pool->PropagateFlags(bind_flags, misc_flags)
 			: src.GetCustomResource(nullptr, true)->AddFlags(bind_flags, misc_flags, true);
@@ -14997,7 +14997,7 @@ ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigne
 	if (src_view && ViewMatchesResource(src_view, resource)) {
 		REFIID iid = dst.type == ResourceCopyTargetType::UNORDERED_ACCESS_VIEW
 			? __uuidof(ID3D11UnorderedAccessView) : __uuidof(ID3D11ShaderResourceView);
-		void *typed = NULL;
+		void *typed = nullptr;
 		if (SUCCEEDED(src_view->QueryInterface(iid, &typed)))
 			return (ID3D11View*)typed;
 	}
@@ -15011,7 +15011,7 @@ ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigne
 			return cached_views[index];
 		}
 		cached_views[index]->Release();
-		cached_views[index] = NULL;
+		cached_views[index] = nullptr;
 	}
 
 	// Nothing to describe the resource with:
@@ -15108,11 +15108,11 @@ void SlotRangeCopyOperation::BindSlotOp(CommandListState *state, SlotRangeBindin
 	op->deferred = &binding;
 	// Same as ResourceCopyOperation::run() without the log line; its own
 	// lines are nested under the one above:
-	src_info.resource = op->src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &op->dst : NULL);
+	src_info.resource = op->src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &op->dst : nullptr);
 	state->extra_indent += 2;
 	op->CopyResourceToResource(state, src_info);
 	state->extra_indent -= 2;
-	op->deferred = NULL;
+	op->deferred = nullptr;
 	if (src_info.view)
 		src_info.view->Release();
 	if (src_info.resource)
@@ -15128,8 +15128,8 @@ void SlotRangeCopyOperation::BindSlotOp(CommandListState *state, SlotRangeBindin
 // the slot takes one.
 void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *source)
 {
-	ID3D11Resource *resource = NULL;
-	ID3D11View *src_view = NULL;
+	ID3D11Resource *resource = nullptr;
+	ID3D11View *src_view = nullptr;
 
 	if (source) {
 		ResourceCopyTarget element;
@@ -15179,7 +15179,7 @@ void SlotRangeCopyOperation::RunBind(CommandListState *state, unsigned first, un
 		GetSlotRange(state, dst, first, count, bindings);
 
 	// A single custom resource (ResourceFoo or PoolFoo[$i]) goes to every slot:
-	CustomResource *single_source = NULL;
+	CustomResource *single_source = nullptr;
 	if (src.type == ResourceCopyTargetType::CUSTOM_RESOURCE)
 		single_source = src.GetCustomResource(state);
 
@@ -15198,7 +15198,7 @@ void SlotRangeCopyOperation::RunBind(CommandListState *state, unsigned first, un
 	if (options & ResourceCopyOptions::NO_VIEW_CACHE) {
 		for (ID3D11View *&view : cached_views) {
 			if (view) view->Release();
-			view = NULL;
+			view = nullptr;
 		}
 	}
 }
@@ -15376,7 +15376,7 @@ void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOp
 	// Only read for its bind flags, which come from the pool's template:
 	// the real destination waits until the source is known to be copied.
 	element_op.dst.SetCustomResource(dst.custom_resource_pool->ResolvePool()->resource_template);
-	src_info.resource = element_op.src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &element_op.dst : NULL);
+	src_info.resource = element_op.src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &element_op.dst : nullptr);
 
 	// unless_null must leave the element exactly as it was,
 	// so bail before resolving it as an assignment, which postpones its expiration:

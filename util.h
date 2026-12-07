@@ -159,7 +159,7 @@ static std::wstring utf8_to_wstring(const char *first, const char *last)
 	if (!first || last <= first)
 		return std::wstring();
 
-	int len = MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), NULL, 0);
+	int len = MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), nullptr, 0);
 	if (len <= 0)
 		return std::wstring();
 
@@ -250,7 +250,7 @@ static int _autoicmp(const char *s1, const char *s2)
 // To use this function be sure to terminate an EnumName_t list with {NULL, 0}
 // as it cannot use ArraySize on passed in arrays.
 template <class T1, class T2>
-static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, T2 def, bool *found=NULL)
+static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, T2 def, bool *found=nullptr)
 {
 	for (; enum_names->name; enum_names++) {
 		if (!_autoicmp(name, enum_names->name)) {
@@ -266,7 +266,7 @@ static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, T2 def
 	return def;
 }
 template <class T1, class T2>
-static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, size_t len, T2 def, bool *found=NULL)
+static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, size_t len, T2 def, bool *found=nullptr)
 {
 	for (; enum_names->name; enum_names++) {
 		if (!_wcsnicmp(name, enum_names->name, len)) {
@@ -289,7 +289,7 @@ static T1 lookup_enum_name(struct EnumName_t<T1, T2> *enum_names, T2 val)
 			return enum_names->name;
 	}
 
-	return NULL;
+	return nullptr;
 }
 
 template <class T2>
@@ -336,7 +336,7 @@ static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T3 opt
 	T2 tmp = T2::INVALID;
 
 	if (unrecognised)
-		*unrecognised = NULL;
+		*unrecognised = nullptr;
 
 	while (*ptr) {
 		// Skip over whitespace:
@@ -394,7 +394,7 @@ static T2 parse_enum_option_string_prefix(struct EnumName_t<T1, T2> *enum_names,
 	size_t len;
 
 	if (unrecognised)
-		*unrecognised = NULL;
+		*unrecognised = nullptr;
 
 	while (*ptr) {
 		// Skip over whitespace:
@@ -1350,7 +1350,7 @@ static UINT byteSizeFromD3DType(D3DDECLTYPE type) {
 	case D3DDECLTYPE_UNUSED:
 		return 0;
 	default:
-		return NULL;
+		return 0;
 	}
 }
 
@@ -1363,12 +1363,12 @@ static DWORD decl_type_to_FVF(D3DDECLTYPE type, D3DDECLUSAGE usage, BYTE usageIn
 		case D3DDECLUSAGE_NORMAL:
 			return D3DFVF_NORMAL;
 		default:
-			return NULL;
+			return 0;
 		}
 	case D3DDECLTYPE_FLOAT4:
 		if (usage == D3DDECLUSAGE_POSITIONT)
 			return D3DFVF_XYZRHW;
-		return NULL;
+		return 0;
 	case D3DDECLTYPE_UBYTE4:
 		if (usage == D3DDECLUSAGE_BLENDINDICES)
 			switch (nWeights) {
@@ -1388,7 +1388,7 @@ static DWORD decl_type_to_FVF(D3DDECLTYPE type, D3DDECLUSAGE usage, BYTE usageIn
 	case D3DDECLTYPE_FLOAT1:
 		if (usage == D3DDECLUSAGE_PSIZE)
 			return D3DFVF_PSIZE;
-		return NULL;
+		return 0;
 	case D3DDECLTYPE_D3DCOLOR:
 		if (usage == D3DDECLUSAGE_COLOR) {
 			switch (usageIndex) {
@@ -1397,14 +1397,14 @@ static DWORD decl_type_to_FVF(D3DDECLTYPE type, D3DDECLUSAGE usage, BYTE usageIn
 			case 1:
 				return D3DFVF_SPECULAR;
 			default:
-				return NULL;
+				return 0;
 			}
 		}
 		else {
-			return NULL;
+			return 0;
 		}
 	default:
-		return NULL;
+		return 0;
 
 	}
 

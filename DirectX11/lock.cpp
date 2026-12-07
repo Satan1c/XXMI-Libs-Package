@@ -101,7 +101,7 @@ static void dump_stack_trace()
 	MODULEINFO mod_info;
 
 	LogInfo("%04x call stack:\n", GetCurrentThreadId());
-	frames = CaptureStackBackTrace(0, 62, (void**)trace, NULL);
+	frames = CaptureStackBackTrace(0, 62, (void**)trace, nullptr);
 	for (USHORT i = 0; i < frames; i++) {
 		if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)trace[i], &module)
 		 && GetModuleFileName(module, path, MAX_PATH)
@@ -307,7 +307,7 @@ out_unlock:
 }
 
 static void push_lock(LockStack &locks_held, CRITICAL_SECTION *new_lock, uintptr_t ret,
-		const char *function = NULL, int line = 0)
+		const char *function = nullptr, int line = 0)
 {
 	size_t stack_hash = 0;
 

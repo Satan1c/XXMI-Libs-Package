@@ -227,7 +227,7 @@ void HackerSwapChain::RunFrameActions()
 	// a pre-present command list. We have a separate post-present command
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
-	RunCommandList(mHackerDevice, mHackerContext, &G->present_command_list, NULL, false);
+	RunCommandList(mHackerDevice, mHackerContext, &G->present_command_list, nullptr, false);
 
 	if (G->analyse_frame) {
 		// We don't allow hold to be changed mid-frame due to potential
@@ -307,7 +307,7 @@ void HackerSwapChain::RunFrameActions()
 
 	// Update the huntTime whenever we get fresh user input.
 	if (newEvent)
-		G->huntTime = time(NULL);
+		G->huntTime = time(nullptr);
 
 	// Clear buffers after some user idle time.  This allows the buffers to be
 	// stable during a hunt, and cleared after one minute of idle time.  The idea
@@ -319,7 +319,7 @@ void HackerSwapChain::RunFrameActions()
 	// The arrays will be continually filled by the SetShader sections, but should 
 	// rapidly converge upon all active shaders.
 
-	if (difftime(time(NULL), G->huntTime) > 60) {
+	if (difftime(time(nullptr), G->huntTime) > 60) {
 		EnterCriticalSectionPretty(&G->mCriticalSection);
 		TimeoutHuntingBuffers();
 		LeaveCriticalSection(&G->mCriticalSection);
@@ -546,7 +546,7 @@ void HackerSwapChain::on_finish_present(HRESULT hr, UINT flags)
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
-		RunCommandList(mHackerDevice, mHackerContext, &G->post_present_command_list, NULL, true);
+		RunCommandList(mHackerDevice, mHackerContext, &G->post_present_command_list, nullptr, true);
 
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);

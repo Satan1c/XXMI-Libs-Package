@@ -88,7 +88,7 @@ static string convertF(DWORD original)
 {
 	char buf[80];
 	char scientific[80];
-	char *scientific_exp = NULL;
+	char *scientific_exp = nullptr;
 	int exp;
 
 	float fOriginal = reinterpret_cast<float &>(original);
@@ -2857,11 +2857,11 @@ HRESULT disassemblerDX9(vector<byte_t> *buffer, vector<byte_t> *ret, const char 
 	char* asmBuffer;
 	size_t asmSize;
 	vector<byte_t> asmBuf;
-	ID3DBlob* pDissassembly = NULL;
-	LPD3DXBUFFER pD3DXDissassembly = NULL;
+	ID3DBlob* pDissassembly = nullptr;
+	LPD3DXBUFFER pD3DXDissassembly = nullptr;
 	HRESULT ok = D3DDisassemble(buffer->data(), buffer->size(), D3D_DISASM_ENABLE_DEFAULT_VALUE_PRINTS, comment, &pDissassembly);
 	if (FAILED(ok))
-		ok = D3DDisassemble(buffer->data(), buffer->size(), NULL, comment, &pDissassembly);
+		ok = D3DDisassemble(buffer->data(), buffer->size(), 0, comment, &pDissassembly);
 	if (FAILED(ok))
 		ok = D3DDisassemble(buffer->data(), buffer->size(), D3D_DISASM_DISABLE_DEBUG_INFO, comment, &pDissassembly);
 	if (FAILED(ok)){
@@ -2927,7 +2927,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 	char* asmBuffer;
 	size_t asmSize;
 	vector<byte_t> asmBuf;
-	ID3DBlob* pDissassembly = NULL;
+	ID3DBlob* pDissassembly = nullptr;
 
 	// We disable debug info in the disassembler as it interferes with our
 	// ability to match assembly lines with bytecode below
@@ -3348,7 +3348,7 @@ vector<byte_t> assemblerDX9(vector<char> *asmFile)
 {
 	vector<byte_t> ret;
 	LPD3DXBUFFER pAssembly;
-	HRESULT hr = D3DXAssembleShader(asmFile->data(), (UINT)asmFile->size(), NULL, NULL, 0, &pAssembly, NULL);
+	HRESULT hr = D3DXAssembleShader(asmFile->data(), (UINT)asmFile->size(), nullptr, nullptr, 0, &pAssembly, nullptr);
 	if (!FAILED(hr)) {
 		size_t size = pAssembly->GetBufferSize();
 		LPVOID buffer = pAssembly->GetBufferPointer();

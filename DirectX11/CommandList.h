@@ -145,7 +145,7 @@ static EnumName_t<const wchar_t *, VariableFlags> VariableFlagNames[] = {
 	{L"persist", VariableFlags::PERSIST},
 	{L"locked",  VariableFlags::LOCKED},
 
-	{NULL,       VariableFlags::INVALID} // End of list marker
+	{nullptr,    VariableFlags::INVALID} // End of list marker
 };
 
 class CommandListVariable {
@@ -217,7 +217,7 @@ public:
 
 	CommandList() :
 		post(false),
-		scope(NULL)
+		scope(nullptr)
 	{}
 
 private:
@@ -269,7 +269,7 @@ public:
 	bool exclude;
 
 	PresetCommand() :
-		preset(NULL),
+		preset(nullptr),
 		exclude(false)
 	{}
 
@@ -294,7 +294,7 @@ public:
 	bool run_pre_and_post_together;
 
 	RunExplicitCommandList() :
-		command_list_section(NULL),
+		command_list_section(nullptr),
 		run_pre_and_post_together(false)
 	{}
 
@@ -371,7 +371,7 @@ static EnumName_t<const wchar_t *, D3DCompileFlags> D3DCompileFlagNames[] = {
 	{L"resources_may_alias", D3DCompileFlags::RESOURCES_MAY_ALIAS},
 	{L"enable_unbounded_descriptor_tables", D3DCompileFlags::ENABLE_UNBOUNDED_DESCRIPTOR_TABLES},
 	{L"all_resources_bound", D3DCompileFlags::ALL_RESOURCES_BOUND},
-	{NULL, D3DCompileFlags::INVALID} // End of list marker
+	{nullptr, D3DCompileFlags::INVALID} // End of list marker
 };
 
 class CustomShader
@@ -441,7 +441,7 @@ public:
 	CustomShader *custom_shader;
 
 	RunCustomShaderCommand() :
-		custom_shader(NULL)
+		custom_shader(nullptr)
 	{}
 
 	void run(CommandListState*) override;
@@ -507,7 +507,7 @@ static EnumName_t<const wchar_t *, CustomResourceType> CustomResourceTypeNames[]
 	{L"RWTexture2D", CustomResourceType::TEXTURE2D},
 	{L"RWTexture3D", CustomResourceType::TEXTURE3D},
 
-	{NULL, CustomResourceType::INVALID} // End of list marker
+	{nullptr, CustomResourceType::INVALID} // End of list marker
 };
 
 enum class CustomColorSpace {
@@ -519,7 +519,7 @@ static EnumName_t<const wchar_t *, CustomColorSpace> CustomColorSpaceNames[] = {
 	{L"sRGB", CustomColorSpace::SRGB},
 	{L"Linear", CustomColorSpace::LINEAR},
 
-	{NULL, CustomColorSpace::DEFAULT} // End of list marker
+	{nullptr, CustomColorSpace::DEFAULT} // End of list marker
 };
 
 // The bind flags are usually set automatically, but there are cases where
@@ -554,7 +554,7 @@ static EnumName_t<const wchar_t *, CustomResourceBindFlags> CustomResourceBindFl
 	{L"unordered_access", CustomResourceBindFlags::UNORDERED_ACCESS},
 	{L"decoder", CustomResourceBindFlags::DECODER},
 	{L"video_encoder", CustomResourceBindFlags::VIDEO_ENCODER},
-	{NULL, CustomResourceBindFlags::INVALID} // End of list marker
+	{nullptr, CustomResourceBindFlags::INVALID} // End of list marker
 };
 
 enum class DataCacheBindFlags {
@@ -571,7 +571,7 @@ static EnumName_t<const wchar_t*, DataCacheBindFlags> DataCacheBindFlagNames[] =
 	{L"index_buffer", DataCacheBindFlags::INDEX_BUFFER},
 	{L"constant_buffer", DataCacheBindFlags::CONSTANT_BUFFER},
 	{L"all", DataCacheBindFlags::ALL_MASK},
-	{NULL, DataCacheBindFlags::INVALID} // End of list marker
+	{nullptr, DataCacheBindFlags::INVALID} // End of list marker
 };
 
 class ResourceFilter
@@ -728,7 +728,7 @@ static EnumName_t<const wchar_t*, PoolIndexType> PoolIndexTypeNames[] = {
 	{L"fifo",    PoolIndexType::FIFO},
 	{L"static",  PoolIndexType::STATIC},
 	{L"spatial", PoolIndexType::SPATIAL},
-	{NULL, PoolIndexType::INVALID} // End of list marker
+	{nullptr, PoolIndexType::INVALID} // End of list marker
 };
 
 struct PoolElement
@@ -892,7 +892,7 @@ static EnumName_t<const wchar_t*, ResourceCopyTargetType> ResourceCopyTargetType
 	{L"FakeSwapChain", ResourceCopyTargetType::FAKE_SWAP_CHAIN},
 	{L"CPU", ResourceCopyTargetType::CPU},
 
-	{NULL, ResourceCopyTargetType::INVALID} // End of list marker
+	{nullptr, ResourceCopyTargetType::INVALID} // End of list marker
 };
 
 enum class ResourceCopyTargetEvaluationMode : uint32_t {
@@ -972,7 +972,7 @@ static EnumName_t<const wchar_t*, ResourceCopyTargetEvaluationMode> ResourceCopy
 	{L"LayoutElementFormat", ResourceCopyTargetEvaluationMode::LAYOUT_ELEMENT_FORMAT},
 	{L"LayoutElementOffset", ResourceCopyTargetEvaluationMode::LAYOUT_ELEMENT_OFFSET},
 
-	{NULL, ResourceCopyTargetEvaluationMode::INVALID} // End of list marker
+	{nullptr, ResourceCopyTargetEvaluationMode::INVALID} // End of list marker
 };
 
 class CommandListExpression;
@@ -1285,8 +1285,8 @@ public:
 	// dst is only used to substantiate a custom resource with the bind flags its destination needs.
 	// resolved_custom is the custom resource the caller has already resolved,
 	// so that a dynamic pool index (PoolFoo[$i]) is evaluated once, not twice.
-	ID3D11Resource *GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst=NULL,
-			CustomResource *resolved_custom=NULL);
+	ID3D11Resource *GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst=nullptr,
+			CustomResource *resolved_custom=nullptr);
 	void SetResource(CommandListState *state, const ResourceCopyInfo &binding);
 	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
 
@@ -1315,7 +1315,7 @@ public:
 	D3D11_BIND_FLAG GetResourceBindFlags(CommandListState *state);
 	float GetPoolElementLastFrame(CommandListState* state);
 
-	D3D11_BIND_FLAG BindFlags(CommandListState *state, D3D11_RESOURCE_MISC_FLAG *misc_flags=NULL);
+	D3D11_BIND_FLAG BindFlags(CommandListState *state, D3D11_RESOURCE_MISC_FLAG *misc_flags=nullptr);
 
 private:
 	friend class ResolvedResourceRead;
@@ -1382,7 +1382,7 @@ static EnumName_t<const wchar_t *, ResourceCopyOptions> ResourceCopyOptionNames[
 	// using a shader to resolve any unsupported formats.
 	{L"resolve_msaa", ResourceCopyOptions::RESOLVE_MSAA},
 
-	{NULL, ResourceCopyOptions::INVALID} // End of list marker
+	{nullptr, ResourceCopyOptions::INVALID} // End of list marker
 };
 // TODO: Add support for more behaviour modifiers, here's a few ideas
 // off the top of my head - I don't intend to implement all these
@@ -1410,7 +1410,7 @@ static EnumName_t<const wchar_t*, ResourceFilterTargetType> ResourceFilterTypeNa
 	{L"Filter", ResourceFilterTargetType::FILTER},
 	{L"Empty", ResourceFilterTargetType::EMPTY},
 
-	{NULL, ResourceFilterTargetType::INVALID} // End of list marker
+	{nullptr, ResourceFilterTargetType::INVALID} // End of list marker
 };
 
 enum class ResourceFilterTargetEvaluationMode : uint32_t {
@@ -1426,7 +1426,7 @@ static EnumName_t<const wchar_t*, ResourceFilterTargetEvaluationMode> ResourceFi
 	{L"Format", ResourceFilterTargetEvaluationMode::FORMAT},
 	{L"Confidence", ResourceFilterTargetEvaluationMode::CONFIDENCE},
 
-	{NULL, ResourceFilterTargetEvaluationMode::INVALID} // End of list marker
+	{nullptr, ResourceFilterTargetEvaluationMode::INVALID} // End of list marker
 };
 
 class ResourceFilterTarget : public SyntaxTarget
@@ -1756,8 +1756,8 @@ class CommandListEvaluatable {
 public:
 	virtual ~CommandListEvaluatable() {}; // Because C++
 
-	virtual float evaluate(CommandListState *state, HackerDevice *device=NULL) = 0;
-	virtual bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false) = 0;
+	virtual float evaluate(CommandListState *state, HackerDevice *device=nullptr) = 0;
+	virtual bool static_evaluate(float *ret, HackerDevice *device=nullptr, bool evaluate_variables=false) = 0;
 	virtual bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) = 0;
 };
 
@@ -1837,8 +1837,8 @@ public:
 	{}
 
 	std::shared_ptr<CommandListEvaluatable> finalise() override;
-	float evaluate(CommandListState *state, HackerDevice *device=NULL) override;
-	bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false) override;
+	float evaluate(CommandListState *state, HackerDevice *device=nullptr) override;
+	bool static_evaluate(float *ret, HackerDevice *device=nullptr, bool evaluate_variables=false) override;
 	bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
 	Walk walk() override;
 
@@ -1977,7 +1977,7 @@ static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] =
 	{L"frame_time", ParamOverrideType::FRAME_TIME},
 	{L"fps", ParamOverrideType::FPS},
 	{L"resource_filter", ParamOverrideType::RESOURCE_FILTER},
-	{NULL, ParamOverrideType::INVALID} // End of list marker
+	{nullptr, ParamOverrideType::INVALID} // End of list marker
 };
 
 // What `SoundFoo->Position` and its like read off a [Sound*].
@@ -1996,7 +1996,7 @@ static EnumName_t<const wchar_t *, SoundProperty> SoundPropertyNames[] = {
 	{L"playing", SoundProperty::PLAYING},
 	{L"speed", SoundProperty::SPEED},
 	{L"volume", SoundProperty::VOLUME},
-	{NULL, SoundProperty::INVALID} // End of list marker
+	{nullptr, SoundProperty::INVALID} // End of list marker
 };
 
 class CommandListOperand :
@@ -2034,11 +2034,11 @@ public:
 		CommandListToken(pos, token),
 		type(ParamOverrideType::INVALID),
 		val(FLT_MAX),
-		param_component(NULL),
+		param_component(nullptr),
 		param_idx(0),
-		var_ftarget(NULL),
+		var_ftarget(nullptr),
 		scissor(0),
-		sound(NULL),
+		sound(nullptr),
 		sound_property(SoundProperty::INVALID)
 	{}
 
@@ -2053,8 +2053,8 @@ public:
 	bool parse_sound(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope);
 	bool parse_ini_keywords(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope);
 
-	float evaluate(CommandListState *state, HackerDevice *device=NULL) override;
-	bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false) override;
+	float evaluate(CommandListState *state, HackerDevice *device=nullptr) override;
+	bool static_evaluate(float *ret, HackerDevice *device=nullptr, bool evaluate_variables=false) override;
 	bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
 };
 
@@ -2081,8 +2081,8 @@ public:
 	// Compound assignment: the expression "target op (rhs)",
 	// e.g. "$x + (1)" for "$x += 1", built from the tokens of both sides.
 	bool parse_compound(const wstring *target, const wstring *op, const wstring *rhs, const wstring *ini_namespace, CommandListScope *scope);
-	float evaluate(CommandListState *state, HackerDevice *device=NULL);
-	bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false);
+	float evaluate(CommandListState *state, HackerDevice *device=nullptr);
+	bool static_evaluate(float *ret, HackerDevice *device=nullptr, bool evaluate_variables=false);
 	bool optimise(HackerDevice *device);
 };
 
@@ -2100,7 +2100,7 @@ public:
 
 	ParamOverride() :
 		param_idx(-1),
-		param_component(NULL)
+		param_component(nullptr)
 	{}
 
 	void run(CommandListState*) override;
@@ -2112,7 +2112,7 @@ public:
 	CommandListVariable *var;
 
 	VariableAssignment() :
-		var(NULL)
+		var(nullptr)
 	{}
 
 	void run(CommandListState*) override;
@@ -2311,8 +2311,8 @@ public:
 	CustomResource *resource;
 
 	ResetPerFrameLimitsCommand() :
-		shader(NULL),
-		resource(NULL)
+		shader(nullptr),
+		resource(nullptr)
 	{}
 
 	void run(CommandListState*) override;
@@ -2403,11 +2403,11 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		const wstring *ini_namespace);
 bool ParseCommandListIniParamOverride(const wchar_t *section,
 		const wchar_t *key, wstring *val, CommandList *command_list,
-		const wstring *ini_namespace, const wstring *compound_op = NULL);
+		const wstring *ini_namespace, const wstring *compound_op = nullptr);
 bool ParseCommandListVariableAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
-		const wstring *ini_namespace, const wstring *compound_op = NULL);
+		const wstring *ini_namespace, const wstring *compound_op = nullptr);
 bool ParseCommandListCompoundAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,

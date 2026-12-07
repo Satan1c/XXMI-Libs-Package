@@ -33,8 +33,8 @@ namespace SoundEngine {
 	// The front of the file, which is as much as its headers need.
 	static bool read_head(const std::wstring &path, std::vector<uint8_t> *head, DWORD *error)
 	{
-		HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
-				OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+				OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 		DWORD read = 0;
 
 		if (file == INVALID_HANDLE_VALUE) {
@@ -44,7 +44,7 @@ namespace SoundEngine {
 
 		head->resize(64 * 1024);
 
-		if (!ReadFile(file, head->data(), (DWORD)head->size(), &read, NULL))
+		if (!ReadFile(file, head->data(), (DWORD)head->size(), &read, nullptr))
 			*error = GetLastError();
 
 		CloseHandle(file);
@@ -118,7 +118,7 @@ namespace SoundEngine {
 			case 0xf1ac: return L"FLAC";
 		}
 
-		return NULL;
+		return nullptr;
 	}
 
 	// A file named .wav that is really something else is the usual reason,
