@@ -23,7 +23,8 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		context.ScriptLog(ini_line.c_str());
+		// The original logged "%S\n" (CommandList.cpp:1109):
+		context.ScriptLog((ini_line + L"\n").c_str());
 
 		if (shader_executions)
 			*shader_executions = 0;

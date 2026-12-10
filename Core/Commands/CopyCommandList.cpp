@@ -17,7 +17,9 @@ void CopyCommandListCommand::run(ExecutionContext &context)
 			return;
 	}
 
-	context.ScriptLog(ini_line.c_str());
+	// The original logged "%S\n" (CommandList.cpp:1891); ScriptLog carries
+	// the whole line, so the newline belongs to the string:
+	context.ScriptLog((ini_line + L"\n").c_str());
 
 	if (!dst->command_list.SetSourceCommandList(src ? &src->command_list : nullptr)) {
 		if (!src) {

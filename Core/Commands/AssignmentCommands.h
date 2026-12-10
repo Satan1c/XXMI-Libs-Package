@@ -38,7 +38,9 @@ public:
 	{
 		float orig = *dest;
 
-		context.ScriptLog(ini_line.c_str());
+		// The original logged "%S\n" (CommandList.cpp:3135); ScriptLog carries
+		// the whole line, so the newline belongs to the string:
+		context.ScriptLog((ini_line + L"\n").c_str());
 
 		*dest = expression->evaluate(context);
 
@@ -70,7 +72,8 @@ public:
 	{
 		float orig = var->fval;
 
-		context.ScriptLog(ini_line.c_str());
+		// The original logged "%S\n" (CommandList.cpp:3150):
+		context.ScriptLog((ini_line + L"\n").c_str());
 
 		var->fval = expression->evaluate(context);
 

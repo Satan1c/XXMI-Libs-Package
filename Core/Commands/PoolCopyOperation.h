@@ -36,7 +36,8 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		context.ScriptLog(ini_line.c_str());
+		// The original logged "%S\n" (CommandList.cpp:4810):
+		context.ScriptLog((ini_line + L"\n").c_str());
 
 		// Pools change without going through SetResource():
 		if (invalidate_resolved)
