@@ -3,7 +3,7 @@
 #include "../D3D11Device.h"
 #include "D3D11InputLayout.h"
 
-D3D11InputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(uint64_t hash)
+xxmi::d3d11::D3D11InputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(uint64_t hash)
 {
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
@@ -14,7 +14,7 @@ D3D11InputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(uint64_t hash)
 		return nullptr;
 	}
 
-	D3D11InputLayout* layout = it->second;
+	xxmi::d3d11::D3D11InputLayout* layout = it->second;
 	layout->AddRef();
 
 	LeaveCriticalSection(&G->mCriticalSection);
@@ -76,7 +76,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 
 	try
 	{
-		auto* layout = new D3D11InputLayout(orig, pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, hash);
+		auto* layout = new xxmi::d3d11::D3D11InputLayout(orig, pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, hash);
 
 		orig = nullptr;
 		*ppLayout = layout;
@@ -119,7 +119,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCustomInputLayout(cons
 
 	const uint64_t hash = CalculateInputLayoutHash(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength);
 
-	D3D11InputLayout* cached = FindCachedInputLayout(hash);
+	xxmi::d3d11::D3D11InputLayout* cached = FindCachedInputLayout(hash);
 
 	if (cached)
 	{
@@ -128,7 +128,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCustomInputLayout(cons
 		return S_OK;
 	}
 
-	D3D11InputLayout* layout = nullptr;
+	xxmi::d3d11::D3D11InputLayout* layout = nullptr;
 	HRESULT hr = CreateInputLayoutInternal(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, hash, &layout);
 
 	if (FAILED(hr))
@@ -154,7 +154,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateInputLayout(const D3D1
 
 	*ppInputLayout = nullptr;
 
-	D3D11InputLayout* layout = nullptr;
+	xxmi::d3d11::D3D11InputLayout* layout = nullptr;
 	HRESULT hr = CreateInputLayoutInternal(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, 0, &layout);
 
 	if (SUCCEEDED(hr))
