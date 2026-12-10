@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "../../../log.h"
+#include "../../Common/log.h"
 #include "../Diagnostics/profiling.h"
 
 enum StageIndex { VS, HS, DS, GS, PS, CS };

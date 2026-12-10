@@ -4,7 +4,7 @@
 
 #include "D3D11SwapChain.h"
 
-#include "log.h"
+#include "../Common/log.h"
 #include "util.h"
 #include "globals.h"
 #include "Diagnostics/Hunting.h"

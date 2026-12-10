@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <sstream>
 
-#include "../../log.h"
+#include "../../Graphics/Common/log.h"
 #include "../../vkeys.h"
 InputSettings input_settings;
 

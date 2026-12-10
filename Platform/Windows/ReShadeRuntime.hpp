@@ -3,7 +3,7 @@
 #include "dll_main.h"
 #include <hook_manager.hpp>
 
-#include "../../log.h"
+#include "../../Graphics/Common/log.h"
 
 void InitializeGraphicsHooks();
 void InstallGraphicsHooks();

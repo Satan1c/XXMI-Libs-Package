@@ -1,7 +1,7 @@
 #include <d3d11_3.h>
 
 #include "../D3D11Device.h"
-#include "log.h"
+#include "../../Common/log.h"
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"
 

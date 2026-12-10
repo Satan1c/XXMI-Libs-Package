@@ -14,10 +14,10 @@
 #include <d3d9.h>
 #include <DirectXMath.h>
 
-#include "version.h"
-#include "log.h"
+#include "Graphics/Common/version.h"
+#include "Graphics/Common/log.h"
 #include "crc32c.h"
-#include "util_min.h"
+#include "Graphics/Common/util_min.h"
 
 #include "D3D_Shaders\stdafx.h"
 

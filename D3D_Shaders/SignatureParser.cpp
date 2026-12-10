@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-#include "log.h"
+#include "Graphics/Common/log.h"
 #include "shader.h"
 
 #define SFI_RAW_STRUCT_BUF (1LL<<1)

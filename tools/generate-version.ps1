@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$VersionFile = (Join-Path $PSScriptRoot "..\version.h"),
+    [string]$VersionFile = (Join-Path $PSScriptRoot "..\Graphics\Common\version.h"),
     [string]$OutputFile = (Join-Path $PSScriptRoot "..\version.generated.h"),
     [string]$Tag
 )

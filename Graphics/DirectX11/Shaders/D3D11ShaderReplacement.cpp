@@ -4,7 +4,7 @@
 
 #include <D3Dcompiler.h>
 
-#include "log.h"
+#include "../../Common/log.h"
 #include "util.h"
 #include "shader.h"
 #include "DecompileHLSL.h"

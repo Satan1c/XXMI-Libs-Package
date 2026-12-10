@@ -381,7 +381,10 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h">
       <Filter>Overlay</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\log.h">
+    <ClInclude Include="..\..\Graphics\Common\log.h">
+      <Filter>Utilities</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\Common\util_min.h">
       <Filter>Utilities</Filter>
     </ClInclude>
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\include\reshade_api.hpp">
@@ -432,7 +435,7 @@
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\runtime.hpp">
       <Filter>Third-Party Dependencies\ReShade\core\runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\version.h">
+    <ClInclude Include="..\..\Graphics\Common\version.h">
       <Filter>Build</Filter>
     </ClInclude>
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_device.hpp">

@@ -1,7 +1,7 @@
 #include <d3d11_3.h>
 
 #include "Hunting.h"
-#include "log.h"
+#include "../../Common/log.h"
 #include "../globals.h"
 #include "profiling.h"
 

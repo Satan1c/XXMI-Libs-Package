@@ -30,7 +30,7 @@
 #include <d3d10_1.h>
 #include <d3d10shader.h>
 
-#include "log.h"
+#include "Graphics/Common/log.h"
 
 // For 3DMigoto IIDs:
 #include "Graphics/DirectX11/D3D11Device.h"

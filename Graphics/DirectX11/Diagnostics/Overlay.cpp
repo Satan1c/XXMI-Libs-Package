@@ -9,8 +9,8 @@
 #include "SimpleMath.h"
 #include "SpriteBatch.h"
 
-#include "../../../log.h"
-#include "../../../version.h"
+#include "../../Common/log.h"
+#include "../../Common/version.h"
 #include "../globals.h"
 #include "profiling.h"
 

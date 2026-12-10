@@ -5,8 +5,8 @@
 #include <thread>
 #include <delayimp.h> // Delay-load helpers
 
-#include "../../util_min.h"
-#include "../../log.h"
+#include "../../Graphics/Common/util_min.h"
+#include "../../Graphics/Common/log.h"
 #include "../../Script/Ini/IniConfig.h"
 #include "../../Graphics/DirectX11/globals.h"
 #include "../../Graphics/DirectX11/IniHandler.h"

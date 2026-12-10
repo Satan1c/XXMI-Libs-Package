@@ -1,7 +1,7 @@
 #include "ShaderRegex.h"
 #include "../Commands/CommandList.h"
 #include "../globals.h" // For ShaderOverride FIXME: This should be in a separate header
-#include "../../../log.h"
+#include "../../Common/log.h"
 
 #include <algorithm>
 #include <iterator>

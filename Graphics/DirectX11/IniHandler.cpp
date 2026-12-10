@@ -16,7 +16,7 @@
 #include <memory>
 #include <pcre2.h>
 
-#include "log.h"
+#include "../Common/log.h"
 #include "globals.h"
 #include "Commands/Override.h"
 #include "Commands/BindHazards.h"

@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "../../util_min.h"
+#include "../../Graphics/Common/util_min.h"
 
 namespace xxmi {
 

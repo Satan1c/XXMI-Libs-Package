@@ -1,7 +1,7 @@
 #include "ResourceHash.h"
 
 #include <INITGUID.h>
-#include "../../../log.h"
+#include "../../Common/log.h"
 #include "../../../util.h"
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"

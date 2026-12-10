@@ -1,6 +1,6 @@
 #include <D3Dcompiler.h>
 
-#include "../../../log.h"
+#include "../../Common/log.h"
 #include "DHash64Gpu.h"
 
 using Microsoft::WRL::ComPtr;

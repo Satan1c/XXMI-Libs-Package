@@ -3,7 +3,7 @@
 
 #include "stdafx.h"
 #include "Injector.h"
-#include "util_min.h"
+#include "Graphics/Common/util_min.h"
 
 #include <windows.h>
 #include <stdio.h>

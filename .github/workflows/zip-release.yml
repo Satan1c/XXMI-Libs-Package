@@ -46,7 +46,7 @@ jobs:
 
       - name: Generate version header
         shell: pwsh
-        run: ./tools/generate-version.ps1 -VersionFile ./version.h -OutputFile ./version.generated.h -Tag "${{ github.ref_name }}"
+        run: ./tools/generate-version.ps1 -VersionFile ./Graphics/Common/version.h -OutputFile ./version.generated.h -Tag "${{ github.ref_name }}"
 
       - name: Build Zip Release
         shell: pwsh

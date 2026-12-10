@@ -14,7 +14,7 @@
 
 #include "Diagnostics/Hunting.h"
 
-#include "../../log.h"
+#include "../Common/log.h"
 #include "globals.h"
 
 #include "D3D11Device.h"
