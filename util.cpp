@@ -186,10 +186,10 @@ std::string NameFromIID(IID id)
 	// to catch potential cases where multiple versions of 3DMigoto are
 	// coexisting and the devices get mixed up
 #if MIGOTO_DX == 11
-	if (IID_HackerDevice == id)
-		return "HackerDevice";
-	if (IID_HackerContext == id)
-		return "HackerContext";
+	if (IID_D3D11Device == id)
+		return "D3D11Device";
+	if (IID_D3D11Context == id)
+		return "D3D11Context";
 #elif MIGOTO_DX == 9
 	// FIXME: DX9 GUIDs are not using the correct macros, and need verification
 	// that they haven't been copy + pasted

@@ -57,8 +57,8 @@ static const struct IID_name known_interfaces[] = {
 	IID(IUnknown),
 
 	// 3DMigoto interfaces:
-	IID(HackerDevice),
-	IID(HackerContext),
+	IID(D3D11Device),
+	IID(D3D11Context),
 	IID(FrameAnalysisContext),
 
 	// Third party tools:
@@ -270,7 +270,7 @@ static void check_interface(IUnknown *unknown, REFIID riid, const char *iid_name
 
 	if (test) {
 		// Check for violations of the COM identity rule, as that may
-		// interfere with our ability to locate our HackerObjects:
+		// interfere with our ability to locate our D3D11 objects:
 		// https://docs.microsoft.com/en-gb/windows/desktop/com/rules-for-implementing-queryinterface
 		canonical_test = _check_interface(test, IID_IUnknown);
 		if (canonical_test == canonical)
