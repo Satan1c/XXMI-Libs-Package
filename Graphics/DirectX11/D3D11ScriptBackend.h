@@ -43,8 +43,8 @@ struct InputLayoutElementOverride {
 
 class CommandListState : public xxmi::ExecutionContext {
 public:
-	xxmi::d3d11::D3D11Device *mHackerDevice;
-	xxmi::d3d11::D3D11Context *mHackerContext;
+	xxmi::d3d11::D3D11Device *mDevice;
+	xxmi::d3d11::D3D11Context *mContext;
 	ID3D11Device1 *mOrigDevice1;
 	ID3D11DeviceContext1 *mOrigContext1;
 	// The context's t and cb slots, as the run sees them:
@@ -112,22 +112,22 @@ void FlushD3D11ScriptState(CommandListState *state);
 void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
 
 // Sends the slot cache's pending binds, and empties it once the scope is over.
-void FlushSlotCache(xxmi::d3d11::D3D11Context *mHackerContext);
-void EndSlotCacheScope(xxmi::d3d11::D3D11Context *mHackerContext);
+void FlushSlotCache(xxmi::d3d11::D3D11Context *mContext);
+void EndSlotCacheScope(xxmi::d3d11::D3D11Context *mContext);
 // Leaves the cache to the caller, which owns the scope: the draw and dispatch paths.
-void RunCommandListInScope(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+void RunCommandListInScope(xxmi::d3d11::D3D11Device *mDevice,
+		xxmi::d3d11::D3D11Context *mContext,
 		CommandList *command_list, DrawCallInfo *call_info,
 		bool post);
-void RunCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+void RunCommandList(xxmi::d3d11::D3D11Device *mDevice,
+		xxmi::d3d11::D3D11Context *mContext,
 		CommandList *command_list, DrawCallInfo *call_info,
 		bool post, xxmi::GraphicsEventType event_type = xxmi::GraphicsEventType::Standalone);
-void RunResourceCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+void RunResourceCommandList(xxmi::d3d11::D3D11Device *mDevice,
+		xxmi::d3d11::D3D11Context *mContext,
 		CommandList *command_list, ID3D11Resource **resource,
 		bool post);
-void RunViewCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+void RunViewCommandList(xxmi::d3d11::D3D11Device *mDevice,
+		xxmi::d3d11::D3D11Context *mContext,
 		CommandList *command_list, ID3D11View *view,
 		bool post);

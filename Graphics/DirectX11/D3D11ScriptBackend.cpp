@@ -294,9 +294,9 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 {
 	//LogInfo("UpdateInputLayout called\n");
 
-	D3D11InputLayout* current_layout = nullptr;
+	xxmi::d3d11::D3D11InputLayout* current_layout = nullptr;
 
-	state->mHackerContext->IAGetInputLayout(reinterpret_cast<ID3D11InputLayout**>(&current_layout));
+	state->mContext->IAGetInputLayout(reinterpret_cast<ID3D11InputLayout**>(&current_layout));
 
 	if (!current_layout)
 		return;
@@ -335,14 +335,14 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 	{
 		ID3D11InputLayout* new_layout = nullptr;
 
-		HRESULT hr = state->mHackerDevice->CreateCustomInputLayout(
+		HRESULT hr = state->mDevice->CreateCustomInputLayout(
 			elements.data(), static_cast<UINT>(elements.size()), current_layout->GetShaderSignature(), current_layout->GetShaderSignatureSize(), &new_layout
 		);
 
 		if (SUCCEEDED(hr) && new_layout)
 		{
 
-			//D3D11InputLayout* new_lay = static_cast<D3D11InputLayout*>(new_layout);
+			//xxmi::d3d11::D3D11InputLayout* new_lay = static_cast<xxmi::d3d11::D3D11InputLayout*>(new_layout);
 
 			//LogInfo("NEW InputLayout elements: %u\n", new_lay->GetElementCount());
 			//for (UINT i = 0; i < new_lay->GetElementCount(); i++)
@@ -358,7 +358,7 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 			//		e.AlignedByteOffset);
 			//}
 
-			state->mHackerContext->DeferInputLayoutOverride(static_cast<D3D11InputLayout*>(new_layout));
+			state->mContext->DeferInputLayoutOverride(static_cast<xxmi::d3d11::D3D11InputLayout*>(new_layout));
 		}
 		else
 		{
@@ -379,21 +379,21 @@ void FlushD3D11ScriptState(CommandListState* state)
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	HRESULT hr;
 
-	if (state->update_params && state->mHackerDevice->mIniTexture) {
-		hr = state->mOrigContext1->Map(state->mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (state->update_params && state->mDevice->mIniTexture) {
+		hr = state->mOrigContext1->Map(state->mDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 		if (FAILED(hr)) {
 			LogInfo("CommandListFlushState: Map failed\n");
 			return;
 		}
 		memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
-		state->mOrigContext1->Unmap(state->mHackerDevice->mIniTexture, 0);
+		state->mOrigContext1->Unmap(state->mDevice->mIniTexture, 0);
 		state->update_params = false;
 		Profiling::iniparams_updates++;
 	}
 }
 
-static void RunCommandListComplete(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
 		DrawCallInfo *call_info,
 		ID3D11Resource **resource,
@@ -402,11 +402,11 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *mHackerDevice,
 		xxmi::GraphicsEventType event_type)
 {
 	CommandListState state({xxmi::GraphicsApi::DirectX11, event_type, call_info});
-	state.mHackerDevice = mHackerDevice;
-	state.mHackerContext = mHackerContext;
-	state.mOrigDevice1 = mHackerDevice->GetPassThroughOrigDevice1();
-	state.mOrigContext1 = mHackerContext->GetPassThroughOrigContext1();
-	state.slot_cache = &mHackerContext->mSlotCache;
+	state.mDevice = device;
+	state.mContext = context;
+	state.mOrigDevice1 = device->GetPassThroughOrigDevice1();
+	state.mOrigContext1 = context->GetPassThroughOrigContext1();
+	state.slot_cache = &context->mSlotCache;
 
 	state.call_info = call_info;
 	state.resource = resource;
@@ -430,19 +430,19 @@ struct NoopDropListener : SlotCache::DropListener {
 };
 static NoopDropListener scope_drop_listener;
 
-void FlushSlotCache(xxmi::d3d11::D3D11Context *mHackerContext)
+void FlushSlotCache(xxmi::d3d11::D3D11Context *context)
 {
-	mHackerContext->mSlotCache.Flush(mHackerContext->GetPassThroughOrigContext1(), scope_drop_listener);
+	context->mSlotCache.Flush(context->GetPassThroughOrigContext1(), scope_drop_listener);
 }
 
-void EndSlotCacheScope(xxmi::d3d11::D3D11Context *mHackerContext)
+void EndSlotCacheScope(xxmi::d3d11::D3D11Context *context)
 {
-	FlushSlotCache(mHackerContext);
-	mHackerContext->mSlotCache.Reset();
+	FlushSlotCache(context);
+	context->mSlotCache.Reset();
 }
 
-void RunCommandListInScope(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
 		DrawCallInfo *call_info,
 		bool post)
@@ -458,37 +458,37 @@ void RunCommandListInScope(xxmi::d3d11::D3D11Device *mHackerDevice,
 			? GraphicsEventType::Dispatch : GraphicsEventType::Draw;
 	}
 
-	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
+	RunCommandListComplete(device, context, command_list,
 		call_info, resource, NULL, post, event_type);
 }
 
-void RunCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+void RunCommandList(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
 		DrawCallInfo *call_info,
 		bool post, xxmi::GraphicsEventType event_type)
 {
 	if (call_info)
-		RunCommandListInScope(mHackerDevice, mHackerContext, command_list, call_info, post);
+		RunCommandListInScope(device, context, command_list, call_info, post);
 	else
-		RunCommandListComplete(mHackerDevice, mHackerContext, command_list, NULL, NULL, NULL, post, event_type);
+		RunCommandListComplete(device, context, command_list, NULL, NULL, NULL, post, event_type);
 
-	EndSlotCacheScope(mHackerContext);
+	EndSlotCacheScope(context);
 }
 
-void RunResourceCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
 		ID3D11Resource **resource,
 		bool post)
 {
-	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
+	RunCommandListComplete(device, context, command_list,
 			NULL, resource, NULL, post, xxmi::GraphicsEventType::Resource);
-	EndSlotCacheScope(mHackerContext);
+	EndSlotCacheScope(context);
 }
 
-void RunViewCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
-		xxmi::d3d11::D3D11Context *mHackerContext,
+void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
 		ID3D11View *view,
 		bool post)
@@ -498,9 +498,9 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
 	if (view)
 		view->GetResource(&res);
 
-	RunCommandListComplete(mHackerDevice, mHackerContext, command_list,
+	RunCommandListComplete(device, context, command_list,
 			NULL, &res, view, post, xxmi::GraphicsEventType::ClearView);
-	EndSlotCacheScope(mHackerContext);
+	EndSlotCacheScope(context);
 
 	if (res)
 		res->Release();
@@ -508,8 +508,8 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
 
 CommandListState::CommandListState(xxmi::GraphicsEvent event) :
 	ExecutionContext(event),
-	mHackerDevice(NULL),
-	mHackerContext(NULL),
+	mDevice(NULL),
+	mContext(NULL),
 	mOrigDevice1(NULL),
 	mOrigContext1(NULL),
 	slot_cache(nullptr),
