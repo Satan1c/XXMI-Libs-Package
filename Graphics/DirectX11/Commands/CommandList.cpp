@@ -3061,6 +3061,15 @@ bool CommandListOperand::optimise(xxmi::d3d11::D3D11Device *device, std::shared_
 	if (type == ParamOverrideType::VALUE)
 		return false;
 
+	// Load-time folding of these operands is neutralized so extracted portable
+	// commands evaluate them at runtime; runtime evaluation returns the same
+	// values (SLI/STEREO_* -> 0, HUNTING -> G->hunting, FRAME_ANALYSIS ->
+	// G->analyse_frame), and the fold was only ever correct at load time.
+	if (type == ParamOverrideType::SLI || type == ParamOverrideType::STEREO_ACTIVE
+			|| type == ParamOverrideType::STEREO_AVAILABLE || type == ParamOverrideType::HUNTING
+			|| type == ParamOverrideType::FRAME_ANALYSIS)
+		return false;
+
 	if (!static_evaluate(&val, device))
 		return false;
 
