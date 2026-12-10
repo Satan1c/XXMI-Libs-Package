@@ -1,4 +1,4 @@
-#include "../lock.h"
+#include "../../../Platform/Windows/lock.h"
 
 #include "CommandList.h"
 
@@ -364,7 +364,7 @@ bool CommandArgumentReader::GetVariable(CommandListVariable*& out, bool is_sourc
 	}
 
 	if ((!(m_scope && find_local_variable(token, m_scope, &out))) &&
-		!parse_command_list_var_name(token, m_ini_namespace, &out))
+		!xxmi::find_global_variable(token, m_ini_namespace, &out))
 	{
 		SetError(!m_scope
 			? L"Unknown global variable: " + token
@@ -1613,17 +1613,17 @@ float CommandListExpression::evaluate(xxmi::ExecutionContext &context)
 	return evaluate(&dynamic_cast<CommandListState&>(context));
 }
 
-float CommandListExpression::evaluate(CommandListState *state, HackerDevice *device)
+float CommandListExpression::evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device)
 {
 	return evaluatable->evaluate(state, device);
 }
 
-bool CommandListExpression::static_evaluate(float *ret, HackerDevice *device, bool evaluate_variables)
+bool CommandListExpression::static_evaluate(float *ret, xxmi::d3d11::D3D11Device *device, bool evaluate_variables)
 {
 	return evaluatable->static_evaluate(ret, device, evaluate_variables);
 }
 
-bool CommandListExpression::optimise(HackerDevice *device)
+bool CommandListExpression::optimise(xxmi::d3d11::D3D11Device *device)
 {
 	std::shared_ptr<CommandListEvaluatable> replacement;
 	bool ret;
@@ -1743,14 +1743,14 @@ CommandListSyntaxTree::Walk CommandListSyntaxTree::walk()
 	return ret;
 }
 
-float CommandListOperator::evaluate(CommandListState *state, HackerDevice *device)
+float CommandListOperator::evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device)
 {
 	if (lhs) // Binary operator
 		return evaluate(lhs->evaluate(state, device), rhs->evaluate(state, device));
 	return evaluate(std::numeric_limits<float>::quiet_NaN(), rhs->evaluate(state, device));
 }
 
-bool CommandListOperator::static_evaluate(float *ret, HackerDevice *device, bool evaluate_variables)
+bool CommandListOperator::static_evaluate(float *ret, xxmi::d3d11::D3D11Device *device, bool evaluate_variables)
 {
 	float lhs_static = std::numeric_limits<float>::quiet_NaN(), rhs_static;
 	bool is_static;
@@ -1768,7 +1768,7 @@ bool CommandListOperator::static_evaluate(float *ret, HackerDevice *device, bool
 	return false;
 }
 
-bool CommandListOperator::optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement)
+bool CommandListOperator::optimise(xxmi::d3d11::D3D11Device *device, std::shared_ptr<CommandListEvaluatable> *replacement)
 {
 	std::shared_ptr<CommandListEvaluatable> lhs_replacement;
 	std::shared_ptr<CommandListEvaluatable> rhs_replacement;

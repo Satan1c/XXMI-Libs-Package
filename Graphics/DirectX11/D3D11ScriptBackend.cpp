@@ -1,11 +1,11 @@
-#include "lock.h"
+#include "../../Platform/Windows/lock.h"
 
 #include "D3D11ScriptBackend.h"
 #include "Commands/CommandList.h"
 #include "Commands/CommandListLog.h"
-#include "HackerContext.h"
-#include "HackerDevice.h"
-#include "profiling.h"
+#include "D3D11Context.h"
+#include "D3D11Device.h"
+#include "Diagnostics/profiling.h"
 #include "../../Script/Runtime/ScriptRuntime.h"
 
 // Command lists and commands register themselves in the profiling sets the
@@ -392,8 +392,8 @@ void FlushD3D11ScriptState(CommandListState* state)
 	}
 }
 
-static void RunCommandListComplete(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+static void RunCommandListComplete(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list,
 		DrawCallInfo *call_info,
 		ID3D11Resource **resource,
@@ -430,19 +430,19 @@ struct NoopDropListener : SlotCache::DropListener {
 };
 static NoopDropListener scope_drop_listener;
 
-void FlushSlotCache(HackerContext *mHackerContext)
+void FlushSlotCache(xxmi::d3d11::D3D11Context *mHackerContext)
 {
 	mHackerContext->mSlotCache.Flush(mHackerContext->GetPassThroughOrigContext1(), scope_drop_listener);
 }
 
-void EndSlotCacheScope(HackerContext *mHackerContext)
+void EndSlotCacheScope(xxmi::d3d11::D3D11Context *mHackerContext)
 {
 	FlushSlotCache(mHackerContext);
 	mHackerContext->mSlotCache.Reset();
 }
 
-void RunCommandListInScope(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+void RunCommandListInScope(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list,
 		DrawCallInfo *call_info,
 		bool post)
@@ -462,8 +462,8 @@ void RunCommandListInScope(HackerDevice *mHackerDevice,
 		call_info, resource, NULL, post, event_type);
 }
 
-void RunCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+void RunCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list,
 		DrawCallInfo *call_info,
 		bool post, xxmi::GraphicsEventType event_type)
@@ -476,8 +476,8 @@ void RunCommandList(HackerDevice *mHackerDevice,
 	EndSlotCacheScope(mHackerContext);
 }
 
-void RunResourceCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+void RunResourceCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list,
 		ID3D11Resource **resource,
 		bool post)
@@ -487,8 +487,8 @@ void RunResourceCommandList(HackerDevice *mHackerDevice,
 	EndSlotCacheScope(mHackerContext);
 }
 
-void RunViewCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+void RunViewCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list,
 		ID3D11View *view,
 		bool post)

@@ -1,0 +1,570 @@
+#include <d3d11_3.h>
+
+#include "../Diagnostics/Hunting.h"
+#include "log.h"
+#include "../globals.h"
+#include "../Diagnostics/profiling.h"
+
+void xxmi::d3d11::D3D11Context::DeferInputLayoutOverride(HackerInputLayout* pInputLayout)
+{
+	LogDebug("HackerContext::DeferInputLayoutOverride(%s@%p) called pInputLayout=%p\n", type_name(this), this, pInputLayout);
+
+	if (mOverrideInputLayout != nullptr)
+		mOverrideInputLayout->Release();
+
+	mOverrideInputLayout = pInputLayout;
+}
+
+void xxmi::d3d11::D3D11Context::OverrideInputLayout()
+{
+	if (mOverrideInputLayout == nullptr || mOverrideInputLayout == mCurrentInputLayout)
+		return;
+
+	LogDebug("HackerContext::OverrideInputLayout(%s@%p) called mOverrideInputLayout=%p\n", type_name(this), this, mOverrideInputLayout);
+
+	if (mOriginalInputLayout == nullptr)
+		mOriginalInputLayout = mCurrentInputLayout;
+
+	IASetInputLayout(mOverrideInputLayout);
+}
+
+void xxmi::d3d11::D3D11Context::RestoreInputLayout()
+{
+	LogDebug("HackerContext::RestoreInputLayout(%s@%p) called mOriginalInputLayout=%p\n", type_name(this), this, mOriginalInputLayout);
+
+	mOverrideInputLayout->Release();
+
+	IASetInputLayout(mOriginalInputLayout);
+
+	mOverrideInputLayout = nullptr;
+	mOriginalInputLayout = nullptr;
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetInputLayout(THIS_
+	/* [annotation] */
+	__in_opt ID3D11InputLayout *pInputLayout)
+{
+	LogDebug("HackerContext::IASetInputLayout(%s@%p) called pInputLayout=%p\n", type_name(this), this, pInputLayout);
+
+	if (mCurrentInputLayout)
+		mCurrentInputLayout->Release();
+
+	mCurrentInputLayout = pInputLayout ? static_cast<HackerInputLayout*>(pInputLayout) : nullptr;
+
+	if (mCurrentInputLayout)
+		mCurrentInputLayout->AddRef();
+
+	_orig->IASetInputLayout(mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IAGetInputLayout(THIS_
+	/* [annotation] */
+	__out  ID3D11InputLayout **ppInputLayout)
+{
+	if (!ppInputLayout)
+		return;
+
+	*ppInputLayout = mCurrentInputLayout;
+
+	if (mCurrentInputLayout)
+		mCurrentInputLayout->AddRef();
+}
+
+void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
+{
+	draw_number++;
+
+	Profiling::State profiling_state;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::start(&profiling_state);
+
+	// Register index buffer if it wasn't explicitly set in current indexed draw call.
+	// Required for CheckTextureOverride to work for indexed draw calls that are re-using previously set IB.
+	if (G->track_implicit_index_buffers)
+	{
+		IndexBufferBinding& b = mCurrentIndexBufferBinding;
+		if (!b.is_explicit && b.buffer && data.call_info.IndexCount) {
+			_orig->IASetIndexBuffer(b.buffer, b.format, b.offset);
+		}
+		b.is_explicit = false;
+	}
+
+	// If we are not hunting shaders, we should skip all of this shader management for a performance bump.
+	if (G->hunting == HUNTING_MODE_ENABLED)
+	{
+		// Register currently set index and vertex buffers for browsing in Shader Hunting Mode overlay.
+		if (G->track_region_hashes)
+		{
+			// Register Index Buffer hash.
+			if (G->mSelectedIndexBuffer != 0 && G->mSelectedIndexBuffer != UINT32_MAX || G->mSelectedIndexBufferPos == INT_MAX) {
+				IndexBufferBinding& b = mCurrentIndexBufferBinding;
+				if (b.buffer && b.offset) {
+					UINT region_offset = GetIndexBufferRegionOffset(b.format, &data.call_info, b.offset);
+					UINT region_size = GetIndexBufferRegionSize(b.format, &data.call_info);
+					mCurrentIndexBuffer = GetRegionHash(this, b.buffer, region_offset, region_size);
+					RegisterVisitedIndexBuffer(mCurrentIndexBuffer);
+				}
+			}
+			// Update Vertex Buffers hashes.
+			if (G->mSelectedVertexBuffer != 0 && G->mSelectedVertexBuffer != UINT32_MAX || G->mSelectedVertexBufferPos == INT_MAX) {
+				UINT start_pos = 0, end_pos = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
+				if (G->gSelectedVertexBufferSlotId >= 0) {
+					start_pos = G->gSelectedVertexBufferSlotId;
+					end_pos = G->gSelectedVertexBufferSlotId + 1;
+				}
+				for (UINT i = start_pos; i < end_pos; i++) {
+					VertexBufferBinding& b = mCurrentVertexBuffersBindings[i];
+					if (b.buffer && b.stride) {
+						UINT region_offset = GetVertexBufferRegionOffset(b.stride, &data.call_info, b.offset);
+						UINT region_size = GetVertexBufferRegionSize(b.stride, &data.call_info);
+						mCurrentVertexBuffers[i] = GetRegionHash(this, b.buffer, region_offset, region_size);
+					}
+				}
+				// Register Vertex Buffers hashes under the same lock.
+				EnterCriticalSectionPretty(&G->mCriticalSection);
+				for (UINT i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
+					RegisterVisitedVertexBufferNoLock(mCurrentVertexBuffers[i], i);
+				}
+				LeaveCriticalSection(&G->mCriticalSection);
+			}
+		}
+
+		UINT selectedVertexBufferPos = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
+		UINT selectedRenderTargetPos;
+		UINT i;
+
+		// In some cases stat collection can have a significant
+		// performance impact or may result in a runaway memory leak,
+		// so only do it if dump_usage is enabled.
+		if (G->DumpUsage)
+			RecordGraphicsShaderStats();
+
+		EnterCriticalSectionPretty(&G->mCriticalSection);
+		{
+			// Selection
+			if (G->mSelectedVertexBuffer != 0 && G->mSelectedVertexBuffer != UINT32_MAX) {
+				for (i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; ++i) {
+					if (mCurrentVertexBuffers[i] == G->mSelectedVertexBuffer) {
+						G->gVisitedVertexBufferSlotIds.insert(i);
+						if (G->gSelectedVertexBufferSlotId == -1 || i == G->gSelectedVertexBufferSlotId) {
+							G->gSelectedVertexBufferDrawInfo = data.call_info;
+							selectedVertexBufferPos = i;
+						}
+					}
+				}
+			}
+			for (selectedRenderTargetPos = 0; selectedRenderTargetPos < mCurrentRenderTargets.size(); ++selectedRenderTargetPos) {
+				if (mCurrentRenderTargets[selectedRenderTargetPos] == G->mSelectedRenderTarget)
+					break;
+			}
+			if (mCurrentIndexBuffer == G->mSelectedIndexBuffer ||
+				mCurrentVertexShader == G->mSelectedVertexShader ||
+				mCurrentPixelShader == G->mSelectedPixelShader ||
+				mCurrentGeometryShader == G->mSelectedGeometryShader ||
+				mCurrentDomainShader == G->mSelectedDomainShader ||
+				mCurrentHullShader == G->mSelectedHullShader ||
+				selectedVertexBufferPos < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT ||
+				selectedRenderTargetPos < mCurrentRenderTargets.size())
+			{
+				LogDebug("  Skipping selected operation. CurrentIndexBuffer = %08lx, CurrentVertexShader = %016I64x, CurrentPixelShader = %016I64x\n",
+					mCurrentIndexBuffer, mCurrentVertexShader, mCurrentPixelShader);
+
+				// Snapshot render target list.
+				if (G->mSelectedRenderTargetSnapshot != G->mSelectedRenderTarget)
+				{
+					G->mSelectedRenderTargetSnapshotList.clear();
+					G->mSelectedRenderTargetSnapshot = G->mSelectedRenderTarget;
+				}
+				G->mSelectedRenderTargetSnapshotList.insert(mCurrentRenderTargets.begin(), mCurrentRenderTargets.end());
+				// Snapshot info.
+				if (G->mSelectedVertexBuffer != 0 && G->mSelectedVertexBuffer != UINT32_MAX) {
+					UINT start_pos = 0, end_pos = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
+					if (G->gSelectedVertexBufferSlotId >= 0) {
+						start_pos = G->gSelectedVertexBufferSlotId;
+						end_pos = G->gSelectedVertexBufferSlotId + 1;
+					}
+					for (i = start_pos; i < end_pos; i++) {
+						if (mCurrentVertexBuffers[i] == G->mSelectedVertexBuffer) {
+							G->mSelectedVertexBuffer_VertexShader.insert(mCurrentVertexShader);
+							G->mSelectedVertexBuffer_PixelShader.insert(mCurrentPixelShader);
+						}
+					}
+				}
+				if (G->mSelectedIndexBuffer != 0 && G->mSelectedIndexBuffer != UINT32_MAX) {
+					if (mCurrentIndexBuffer == G->mSelectedIndexBuffer) {
+						G->gSelectedIndexBufferDrawInfo = data.call_info;
+						G->mSelectedIndexBuffer_VertexShader.insert(mCurrentVertexShader);
+						G->mSelectedIndexBuffer_PixelShader.insert(mCurrentPixelShader);
+					}
+				}
+				if (mCurrentVertexShader == G->mSelectedVertexShader) {
+					for (i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
+						if (mCurrentVertexBuffers[i])
+							G->mSelectedVertexShader_VertexBuffer.insert(mCurrentVertexBuffers[i]);
+					}
+					if (mCurrentIndexBuffer)
+						G->mSelectedVertexShader_IndexBuffer.insert(mCurrentIndexBuffer);
+				}
+				if (mCurrentPixelShader == G->mSelectedPixelShader) {
+					for (i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
+						if (mCurrentVertexBuffers[i])
+							G->mSelectedVertexShader_VertexBuffer.insert(mCurrentVertexBuffers[i]);
+					}
+					if (mCurrentIndexBuffer)
+						G->mSelectedPixelShader_IndexBuffer.insert(mCurrentIndexBuffer);
+				}
+				if (G->marking_mode == MarkingMode::SKIP)
+				{
+					data.call_info.skip = true;
+
+					// If we have transferred the draw call to a custom shader via "handling =
+					// skip" and "draw = from_caller" we still want a way to skip it for hunting.
+					// We can't reuse call_info.skip for that, as that is also set by
+					// "handling=skip", which may happen before the "draw=from_caller", so we
+					// use a second skip flag specifically for hunting:
+					data.call_info.hunting_skip = true;
+				}
+				else if (G->marking_mode == MarkingMode::PINK)
+				{
+					if (G->mPinkingShader)
+						data.oldPixelShader = SwitchPSShader(G->mPinkingShader);
+				}
+			}
+		}
+		LeaveCriticalSection(&G->mCriticalSection);
+	}
+
+	if (!G->fix_enabled)
+		goto out_profile;
+
+	DeferredShaderReplacementBeforeDraw();
+
+	// Override settings?
+	if (!G->mShaderOverrideMap.empty()) {
+		ShaderOverrideMap::iterator i;
+
+		i = lookup_shaderoverride(mCurrentVertexShader);
+		if (i != G->mShaderOverrideMap.end()) {
+			data.post_commands[0] = &i->second.post_command_list;
+			ProcessShaderOverride(&i->second, false, &data);
+		}
+
+		if (mCurrentHullShader) {
+			i = lookup_shaderoverride(mCurrentHullShader);
+			if (i != G->mShaderOverrideMap.end()) {
+				data.post_commands[1] = &i->second.post_command_list;
+				ProcessShaderOverride(&i->second, false, &data);
+			}
+		}
+
+		if (mCurrentDomainShader) {
+			i = lookup_shaderoverride(mCurrentDomainShader);
+			if (i != G->mShaderOverrideMap.end()) {
+				data.post_commands[2] = &i->second.post_command_list;
+				ProcessShaderOverride(&i->second, false, &data);
+			}
+		}
+
+		if (mCurrentGeometryShader) {
+			i = lookup_shaderoverride(mCurrentGeometryShader);
+			if (i != G->mShaderOverrideMap.end()) {
+				data.post_commands[3] = &i->second.post_command_list;
+				ProcessShaderOverride(&i->second, false, &data);
+			}
+		}
+
+		i = lookup_shaderoverride(mCurrentPixelShader);
+		if (i != G->mShaderOverrideMap.end()) {
+			data.post_commands[4] = &i->second.post_command_list;
+			ProcessShaderOverride(&i->second, true, &data);
+		}
+
+		OverrideInputLayout();
+	}
+
+out_profile:
+	FlushSlotCache(this);
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::end(&profiling_state, &Profiling::draw_overhead);
+}
+
+void xxmi::d3d11::D3D11Context::AfterDraw(DrawContext &data)
+{
+	int i;
+	Profiling::State profiling_state;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::start(&profiling_state);
+
+	if (data.call_info.skip)
+		Profiling::skipped_draw_calls++;
+
+	for (i = 0; i < 5; i++) {
+		if (data.post_commands[i]) {
+			RunCommandListInScope(mHackerDevice, this, data.post_commands[i], &data.call_info, true);
+		}
+	}
+
+	if (data.oldVertexShader) {
+		ID3D11VertexShader *ret;
+		ret = SwitchVSShader(data.oldVertexShader);
+		data.oldVertexShader->Release();
+		if (ret)
+			ret->Release();
+	}
+	if (data.oldPixelShader) {
+		ID3D11PixelShader *ret;
+		ret = SwitchPSShader(data.oldPixelShader);
+		data.oldPixelShader->Release();
+		if (ret)
+			ret->Release();
+	}
+
+	if (mOriginalInputLayout != nullptr) {
+		RestoreInputLayout();
+		mOriginalInputLayout = nullptr;
+	}
+
+	EndSlotCacheScope(this);
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::end(&profiling_state, &Profiling::draw_overhead);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawIndexed(THIS_
+	/* [annotation] */
+	__in  UINT IndexCount,
+	/* [annotation] */
+	__in  UINT StartIndexLocation,
+	/* [annotation] */
+	__in  INT BaseVertexLocation)
+{
+	DrawContext c = DrawContext(DrawCall::DrawIndexed, 0, IndexCount, 0, BaseVertexLocation, StartIndexLocation, 0, NULL, 0);
+	BeforeDraw(c);
+
+	if (!c.call_info.skip)
+		 _orig->DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
+	AfterDraw(c);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Draw(THIS_
+	/* [annotation] */
+	__in  UINT VertexCount,
+	/* [annotation] */
+	__in  UINT StartVertexLocation)
+{
+	DrawContext c = DrawContext(DrawCall::Draw, VertexCount, 0, 0, StartVertexLocation, 0, 0, NULL, 0);
+	BeforeDraw(c);
+
+	if (!c.call_info.skip)
+		 _orig->Draw(VertexCount, StartVertexLocation);
+	AfterDraw(c);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawIndexedInstanced(THIS_
+	/* [annotation] */
+	__in  UINT IndexCountPerInstance,
+	/* [annotation] */
+	__in  UINT InstanceCount,
+	/* [annotation] */
+	__in  UINT StartIndexLocation,
+	/* [annotation] */
+	__in  INT BaseVertexLocation,
+	/* [annotation] */
+	__in  UINT StartInstanceLocation)
+{
+	DrawContext c = DrawContext(DrawCall::DrawIndexedInstanced, 0, IndexCountPerInstance, InstanceCount, BaseVertexLocation, StartIndexLocation, StartInstanceLocation, NULL, 0);
+	BeforeDraw(c);
+
+	if (!c.call_info.skip)
+		_orig->DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation,
+		BaseVertexLocation, StartInstanceLocation);
+	AfterDraw(c);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawInstanced(THIS_
+	/* [annotation] */
+	__in  UINT VertexCountPerInstance,
+	/* [annotation] */
+	__in  UINT InstanceCount,
+	/* [annotation] */
+	__in  UINT StartVertexLocation,
+	/* [annotation] */
+	__in  UINT StartInstanceLocation)
+{
+	DrawContext c = DrawContext(DrawCall::DrawInstanced, VertexCountPerInstance, 0, InstanceCount, StartVertexLocation, 0, StartInstanceLocation, NULL, 0);
+	BeforeDraw(c);
+
+	if (!c.call_info.skip)
+		_orig->DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
+	AfterDraw(c);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawAuto(THIS)
+{
+	DrawContext c = DrawContext(DrawCall::DrawAuto, 0, 0, 0, 0, 0, 0, NULL, 0);
+	BeforeDraw(c);
+
+	if (!c.call_info.skip)
+		_orig->DrawAuto();
+	AfterDraw(c);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawIndexedInstancedIndirect(THIS_
+	/* [annotation] */
+	__in  ID3D11Buffer *pBufferForArgs,
+	/* [annotation] */
+	__in  UINT AlignedByteOffsetForArgs)
+{
+	DrawContext c = DrawContext(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs);
+	BeforeDraw(c);
+
+	if (!c.call_info.skip)
+		_orig->DrawIndexedInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+	AfterDraw(c);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawInstancedIndirect(THIS_
+	/* [annotation] */
+	__in  ID3D11Buffer *pBufferForArgs,
+	/* [annotation] */
+	__in  UINT AlignedByteOffsetForArgs)
+{
+	DrawContext c = DrawContext(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs);
+	BeforeDraw(c);
+
+	if (!c.call_info.skip)
+		_orig->DrawInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+	AfterDraw(c);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearRenderTargetView(THIS_
+	/* [annotation] */
+	__in  ID3D11RenderTargetView *pRenderTargetView,
+	/* [annotation] */
+	__in  const FLOAT ColorRGBA[4])
+{
+	RunViewCommandList(mHackerDevice, this, &G->clear_rtv_command_list, pRenderTargetView, false);
+	_orig->ClearRenderTargetView(pRenderTargetView, ColorRGBA);
+	RunViewCommandList(mHackerDevice, this, &G->post_clear_rtv_command_list, pRenderTargetView, true);
+}
+
+bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
+{
+	dispatch_number++;
+
+	if (G->hunting == HUNTING_MODE_ENABLED) {
+		if (G->DumpUsage)
+			RecordComputeShaderStats();
+
+		if (mCurrentComputeShader == G->mSelectedComputeShader) {
+			if (G->marking_mode == MarkingMode::SKIP)
+				return false;
+		}
+	}
+
+	if (!G->fix_enabled)
+		return true;
+
+	DeferredShaderReplacementBeforeDispatch();
+
+	// Override settings?
+	if (!G->mShaderOverrideMap.empty()) {
+		ShaderOverrideMap::iterator i;
+
+		i = lookup_shaderoverride(mCurrentComputeShader);
+		if (i != G->mShaderOverrideMap.end()) {
+			context->post_commands = &i->second.post_command_list;
+			// XXX: Not using ProcessShaderOverride() as a
+			// lot of it's logic doesn't really apply to
+			// compute shaders. The main thing we care
+			// about is the command list, so just run that:
+			RunCommandListInScope(mHackerDevice, this, &i->second.command_list, &context->call_info, false);
+			FlushSlotCache(this);
+			return !context->call_info.skip;
+		}
+	}
+
+	return true;
+}
+
+void xxmi::d3d11::D3D11Context::AfterDispatch(DispatchContext *context)
+{
+	if (context->post_commands)
+		RunCommandListInScope(mHackerDevice, this, context->post_commands, &context->call_info, true);
+
+	EndSlotCacheScope(this);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Dispatch(THIS_
+	/* [annotation] */
+	__in  UINT ThreadGroupCountX,
+	/* [annotation] */
+	__in  UINT ThreadGroupCountY,
+	/* [annotation] */
+	__in  UINT ThreadGroupCountZ)
+{
+	DispatchContext context{ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ};
+
+	if (BeforeDispatch(&context))
+		_orig->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
+	else
+		Profiling::skipped_draw_calls++;
+
+	AfterDispatch(&context);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DispatchIndirect(THIS_
+	/* [annotation] */
+	__in  ID3D11Buffer *pBufferForArgs,
+	/* [annotation] */
+	__in  UINT AlignedByteOffsetForArgs)
+{
+	DispatchContext context{&pBufferForArgs, AlignedByteOffsetForArgs};
+
+	if (BeforeDispatch(&context))
+		_orig->DispatchIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
+	else
+		Profiling::skipped_draw_calls++;
+
+	AfterDispatch(&context);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewUint(THIS_
+	/* [annotation] */
+	__in  ID3D11UnorderedAccessView *pUnorderedAccessView,
+	/* [annotation] */
+	__in  const UINT Values[4])
+{
+	RunViewCommandList(mHackerDevice, this, &G->clear_uav_uint_command_list, pUnorderedAccessView, false);
+	_orig->ClearUnorderedAccessViewUint(pUnorderedAccessView, Values);
+	RunViewCommandList(mHackerDevice, this, &G->post_clear_uav_uint_command_list, pUnorderedAccessView, true);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewFloat(THIS_
+	/* [annotation] */
+	__in  ID3D11UnorderedAccessView *pUnorderedAccessView,
+	/* [annotation] */
+	__in  const FLOAT Values[4])
+{
+	RunViewCommandList(mHackerDevice, this, &G->clear_uav_float_command_list, pUnorderedAccessView, false);
+	_orig->ClearUnorderedAccessViewFloat(pUnorderedAccessView, Values);
+	RunViewCommandList(mHackerDevice, this, &G->post_clear_uav_float_command_list, pUnorderedAccessView, true);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearDepthStencilView(THIS_
+	/* [annotation] */
+	__in  ID3D11DepthStencilView *pDepthStencilView,
+	/* [annotation] */
+	__in  UINT ClearFlags,
+	/* [annotation] */
+	__in  FLOAT Depth,
+	/* [annotation] */
+	__in  UINT8 Stencil)
+{
+	RunViewCommandList(mHackerDevice, this, &G->clear_dsv_command_list, pDepthStencilView, false);
+	_orig->ClearDepthStencilView(pDepthStencilView, ClearFlags, Depth, Stencil);
+	RunViewCommandList(mHackerDevice, this, &G->post_clear_dsv_command_list, pDepthStencilView, true);
+}

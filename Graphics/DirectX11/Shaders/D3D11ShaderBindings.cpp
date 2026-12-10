@@ -1,0 +1,410 @@
+#include <d3d11_3.h>
+
+#include "../D3D11Device.h"
+#include "log.h"
+#include "../globals.h"
+#include "../Diagnostics/profiling.h"
+#include "ShaderRegex.h"
+
+// C++ function template of common code shared by all XXSetShader functions:
+template <class ID3D11Shader,
+	 void (__stdcall ID3D11DeviceContext::*OrigSetShader)(THIS_
+			 ID3D11Shader *pShader,
+			 ID3D11ClassInstance *const *ppClassInstances,
+			 UINT NumClassInstances)
+	 >
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
+	/* [annotation] */
+	__in_opt ID3D11Shader *pShader,
+	/* [annotation] */
+	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
+	UINT NumClassInstances,
+	std::set<UINT64> *visitedShaders,
+	UINT64 selectedShader,
+	UINT64 *currentShaderHash,
+	ID3D11Shader **currentShaderHandle)
+{
+	ID3D11Shader *repl_shader = pShader;
+
+	// Always update the current shader handle no matter what so we can
+	// reliably check if a shader of a given type is bound and for certain
+	// types of old style filtering:
+	*currentShaderHandle = pShader;
+
+	if (pShader) {
+		// Store as current shader. Need to do this even while
+		// not hunting for ShaderOverride section in BeforeDraw
+		// We also set the current shader hash, but as an optimization,
+		// we skip the lookup if there are no ShaderOverride The
+		// lookup/find takes measurable amounts of CPU time.
+		//
+		// grumble grumble this optimisation caught me out *TWICE* grumble grumble -DSS
+		if (!G->mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting == HUNTING_MODE_ENABLED)) {
+			ShaderMap::iterator i = lookup_shader_hash(pShader);
+			if (i != G->mShaders.end()) {
+				*currentShaderHash = i->second;
+				LogDebug("  shader found: handle = %p, hash = %016I64x\n", *currentShaderHandle, *currentShaderHash);
+
+				if ((G->hunting == HUNTING_MODE_ENABLED) && visitedShaders) {
+					EnterCriticalSectionPretty(&G->mCriticalSection);
+					visitedShaders->insert(i->second);
+					LeaveCriticalSection(&G->mCriticalSection);
+				}
+			}
+			else
+				LogDebug("  shader %p not found\n", pShader);
+		} else {
+			// Not accurate, but if we have a bug where we
+			// reference this at least make sure we don't use the
+			// *wrong* hash
+			*currentShaderHash = 0;
+		}
+
+		// If the shader has been live reloaded from ShaderFixes, use the new one
+		// No longer conditional on G->hunting now that hunting may be soft enabled via key binding
+		ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
+		if (it != G->mReloadedShaders.end() && it->second.replacement != NULL) {
+			LogDebug("  shader replaced by: %p\n", it->second.replacement);
+
+			// It might make sense to Release() the original shader, to recover memory on GPU
+			//   -Bo3b
+			// No - we're already not incrementing the refcount since we don't bind it, and if we
+			// released the original it would mean the game has an invalid pointer and can crash.
+			// I wouldn't worry too much about GPU memory usage beyond leaks - the driver has a
+			// full virtual memory system and can swap rarely used resources out to system memory.
+			// If we did want to do better here we could return a wrapper object when the game
+			// creates the original shader, and manage original/replaced/reverted/etc from there.
+			//   -DSS
+			repl_shader = (ID3D11Shader*)it->second.replacement;
+		}
+
+		if (G->hunting == HUNTING_MODE_ENABLED) {
+			// Replacement map.
+			if (G->marking_mode == MarkingMode::ORIGINAL || !G->fix_enabled) {
+				ShaderReplacementMap::iterator j = lookup_original_shader(pShader);
+				if ((selectedShader == *currentShaderHash || !G->fix_enabled) && j != G->mOriginalShaders.end()) {
+					repl_shader = (ID3D11Shader*)j->second;
+				}
+			}
+		}
+
+	} else {
+		*currentShaderHash = 0;
+	}
+
+	// Call through to original XXSetShader, but pShader may have been replaced.
+	(_orig->*OrigSetShader)(repl_shader, ppClassInstances, NumClassInstances);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetShader(THIS_
+	/* [annotation] */
+	__in_opt  ID3D11ComputeShader *pComputeShader,
+	/* [annotation] */
+	__in_ecount_opt(NumClassInstances)  ID3D11ClassInstance *const *ppClassInstances,
+	UINT NumClassInstances)
+{
+	SetShader<ID3D11ComputeShader, &ID3D11DeviceContext::CSSetShader>
+		(pComputeShader, ppClassInstances, NumClassInstances,
+		 &G->mVisitedComputeShaders,
+		 G->mSelectedComputeShader,
+		 &mCurrentComputeShader,
+		 &mCurrentComputeShaderHandle);
+}
+
+template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
+		UINT StartSlot,
+		UINT NumViews,
+		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
+void xxmi::d3d11::D3D11Context::BindResources()
+{
+	if (!mHackerDevice) {
+		LogInfo("  error querying device. Can't set INI parameters texture.\n");
+		return;
+	}
+
+	// Set constants from ini file if they exist
+	if (mHackerDevice->mIniResourceView && G->IniParamsReg >= 0) {
+		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
+
+		(_orig->*OrigSetShaderResources)(G->IniParamsReg, 1, &mHackerDevice->mIniResourceView);
+	}
+}
+
+void xxmi::d3d11::D3D11Context::Bind3DMigotoResources()
+{
+	// Third generation of binding the stereo resources. We used to do this
+	// in the SetShader calls, but that was problematic in certain games
+	// like Akiba's Trip that would unbind all resources between then and
+	// the following draw call. We then did this in the draw/dispatch
+	// calls, which was very succesful, but cost a few percent CPU time
+	// which can add up to a significant drop in framerate in CPU bound
+	// games.
+	//
+	// Our new strategy is to bind them when the context is created, then
+	// make sure that they stay bound in the SetShaderResource() calls. We
+	// do this after the SetHackerDevice call because we need mHackerDevice
+	BindResources<&ID3D11DeviceContext::VSSetShaderResources>();
+	BindResources<&ID3D11DeviceContext::HSSetShaderResources>();
+	BindResources<&ID3D11DeviceContext::DSSetShaderResources>();
+	BindResources<&ID3D11DeviceContext::GSSetShaderResources>();
+	BindResources<&ID3D11DeviceContext::PSSetShaderResources>();
+	BindResources<&ID3D11DeviceContext::CSSetShaderResources>();
+}
+
+void xxmi::d3d11::D3D11Context::InitIniParams()
+{
+	D3D11_MAPPED_SUBRESOURCE mappedResource;
+	HRESULT hr;
+
+	// Only the immediate context is allowed to perform [Constants]
+	// initialisation, as otherwise creating a deferred context could
+	// clobber any changes since then. The only exception I can think of is
+	// if a deferred context is created before the immediate context, but
+	// an immediate context will have to be created before the frame ends
+	// to execute that deferred context, so the worst case is that a
+	// deferred context may run for one frame without the constants command
+	// list being run. This situation is unlikely, and even if it does
+	// happen is unlikely to cause any issues in practice, so let's not try
+	// to do anything heroic to deal with it.
+	if (_orig->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE) {
+		LogInfo("BUG: InitIniParams called on a deferred context\n");
+		DoubleBeepExit();
+	}
+
+	// The command list only changes ini params that are defined, but for
+	// consistency we want all other ini params to be initialised as well:
+	memset(G->iniParams.data(), 0, sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+
+	// Update the IniParams resource on the GPU before executing the
+	// [Constants] command list. This ensures that it does get updated,
+	// even if the [Constants] command list doesn't initialise any IniParam
+	// (to non-zero), and we do this first in case [Constants] runs any
+	// custom shaders that may check IniParams. This is a bit wasteful
+	// since in most cases we will update the resource twice in a row, and
+	// the alternative is setting a flag to force update_params in the
+	// [Constants] command list, but this is a cold path so a little extra
+	// overhead won't matter and I don't want to forget about this if
+	// further command list optimisations cause [Constants] to bail out
+	// early and not consider update_params at all.
+	if (mHackerDevice->mIniTexture) {
+		hr = _orig->Map(mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+		if (SUCCEEDED(hr)) {
+			memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+			_orig->Unmap(mHackerDevice->mIniTexture, 0);
+			Profiling::iniparams_updates++;
+		} else {
+			LogInfo("InitIniParams: Map failed\n");
+		}
+	}
+
+	// The command list will take care of initialising any non-zero values:
+	RunCommandList(mHackerDevice, this, &G->constants_command_list, NULL, false);
+	// We don't consider persistent globals set in the [Constants] pre
+	// command list as making the user config file dirty, because this
+	// command list includes the user config file's [Constants] itself.
+	G->user_config_dirty = false;
+	RunCommandList(mHackerDevice, this, &G->post_constants_command_list, NULL, true);
+
+	// Only want to run [Constants] on initial load and config reload. In
+	// some games we see additional DirectX devices & contexts being
+	// created (e.g. this happens in DOAXVV when displaying any news) and
+	// we don't want to re-run Constants at that time since it may reset
+	// variables and resources back to default.
+	//
+	// This may also happen in some game's init paths if they create some
+	// throwaway devices (e.g. to probe the system's capabilities) or
+	// potentially due to some overlays or other 3rd party tools. In most
+	// of those cases running [Constants] once at launch still should be
+	// the preferred option so that variables don't get reset unexpectedly,
+	// though it is conceivable that in some cases we might want to reinit
+	// custom resources, shaders, discard caches and re-run [Constants] at
+	// that time. That could simplify cases where we create a custom
+	// resource on one device and later need it on another (which we now do
+	// through on-demand inter-device transfers - which has some
+	// limitations), but I might wait until we have a proven need for that.
+	G->constants_run = true;
+}
+
+// This function makes sure that the StereoParams and IniParams resources
+// remain pinned whenever the game assigns shader resources:
+template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
+		UINT StartSlot,
+		UINT NumViews,
+		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
+void xxmi::d3d11::D3D11Context::SetShaderResources(UINT StartSlot, UINT NumViews,
+		ID3D11ShaderResourceView *const *ppShaderResourceViews)
+{
+	ID3D11ShaderResourceView **override_srvs = NULL;
+
+	if (!mHackerDevice)
+		return;
+
+	if (mHackerDevice->mIniResourceView && G->IniParamsReg >= 0) {
+		if (NumViews > G->IniParamsReg - StartSlot) {
+			LogDebug("  Game attempted to unbind IniParams, pinning in slot %i\n", G->IniParamsReg);
+			if (!override_srvs) {
+				override_srvs = new ID3D11ShaderResourceView*[NumViews];
+				memcpy(override_srvs, ppShaderResourceViews, sizeof(ID3D11ShaderResourceView*) * NumViews);
+			}
+			override_srvs[G->IniParamsReg - StartSlot] = mHackerDevice->mIniResourceView;
+		}
+	}
+
+	if (override_srvs) {
+		(_orig->*OrigSetShaderResources)(StartSlot, NumViews, override_srvs);
+		delete [] override_srvs;
+	} else {
+		(_orig->*OrigSetShaderResources)(StartSlot, NumViews, ppShaderResourceViews);
+	}
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShader(THIS_
+	/* [annotation] */
+	__in_opt ID3D11VertexShader *pVertexShader,
+	/* [annotation] */
+	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
+	UINT NumClassInstances)
+{
+	SetShader<ID3D11VertexShader, &ID3D11DeviceContext::VSSetShader>
+		(pVertexShader, ppClassInstances, NumClassInstances,
+		 &G->mVisitedVertexShaders,
+		 G->mSelectedVertexShader,
+		 &mCurrentVertexShader,
+		 &mCurrentVertexShaderHandle);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShaderResources(THIS_
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - 1)  UINT StartSlot,
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - StartSlot)  UINT NumViews,
+	/* [annotation] */
+	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
+{
+	SetShaderResources<&ID3D11DeviceContext::PSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShader(THIS_
+	/* [annotation] */
+	__in_opt ID3D11PixelShader *pPixelShader,
+	/* [annotation] */
+	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
+	UINT NumClassInstances)
+{
+	SetShader<ID3D11PixelShader, &ID3D11DeviceContext::PSSetShader>
+		(pPixelShader, ppClassInstances, NumClassInstances,
+		 &G->mVisitedPixelShaders,
+		 G->mSelectedPixelShader,
+		 &mCurrentPixelShader,
+		 &mCurrentPixelShaderHandle);
+
+	if (pPixelShader) {
+		// Set custom depth texture.
+		if (mHackerDevice->mZBufferResourceView)
+		{
+			LogDebug("  adding Z buffer to shader resources in slot 126.\n");
+
+			_orig->PSSetShaderResources(126, 1, &mHackerDevice->mZBufferResourceView);
+		}
+	}
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetShader(THIS_
+	/* [annotation] */
+	__in_opt ID3D11GeometryShader *pShader,
+	/* [annotation] */
+	__in_ecount_opt(NumClassInstances) ID3D11ClassInstance *const *ppClassInstances,
+	UINT NumClassInstances)
+{
+	SetShader<ID3D11GeometryShader, &ID3D11DeviceContext::GSSetShader>
+		(pShader, ppClassInstances, NumClassInstances,
+		 &G->mVisitedGeometryShaders,
+		 G->mSelectedGeometryShader,
+		 &mCurrentGeometryShader,
+		 &mCurrentGeometryShaderHandle);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetShaderResources(THIS_
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - 1)  UINT StartSlot,
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - StartSlot)  UINT NumViews,
+	/* [annotation] */
+	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
+{
+	SetShaderResources<&ID3D11DeviceContext::GSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShaderResources(THIS_
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - 1)  UINT StartSlot,
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - StartSlot)  UINT NumViews,
+	/* [annotation] */
+	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
+{
+	SetShaderResources<&ID3D11DeviceContext::HSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShader(THIS_
+	/* [annotation] */
+	__in_opt  ID3D11HullShader *pHullShader,
+	/* [annotation] */
+	__in_ecount_opt(NumClassInstances)  ID3D11ClassInstance *const *ppClassInstances,
+	UINT NumClassInstances)
+{
+	SetShader<ID3D11HullShader, &ID3D11DeviceContext::HSSetShader>
+		(pHullShader, ppClassInstances, NumClassInstances,
+		 &G->mVisitedHullShaders,
+		 G->mSelectedHullShader,
+		 &mCurrentHullShader,
+		 &mCurrentHullShaderHandle);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShaderResources(THIS_
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - 1)  UINT StartSlot,
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - StartSlot)  UINT NumViews,
+	/* [annotation] */
+	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
+{
+	SetShaderResources<&ID3D11DeviceContext::DSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShader(THIS_
+	/* [annotation] */
+	__in_opt  ID3D11DomainShader *pDomainShader,
+	/* [annotation] */
+	__in_ecount_opt(NumClassInstances)  ID3D11ClassInstance *const *ppClassInstances,
+	UINT NumClassInstances)
+{
+	SetShader<ID3D11DomainShader, &ID3D11DeviceContext::DSSetShader>
+		(pDomainShader, ppClassInstances, NumClassInstances,
+		 &G->mVisitedDomainShaders,
+		 G->mSelectedDomainShader,
+		 &mCurrentDomainShader,
+		 &mCurrentDomainShaderHandle);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetShaderResources(THIS_
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - 1)  UINT StartSlot,
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - StartSlot)  UINT NumViews,
+	/* [annotation] */
+	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
+{
+	SetShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShaderResources(THIS_
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - 1)  UINT StartSlot,
+	/* [annotation] */
+	__in_range(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT - StartSlot)  UINT NumViews,
+	/* [annotation] */
+	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
+{
+	SetShaderResources<&ID3D11DeviceContext::VSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+}

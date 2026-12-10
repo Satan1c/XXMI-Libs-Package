@@ -27,4 +27,13 @@ typedef std::forward_list<std::unordered_map<std::wstring, ScriptVariable*>> Var
 
 int find_local_variable(const std::wstring &name, VariableScope *scope, ScriptVariable **var);
 
+constexpr wchar_t ascii_tolower(wchar_t c)
+{
+	return (c >= L'A' && c <= L'Z') ? c + (L'a' - L'A') : c;
+}
+
+std::wstring get_namespaced_var_name_lower(const std::wstring &low_name, const std::wstring *ini_namespace);
+bool valid_variable_name(const std::wstring &name);
+bool find_global_variable(const std::wstring &name, const std::wstring *ini_namespace, ScriptVariable **target);
+
 }

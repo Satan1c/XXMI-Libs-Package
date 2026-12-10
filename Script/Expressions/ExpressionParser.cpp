@@ -2,9 +2,11 @@
 
 #include <cerrno>
 #include <cfloat>
+#include <climits>
 #include <charconv>
 #include <cmath>
 #include <cwchar>
+#include <cwctype>
 #include <limits>
 #include <system_error>
 
@@ -46,7 +48,7 @@ static bool ParseBinaryLiterals(std::wstring_view input, size_t start, uint64_t&
 // overflow is ±infinity, and underflow keeps the ±0 or denormal wcstof gives.
 // MSVC documents HUGE_VALF as the largest representable float,
 // so ±infinity on overflow is not taken for granted.
-float WcstofWithInfinity(const wchar_t* str, wchar_t** end)
+static float WcstofWithInfinity(const wchar_t* str, wchar_t** end)
 {
 	errno = 0;
 	float out = std::wcstof(str, end);
@@ -195,6 +197,113 @@ bool ParseHashToken(const std::wstring& input, uint64_t& out, size_t& length)
 	length = static_cast<size_t>(p - begin);
 
 	return true;
+}
+
+// std::from_chars only accepts narrow characters.
+// Numeric literals are pure ASCII once the leading whitespace is skipped,
+// so a value containing anything else is left to the expression parser.
+// The whitespace set is iswspace, as wcstoll and wcstof used,
+// and a single '+' is dropped since from_chars rejects it.
+static bool NarrowNumericLiteral(const std::wstring& val, std::string& out)
+{
+	out.clear();
+	out.reserve(val.size());
+
+	size_t i = 0;
+	while (i < val.size() && std::iswspace(val[i]))
+		i++;
+
+	for (; i < val.size(); i++)
+	{
+		if (val[i] > 0x7F)
+			return false;
+		out.push_back(static_cast<char>(val[i]));
+	}
+
+	// Leave the '+' of "+-5" or "++5" in place so from_chars rejects them.
+	if (out.size() > 1 && out[0] == '+' && out[1] != '+' && out[1] != '-')
+		out.erase(0, 1);
+
+	return true;
+}
+
+// Returns true for a whole-string literal and sets ec from from_chars.
+// An empty value counts as zero. On result_out_of_range, out is left untouched:
+// The integer parser saturates it, and TryParseFloatLiteral falls back to wcstof.
+// Returns false for anything else.
+template <typename T, typename... Args>
+static bool TryParseNumericLiteral(const std::wstring& val, std::string& narrow, T& out, std::errc& ec, Args... args)
+{
+	// wcstoll and wcstof read an empty value as a literal zero.
+	if (val.empty())
+	{
+		out = T{};
+		ec = std::errc{};
+		narrow.clear();
+		return true;
+	}
+
+	if (!NarrowNumericLiteral(val, narrow))
+		return false;
+
+	const char* first = narrow.data();
+	const char* last = first + narrow.size();
+	auto result = std::from_chars(first, last, out, args...);
+	ec = result.ec;
+
+	return result.ptr == last && ec != std::errc::invalid_argument;
+}
+
+// Hex floats (0x1p3) have no from_chars equivalent without stripping the prefix,
+// so anything it rejects gets the wcstof it replaced; this keeps the accepted set.
+// It also serves out_of_range literals: from_chars gives no value for them,
+// and no way to tell overflow from underflow.
+static bool TryParseFloatWithWcstof(const std::wstring& val, float& out)
+{
+	wchar_t* end = nullptr;
+	out = WcstofWithInfinity(val.c_str(), &end);
+
+	return *end == L'\0';
+}
+
+// Whole-string literal only: for callers that must not use the expression parser.
+bool TryParseFloatLiteral(const std::wstring& val, float& out)
+{
+	std::string narrow;
+	std::errc ec;
+
+	if (TryParseNumericLiteral(val, narrow, out, ec) && ec != std::errc::result_out_of_range)
+		return true;
+
+	return TryParseFloatWithWcstof(val, out);
+}
+
+bool TryParseIntLiteral(const std::wstring &val, int &out)
+{
+	std::string narrow;
+	std::errc ec;
+	long long n = 0;
+
+	if (TryParseNumericLiteral(val, narrow, n, ec, 10))
+	{
+		if (ec == std::errc::result_out_of_range)
+		{
+			// Saturate integer literal overflow.
+			out = (narrow[0] == '-') ? INT_MIN : INT_MAX;
+		}
+		else
+		{
+			if (n < INT_MIN)
+				out = INT_MIN;
+			else if (n > INT_MAX)
+				out = INT_MAX;
+			else
+				out = static_cast<int>(n);
+		}
+		return true;
+	}
+
+	return false;
 }
 
 }

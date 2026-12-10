@@ -1,0 +1,902 @@
+#include "../../Platform/Windows/lock.h"
+
+#include "D3D11Device.h"
+
+#include <d3d11_4.h>
+
+#include "com_ptr.hpp"
+#include "com_utils.hpp"
+#include "../../Platform/Windows/ReShadeRuntime.hpp"
+
+xxmi::d3d11::D3D11Device::D3D11Device(IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device, ID3D11Device1* original) :
+	DXGIDevice(adapter, original_dxgi_device),
+	mHackerContext(nullptr),
+	mHackerSwapChain(nullptr),
+	mZBufferResourceView(0), mIniTexture(0), mIniResourceView(0)
+{
+	_orig = original;
+
+	COM_LOG_INFO("[HackerDevice][CREATE]: this=%p@%p adapter=%p dxgi_device=%p", this, _orig, adapter, original_dxgi_device);
+}
+
+xxmi::d3d11::D3D11Device::~D3D11Device()
+{
+	ClearInputLayoutCache();
+
+	if (mIniResourceView)
+	{
+		long result = mIniResourceView->Release();
+		mIniResourceView = 0;
+		LogInfo("  releasing ini parameters resource view, result = %d\n", result);
+	}
+
+	if (mIniTexture)
+	{
+		long result = mIniTexture->Release();
+		mIniTexture = 0;
+		LogInfo("  releasing iniparams texture, result = %d\n", result);
+	}
+
+	if (mHackerContext != nullptr)
+	{
+		xxmi::d3d11::D3D11Context* const context = mHackerContext;
+		mHackerContext = nullptr;
+
+		context->ReleaseDeviceReference();
+	}
+}
+
+bool xxmi::d3d11::D3D11Device::check_and_upgrade_interface(REFIID riid)
+{
+	static constexpr IID iid_lookup[] = {
+		__uuidof(ID3D11Device),  // {DB6F6DDB-AC77-4E88-8253-819DF9BBF140}
+		__uuidof(ID3D11Device1), // {A04BFB29-08EF-43D6-A49C-A9BDBDCBE686}
+		//__uuidof(ID3D11Device2), // {9D06DFFA-D1E5-4D07-83A8-1BB123F2F841}
+		//__uuidof(ID3D11Device3), // {A05C8C37-D2C6-4732-B3A0-9CE0B0DC9AE6}
+		//__uuidof(ID3D11Device4), // {8992AB71-02E6-4B8D-BA48-B056DCDA42C4}
+		//__uuidof(ID3D11Device5), // {8FFDE202-A0E7-45DF-9E01-E837801B5EA0}
+	};
+
+	for (unsigned short version = 0; version < std::size(iid_lookup); ++version)
+	{
+		if (riid != iid_lookup[version])
+			continue;
+
+		if (version > _interface_version)
+		{
+			IUnknown* new_interface = nullptr;
+			if (FAILED(_orig->QueryInterface(riid, reinterpret_cast<void**>(&new_interface))))
+				return false;
+//#if RESHADE_VERBOSE_LOG
+//			reshade::log::message(reshade::log::level::debug, "Upgrading ID3D11DeviceContext%hu object %p to ID3D11DeviceContext%hu.", _interface_version, this, version);
+//#endif
+			ID3D11Device1* const previous = _orig;
+			const unsigned short previous_version = _interface_version;
+
+			_orig->Release();
+			_orig = static_cast<ID3D11Device1*>(new_interface);
+			_interface_version = version;
+
+			COM_LOG_INFO("[HackerDevice][INTERFACE_UPGRADE]: ID3D11Device%hu -> ID3D11Device%hu (wrapper=%p original_before=%p original_after=%p)",
+				static_cast<unsigned int>(previous_version), static_cast<unsigned int>(_interface_version), this, previous, _orig);
+		}
+
+		return true;
+	}
+
+	return false;
+}
+
+bool xxmi::d3d11::D3D11Device::TryAddRef(ULONG* ref_after, ULONG* ref_orig_after)
+{
+	// Caller must hold G->mCriticalSection.
+	if (_ref <= 0)
+		return false;
+
+	const ULONG ref_orig = _orig->AddRef();
+	const LONG ref = InterlockedIncrement(&_ref);
+
+	if (ref_after)
+		*ref_after = static_cast<ULONG>(ref);
+
+	if (ref_orig_after)
+		*ref_orig_after = ref_orig;
+
+	return true;
+}
+
+xxmi::d3d11::D3D11Device* xxmi::d3d11::D3D11Device::Lookup(IUnknown* device)
+{
+	if (!device)
+		return nullptr;
+
+	// Fast path for callers that already have the HackerDevice interface.
+	xxmi::d3d11::D3D11Device* hacker_device = nullptr;
+	if (SUCCEEDED(device->QueryInterface(__uuidof(xxmi::d3d11::D3D11Device), reinterpret_cast<void**>(&hacker_device))))
+		return hacker_device; // QueryInterface already AddRef'd it.
+
+	ID3D11Device* device11 = nullptr;
+	if (FAILED(device->QueryInterface(IID_PPV_ARGS(&device11))))
+		return nullptr;
+
+	ULONG ref_after = 0;
+	ULONG ref_orig_after = 0;
+
+	// GetPrivateData returns a raw pointer, not a COM reference.
+	// Hold the lock until TryAddRef has safely acquired a live ref.
+	{
+		CriticalSectionGuard(&G->mCriticalSection);
+
+		UINT size = sizeof(hacker_device);
+		const HRESULT hr = device11->GetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), &size, &hacker_device);
+
+		if (FAILED(hr) || size != sizeof(hacker_device) || !hacker_device ||
+			!hacker_device->TryAddRef(&ref_after, &ref_orig_after))
+		{
+			hacker_device = nullptr;
+		}
+	}
+
+	device11->Release();
+
+	if (!hacker_device)
+		return nullptr;
+
+	COM_LOG_INFO("[HackerDevice][REUSE]: ref=%lu ref_orig=%lu (source=private_data existing=%p@%p)",
+		ref_after, ref_orig_after, hacker_device, hacker_device->GetPassThroughOrigDevice1());
+
+	return hacker_device;
+}
+
+HRESULT xxmi::d3d11::D3D11Device::CreateOrGet(IUnknown* device, xxmi::d3d11::D3D11Device** ppHackerDevice, IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device)
+{
+	if (!ppHackerDevice)
+		return E_POINTER;
+
+	*ppHackerDevice = nullptr;
+
+	if (!device)
+		return E_INVALIDARG;
+
+	if (xxmi::d3d11::D3D11Device* existing = Lookup(device))
+	{
+		*ppHackerDevice = existing;
+		return S_OK;
+	}
+
+	ID3D11Device* device11 = nullptr;
+	HRESULT hr = device->QueryInterface(IID_PPV_ARGS(&device11));
+	if (FAILED(hr))
+		return hr;
+
+	// Recheck after obtaining the D3D11 interface. This narrows the race with
+	// another entry point creating/registering the wrapper concurrently.
+	if (xxmi::d3d11::D3D11Device* existing = Lookup(device11))
+	{
+		device11->Release();
+		*ppHackerDevice = existing;
+		return S_OK;
+	}
+
+	ID3D11Device1* device1 = nullptr;
+	hr = device11->QueryInterface(IID_PPV_ARGS(&device1));
+	device11->Release();
+
+	if (FAILED(hr))
+		return hr;
+
+	// The candidate takes ownership of the device reference.
+
+	xxmi::d3d11::D3D11Device* candidate = new (std::nothrow) xxmi::d3d11::D3D11Device(adapter, original_dxgi_device, device1);
+	if (!candidate)
+	{
+		device1->Release();
+		return E_OUTOFMEMORY;
+	}
+
+	hr = candidate->Initialize();
+	if (FAILED(hr))
+	{
+		COM_LOG_WARNING("[HackerDevice][INITIALIZE_FAILED]: hr=0x%08X (candidate=%p@%p)",
+			static_cast<unsigned int>(hr), candidate, candidate->GetPassThroughOrigDevice1());
+		candidate->Release();
+		return hr;
+	}
+
+	xxmi::d3d11::D3D11Device* existing = nullptr;
+	UINT size = sizeof(existing);
+
+	ULONG ref_after = 0;
+	ULONG ref_orig_after = 0;
+	
+	// Publish only after device resources and the immediate context have been initialized.
+	// If another thread won the race, return that wrapper and discard this unpublished candidate.
+	{
+		CriticalSectionGuard(&G->mCriticalSection);
+
+		const HRESULT lookup_hr = candidate->_orig->GetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), &size, &existing);
+
+		if (SUCCEEDED(lookup_hr) && size == sizeof(existing) && existing &&
+			existing->TryAddRef(&ref_after, &ref_orig_after))
+		{
+			// Another thread registered a live wrapper first.
+		}
+		else
+		{
+			existing = nullptr;
+			hr = candidate->_orig->SetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), sizeof(candidate), &candidate);
+
+			if (SUCCEEDED(hr))
+				candidate->mRegistered = true;
+		}
+	}
+
+	if (existing)
+	{
+		COM_LOG_INFO("[HackerDevice][REUSE]: ref=%lu ref_orig=%lu (source=publish_race existing=%p@%p)",
+			ref_after, ref_orig_after, existing, existing->GetPassThroughOrigDevice1());
+
+		// Release the losing candidate outside the critical section.
+		candidate->Release();
+
+		*ppHackerDevice = existing;
+		return S_OK;
+	}
+
+	if (FAILED(hr))
+	{
+		COM_LOG_WARNING("[HackerDevice][REGISTER_FAILED]: hr=0x%08X (candidate=%p@%p)",
+			static_cast<unsigned int>(hr), candidate, candidate->GetPassThroughOrigDevice1());
+		candidate->Release();
+		return hr;
+	}
+
+	*ppHackerDevice = candidate; // Transfer the initial wrapper reference.
+	return S_OK;
+}
+
+HRESULT xxmi::d3d11::D3D11Device::Initialize()
+{
+	// Device resources must exist before the context binds them.
+	Create3DMigotoResources();
+	return EnsureImmediateContext();
+}
+
+HRESULT xxmi::d3d11::D3D11Device::EnsureImmediateContext()
+{
+	// A per-function static lock serializes lazy creation.
+	// The common path (where the factory already initialized the context) exits immediately.
+	CriticalSectionGuard(&G->mCriticalSection);
+
+	if (mHackerContext != nullptr)
+		return S_OK;
+
+	ID3D11DeviceContext1* originalContext1 = mOrigContext1;
+
+	if (originalContext1 == nullptr)
+	{
+		ID3D11DeviceContext* originalContext = nullptr;
+		_orig->GetImmediateContext(&originalContext);
+
+		if (originalContext == nullptr)
+			return E_FAIL;
+
+		analyse_iunknown(originalContext);
+
+		const HRESULT query_hr = originalContext->QueryInterface(IID_PPV_ARGS(&originalContext1));
+
+		if (SUCCEEDED(query_hr))
+			originalContext->Release();
+		else
+			originalContext1 = reinterpret_cast<ID3D11DeviceContext1*>(originalContext);
+	}
+
+	xxmi::d3d11::D3D11Context* context = xxmi::d3d11::D3D11Context::Create(_orig, originalContext1, this, true);
+
+	if (context == nullptr)
+	{
+		originalContext1->Release();
+		mOrigContext1 = nullptr;
+
+		COM_LOG_WARNING("[HackerDevice][CONTEXT_CREATE_FAILED] wrapper=%p original=%p", this, _orig);
+
+		return E_OUTOFMEMORY;
+	}
+
+	// HackerContext now owns the native immediate-context reference.
+	mHackerContext = context;
+	mOrigContext1 = nullptr;
+
+	return S_OK;
+}
+
+// Save reference to corresponding HackerContext during CreateDevice, needed for GetImmediateContext.
+
+void xxmi::d3d11::D3D11Device::SetD3D11Context(xxmi::d3d11::D3D11Context *pHackerContext)
+{
+	mHackerContext = pHackerContext;
+}
+
+xxmi::d3d11::D3D11Context* xxmi::d3d11::D3D11Device::GetD3D11Context()
+{
+	LogInfo("HackerDevice::GetHackerContext returns %p\n", mHackerContext);
+	return mHackerContext;
+}
+
+void xxmi::d3d11::D3D11Device::SetHackerSwapChain(HackerSwapChain *pHackerSwapChain)
+{
+	mHackerSwapChain = pHackerSwapChain;
+}
+
+HackerSwapChain* xxmi::d3d11::D3D11Device::GetHackerSwapChain()
+{
+	return mHackerSwapChain;
+}
+
+// Use this one when you specifically don't want calls through this object to
+// ever go back into 3DMigoto. If hooking is disabled this is identical to the
+// above, but when hooking this will be the trampoline object instead:
+ID3D11Device1* xxmi::d3d11::D3D11Device::GetPassThroughOrigDevice1()
+{
+	return _orig;
+}
+
+ID3D11DeviceContext1* xxmi::d3d11::D3D11Device::GetPassThroughOrigContext1()
+{
+	if (mHackerContext)
+		return mHackerContext->GetPassThroughOrigContext1();
+
+	return mOrigContext1;
+}
+
+#pragma region IUnknown
+
+ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::AddRef()
+{
+	CriticalSectionGuard(&G->mCriticalSection);
+
+	const ULONG ref_orig = _orig->AddRef();
+	const ULONG ref = InterlockedIncrement(&_ref);
+	//LogDebug("[HackerDevice]: AddRef(%p) -> ref=%lu ref_orig=%lu (this=%p@%p)", this, ref, ref_orig, this, _orig);
+	return ref;
+}
+
+ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::Release()
+{
+	void* const wrapper = this;
+	ID3D11Device1* const orig = _orig;
+	LONG ref = 0;
+
+	HRESULT unregister_hr = S_OK;
+	bool unregister_attempted = false;
+
+	{
+		CriticalSectionGuard(&G->mCriticalSection);
+
+		ref = InterlockedDecrement(&_ref);
+
+		if (ref == 0 && mRegistered)
+		{
+			xxmi::d3d11::D3D11Device* registered = nullptr;
+			UINT size = sizeof(registered);
+
+			if (SUCCEEDED(orig->GetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), &size, &registered)) &&
+				size == sizeof(registered) &&
+				registered == this)
+			{
+				unregister_attempted = true;
+				unregister_hr = orig->SetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), 0, nullptr);
+			}
+
+			mRegistered = false;
+		}
+	}
+
+	if (unregister_attempted && FAILED(unregister_hr))
+	{
+		COM_LOG_ERROR("[HackerDevice][UNREGISTER_FAILED]: hr=0x%08X (this=%p@%p)",
+			static_cast<unsigned int>(unregister_hr), wrapper, orig);
+	}
+
+	if (ref != 0)
+	{
+		const ULONG ref_orig = orig->Release();
+		//LogDebug("[HackerDevice]: Release(%p) -> ref=%ld ref_orig=%lu (this=%p@%p)\n", wrapper, ref, ref_orig, wrapper, orig);
+		return static_cast<ULONG>(ref);
+	}
+
+	// The destructor may release the immediate context wrapper.
+	delete this;
+
+	const ULONG ref_orig = orig->Release();
+
+	COM_LOG_INFO("[HackerDevice][DESTROY]: ref=0 ref_orig=%lu (this=%p@%p)", ref_orig, wrapper, orig);
+
+	return 0;
+}
+
+// If called with IDXGIDevice, that's the game trying to access the original DXGIFactory to 
+// get access to the swap chain.  We need to return a HackerDXGIDevice so that we can get 
+// access to that swap chain.
+// 
+// This is the 'secret' path to getting the DXGIFactory and thus the swap chain, without
+// having to go direct to DXGI calls. As described:
+// https://msdn.microsoft.com/en-us/library/windows/desktop/bb174535(v=vs.85).aspx
+//
+// This technique is used in Mordor for sure, and very likely others.
+//
+// Next up, it seems that we also need to handle a QueryInterface(IDXGIDevice1), as
+// WatchDogs uses that call.  Another oddity: this device is called to return the
+// same device. ID3D11Device->QueryInterface(ID3D11Device).  No idea why, but we
+// need to return our wrapped version.
+// 
+// 1-4-18: No longer using this technique, we have a direct hook on CreateSwapChain,
+// which will catch all variants. But leaving documentation for awhile.
+
+// New addition, we need to also look for QueryInterface casts to different types.
+// In Dragon Age, it seems clear that they are upcasting their ID3D11Device to an
+// ID3D11Device1, and if we don't wrap that, we have an object leak where they can bypass us.
+//
+// Initial call needs to be LogDebug, because this is otherwise far to chatty in the
+// log.  That can be kind of misleading, so careful with missing log info. To
+// keep it consistent, all normal cases will be LogDebug, error states are LogInfo.
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::QueryInterface(REFIID riid, void** ppvObj)
+{
+	if (!ppvObj)
+	{
+		LogDebug("[HackerDevice]: QueryInterface(%s) -> NULL_OUTPUT_POINTER (hr=0x%08X via=error this=%p@%p)\n",
+			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_POINTER), this, _orig);
+		return E_POINTER;
+	}
+
+	*ppvObj = nullptr;
+
+	if (riid == __uuidof(xxmi::d3d11::D3D11Device))
+	{
+		AddRef();
+		*ppvObj = this;
+		LogDebug("[HackerDevice]: QueryInterface(%s) -> %p (hr=0x%08X via=wrapper this=%p@%p)\n",
+			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
+		return S_OK;
+	}
+
+	// Do not proxy calls coming from DXGI
+	// The 'IDXGIOutput1::DuplicateOutput' implementation for example queries the device, then gets the adapter from the device and attempts to call an internal function on that adapter object, which crashes if it is the proxied object
+	extern std::filesystem::path get_system_path();
+	if (HMODULE return_module = nullptr;
+		GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(_ReturnAddress()), &return_module) &&
+		return_module == GetModuleHandleW((get_system_path() / L"dxgi.dll").c_str()))
+	{
+		HRESULT hr = _orig->QueryInterface(riid, ppvObj);
+		LogDebug("[HackerDevice]: QueryInterface(%s) -> %p (hr=0x%08X via=dxgi_original this=%p@%p)\n",
+			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
+		return hr;
+	}
+
+	if (check_and_upgrade_interface(riid))
+	{
+		// The Microsoft Media Foundation library unfortunately checks that the device pointers of the different D3D11 video interfaces it uses match
+		// Since the D3D11 video interfaces ('ID3D11VideoContext' etc.) are not hooked, they return a pointer to the original device when queried via 'GetDevice', rather than this proxy one
+		// To make things work, return a pointer to the original device here too, but only when video support is enabled and therefore it is possible this device was created by the Microsoft Media Foundation library
+		if (riid == __uuidof(ID3D11Device) &&
+			_orig->GetCreationFlags() & D3D11_CREATE_DEVICE_VIDEO_SUPPORT)
+		{
+			_orig->AddRef();
+			*ppvObj = _orig;
+			LogDebug("[HackerDevice]: QueryInterface(%s) -> %p (hr=0x%08X via=video_original this=%p@%p)\n",
+				NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
+		}
+		else
+		{
+			AddRef();
+			if (riid == __uuidof(ID3D11Device1))
+				*ppvObj = static_cast<ID3D11Device1*>(this);
+			else
+				*ppvObj = static_cast<ID3D11Device*>(this);
+			LogDebug("[HackerDevice]: QueryInterface(%s) -> %p (hr=0x%08X via=wrapper this=%p@%p)\n",
+				NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
+		}
+		return S_OK;
+	}
+
+	// Note: Objects must have an identity, so use DXGIDevice for IID_IUnknown
+	// See https://docs.microsoft.com/windows/desktop/com/rules-for-implementing-queryinterface
+	if (DXGIDevice::check_and_upgrade_interface(riid))
+	{
+		AddRef();
+		*ppvObj = static_cast<IDXGIDevice1*>(this);
+		LogDebug("[HackerDevice]: QueryInterface(%s) -> %p (hr=0x%08X via=dxgi_wrapper this=%p@%p)\n",
+			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
+		return S_OK;
+	}
+
+	// Interface ID to query the original object from a proxy object
+	if (riid == IID_UnwrappedObject)
+	{
+		_orig->AddRef();
+		*ppvObj = _orig;
+		LogDebug("[HackerDevice]: QueryInterface(%s) -> %p (hr=0x%08X via=unwrapped_original this=%p@%p)\n",
+			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
+		return S_OK;
+	}
+
+	//if (riid == __uuidof(ID3D11On12Device) ||  // {85611E73-70A9-490E-9614-A9E302777904}
+	//	riid == __uuidof(ID3D11On12Device1) || // {BDB64DF4-EA2F-4C70-B861-AAAB1258BB5D}
+	//	riid == __uuidof(ID3D11On12Device2))   // {DC90F331-4740-43FA-866E-67F12CB58223}
+	//{
+	//	if (_d3d11on12_device != nullptr)
+	//		return _d3d11on12_device->QueryInterface(riid, ppvObj);
+	//	else
+	//		return E_NOINTERFACE;
+	//}
+
+	if (riid == __uuidof(ID3D11Device2) ||
+		riid == __uuidof(ID3D11Device3) ||
+		riid == __uuidof(ID3D11Device4) ||
+		riid == __uuidof(ID3D11Device5))
+	{
+		LogDebug("[HackerDevice]: QueryInterface(%s) -> NOT_IMPLEMENTED (hr=0x%08X via=blocked this=%p@%p)\n",
+			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_NOINTERFACE), this, _orig);
+		return E_NOINTERFACE;
+	}
+
+	// Unimplemented interfaces:
+	//   ID3D11Debug        {79CF2233-7536-4948-9D36-1E4692DC5760}
+	//   ID3D11InfoQueue    {6543DBB6-1B48-42F5-AB82-E97EC74326F6}
+	//   ID3D11Multithread  {9B7E4E00-342C-4106-A19F-4F2704F689F0}
+	//   ID3D11VideoDevice  {10EC4D5B-975A-4689-B9E4-D0AAC30FE333}
+	//   ID3D11VideoDevice1 {29DA1D51-1321-4454-804B-F5FC9F861F0F}
+	//   ID3D11VideoDevice2 {59C0CB01-35F0-4A70-8F67-87905C906A53}
+
+	HRESULT hr = _orig->QueryInterface(riid, ppvObj);
+	LogDebug("[HackerDevice]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
+		NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
+
+	return hr;
+}
+
+#pragma endregion IUnknown
+
+#pragma region ID3D11Device
+
+// These are the boilerplate routines that are necessary to pass through any calls to these
+// to Direct3D.  Since Direct3D does not have proper objects, we can't rely on super class calls.
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateRenderTargetView(ID3D11Resource *pResource, const D3D11_RENDER_TARGET_VIEW_DESC *pDesc, ID3D11RenderTargetView **ppRTView)
+{
+	LogDebug("HackerDevice::CreateRenderTargetView(%s@%p)\n", type_name(this), this);
+	return _orig->CreateRenderTargetView(pResource, pDesc, ppRTView);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDepthStencilView(ID3D11Resource *pResource, const D3D11_DEPTH_STENCIL_VIEW_DESC *pDesc, ID3D11DepthStencilView **ppDepthStencilView)
+{
+	LogDebug("HackerDevice::CreateDepthStencilView(%s@%p)\n", type_name(this), this);
+	return _orig->CreateDepthStencilView(pResource, pDesc, ppDepthStencilView);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateClassLinkage(ID3D11ClassLinkage **ppLinkage)
+{
+	return _orig->CreateClassLinkage(ppLinkage);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBlendState(const D3D11_BLEND_DESC *pBlendStateDesc, ID3D11BlendState **ppBlendState)
+{
+	return _orig->CreateBlendState(pBlendStateDesc, ppBlendState);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDepthStencilState(const D3D11_DEPTH_STENCIL_DESC *pDepthStencilDesc, ID3D11DepthStencilState **ppDepthStencilState)
+{
+	return _orig->CreateDepthStencilState(pDepthStencilDesc, ppDepthStencilState);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateSamplerState(const D3D11_SAMPLER_DESC *pSamplerDesc, ID3D11SamplerState **ppSamplerState)
+{
+	return _orig->CreateSamplerState(pSamplerDesc, ppSamplerState);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateQuery(const D3D11_QUERY_DESC *pQueryDesc, ID3D11Query **ppQuery)
+{
+	HRESULT hr = _orig->CreateQuery(pQueryDesc, ppQuery);
+	if (G->hunting && SUCCEEDED(hr) && ppQuery && *ppQuery)
+		G->mQueryTypes[*ppQuery] = AsyncQueryType::QUERY;
+	return hr;
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreatePredicate(const D3D11_QUERY_DESC *pPredicateDesc, ID3D11Predicate **ppPredicate)
+{
+	HRESULT hr = _orig->CreatePredicate(pPredicateDesc, ppPredicate);
+	if (G->hunting && SUCCEEDED(hr) && ppPredicate && *ppPredicate)
+		G->mQueryTypes[*ppPredicate] = AsyncQueryType::PREDICATE;
+	return hr;
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCounter(const D3D11_COUNTER_DESC *pCounterDesc, ID3D11Counter **ppCounter)
+{
+	HRESULT hr = _orig->CreateCounter(pCounterDesc, ppCounter);
+	if (G->hunting && SUCCEEDED(hr) && ppCounter && *ppCounter)
+		G->mQueryTypes[*ppCounter] = AsyncQueryType::COUNTER;
+	return hr;
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::OpenSharedResource(HANDLE hResource, REFIID ReturnedInterface, void **ppResource)
+{
+	return _orig->OpenSharedResource(hResource, ReturnedInterface, ppResource);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CheckFormatSupport(DXGI_FORMAT Format, UINT *pFormatSupport)
+{
+	return _orig->CheckFormatSupport(Format, pFormatSupport);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CheckMultisampleQualityLevels(DXGI_FORMAT Format, UINT SampleCount, UINT *pNumQualityLevels)
+{
+	return _orig->CheckMultisampleQualityLevels(Format, SampleCount, pNumQualityLevels);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CheckCounterInfo(D3D11_COUNTER_INFO *pCounterInfo)
+{
+	return _orig->CheckCounterInfo(pCounterInfo);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CheckCounter(const D3D11_COUNTER_DESC *pDesc, D3D11_COUNTER_TYPE *pType, UINT *pActiveCounters, LPSTR szName, UINT *pNameLength, LPSTR szUnits, UINT *pUnitsLength, LPSTR szDescription, UINT *pDescriptionLength)
+{
+	return _orig->CheckCounter(pDesc, pType, pActiveCounters, szName, pNameLength, szUnits,
+		pUnitsLength, szDescription, pDescriptionLength);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CheckFeatureSupport(D3D11_FEATURE Feature, void *pFeatureSupportData, UINT FeatureSupportDataSize)
+{
+	return _orig->CheckFeatureSupport(Feature, pFeatureSupportData, FeatureSupportDataSize);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetPrivateData(REFGUID guid, UINT *pDataSize, void *pData)
+{
+	return _orig->GetPrivateData(guid, pDataSize, pData);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::SetPrivateData(REFGUID guid, UINT DataSize, const void *pData)
+{
+	return _orig->SetPrivateData(guid, DataSize, pData);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::SetPrivateDataInterface(REFGUID guid, const IUnknown *pData)
+{
+	LogInfo("HackerDevice::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+
+	return _orig->SetPrivateDataInterface(guid, pData);
+}
+
+// Doesn't seem like any games use this, but might be something we need to
+// return only DX11.
+
+D3D_FEATURE_LEVEL STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetFeatureLevel()
+{
+	D3D_FEATURE_LEVEL featureLevel = _orig->GetFeatureLevel();
+
+	LogDebug("HackerDevice::GetFeatureLevel(%s@%p) returns FeatureLevel:%x\n", type_name(this), this, featureLevel);
+	return featureLevel;
+}
+
+UINT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetCreationFlags()
+{
+	return _orig->GetCreationFlags();
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetDeviceRemovedReason()
+{
+	return _orig->GetDeviceRemovedReason();
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::SetExceptionMode(UINT RaiseFlags)
+{
+	return _orig->SetExceptionMode(RaiseFlags);
+}
+
+UINT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetExceptionMode()
+{
+	return _orig->GetExceptionMode();
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateRasterizerState(const D3D11_RASTERIZER_DESC *pRasterizerDesc, ID3D11RasterizerState **ppRasterizerState)
+{
+	HRESULT hr;
+
+	if (pRasterizerDesc) LogDebug("HackerDevice::CreateRasterizerState called with\n"
+		"  FillMode = %d, CullMode = %d, DepthBias = %d, DepthBiasClamp = %f, SlopeScaledDepthBias = %f,\n"
+		"  DepthClipEnable = %d, ScissorEnable = %d, MultisampleEnable = %d, AntialiasedLineEnable = %d\n",
+		pRasterizerDesc->FillMode, pRasterizerDesc->CullMode, pRasterizerDesc->DepthBias, pRasterizerDesc->DepthBiasClamp,
+		pRasterizerDesc->SlopeScaledDepthBias, pRasterizerDesc->DepthClipEnable, pRasterizerDesc->ScissorEnable,
+		pRasterizerDesc->MultisampleEnable, pRasterizerDesc->AntialiasedLineEnable);
+
+	if (G->SCISSOR_DISABLE && pRasterizerDesc && pRasterizerDesc->ScissorEnable)
+	{
+		LogDebug("  disabling scissor mode.\n");
+		const_cast<D3D11_RASTERIZER_DESC*>(pRasterizerDesc)->ScissorEnable = FALSE;
+	}
+
+	hr = _orig->CreateRasterizerState(pRasterizerDesc, ppRasterizerState);
+
+	LogDebug("  returns result = %x\n", hr);
+	return hr;
+}
+
+// This method creates a Context, and we want to return a wrapped/hacker
+// version as the result. The method signature requires an 
+// ID3D11DeviceContext, but we return our HackerContext.
+
+// A deferred context is for multithreading part of the drawing. 
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDeferredContext(UINT ContextFlags, ID3D11DeviceContext **ppDeferredContext)
+{
+	LogInfo("HackerDevice::CreateDeferredContext(%s@%p) called with flags = %#x, ptr:%p\n", 
+		type_name(this), this, ContextFlags, ppDeferredContext);
+
+	HRESULT hr = _orig->CreateDeferredContext(ContextFlags, ppDeferredContext);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppDeferredContext);
+		return hr;
+	}
+
+	if (ppDeferredContext != nullptr && *ppDeferredContext != nullptr)
+	{
+		analyse_iunknown(*ppDeferredContext);
+
+		ID3D11DeviceContext1* origContext1 = nullptr;
+		HRESULT res = (*ppDeferredContext)->QueryInterface(IID_PPV_ARGS(&origContext1));
+
+		if (SUCCEEDED(res))
+			(*ppDeferredContext)->Release();
+		else
+			origContext1 = reinterpret_cast<ID3D11DeviceContext1*>(*ppDeferredContext);
+
+		xxmi::d3d11::D3D11Context* hackerContext = xxmi::d3d11::D3D11Context::Create(_orig, origContext1, this, false);
+
+		if (hackerContext == nullptr)
+		{
+			origContext1->Release();
+			*ppDeferredContext = nullptr;
+			return E_OUTOFMEMORY;
+		}
+
+		*ppDeferredContext = hackerContext;
+		LogInfo("  created HackerContext(%s@%p) wrapping deferred context %p\n", type_name(hackerContext), hackerContext, origContext1);
+	}
+
+	LogInfo("  returns result = %x for %p\n", hr, *ppDeferredContext);
+	return hr;
+}
+
+// A variant where we want to return a HackerContext instead of the
+// real one.  Creating a new HackerContext is not correct here, because we 
+// need to provide the one created originally with the device.
+
+// This is a main way to get the context when you only have the device.
+// There is only one immediate context per device, so if they are requesting
+// it, we need to return them the HackerContext.
+// 
+// It is apparently possible for poorly written games to call this function
+// with null as the ppImmediateContext. This not an optional parameter, and
+// that call makes no sense, but apparently happens if they pass null to
+// CreateDeviceAndSwapChain for ImmediateContext.  A bug in an older SDK.
+// WatchDogs seems to do this. 
+// 
+// Also worth noting here is that by not calling through to GetImmediateContext
+// we did not properly account for references.
+// "The GetImmediateContext method increments the reference count of the immediate context by one. "
+//
+// Fairly common to see this called all the time, so switching to LogDebug for
+// this as a way to trim down normal log.
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetImmediateContext(ID3D11DeviceContext **ppImmediateContext)
+{
+	LogDebug("HackerDevice::GetImmediateContext(%s@%p) called with:%p\n",
+		type_name(this), this, ppImmediateContext);
+
+	if (ppImmediateContext == nullptr)
+	{
+		LogInfo("  *** no return possible, nullptr input.\n");
+		return;
+	}
+
+	if (FAILED(EnsureImmediateContext()))
+	{
+		LogInfo("*** HackerContext missing at HackerDevice::GetImmediateContext\n");
+		*ppImmediateContext = nullptr;
+		return;
+	}
+
+	mHackerContext->AddRef();
+	*ppImmediateContext = static_cast<ID3D11DeviceContext*>(mHackerContext);
+	LogDebug("  returns handle = %p\n", *ppImmediateContext);
+}
+
+#pragma endregion ID3D11Device
+
+#pragma region ID3D11Device1
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetImmediateContext1(ID3D11DeviceContext1 **ppImmediateContext)
+{
+	LogInfo("HackerDevice::GetImmediateContext1(%s@%p) called with:%p\n",
+		type_name(this), this, ppImmediateContext);
+
+	if (ppImmediateContext == nullptr)
+	{
+		LogInfo("  *** no return possible, nullptr input.\n");
+		return;
+	}
+
+	if (FAILED(EnsureImmediateContext()))
+	{
+		LogInfo("*** HackerContext1 missing at HackerDevice::GetImmediateContext1\n");
+		*ppImmediateContext = nullptr;
+		return;
+	}
+
+	mHackerContext->AddRef();
+	*ppImmediateContext = static_cast<ID3D11DeviceContext1*>(mHackerContext);
+	LogInfo("  returns handle = %p\n", *ppImmediateContext);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDeferredContext1(UINT ContextFlags, ID3D11DeviceContext1 **ppDeferredContext)
+{
+	LogInfo("HackerDevice::CreateDeferredContext1(%s@%p) called with flags = %#x, ptr:%p\n",
+		type_name(this), this, ContextFlags, ppDeferredContext);
+
+	HRESULT hr = _orig->CreateDeferredContext1(ContextFlags, ppDeferredContext);
+	if (FAILED(hr))
+	{
+		LogInfo("  failed result = %x for %p\n", hr, ppDeferredContext);
+		return hr;
+	}
+
+	if (ppDeferredContext != nullptr && *ppDeferredContext != nullptr)
+	{
+		analyse_iunknown(*ppDeferredContext);
+
+		ID3D11DeviceContext1* origContext1 = *ppDeferredContext;
+		xxmi::d3d11::D3D11Context* hackerContext = xxmi::d3d11::D3D11Context::Create(_orig, origContext1, this, false);
+
+		if (hackerContext == nullptr)
+		{
+			origContext1->Release();
+			*ppDeferredContext = nullptr;
+			return E_OUTOFMEMORY;
+		}
+
+		*ppDeferredContext = hackerContext;
+
+		LogInfo("  created HackerContext(%s@%p) wrapping deferred context %p\n", type_name(hackerContext), hackerContext, origContext1);
+	}
+
+	LogInfo("  returns result = %x for %p\n", hr, *ppDeferredContext);
+	return hr;
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBlendState1(const D3D11_BLEND_DESC1 *pBlendStateDesc, ID3D11BlendState1 **ppBlendState)
+{
+	return _orig->CreateBlendState1(pBlendStateDesc, ppBlendState);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateRasterizerState1(const D3D11_RASTERIZER_DESC1 *pRasterizerDesc, ID3D11RasterizerState1 **ppRasterizerState)
+{
+	return _orig->CreateRasterizerState1(pRasterizerDesc, ppRasterizerState);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDeviceContextState(UINT Flags, const D3D_FEATURE_LEVEL *pFeatureLevels, UINT FeatureLevels, UINT SDKVersion, REFIID EmulatedInterface, D3D_FEATURE_LEVEL *pChosenFeatureLevel, ID3DDeviceContextState **ppContextState)
+{
+	return _orig->CreateDeviceContextState(Flags, pFeatureLevels, FeatureLevels, SDKVersion, EmulatedInterface, pChosenFeatureLevel, ppContextState);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::OpenSharedResource1(HANDLE hResource, REFIID returnedInterface, void **ppResource)
+{
+	return _orig->OpenSharedResource1(hResource, returnedInterface, ppResource);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::OpenSharedResourceByName(LPCWSTR lpName, DWORD dwDesiredAccess, REFIID returnedInterface, void **ppResource)
+{
+	return _orig->OpenSharedResourceByName(lpName, dwDesiredAccess, returnedInterface, ppResource);
+}
+
+#pragma endregion ID3D11Device1

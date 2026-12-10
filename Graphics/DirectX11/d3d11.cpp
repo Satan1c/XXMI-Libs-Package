@@ -11,7 +11,7 @@
 #include "hook_manager.hpp"
 //#include "addon_manager.hpp"
 
-#include "HackerDevice.h"
+#include "D3D11Device.h"
 
  // Only where _DEBUG_LAYER=1, typically debug builds.  Set the flags to
  // enable GPU debugging.  This makes the GPU dramatically slower but can
@@ -209,7 +209,7 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 	}
 
 	// Create device proxy unless this is a software device (used by D2D for example)
-	HackerDevice* device_proxy = nullptr;
+	xxmi::d3d11::D3D11Device* device_proxy = nullptr;
 	if (DriverType == D3D_DRIVER_TYPE_WARP || DriverType == D3D_DRIVER_TYPE_REFERENCE)
 	{
 		reshade::log::message(reshade::log::level::warning, "Skipping device because the driver type is 'D3D_DRIVER_TYPE_WARP' or 'D3D_DRIVER_TYPE_REFERENCE'.");
@@ -222,7 +222,7 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 	}
 	else
 	{
-		const HRESULT wrap_hr = HackerDevice::CreateOrGet(device, &device_proxy, adapter.get(), dxgi_device.get());
+		const HRESULT wrap_hr = xxmi::d3d11::D3D11Device::CreateOrGet(device, &device_proxy, adapter.get(), dxgi_device.get());
 		if (SUCCEEDED(wrap_hr) && device_proxy != nullptr)
 		{
 			// Drop the native output reference and replace it with the AddRef'd HackerDevice returned by CreateOrGet.

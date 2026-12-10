@@ -1,13 +1,14 @@
 #include "IniHandler.h"
 #include "../../Script/Ini/IniParser.h"
+#include "../../Script/Ini/IniProgram.h"
 #include "../../Script/Expressions/ExpressionParser.h"
 #include "../../Script/Commands/CommandRegistry.h"
 
 #include <algorithm>
-#include <charconv>
 #include <iterator>
 #include <string>
 #include <strsafe.h>
+#include <share.h>
 #include <fstream>
 #include <sstream>
 #include <system_error>
@@ -15,12 +16,12 @@
 #include <pcre2.h>
 
 #include "log.h"
-#include "Globals.h"
-#include "Override.h"
-#include "BindHazards.h"
-#include "Hunting.h"
-#include "ShaderRegex.h"
-#include "cursor.h"
+#include "globals.h"
+#include "Commands/Override.h"
+#include "Commands/BindHazards.h"
+#include "Diagnostics/Hunting.h"
+#include "Shaders/ShaderRegex.h"
+#include "../../Platform/Windows/cursor.h"
 #include <chrono>
 
 #include "vector"
@@ -221,11 +222,6 @@ static void emit_ini_warning_tone()
 		BeepFailure();
 }
 
-inline wchar_t ascii_tolower(wchar_t c)
-{
-	return (c >= L'A' && c <= L'Z') ? c + (L'a' - L'A') : c;
-}
-
 static bool get_namespaced_section_name(const wstring *section, const wstring *ini_namespace, wstring *ret)
 {
 	const wchar_t *section_prefix = SectionPrefix(section->c_str());
@@ -245,15 +241,6 @@ bool get_namespaced_section_name_lower(const wstring *section, const wstring *in
 	if (rc)
 		std::transform(ret->begin(), ret->end(), ret->begin(), ::towlower);
 	return rc;
-}
-
-wstring get_namespaced_var_name_lower(const wstring& low_name, const wstring* ini_namespace)
-{
-	wstring ret = L"$\\" + *ini_namespace + L'\\';
-	auto namespace_begin = ret.begin() + 2;  // Skip "$\\"
-	std::transform(namespace_begin, namespace_begin + ini_namespace->size(), namespace_begin, ::towlower);
-	ret.append(low_name, 1, wstring::npos);
-	return ret;
 }
 
 static bool _get_section_namespace(IniSections *custom_ini_sections, const wchar_t *section, wstring *ret)
@@ -937,88 +924,9 @@ inline bool ConvertExpressionToFloat(float expr, float& out) noexcept
 	return true;
 }
 
-// std::from_chars only accepts narrow characters.
-// Numeric literals are pure ASCII once the leading whitespace is skipped,
-// so a value containing anything else is left to the expression parser.
-// The whitespace set is iswspace, as wcstoll and wcstof used,
-// and a single '+' is dropped since from_chars rejects it.
-static bool NarrowNumericLiteral(const wstring& val, std::string& out)
-{
-	out.clear();
-	out.reserve(val.size());
-
-	size_t i = 0;
-	while (i < val.size() && std::iswspace(val[i]))
-		i++;
-
-	for (; i < val.size(); i++)
-	{
-		if (val[i] > 0x7F)
-			return false;
-		out.push_back(static_cast<char>(val[i]));
-	}
-
-	// Leave the '+' of "+-5" or "++5" in place so from_chars rejects them.
-	if (out.size() > 1 && out[0] == '+' && out[1] != '+' && out[1] != '-')
-		out.erase(0, 1);
-
-	return true;
-}
-
-// Returns true for a whole-string literal and sets ec from from_chars.
-// An empty value counts as zero. On result_out_of_range, out is left untouched:
-// ParseIntValue saturates it, and TryParseFloatLiteral falls back to wcstof.
-// Returns false for anything else.
-template <typename T, typename... Args>
-static bool TryParseNumericLiteral(const wstring& val, std::string& narrow, T& out, std::errc& ec, Args... args)
-{
-	// wcstoll and wcstof read an empty value as a literal zero.
-	if (val.empty())
-	{
-		out = T{};
-		ec = std::errc{};
-		narrow.clear();
-		return true;
-	}
-
-	if (!NarrowNumericLiteral(val, narrow))
-		return false;
-
-	const char* first = narrow.data();
-	const char* last = first + narrow.size();
-	auto result = std::from_chars(first, last, out, args...);
-	ec = result.ec;
-
-	return result.ptr == last && ec != std::errc::invalid_argument;
-}
-
-// Hex floats (0x1p3) have no from_chars equivalent without stripping the prefix,
-// so anything it rejects gets the wcstof it replaced; this keeps the accepted set.
-// It also serves out_of_range literals: from_chars gives no value for them,
-// and no way to tell overflow from underflow.
-static bool TryParseFloatWithWcstof(const wstring& val, float& out)
-{
-	wchar_t* end = nullptr;
-	out = xxmi::WcstofWithInfinity(val.c_str(), &end);
-
-	return *end == L'\0';
-}
-
-// Whole-string literal only: for callers that must not use the expression parser.
-bool TryParseFloatLiteral(const wstring& val, float& out)
-{
-	std::string narrow;
-	std::errc ec;
-
-	if (TryParseNumericLiteral(val, narrow, out, ec) && ec != std::errc::result_out_of_range)
-		return true;
-
-	return TryParseFloatWithWcstof(val, out);
-}
-
 bool ParseFloatValue(const wchar_t* section, const wchar_t* key, const wstring& val, float& out, bool warn = true, const wstring* ini_namespace_override = nullptr)
 {
-	if (TryParseFloatLiteral(val, out))
+	if (xxmi::TryParseFloatLiteral(val, out))
 		return true;
 
 	return ParseIniExpression(ini_namespace_override, section, key, val, out, warn, ConvertExpressionToFloat);
@@ -1051,28 +959,8 @@ inline bool ConvertExpressionToInt(float expr, int& out) noexcept
 
 bool ParseIntValue(const wchar_t* section, const wchar_t* key, const wstring& val, int& out, bool warn = false, const wstring* ini_namespace_override = nullptr)
 {
-	std::string narrow;
-	std::errc ec;
-	long long n = 0;
-
-	if (TryParseNumericLiteral(val, narrow, n, ec, 10))
-	{
-		if (ec == std::errc::result_out_of_range)
-		{
-			// Saturate integer literal overflow.
-			out = (narrow[0] == '-') ? INT_MIN : INT_MAX;
-		}
-		else
-		{
-			if (n < INT_MIN)
-				out = INT_MIN;
-			else if (n > INT_MAX)
-				out = INT_MAX;
-			else
-				out = static_cast<int>(n);
-		}
+	if (xxmi::TryParseIntLiteral(val, out))
 		return true;
-	}
 
 	return ParseIniExpression(ini_namespace_override, section, key, val, out, warn, ConvertExpressionToInt);
 }
@@ -2159,119 +2047,40 @@ static void ParseCommandList(const wchar_t *id,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wchar_t *whitelist[], bool register_command_lists=true)
 {
-	IniSectionVector *section = NULL;
-	IniSectionVector::iterator entry;
-	wstring *key, *val, *raw_line;
-	const wchar_t *key_ptr;
-	CommandList *command_list, *explicit_command_list;
-	IniSectionSet whitelisted_keys;
-	CommandListScope scope;
-	BindHazardTracker pre_hazards, post_hazards;
-	int i;
-
-	// Safety check to make sure we are keeping the command list section
-	// list up to date:
+	// Catch command-list section names missing from CommandListSections.
 	if (!IsCommandListSection(id)) {
 		LogInfoW(L"BUG: ParseCommandList() called on a section not in the CommandListSections list: %s\n", id);
 		DoubleBeepExit();
 	}
 
-	scope.emplace_front();
-
 	LogDebug("Registering command list: %S\n", id);
-	pre_command_list->ini_section = id;
-	pre_command_list->post = false;
-	pre_command_list->scope = &scope;
-	if (register_command_lists)
+	if (register_command_lists) {
 		registered_command_lists.push_back(pre_command_list);
-	if (post_command_list) {
-		post_command_list->ini_section = id;
-		post_command_list->post = true;
-		post_command_list->scope = &scope;
-		if (register_command_lists)
+		if (post_command_list)
 			registered_command_lists.push_back(post_command_list);
 	}
 
+	IniSectionVector *section = NULL;
 	GetIniSection(&section, id);
-	for (entry = section->begin(); entry < section->end(); entry++) {
-		key = &entry->first;
-		val = &entry->second;
-		raw_line = &entry->raw_line;
+	BindHazardTracker pre_hazards, post_hazards;
 
-		// Convert key + val to lower case since ini files are supposed
-		// to be case insensitive:
-		std::transform(key->begin(), key->end(), key->begin(), ::towlower);
-		std::transform(val->begin(), val->end(), val->begin(), ::towlower);
-		std::transform(raw_line->begin(), raw_line->end(), raw_line->begin(), ::towlower);
+	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->user_config,
+		[&](const xxmi::IniCommandLine &line) {
+			const size_t command_count = line.destination->commands.size();
+			if (!ParseCommandListLine(line.section, line.key, line.value, line.raw,
+					line.destination, line.explicit_destination, line.pre, line.post, line.name_space))
+				return false;
 
-		// Skip any whitelisted entries that are parsed elsewhere.
-		if (whitelist) {
-			for (i = 0; whitelist[i]; i++) {
-				if (!key->compare(whitelist[i]))
-					break;
-			}
-			if (whitelist[i]) {
-				// Entry is whitelisted and will be parsed
-				// elsewhere. Sections with command lists are
-				// allowed duplicate keys *except for these
-				// whitelisted entries*, so check for
-				// duplicates here:
-				if (whitelisted_keys.count(key->c_str())) {
-					IniWarningW(L"Duplicate non-command list key found: %ls\n - [%ls]\n", key->c_str(), id);
-				}
-				whitelisted_keys.insert(key->c_str());
-
-				continue;
-			}
-		}
-
-		command_list = pre_command_list;
-		explicit_command_list = NULL;
-		key_ptr = key->c_str();
-		if (post_command_list) {
-			if (!key->compare(0, 5, L"post ")) {
-				key_ptr += 5;
-				command_list = post_command_list;
-				explicit_command_list = post_command_list;
-			} else if (!key->compare(0, 4, L"pre ")) {
-				key_ptr += 4;
-				explicit_command_list = pre_command_list;
-			}
-		}
-
-		size_t command_count = command_list->commands.size();
-
-		if (ParseCommandListLine(id, key_ptr, val, raw_line, command_list, explicit_command_list, pre_command_list, post_command_list, &entry->ini_namespace)) {
-			LogInfoW(L"  %ls\n", raw_line->c_str());
-
-			if (IsBindHazardBarrier(key_ptr, *raw_line)) {
+			LogInfoW(L"  %ls\n", line.raw->c_str());
+			if (IsBindHazardBarrier(line.key, *line.raw)) {
 				pre_hazards.Reset();
 				post_hazards.Reset();
 			}
 
-			WarnBindConflict(command_list == pre_command_list ? pre_hazards : post_hazards, command_list, command_count, id, entry->ini_namespace);
-			continue;
-		}
-
-		// Unknown d3dx_user.ini entries warning is handled by ShowUnknownSettingsNotification.
-		if (entry->ini_namespace == G->user_config && !G->user_config.empty())
-			continue;
-
-		IniWarningW(L"Unrecognised entry: %ls\n - [%ls] @ [%ls]\n", raw_line->c_str(), id, entry->ini_namespace.c_str());
-	}
-
-	// Don't need the scope objects once parsing is complete. If all
-	// if/endifs were balanced correctly we should be back to the initial
-	// scope, so warn if we aren't:
-
-
-	if (std::distance(begin(scope), end(scope)) != 1) {
-		IniWarningW(L"Scope unbalanced\n - [%ls]\n", id);
-	}
-
-	pre_command_list->scope = NULL;
-	if (post_command_list)
-		post_command_list->scope = NULL;
+			WarnBindConflict(line.destination == line.pre ? pre_hazards : post_hazards,
+					line.destination, command_count, line.section, *line.name_space);
+			return true;
+		}, WarnIniParser);
 }
 
 CommandListVariable* RegisterGlobalVariable(wstring& name, float* fval, VariableFlags flags)
@@ -2348,7 +2157,7 @@ static void ParseConstantsSection()
 		// Convert Variable Name to Lower Case since Ini Files are
 		// supposed to be Case Insensitive:
 		for (wchar_t& c : name)
-			c = ascii_tolower(c);
+			c = xxmi::ascii_tolower(c);
 
 		// Globals do not Support Pre/Post since they are Declarations
 		// with Static Initialisers where Pre/Post doesn't make sense
@@ -2371,13 +2180,13 @@ static void ParseConstantsSection()
 
 		name = name_pos;
 
-		if (!valid_variable_name(name)) {
+		if (!xxmi::valid_variable_name(name)) {
 			IniWarningW(L"Illegal Global Variable Name: \"%ls\"\n - [Constants] @ [%ls]\n", name.c_str(), ini_namespace->c_str());
 			continue;
 		}
 
 		if (!ini_namespace->empty())
-			name = get_namespaced_var_name_lower(name, ini_namespace);
+			name = xxmi::get_namespaced_var_name_lower(name, ini_namespace);
 
 		// Initialisation is Optional and Deferred until the Command List is Run.
 		// If the Initialiser is Present and Simple.
@@ -4274,7 +4083,7 @@ static void ParseExplicitCommandListSections()
 	}
 }
 
-void FlagConfigReload(HackerDevice *device, void *private_data)
+void FlagConfigReload(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
 	// When we reload the configuration, we are going to clear the existing
 	// key bindings and reassign them. Naturally this is not a safe thing
@@ -4287,13 +4096,64 @@ void FlagConfigReload(HackerDevice *device, void *private_data)
 	G->gWipeUserConfig = !!private_data;
 }
 
-void ToggleInput(HackerDevice *device, void *private_data)
+bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
+		InputCallback down_cb, InputCallback up_cb, int auto_repeat,
+		void *private_data, InputDisableScope input_disable_scope)
 {
-	G->disable_input = !G->disable_input;
-	LogOverlayW(LOG_INFO, L"> %ls %ls key bindings\n", G->disable_input ? L"Disabled" : L"Enabled", lookup_enum_name(InputDisableScopeNames, G->input_disable_scope));
+	shared_ptr<InputCallbacks> callbacks = make_shared<InputCallbacks>(down_cb, up_cb, private_data);
+	wchar_t keyName[MAX_PATH];
+
+	if (!GetIniString(app, iniKey, 0, keyName, MAX_PATH))
+		return false;
+
+	RegisterKeyBinding(iniKey, keyName, callbacks, auto_repeat, 0, 0, input_disable_scope);
+	return true;
 }
 
-static void ToggleFullScreen(HackerDevice *device, void *private_data)
+// Format a key binding from the ini file into a user friendly manner, intended
+// for cases where we might want to show a key binding on the overlay.
+// "no_modifiers VK_F10" -> "F10"
+// "ctrl alt no_shift VK_F10" -> "Ctrl+Alt+F10"
+wstring user_friendly_ini_key_binding(LPCWSTR app, LPCWSTR iniKey)
+{
+	wchar_t keyName[MAX_PATH];
+	wstring ret;
+
+	if (!GetIniString(app, iniKey, 0, keyName, MAX_PATH))
+		return L"<None>";
+
+	std::wistringstream tokens(keyName);
+	std::wstring token;
+
+	while (std::getline(tokens, token, L' ')) {
+		if (!_wcsnicmp(token.c_str(), L"no_", 3))
+			continue;
+
+		if (!_wcsnicmp(token.c_str(), L"VK_", 3))
+			token.erase(0, 3);
+
+		if (token.empty())
+			continue;
+
+		if (!ret.empty())
+			ret += L'+';
+
+		token[0] = towupper(token[0]);
+		std::transform(token.begin() + 1, token.end(), token.begin() + 1, ::towlower);
+
+		ret += token;
+	}
+
+	return ret;
+}
+
+void ToggleInput(xxmi::d3d11::D3D11Device *device, void *private_data)
+{
+	input_settings.disable_input = !input_settings.disable_input;
+	LogOverlayW(LOG_INFO, L"> %ls %ls key bindings\n", input_settings.disable_input ? L"Disabled" : L"Enabled", lookup_enum_name(InputDisableScopeNames, input_settings.disable_scope));
+}
+
+static void ToggleFullScreen(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
 	// SCREEN_FULLSCREEN has several options now, so to preserve the
 	// current setting when toggled off we negate it:
@@ -4301,7 +4161,7 @@ static void ToggleFullScreen(HackerDevice *device, void *private_data)
 	LogInfo("> full screen forcing toggled to %d (will not take effect until next mode switch)\n", G->SCREEN_FULLSCREEN);
 }
 
-static void ForceFullScreen(HackerDevice *device, void *private_data)
+static void ForceFullScreen(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
 	HackerSwapChain *mHackerSwapChain = device->GetHackerSwapChain();
 	IDXGISwapChain1 *swap_chain;
@@ -4520,7 +4380,7 @@ void LoadConfigFile()
 	LogInfo("[System]\n");
 
 	// TODO: Enable this by default if wider testing goes well:
-	G->check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, NULL);
+	input_settings.check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, NULL);
 
 	// Allows to change interval between persistent vars autosaving to d3dx_user.ini (any negative number to disable it)
 	G->gSettingsAutoSaveInterval = GetIniInt(L"System", L"settings_auto_save_interval", 60, NULL);
@@ -4546,10 +4406,10 @@ void LoadConfigFile()
 	// [Input]
 	LogInfo("[Input]\n");
 	RegisterIniKeyBinding(L"Input", L"toggle_input", ToggleInput, NULL, 0, NULL);
-	bool disable_input_initialized = G->input_disable_scope != InputDisableScope::INVALID;
-	G->input_disable_scope = GetIniEnumClass(L"Input", L"input_disable_mode", InputDisableScope::MODS, NULL, InputDisableScopeNames);
+	bool disable_input_initialized = input_settings.disable_scope != InputDisableScope::INVALID;
+	input_settings.disable_scope = GetIniEnumClass(L"Input", L"input_disable_mode", InputDisableScope::MODS, NULL, InputDisableScopeNames);
 	if (!disable_input_initialized)
-		G->disable_input = !GetIniBool(L"Input", L"input", true, NULL);
+		input_settings.disable_input = !GetIniBool(L"Input", L"input", true, NULL);
 
 	// [Device] (DXGI parameters)
 	LogInfo("[Device]\n");
@@ -4572,7 +4432,7 @@ void LoadConfigFile()
 
 	G->mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, NULL, GetResolutionFromNames);
 
-	G->hide_cursor = GetIniBool(L"Device", L"hide_cursor", false, NULL);
+	hide_hardware_cursor = GetIniBool(L"Device", L"hide_cursor", false, NULL);
 
 	// [Rendering]
 	LogInfo("[Rendering]\n");
@@ -4743,7 +4603,7 @@ void LoadConfigFile()
 		G->decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
 
 	if (GetIniString(L"System", L"additional_foreground_window", nullptr, setting, MAX_PATH))
-		G->additionalForegroundWindowTitle = setting;
+		input_settings.additional_foreground_window_title = setting;
 
 	// [Hunting]
 	ParseHuntingSection();
@@ -4833,8 +4693,8 @@ void LoadConfigFile()
 
 	LogInfo("\n");
 
-	if (G->hide_cursor)
-		InstallMouseHooks(G->hide_cursor);
+	if (hide_hardware_cursor)
+		InstallMouseHooks(hide_hardware_cursor);
 
 	setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
 
@@ -5062,11 +4922,11 @@ static void MarkAllShadersDeferredUnprocessed()
 	// and just update the ShaderOverrides & filter_index
 }
 
-void ReloadConfig(HackerDevice *device)
+void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 {
 	auto start = std::chrono::high_resolution_clock::now();
 
-	HackerContext *mHackerContext = device->GetHackerContext();
+	xxmi::d3d11::D3D11Context *mHackerContext = device->GetD3D11Context();
 
 	{
 		// Serialize config reload against other threads that may access the global

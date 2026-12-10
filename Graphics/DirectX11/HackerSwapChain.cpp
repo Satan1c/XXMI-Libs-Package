@@ -1,18 +1,18 @@
 // Include before util.h (or any header that includes util.h) to get pretty
 // version of LockResourceCreationMode:
-#include "lock.h"
+#include "../../Platform/Windows/lock.h"
 
 #include "HackerSwapChain.h"
 
 #include "log.h"
 #include "util.h"
 #include "globals.h"
-#include "Hunting.h"
-#include "Override.h"
+#include "Diagnostics/Hunting.h"
+#include "Commands/Override.h"
 #include "IniHandler.h"
 #include "Commands/CommandList.h"
-#include "profiling.h"
-#include "ReShadeRuntime.hpp"
+#include "Diagnostics/profiling.h"
+#include "../../Platform/Windows/ReShadeRuntime.hpp"
 #include "dll_log.hpp"
 #include "com_ptr.hpp"
 #include "com_utils.hpp"
@@ -73,7 +73,7 @@ void InstallSetWindowPosHook()
 // context.  So, since we need the context for our Overlay, let's do that a litte early in
 // this case, which will save the reference for their GetImmediateContext call.
 
-HackerSwapChain::HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, HackerDevice *pDevice, HackerContext *pContext)
+HackerSwapChain::HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *pContext)
 {
 	_interface_version = 1;
 
@@ -93,7 +93,7 @@ HackerSwapChain::HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapC
 
 		// GetImmediateContext ensures the immediate HackerContext exists.
 		mHackerDevice->GetImmediateContext(&tmpContext);
-		mHackerContext = mHackerDevice->GetHackerContext();
+		mHackerContext = mHackerDevice->GetD3D11Context();
 	}
 
 	mHackerDevice->SetHackerSwapChain(this);
@@ -112,7 +112,7 @@ HackerSwapChain::HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapC
 		this, _orig, mHackerDevice, mHackerContext);
 }
 
-HackerSwapChain::HackerSwapChain(IDXGIFactory* factory, IDXGISwapChain* pSwapChain, HackerDevice* pDevice, HackerContext* pContext) :
+HackerSwapChain::HackerSwapChain(IDXGIFactory* factory, IDXGISwapChain* pSwapChain, xxmi::d3d11::D3D11Device* pDevice, xxmi::d3d11::D3D11Context* pContext) :
 	HackerSwapChain(factory, static_cast<IDXGISwapChain1*>(pSwapChain), pDevice, pContext)
 {
 	_interface_version = 0;

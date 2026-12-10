@@ -2,6 +2,7 @@
 #include "../Commands/FlowControl.h"
 #include "../Expressions/ExpressionParser.h"
 #include "../Ini/IniParser.h"
+#include "../Ini/IniProgram.h"
 #include "../Runtime/ExecutionContext.h"
 #include "../Runtime/ScriptProgram.h"
 #include "../Runtime/ScriptRuntime.h"
@@ -10,6 +11,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <limits>
 #include <sstream>
 
 using namespace xxmi;
@@ -76,6 +78,111 @@ void TestIniParsing()
 	ParseIniStream(sections, excluded, &source, policy);
 	assert(sections.at(L"settings").kv_map.at(L"key") == L"included");
 	assert(warnings.size() == 1);
+}
+
+void TestIniProgram()
+{
+	IniSectionVector entries;
+	const auto add = [&](std::wstring key, std::wstring value, std::wstring text,
+			const std::wstring &source = L"mod") {
+		entries.emplace_back(key, value, text, source);
+	};
+	add(L"Mode", L"First", L"Mode = First");
+	add(L"MODE", L"Second", L"MODE = Second");
+	add(L"pre RUN", L"First", L"pre RUN = First");
+	add(L"Post run", L"Second", L"Post run = Second");
+	add(L"Run", L"without phase", L"Run = without phase");
+	add(L"Unknown", L"No", L"Unknown = No");
+	add(L"Unknown", L"No", L"Unknown = No", L"user");
+	const wchar_t *const whitelist[] = {L"mode", nullptr};
+	ScriptProgram pre, post;
+	int parsed = 0;
+	warnings.clear();
+
+	CompileIniProgram(L"Test", entries, pre, &post, whitelist, L"user",
+		[&](const IniCommandLine &line) {
+			assert(std::wstring_view(line.section) == L"Test");
+			assert(line.pre == &pre && line.post == &post);
+			assert(pre.scope && pre.scope == post.scope);
+			assert(!pre.post && post.post);
+			if (std::wstring_view(line.key) != L"run")
+				return false;
+
+			if (parsed == 0) {
+				assert(line.explicit_destination == &pre && line.destination == &pre);
+				assert(*line.value == L"first" && *line.raw == L"pre run = first");
+			} else if (parsed == 1) {
+				assert(line.explicit_destination == &post && line.destination == &post);
+				assert(*line.value == L"second");
+			} else {
+				assert(line.explicit_destination == nullptr && line.destination == &pre);
+			}
+			++parsed;
+			return true;
+		},
+		[](const std::wstring &message) { warnings.push_back(message); });
+
+	assert(parsed == 3 && pre.scope == nullptr && post.scope == nullptr);
+	assert(warnings.size() == 2);
+	assert(warnings[0] == L"Duplicate non-command list key found: mode\n - [Test]\n");
+	assert(warnings[1] == L"Unrecognised entry: unknown = no\n - [Test] @ [mod]\n");
+}
+
+struct NoopCommand : ScriptCommand {
+	void run(ExecutionContext &) override {}
+};
+
+struct TestConditional : NoopCommand, ConditionalBranches {
+	explicit TestConditional(bool else_if = false) : ConditionalBranches(else_if) {}
+};
+
+struct TestElse : NoopCommand, ElseMarker {};
+
+void TestConditionalBranches()
+{
+	const auto outer = std::make_shared<TestConditional>();
+	const auto inner = std::make_shared<TestConditional>(true);
+	const auto body = std::make_shared<NoopCommand>();
+	const auto fallback = std::make_shared<NoopCommand>();
+	const auto marker = std::make_shared<TestElse>();
+	outer->ini_line = L"if";
+	inner->ini_line = L"else if";
+	ScriptProgram pre, post;
+	pre.commands = {outer, marker, inner, body, marker, fallback};
+	post.commands = {outer, marker, inner, fallback};
+
+	assert(CloseConditionalBranches(pre, false));
+	assert(CloseConditionalBranches(post, true));
+	assert(outer->pre_finalised && outer->post_finalised && outer->has_nested_else_if);
+	assert(pre.commands.size() == 1 && post.commands.size() == 1);
+	assert(outer->false_commands_pre->commands == ScriptProgram::Commands{inner});
+	assert(outer->false_commands_post->commands == ScriptProgram::Commands{inner});
+	assert(inner->true_commands_pre->commands == ScriptProgram::Commands{body});
+	assert(inner->false_commands_pre->commands == ScriptProgram::Commands{fallback});
+	assert(inner->true_commands_post->commands == ScriptProgram::Commands{fallback});
+	assert(inner->false_commands_post->commands.empty());
+	assert(!CloseConditionalBranches(pre, false));
+}
+
+void TestVariableLookup()
+{
+	const std::wstring source = L"Mods\\Example";
+	const std::wstring empty;
+	assert(valid_variable_name(L"$variable_1"));
+	assert(!valid_variable_name(L"$1variable"));
+
+	auto name = get_namespaced_var_name_lower(L"$value", &source);
+	assert(name == L"$\\mods\\example\\value");
+	command_list_globals.try_emplace(L"$value", L"$value", 1, VariableFlags::GLOBAL);
+	command_list_globals.try_emplace(name, name, 2, VariableFlags::GLOBAL);
+
+	ScriptVariable *value = nullptr;
+	assert(find_global_variable(L"$VALUE", &source, &value) && value->fval == 2);
+	assert(find_global_variable(L"$VALUE", &empty, &value) && value->fval == 1);
+
+	command_list_globals.erase(name);
+	assert(find_global_variable(L"$VALUE", &source, &value) && value->fval == 1);
+	command_list_globals.clear();
 }
 
 void TestCommandRegistry()
@@ -171,6 +278,14 @@ void TestExpressionLiterals()
 	assert(ParseFloatToken(L"-1e999", value, length) && std::isinf(value) && std::signbit(value));
 	assert(ParseFloatToken(L"-1e-999", value, length) && value == 0 && std::signbit(value));
 	assert(!ParseFloatToken(L"not-a-number", value, length));
+	assert(TryParseFloatLiteral(L"", value) && value == 0);
+	assert(TryParseFloatLiteral(L"0x1p3", value) && value == 8);
+	assert(!TryParseFloatLiteral(L"1+2", value));
+	int integer;
+	assert(TryParseIntLiteral(L"  +32", integer) && integer == 32);
+	assert(TryParseIntLiteral(L"999999999999999999999", integer) && integer == std::numeric_limits<int>::max());
+	assert(TryParseIntLiteral(L"-999999999999999999999", integer) && integer == std::numeric_limits<int>::min());
+	assert(!TryParseIntLiteral(L"1.1", integer));
 	std::uint64_t hash;
 	assert(ParseHashToken(L"0x1abc", hash, length) && hash == 0x1abc && length == 6);
 	assert(!ParseHashToken(L"0x10000000000000000", hash, length));
@@ -181,6 +296,9 @@ void TestExpressionLiterals()
 int main()
 {
 	TestIniParsing();
+	TestIniProgram();
+	TestConditionalBranches();
+	TestVariableLookup();
 	TestCommandRegistry();
 	TestRuntime();
 	TestExpressionLiterals();

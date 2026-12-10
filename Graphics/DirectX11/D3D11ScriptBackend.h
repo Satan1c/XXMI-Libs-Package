@@ -1,5 +1,7 @@
 #pragma once
 
+#include "D3D11Objects.h"
+
 #include <vector>
 #include <d3d11_1.h>
 
@@ -7,8 +9,6 @@
 #include "../../Script/Runtime/ScriptProgram.h"
 #include "DrawCallInfo.h"
 
-class HackerDevice;
-class HackerContext;
 class ResourceCopyTarget;
 class SlotCache;
 struct ResolvedResource;
@@ -43,8 +43,8 @@ struct InputLayoutElementOverride {
 
 class CommandListState : public xxmi::ExecutionContext {
 public:
-	HackerDevice *mHackerDevice;
-	HackerContext *mHackerContext;
+	xxmi::d3d11::D3D11Device *mHackerDevice;
+	xxmi::d3d11::D3D11Context *mHackerContext;
 	ID3D11Device1 *mOrigDevice1;
 	ID3D11DeviceContext1 *mOrigContext1;
 	// The context's t and cb slots, as the run sees them:
@@ -102,7 +102,7 @@ class D3D11ScriptCommand : public CommandListCommand {
 public:
 	void run(xxmi::ExecutionContext &context) final;
 	virtual void run(CommandListState *state) = 0;
-	virtual bool optimise(HackerDevice *device) { return false; }
+	virtual bool optimise(xxmi::d3d11::D3D11Device *device) { return false; }
 	virtual bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) { return false; }
 };
 
@@ -112,22 +112,22 @@ void FlushD3D11ScriptState(CommandListState *state);
 void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
 
 // Sends the slot cache's pending binds, and empties it once the scope is over.
-void FlushSlotCache(HackerContext *mHackerContext);
-void EndSlotCacheScope(HackerContext *mHackerContext);
+void FlushSlotCache(xxmi::d3d11::D3D11Context *mHackerContext);
+void EndSlotCacheScope(xxmi::d3d11::D3D11Context *mHackerContext);
 // Leaves the cache to the caller, which owns the scope: the draw and dispatch paths.
-void RunCommandListInScope(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+void RunCommandListInScope(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list, DrawCallInfo *call_info,
 		bool post);
-void RunCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+void RunCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list, DrawCallInfo *call_info,
 		bool post, xxmi::GraphicsEventType event_type = xxmi::GraphicsEventType::Standalone);
-void RunResourceCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+void RunResourceCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list, ID3D11Resource **resource,
 		bool post);
-void RunViewCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
+void RunViewCommandList(xxmi::d3d11::D3D11Device *mHackerDevice,
+		xxmi::d3d11::D3D11Context *mHackerContext,
 		CommandList *command_list, ID3D11View *view,
 		bool post);

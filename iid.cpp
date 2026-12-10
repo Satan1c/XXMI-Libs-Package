@@ -33,9 +33,9 @@
 #include "log.h"
 
 // For 3DMigoto IIDs:
-#include "Graphics/DirectX11/HackerDevice.h"
-#include "Graphics/DirectX11/HackerContext.h"
-#include "Graphics/DirectX11/FrameAnalysis.h"
+#include "Graphics/DirectX11/D3D11Device.h"
+#include "Graphics/DirectX11/D3D11Context.h"
+#include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 
 struct IID_name {
 	IID iid;

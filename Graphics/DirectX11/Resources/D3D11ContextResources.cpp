@@ -1,0 +1,714 @@
+#include <d3d11_3.h>
+
+#include "../D3D11Device.h"
+#include "log.h"
+#include "../globals.h"
+#include "../Diagnostics/profiling.h"
+
+static UINT NextPow2(UINT v)
+{
+	// TODO: C++20
+	// return v <= 1 ? 1 : std::bit_ceil(v);
+	if (v <= 1)
+		return 1;
+
+	--v;
+	v |= v >> 1;
+	v |= v >> 2;
+	v |= v >> 4;
+	v |= v >> 8;
+	v |= v >> 16;
+
+	return ++v;
+}
+
+ID3D11Buffer* xxmi::d3d11::D3D11Context::GetReadbackBuffer(UINT size)
+{
+	// Round the requested size up to the next power of two so buffers
+	// can be reused across similarly sized requests instead of creating
+	// a unique staging buffer for every size.
+	UINT bucket = NextPow2(size);
+
+	// Reuse an existing staging buffer for this size bucket if available.
+	ID3D11Buffer** existing = mReadbackBuffers.find_ptr(bucket);
+
+	if (existing && *existing)
+		return *existing;
+
+	D3D11_BUFFER_DESC desc = {};
+	desc.ByteWidth = bucket;
+	desc.Usage = D3D11_USAGE_STAGING;
+	desc.BindFlags = 0;
+	desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+	desc.MiscFlags = 0;
+	desc.StructureByteStride = 0;
+
+	ID3D11Buffer* buffer = nullptr;
+
+	// Serialize resource creation with other device operations.
+	LockResourceCreationMode();
+	HRESULT hr = mOrigDevice1->CreateBuffer(&desc, nullptr, &buffer);
+	UnlockResourceCreationMode();
+
+	if (FAILED(hr))
+	{
+		LogInfo("GetReadbackBuffer: CreateBuffer(size=%u bucket=%u) failed hr=0x%08X\n", size, bucket, hr);
+		return nullptr;
+	}
+
+	LogDebug("GetReadbackBuffer: Created %u-byte readback buffer\n", bucket);
+
+	mReadbackBuffers.insert(bucket, buffer);
+
+	return buffer;
+}
+
+HRESULT xxmi::d3d11::D3D11Context::ComputeDHash(ID3D11Texture2D* texture, UINT mipLevel, DXGI_FORMAT srvFormat, uint64_t& outHash)
+{
+	if (!mDHasher.IsInitialized())
+		return E_FAIL;
+
+	return mDHasher.ComputeHash(GetPassThroughOrigContext1(), texture, mipLevel, srvFormat, outHash);
+}
+
+bool xxmi::d3d11::D3D11Context::MapDenyCPURead(
+	ID3D11Resource *pResource,
+	UINT Subresource,
+	D3D11_MAP MapType,
+	UINT MapFlags,
+	D3D11_MAPPED_SUBRESOURCE *pMappedResource)
+{
+	uint32_t hash;
+	TextureOverrideMap::iterator i;
+
+	// Currently only replacing first subresource to simplify map type, and
+	// only on read access as it is unclear how to handle a read/write access.
+	if (Subresource != 0)
+		return false;
+
+	if (G->mTextureOverrideMap.empty())
+		return false;
+
+	EnterCriticalSectionPretty(&G->mCriticalSection);
+		hash = GetResourceHash(pResource);
+	LeaveCriticalSection(&G->mCriticalSection);
+
+	i = lookup_textureoverride(hash);
+	if (i == G->mTextureOverrideMap.end())
+		return false;
+
+	return i->second.begin()->deny_cpu_read;
+}
+
+// Check whether this buffer should have its data cached in RAM.
+bool xxmi::d3d11::D3D11Context::MapTrackRegionHashes(ID3D11Resource* pResource, D3D11_MAP MapType, D3D11_RESOURCE_DIMENSION* dim)
+{
+	if (MapType == D3D11_MAP_READ || *dim != D3D11_RESOURCE_DIMENSION_BUFFER)
+		return false;
+
+	D3D11_BUFFER_DESC buf_desc;
+	((ID3D11Buffer*)pResource)->GetDesc(&buf_desc);
+
+	return (buf_desc.BindFlags & (D3D11_BIND_FLAG)G->cache_resource_data) != 0;
+}
+
+void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
+		UINT Subresource, D3D11_MAP MapType, UINT MapFlags,
+		D3D11_MAPPED_SUBRESOURCE *pMappedResource)
+{
+	D3D11_RESOURCE_DIMENSION dim;
+	ID3D11Buffer *buf = NULL;
+	ID3D11Texture1D *tex1d = NULL;
+	ID3D11Texture2D *tex2d = NULL;
+	ID3D11Texture3D *tex3d = NULL;
+	D3D11_BUFFER_DESC buf_desc;
+	D3D11_TEXTURE1D_DESC tex1d_desc;
+	D3D11_TEXTURE2D_DESC tex2d_desc;
+	D3D11_TEXTURE3D_DESC tex3d_desc;
+	MappedResourceInfo *map_info = NULL;
+	void *replace = NULL;
+	bool divertable = false, divert = false, track = false;
+	bool write = false, read = false, deny = false;
+	bool track_texture_state = false;
+	Profiling::State profiling_state;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::start(&profiling_state);
+
+	if (FAILED(map_hr) || !pResource || !pMappedResource || !pMappedResource->pData)
+		goto out_profile;
+
+	switch (MapType) {
+		case D3D11_MAP_READ_WRITE:
+			read = true;
+			// Fall through
+		case D3D11_MAP_WRITE_DISCARD:
+			divertable = true;
+			// Fall through
+		case D3D11_MAP_WRITE:
+		case D3D11_MAP_WRITE_NO_OVERWRITE:
+			write = true;
+			// We can't divert these last two since we have no way
+			// to know which addresses the application wrote to,
+			// and trying anyway crashes FC4. We still need the
+			// hash tracking code to run on these though (necessary
+			// for FC4), so we still go ahead and track the
+			// mapping. We might actually be able to get rid of
+			// diverting altogether for all these and only use
+			// tracking - seems like it might be safe to read from
+			// all these IO mapped addresses, but not sure about
+			// performance or if there might be any unintended
+			// consequences like uninitialised data:
+			divert = track = MapTrackResourceHashUpdate(pResource, Subresource);
+			break;
+
+		case D3D11_MAP_READ:
+			read = divertable = true;
+			divert = deny = MapDenyCPURead(pResource, Subresource, MapType, MapFlags, pMappedResource);
+			break;
+	}
+
+	pResource->GetType(&dim);
+
+	// Track Texture2D subresource uploads (mips).
+	if (dim == D3D11_RESOURCE_DIMENSION_TEXTURE2D && write)
+	{
+		D3D11_TEXTURE2D_DESC textureDesc = {};
+		((ID3D11Texture2D*)pResource)->GetDesc(&textureDesc);
+
+		const UINT subresource_count = textureDesc.MipLevels * textureDesc.ArraySize;
+
+		track_texture_state = Subresource < subresource_count;
+	}
+
+	// Divert CB or IB or VB buffer for use in region hashes system cache.
+	// Data will be copied during TrackAndDivertUnmap from allocated replacement.
+	if (!divert && G->cache_resource_data != DataCacheBindFlags::INVALID)
+		divert = MapTrackRegionHashes(pResource, MapType, &dim);
+
+	if (!track && !divert && !track_texture_state)
+		goto out_profile;
+
+	map_info = &mMappedResources[pResource][Subresource];
+
+	map_info->mapped_writable = write;
+	map_info->subresource = Subresource;
+	map_info->map_type = MapType;
+	map_info->tracks_texture_subresource = track_texture_state;
+
+	memcpy(&map_info->map, pMappedResource, sizeof(D3D11_MAPPED_SUBRESOURCE));
+
+	if (!divertable || !divert)
+		goto out_profile;
+
+	switch (dim) {
+		case D3D11_RESOURCE_DIMENSION_BUFFER:
+			buf = (ID3D11Buffer*)pResource;
+			buf->GetDesc(&buf_desc);
+			map_info->size = buf_desc.ByteWidth;
+			map_info->bind_flags = buf_desc.BindFlags;
+			break;
+		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
+			tex1d = (ID3D11Texture1D*)pResource;
+			tex1d->GetDesc(&tex1d_desc);
+			map_info->size = dxgi_format_size(tex1d_desc.Format) * tex1d_desc.Width;
+			map_info->bind_flags = tex1d_desc.BindFlags;
+			break;
+		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
+			tex2d = (ID3D11Texture2D*)pResource;
+			tex2d->GetDesc(&tex2d_desc);
+			map_info->size = pMappedResource->RowPitch * tex2d_desc.Height;
+			map_info->bind_flags = tex2d_desc.BindFlags;
+			break;
+		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
+			tex3d = (ID3D11Texture3D*)pResource;
+			tex3d->GetDesc(&tex3d_desc);
+			map_info->size = pMappedResource->DepthPitch * tex3d_desc.Depth;
+			map_info->bind_flags = tex3d_desc.BindFlags;
+			break;
+		default:
+			goto out_profile;
+	}
+
+	replace = malloc(map_info->size);
+	if (!replace) {
+		LogInfo("TrackAndDivertMap out of memory\n");
+		goto out_profile;
+	}
+
+	if (read && !deny)
+		memcpy(replace, pMappedResource->pData, map_info->size);
+
+	map_info->orig_pData = pMappedResource->pData;
+	map_info->map.pData = replace;
+	pMappedResource->pData = replace;
+
+out_profile:
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::end(&profiling_state, &Profiling::map_overhead);
+}
+
+void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_t size, bool* deallocate_diverted_memory)
+{
+	if (!data || !size)
+		return;
+
+	EnterCriticalSectionPretty(&G->mCriticalSection);
+
+	ResourceHandleInfo* info = GetResourceHandleInfo(pResource);
+
+	if (!info) {
+		LeaveCriticalSection(&G->mCriticalSection);
+		return;
+	}
+
+	//LogInfo("UpdateResourceDataCacheFromMap size=%d, pResource=%p\n", size, pResource);
+	info->SetDataCache(data, size);
+
+	if (deallocate_diverted_memory)
+		*deallocate_diverted_memory = false;
+
+	LeaveCriticalSection(&G->mCriticalSection);
+
+	//LogInfo("Unmap CacheBufferData size=%d, hash=%08lx, data_hash=%08lx, pResource=0x%p\n", size, info->hash, info->cached_data_hash, pResource);
+}
+
+void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, UINT Subresource)
+{
+	Profiling::State profiling_state;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::start(&profiling_state);
+
+	auto resource_it = mMappedResources.find(pResource);
+
+	if (resource_it != mMappedResources.end())
+	{
+		auto subresource_it = resource_it->second.find(Subresource);
+
+		if (subresource_it != resource_it->second.end())
+		{
+			MappedResourceInfo* map_info = &subresource_it->second;
+
+			bool deallocate_diverted_memory = true;
+
+			if ((map_info->bind_flags & (D3D11_BIND_FLAG)G->cache_resource_data) != 0)
+				UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
+
+			if (G->track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
+				UpdateResourceHashFromCPU(pResource, map_info->map.pData, map_info->map.RowPitch, map_info->map.DepthPitch);
+
+			if (map_info->orig_pData) {
+				if (map_info->mapped_writable)
+					memcpy(map_info->orig_pData, map_info->map.pData, map_info->size);
+
+				if (deallocate_diverted_memory) {
+					free(map_info->map.pData);
+				}
+			}
+
+			// A writable mapping has now completed.
+			// Treat it as an upload to this subresource.
+			if (map_info->tracks_texture_subresource && map_info->mapped_writable)
+			{
+				const bool discard = map_info->map_type == D3D11_MAP_WRITE_DISCARD;
+
+				// Map doesn't tell us which pixels/bytes were written.
+				const bool full_subresource = true;
+
+				UpdateTextureSubresourceState(pResource, map_info->subresource, full_subresource, discard);
+			}
+
+			// Remove only this mapped subresource.
+			resource_it->second.erase(subresource_it);
+
+			if (resource_it->second.empty())
+				mMappedResources.erase(resource_it);
+		}
+	}
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::end(&profiling_state, &Profiling::map_overhead);
+}
+
+STDMETHODIMP xxmi::d3d11::D3D11Context::Map(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pResource,
+	/* [annotation] */
+	__in  UINT Subresource,
+	/* [annotation] */
+	__in  D3D11_MAP MapType,
+	/* [annotation] */
+	__in  UINT MapFlags,
+	/* [annotation] */
+	__out D3D11_MAPPED_SUBRESOURCE *pMappedResource)
+{
+	HRESULT hr;
+
+	hr = _orig->Map(pResource, Subresource, MapType, MapFlags, pMappedResource);
+
+	TrackAndDivertMap(hr, pResource, Subresource, MapType, MapFlags, pMappedResource);
+
+	return hr;
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Unmap(THIS_
+	/* [annotation] */
+	__in ID3D11Resource *pResource,
+	/* [annotation] */
+	__in  UINT Subresource)
+{
+	TrackAndDivertUnmap(pResource, Subresource);
+	_orig->Unmap(pResource, Subresource);
+}
+
+/*
+ * Used for CryEngine games like Lichdom that copy a 2D rectangle from the
+ * colour render target to a texture as an input for transparent refraction
+ * effects. Expands the rectange to the full width.
+ */
+bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, UINT DstX,
+		UINT DstY, ID3D11Resource *pSrcResource, const D3D11_BOX *pSrcBox,
+		UINT *replaceDstX, D3D11_BOX *replaceBox)
+{
+	ID3D11Texture2D *srcTex = (ID3D11Texture2D*)pSrcResource;
+	ID3D11Texture2D *dstTex = (ID3D11Texture2D*)pDstResource;
+	D3D11_TEXTURE2D_DESC srcDesc, dstDesc;
+	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
+	uint32_t srcHash, dstHash;
+	TextureOverrideMap::iterator i;
+
+	if (!pSrcResource || !pDstResource || !pSrcBox)
+		return false;
+
+	pSrcResource->GetType(&srcDim);
+	pDstResource->GetType(&dstDim);
+	if (srcDim != dstDim || srcDim != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
+		return false;
+
+	srcTex->GetDesc(&srcDesc);
+	dstTex->GetDesc(&dstDesc);
+	EnterCriticalSectionPretty(&G->mCriticalSection);
+		srcHash = GetResourceHash(srcTex);
+		dstHash = GetResourceHash(dstTex);
+	LeaveCriticalSection(&G->mCriticalSection);
+
+	LogDebug("CopySubresourceRegion %08lx (%u:%u x %u:%u / %u x %u) -> %08lx (%u x %u / %u x %u)\n",
+			srcHash, pSrcBox->left, pSrcBox->right, pSrcBox->top, pSrcBox->bottom, srcDesc.Width, srcDesc.Height,
+			dstHash, DstX, DstY, dstDesc.Width, dstDesc.Height);
+
+	i = lookup_textureoverride(dstHash);
+	if (i == G->mTextureOverrideMap.end())
+		return false;
+
+	if (!i->second.begin()->expand_region_copy)
+		return false;
+
+	memcpy(replaceBox, pSrcBox, sizeof(D3D11_BOX));
+	*replaceDstX = 0;
+	replaceBox->left = 0;
+	replaceBox->right = dstDesc.Width;
+
+	return true;
+}
+
+// Replicate current region copy on cached data for region hash tracking system.
+// Useful when game constructs semi-static buffer out of multiple resources that are set via Map().
+void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pDstResource, UINT DstX, const D3D11_BOX* pSrcBox)
+{
+	D3D11_RESOURCE_DIMENSION dim;
+	pDstResource->GetType(&dim);
+	if (dim != D3D11_RESOURCE_DIMENSION_BUFFER)
+		return;
+
+	D3D11_BUFFER_DESC dst_desc;
+	((ID3D11Buffer*)pDstResource)->GetDesc(&dst_desc);
+
+	// Cache the destination buffer only if at least one of its bind flags is selected for resource data caching.
+	if ((dst_desc.BindFlags & (D3D11_BIND_FLAG)G->cache_resource_data) == 0)
+		return;
+
+	UINT src_offset = 0;
+	UINT region_size = 0;
+
+	// Calculate src data copy range.
+	if (pSrcBox) {
+		// Use range from D3D11_BOX.
+		src_offset = pSrcBox->left;
+		region_size = pSrcBox->right - pSrcBox->left;
+	}
+
+	{
+		CriticalSectionGuard(&G->mCriticalSection);
+
+		ResourceHandleInfo* src_info = GetResourceHandleInfo(pSrcResource);
+		ResourceHandleInfo* dst_info = GetResourceHandleInfo(pDstResource);
+
+		if (!src_info || !dst_info) {
+			return;
+		}
+
+		if (!src_info->cached_data_size || src_offset + region_size > src_info->cached_data_size) {
+			// Copy is happening from uncached data -> reset dst cache and leave it to slow fallback path.
+			dst_info->ClearDataCache();
+			return;
+		}
+
+		// If range is not specified, we must copy the entire src buffer.
+		if (!region_size)
+			region_size = (UINT)src_info->cached_data_size;
+
+		// Initialize new cache of dst size.
+		if (!dst_info->cached_data_size)
+			dst_info->InitializeDataCache(dst_desc.ByteWidth);
+
+		dst_info->SetDataCacheRegion(src_info->GetCachedData() + src_offset, region_size, DstX);
+
+		//dst_info->cached_data_hash = crc32c_hw(0, dst_info->cached_data, dst_desc.ByteWidth);
+	}
+
+	//LogInfo("CopySubresourceRegion CacheBufferData region_size=%d, src_offset=%d, dst_offset=%d, src_hash=%08lx, src_data_hash=%08lx, dst_hash=%08lx, dst_data_hash=%08lx, srcResource=0x%p, dstResource=0x%p\n",
+	//	region_size, src_offset, DstX, src_info->hash, src_info->cached_data_hash, dst_info->hash, dst_info->cached_data_hash, pSrcResource, pDstResource);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopySubresourceRegion(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pDstResource,
+	/* [annotation] */
+	__in  UINT DstSubresource,
+	/* [annotation] */
+	__in  UINT DstX,
+	/* [annotation] */
+	__in  UINT DstY,
+	/* [annotation] */
+	__in  UINT DstZ,
+	/* [annotation] */
+	__in  ID3D11Resource *pSrcResource,
+	/* [annotation] */
+	__in  UINT SrcSubresource,
+	/* [annotation] */
+	__in_opt  const D3D11_BOX *pSrcBox)
+{
+	D3D11_BOX replaceSrcBox;
+	UINT replaceDstX = DstX;
+
+	if (G->hunting && G->track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
+		MarkResourceHashContaminated(pDstResource, DstSubresource, pSrcResource, SrcSubresource, 'S', DstX, DstY, DstZ, pSrcBox);
+	}
+
+	if (ExpandRegionCopy(pDstResource, DstX, DstY, pSrcResource, pSrcBox, &replaceDstX, &replaceSrcBox))
+		pSrcBox = &replaceSrcBox;
+
+	 _orig->CopySubresourceRegion(pDstResource, DstSubresource, replaceDstX, DstY, DstZ,
+		pSrcResource, SrcSubresource, pSrcBox);
+
+	 // Track actual destination subresource modifications.
+	 UpdateTextureSubresourceStateFromCopy(pDstResource, DstSubresource, replaceDstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox);
+
+	// We only update the destination resource hash when the entire
+	// subresource 0 is updated and pSrcBox is NULL. We could check if the
+	// pSrcBox fills the entire resource, but if the game is using pSrcBox
+	// it stands to reason that it won't always fill the entire resource
+	// and the hashes might be less predictable. Possibly something to
+	// enable as an option in the future if there is a proven need.
+	if (G->track_texture_updates == 1 && DstSubresource == 0 && DstX == 0 && DstY == 0 && DstZ == 0 && pSrcBox == NULL)
+		PropagateResourceHash(pDstResource, pSrcResource);
+
+	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+		CopySubresourceRegionCache(pSrcResource, pDstResource, DstX, pSrcBox);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pDstResource,
+	/* [annotation] */
+	__in  ID3D11Resource *pSrcResource)
+{
+	if (G->hunting && G->track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
+		MarkResourceHashContaminated(pDstResource, 0, pSrcResource, 0, 'C', 0, 0, 0, NULL);
+	}
+
+	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+		ClearResourceRegionHashCache(pDstResource);
+
+	TextureOverrideMatches matches;
+	find_texture_overrides_for_resource(pDstResource, &matches, NULL);
+
+	if (!matches.empty()) {
+		// Use CopySubresourceRegion when copying to resized buffer
+		// Otherwise CopyResource fails on buffers size mismatch
+
+		TextureOverride* textureOverride = NULL;
+		int override_byte_width = -1;
+
+		for (unsigned i = 0; i < matches.size(); i++) {
+			textureOverride = matches[i];
+			if (textureOverride->override_byte_width > override_byte_width) {
+				override_byte_width = textureOverride->override_byte_width;
+			}
+		}
+
+		if (override_byte_width != -1) {
+			_orig->CopySubresourceRegion(
+				pDstResource,           // pDstResource
+				0,                      // DstSubresource (0 for buffers)
+				0,                      // DstX (byte offset into destination buffer)
+				0, 0,                   // DstY, DstZ (must be 0 for buffer)
+				pSrcResource,           // pSrcResource
+				0,                      // SrcSubresource (0 for buffers)
+				NULL                    // pSrcBox (can be NULL to copy whole buffer)
+			);
+
+			if (G->track_texture_updates == 1)
+				PropagateResourceHash(pDstResource, pSrcResource);
+
+			return;
+		}
+	}
+
+	_orig->CopyResource(pDstResource, pSrcResource);
+
+	// Propagate subresource initialization state.
+	UpdateTextureResourceStateFromCopy(pDstResource, pSrcResource);
+
+	if (G->track_texture_updates == 1)
+		PropagateResourceHash(pDstResource, pSrcResource);
+}
+
+static bool IsEmptyDstBox(const D3D11_BOX* box)
+{
+	return box && (box->left >= box->right || box->top >= box->bottom || box->front >= box->back);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pDstResource,
+	/* [annotation] */
+	__in  UINT DstSubresource,
+	/* [annotation] */
+	__in_opt  const D3D11_BOX *pDstBox,
+	/* [annotation] */
+	__in  const void *pSrcData,
+	/* [annotation] */
+	__in  UINT SrcRowPitch,
+	/* [annotation] */
+	__in  UINT SrcDepthPitch)
+{
+	if (G->hunting && G->track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
+		MarkResourceHashContaminated(pDstResource, DstSubresource, NULL, 0, 'U', 0, 0, 0, NULL);
+	}
+
+	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+		ClearResourceRegionHashCache(pDstResource);
+
+	 _orig->UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch,
+		SrcDepthPitch);
+
+	 // Handle full subresource upload.
+	 if (pSrcData && !IsEmptyDstBox(pDstBox))
+		 UpdateTextureSubresourceState(pDstResource, DstSubresource, pDstBox == nullptr, false);
+
+	// We only update the destination resource hash when the entire
+	// subresource 0 is updated and pDstBox is NULL. We could check if the
+	// pDstBox fills the entire resource, but if the game is using pDstBox
+	// it stands to reason that it won't always fill the entire resource
+	// and the hashes might be less predictable. Possibly something to
+	// enable as an option in the future if there is a proven need.
+	if (G->track_texture_updates == 1 && DstSubresource == 0 && pDstBox == NULL)
+		UpdateResourceHashFromCPU(pDstResource, pSrcData, SrcRowPitch, SrcDepthPitch);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GenerateMips(THIS_
+	/* [annotation] */
+	__in  ID3D11ShaderResourceView *pShaderResourceView)
+{
+	 _orig->GenerateMips(pShaderResourceView);
+	 UpdateTextureGenerateMipsState(pShaderResourceView);
+}
+
+STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ResolveSubresource(THIS_
+	/* [annotation] */
+	__in  ID3D11Resource *pDstResource,
+	/* [annotation] */
+	__in  UINT DstSubresource,
+	/* [annotation] */
+	__in  ID3D11Resource *pSrcResource,
+	/* [annotation] */
+	__in  UINT SrcSubresource,
+	/* [annotation] */
+	__in  DXGI_FORMAT Format)
+{
+	 _orig->ResolveSubresource(pDstResource, DstSubresource, pSrcResource, SrcSubresource,
+		Format);
+
+	 UpdateTextureSubresourceStateFromResolve(pDstResource, DstSubresource, pSrcResource, SrcSubresource);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::CopySubresourceRegion1(
+	/* [annotation] */
+	_In_  ID3D11Resource *pDstResource,
+	/* [annotation] */
+	_In_  UINT DstSubresource,
+	/* [annotation] */
+	_In_  UINT DstX,
+	/* [annotation] */
+	_In_  UINT DstY,
+	/* [annotation] */
+	_In_  UINT DstZ,
+	/* [annotation] */
+	_In_  ID3D11Resource *pSrcResource,
+	/* [annotation] */
+	_In_  UINT SrcSubresource,
+	/* [annotation] */
+	_In_opt_  const D3D11_BOX *pSrcBox,
+	/* [annotation] */
+	_In_  UINT CopyFlags)
+{
+	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+		ClearResourceRegionHashCache(pDstResource);
+
+	_orig->CopySubresourceRegion1(pDstResource, DstSubresource, DstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox, CopyFlags);
+
+	UpdateTextureSubresourceStateFromCopy(pDstResource, DstSubresource, DstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox, CopyFlags);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::UpdateSubresource1(
+	/* [annotation] */
+	_In_  ID3D11Resource *pDstResource,
+	/* [annotation] */
+	_In_  UINT DstSubresource,
+	/* [annotation] */
+	_In_opt_  const D3D11_BOX *pDstBox,
+	/* [annotation] */
+	_In_  const void *pSrcData,
+	/* [annotation] */
+	_In_  UINT SrcRowPitch,
+	/* [annotation] */
+	_In_  UINT SrcDepthPitch,
+	/* [annotation] */
+	_In_  UINT CopyFlags)
+{
+	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+		ClearResourceRegionHashCache(pDstResource);
+
+	_orig->UpdateSubresource1(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch, CopyFlags);
+
+	// TODO: Track resource hash updates
+
+	if (pSrcData && !IsEmptyDstBox(pDstBox))
+	{
+		const bool discard = (CopyFlags & D3D11_COPY_DISCARD) != 0;
+		UpdateTextureSubresourceState(pDstResource, DstSubresource, pDstBox == nullptr, discard);
+	}
+}
+
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::DiscardResource(
+	/* [annotation] */
+	_In_  ID3D11Resource *pResource)
+{
+	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+		ClearResourceRegionHashCache(pResource);
+
+	_orig->DiscardResource(pResource);
+}

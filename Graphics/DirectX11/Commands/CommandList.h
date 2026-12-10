@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../D3D11Objects.h"
+
 #include <memory>
 #include <array>
 #include <string_view>
@@ -13,15 +15,14 @@
 #include <DDSTextureLoader.h>
 
 #include "../DrawCallInfo.h"
-#include "../ResourceHash.h"
-#include "../HackerInputLayout.h"
+#include "../Resources/ResourceHash.h"
+#include "../Resources/HackerInputLayout.h"
 #include "../D3D11ScriptBackend.h"
 #include "../../../Script/Expressions/Expression.h"
+#include "../../../Script/Commands/FlowControl.h"
 
 // Forward declarations instead of #includes to resolve circular includes (we
 // include Hacker*.h, which includes Globals.h, which includes us):
-class HackerDevice;
-class HackerContext;
 enum class FrameAnalysisOptions;
 class ResourceFilterTarget;
 
@@ -1438,7 +1439,7 @@ public:
 	~SlotRangeCopyOperation();
 
 	void run(CommandListState*) override;
-	bool optimise(HackerDevice *device) override;
+	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 
 private:
 	// One cached view per slot for binds that need a view of the slot's
@@ -1469,7 +1470,7 @@ public:
 	ResourceCopyTarget dst;
 	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
 
-	bool optimise(HackerDevice *device) override;
+	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 	void run(CommandListState*) override;
 
 private:
@@ -1564,9 +1565,9 @@ class CommandListEvaluatable {
 public:
 	virtual ~CommandListEvaluatable() {}; // Because C++
 
-	virtual float evaluate(CommandListState *state, HackerDevice *device=NULL) = 0;
-	virtual bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false) = 0;
-	virtual bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) = 0;
+	virtual float evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device=NULL) = 0;
+	virtual bool static_evaluate(float *ret, xxmi::d3d11::D3D11Device *device=NULL, bool evaluate_variables=false) = 0;
+	virtual bool optimise(xxmi::d3d11::D3D11Device *device, std::shared_ptr<CommandListEvaluatable> *replacement) = 0;
 };
 
 // Indicates that this node can be used as an operand, checked when
@@ -1645,9 +1646,9 @@ public:
 	{}
 
 	std::shared_ptr<CommandListEvaluatable> finalise() override;
-	float evaluate(CommandListState *state, HackerDevice *device=NULL) override;
-	bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false) override;
-	bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
+	float evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device=NULL) override;
+	bool static_evaluate(float *ret, xxmi::d3d11::D3D11Device *device=NULL, bool evaluate_variables=false) override;
+	bool optimise(xxmi::d3d11::D3D11Device *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
 	Walk walk() override;
 
 	static const wchar_t* pattern() { return L"<IMPLEMENT ME>"; }
@@ -1832,9 +1833,9 @@ public:
 	bool parse_scissor(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope);
 	bool parse_ini_keywords(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope);
 
-	float evaluate(CommandListState *state, HackerDevice *device=NULL) override;
-	bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false) override;
-	bool optimise(HackerDevice *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
+	float evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device=NULL) override;
+	bool static_evaluate(float *ret, xxmi::d3d11::D3D11Device *device=NULL, bool evaluate_variables=false) override;
+	bool optimise(xxmi::d3d11::D3D11Device *device, std::shared_ptr<CommandListEvaluatable> *replacement) override;
 };
 
 // Holds the resolves made during one command list run,
@@ -1860,16 +1861,16 @@ public:
 
 	bool parse(const wstring *expression, const wstring *ini_namespace, CommandListScope *scope);
 	float evaluate(xxmi::ExecutionContext &context) override;
-	float evaluate(CommandListState *state, HackerDevice *device=NULL);
-	bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false);
-	bool optimise(HackerDevice *device);
+	float evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device=NULL);
+	bool static_evaluate(float *ret, xxmi::d3d11::D3D11Device *device=NULL, bool evaluate_variables=false);
+	bool optimise(xxmi::d3d11::D3D11Device *device);
 };
 
 class AssignmentCommand : public D3D11ScriptCommand {
 public:
 	CommandListExpression expression;
 
-	bool optimise(HackerDevice *device) override;
+	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 };
 
 class ParamOverride : public AssignmentCommand {
@@ -1903,43 +1904,24 @@ public:
 	void SetVariableValue(CommandListState* state, CommandListVariable* dst, float value);
 	void SetAllPoolVariables(CommandListState* state, float value);
 
-	bool optimise(HackerDevice* device) override;
+	bool optimise(xxmi::d3d11::D3D11Device* device) override;
 	void run(CommandListState*) override;
 };
 
-class IfCommand : public D3D11ScriptCommand {
+class IfCommand : public D3D11ScriptCommand, public xxmi::ConditionalBranches {
 public:
 	CommandListExpression expression;
-	bool pre_finalised, post_finalised;
-	bool has_nested_else_if;
 	wstring section;
 
 	bool static_evaluated = false;
 	bool is_static = false;
 	float static_val = 0.0f;
 
-	// Commands cannot statically contain command lists, because the
-	// command may be optimised out and the command list freed while we are
-	// still in the middle of optimisations. These are dynamically
-	// allocated, and also stored in a second data structure until
-	// optimisations are complete
-	std::shared_ptr<CommandList> true_commands_pre;
-	std::shared_ptr<CommandList> true_commands_post;
-	std::shared_ptr<CommandList> false_commands_pre;
-	std::shared_ptr<CommandList> false_commands_post;
-
-	IfCommand(const wchar_t *section);
+	IfCommand(const wchar_t *section, bool else_if = false);
 
 	void run(CommandListState*) override;
-	bool optimise(HackerDevice *device) override;
+	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
-};
-
-class ElseIfCommand : public IfCommand {
-public:
-	ElseIfCommand(const wchar_t *section) :
-		IfCommand(section)
-	{}
 };
 
 class CommandPlaceholder : public D3D11ScriptCommand {
@@ -1947,7 +1929,7 @@ public:
 	void run(CommandListState*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
-class ElsePlaceholder : public CommandPlaceholder {
+class ElsePlaceholder : public CommandPlaceholder, public xxmi::ElseMarker {
 };
 
 class CheckTextureOverrideCommand : public D3D11ScriptCommand {
@@ -2022,7 +2004,7 @@ public:
 		UINT64* copy_size,
 		UINT* value_offset);
 	bool ReadValueFromGPU(
-		HackerContext* hacker_context,
+		xxmi::d3d11::D3D11Context* hacker_context,
 		ID3D11DeviceContext* orig_context,
 		ID3D11Resource* src_resource,
 		UINT64 copy_offset,
@@ -2145,9 +2127,7 @@ bool ParseCommandListFlowControl(const wchar_t *section, const wstring *line,
 		const wstring *ini_namespace);
 std::shared_ptr<RunLinkedCommandList>
 		LinkCommandLists(CommandList *dst, CommandList *link, const wstring *ini_line);
-void optimise_command_lists(HackerDevice *device);
-bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespace, CommandListVariable **target);
-bool valid_variable_name(const wstring &name);
+void optimise_command_lists(xxmi::d3d11::D3D11Device *device);
 
 enum class SeparatorMode
 {

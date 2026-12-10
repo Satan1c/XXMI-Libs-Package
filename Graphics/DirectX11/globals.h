@@ -9,16 +9,17 @@
 #include <unordered_set>
 #include <memory>
 
-#include "DllMain.h"
+#include "../../Platform/Windows/DllMain.h"
 #include "DirectXMath.h"
 #include "util.h"
 #include "DecompileHLSL.h"
 
-#include "ResourceHash.h"
-#include "ShaderRegex.h"
+#include "Resources/ResourceHash.h"
+#include "Shaders/ShaderRegex.h"
 #include "Commands/CommandList.h"
-#include "profiling.h"
-#include "lock.h"
+#include "Diagnostics/profiling.h"
+#include "../../Platform/Windows/lock.h"
+#include "../../Platform/Windows/input.h"
 
 extern HMODULE migoto_handle;
 
@@ -398,12 +399,6 @@ struct ShaderModelCacheEntry {
 	std::string shaderModel;
 };
 
-enum class InputDisableScope: int8_t {
-	INVALID = -1,
-	NONE    = 0,
-	MODS    = 1,
-	ALL     = 2,
-};
 static EnumName_t<const wchar_t*, InputDisableScope> InputDisableScopeNames[] = {
 	{L"mods", InputDisableScope::MODS},
 	{L"all", InputDisableScope::ALL},
@@ -433,7 +428,6 @@ struct Globals
 
 	FPSCounter gFPSCounter{ 0.1f, 1.0f };
 
-	std::wstring additionalForegroundWindowTitle;
 	const std::wstring gDefaultNamespace = L"d3dx.ini";
 
 	wchar_t SHADER_PATH[MAX_PATH];
@@ -513,10 +507,6 @@ struct Globals
 	bool constants_run;
 	unsigned frame_no;
 	HWND hWnd; // To translate mouse coordinates to the window
-	bool hide_cursor;
-	bool check_foreground_window;
-	InputDisableScope input_disable_scope;
-	bool disable_input;
 	int gDllInitializationDelay;
 	int gSettingsAutoSaveInterval;
 	int gConfigInitializationDelay;
@@ -707,10 +697,6 @@ struct Globals
 		constants_run(false),
 		frame_no(0),
 		hWnd(NULL),
-		hide_cursor(false),
-		check_foreground_window(false),
-		disable_input(false),
-		input_disable_scope(InputDisableScope::INVALID),
 
 		SCREEN_WIDTH(-1),
 		SCREEN_HEIGHT(-1),

@@ -11,8 +11,8 @@
 #if MIGOTO_DX == 9
 #include "DirectX9\Overlay.h"
 #elif MIGOTO_DX == 11
-#include "Graphics\DirectX11\HackerDevice.h"
-#include "Graphics\DirectX11\HackerContext.h"
+#include "Graphics/DirectX11/D3D11Device.h"
+#include "Graphics/DirectX11/D3D11Context.h"
 #endif // MIGOTO_DX
 
 // Sometimes game directories get funny permissions that cause us problems. I

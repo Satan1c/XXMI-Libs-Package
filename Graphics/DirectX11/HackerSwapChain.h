@@ -1,20 +1,20 @@
 #pragma once
 
+#include "D3D11Objects.h"
+
 #include <dxgi1_2.h>
 #include <dxgi1_3.h>
 #include <dxgi1_4.h>
 #include <dxgi1_5.h>
 
-#include "HackerDevice.h"
-#include "HackerContext.h"
-#include "Overlay.h"
+#include "D3D11Device.h"
+#include "D3D11Context.h"
+#include "Diagnostics/Overlay.h"
 
 
 // Forward references required because of circular references from the
 // other 'Hacker' objects.
 
-class HackerDevice;
-class HackerContext;
 class Overlay;
 
 
@@ -29,12 +29,12 @@ class DECLSPEC_UUID("08C5AD16-F33B-4391-BEDB-84241F88BB73") HackerSwapChain : pu
 protected:
 	IDXGISwapChain1* _orig;
 	IDXGIFactory* mFactory;
-	HackerDevice *mHackerDevice;
-	HackerContext *mHackerContext;
+	xxmi::d3d11::D3D11Device *mHackerDevice;
+	xxmi::d3d11::D3D11Context *mHackerContext;
 
 public:
-	HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, HackerDevice *pDevice, HackerContext *pContext);
-	HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext);
+	HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *pContext);
+	HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain *pSwapChain, xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *pContext);
 	~HackerSwapChain();
 
 	IDXGISwapChain1* GetOrigSwapChain1();

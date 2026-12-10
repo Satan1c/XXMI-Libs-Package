@@ -1,0 +1,474 @@
+#include "../../../Platform/Windows/lock.h"
+
+#include "../Commands/CommandList.h"
+#include "../Diagnostics/Hunting.h"
+#include "../globals.h"
+
+#include <D3DCompiler.h>
+
+CustomShader::CustomShader() :
+	vs_override(false), hs_override(false), ds_override(false),
+	gs_override(false), ps_override(false), cs_override(false),
+	vs(NULL), hs(NULL), ds(NULL), gs(NULL), ps(NULL), cs(NULL),
+	vs_bytecode(NULL), hs_bytecode(NULL), ds_bytecode(NULL),
+	gs_bytecode(NULL), ps_bytecode(NULL), cs_bytecode(NULL),
+	blend_override(0), blend_state(NULL),
+	blend_sample_mask(0xffffffff), blend_sample_mask_merge_mask(0xffffffff),
+	depth_stencil_override(0), depth_stencil_state(NULL),
+	stencil_ref(0), stencil_ref_mask(~0),
+	rs_override(0), rs_state(NULL),
+	topology(D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED),
+	substantiated(false),
+	max_executions_per_frame(0),
+	frame_no(0),
+	executions_this_frame(0),
+	sampler_override(0),
+	sampler_state(nullptr),
+	compile_flags(D3DCompileFlags::OPTIMIZATION_LEVEL3)
+{
+	int i;
+
+	for (i = 0; i < 4; i++) {
+		blend_factor[i] = 1.0f;
+		blend_factor_merge_mask[i] = ~0;
+	}
+}
+
+CustomShader::~CustomShader()
+{
+	if (vs)
+		vs->Release();
+	if (hs)
+		hs->Release();
+	if (ds)
+		ds->Release();
+	if (gs)
+		gs->Release();
+	if (ps)
+		ps->Release();
+	if (cs)
+		cs->Release();
+
+	if (blend_state)
+		blend_state->Release();
+	if (depth_stencil_state)
+		depth_stencil_state->Release();
+	if (rs_state)
+		rs_state->Release();
+
+	if (vs_bytecode)
+		vs_bytecode->Release();
+	if (hs_bytecode)
+		hs_bytecode->Release();
+	if (ds_bytecode)
+		ds_bytecode->Release();
+	if (gs_bytecode)
+		gs_bytecode->Release();
+	if (ps_bytecode)
+		ps_bytecode->Release();
+	if (cs_bytecode)
+		cs_bytecode->Release();
+	if (sampler_state)
+		sampler_state->Release();
+}
+
+static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3DBlob **ppBytecode)
+{
+	FILETIME cache_timestamp;
+	HANDLE f_cache;
+	DWORD filesize, readsize;
+
+	f_cache = CreateFile(cache_path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f_cache == INVALID_HANDLE_VALUE)
+		return false;
+
+	if (!GetFileTime(f_cache, NULL, NULL, &cache_timestamp)
+	 || CompareFileTime(&hlsl_timestamp, &cache_timestamp)) {
+		LogInfo("    Discarding stale cached shader: %S\n", cache_path);
+		goto err_close;
+	}
+
+	filesize = GetFileSize(f_cache, 0);
+	if (FAILED(D3DCreateBlob(filesize, ppBytecode))) {
+		LogInfo("    D3DCreateBlob failed\n");
+		goto err_close;
+	}
+
+	if (!ReadFile(f_cache, (*ppBytecode)->GetBufferPointer(), (DWORD)(*ppBytecode)->GetBufferSize(), &readsize, 0)
+			|| readsize != filesize) {
+		LogInfo("    Error reading cached shader\n");
+		goto err_free;
+	}
+
+	LogInfo("    Loaded cached shader: %S\n", cache_path);
+	CloseHandle(f_cache);
+	return true;
+
+err_free:
+	(*ppBytecode)->Release();
+	*ppBytecode = NULL;
+err_close:
+	CloseHandle(f_cache);
+	return false;
+}
+
+static const D3D_SHADER_MACRO vs_macros[] = { "VERTEX_SHADER", "", NULL, NULL };
+static const D3D_SHADER_MACRO hs_macros[] = { "HULL_SHADER", "", NULL, NULL };
+static const D3D_SHADER_MACRO ds_macros[] = { "DOMAIN_SHADER", "", NULL, NULL };
+static const D3D_SHADER_MACRO gs_macros[] = { "GEOMETRY_SHADER", "", NULL, NULL };
+static const D3D_SHADER_MACRO ps_macros[] = { "PIXEL_SHADER", "", NULL, NULL };
+static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", NULL, NULL };
+
+// This is similar to the other compile routines, but still distinct enough to
+// get it's own function for now - TODO: Refactor out the common code
+bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, const wstring *namespace_path)
+{
+	wchar_t wpath[MAX_PATH], cache_path[MAX_PATH];
+	char apath[MAX_PATH];
+	HANDLE f;
+	DWORD srcDataSize, readSize;
+	vector<char> srcData;
+	HRESULT hr;
+	char shaderModel[7];
+	ID3DBlob **ppBytecode = NULL;
+	ID3DBlob *pErrorMsgs = NULL;
+	const D3D_SHADER_MACRO *macros = NULL;
+	bool found = false;
+	FILETIME timestamp;
+	wchar_t *ext;
+
+	LogInfo("  %cs=%S\n", type, filename);
+
+	switch(type) {
+		case 'v':
+			ppBytecode = &vs_bytecode;
+			macros = vs_macros;
+			vs_override = true;
+			break;
+		case 'h':
+			ppBytecode = &hs_bytecode;
+			macros = hs_macros;
+			hs_override = true;
+			break;
+		case 'd':
+			ppBytecode = &ds_bytecode;
+			macros = ds_macros;
+			ds_override = true;
+			break;
+		case 'g':
+			ppBytecode = &gs_bytecode;
+			macros = gs_macros;
+			gs_override = true;
+			break;
+		case 'p':
+			ppBytecode = &ps_bytecode;
+			macros = ps_macros;
+			ps_override = true;
+			break;
+		case 'c':
+			ppBytecode = &cs_bytecode;
+			macros = cs_macros;
+			cs_override = true;
+			break;
+		default:
+			// Should not happen
+			LogOverlay(LOG_DIRE, "CustomShader::compile: invalid shader type\n");
+			goto err;
+	}
+
+	// Special value to unbind the shader instead:
+	if (!_wcsicmp(filename, L"null"))
+		return false;
+
+	// If this section was not in the main d3dx.ini, look
+	// for a file relative to the config it came from
+	// first, then try relative to the 3DMigoto directory:
+	found = false;
+	if (!namespace_path->empty()) {
+		GetModuleFileName(migoto_handle, wpath, MAX_PATH);
+		wcsrchr(wpath, L'\\')[1] = 0;
+		wcscat(wpath, namespace_path->c_str());
+		wcscat(wpath, filename);
+		if (GetFileAttributes(wpath) != INVALID_FILE_ATTRIBUTES)
+			found = true;
+	}
+	if (!found) {
+		if (!GetModuleFileName(migoto_handle, wpath, MAX_PATH)) {
+			LogOverlay(LOG_DIRE, "CustomShader::compile: GetModuleFileName failed\n");
+			goto err;
+		}
+		wcsrchr(wpath, L'\\')[1] = 0;
+		wcscat(wpath, filename);
+	}
+
+	f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (f == INVALID_HANDLE_VALUE) {
+		LogOverlayW(LOG_WARNING, L"Shader not found: %ls\n", wpath);
+		goto err;
+	}
+
+	// Currently always using shader model 5, could allow this to be
+	// overridden in the future:
+	_snprintf_s(shaderModel, 7, 7, "%cs_5_0", type);
+
+	// XXX: If we allow the compilation to be customised further (e.g. with
+	// addition preprocessor defines), make the cache filename unique for
+	// each possible combination
+	ext = wcsrchr(wpath, L'.');
+	if (ext > wcsrchr(wpath, L'\\'))
+		swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", (int)(ext - wpath), wpath, shaderModel, (UINT)compile_flags);
+	else
+		swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
+
+	GetFileTime(f, NULL, NULL, &timestamp);
+	if (load_cached_shader(timestamp, cache_path, ppBytecode)) {
+		CloseHandle(f);
+		return false;
+	}
+
+	srcDataSize = GetFileSize(f, 0);
+	srcData.resize(srcDataSize);
+
+	if (!ReadFile(f, srcData.data(), srcDataSize, &readSize, 0)
+			|| srcDataSize != readSize) {
+		LogInfo("    Error reading HLSL file\n");
+		goto err_close;
+	}
+	CloseHandle(f);
+
+	// TODO: Add #defines for IniParams. Define a macro
+	// for the type of shader, and maybe allow more defines to be specified
+	// in the ini
+
+	// Pass the real filename and use the standard include handler so that
+	// #include will work with a relative path from the shader itself.
+	// Later we could add a custom include handler to track dependencies so
+	// that we can make reloading work better when using includes:
+	wcstombs(apath, wpath, MAX_PATH);
+	{
+		MigotoIncludeHandler include_handler(apath);
+		hr = D3DCompile(srcData.data(), srcDataSize, apath, macros,
+			G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
+			"main", shaderModel, (UINT)compile_flags, 0, ppBytecode, &pErrorMsgs);
+	}
+
+	if (pErrorMsgs) {
+		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
+		SIZE_T errSize = pErrorMsgs->GetBufferSize();
+		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
+		LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+		LogInfo("---------------------------------------------- END ----------------------------------------------\n");
+		pErrorMsgs->Release();
+	}
+
+	if (FAILED(hr)) {
+		LogOverlayW(LOG_WARNING, L"Error compiling custom shader %ls\n", wpath);
+		goto err;
+	}
+
+	if (G->CACHE_SHADERS) {
+		FILE *fw;
+
+		wfopen_ensuring_access(&fw, cache_path, L"wb");
+		if (fw) {
+			LogInfo("    Storing compiled shader to %S\n", cache_path);
+			fwrite((*ppBytecode)->GetBufferPointer(), 1, (*ppBytecode)->GetBufferSize(), fw);
+			fclose(fw);
+
+			set_file_last_write_time(cache_path, &timestamp);
+		} else
+			LogInfo("    Error writing compiled shader to %S\n", cache_path);
+	}
+
+	return false;
+err_close:
+	CloseHandle(f);
+err:
+	return true;
+}
+
+void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
+{
+	if (substantiated)
+		return;
+	substantiated = true;
+
+	if (vs_bytecode) {
+		mOrigDevice1->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs);
+		CleanupShaderMaps(vs);
+		vs_bytecode->Release();
+		vs_bytecode = NULL;
+	}
+	if (hs_bytecode) {
+		mOrigDevice1->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs);
+		CleanupShaderMaps(hs);
+		hs_bytecode->Release();
+		hs_bytecode = NULL;
+	}
+	if (ds_bytecode) {
+		mOrigDevice1->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds);
+		CleanupShaderMaps(ds);
+		ds_bytecode->Release();
+		ds_bytecode = NULL;
+	}
+	if (gs_bytecode) {
+		mOrigDevice1->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs);
+		CleanupShaderMaps(gs);
+		gs_bytecode->Release();
+		gs_bytecode = NULL;
+	}
+	if (ps_bytecode) {
+		mOrigDevice1->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps);
+		CleanupShaderMaps(ps);
+		ps_bytecode->Release();
+		ps_bytecode = NULL;
+	}
+	if (cs_bytecode) {
+		mOrigDevice1->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs);
+		CleanupShaderMaps(cs);
+		cs_bytecode->Release();
+		cs_bytecode = NULL;
+	}
+
+	if (blend_override == 1) // 2 will merge the blend state at draw time
+		mOrigDevice1->CreateBlendState(&blend_desc, &blend_state);
+
+	if (depth_stencil_override == 1) // 2 will merge depth/stencil state at draw time
+		mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+
+	if (rs_override == 1) // 2 will merge rasterizer state at draw time
+		mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state);
+
+	if (sampler_override == 1)
+		mOrigDevice1->CreateSamplerState(&sampler_desc, &sampler_state);
+}
+
+// Similar to memcpy, but also takes a mask. Any bits in the mask that are set
+// to 0 will be unchanged in the destination, while bits that are set to 1 will
+// be copied from the source buffer.
+static void memcpy_masked_merge(void *dest, void *src, void *mask, size_t n)
+{
+	char *c_dest = (char*)dest;
+	char *c_src = (char*)src;
+	char *c_mask = (char*)mask;
+	size_t i;
+
+	for (i = 0; i < n; i++)
+		c_dest[i] = c_dest[i] & ~c_mask[i] | c_src[i] & c_mask[i];
+}
+
+void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_blend_factor[4], UINT src_sample_mask, ID3D11Device *mOrigDevice1)
+{
+	D3D11_BLEND_DESC src_desc;
+	int i;
+
+	if (blend_override != 2)
+		return;
+
+	if (blend_state)
+		blend_state->Release();
+	blend_state = NULL;
+
+	if (src_state) {
+		src_state->GetDesc(&src_desc);
+	} else {
+		// There is no state set, so DX will be using defaults. Set the
+		// source description to the defaults so the merge will still
+		// work as expected:
+		src_desc.AlphaToCoverageEnable = FALSE;
+		src_desc.IndependentBlendEnable = FALSE;
+		for (i = 0; i < 8; i++) {
+			src_desc.RenderTarget[i].BlendEnable = FALSE;
+			src_desc.RenderTarget[i].SrcBlend = D3D11_BLEND_ONE;
+			src_desc.RenderTarget[i].DestBlend = D3D11_BLEND_ZERO;
+			src_desc.RenderTarget[i].BlendOp = D3D11_BLEND_OP_ADD;
+			src_desc.RenderTarget[i].SrcBlendAlpha = D3D11_BLEND_ONE;
+			src_desc.RenderTarget[i].DestBlendAlpha = D3D11_BLEND_ZERO;
+			src_desc.RenderTarget[i].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+			src_desc.RenderTarget[i].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+		}
+	}
+
+	memcpy_masked_merge(&blend_desc, &src_desc, &blend_mask, sizeof(D3D11_BLEND_DESC));
+
+	for (i = 0; i < 4; i++) {
+		if (blend_factor_merge_mask[i])
+			blend_factor[i] = src_blend_factor[i];
+	}
+	blend_sample_mask = blend_sample_mask & ~blend_sample_mask_merge_mask | src_sample_mask & blend_sample_mask_merge_mask;
+
+	mOrigDevice1->CreateBlendState(&blend_desc, &blend_state);
+}
+
+void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state, UINT src_stencil_ref, ID3D11Device *mOrigDevice1)
+{
+	D3D11_DEPTH_STENCIL_DESC src_desc;
+
+	if (depth_stencil_override != 2)
+		return;
+
+	if (depth_stencil_state)
+		depth_stencil_state->Release();
+	depth_stencil_state = NULL;
+
+	if (src_state) {
+		src_state->GetDesc(&src_desc);
+	} else {
+		// There is no state set, so DX will be using defaults. Set the
+		// source description to the defaults so the merge will still
+		// work as expected:
+		src_desc.DepthEnable = TRUE;
+		src_desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+		src_desc.DepthFunc = D3D11_COMPARISON_LESS;
+		src_desc.StencilEnable = FALSE;
+		src_desc.StencilReadMask = D3D11_DEFAULT_STENCIL_READ_MASK;
+		src_desc.StencilWriteMask = D3D11_DEFAULT_STENCIL_WRITE_MASK;
+		src_desc.FrontFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
+		src_desc.FrontFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
+		src_desc.FrontFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
+		src_desc.FrontFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
+		src_desc.BackFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
+		src_desc.BackFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
+		src_desc.BackFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
+		src_desc.BackFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
+	}
+
+	memcpy_masked_merge(&depth_stencil_desc, &src_desc, &depth_stencil_mask, sizeof(D3D11_DEPTH_STENCIL_DESC));
+	stencil_ref = stencil_ref & ~stencil_ref_mask | src_stencil_ref & stencil_ref_mask;
+
+	mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+}
+
+void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3D11Device *mOrigDevice1)
+{
+	D3D11_RASTERIZER_DESC src_desc;
+
+	if (rs_override != 2)
+		return;
+
+	if (rs_state)
+		rs_state->Release();
+	rs_state = NULL;
+
+	if (src_state) {
+		src_state->GetDesc(&src_desc);
+	} else {
+		// There is no state set, so DX will be using defaults. Set the
+		// source description to the defaults so the merge will still
+		// work as expected:
+		src_desc.FillMode = D3D11_FILL_SOLID;
+		src_desc.CullMode = D3D11_CULL_BACK;
+		src_desc.FrontCounterClockwise = FALSE;
+		src_desc.DepthBias = 0;
+		src_desc.SlopeScaledDepthBias = 0.0f;
+		src_desc.DepthBiasClamp = 0.0f;
+		src_desc.DepthClipEnable = TRUE;
+		src_desc.ScissorEnable = FALSE;
+		src_desc.MultisampleEnable = FALSE;
+		src_desc.AntialiasedLineEnable = FALSE;
+	}
+
+	memcpy_masked_merge(&rs_desc, &src_desc, &rs_mask, sizeof(D3D11_RASTERIZER_DESC));
+
+	mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state);
+}
