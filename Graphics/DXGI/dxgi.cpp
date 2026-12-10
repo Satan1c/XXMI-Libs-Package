@@ -13,7 +13,7 @@
 #include "hook_manager.hpp"
 #include "addon_manager.hpp"
 
-#include "../DirectX11/HackerSwapChain.h"
+#include "../DirectX11/D3D11SwapChain.h"
 
 extern bool is_windows7();
 
@@ -512,7 +512,7 @@ reshade::api::device_api get_device_proxy_d3dx(IUnknown*& device, com_ptr<IUnkno
 	if (com_ptr<xxmi::d3d11::D3D11Device> device_d3d11;
 		SUCCEEDED(device->QueryInterface(&device_d3d11)))
 	{
-		reshade::log::message(reshade::log::level::info, "    QueryDevice -> HackerDevice");
+		reshade::log::message(reshade::log::level::info, "    QueryDevice -> D3D11Device");
 		device = device_d3d11->GetPassThroughOrigDevice1();
 		device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(device_d3d11));
 		return reshade::api::device_api::d3d11;
@@ -550,23 +550,23 @@ reshade::api::device_api get_device_proxy_d3dx(IUnknown*& device, com_ptr<IUnkno
 			return static_cast<reshade::api::device_api>(0);
 		}
 
-		xxmi::d3d11::D3D11Device* raw_hacker_device = nullptr;
-		hr = xxmi::d3d11::D3D11Device::CreateOrGet(device_d3d11_orig.get(), &raw_hacker_device, adapter.get(), dxgi_device.get());
+		xxmi::d3d11::D3D11Device* raw_device = nullptr;
+		hr = xxmi::d3d11::D3D11Device::CreateOrGet(device_d3d11_orig.get(), &raw_device, adapter.get(), dxgi_device.get());
 
-		if (SUCCEEDED(hr) && raw_hacker_device != nullptr)
+		if (SUCCEEDED(hr) && raw_device != nullptr)
 		{
-			com_ptr<xxmi::d3d11::D3D11Device> hacker_device(raw_hacker_device, true);
+			com_ptr<xxmi::d3d11::D3D11Device> d3d11_device(raw_device, true);
 
-			reshade::log::message(reshade::log::level::info, "    QueryDevice -> HackerDevice %p", hacker_device.get());
+			reshade::log::message(reshade::log::level::info, "    QueryDevice -> D3D11Device %p", d3d11_device.get());
 
 			// Give the DXGI trampoline the underlying device, while retaining a
-			// strongly typed reference to the HackerDevice for swap-chain wrapping.
-			device = hacker_device->GetPassThroughOrigDevice1();
-			device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(hacker_device));
+			// strongly typed reference to the D3D11Device for swap-chain wrapping.
+			device = d3d11_device->GetPassThroughOrigDevice1();
+			device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(d3d11_device));
 			return reshade::api::device_api::d3d11;
 		}
 
-		reshade::log::message(reshade::log::level::warning, "    Failed to obtain HackerDevice wrapper for D3D11Device (HRESULT %#x).", hr);
+		reshade::log::message(reshade::log::level::warning, "    Failed to obtain D3D11Device wrapper for D3D11Device (HRESULT %#x).", hr);
 	}
 
 	// Did not find a proxy device
@@ -593,11 +593,11 @@ static void init_swapchain_proxy(IDXGIFactory *factory, reshade::api::device_api
 		com_ptr<xxmi::d3d11::D3D11Device> device;
 		if (!device_proxy || FAILED(device_proxy->QueryInterface(&device)))
 		{
-			reshade::log::message(reshade::log::level::warning, "Skipping HackerSwapChain because the device proxy is not a HackerDevice.");
+			reshade::log::message(reshade::log::level::warning, "Skipping D3D11SwapChain because the device proxy is not a D3D11Device.");
 		}
 		else
 		{
-			// HackerDevice::CreateOrGet normally guarantees that the immediate context exists.
+			// D3D11Device::CreateOrGet normally guarantees that the immediate context exists.
 			// Keep this defensive path for devices whose context was created lazily.
 			if (device->GetD3D11Context() == nullptr)
 			{
@@ -607,22 +607,22 @@ static void init_swapchain_proxy(IDXGIFactory *factory, reshade::api::device_api
 					immediateContext->Release();
 			}
 
-			xxmi::d3d11::D3D11Context* hackerContext = device->GetD3D11Context();
-			if (hackerContext == nullptr)
+			xxmi::d3d11::D3D11Context* d3d11_context = device->GetD3D11Context();
+			if (d3d11_context == nullptr)
 			{
-				reshade::log::message(reshade::log::level::warning, "Skipping HackerSwapChain because the immediate HackerContext is unavailable.");
+				reshade::log::message(reshade::log::level::warning, "Skipping D3D11SwapChain because the immediate D3D11Context is unavailable.");
 			}
 			else
 			{
-				HackerSwapChain* hacker_swapchain = new HackerSwapChain(factory, swapchain, device.get(), hackerContext);
+				xxmi::d3d11::D3D11SwapChain* d3d11_swapchain = new xxmi::d3d11::D3D11SwapChain(factory, swapchain, device.get(), d3d11_context);
 
-				if (hacker_swapchain != nullptr)
+				if (d3d11_swapchain != nullptr)
 				{
-					reshade::log::message(reshade::log::level::debug, "Returning IDXGISwapChain%hu object %p (%p).", hacker_swapchain->_interface_version, hacker_swapchain, hacker_swapchain->GetOrigSwapChain1());
+					reshade::log::message(reshade::log::level::debug, "Returning IDXGISwapChain%hu object %p (%p).", d3d11_swapchain->_interface_version, d3d11_swapchain, d3d11_swapchain->GetOrigSwapChain1());
 
-					// TODO: Consider HackerSwapChain inheriting from ReShade's DXGISwapChain.
-					//swapchain_proxy = dynamic_cast<DXGISwapChain*>(hacker_swapchain);
-					swapchain_proxy = hacker_swapchain;
+					// TODO: Consider D3D11SwapChain inheriting from ReShade's DXGISwapChain.
+					//swapchain_proxy = dynamic_cast<DXGISwapChain*>(d3d11_swapchain);
+					swapchain_proxy = d3d11_swapchain;
 				}
 			}
 		}
@@ -646,7 +646,7 @@ static void init_swapchain_proxy(IDXGIFactory *factory, reshade::api::device_api
 		swapchain_proxy->_is_desc_modified = desc_modified;
 #endif
 
-// XXMI: TODO: Add _orig etc to HackerSwapChain
+// XXMI: TODO: Add _orig etc to D3D11SwapChain
 //#if RESHADE_VERBOSE_LOG
 //		reshade::log::message(reshade::log::level::debug, "Returning IDXGISwapChain%hu object %p (%p).", swapchain_proxy->_interface_version, swapchain_proxy, swapchain_proxy->_orig);
 //#endif
