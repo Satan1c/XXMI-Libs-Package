@@ -294,7 +294,7 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 {
 	//LogInfo("UpdateInputLayout called\n");
 
-	HackerInputLayout* current_layout = nullptr;
+	D3D11InputLayout* current_layout = nullptr;
 
 	state->mHackerContext->IAGetInputLayout(reinterpret_cast<ID3D11InputLayout**>(&current_layout));
 
@@ -342,7 +342,7 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 		if (SUCCEEDED(hr) && new_layout)
 		{
 
-			//HackerInputLayout* new_lay = static_cast<HackerInputLayout*>(new_layout);
+			//D3D11InputLayout* new_lay = static_cast<D3D11InputLayout*>(new_layout);
 
 			//LogInfo("NEW InputLayout elements: %u\n", new_lay->GetElementCount());
 			//for (UINT i = 0; i < new_lay->GetElementCount(); i++)
@@ -358,7 +358,7 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 			//		e.AlignedByteOffset);
 			//}
 
-			state->mHackerContext->DeferInputLayoutOverride(static_cast<HackerInputLayout*>(new_layout));
+			state->mHackerContext->DeferInputLayoutOverride(static_cast<D3D11InputLayout*>(new_layout));
 		}
 		else
 		{

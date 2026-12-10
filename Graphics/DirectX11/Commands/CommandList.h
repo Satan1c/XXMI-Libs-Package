@@ -16,7 +16,7 @@
 
 #include "../DrawCallInfo.h"
 #include "../Resources/ResourceHash.h"
-#include "../Resources/HackerInputLayout.h"
+#include "../Resources/D3D11InputLayout.h"
 #include "../D3D11ScriptBackend.h"
 #include "../../../Script/Expressions/Expression.h"
 #include "../../../Script/Commands/FlowControl.h"

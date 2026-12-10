@@ -30,7 +30,7 @@ private:
 
 	D3D11Context *mHackerContext;
 	D3D11SwapChain *mSwapChain;
-	std::unordered_map<uint64_t, HackerInputLayout*> mInputLayoutCache;
+	std::unordered_map<uint64_t, D3D11InputLayout*> mInputLayoutCache;
 
 	bool mRegistered = false;
 
@@ -97,10 +97,10 @@ private:
 		__out_opt  ID3D11Shader **ppShader,
 		const wchar_t *shaderType);
 
-	HackerInputLayout* FindCachedInputLayout(uint64_t hash);
-	void CacheInputLayout(uint64_t hash, HackerInputLayout* layout);
+	D3D11InputLayout* FindCachedInputLayout(uint64_t hash);
+	void CacheInputLayout(uint64_t hash, D3D11InputLayout* layout);
 	void ClearInputLayoutCache();
-	HRESULT CreateInputLayoutInternal(const D3D11_INPUT_ELEMENT_DESC* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, uint64_t hash, HackerInputLayout** ppLayout);
+	HRESULT CreateInputLayoutInternal(const D3D11_INPUT_ELEMENT_DESC* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, uint64_t hash, D3D11InputLayout** ppLayout);
 
 public:
 	ID3D11ShaderResourceView *mZBufferResourceView;

@@ -2,7 +2,9 @@
 
 #include "../../../util.h"
 
-#include "HackerInputLayout.h"
+#include "D3D11InputLayout.h"
+
+namespace xxmi::d3d11 {
 
 uint64_t CalculateInputLayoutHash(const D3D11_INPUT_ELEMENT_DESC* pElements, UINT numElements, const void* shaderSignature, SIZE_T signatureSize)
 {
@@ -14,7 +16,7 @@ uint64_t CalculateInputLayoutHash(const D3D11_INPUT_ELEMENT_DESC* pElements, UIN
 
 		if (element.SemanticName)
 		{
-			// Normalize semantic name the same way HackerInputLayout does (case-insensitive comparison)
+			// Normalize semantic name the same way D3D11InputLayout does (case-insensitive comparison)
 			for (const char* p = element.SemanticName; *p; ++p)
 			{
 				char c = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
@@ -37,7 +39,7 @@ uint64_t CalculateInputLayoutHash(const D3D11_INPUT_ELEMENT_DESC* pElements, UIN
 	return (static_cast<uint64_t>(signatureHash) << 32) | static_cast<uint64_t>(layoutHash);
 }
 
-HackerInputLayout::HackerInputLayout(
+D3D11InputLayout::D3D11InputLayout(
 	ID3D11InputLayout* orig, const D3D11_INPUT_ELEMENT_DESC* pElements, UINT numElements, const void* shaderSignature, SIZE_T signatureSize, uint64_t hash
 ) : mOrigLayout(orig)
 {
@@ -67,42 +69,42 @@ HackerInputLayout::HackerInputLayout(
 	mLayoutHash = hash ? hash : CalculateInputLayoutHash(pElements, numElements, shaderSignature, signatureSize);
 }
 
-HackerInputLayout::~HackerInputLayout()
+D3D11InputLayout::~D3D11InputLayout()
 {
 }
 
-ID3D11InputLayout* HackerInputLayout::GetOrigInputLayout() const
+ID3D11InputLayout* D3D11InputLayout::GetOrigInputLayout() const
 {
 	return mOrigLayout;
 }
 
-const void* HackerInputLayout::GetShaderSignature() const
+const void* D3D11InputLayout::GetShaderSignature() const
 {
 	return mShaderSignature.empty() ? nullptr : mShaderSignature.data();
 }
 
-SIZE_T HackerInputLayout::GetShaderSignatureSize() const
+SIZE_T D3D11InputLayout::GetShaderSignatureSize() const
 {
 	return static_cast<SIZE_T>(mShaderSignature.size());
 }
 
-UINT HackerInputLayout::GetElementCount() const
+UINT D3D11InputLayout::GetElementCount() const
 {
 	return static_cast<UINT>(mElements.size());
 }
 
-const D3D11_INPUT_ELEMENT_DESC* HackerInputLayout::GetElements() const
+const D3D11_INPUT_ELEMENT_DESC* D3D11InputLayout::GetElements() const
 {
 	return mElements.data();
 }
 
-uint64_t HackerInputLayout::GetLayoutHash() const
+uint64_t D3D11InputLayout::GetLayoutHash() const
 {
 	return mLayoutHash;
 }
 
 #pragma region IUnknown
-HRESULT STDMETHODCALLTYPE HackerInputLayout::QueryInterface(REFIID riid, void** ppvObject)
+HRESULT STDMETHODCALLTYPE D3D11InputLayout::QueryInterface(REFIID riid, void** ppvObject)
 {
 	if (!ppvObject)
 		return E_POINTER;
@@ -130,12 +132,12 @@ HRESULT STDMETHODCALLTYPE HackerInputLayout::QueryInterface(REFIID riid, void** 
 	return S_OK;
 }
 
-ULONG STDMETHODCALLTYPE HackerInputLayout::AddRef()
+ULONG STDMETHODCALLTYPE D3D11InputLayout::AddRef()
 {
 	return ++mRefCount;
 }
 
-ULONG STDMETHODCALLTYPE HackerInputLayout::Release()
+ULONG STDMETHODCALLTYPE D3D11InputLayout::Release()
 {
 	ULONG ref = --mRefCount;
 
@@ -151,23 +153,25 @@ ULONG STDMETHODCALLTYPE HackerInputLayout::Release()
 #pragma endregion IUnknown
 
 #pragma region ID3D11DeviceChild
-void STDMETHODCALLTYPE HackerInputLayout::GetDevice(ID3D11Device** ppDevice)
+void STDMETHODCALLTYPE D3D11InputLayout::GetDevice(ID3D11Device** ppDevice)
 {
 	mOrigLayout->GetDevice(ppDevice);
 }
 
-HRESULT STDMETHODCALLTYPE HackerInputLayout::GetPrivateData(REFGUID guid, UINT* pDataSize, void* pData)
+HRESULT STDMETHODCALLTYPE D3D11InputLayout::GetPrivateData(REFGUID guid, UINT* pDataSize, void* pData)
 {
 	return mOrigLayout->GetPrivateData(guid, pDataSize, pData);
 }
 
-HRESULT STDMETHODCALLTYPE HackerInputLayout::SetPrivateData(REFGUID guid, UINT DataSize, const void* pData)
+HRESULT STDMETHODCALLTYPE D3D11InputLayout::SetPrivateData(REFGUID guid, UINT DataSize, const void* pData)
 {
 	return mOrigLayout->SetPrivateData(guid, DataSize, pData);
 }
 
-HRESULT STDMETHODCALLTYPE HackerInputLayout::SetPrivateDataInterface(REFGUID guid, const IUnknown* pData)
+HRESULT STDMETHODCALLTYPE D3D11InputLayout::SetPrivateDataInterface(REFGUID guid, const IUnknown* pData)
 {
 	return mOrigLayout->SetPrivateDataInterface(guid, pData);
 }
 #pragma endregion ID3D11DeviceChild
+
+} // namespace xxmi::d3d11

@@ -1,9 +1,9 @@
 #include "../../../Platform/Windows/lock.h"
 
 #include "../D3D11Device.h"
-#include "HackerInputLayout.h"
+#include "D3D11InputLayout.h"
 
-HackerInputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(uint64_t hash)
+D3D11InputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(uint64_t hash)
 {
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
@@ -14,7 +14,7 @@ HackerInputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(uint64_t hash
 		return nullptr;
 	}
 
-	HackerInputLayout* layout = it->second;
+	D3D11InputLayout* layout = it->second;
 	layout->AddRef();
 
 	LeaveCriticalSection(&G->mCriticalSection);
@@ -22,7 +22,7 @@ HackerInputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(uint64_t hash
 	return layout;
 }
 
-void xxmi::d3d11::D3D11Device::CacheInputLayout(uint64_t hash, HackerInputLayout* layout)
+void xxmi::d3d11::D3D11Device::CacheInputLayout(uint64_t hash, D3D11InputLayout* layout)
 {
 	if (!layout)
 		return;
@@ -52,7 +52,7 @@ void xxmi::d3d11::D3D11Device::ClearInputLayoutCache()
 	}
 }
 
-HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_ELEMENT_DESC* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, uint64_t hash, HackerInputLayout** ppLayout)
+HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_ELEMENT_DESC* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, uint64_t hash, D3D11InputLayout** ppLayout)
 {
 	if (!ppLayout)
 		return E_INVALIDARG;
@@ -76,7 +76,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 
 	try
 	{
-		auto* layout = new HackerInputLayout(orig, pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, hash);
+		auto* layout = new D3D11InputLayout(orig, pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, hash);
 
 		orig = nullptr;
 		*ppLayout = layout;
@@ -119,7 +119,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCustomInputLayout(cons
 
 	const uint64_t hash = CalculateInputLayoutHash(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength);
 
-	HackerInputLayout* cached = FindCachedInputLayout(hash);
+	D3D11InputLayout* cached = FindCachedInputLayout(hash);
 
 	if (cached)
 	{
@@ -128,7 +128,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCustomInputLayout(cons
 		return S_OK;
 	}
 
-	HackerInputLayout* layout = nullptr;
+	D3D11InputLayout* layout = nullptr;
 	HRESULT hr = CreateInputLayoutInternal(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, hash, &layout);
 
 	if (FAILED(hr))
@@ -154,7 +154,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateInputLayout(const D3D1
 
 	*ppInputLayout = nullptr;
 
-	HackerInputLayout* layout = nullptr;
+	D3D11InputLayout* layout = nullptr;
 	HRESULT hr = CreateInputLayoutInternal(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, 0, &layout);
 
 	if (SUCCEEDED(hr))

@@ -9,7 +9,7 @@
 
 #include "Commands/CommandList.h"
 
-#include "Resources/HackerInputLayout.h"
+#include "Resources/D3D11InputLayout.h"
 #include "D3D11Device.h"
 #include "globals.h"
 #include "Resources/DHash64Gpu.h"
@@ -119,9 +119,9 @@ private:
 	UINT mCurrentPSUAVStartSlot;
 	UINT mCurrentPSNumUAVs;
 
-	HackerInputLayout* mCurrentInputLayout;
-	HackerInputLayout* mOriginalInputLayout;
-	HackerInputLayout* mOverrideInputLayout;
+	D3D11InputLayout* mCurrentInputLayout;
+	D3D11InputLayout* mOriginalInputLayout;
+	D3D11InputLayout* mOverrideInputLayout;
 
 	InitialTexturesSnapshot mInitialTexturesSnapshot;
 
@@ -244,7 +244,7 @@ public:
 
 	ID3D11Buffer* GetReadbackBuffer(UINT size);
 
-	void DeferInputLayoutOverride(HackerInputLayout* pInputLayout);
+	void DeferInputLayoutOverride(D3D11InputLayout* pInputLayout);
 	void OverrideInputLayout();
 	void RestoreInputLayout();
 

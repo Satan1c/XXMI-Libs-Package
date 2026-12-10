@@ -5,7 +5,7 @@
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"
 
-void xxmi::d3d11::D3D11Context::DeferInputLayoutOverride(HackerInputLayout* pInputLayout)
+void xxmi::d3d11::D3D11Context::DeferInputLayoutOverride(D3D11InputLayout* pInputLayout)
 {
 	LogDebug("HackerContext::DeferInputLayoutOverride(%s@%p) called pInputLayout=%p\n", type_name(this), this, pInputLayout);
 
@@ -49,7 +49,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetInputLayout(THIS_
 	if (mCurrentInputLayout)
 		mCurrentInputLayout->Release();
 
-	mCurrentInputLayout = pInputLayout ? static_cast<HackerInputLayout*>(pInputLayout) : nullptr;
+	mCurrentInputLayout = pInputLayout ? static_cast<D3D11InputLayout*>(pInputLayout) : nullptr;
 
 	if (mCurrentInputLayout)
 		mCurrentInputLayout->AddRef();
