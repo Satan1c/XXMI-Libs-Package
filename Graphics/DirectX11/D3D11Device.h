@@ -13,7 +13,7 @@
 #include "HackerSwapChain.h"
 
 // {83FFD841-A5C9-46F4-8109-BC259558FEF4}
-DEFINE_GUID(IID_HackerDevice,
+DEFINE_GUID(IID_D3D11Device,
 0x83ffd841, 0xa5c9, 0x46f4, 0x81, 0x9, 0xbc, 0x25, 0x95, 0x58, 0xfe, 0xf4);
 
 class HackerSwapChain;
@@ -109,8 +109,8 @@ public:
 	ID3D11Texture1D *mIniTexture;
 	ID3D11ShaderResourceView *mIniResourceView;
 
-	// Returns an AddRef'd HackerDevice.
-	// Creates and initializes one when the incoming object is not already associated with a live HackerDevice.
+	// Returns an AddRef'd D3D11Device.
+	// Creates and initializes one when the incoming object is not already associated with a live D3D11Device.
 	static HRESULT CreateOrGet(IUnknown* device, D3D11Device** ppHackerDevice, IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device);
 
 	D3D11Device(IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device, ID3D11Device1* original);
