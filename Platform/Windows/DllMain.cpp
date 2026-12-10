@@ -10,6 +10,7 @@
 #include "../../Script/Ini/IniConfig.h"
 #include "../../Graphics/DirectX11/globals.h"
 #include "../../Graphics/DirectX11/IniHandler.h"
+#include "../../Script/Host/IniHost.h"
 #include "ReShadeRuntime.hpp"
 
 // The Log file and the Globals are both used globally, and these are the actual
