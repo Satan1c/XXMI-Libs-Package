@@ -4,7 +4,7 @@
 #include <d3d11_1.h>
 #include <vector>
 
-#include "../../../util.h"
+#include "../util.h"
 #include "../../../Platform/Windows/input.h"
 #include "../D3D11Device.h"
 

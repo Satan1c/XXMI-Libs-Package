@@ -64,7 +64,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\util.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\util.cpp">
       <Filter>Utilities</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp">
@@ -92,7 +92,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\iid.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp">
       <Filter>Utilities</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp">
@@ -344,10 +344,10 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.h">
       <Filter>Overlay</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\util.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\util.h">
       <Filter>Utilities</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\vkeys.h">
+    <ClInclude Include="vkeys.h">
       <Filter>Input</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h">
@@ -375,7 +375,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h">
       <Filter>Resource Handling</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\shader.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\shader.h">
       <Filter>Utilities</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h">

@@ -2,7 +2,7 @@
 
 #include <INITGUID.h>
 #include "../../Common/log.h"
-#include "../../../util.h"
+#include "../util.h"
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"
 #include "../Diagnostics/Overlay.h"

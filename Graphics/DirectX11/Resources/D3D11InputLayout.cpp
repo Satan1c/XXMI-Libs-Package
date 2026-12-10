@@ -1,6 +1,6 @@
 #include <algorithm>
 
-#include "../../../util.h"
+#include "../util.h"
 
 #include "D3D11InputLayout.h"
 

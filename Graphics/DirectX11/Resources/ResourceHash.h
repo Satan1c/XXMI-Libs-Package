@@ -11,7 +11,7 @@
 #include <memory>
 #include <atomic>
 
-#include "../../../util.h"
+#include "../util.h"
 #include "../DrawCallInfo.h"
 
 // A cache-friendly hash table implementation using:

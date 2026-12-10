@@ -306,8 +306,8 @@
     <Text Include="ReadMe.txt" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\shader.h" />
-    <ClInclude Include="..\..\util.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\shader.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\util.h" />
     <ClInclude Include="..\DecompileHLSL.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="targetver.h" />

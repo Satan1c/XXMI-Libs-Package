@@ -6,7 +6,7 @@
 #include <sstream>
 
 #include "../../Graphics/Common/log.h"
-#include "../../vkeys.h"
+#include "vkeys.h"
 InputSettings input_settings;
 
 // Set a function pointer to the xinput get state call. By default, set it to

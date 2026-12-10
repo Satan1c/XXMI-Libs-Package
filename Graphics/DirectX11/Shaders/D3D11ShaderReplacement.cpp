@@ -5,7 +5,7 @@
 #include <D3Dcompiler.h>
 
 #include "../../Common/log.h"
-#include "util.h"
+#include "../util.h"
 #include "shader.h"
 #include "DecompileHLSL.h"
 #include "D3D_Shaders\stdafx.h"

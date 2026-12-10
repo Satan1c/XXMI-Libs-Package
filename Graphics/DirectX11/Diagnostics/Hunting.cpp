@@ -7,7 +7,7 @@
 #include "ScreenGrab.h"
 #include "wincodec.h"
 
-#include "../../../util.h"
+#include "../util.h"
 #include "DecompileHLSL.h"
 #include "../../../Platform/Windows/input.h"
 #include "../globals.h"

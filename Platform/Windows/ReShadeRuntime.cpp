@@ -1,6 +1,6 @@
 #include "ReShadeRuntime.hpp"
 
-#include "../../util.h"
+#include "../../Graphics/DirectX11/util.h"
 #include "../../Script/Ini/IniConfig.h"
 
 extern HMODULE migoto_handle;
