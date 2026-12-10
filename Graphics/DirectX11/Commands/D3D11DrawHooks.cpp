@@ -5,9 +5,9 @@
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"
 
-void xxmi::d3d11::D3D11Context::DeferInputLayoutOverride(D3D11InputLayout* pInputLayout)
+void xxmi::d3d11::D3D11Context::DeferInputLayoutOverride(xxmi::d3d11::D3D11InputLayout* pInputLayout)
 {
-	LogDebug("HackerContext::DeferInputLayoutOverride(%s@%p) called pInputLayout=%p\n", type_name(this), this, pInputLayout);
+	LogDebug("D3D11Context::DeferInputLayoutOverride(%s@%p) called pInputLayout=%p\n", type_name(this), this, pInputLayout);
 
 	if (mOverrideInputLayout != nullptr)
 		mOverrideInputLayout->Release();
@@ -20,7 +20,7 @@ void xxmi::d3d11::D3D11Context::OverrideInputLayout()
 	if (mOverrideInputLayout == nullptr || mOverrideInputLayout == mCurrentInputLayout)
 		return;
 
-	LogDebug("HackerContext::OverrideInputLayout(%s@%p) called mOverrideInputLayout=%p\n", type_name(this), this, mOverrideInputLayout);
+	LogDebug("D3D11Context::OverrideInputLayout(%s@%p) called mOverrideInputLayout=%p\n", type_name(this), this, mOverrideInputLayout);
 
 	if (mOriginalInputLayout == nullptr)
 		mOriginalInputLayout = mCurrentInputLayout;
@@ -30,7 +30,7 @@ void xxmi::d3d11::D3D11Context::OverrideInputLayout()
 
 void xxmi::d3d11::D3D11Context::RestoreInputLayout()
 {
-	LogDebug("HackerContext::RestoreInputLayout(%s@%p) called mOriginalInputLayout=%p\n", type_name(this), this, mOriginalInputLayout);
+	LogDebug("D3D11Context::RestoreInputLayout(%s@%p) called mOriginalInputLayout=%p\n", type_name(this), this, mOriginalInputLayout);
 
 	mOverrideInputLayout->Release();
 
@@ -44,12 +44,12 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetInputLayout(THIS_
 	/* [annotation] */
 	__in_opt ID3D11InputLayout *pInputLayout)
 {
-	LogDebug("HackerContext::IASetInputLayout(%s@%p) called pInputLayout=%p\n", type_name(this), this, pInputLayout);
+	LogDebug("D3D11Context::IASetInputLayout(%s@%p) called pInputLayout=%p\n", type_name(this), this, pInputLayout);
 
 	if (mCurrentInputLayout)
 		mCurrentInputLayout->Release();
 
-	mCurrentInputLayout = pInputLayout ? static_cast<D3D11InputLayout*>(pInputLayout) : nullptr;
+	mCurrentInputLayout = pInputLayout ? static_cast<xxmi::d3d11::D3D11InputLayout*>(pInputLayout) : nullptr;
 
 	if (mCurrentInputLayout)
 		mCurrentInputLayout->AddRef();
@@ -303,7 +303,7 @@ void xxmi::d3d11::D3D11Context::AfterDraw(DrawContext &data)
 
 	for (i = 0; i < 5; i++) {
 		if (data.post_commands[i]) {
-			RunCommandListInScope(mHackerDevice, this, data.post_commands[i], &data.call_info, true);
+			RunCommandListInScope(mDevice, this, data.post_commands[i], &data.call_info, true);
 		}
 	}
 
@@ -446,9 +446,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearRenderTargetView(THIS_
 	/* [annotation] */
 	__in  const FLOAT ColorRGBA[4])
 {
-	RunViewCommandList(mHackerDevice, this, &G->clear_rtv_command_list, pRenderTargetView, false);
+	RunViewCommandList(mDevice, this, &G->clear_rtv_command_list, pRenderTargetView, false);
 	_orig->ClearRenderTargetView(pRenderTargetView, ColorRGBA);
-	RunViewCommandList(mHackerDevice, this, &G->post_clear_rtv_command_list, pRenderTargetView, true);
+	RunViewCommandList(mDevice, this, &G->post_clear_rtv_command_list, pRenderTargetView, true);
 }
 
 bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
@@ -481,7 +481,7 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 			// lot of it's logic doesn't really apply to
 			// compute shaders. The main thing we care
 			// about is the command list, so just run that:
-			RunCommandListInScope(mHackerDevice, this, &i->second.command_list, &context->call_info, false);
+			RunCommandListInScope(mDevice, this, &i->second.command_list, &context->call_info, false);
 			FlushSlotCache(this);
 			return !context->call_info.skip;
 		}
@@ -493,7 +493,7 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 void xxmi::d3d11::D3D11Context::AfterDispatch(DispatchContext *context)
 {
 	if (context->post_commands)
-		RunCommandListInScope(mHackerDevice, this, context->post_commands, &context->call_info, true);
+		RunCommandListInScope(mDevice, this, context->post_commands, &context->call_info, true);
 
 	EndSlotCacheScope(this);
 }
@@ -538,9 +538,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewUint(THIS
 	/* [annotation] */
 	__in  const UINT Values[4])
 {
-	RunViewCommandList(mHackerDevice, this, &G->clear_uav_uint_command_list, pUnorderedAccessView, false);
+	RunViewCommandList(mDevice, this, &G->clear_uav_uint_command_list, pUnorderedAccessView, false);
 	_orig->ClearUnorderedAccessViewUint(pUnorderedAccessView, Values);
-	RunViewCommandList(mHackerDevice, this, &G->post_clear_uav_uint_command_list, pUnorderedAccessView, true);
+	RunViewCommandList(mDevice, this, &G->post_clear_uav_uint_command_list, pUnorderedAccessView, true);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewFloat(THIS_
@@ -549,9 +549,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewFloat(THI
 	/* [annotation] */
 	__in  const FLOAT Values[4])
 {
-	RunViewCommandList(mHackerDevice, this, &G->clear_uav_float_command_list, pUnorderedAccessView, false);
+	RunViewCommandList(mDevice, this, &G->clear_uav_float_command_list, pUnorderedAccessView, false);
 	_orig->ClearUnorderedAccessViewFloat(pUnorderedAccessView, Values);
-	RunViewCommandList(mHackerDevice, this, &G->post_clear_uav_float_command_list, pUnorderedAccessView, true);
+	RunViewCommandList(mDevice, this, &G->post_clear_uav_float_command_list, pUnorderedAccessView, true);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearDepthStencilView(THIS_
@@ -564,7 +564,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearDepthStencilView(THIS_
 	/* [annotation] */
 	__in  UINT8 Stencil)
 {
-	RunViewCommandList(mHackerDevice, this, &G->clear_dsv_command_list, pDepthStencilView, false);
+	RunViewCommandList(mDevice, this, &G->clear_dsv_command_list, pDepthStencilView, false);
 	_orig->ClearDepthStencilView(pDepthStencilView, ClearFlags, Depth, Stencil);
-	RunViewCommandList(mHackerDevice, this, &G->post_clear_dsv_command_list, pDepthStencilView, true);
+	RunViewCommandList(mDevice, this, &G->post_clear_dsv_command_list, pDepthStencilView, true);
 }

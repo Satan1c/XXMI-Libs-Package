@@ -111,7 +111,7 @@ void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 
 void xxmi::d3d11::D3D11Device::Create3DMigotoResources()
 {
-	LogInfo("HackerDevice::Create3DMigotoResources(%s@%p) called.\n", type_name(this), this);
+	LogInfo("D3D11Device::Create3DMigotoResources(%s@%p) called.\n", type_name(this), this);
 
 	// XXX: Ignoring the return values for now because so do our callers.
 

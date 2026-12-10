@@ -1212,7 +1212,7 @@ void DrawCommand::eval_args(int nargs, INT result[5], CommandListState *state)
 
 void DrawCommand::run(CommandListState *state)
 {
-	xxmi::d3d11::D3D11Context *mHackerContext = state->mHackerContext;
+	xxmi::d3d11::D3D11Context *mContext = state->mContext;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
 	DrawCallInfo *info = state->call_info;
 	UINT auto_count = 0;
@@ -1230,7 +1230,7 @@ void DrawCommand::run(CommandListState *state)
 	// Plug input layout override right before a custom draw call.
 	if (!state->input_layout_overrides.empty()) {
 		UpdateInputLayout(ini_section.c_str(), state);
-		state->mHackerContext->OverrideInputLayout();
+		state->mContext->OverrideInputLayout();
 	}
 
 	// Ensure IniParams are visible:
@@ -1371,7 +1371,7 @@ void DrawCommand::run(CommandListState *state)
 
 void StoreCommand::run(CommandListState* state)
 {
-	xxmi::d3d11::D3D11Context* hacker_context = state->mHackerContext;
+	xxmi::d3d11::D3D11Context* context = state->mContext;
 	ID3D11DeviceContext* orig_context = state->mOrigContext1;
 
 	ResourceCopyInfo src_info;
@@ -1426,7 +1426,7 @@ void StoreCommand::run(CommandListState* state)
 	}
 
 	// Fall back to GPU readback when the value is not available in the cache.
-	if (ReadValueFromGPU(hacker_context, orig_context, src_resource, copy_offset, copy_size, value_offset, value))
+	if (ReadValueFromGPU(context, orig_context, src_resource, copy_offset, copy_size, value_offset, value))
 	{
 		SetOutputValue(state, value);
 	}
@@ -1487,7 +1487,7 @@ bool StoreCommand::CalculateCopyRegion(
 
 // Read a value from the source buffer through the CPU-readable staging buffer.
 bool StoreCommand::ReadValueFromGPU(
-	xxmi::d3d11::D3D11Context* hacker_context,
+	xxmi::d3d11::D3D11Context* context,
 	ID3D11DeviceContext* orig_context,
 	ID3D11Resource* src_resource,
 	UINT64 copy_offset,
@@ -1511,7 +1511,7 @@ bool StoreCommand::ReadValueFromGPU(
 	//
 	// Its size is the complete copy region, which may contain multiple
 	// structures when the requested value crosses a structure boundary.
-	ID3D11Buffer* staging = hacker_context->GetReadbackBuffer(static_cast<UINT>(copy_size));
+	ID3D11Buffer* staging = context->GetReadbackBuffer(static_cast<UINT>(copy_size));
 
 	if (!staging)
 	{
@@ -1612,7 +1612,7 @@ void FrameAnalysisChangeOptionsCommand::run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
-	state->mHackerContext->FrameAnalysisTrigger(analyse_options);
+	state->mContext->FrameAnalysisTrigger(analyse_options);
 }
 
 bool FrameAnalysisChangeOptionsCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
@@ -1853,7 +1853,7 @@ void FrameAnalysisDumpCommand::run(CommandListState *state)
 		// resources:
 		FillInMissingInfo(target.type, resource, &info);
 
-		state->mHackerContext->FrameAnalysisDump(resource, analyse_options, name.c_str(), info.format, info.stride, info.offset);
+		state->mContext->FrameAnalysisDump(resource, analyse_options, name.c_str(), info.format, info.stride, info.offset);
 
 		resource->Release();
 		if (info.view)
@@ -1871,9 +1871,9 @@ void Draw3DMigotoOverlayCommand::run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "[%S] special = draw_3dmigoto_overlay\n", ini_section.c_str());
 
-	HackerSwapChain *mHackerSwapChain = state->mHackerDevice->GetHackerSwapChain();
-	if (mHackerSwapChain->mOverlay) {
-		mHackerSwapChain->mOverlay->DrawOverlay();
+	xxmi::d3d11::D3D11SwapChain *swapchain = state->mDevice->GetSwapChain();
+	if (swapchain->mOverlay) {
+		swapchain->mOverlay->DrawOverlay();
 		G->suppress_overlay = true;
 	}
 }
@@ -2321,28 +2321,28 @@ float CommandListOperand::process_texture_filter(CommandListState *state)
 
 float CommandListOperand::process_shader_filter(CommandListState *state)
 {
-	xxmi::d3d11::D3D11Context *mHackerContext = state->mHackerContext;
+	xxmi::d3d11::D3D11Context *mContext = state->mContext;
 	ID3D11DeviceChild *shader = NULL;
 
 	switch (shader_target.shader_type)
 	{
 		case L'v':
-			shader = mHackerContext->mCurrentVertexShaderHandle;
+			shader = mContext->mCurrentVertexShaderHandle;
 			break;
 		case L'h':
-			shader = mHackerContext->mCurrentHullShaderHandle;
+			shader = mContext->mCurrentHullShaderHandle;
 			break;
 		case L'd':
-			shader = mHackerContext->mCurrentDomainShaderHandle;
+			shader = mContext->mCurrentDomainShaderHandle;
 			break;
 		case L'g':
-			shader = mHackerContext->mCurrentGeometryShaderHandle;
+			shader = mContext->mCurrentGeometryShaderHandle;
 			break;
 		case L'p':
-			shader = mHackerContext->mCurrentPixelShaderHandle;
+			shader = mContext->mCurrentPixelShaderHandle;
 			break;
 		case L'c':
-			shader = mHackerContext->mCurrentComputeShaderHandle;
+			shader = mContext->mCurrentComputeShaderHandle;
 			break;
 		default:
 			LogOverlay(LOG_DIRE, "BUG: Unknown shader filter type: \"%C\"\n", shader_target.shader_type);
@@ -2821,7 +2821,7 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 	float fret;
 
 	if (state)
-		device = state->mHackerDevice;
+		device = state->mDevice;
 	else if (!device) {
 		LogOverlay(LOG_DIRE, "BUG: CommandListOperand::evaluate called with neither state nor device\n");
 		return 0;
@@ -2996,9 +2996,9 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 			UpdateScissorInfo(state);
 			return (float)state->scissor_rects[scissor].bottom;
 		case ParamOverrideType::DRAW_NUMBER:
-			return (float)state->mHackerContext->GetDrawNumber();
+			return (float)state->mContext->GetDrawNumber();
 		case ParamOverrideType::DISPATCH_NUMBER:
-			return (float)state->mHackerContext->GetDispatchNumber();
+			return (float)state->mContext->GetDispatchNumber();
 	}
 
 	LogOverlay(LOG_DIRE, "BUG: Unhandled operand type %i\n", type);
@@ -4885,10 +4885,10 @@ void InitialTexturesSnapshot::Clear()
 // Returns nullptr if the current shader or its binding metadata cannot be found.
 static const ShaderBindings* ResolvePixelShaderBindings(CommandListState* state)
 {
-	if (!state || !state->mHackerContext)
+	if (!state || !state->mContext)
 		return nullptr;
 
-	ID3D11PixelShader* shader = state->mHackerContext->mCurrentPixelShaderHandle;
+	ID3D11PixelShader* shader = state->mContext->mCurrentPixelShaderHandle;
 
 	if (!shader)
 		return nullptr;
@@ -4911,11 +4911,11 @@ static const ShaderBindings* ResolvePixelShaderBindings(CommandListState* state)
 
 void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 {
-	if (!state || !state->mHackerContext || !state->mOrigContext1)
+	if (!state || !state->mContext || !state->mOrigContext1)
 		return;
 
 	const unsigned current_frame_number = G->frame_no;
-	const unsigned current_call_number = state->mHackerContext->GetCallNumber();
+	const unsigned current_call_number = state->mContext->GetCallNumber();
 
 	// A snapshot is taken at most once per draw.
 	if (active)
@@ -4986,10 +4986,10 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 // This snapshot is shared by all TextureOverrideOperations executed during the draw.
 void SnapshotInitialTexturesOperation::run(CommandListState* state)
 {
-	if (!state || !state->mHackerContext)
+	if (!state || !state->mContext)
 		return;
 
-	InitialTexturesSnapshot& snapshot = state->mHackerContext->GetInitialTexturesSnapshot();
+	InitialTexturesSnapshot& snapshot = state->mContext->GetInitialTexturesSnapshot();
 
 	snapshot.SnapshotInitialTextures(state);
 }
@@ -5013,10 +5013,10 @@ RestoreInitialTexturesOperation::RestoreInitialTexturesOperation()
 // Restore all initial pixel-shader SRV references captured by the current draw.
 void RestoreInitialTexturesOperation::run(CommandListState* state)
 {
-	if (!state || !state->mHackerContext)
+	if (!state || !state->mContext)
 		return;
 
-	InitialTexturesSnapshot& snapshot = state->mHackerContext->GetInitialTexturesSnapshot();
+	InitialTexturesSnapshot& snapshot = state->mContext->GetInitialTexturesSnapshot();
 
 	// Only active snapshot can be restored.
 	if (!snapshot.active)
@@ -5024,7 +5024,7 @@ void RestoreInitialTexturesOperation::run(CommandListState* state)
 
 	// The snapshot must be restored using the same frame AND draw in which it was captured.
 	// Clear it if that invariant has been violated.
-	if (snapshot.frame_number != G->frame_no || snapshot.call_number != state->mHackerContext->GetCallNumber())
+	if (snapshot.frame_number != G->frame_no || snapshot.call_number != state->mContext->GetCallNumber())
 	{
 		assert(false);
 		snapshot.Clear();
@@ -5067,7 +5067,7 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter
 	// This also excludes undeclared slots and slots without initial SRVs.
 	distances.fill(65);
 
-	InitialTexturesSnapshot& snapshot = state->mHackerContext->GetInitialTexturesSnapshot();
+	InitialTexturesSnapshot& snapshot = state->mContext->GetInitialTexturesSnapshot();
 
 	unsigned best_distance = 65;
 
@@ -5100,7 +5100,7 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter
 		uint64_t initial_dhash = 0;
 
 		// Calculate the initial texture's dHash and compare it with the filter's precomputed match_dhash.
-		const bool has_dhash = GetDhash(state->mHackerContext, initial_resource, G->dhash_mip_size, G->dhash_allow_rehash, initial_dhash, initial_srv);
+		const bool has_dhash = GetDhash(state->mContext, initial_resource, G->dhash_mip_size, G->dhash_allow_rehash, initial_dhash, initial_srv);
 
 		initial_resource->Release();
 
@@ -5127,7 +5127,7 @@ void SlotFilterOperation::ReplaceBestMatchingTextures(
 	CommandListState* state, const ResourceCopyInfo& source_info, const std::array<uint8_t, SLOT_COUNT>& distances, unsigned best_distance
 )
 {
-	InitialTexturesSnapshot& snapshot = state->mHackerContext->GetInitialTexturesSnapshot();
+	InitialTexturesSnapshot& snapshot = state->mContext->GetInitialTexturesSnapshot();
 
 	for (UINT slot = snapshot.first_srv_slot; slot <= snapshot.last_srv_slot; ++slot)
 	{
@@ -5158,12 +5158,12 @@ void SlotFilterOperation::ReplaceBestMatchingTextures(
 // threshold and improves on that slot's previously accepted match.
 void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 {
-	if (!state || !state->mHackerContext || !dst.slot_filter)
+	if (!state || !state->mContext || !dst.slot_filter)
 		return;
 
-	InitialTexturesSnapshot& snapshot = state->mHackerContext->GetInitialTexturesSnapshot();
+	InitialTexturesSnapshot& snapshot = state->mContext->GetInitialTexturesSnapshot();
 
-	unsigned current_call_number = state->mHackerContext->GetCallNumber();
+	unsigned current_call_number = state->mContext->GetCallNumber();
 
 	// All matching operations must use the snapshot captured for the current draw.
 	if (!snapshot.active || snapshot.frame_number != G->frame_no || snapshot.call_number != current_call_number)
@@ -6045,7 +6045,7 @@ bool ResourceCopyTarget::ResolveRange(CommandListState *state, int *first, unsig
 
 // Stream output and render targets are driven a whole array at a time:
 // D3D11 has no call that reads or writes one slot of either,
-// and nothing in HackerContext shadows their state,
+// and nothing in D3D11Context shadows their state,
 // so the device is the only place the current bindings can be read back from.
 // SOSetTargets() and OMSetRenderTargets() pass straight through.
 //
@@ -6188,7 +6188,7 @@ static ID3D11Resource *share_resource(ID3D11Resource *res, ID3D11View *held_view
 ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst,
 		CustomResource *resolved_custom)
 {
-	xxmi::d3d11::D3D11Device *mHackerDevice = state->mHackerDevice;
+	xxmi::d3d11::D3D11Device *mDevice = state->mDevice;
 	ID3D11Device1 *mOrigDevice1 = state->mOrigDevice1;
 	ID3D11DeviceContext1 *mOrigContext1 = state->mOrigContext1;
 	ID3D11Resource *res = NULL;
@@ -6298,7 +6298,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		}
 
 	case ResourceCopyTargetType::INI_PARAMS:
-		return share_resource(mHackerDevice->mIniTexture, mHackerDevice->mIniResourceView, info);
+		return share_resource(mDevice->mIniTexture, mDevice->mIniResourceView, info);
 
 	case ResourceCopyTargetType::CURSOR_MASK:
 		UpdateCursorResources(state);
@@ -6320,9 +6320,9 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 
 	case ResourceCopyTargetType::SWAP_CHAIN:
 		{
-			HackerSwapChain *mHackerSwapChain = mHackerDevice->GetHackerSwapChain();
-			if (mHackerSwapChain)
-				mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+			xxmi::d3d11::D3D11SwapChain *swapchain = mDevice->GetSwapChain();
+			if (swapchain)
+				swapchain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 			else
 				COMMAND_LIST_LOG(state, "  Unable to get access to swap chain\n");
 		}
@@ -6330,9 +6330,9 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 
 	case ResourceCopyTargetType::REAL_SWAP_CHAIN:
 		{
-			HackerSwapChain *mHackerSwapChain = mHackerDevice->GetHackerSwapChain();
-			if (mHackerSwapChain)
-				mHackerSwapChain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+			xxmi::d3d11::D3D11SwapChain *swapchain = mDevice->GetSwapChain();
+			if (swapchain)
+				swapchain->GetOrigSwapChain1()->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 			else
 				COMMAND_LIST_LOG(state, "  Unable to get access to real swap chain\n");
 		}
@@ -6340,9 +6340,9 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 
 	case ResourceCopyTargetType::FAKE_SWAP_CHAIN:
 		{
-			HackerSwapChain *mHackerSwapChain = mHackerDevice->GetHackerSwapChain();
-			if (mHackerSwapChain)
-				mHackerSwapChain->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
+			xxmi::d3d11::D3D11SwapChain *swapchain = mDevice->GetSwapChain();
+			if (swapchain)
+				swapchain->GetBuffer(0, __uuidof(ID3D11Resource), (void**)&res);
 			else
 				COMMAND_LIST_LOG(state, "  Unable to get access to fake swap chain\n");
 		}
@@ -6728,7 +6728,7 @@ void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const Re
 					Profiling::start(&profiling_state);
 
 				// Calculate region hash.
-				region_hash = GetRegionHash(state->mHackerContext, (ID3D11Buffer*)resource, region_offset, region_size);
+				region_hash = GetRegionHash(state->mContext, (ID3D11Buffer*)resource, region_offset, region_size);
 
 				if (Profiling::mode == Profiling::Mode::SUMMARY)
 					Profiling::end(&profiling_state, &Profiling::region_tracking_overhead);
@@ -7226,7 +7226,7 @@ float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
 		goto cleanup;
 	}
 
-	has_resource_dhash = GetDhash(state->mHackerContext, resource, G->dhash_mip_size, G->dhash_allow_rehash, resource_dhash, view);
+	has_resource_dhash = GetDhash(state->mContext, resource, G->dhash_mip_size, G->dhash_allow_rehash, resource_dhash, view);
 
 	if (has_resource_dhash)
 	{
@@ -7328,7 +7328,7 @@ float ResourceCopyTarget::GetResourceRegionHash(CommandListState* state)
 		UINT region_offset = BufferRegionOffset(state, resolved.info) + (UINT)member_args[0].GetValue(state);
 		UINT region_size = (UINT)member_args[1].GetValue(state);
 
-		uint32_t region_hash = GetRegionHash(state->mHackerContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
+		uint32_t region_hash = GetRegionHash(state->mContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
 				region_offset, region_size, custom_resource);
 
 		//LogOverlay(LOG_INFO, "^- hash=%08lx offset=%d (arg0=%d) size=%d (arg1=%d)\n", region_hash, region_offset, (UINT)member_args[0].GetValue(), region_size, (UINT)member_args[1].GetValue());
@@ -7358,7 +7358,7 @@ float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
 		UINT offset_z = region_offset + (UINT)member_args[2].GetValue(state);
 		float cell_size = member_args[3].GetValue(state);
 
-		uint32_t spatial_hash = GetSpatialHash(state->mHackerContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
+		uint32_t spatial_hash = GetSpatialHash(state->mContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
 				offset_x, offset_y, offset_z, cell_size, custom_resource);
 
 		//LogOverlay(LOG_INFO, "GetResourceSpatialHash hash=%08lx x=%.3f y=%.3f z=%.3f\n", spatial_hash, member_args[0].GetValue(), member_args[1].GetValue(), member_args[2].GetValue());

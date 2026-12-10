@@ -22,7 +22,7 @@
 #include "../../../Script/Commands/FlowControl.h"
 
 // Forward declarations instead of #includes to resolve circular includes (we
-// include Hacker*.h, which includes Globals.h, which includes us):
+// include D3D11*.h, which includes Globals.h, which includes us):
 enum class FrameAnalysisOptions;
 class ResourceFilterTarget;
 
@@ -70,7 +70,7 @@ struct InitialTexturesSnapshot
 };
 
 // Forward declaration to avoid circular reference since Override.h includes
-// HackerDevice.h includes HackerContext.h includes CommandList.h
+// D3D11Device.h includes D3D11Context.h includes CommandList.h
 class PresetOverride;
 
 class PresetCommand : public D3D11ScriptCommand {
@@ -2004,7 +2004,7 @@ public:
 		UINT64* copy_size,
 		UINT* value_offset);
 	bool ReadValueFromGPU(
-		xxmi::d3d11::D3D11Context* hacker_context,
+		xxmi::d3d11::D3D11Context* context,
 		ID3D11DeviceContext* orig_context,
 		ID3D11Resource* src_resource,
 		UINT64 copy_offset,
