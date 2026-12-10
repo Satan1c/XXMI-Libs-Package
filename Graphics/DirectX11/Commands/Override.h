@@ -34,36 +34,27 @@ static EnumName_t<const char *, TransitionType> TransitionTypeNames[] = {
 	{NULL, TransitionType::INVALID} // End of list marker
 };
 
-struct OverrideParam
-{
-	int idx;
-	float DirectX::XMFLOAT4::*component;
+// The param-slot model moved to Core/IniParam.h (IniParamRef); the alias and
+// the helpers below keep the Override call sites unchanged. The flat slot is
+// idx*4 + component, matching XMFLOAT4 ordering, so
+// G->iniParams[idx].*component == ini_param_value(param, G->iniParams.data()).
+using OverrideParam = xxmi::core::IniParamRef;
 
-	OverrideParam(int idx, float DirectX::XMFLOAT4::*component)
-	{
-		this->idx = idx;
-		this->component = component;
-	}
-
-	char chr() const
-	{
-		// Oh come on C++, a pointer to member is just an offset you
-		// could test directly... Fine, let's dance:
-		switch ((uintptr_t)&((DirectX::XMFLOAT4*)(NULL)->*component)) {
-			case (offsetof(DirectX::XMFLOAT4, x)): return 'x';
-			case (offsetof(DirectX::XMFLOAT4, y)): return 'y';
-			case (offsetof(DirectX::XMFLOAT4, z)): return 'z';
-			case (offsetof(DirectX::XMFLOAT4, w)): return 'w';
-		}
-		return '?';
-	};
-};
-static inline bool operator<(const OverrideParam &lhs, const OverrideParam &rhs)
+// Parses an IniParam name straight into the Core model:
+static inline bool ParseIniParamName(const wchar_t *name, OverrideParam *out)
 {
-	if (lhs.idx != rhs.idx)
-		return (lhs.idx < rhs.idx);
-	return ((uintptr_t)&((DirectX::XMFLOAT4*)(NULL)->*(lhs.component)) <
-	        (uintptr_t)&((DirectX::XMFLOAT4*)(NULL)->*(rhs.component)));
+	return xxmi::core::ParseIniParamName(name, out);
+}
+
+// Reads the param's float through the flat slot (reinterprets the
+// XMFLOAT4-contiguous storage):
+inline float ini_param_value(const OverrideParam &param, const DirectX::XMFLOAT4 *storage)
+{
+	return reinterpret_cast<const float*>(storage)[param.slot()];
+}
+inline float *ini_param_value(const OverrideParam &param, DirectX::XMFLOAT4 *storage)
+{
+	return reinterpret_cast<float*>(storage)[param.slot()];
 }
 typedef std::map<OverrideParam, float> OverrideParams;
 typedef std::map<CommandListVariable*, float> OverrideVars;

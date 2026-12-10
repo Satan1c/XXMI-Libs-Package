@@ -19,6 +19,18 @@
 #include "../Resources/D3D11InputLayout.h"
 #include "../D3D11ScriptBackend.h"
 #include "../../../Core/PoolIndex.h"
+#include "../../../Core/IniParam.h"
+#include "../../../Core/Commands/FlowCommands.h"
+#include "../../../Core/Commands/RunCommands.h"
+#include "../../../Core/Commands/IfCommand.h"
+#include "../../../Core/Commands/CopyCommandList.h"
+#include "../../../Core/Commands/AssignmentCommands.h"
+#include "../../../Core/Commands/PoolVariableOperation.h"
+#include "../../../Core/Commands/PoolCopyOperation.h"
+#include "../../../Core/Commands/PoolRangeCopy.h"
+#include "../../../Core/Commands/ResetPerFrameLimits.h"
+#include "../../../Core/Commands/FilterCopy.h"
+#include "../../../Core/Commands/ConditionalSlotCopy.h"
 #include "../../../Script/Expressions/Expression.h"
 #include "../../../Script/Commands/FlowControl.h"
 
@@ -87,25 +99,24 @@ public:
 	void run(CommandListState*) override;
 };
 
-class ExplicitCommandListSection
-{
-public:
-	CommandList command_list;
-	CommandList post_command_list;
-};
+// One explicit command list section, as stored in explicitCommandListSections.
+// The shape moved to Core (RunCommands.h) so the portable command can hold a
+// pointer to it; CommandList is xxmi::ScriptProgram, so the two are the same
+// type and there is exactly one definition.
+using ExplicitCommandListSection = xxmi::ExplicitCommandListSection;
 
-typedef std::unordered_map<std::wstring, class ExplicitCommandListSection> ExplicitCommandListSections;
+typedef std::unordered_map<std::wstring, ExplicitCommandListSection> ExplicitCommandListSections;
 extern ExplicitCommandListSections explicitCommandListSections;
 
+// Runs an explicit command list section. The run logic lives in the portable
+// Core command; the adapter mirrors the parse-time fields into it and runs
+// each nested list through RunD3D11Script so the observer instrumentation
+// (profiling) is unchanged.
 class RunExplicitCommandList : public D3D11ScriptCommand {
 public:
-	ExplicitCommandListSection *command_list_section;
-	bool run_pre_and_post_together;
+	xxmi::RunExplicitCommandList portable;
 
-	RunExplicitCommandList() :
-		command_list_section(NULL),
-		run_pre_and_post_together(false)
-	{}
+	RunExplicitCommandList() = default;
 
 	void run(CommandListState*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
@@ -116,10 +127,10 @@ public:
 // whatever it is you are using it for.
 class RunLinkedCommandList : public D3D11ScriptCommand {
 public:
-	CommandList *link;
+	xxmi::RunLinkedCommandList portable;
 
 	RunLinkedCommandList(CommandList *link) :
-		link(link)
+		portable(link)
 	{}
 
 	void run(CommandListState*) override;
@@ -257,10 +268,10 @@ public:
 
 class SkipCommand : public D3D11ScriptCommand {
 public:
-	wstring ini_section;
+	xxmi::SkipCommand portable;
 
 	SkipCommand(wstring section) :
-		ini_section(section)
+		portable(std::move(section))
 	{}
 
 	void run(CommandListState*) override;
@@ -271,10 +282,10 @@ public:
 // to abort command list execution if a specific depth target is in use.
 class AbortCommand : public D3D11ScriptCommand {
 public:
-	wstring ini_section;
+	xxmi::AbortCommand portable;
 
 	AbortCommand(wstring section) :
-		ini_section(section)
+		portable(std::move(section))
 	{}
 
 	void run(CommandListState*) override;
@@ -1256,11 +1267,13 @@ public:
 	ResourceFilterTarget dst;
 	ResourceCopyOptions options;
 
-	void CopyFilterToFilter(CommandListState* state);
-
 	void run(CommandListState*) override;
 
 private:
+	// The dispatch shape is portable (Core FilterCopy.h); the failed_root
+	// cycle detection compares ResourceFilter* roots, so it stays here in the
+	// injected copy_filter_fields callback:
+	xxmi::ResourceFilterCopyOperation portable;
 	ResourceFilter* failed_root = nullptr;
 };
 
@@ -1411,6 +1424,11 @@ public:
 private:
 	// The branch whose condition holds, or NULL when no branch is taken:
 	ConditionalSlotBranch* MatchingBranch(CommandListState *state);
+
+	// Branch matching and dispatch are portable (Core ConditionalSlotCopy.h);
+	// the deferred-binding handoff stays here, injected per run:
+	void SyncPortableBranches(CommandListState *state);
+	xxmi::ConditionalSlotCopyOperation portable;
 };
 
 void merge_shader_resource_batches(CommandList *command_list);
@@ -1468,6 +1486,7 @@ private:
 	// INVALID is an error that was already logged:
 	enum class Order { FORWARD, BACKWARD, NONE, INVALID };
 
+	static void WarnWraps(void *context);
 	Order CopyOrder(int src_first, int dst_first, unsigned count);
 	void CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index);
 };
@@ -1483,6 +1502,10 @@ public:
 	void run(CommandListState*) override;
 
 private:
+	// The dispatch shape is portable (Core PoolCopyOperation.h); the pool
+	// actions and the failed_root cycle logic stay in the backend and are
+	// injected as callbacks:
+	xxmi::PoolCopyOperation portable;
 	CustomResourcePool* failed_root = nullptr;
 };
 
@@ -1788,9 +1811,8 @@ public:
 	ParamOverrideType type;
 	float val;
 
-	// For INI_PARAM type:
-	float DirectX::XMFLOAT4::*param_component;
-	int param_idx;
+	// For INI_PARAM type (Core IniParamRef slot model):
+	xxmi::core::IniParamRef param;
 
 	// For VARIABLE type:
 	float *var_ftarget;
@@ -1807,8 +1829,7 @@ public:
 		CommandListToken(pos, token),
 		type(ParamOverrideType::INVALID),
 		val(FLT_MAX),
-		param_component(NULL),
-		param_idx(0),
+		param(0, xxmi::core::IniParamComponent::Type::X),
 		var_ftarget(NULL),
 		scissor(0)
 	{}
@@ -1865,15 +1886,18 @@ public:
 
 class ParamOverride : public AssignmentCommand {
 public:
-	int param_idx;
-	float DirectX::XMFLOAT4::*param_component;
+	// Delegates to the portable Core command; the param slot resolves to
+	// &G->iniParams[idx][component] through the flat IniParamRef slot:
+	xxmi::core::IniParamRef param;
 
 	ParamOverride() :
-		param_idx(-1),
-		param_component(NULL)
+		param(-1, xxmi::core::IniParamComponent::Type::INVALID)
 	{}
 
 	void run(CommandListState*) override;
+
+private:
+	xxmi::ParamOverride portable;
 };
 
 class VariableAssignment : public AssignmentCommand {
@@ -1885,17 +1909,22 @@ public:
 	{}
 
 	void run(CommandListState*) override;
+
+private:
+	xxmi::VariableAssignment portable;
 };
 
 class PoolVariableOperation : public AssignmentCommand {
 public:
 	ResourceCopyTarget dst;
 
-	void SetVariableValue(CommandListState* state, CommandListVariable* dst, float value);
-	void SetAllPoolVariables(CommandListState* state, float value);
-
 	bool optimise(xxmi::d3d11::D3D11Device* device) override;
 	void run(CommandListState*) override;
+
+private:
+	// The variable-write shape is portable (Core PoolVariableOperation.h);
+	// per-run pool resolution is injected as the get_variable callback:
+	xxmi::PoolVariableOperation portable;
 };
 
 class IfCommand : public D3D11ScriptCommand, public xxmi::ConditionalBranches {
@@ -1912,6 +1941,12 @@ public:
 	void run(CommandListState*) override;
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+
+private:
+	// The run logic is portable (Core IfCommand.h); the branch lists stay
+	// owned by this class and its registries and are mirrored into the
+	// portable command at run time:
+	xxmi::IfCommand portable;
 };
 
 class CommandPlaceholder : public D3D11ScriptCommand {
@@ -2042,6 +2077,10 @@ public:
 	{}
 
 	void run(CommandListState*) override;
+
+private:
+	// Delegates to the portable Core command with the counter pointers injected:
+	xxmi::ResetPerFrameLimitsCommand portable;
 };
 
 class FrameAnalysisChangeOptionsCommand : public D3D11ScriptCommand {
@@ -2078,13 +2117,10 @@ public:
 class CopyCommandListCommand : public D3D11ScriptCommand
 {
 public:
-	ExplicitCommandListSection* dst;
-	ExplicitCommandListSection* src;
+	// Delegates to the portable Core command, which holds the sections.
+	xxmi::CopyCommandListCommand portable;
 
 	virtual void run(CommandListState* state) override;
-
-private:
-	CommandList* failed_root = nullptr;
 };
 
 bool ParseRunExplicitCommandList(const wchar_t *section,

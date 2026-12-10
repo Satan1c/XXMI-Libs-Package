@@ -25,8 +25,7 @@ void Override::ParseIniSection(LPCWSTR section)
 	IniSectionVector *section_vec = NULL;
 	IniSectionVector::iterator entry;
 	CommandListVariable *var = NULL;
-	float DirectX::XMFLOAT4::*param_component;
-	int param_idx;
+	OverrideParam param;
 	float val;
 	wchar_t buf[MAX_PATH];
 	wstring ini_namespace;
@@ -35,13 +34,13 @@ void Override::ParseIniSection(LPCWSTR section)
 
 	GetIniSection(&section_vec, section);
 	for (entry = section_vec->begin(); entry < section_vec->end(); entry++) {
-		if (ParseIniParamName(entry->first.c_str(), &param_idx, &param_component)) {
+		if (ParseIniParamName(entry->first.c_str(), &param)) {
 			val = GetIniFloat(section, entry->first.c_str(), FLT_MAX, NULL);
 			if (val != FLT_MAX) {
 				// Reserve space in IniParams for this variable:
-				G->iniParamsReserved = std::max(G->iniParamsReserved, param_idx + 1);
+				G->iniParamsReserved = std::max(G->iniParamsReserved, param.idx + 1);
 
-				mOverrideParams[OverrideParam(param_idx, param_component)] = val;
+				mOverrideParams[param] = val;
 			}
 		} else if (entry->first.c_str()[0] == L'$') {
 			CommandArgumentReader args(L"preset", entry->first, section, &entry->ini_namespace, nullptr);
@@ -247,8 +246,7 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 	IniSectionVector *section_vec = NULL;
 	IniSectionVector::iterator entry;
 	CommandListVariable *var = NULL;
-	float DirectX::XMFLOAT4::*param_component;
-	int param_idx;
+	OverrideParam param;
 	float val;
 
 	wrap = GetIniBool(section, L"wrap", true, NULL);
@@ -256,11 +254,11 @@ void KeyOverrideCycle::ParseIniSection(LPCWSTR section)
 
 	GetIniSection(&section_vec, section);
 	for (entry = section_vec->begin(); entry < section_vec->end(); entry++) {
-		if (ParseIniParamName(entry->first.c_str(), &param_idx, &param_component)) {
+		if (ParseIniParamName(entry->first.c_str(), &param)) {
 			// Reserve space in IniParams for this variable:
-			G->iniParamsReserved = std::max(G->iniParamsReserved, param_idx + 1);
+			G->iniParamsReserved = std::max(G->iniParamsReserved, param.idx + 1);
 
-			GetIniString(section, entry->first.c_str(), 0, &param_bufs[OverrideParam(param_idx, param_component)].buf);
+			GetIniString(section, entry->first.c_str(), 0, &param_bufs[param].buf);
 		} else if (entry->first.c_str()[0] == L'$') {
 			CommandArgumentReader args(L"key", entry->first, section, &entry->ini_namespace, nullptr);
 			if (!args.GetVariable(var, false))
@@ -348,7 +346,7 @@ bool Override::MatchesCurrent(xxmi::d3d11::D3D11Device *device)
 		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
 			val = transition->second.target;
 		else
-			val = G->iniParams[i->first.idx].*i->first.component;
+			val = ini_param_value(i->first, G->iniParams.data());
 
 		if (i->second != val)
 			return false;
@@ -604,7 +602,7 @@ void OverrideTransition::ScheduleTransition(xxmi::d3d11::D3D11Device *wrapper,
 
 	for (i = targets->begin(); i != targets->end(); i++) {
 		StringCchPrintfA(buf, 8, "%c%.0i", i->first.chr(), i->first.idx);
-		_ScheduleTransition(&params[i->first], buf, G->iniParams[i->first.idx].*i->first.component,
+		_ScheduleTransition(&params[i->first], buf, ini_param_value(i->first, G->iniParams.data()),
 				i->second, now, time, transition_type);
 	}
 	for (j = var_targets->begin(); j != var_targets->end(); j++) {
@@ -662,7 +660,7 @@ void OverrideTransition::UpdateTransitions(xxmi::d3d11::D3D11Device *wrapper)
 		LogDebugNoNL(" IniParams remapped to ");
 		for (i = params.begin(); i != params.end();) {
 			float val = _UpdateTransition(&i->second, now);
-			G->iniParams[i->first.idx].*i->first.component = val;
+			ini_param_value(i->first, G->iniParams.data()) = val;
 			LogDebugNoNL("%c%.0i=%#.2g, ", i->first.chr(), i->first.idx, val);
 			if (i->second.time == -1)
 				i = params.erase(i);
@@ -756,7 +754,7 @@ void OverrideGlobalSave::Save(xxmi::d3d11::D3D11Device *wrapper, Override *prese
 		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
 			val = transition->second.target;
 		else
-			val = G->iniParams[i->first.idx].*i->first.component;
+			val = ini_param_value(i->first, G->iniParams.data());
 
 		preset->mSavedParams[i->first] = val;
 		params[i->first].Save(val);

@@ -93,9 +93,9 @@ static void cto_warn_post_commands(CommandList *command_list)
 			// Run commands can be the culprits themselves, or
 			// what they contain, so list the run command and
 			// recurse into the command lists it calls:
-			if (run_command->run_pre_and_post_together)
-				cto_warn_post_commands(&run_command->command_list_section->command_list);
-			cto_warn_post_commands(&run_command->command_list_section->post_command_list);
+			if (run_command->portable.run_pre_and_post_together)
+				cto_warn_post_commands(&run_command->portable.command_list_section->command_list);
+			cto_warn_post_commands(&run_command->portable.command_list_section->post_command_list);
 		}
 	}
 }
