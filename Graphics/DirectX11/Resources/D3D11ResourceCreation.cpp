@@ -154,7 +154,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 	D3D11_BUFFER_DESC newDesc;
 	const D3D11_BUFFER_DESC *pNewDesc = NULL;
 
-	LogDebug("HackerDevice::CreateBuffer called\n");
+	LogDebug("D3D11Device::CreateBuffer called\n");
 	if (pDesc)
 		LogDebugResourceDesc(pDesc);
 
@@ -206,7 +206,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_
 	const D3D11_TEXTURE1D_DESC *pNewDesc = NULL;
 	uint32_t data_hash, hash;
 
-	LogDebug("HackerDevice::CreateTexture1D called\n");
+	LogDebug("D3D11Device::CreateTexture1D called\n");
 	if (pDesc)
 		LogDebugResourceDesc(pDesc);
 
@@ -272,7 +272,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 	D3D11_TEXTURE2D_DESC newDesc;
 	const D3D11_TEXTURE2D_DESC *pNewDesc = NULL;
 
-	LogDebug("HackerDevice::CreateTexture2D called with parameters\n");
+	LogDebug("D3D11Device::CreateTexture2D called with parameters\n");
 	if (pDesc)
 		LogDebugResourceDesc(pDesc);
 	if (pInitialData && pInitialData->pSysMem)
@@ -365,7 +365,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 	D3D11_TEXTURE3D_DESC newDesc;
 	const D3D11_TEXTURE3D_DESC *pNewDesc = NULL;
 
-	LogInfo("HackerDevice::CreateTexture3D called with parameters\n");
+	LogInfo("D3D11Device::CreateTexture3D called with parameters\n");
 	if (pDesc)
 		LogDebugResourceDesc(pDesc);
 	if (pInitialData && pInitialData->pSysMem) {
@@ -427,7 +427,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShaderResourceView(ID3D11Resource *pResource, const D3D11_SHADER_RESOURCE_VIEW_DESC *pDesc, ID3D11ShaderResourceView **ppSRView)
 {
-	LogDebug("HackerDevice::CreateShaderResourceView called\n");
+	LogDebug("D3D11Device::CreateShaderResourceView called\n");
 
 	HRESULT hr = _orig->CreateShaderResourceView(pResource, pDesc, ppSRView);
 

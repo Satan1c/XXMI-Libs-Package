@@ -109,7 +109,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCustomInputLayout(const D3D11_INPUT_ELEMENT_DESC *pInputElementDescs, UINT NumElements, const void *pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, ID3D11InputLayout **ppInputLayout)
 {
-	LogDebug("HackerDevice::CreateCustomInputLayout(%s@%p) called ppInputLayout=%p pShaderSignature=%p BytecodeLength=%zu\n",
+	LogDebug("D3D11Device::CreateCustomInputLayout(%s@%p) called ppInputLayout=%p pShaderSignature=%p BytecodeLength=%zu\n",
 		type_name(this), this, ppInputLayout, pShaderBytecodeWithInputSignature, BytecodeLength);
 
 	if (!ppInputLayout)
@@ -143,7 +143,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCustomInputLayout(cons
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateInputLayout(const D3D11_INPUT_ELEMENT_DESC *pInputElementDescs, UINT NumElements, const void *pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, ID3D11InputLayout **ppInputLayout)
 {
-	LogDebug("HackerDevice::CreateInputLayout(%s@%p) called ppInputLayout=%p pShaderSignature=%p BytecodeLength=%zu\n",
+	LogDebug("D3D11Device::CreateInputLayout(%s@%p) called ppInputLayout=%p pShaderSignature=%p BytecodeLength=%zu\n",
 		type_name(this), this, ppInputLayout, pShaderBytecodeWithInputSignature, BytecodeLength);
 
 	if (!ppInputLayout)
