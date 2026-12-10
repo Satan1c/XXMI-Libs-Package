@@ -16,7 +16,7 @@
 #include "Resources/SlotCache.h"
 
 // {A3046B1E-336B-4D90-9FD6-234BC09B8687}
-DEFINE_GUID(IID_HackerContext,
+DEFINE_GUID(IID_D3D11Context,
 0xa3046b1e, 0x336b, 0x4d90, 0x9f, 0xd6, 0x23, 0x4b, 0xc0, 0x9b, 0x86, 0x87);
 
 
@@ -135,7 +135,7 @@ private:
 
 	FlatHashMap<UINT, ID3D11Buffer*> mReadbackBuffers = FlatHashMap<UINT, ID3D11Buffer*>(64);
 
-	// These private methods are utility routines for HackerContext.
+	// These private methods are utility routines for D3D11Context.
 	void BeforeDraw(DrawContext &data);
 	void AfterDraw(DrawContext &data);
 	bool BeforeDispatch(DispatchContext *context);
@@ -206,7 +206,7 @@ private:
 
 protected:
 	// Allow FrameAnalysisContext access to these as an interim measure
-	// until it has been further decoupled from HackerContext. Be wary of
+	// until it has been further decoupled from D3D11Context. Be wary of
 	// relying on these - they will be zero in release mode with no
 	// ShaderOverrides / ShaderRegex:
 	UINT64 mCurrentVertexShader;
@@ -219,7 +219,7 @@ protected:
 public:
 	// Takes ownership of one reference to pContext1.
 	// The caller must not release that reference after a successful call.
-	static D3D11Context* Create(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, D3D11Device* pHackerDevice, bool immediate);
+	static D3D11Context* Create(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, D3D11Device* pDevice, bool immediate);
 
 	D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
 	virtual ~D3D11Context();
