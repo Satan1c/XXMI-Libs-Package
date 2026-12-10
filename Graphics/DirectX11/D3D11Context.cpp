@@ -8,7 +8,7 @@
 
 // This gives us access to every D3D11 call for a Context, and override the pieces needed.
 // Hierarchy:
-//  HackerContext <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
+//  D3D11Context <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
 
 #include <d3d11_3.h>
 
@@ -28,7 +28,7 @@
 
 static xxmi::d3d11::D3D11Context* CreateContextWrapper(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1)
 {
-	// We can either create a straight HackerContext, or a souped up
+	// We can either create a straight D3D11Context, or a souped up
 	// FrameAnalysisContext that provides more functionality, at the cost
 	// of a slight performance penalty that may marginally (1fps) reduces
 	// the framerate in CPU bound games. We can't change this decision
@@ -58,13 +58,13 @@ static xxmi::d3d11::D3D11Context* CreateContextWrapper(ID3D11Device1 *pDevice1, 
 		return new FrameAnalysisContext(pDevice1, pContext1);
 	}
 
-	LogInfo("  Creating HackerContext - frame analysis log will not be available\n");
+	LogInfo("  Creating D3D11Context - frame analysis log will not be available\n");
 	return new xxmi::d3d11::D3D11Context(pDevice1, pContext1);
 }
 
-xxmi::d3d11::D3D11Context* xxmi::d3d11::D3D11Context::Create(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, xxmi::d3d11::D3D11Device* pHackerDevice, bool immediate)
+xxmi::d3d11::D3D11Context* xxmi::d3d11::D3D11Context::Create(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, xxmi::d3d11::D3D11Device* pDevice, bool immediate)
 {
-	if (pDevice1 == nullptr || pContext1 == nullptr || pHackerDevice == nullptr)
+	if (pDevice1 == nullptr || pContext1 == nullptr || pDevice == nullptr)
 		return nullptr;
 
 	const D3D11_DEVICE_CONTEXT_TYPE type = pContext1->GetType();
@@ -73,21 +73,21 @@ xxmi::d3d11::D3D11Context* xxmi::d3d11::D3D11Context::Create(ID3D11Device1* pDev
 	if (context == nullptr)
 		return nullptr;
 
-	// A deferred context must keep its HackerDevice alive independently.
-	// The immediate context is owned by HackerDevice, so it must not acquire another device reference here.
+	// A deferred context must keep its D3D11Device alive independently.
+	// The immediate context is owned by D3D11Device, so it must not acquire another device reference here.
 	if (type == D3D11_DEVICE_CONTEXT_DEFERRED)
-		pHackerDevice->AddRef();
+		pDevice->AddRef();
 
 	// Establish the relationship before binding resources.
-	// Binding can access the owning HackerDevice through the context.
-	context->SetD3D11Device(pHackerDevice);
+	// Binding can access the owning D3D11Device through the context.
+	context->SetD3D11Device(pDevice);
 	context->Bind3DMigotoResources();
 
 	if (immediate && !G->constants_run)
 		context->InitIniParams();
 
-	COM_LOG_INFO("[HackerContext][CREATE]: this=%p@%p type=%s device=%p",
-		context, pContext1, type == D3D11_DEVICE_CONTEXT_IMMEDIATE ? "immediate" : "deferred", pHackerDevice);
+	COM_LOG_INFO("[D3D11Context][CREATE]: this=%p@%p type=%s device=%p",
+		context, pContext1, type == D3D11_DEVICE_CONTEXT_IMMEDIATE ? "immediate" : "deferred", pDevice);
 
 	return context;
 }
@@ -96,7 +96,7 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 {
 	mOrigDevice1 = pDevice1;
 	_orig = pContext1;
-	mHackerDevice = NULL;
+	mDevice = NULL;
 
 	memset(mCurrentVertexBuffers, 0, sizeof(mCurrentVertexBuffers));
 	mCurrentIndexBuffer = 0;
@@ -141,20 +141,20 @@ xxmi::d3d11::D3D11Context::~D3D11Context()
 	});
 
 	if (_orig->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED)
-		mHackerDevice->Release();
+		mDevice->Release();
 }
 
-// Save the corresponding HackerDevice, as we need to use it periodically to get
+// Save the corresponding D3D11Device, as we need to use it periodically to get
 // access to the StereoParams.
 
 void xxmi::d3d11::D3D11Context::SetD3D11Device(xxmi::d3d11::D3D11Device *pDevice)
 {
-	mHackerDevice = pDevice;
+	mDevice = pDevice;
 }
 
 xxmi::d3d11::D3D11Device* xxmi::d3d11::D3D11Context::GetD3D11Device()
 {
-	return mHackerDevice;
+	return mDevice;
 }
 
 // Use this one when you specifically don't want calls through this object to
@@ -171,14 +171,14 @@ ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::AddRef(void)
 {
 	ID3D11DeviceContext1* const orig = _orig;
 
-	// The immediate context is owned by HackerDevice.
+	// The immediate context is owned by D3D11Device.
 	// External references share the device's reference count.
 	if (orig->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)
 	{
-		xxmi::d3d11::D3D11Device* const device = mHackerDevice;
+		xxmi::d3d11::D3D11Device* const device = mDevice;
 		const ULONG ref_device = device->AddRef();
 		const ULONG ref = ref_device > 0 ? ref_device - 1 : 0;
-		//LogDebug("[HackerContext]: AddRef(%p) -> ref=%lu ref_device=%lu (type=immediate device=%p this=%p@%p)", this, ref, ref_device, device, this, orig);
+		//LogDebug("[D3D11Context]: AddRef(%p) -> ref=%lu ref_device=%lu (type=immediate device=%p this=%p@%p)", this, ref, ref_device, device, this, orig);
 		return ref;
 	}
 
@@ -187,7 +187,7 @@ ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::AddRef(void)
 	// context alive for this wrapper reference.
 	const ULONG ref_orig = orig->AddRef();
 	const ULONG ref = static_cast<ULONG>(InterlockedIncrement(&_ref));
-	//LogDebug("[HackerContext]: AddRef(%p) -> ref=%lu ref_orig=%lu (type=deferred this=%p@%p)", this, ref, ref_orig, this, orig);
+	//LogDebug("[D3D11Context]: AddRef(%p) -> ref=%lu ref_orig=%lu (type=deferred this=%p@%p)", this, ref, ref_orig, this, orig);
 	return ref;
 }
 
@@ -196,14 +196,14 @@ STDMETHODIMP_(ULONG) xxmi::d3d11::D3D11Context::Release(THIS)
 	const void* const wrapper = this;
 	ID3D11DeviceContext1* const orig = _orig;
 
-	// Immediate context references are delegated to HackerDevice.
+	// Immediate context references are delegated to D3D11Device.
 	if (orig->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)
 	{
-		xxmi::d3d11::D3D11Device* const device = mHackerDevice;
+		xxmi::d3d11::D3D11Device* const device = mDevice;
 		// Release may destroy this context wrapper, so save values first.
 		const ULONG device_ref = device->Release();
 		const ULONG ref = device_ref > 0 ? device_ref - 1 : 0;
-		//LogDebug("[HackerContext]: Release(%p) -> ref=%lu device_ref=%lu (type=immediate device=%p this=%p@%p)\n", wrapper, ref, device_ref, device, wrapper, orig);
+		//LogDebug("[D3D11Context]: Release(%p) -> ref=%lu device_ref=%lu (type=immediate device=%p this=%p@%p)\n", wrapper, ref, device_ref, device, wrapper, orig);
 		return ref;
 	}
 
@@ -213,38 +213,38 @@ STDMETHODIMP_(ULONG) xxmi::d3d11::D3D11Context::Release(THIS)
 	if (ref != 0)
 	{
 		const ULONG ref_orig = orig->Release();
-		//LogDebug("[HackerContext]: Release(%p) -> ref=%ld ref_orig=%lu (type=deferred this=%p@%p)\n", wrapper, ref, ref_orig, wrapper, orig);
+		//LogDebug("[D3D11Context]: Release(%p) -> ref=%ld ref_orig=%lu (type=deferred this=%p@%p)\n", wrapper, ref, ref_orig, wrapper, orig);
 		return static_cast<ULONG>(ref);
 	}
 
-	xxmi::d3d11::D3D11Device* const device = mHackerDevice;
+	xxmi::d3d11::D3D11Device* const device = mDevice;
 
 	// The destructor releases the deferred context's device reference.
 	delete this;
 
 	const ULONG ref_orig = orig->Release();
 
-	COM_LOG_INFO("[HackerContext][DESTROY]: ref=0 ref_orig=%lu (type=deferred device=%p this=%p@%p)", ref_orig, device, wrapper, orig);
+	COM_LOG_INFO("[D3D11Context][DESTROY]: ref=0 ref_orig=%lu (type=deferred device=%p this=%p@%p)", ref_orig, device, wrapper, orig);
 
 	return 0;
 }
 
-// Releases the one native immediate-context reference owned by HackerDevice.
-// This must not call HackerDevice::Release again, since the device is already in its final-release path.
+// Releases the one native immediate-context reference owned by D3D11Device.
+// This must not call D3D11Device::Release again, since the device is already in its final-release path.
 void xxmi::d3d11::D3D11Context::ReleaseDeviceReference()
 {
 	const void* const wrapper = this;
 	ID3D11DeviceContext1* const orig = _orig;
-	xxmi::d3d11::D3D11Device* const device = mHackerDevice;
+	xxmi::d3d11::D3D11Device* const device = mDevice;
 
-	mHackerDevice = nullptr;
+	mDevice = nullptr;
 
 	// The wrapper destructor still needs the native context to be alive.
 	delete this;
 
 	const ULONG ref_orig = orig->Release();
 
-	COM_LOG_INFO("[HackerContext][DESTROY]: ref=0 ref_orig=%lu (type=immediate device=%p this=%p@%p)", ref_orig, device, wrapper, orig);
+	COM_LOG_INFO("[D3D11Context][DESTROY]: ref=0 ref_orig=%lu (type=immediate device=%p this=%p@%p)", ref_orig, device, wrapper, orig);
 }
 
 bool xxmi::d3d11::D3D11Context::check_and_upgrade_interface(REFIID riid)
@@ -282,7 +282,7 @@ bool xxmi::d3d11::D3D11Context::check_and_upgrade_interface(REFIID riid)
 			_orig = static_cast<ID3D11DeviceContext1*>(new_interface);
 			_interface_version = version;
 
-			COM_LOG_INFO("[HackerContext][INTERFACE_UPGRADE]: ID3D11DeviceContext%hu -> ID3D11DeviceContext%hu (wrapper=%p original_before=%p original_after=%p)",
+			COM_LOG_INFO("[D3D11Context][INTERFACE_UPGRADE]: ID3D11DeviceContext%hu -> ID3D11DeviceContext%hu (wrapper=%p original_before=%p original_after=%p)",
 				static_cast<unsigned int>(previous_version), static_cast<unsigned int>(_interface_version), this, previous, _orig);
 		}
 
@@ -298,7 +298,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::QueryInterface(
 {
 	if (!ppvObj)
 	{
-		LogDebug("[HackerContext]: QueryInterface(%s) -> NULL_OUTPUT_POINTER (hr=0x%08X via=error this=%p@%p)\n",
+		LogDebug("[D3D11Context]: QueryInterface(%s) -> NULL_OUTPUT_POINTER (hr=0x%08X via=error this=%p@%p)\n",
 			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_POINTER), this, _orig);
 		return E_POINTER;
 	}
@@ -309,7 +309,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::QueryInterface(
 	{
 		AddRef();
 		*ppvObj = this;
-		LogDebug("[HackerContext]: QueryInterface(%s) -> %p (hr=0x%08X via=wrapper this=%p@%p)\n",
+		LogDebug("[D3D11Context]: QueryInterface(%s) -> %p (hr=0x%08X via=wrapper this=%p@%p)\n",
 			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
 		return S_OK;
 	}
@@ -319,7 +319,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::QueryInterface(
 	{
 		_orig->AddRef();
 		*ppvObj = _orig;
-		LogDebug("[HackerContext]: QueryInterface(%s) -> %p (hr=0x%08X via=unwrapped_original this=%p@%p)\n",
+		LogDebug("[D3D11Context]: QueryInterface(%s) -> %p (hr=0x%08X via=unwrapped_original this=%p@%p)\n",
 			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
 		return S_OK;
 	}
@@ -328,7 +328,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::QueryInterface(
 		riid == __uuidof(ID3D11DeviceContext3) ||
 		riid == __uuidof(ID3D11DeviceContext4))
 	{
-		LogDebug("[HackerContext]: QueryInterface(%s) -> NOT_IMPLEMENTED (hr=0x%08X via=blocked this=%p@%p)\n",
+		LogDebug("[D3D11Context]: QueryInterface(%s) -> NOT_IMPLEMENTED (hr=0x%08X via=blocked this=%p@%p)\n",
 			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_NOINTERFACE), this, _orig);
 		return E_NOINTERFACE;
 	}
@@ -340,7 +340,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::QueryInterface(
 	//   ID3D11VideoContext3 {A9E2FAA0-CB39-418F-A0B7-D8AAD4DE672E}
 
 	HRESULT hr = _orig->QueryInterface(riid, ppvObj);
-	LogDebug("[HackerContext]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
+	LogDebug("[D3D11Context]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
 		NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
 
 	return hr;
@@ -354,8 +354,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::QueryInterface(
 // But the method signature cannot be altered.
 // Since we can't alter what the object has stored, this returns just
 // the superclass call.  If the object was created correctly, that should
-// be a HackerDevice object.
-// The previous version of this call would fetch the HackerDevice from a list
+// be a D3D11Device object.
+// The previous version of this call would fetch the D3D11Device from a list
 // and thus this new approach may be broken.
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GetDevice(THIS_
@@ -365,12 +365,12 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GetDevice(THIS_
 	if (ppDevice == nullptr)
 		return;
 
-	LogDebug("HackerContext::GetDevice(%s@%p) returns %p\n", type_name(this), this, mHackerDevice);
+	LogDebug("D3D11Context::GetDevice(%s@%p) returns %p\n", type_name(this), this, mDevice);
 
-	if (mHackerDevice != nullptr)
+	if (mDevice != nullptr)
 	{
-		mHackerDevice->AddRef();
-		*ppDevice = mHackerDevice;
+		mDevice->AddRef();
+		*ppDevice = mDevice;
 		return;
 	}
 
@@ -385,7 +385,7 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::GetPrivateData(THIS_
 	/* [annotation] */
 	__out_bcount_opt(*pDataSize)  void *pData)
 {
-	LogDebug("HackerContext::GetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+	LogDebug("D3D11Context::GetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
 	HRESULT hr = _orig->GetPrivateData(guid, pDataSize, pData);
 	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
@@ -401,7 +401,7 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::SetPrivateData(THIS_
 	/* [annotation] */
 	__in_bcount_opt(DataSize)  const void *pData)
 {
-	LogInfo("HackerContext::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+	LogInfo("D3D11Context::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 	LogInfo("  DataSize = %d\n", DataSize);
 
 	HRESULT hr = _orig->SetPrivateData(guid, DataSize, pData);
@@ -416,7 +416,7 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::SetPrivateDataInterface(THIS_
 	/* [annotation] */
 	__in_opt  const IUnknown *pData)
 {
-	LogInfo("HackerContext::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
+	LogInfo("D3D11Context::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
 	HRESULT hr = _orig->SetPrivateDataInterface(guid, pData);
 	LogInfo("  returns result = %x\n", hr);
@@ -1174,11 +1174,11 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 }
 
 // -----------------------------------------------------------------------------
-// Sort of HackerContext1
+// Sort of D3D11Context1
 //	Requires Win7 Platform Update
 
 // Hierarchy:
-//  HackerContext <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
+//  D3D11Context <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
 
 
 void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::DiscardView(

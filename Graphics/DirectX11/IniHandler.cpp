@@ -4163,17 +4163,17 @@ static void ToggleFullScreen(xxmi::d3d11::D3D11Device *device, void *private_dat
 
 static void ForceFullScreen(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HackerSwapChain *mHackerSwapChain = device->GetHackerSwapChain();
+	xxmi::d3d11::D3D11SwapChain *swapchain = device->GetSwapChain();
 	IDXGISwapChain1 *swap_chain;
 
 	LogInfo("> Switching to exclusive full screen mode\n");
 
-	if (!mHackerSwapChain) {
+	if (!swapchain) {
 		LogOverlay(LOG_DIRE, "force_full_screen_on_key: Unable to find swap chain\n");
 		return;
 	}
 
-	swap_chain = mHackerSwapChain->GetOrigSwapChain1();
+	swap_chain = swapchain->GetOrigSwapChain1();
 
 	swap_chain->SetFullscreenState(TRUE, NULL);
 	swap_chain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
@@ -4926,7 +4926,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 {
 	auto start = std::chrono::high_resolution_clock::now();
 
-	xxmi::d3d11::D3D11Context *mHackerContext = device->GetD3D11Context();
+	xxmi::d3d11::D3D11Context *context = device->GetD3D11Context();
 
 	{
 		// Serialize config reload against other threads that may access the global
@@ -4992,23 +4992,23 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	// Execute the [Constants] command list in the immediate context to
 	// initialise iniParams and perform any other custom initialisation the
 	// user may have defined:
-	if (mHackerContext) {
+	if (context) {
 		if (G->iniParams.size() != G->iniParamsReserved) {
 			LogInfo("  Resizing IniParams from %Ii to %d\n", G->iniParams.size(), G->iniParamsReserved);
 			device->CreateIniParamResources();
-			mHackerContext->Bind3DMigotoResources();
+			context->Bind3DMigotoResources();
 		}
 
-		mHackerContext->InitIniParams();
+		context->InitIniParams();
 	} else {
 		// We used to use GetImmediateContext here, which would ensure
-		// that the HackerContext had been created if it didn't exist
+		// that the D3D11Context had been created if it didn't exist
 		// for some reason, but that doesn't work in the case of
 		// hooking. I'm not positive we actually needed that (and if we
 		// did the [Present] command list would also be broken), so
 		// rather than continue to use it, issue a warning if the
-		// HackerContext doesn't exist.
-		LogOverlay(LOG_DIRE, "BUG: No HackerContext at ReloadConfig - please report this\n");
+		// D3D11Context doesn't exist.
+		LogOverlay(LOG_DIRE, "BUG: No D3D11Context at ReloadConfig - please report this\n");
 	}
 
 	// Handle unknown persistent variables discovered by LoadConfigFile().

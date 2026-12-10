@@ -28,7 +28,7 @@ private:
 	ID3D11DeviceContext1 *mOrigContext1 = nullptr;
 	LONG _ref = 1;
 
-	D3D11Context *mHackerContext;
+	D3D11Context *mContext;
 	D3D11SwapChain *mSwapChain;
 	std::unordered_map<uint64_t, D3D11InputLayout*> mInputLayoutCache;
 
@@ -109,14 +109,14 @@ public:
 
 	// Returns an AddRef'd D3D11Device.
 	// Creates and initializes one when the incoming object is not already associated with a live D3D11Device.
-	static HRESULT CreateOrGet(IUnknown* device, D3D11Device** ppHackerDevice, IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device);
+	static HRESULT CreateOrGet(IUnknown* device, D3D11Device** ppDevice, IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device);
 
 	D3D11Device(IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device, ID3D11Device1* original);
 	~D3D11Device();
 
 	HRESULT CreateIniParamResources();
 	void Create3DMigotoResources();
-	void SetD3D11Context(D3D11Context *pHackerContext);
+	void SetD3D11Context(D3D11Context *pContext);
 	void SetSwapChain(D3D11SwapChain *pSwapChain);
 
 	D3D11Context* GetD3D11Context();

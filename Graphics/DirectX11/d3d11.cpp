@@ -225,16 +225,16 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 		const HRESULT wrap_hr = xxmi::d3d11::D3D11Device::CreateOrGet(device, &device_proxy, adapter.get(), dxgi_device.get());
 		if (SUCCEEDED(wrap_hr) && device_proxy != nullptr)
 		{
-			// Drop the native output reference and replace it with the AddRef'd HackerDevice returned by CreateOrGet.
+			// Drop the native output reference and replace it with the AddRef'd D3D11Device returned by CreateOrGet.
 			device->Release();
 			device = device_proxy;
 
-			LogInfo("  HackerDevice %p created/retrieved for device %p\n", device_proxy, device_proxy->GetPassThroughOrigDevice1());
+			LogInfo("  D3D11Device %p created/retrieved for device %p\n", device_proxy, device_proxy->GetPassThroughOrigDevice1());
 		}
 		else
 		{
-			reshade::log::message(reshade::log::level::warning, "Unable to create HackerDevice (HRESULT %#x); passing through the native device.", wrap_hr);
-			LogInfo("  HackerDevice creation failed: %#x\n", wrap_hr);
+			reshade::log::message(reshade::log::level::warning, "Unable to create D3D11Device (HRESULT %#x); passing through the native device.", wrap_hr);
+			LogInfo("  D3D11Device creation failed: %#x\n", wrap_hr);
 		}
 //#if RESHADE_ADDON >= 2
 //		if (feature_level > orig_feature_level)
@@ -249,7 +249,7 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 
 		reshade::log::message(reshade::log::level::info, "Calling IDXGIFactory::CreateSwapChain:");
 
-		// XXMI: HackerSwapChain Entry Point
+		// XXMI: D3D11SwapChain Entry Point
 		hr = factory->CreateSwapChain(device, const_cast<DXGI_SWAP_CHAIN_DESC *>(pSwapChainDesc), ppSwapChain);
 	}
 

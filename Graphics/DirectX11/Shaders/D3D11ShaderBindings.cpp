@@ -117,16 +117,16 @@ template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
 void xxmi::d3d11::D3D11Context::BindResources()
 {
-	if (!mHackerDevice) {
+	if (!mDevice) {
 		LogInfo("  error querying device. Can't set INI parameters texture.\n");
 		return;
 	}
 
 	// Set constants from ini file if they exist
-	if (mHackerDevice->mIniResourceView && G->IniParamsReg >= 0) {
+	if (mDevice->mIniResourceView && G->IniParamsReg >= 0) {
 		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
 
-		(_orig->*OrigSetShaderResources)(G->IniParamsReg, 1, &mHackerDevice->mIniResourceView);
+		(_orig->*OrigSetShaderResources)(G->IniParamsReg, 1, &mDevice->mIniResourceView);
 	}
 }
 
@@ -142,7 +142,7 @@ void xxmi::d3d11::D3D11Context::Bind3DMigotoResources()
 	//
 	// Our new strategy is to bind them when the context is created, then
 	// make sure that they stay bound in the SetShaderResource() calls. We
-	// do this after the SetHackerDevice call because we need mHackerDevice
+	// do this after the SetD3D11Device call because we need mDevice
 	BindResources<&ID3D11DeviceContext::VSSetShaderResources>();
 	BindResources<&ID3D11DeviceContext::HSSetShaderResources>();
 	BindResources<&ID3D11DeviceContext::DSSetShaderResources>();
@@ -186,11 +186,11 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	// overhead won't matter and I don't want to forget about this if
 	// further command list optimisations cause [Constants] to bail out
 	// early and not consider update_params at all.
-	if (mHackerDevice->mIniTexture) {
-		hr = _orig->Map(mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (mDevice->mIniTexture) {
+		hr = _orig->Map(mDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 		if (SUCCEEDED(hr)) {
 			memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
-			_orig->Unmap(mHackerDevice->mIniTexture, 0);
+			_orig->Unmap(mDevice->mIniTexture, 0);
 			Profiling::iniparams_updates++;
 		} else {
 			LogInfo("InitIniParams: Map failed\n");
@@ -198,12 +198,12 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	}
 
 	// The command list will take care of initialising any non-zero values:
-	RunCommandList(mHackerDevice, this, &G->constants_command_list, NULL, false);
+	RunCommandList(mDevice, this, &G->constants_command_list, NULL, false);
 	// We don't consider persistent globals set in the [Constants] pre
 	// command list as making the user config file dirty, because this
 	// command list includes the user config file's [Constants] itself.
 	G->user_config_dirty = false;
-	RunCommandList(mHackerDevice, this, &G->post_constants_command_list, NULL, true);
+	RunCommandList(mDevice, this, &G->post_constants_command_list, NULL, true);
 
 	// Only want to run [Constants] on initial load and config reload. In
 	// some games we see additional DirectX devices & contexts being
@@ -236,17 +236,17 @@ void xxmi::d3d11::D3D11Context::SetShaderResources(UINT StartSlot, UINT NumViews
 {
 	ID3D11ShaderResourceView **override_srvs = NULL;
 
-	if (!mHackerDevice)
+	if (!mDevice)
 		return;
 
-	if (mHackerDevice->mIniResourceView && G->IniParamsReg >= 0) {
+	if (mDevice->mIniResourceView && G->IniParamsReg >= 0) {
 		if (NumViews > G->IniParamsReg - StartSlot) {
 			LogDebug("  Game attempted to unbind IniParams, pinning in slot %i\n", G->IniParamsReg);
 			if (!override_srvs) {
 				override_srvs = new ID3D11ShaderResourceView*[NumViews];
 				memcpy(override_srvs, ppShaderResourceViews, sizeof(ID3D11ShaderResourceView*) * NumViews);
 			}
-			override_srvs[G->IniParamsReg - StartSlot] = mHackerDevice->mIniResourceView;
+			override_srvs[G->IniParamsReg - StartSlot] = mDevice->mIniResourceView;
 		}
 	}
 
@@ -300,11 +300,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShader(THIS_
 
 	if (pPixelShader) {
 		// Set custom depth texture.
-		if (mHackerDevice->mZBufferResourceView)
+		if (mDevice->mZBufferResourceView)
 		{
 			LogDebug("  adding Z buffer to shader resources in slot 126.\n");
 
-			_orig->PSSetShaderResources(126, 1, &mHackerDevice->mZBufferResourceView);
+			_orig->PSSetShaderResources(126, 1, &mDevice->mZBufferResourceView);
 		}
 	}
 }

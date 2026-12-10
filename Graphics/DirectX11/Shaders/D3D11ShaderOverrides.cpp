@@ -76,7 +76,7 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		}
 	}
 
-	RunCommandListInScope(mHackerDevice, this, &shaderOverride->command_list, &data->call_info, false);
+	RunCommandListInScope(mDevice, this, &shaderOverride->command_list, &data->call_info, false);
 
 	if (ENABLE_LEGACY_FILTERS) {
 		// Deprecated since the logic can be moved into the shaders with far more flexibility
@@ -270,7 +270,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	// And bind the replaced shader in time for this draw call:
 	// VSBUGWORKAROUND: VS2013 toolchain has a bug that mistakes a member
 	// pointer called "SetShader" for the SetShader we have in
-	// HackerContext, even though the member pointer we were passed very
+	// D3D11Context, even though the member pointer we were passed very
 	// clearly points to a member function of ID3D11DeviceContext. VS2015
 	// toolchain does not suffer from this bug.
 	(_orig->*GetShaderVS2013BUGWORKAROUND)(&orig_shader, class_instances, &num_instances);

@@ -96,7 +96,7 @@ class DECLSPEC_UUID("A3046B1E-336B-4D90-9FD6-234BC09B8687") D3D11Context : publi
 private:
 	ID3D11Device1 *mOrigDevice1;
 	ID3D11DeviceContext1 * _orig;
-	D3D11Device *mHackerDevice;
+	D3D11Device *mDevice;
 
 	LONG _ref = 1;
 
