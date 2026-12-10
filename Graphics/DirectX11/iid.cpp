@@ -26,7 +26,6 @@
 #include <dxgi1_2.h>
 #include <d3d11_1.h>
 #include <dxgidebug.h>
-#include <d3d9.h>
 #include <d3d10_1.h>
 #include <d3d10shader.h>
 
@@ -96,38 +95,6 @@ static const struct IID_name known_interfaces[] = {
 	IID(IDXGISurface2),
 	IID(IDXGISwapChain),
 	IID(IDXGISwapChain1),
-
-	// D3D9 https://msdn.microsoft.com/en-us/library/windows/desktop/ff471470(v=vs.85).aspx
-	// ??? IID(ID3DXFile),
-	// ??? IID(ID3DXFileData),
-	// ??? IID(ID3DXFileEnumObject),
-	// ??? IID(ID3DXFileSaveData),
-	// ??? IID(ID3DXFileSaveObject),
-	IID(IDirect3D9),
-	IID(IDirect3DBaseTexture9),
-	IID(IDirect3DCubeTexture9),
-	IID(IDirect3DDevice9),
-	IID(IDirect3DIndexBuffer9),
-	IID(IDirect3DPixelShader9),
-	IID(IDirect3DQuery9),
-	IID(IDirect3DResource9),
-	IID(IDirect3DStateBlock9),
-	IID(IDirect3DSurface9),
-	IID(IDirect3DSwapChain9),
-	IID(IDirect3DTexture9),
-	IID(IDirect3DVertexBuffer9),
-	IID(IDirect3DVertexDeclaration9),
-	IID(IDirect3DVertexShader9),
-	IID(IDirect3DVolume9),
-	IID(IDirect3DVolumeTexture9),
-	// D3D9Ex
-	IID(IDirect3D9Ex),
-	IID(IDirect3D9ExOverlayExtension),
-	IID(IDirect3DAuthenticatedChannel9),
-	IID(IDirect3DCryptoSession9),
-	IID(IDirect3DDevice9Ex),
-	IID(IDirect3DDevice9Video),
-	IID(IDirect3DSwapChain9Ex),
 
 	// D3D10 https://msdn.microsoft.com/en-us/library/windows/desktop/bb205152(v=vs.85).aspx
 	IID(ID3D10BlendState),
