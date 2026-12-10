@@ -17,6 +17,8 @@
 #include "Graphics/Common/log.h"
 #include "crc32c.h"
 #include "Graphics/Common/util_min.h"
+#include "../../Core/Hash.h"
+#include "../../Core/IniParam.h"
 
 #include "D3D_Shaders\stdafx.h"
 
@@ -100,23 +102,11 @@ static uint32_t crc32c_hw(uint32_t seed, const void *buffer, size_t length)
 
 // Primary hash calculation for all shader file names.
 
-// 64 bit magic FNV-0 and FNV-1 prime
-#define FNV_64_PRIME ((UINT64)0x100000001b3ULL)
+// Moved to Core/Hash.cpp (same basis-0 start and byte sequence); the thin
+// wrapper keeps the backend call site unchanged:
 static UINT64 fnv_64_buf(const void *buf, size_t len)
 {
-	UINT64 hval = 0;
-	unsigned const char *bp = (unsigned const char *)buf;	/* start of buffer */
-	unsigned const char *be = bp + len;		/* beyond end of buffer */
-
-	// FNV-1 hash each octet of the buffer
-	while (bp < be)
-	{
-		// multiply by the 64 bit FNV magic prime mod 2^64 */
-		hval *= FNV_64_PRIME;
-		// xor the bottom with the current octet
-		hval ^= (UINT64)*bp++;
-	}
-	return hval;
+	return xxmi::core::fnv_64_buf(buf, len);
 }
 
 
@@ -237,62 +227,20 @@ static DECLSPEC_NORETURN void DoubleBeepExit()
 
 // -----------------------------------------------------------------------------------------------
 
-static int _autoicmp(const wchar_t *s1, const wchar_t *s2)
-{
-	return _wcsicmp(s1, s2);
-}
-static int _autoicmp(const char *s1, const char *s2)
-{
-	return _stricmp(s1, s2);
-}
-
-// To use this function be sure to terminate an EnumName_t list with {NULL, 0}
-// as it cannot use ArraySize on passed in arrays.
+// lookup_enum_val / lookup_enum_name / EnumName_t moved to Core/EnumName.h;
+// the using-declarations below keep every call site unchanged, including
+// the explicit instantiations. The Core bodies use ASCII towlower compares
+// instead of _wcsicmp/_wcsnicmp (all enum-name tables are ASCII).
+// lookup_enum_bit_names and parse_enum_option_string* stay here: they need
+// wsprintf and LogOverlayW.
 template <class T1, class T2>
-static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, T2 def, bool *found=NULL)
-{
-	for (; enum_names->name; enum_names++) {
-		if (!_autoicmp(name, enum_names->name)) {
-			if (found)
-				*found = true;
-			return enum_names->val;
-		}
-	}
+using EnumName_t = xxmi::EnumName_t<T1, T2>;
 
-	if (found)
-		*found = false;
-
-	return def;
-}
-template <class T1, class T2>
-static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, size_t len, T2 def, bool *found=NULL)
-{
-	for (; enum_names->name; enum_names++) {
-		if (!_wcsnicmp(name, enum_names->name, len)) {
-			if (found)
-				*found = true;
-			return enum_names->val;
-		}
-	}
-
-	if (found)
-		*found = false;
-
-	return def;
-}
-template <class T1, class T2>
-static T1 lookup_enum_name(struct EnumName_t<T1, T2> *enum_names, T2 val)
-{
-	for (; enum_names->name; enum_names++) {
-		if (val == enum_names->val)
-			return enum_names->name;
-	}
-
-	return NULL;
-}
+using xxmi::core::lookup_enum_val;
+using xxmi::core::lookup_enum_name;
 
 template <class T2>
-static wstring lookup_enum_bit_names(struct EnumName_t<const wchar_t*, T2> *enum_names, T2 val)
+static wstring lookup_enum_bit_names(EnumName_t<const wchar_t*, T2> *enum_names, T2 val)
 {
 	wstring ret;
 	T2 remaining = val;
@@ -328,7 +276,7 @@ static wstring lookup_enum_bit_names(struct EnumName_t<const wchar_t*, T2> *enum
 // unrecognised option will be returned. Multiple unrecognised options are
 // still considered errors.
 template <class T1, class T2, class T3>
-static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T3 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string(EnumName_t<T1, T2> *enum_names, T3 option_string, T1 *unrecognised)
 {
 	T3 ptr = option_string, cur;
 	T2 ret = (T2)0;
@@ -376,7 +324,7 @@ static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T3 opt
 // cannot use const, so the three argument template version above is to allow
 // both const and non-const types passed in.
 template <class T1, class T2>
-static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T1 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string(EnumName_t<T1, T2> *enum_names, T1 option_string, T1 *unrecognised)
 {
 	return parse_enum_option_string<T1, T2, T1>(enum_names, option_string, unrecognised);
 }
@@ -385,7 +333,7 @@ static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T1 opt
 // keyword and returns the position without throwing any errors. It also
 // doesn't modify the option_string, allowing it to be used with C++ strings.
 template <class T1, class T2>
-static T2 parse_enum_option_string_prefix(struct EnumName_t<T1, T2> *enum_names, T1 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string_prefix(EnumName_t<T1, T2> *enum_names, T1 option_string, T1 *unrecognised)
 {
 	T1 ptr = option_string, cur;
 	T2 ret = (T2)0;
@@ -917,42 +865,25 @@ static HRESULT CreateHLSLTextFile(UINT64 hash, string hlslText)
 
 // -----------------------------------------------------------------------------------------------
 
-// Parses the name of one of the IniParam constants: x, y, z, w, x1, y1, ..., z7, w7
+// Parses the name of one of the IniParam constants: x, y, z, w, x1, y1, ..., z7, w7.
+// Moved to Core/IniParam.h (plain float slot instead of the XMFLOAT4 member
+// pointer); the wrapper keeps the backend call sites unchanged:
 static bool ParseIniParamName(const wchar_t *name, int *idx, float DirectX::XMFLOAT4::**component)
 {
-	int ret, len1, len2;
-	wchar_t component_chr;
-	size_t length = wcslen(name);
+	xxmi::core::IniParamRef ref;
 
-	ret = swscanf_s(name, L"%lc%n%u%n", &component_chr, 1, &len1, idx, &len2);
-
-	// May or may not have matched index. Make sure entire string was
-	// matched either way and check index is valid if it was matched:
-	if (ret == 1 && len1 == length) {
-		*idx = 0;
-	} else if (ret == 2 && len2 == length) {
-		// No index validation here on purpose: the DX9-era component-index
-		// limit broke a bunch of mods when it was enforced in DX11.
-	} else {
+	if (!xxmi::core::ParseIniParamName(name, &ref))
 		return false;
-	}
 
-	switch (towlower(component_chr)) {
-		case L'x':
-			*component = &DirectX::XMFLOAT4::x;
-			return true;
-		case L'y':
-			*component = &DirectX::XMFLOAT4::y;
-			return true;
-		case L'z':
-			*component = &DirectX::XMFLOAT4::z;
-			return true;
-		case L'w':
-			*component = &DirectX::XMFLOAT4::w;
-			return true;
-	}
+	*idx = ref.idx;
 
-	return false;
+	switch (ref.component) {
+		case xxmi::core::IniParamComponent::Type::X: *component = &DirectX::XMFLOAT4::x; return true;
+		case xxmi::core::IniParamComponent::Type::Y: *component = &DirectX::XMFLOAT4::y; return true;
+		case xxmi::core::IniParamComponent::Type::Z: *component = &DirectX::XMFLOAT4::z; return true;
+		case xxmi::core::IniParamComponent::Type::W: *component = &DirectX::XMFLOAT4::w; return true;
+		default: return false;
+	}
 }
 
 // -----------------------------------------------------------------------------------------------

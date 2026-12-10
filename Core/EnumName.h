@@ -51,7 +51,9 @@ inline int enum_wicmp_range(const wchar_t *a, const wchar_t *b, size_t len)
 
 // To use this function be sure to terminate an EnumName_t list with {NULL, 0}
 // as it cannot use ArraySize on passed in arrays.
-template <class T1, class T2, class T3>
+// Two template parameters: call sites (and explicit instantiations) supply
+// the name and value types; T3 is always deduced from the argument.
+template <class T1, class T2, class T3 = const wchar_t*>
 inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, size_t len, T2 def, bool *found = nullptr)
 {
 	for (; enum_names->name; enum_names++) {
@@ -71,7 +73,7 @@ inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, size_t 
 // Full-string, case-insensitive lookup (the _autoicmp path). The space-
 // splitting variants of parse_enum_option_string live in the backend: they
 // depend on LogOverlayW for unknown-option warnings.
-template <class T1, class T2, class T3>
+template <class T1, class T2, class T3 = const wchar_t*>
 inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, T2 def, bool *found = nullptr)
 {
 	size_t len = 0;
@@ -92,7 +94,7 @@ inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, T2 def,
 	return def;
 }
 
-template <class T1, class T2, class T3>
+template <class T1, class T2, class T3 = int>
 inline T1 lookup_enum_name(const EnumName_t<T1, T2> *enum_names, T3 val)
 {
 	for (; enum_names->name; enum_names++) {
