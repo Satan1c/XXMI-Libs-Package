@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Commands/CommandList.h"
+#include "../../../Core/ShaderRegexText.h"
 
 #include <map>
 #include <set>
@@ -115,7 +116,9 @@ public:
 // These are sorted to make sure we get consistent results between runs
 // in case the user does something that winds up depending on the order:
 typedef std::map<std::wstring, ShaderRegexPattern> ShaderRegexPatterns;
-typedef std::vector<std::string> ShaderRegexDeclarations;
+
+// ShaderRegexDeclarations moved to Core/ShaderRegexText.h:
+using ShaderRegexDeclarations = xxmi::core::ShaderRegexDeclarations;
 
 class ShaderRegexGroup {
 public:

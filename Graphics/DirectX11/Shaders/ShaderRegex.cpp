@@ -24,112 +24,16 @@ static void log_pcre2_error_nonl(int err, const char *fmt, ...)
 	LogInfo(": %s\n", buf);
 }
 
-static bool get_shader_model(std::string *asm_text, std::string *shader_model)
-{
-	size_t shader_model_pos;
-
-	for (
-		shader_model_pos = asm_text->find("\n");
-		shader_model_pos != std::string::npos && (*asm_text)[shader_model_pos + 1] == '/';
-		shader_model_pos = asm_text->find("\n", shader_model_pos + 1)
-	) {}
-
-	if (shader_model_pos == std::string::npos)
-		return false;
-
-	*shader_model = asm_text->substr(shader_model_pos + 1, asm_text->find("\n", shader_model_pos + 1) - shader_model_pos - 1);
-	return true;
-}
-
-static bool find_dcl_end(std::string *asm_text, size_t *dcl_end_pos)
-{
-	// FIXME: Might be better to scan forwards
-
-	*dcl_end_pos = asm_text->rfind("\ndcl_");
-	*dcl_end_pos = asm_text->find("\n", *dcl_end_pos + 1);
-
-	if (*dcl_end_pos == std::string::npos) {
-		LogInfo("WARNING: Unable to locate end of shader declarations!\n");
-		return false;
-	}
-
-	return true;
-}
-
-static bool insert_declarations(std::string *asm_text, ShaderRegexDeclarations *declarations)
-{
-	ShaderRegexDeclarations::iterator i;
-	std::string insert_str;
-	size_t dcl_end;
-	bool patch = false;
-
-	if (!find_dcl_end(asm_text, &dcl_end))
-		return false;
-
-	for (i = declarations->begin(); i != declarations->end(); i++) {
-		insert_str = std::string("\n") + *i;
-
-		if (asm_text->find(insert_str + std::string("\n")) != std::string::npos)
-			continue;
-
-		asm_text->insert(dcl_end, insert_str);
-		dcl_end += insert_str.size();
-
-		patch = true;
-	}
-
-	return patch;
-}
-
-static bool find_dcl_temps(std::string *asm_text, size_t *dcl_temps_pos)
-{
-	// Could use regex for this as well, but given we only need to find a
-	// constant string it will be more efficient to just do this:
-	*dcl_temps_pos = asm_text->find("\ndcl_temps ", 0);
-
-	if (*dcl_temps_pos == std::string::npos)
-		return false;
-
-	return true;
-}
-
-static unsigned get_dcl_temps(std::string *asm_text)
-{
-	size_t dcl_temps;
-	unsigned tmp_regs = 0;
-
-	if (!find_dcl_temps(asm_text, &dcl_temps))
-		return 0;
-
-	tmp_regs = stoul(asm_text->substr(dcl_temps + 10, 4));
-	LogInfo("Found dcl_temps %d\n", tmp_regs);
-
-	return tmp_regs;
-}
-
-static bool update_dcl_temps(std::string *asm_text, size_t new_val)
-{
-	size_t dcl_temps, dcl_temps_end, dcl_end;
-	std::string insert_str;
-
-	if (find_dcl_temps(asm_text, &dcl_temps)) {
-		dcl_temps += 11;
-		dcl_temps_end = asm_text->find("\n", dcl_temps);
-		LogInfo("Updating dcl_temps %Iu\n", new_val);
-		asm_text->replace(dcl_temps, dcl_temps_end - dcl_temps, std::to_string(new_val));
-		return true;
-	}
-
-	if (!find_dcl_end(asm_text, &dcl_end))
-		return false;
-
-	insert_str = std::string("\ndcl_temps ") + std::to_string(new_val);
-	LogInfo("Inserting dcl_temps %Iu\n", new_val);
-	asm_text->insert(dcl_end, insert_str);
-	dcl_end += insert_str.size();
-
-	return true;
-}
+// The std::string-only text transforms (get_shader_model, find_dcl_end,
+// insert_declarations, find_dcl_temps, get_dcl_temps, update_dcl_temps)
+// moved to Core/ShaderRegexText.h, which ShaderRegex.h now includes. The
+// LogInfo lines the originals printed are dropped there (they described
+// parse-time state the portable header must not reach for).
+using xxmi::core::find_dcl_end;
+using xxmi::core::find_dcl_temps;
+using xxmi::core::get_dcl_temps;
+using xxmi::core::insert_declarations;
+using xxmi::core::update_dcl_temps;
 
 ShaderRegexPattern::ShaderRegexPattern() :
 	regex(NULL),
