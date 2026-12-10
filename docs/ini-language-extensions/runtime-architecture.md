@@ -27,7 +27,8 @@ Run the following from the repository root with a C++20 compiler.
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined \\
   Script/tests/ScriptRuntimeTests.cpp Script/Runtime/*.cpp Script/Variables/*.cpp \\
   Script/Commands/*.cpp Script/Expressions/*.cpp Script/Ini/IniParser.cpp \\
-  Script/Ini/IniDocument.cpp Script/Ini/IniProgram.cpp \\
+  Script/Ini/IniDocument.cpp Script/Ini/IniProgram.cpp Script/Host/IniHost.cpp \\
+  Graphics/Common/GraphicsBackend.cpp \\
   Graphics/DirectX12/D3D12ScriptBackend.cpp \\
   -o /tmp/xxmi-script-runtime-tests
 /tmp/xxmi-script-runtime-tests
