@@ -528,7 +528,6 @@ CommandListState::CommandListState(xxmi::GraphicsEvent event) :
 	resolved_resources(NULL),
 	resolved_count(0),
 	resolved_capacity(0),
-	extra_indent(0),
 	update_params(false)
 {
 	memset(&cursor_info, 0, sizeof(CURSORINFO));
@@ -559,6 +558,13 @@ bool CommandListState::SkipDraw()
 
 	call_info->skip = true;
 	return true;
+}
+
+void CommandListState::ScriptLog(const wchar_t *msg)
+{
+	// Same bytes as COMMAND_LIST_LOG: the caller's line carries its own "\n",
+	// so no newline is appended here.
+	mContext->FrameAnalysisLog("3DMigoto%*s %S", recursion + extra_indent, "", msg);
 }
 
 namespace {

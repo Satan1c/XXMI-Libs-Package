@@ -87,7 +87,6 @@ public:
 	unsigned resolved_count;
 	unsigned resolved_capacity;
 
-	int extra_indent;
 	std::int64_t profiling_time_recursive = 0;
 
 	// Anything that needs to be updated at the end of the command list:
@@ -96,6 +95,7 @@ public:
 	explicit CommandListState(xxmi::GraphicsEvent event);
 	~CommandListState() override;
 	bool SkipDraw() override;
+	void ScriptLog(const wchar_t *msg) override;
 };
 
 class D3D11ScriptCommand : public CommandListCommand {
