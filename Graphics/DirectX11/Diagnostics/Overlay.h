@@ -33,8 +33,8 @@ private:
 	IDXGISwapChain* mOrigSwapChain;
 	ID3D11Device* mOrigDevice;
 	ID3D11DeviceContext* mOrigContext;
-	xxmi::d3d11::D3D11Device* mHackerDevice;
-	xxmi::d3d11::D3D11Context* mHackerContext;
+	xxmi::d3d11::D3D11Device* mDevice;
+	xxmi::d3d11::D3D11Context* mContext;
 
 	DirectX::XMUINT2 mResolution;
 	std::unique_ptr<DirectX::SpriteBatch> mSpriteBatch;

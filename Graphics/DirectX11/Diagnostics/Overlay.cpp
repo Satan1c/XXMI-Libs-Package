@@ -78,17 +78,17 @@ const int maxstring = 1024;
 Overlay::Overlay(xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *pContext, IDXGISwapChain *pSwapChain)
 {
 	LogInfo("Overlay::Overlay created for %p\n", pSwapChain);
-	LogInfo("  on HackerDevice: %p, HackerContext: %p\n", pDevice, pContext);
+	LogInfo("  on D3D11Device: %p, D3D11Context: %p\n", pDevice, pContext);
 
 	// Drawing environment for this swap chain. This is the game environment.
-	// These should specifically avoid Hacker* objects, to avoid object
+	// These should specifically avoid D3D11* objects, to avoid object
 	// callbacks or other problems. We just want to draw here, nothing tricky.
-	mHackerDevice = pDevice;
-	mHackerContext = pContext;
+	mDevice = pDevice;
+	mContext = pContext;
 	mOrigSwapChain = pSwapChain;
 
 	// Must use trampoline context to prevent 3DMigoto hunting its own overlay:
-	mOrigDevice = mHackerDevice->GetPassThroughOrigDevice1();
+	mOrigDevice = mDevice->GetPassThroughOrigDevice1();
 	mOrigContext = pContext->GetPassThroughOrigContext1();
 
 	// The courierbold.spritefont is now included as binary resource data attached
@@ -174,18 +174,18 @@ Overlay::Overlay(xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *p
 	// now, so this is technically unecessary, but since the overlay code
 	// still accesses these it is more safer to leave this in place (more
 	// resistant to code changes in the swap chain breaking this).
-	mHackerDevice->AddRef();
-	mHackerContext->AddRef();
+	mDevice->AddRef();
+	mContext->AddRef();
 }
 
 Overlay::~Overlay()
 {
 	LogInfo("Overlay::~Overlay deleted for SwapChain %p\n", mOrigSwapChain);
 	// We Release the same interface we called AddRef on, and we use the
-	// Hacker interfaces to make sure that our cleanup code is run if this
+	// D3D11 interfaces to make sure that our cleanup code is run if this
 	// is the last reference.
-	mHackerContext->Release();
-	mHackerDevice->Release();
+	mContext->Release();
+	mDevice->Release();
 }
 
 

@@ -277,10 +277,10 @@ static void SimpleScreenShot(xxmi::d3d11::D3D11Device *pDevice, HashType hash, c
 {
 	wchar_t fullName[MAX_PATH];
 	ID3D11Texture2D *backBuffer;
-	HackerSwapChain *mHackerSwapChain = pDevice->GetHackerSwapChain();
+	xxmi::d3d11::D3D11SwapChain *swapchain = pDevice->GetSwapChain();
 	int hash_len = sizeof(HashType) * 2;
 
-	if (!mHackerSwapChain) {
+	if (!swapchain) {
 		LogOverlay(LOG_DIRE, "marking_actions=mono_snapshot: Unable to get back buffer\n");
 		return;
 	}
@@ -290,7 +290,7 @@ static void SimpleScreenShot(xxmi::d3d11::D3D11Device *pDevice, HashType hash, c
 	if (!EnsureCOM())
 		LogInfo("*** Overlay call CoInitializeEx failed\n");
 
-	HRESULT hr = mHackerSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&backBuffer);
+	HRESULT hr = swapchain->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&backBuffer);
 	if (SUCCEEDED(hr))
 	{
 		swprintf_s(fullName, MAX_PATH, L"%ls\\%0*llx-%S.jpg", G->SHADER_PATH, hash_len, (UINT64)hash, shaderType);
@@ -1954,7 +1954,7 @@ void ParseHuntingSection()
 	// Number of frames a IB/VB buffer hash can remain in the overlay tracking
 	// cache without being encountered again before it is purged.
 	// If >= 0, stale hashes are removed by PurgeStaleVisitedBufferHashes() once per
-	// frame at the start of HackerSwapChain::Present().
+	// frame at the start of D3D11SwapChain::Present().
 	G->overlay_buffer_hash_lifetime = GetIniInt(L"Hunting", L"overlay_buffer_hash_lifetime", -1, NULL);
 	if (G->track_region_hashes && G->overlay_buffer_hash_lifetime < 0)
 		G->overlay_buffer_hash_lifetime = 0;
