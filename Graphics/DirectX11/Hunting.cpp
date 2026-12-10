@@ -13,7 +13,7 @@
 #include "Globals.h"
 #include "IniHandler.h"
 #include "D3D_Shaders\stdafx.h"
-#include "CommandList.h"
+#include "Commands/CommandList.h"
 #include "profiling.h"
 #include "FrameAnalysis.h"
 #include "ShaderRegex.h"

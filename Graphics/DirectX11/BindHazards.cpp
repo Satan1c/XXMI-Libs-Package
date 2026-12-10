@@ -3,7 +3,7 @@
 #include <cwchar>
 #include <typeinfo>
 
-#include "CommandList.h"
+#include "Commands/CommandList.h"
 
 struct SlotDescription {
 	std::wstring name;

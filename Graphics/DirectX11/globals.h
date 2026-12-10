@@ -16,7 +16,7 @@
 
 #include "ResourceHash.h"
 #include "ShaderRegex.h"
-#include "CommandList.h"
+#include "Commands/CommandList.h"
 #include "profiling.h"
 #include "lock.h"
 

@@ -12,9 +12,9 @@
 #include <WICTextureLoader.h>
 #include <DDSTextureLoader.h>
 
-#include "DrawCallInfo.h"
-#include "ResourceHash.h"
-#include "HackerInputLayout.h"
+#include "../DrawCallInfo.h"
+#include "../ResourceHash.h"
+#include "../HackerInputLayout.h"
 
 // Used to prevent typos leading to infinite recursion (or at least overflowing
 // the real stack) due to a section running itself or a circular reference. 64

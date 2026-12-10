@@ -1,6 +1,6 @@
 // Include before util.h (or any header that includes util.h) to get pretty
 // version of LockResourceCreationMode:
-#include "lock.h"
+#include "../lock.h"
 
 #include "CommandList.h"
 
@@ -13,13 +13,13 @@
 #include <sstream>
 #include <string_view>
 #include <system_error>
-#include "HackerDevice.h"
-#include "HackerContext.h"
-#include "Override.h"
-#include "IniHandler.h"
-#include "profiling.h"
-#include "Hunting.h"
-#include "cursor.h"
+#include "../HackerDevice.h"
+#include "../HackerContext.h"
+#include "../Override.h"
+#include "../IniHandler.h"
+#include "../profiling.h"
+#include "../Hunting.h"
+#include "../cursor.h"
 
 #include <D3DCompiler.h>
 

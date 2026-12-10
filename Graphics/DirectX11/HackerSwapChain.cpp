@@ -10,7 +10,7 @@
 #include "Hunting.h"
 #include "Override.h"
 #include "IniHandler.h"
-#include "CommandList.h"
+#include "Commands/CommandList.h"
 #include "profiling.h"
 #include "ReShadeRuntime.hpp"
 #include "dll_log.hpp"

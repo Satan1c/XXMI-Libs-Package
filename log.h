@@ -73,7 +73,7 @@ enum LogLevel {
 	NUM_LOG_LEVELS
 };
 
-// Implemented in DirectX11/Overlay.cpp
+// Implemented in Graphics/DirectX11/Overlay.cpp
 void LogOverlayW(LogLevel level, const wchar_t *fmt, ...);
 void LogOverlay(LogLevel level, const char *fmt, ...);
 

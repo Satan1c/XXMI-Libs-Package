@@ -17,7 +17,7 @@
 #include "D3D_Shaders\stdafx.h"
 #include "ResourceHash.h"
 #include "ShaderRegex.h"
-#include "CommandList.h"
+#include "Commands/CommandList.h"
 #include "Hunting.h"
 #include "ByteCodeReader.h"
 #include "com_ptr.hpp"
