@@ -1,0 +1,74 @@
+#pragma once
+
+// Portable pool copy moved from Graphics/DirectX11/Commands/CommandList.cpp
+// (PoolCopyOperation:4799, CopyPoolToPool:4750). Pool operations are injected
+// as callbacks because CustomResourcePool is a backend type (F25).
+
+#include "../../Script/Commands/ScriptCommand.h"
+#include "../../Script/Runtime/ExecutionContext.h"
+
+#include <functional>
+#include <string>
+
+namespace xxmi {
+
+class PoolCopyOperation : public ScriptCommand {
+public:
+	// Resolved source kind at parse time:
+	enum class SourceKind { POOL, EMPTY };
+	SourceKind src_kind;
+
+	// Injected pool actions (backend resolves the ResourceCopyTarget):
+	std::function<void()> invalidate_resolved;      // invalidate_resolved_resources(state)
+	std::function<void()> copy_pool_to_pool;        // CopyPoolToPool body (metadata/ref + failed_root)
+	std::function<void()> reset_elements_resource;  // ResetElements(ResetType::Resource)
+	std::function<void()> reset_elements_variable;  // ResetElements(ResetType::Variable)
+	std::function<void()> reset_pool;               // ResetPool(false)
+
+	// Destination evaluation mode for the EMPTY source (POOL_FULL_RANGE_*):
+	enum class EmptyDstMode { POOL_FULL_RANGE_RESOURCE, POOL_FULL_RANGE_VARIABLE, RESET_POOL };
+	EmptyDstMode empty_dst_mode;
+
+	PoolCopyOperation() :
+		src_kind(SourceKind::EMPTY),
+		empty_dst_mode(EmptyDstMode::RESET_POOL)
+	{}
+
+	void run(ExecutionContext &context) override
+	{
+		context.ScriptLog(ini_line.c_str());
+
+		// Pools change without going through SetResource():
+		if (invalidate_resolved)
+			invalidate_resolved();
+
+		switch (src_kind)
+		{
+		case SourceKind::POOL:
+			if (copy_pool_to_pool)
+				copy_pool_to_pool();
+			return;
+
+		case SourceKind::EMPTY:
+			switch (empty_dst_mode)
+			{
+			case EmptyDstMode::POOL_FULL_RANGE_RESOURCE:
+				if (reset_elements_resource)
+					reset_elements_resource();
+				return;
+
+			case EmptyDstMode::POOL_FULL_RANGE_VARIABLE:
+				if (reset_elements_variable)
+					reset_elements_variable();
+				return;
+
+			default:
+				if (reset_pool)
+					reset_pool();
+				return;
+			}
+		}
+	}
+};
+
+}
