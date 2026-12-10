@@ -7,7 +7,7 @@
 #include "dxgi_swapchain.hpp"
 //#include "d3d10/d3d10_device.hpp"
 #include "d3d11/d3d11_device.hpp"
-#include "d3d12/d3d12_command_queue.hpp"
+#include "../DirectX12/D3D12CommandQueue.h"
 #include "dll_log.hpp" // Include late to get 'hr_to_string' helper function
 #include "com_utils.hpp"
 #include "hook_manager.hpp"
@@ -517,14 +517,8 @@ reshade::api::device_api get_device_proxy_d3dx(IUnknown*& device, com_ptr<IUnkno
 		device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(device_d3d11));
 		return reshade::api::device_api::d3d11;
 	}
-	if (com_ptr<D3D12CommandQueue> command_queue_d3d12;
-		SUCCEEDED(device->QueryInterface(&command_queue_d3d12)))
-	{
-		reshade::log::message(reshade::log::level::info, "    QueryDevice -> Hooked D3D12Device");
-		device = command_queue_d3d12->_orig;
-		device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(command_queue_d3d12));
+	if (TryUnwrapD3D12CommandQueue(device, device_proxy))
 		return reshade::api::device_api::d3d12;
-	}
 
 	//// Fall back to checking private data in case original device pointer was passed in (e.g. because D3D11 device was created with video support and then queried though 'D3D11Device::QueryInterface')
 	//// Note that D3D11 devices can expose the 'ID3D10Device' interface too, if 'ID3D11Device::CreateDeviceContextState' has been called
@@ -636,23 +630,7 @@ static void init_swapchain_proxy(IDXGIFactory *factory, reshade::api::device_api
 
 	else if (direct3d_version == reshade::api::device_api::d3d12)
 	{
-		if (com_ptr<IDXGISwapChain3> swapchain3;
-			SUCCEEDED(swapchain->QueryInterface(&swapchain3)))
-		{
-			const com_ptr<D3D12CommandQueue> &command_queue = reinterpret_cast<const com_ptr<D3D12CommandQueue> &>(device_proxy);
-
-			DXGISwapChain *reshade_swapchain = new DXGISwapChain(factory, command_queue.get(), swapchain3.get());
-
-			if (reshade_swapchain != nullptr)
-			{
-				reshade::log::message(reshade::log::level::debug, "Returning IDXGISwapChain%hu object %p (%p).", reshade_swapchain->_interface_version, reshade_swapchain, reshade_swapchain->_orig);
-				swapchain_proxy = reshade_swapchain;
-			}
-		}
-		else
-		{
-			reshade::log::message(reshade::log::level::warning, "Skipping swap chain because it is missing support for the IDXGISwapChain3 interface.");
-		}
+		swapchain_proxy = CreateD3D12SwapChainProxy(factory, device_proxy, swapchain);
 	}
 	else
 	{

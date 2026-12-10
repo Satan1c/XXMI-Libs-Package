@@ -30,12 +30,6 @@ static EnumName_t<const wchar_t*, LogVerbosity> LogVerbosityNames[] = {
 	{NULL,        LogVerbosity::INVALID} // End of list marker
 };
 
-// Resolve circular include dependency between Globals.h ->
-// CommandList.h -> HackerContext.h -> Globals.h
-class CommandListCommand;
-class CommandList;
-
-
 enum HuntingMode {
 	HUNTING_MODE_DISABLED = 0,
 	HUNTING_MODE_ENABLED = 1,

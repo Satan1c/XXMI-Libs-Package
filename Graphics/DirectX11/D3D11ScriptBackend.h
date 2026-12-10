@@ -1,0 +1,133 @@
+#pragma once
+
+#include <vector>
+#include <d3d11_1.h>
+
+#include "../../Script/Runtime/ExecutionContext.h"
+#include "../../Script/Runtime/ScriptProgram.h"
+#include "DrawCallInfo.h"
+
+class HackerDevice;
+class HackerContext;
+class ResourceCopyTarget;
+class SlotCache;
+struct ResolvedResource;
+
+using CommandList = xxmi::ScriptProgram;
+using CommandListCommand = xxmi::ScriptCommand;
+using CommandListVariable = xxmi::ScriptVariable;
+using CommandListVariables = xxmi::ScriptVariables;
+using CommandListScope = xxmi::VariableScope;
+using xxmi::VariableFlags;
+using xxmi::command_list_globals;
+using xxmi::find_local_variable;
+using xxmi::persistent_variables;
+using xxmi::unknown_variables;
+
+struct InputLayoutElementOverride {
+	struct Match {
+		std::string semantic_name;                // empty = wildcard
+		UINT semantic_index = UINT32_MAX;         // UINT32_MAX = wildcard
+		UINT input_slot = UINT32_MAX;             // UINT32_MAX = wildcard
+		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN; // UNKNOWN = wildcard
+		UINT format_byte_size = UINT32_MAX;       // UINT32_MAX = wildcard
+		UINT aligned_byte_offset = UINT32_MAX;    // UINT32_MAX = wildcard
+	} match;
+	struct Replace {
+		std::string semantic_name;                // empty = don't change
+		UINT semantic_index = UINT32_MAX;         // UINT32_MAX = don't change
+		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN; // DXGI_FORMAT_UNKNOWN = don't change
+		UINT aligned_byte_offset = UINT32_MAX;   // UINT32_MAX = don't change
+	} replace;
+};
+
+class CommandListState : public xxmi::ExecutionContext {
+public:
+	HackerDevice *mHackerDevice;
+	HackerContext *mHackerContext;
+	ID3D11Device1 *mOrigDevice1;
+	ID3D11DeviceContext1 *mOrigContext1;
+	// The context's t and cb slots, as the run sees them:
+	SlotCache *slot_cache;
+
+	// Used to avoid querying the render target dimensions twice in the
+	// common case we are going to store both width & height in separate
+	// ini params:
+	float rt_width, rt_height;
+	DrawCallInfo *call_info;
+
+	bool scissor_valid;
+	D3D11_RECT scissor_rects[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
+
+	// If set this resource is in some way related to the command list
+	// invocation - a constant buffer we are analysing, a render target
+	// being cleared, etc.
+	ResourceCopyTarget *this_target;
+	ID3D11Resource **resource;
+	ID3D11View *view;
+	std::vector<InputLayoutElementOverride*> input_layout_overrides;
+
+	// TODO: Cursor info and resources would be better off being cached
+	// somewhere that is updated at most once per frame rather than once
+	// per command list execution, and we would ideally skip the resource
+	// creation if the cursor is unchanged.
+	CURSORINFO cursor_info;
+	POINT cursor_window_coords;
+	ICONINFO cursor_info_ex;
+	ID3D11Texture2D *cursor_mask_tex;
+	ID3D11Texture2D *cursor_color_tex;
+	ID3D11ShaderResourceView *cursor_mask_view;
+	ID3D11ShaderResourceView *cursor_color_view;
+	RECT window_rect;
+
+	// Resources resolved by a property read or a filter index comparison during a run,
+	// in storage ResolvedResourceScope owns for the length of that run.
+	// Emptied by anything that binds, which is what stops a resolve outliving what it read.
+	ResolvedResource *resolved_resources;
+	unsigned resolved_count;
+	unsigned resolved_capacity;
+
+	int extra_indent;
+	std::int64_t profiling_time_recursive = 0;
+
+	// Anything that needs to be updated at the end of the command list:
+	bool update_params;
+
+	explicit CommandListState(xxmi::GraphicsEvent event);
+	~CommandListState() override;
+	bool SkipDraw() override;
+};
+
+class D3D11ScriptCommand : public CommandListCommand {
+public:
+	void run(xxmi::ExecutionContext &context) final;
+	virtual void run(CommandListState *state) = 0;
+	virtual bool optimise(HackerDevice *device) { return false; }
+	virtual bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) { return false; }
+};
+
+void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive = true);
+void FlushD3D11ScriptSlots(CommandListState *state);
+void FlushD3D11ScriptState(CommandListState *state);
+void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
+
+// Sends the slot cache's pending binds, and empties it once the scope is over.
+void FlushSlotCache(HackerContext *mHackerContext);
+void EndSlotCacheScope(HackerContext *mHackerContext);
+// Leaves the cache to the caller, which owns the scope: the draw and dispatch paths.
+void RunCommandListInScope(HackerDevice *mHackerDevice,
+		HackerContext *mHackerContext,
+		CommandList *command_list, DrawCallInfo *call_info,
+		bool post);
+void RunCommandList(HackerDevice *mHackerDevice,
+		HackerContext *mHackerContext,
+		CommandList *command_list, DrawCallInfo *call_info,
+		bool post, xxmi::GraphicsEventType event_type = xxmi::GraphicsEventType::Standalone);
+void RunResourceCommandList(HackerDevice *mHackerDevice,
+		HackerContext *mHackerContext,
+		CommandList *command_list, ID3D11Resource **resource,
+		bool post);
+void RunViewCommandList(HackerDevice *mHackerDevice,
+		HackerContext *mHackerContext,
+		CommandList *command_list, ID3D11View *view,
+		bool post);

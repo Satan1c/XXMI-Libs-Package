@@ -4,7 +4,7 @@
 #include <optional>
 #include <string>
 
-class CommandListCommand;
+namespace xxmi { class ScriptCommand; }
 class ResourceCopyOperation;
 class ResourceCopyTarget;
 
@@ -22,7 +22,7 @@ struct BindConflict {
 class BindHazardTracker {
 public:
 	// Updates the tracker for a freshly parsed command; reports the conflict a bind of a slot creates.
-	std::optional<BindConflict> OnCommand(CommandListCommand &command);
+	std::optional<BindConflict> OnCommand(xxmi::ScriptCommand &command);
 
 	void Reset();
 

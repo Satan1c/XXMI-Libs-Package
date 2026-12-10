@@ -158,7 +158,7 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 		present_overhead.QuadPart = Profiling::present_overhead.cpu.QuadPart - Profiling::overlay_overhead.cpu.QuadPart;
 
 	for (CommandList *command_list : command_lists_profiling)
-		command_list_overhead.QuadPart += command_list->time_spent_exclusive.QuadPart;
+		command_list_overhead.QuadPart += command_list->time_spent_exclusive;
 
 	present_overhead.QuadPart = present_overhead.QuadPart * 1000000 / freq.QuadPart;
 	command_list_overhead.QuadPart = command_list_overhead.QuadPart * 1000000 / freq.QuadPart;
@@ -344,7 +344,7 @@ static void update_txt_command_lists(LARGE_INTEGER collection_duration, LARGE_IN
 
 	vector<CommandList*> sorted(command_lists_profiling.begin(), command_lists_profiling.end());
 	std::sort(sorted.begin(), sorted.end(), [](const CommandList *lhs, const CommandList *rhs) {
-		return lhs->time_spent_inclusive.QuadPart > rhs->time_spent_inclusive.QuadPart;
+		return lhs->time_spent_inclusive > rhs->time_spent_inclusive;
 	});
 
 	Profiling::text += L" (Top Command Lists):\n"
@@ -352,8 +352,8 @@ static void update_txt_command_lists(LARGE_INTEGER collection_duration, LARGE_IN
 			    L"count | CPU/frame ~fps cost | CPU/frame ~fps cost |\n"
 			    L"----- | --------- --------- | --------- --------- |\n";
 	for (CommandList *command_list : sorted) {
-		inclusive.QuadPart = command_list->time_spent_inclusive.QuadPart * 1000000 / freq.QuadPart;
-		exclusive.QuadPart = command_list->time_spent_exclusive.QuadPart * 1000000 / freq.QuadPart;
+		inclusive.QuadPart = command_list->time_spent_inclusive * 1000000 / freq.QuadPart;
+		exclusive.QuadPart = command_list->time_spent_exclusive * 1000000 / freq.QuadPart;
 
 		// fps estimate based on the assumption that if we took 100%
 		// CPU time it would cost all 60fps:
@@ -384,8 +384,8 @@ static void update_txt_commands(LARGE_INTEGER collection_duration, LARGE_INTEGER
 	vector<CommandListCommand*> sorted(command_lists_cmd_profiling.begin(), command_lists_cmd_profiling.end());
 
 	std::sort(sorted.begin(), sorted.end(), [](const CommandListCommand *lhs, const CommandListCommand *rhs) {
-		return (lhs->pre_time_spent.QuadPart + lhs->post_time_spent.QuadPart) >
-		       (rhs->pre_time_spent.QuadPart + rhs->post_time_spent.QuadPart);
+		return (lhs->pre_time_spent + lhs->post_time_spent) >
+		       (rhs->pre_time_spent + rhs->post_time_spent);
 	});
 
 	Profiling::text += L" (Top Commands):\n"
@@ -393,8 +393,8 @@ static void update_txt_commands(LARGE_INTEGER collection_duration, LARGE_INTEGER
 			    L"count CPU/frame ~fps cost | count CPU/frame ~fps cost\n"
 			    L"----- --------- --------- | ----- --------- ---------\n";
 	for (CommandListCommand *cmd : sorted) {
-		pre_time_spent.QuadPart = cmd->pre_time_spent.QuadPart * 1000000 / freq.QuadPart;
-		post_time_spent.QuadPart = cmd->post_time_spent.QuadPart * 1000000 / freq.QuadPart;
+		pre_time_spent.QuadPart = cmd->pre_time_spent * 1000000 / freq.QuadPart;
+		post_time_spent.QuadPart = cmd->post_time_spent * 1000000 / freq.QuadPart;
 
 		// fps estimate based on the assumption that if we took 100%
 		// CPU time it would cost all 60fps:

@@ -1,0 +1,31 @@
+#pragma once
+
+#include <string>
+
+#include "../../util_min.h"
+
+namespace xxmi {
+
+enum class VariableFlags {
+	NONE            = 0,
+	GLOBAL          = 0x00000001,
+	PERSIST         = 0x00000002,
+	LOCKED          = 0x00000004,
+	INVALID         = (signed)0xffffffff,
+};
+SENSIBLE_ENUM(VariableFlags);
+class ScriptVariable {
+public:
+	std::wstring name;
+	// TODO: Additional types, such as hash
+	float fval;
+	VariableFlags flags;
+
+	ScriptVariable(std::wstring name, float fval, VariableFlags flags) :
+		name(name), fval(fval), flags(flags)
+	{}
+
+	void CopyStateFrom(const ScriptVariable &src);
+};
+
+}

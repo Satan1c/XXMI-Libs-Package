@@ -1,4 +1,7 @@
 #include "IniHandler.h"
+#include "../../Script/Ini/IniParser.h"
+#include "../../Script/Expressions/ExpressionParser.h"
+#include "../../Script/Commands/CommandRegistry.h"
 
 #include <algorithm>
 #include <charconv>
@@ -167,59 +170,12 @@ static const wchar_t* SectionPrefix(const wchar_t *section)
 	return ret;
 }
 
-// Case insensitive version of less comparitor. This is used to create case
-// insensitive sets of section names in the ini so we can detect duplicate
-// sections that vary only by case, e.g. [Key1] and [KEY1], as these are
-// treated equivelent by the GetPrivateProfileXXX APIs. It also means that the
-// set will be sorted in a case insensitive manner making it easy to iterate
-// over all section names starting with a given case insensitive prefix.
-struct WStringInsensitiveLess {
-	bool operator() (const wstring &x, const wstring &y) const
-	{
-		return _wcsicmp(x.c_str(), y.c_str()) < 0;
-	}
-};
-
-
-// Case insensitive version of the wstring hashing and equality functions for
-// case insensitive maps that we can use to look up ini sections and keys:
-struct WStringInsensitiveHash {
-	size_t operator()(const wstring &s) const
-	{
-		std::wstring l;
-		std::hash<std::wstring> whash;
-
-		l.resize(s.size());
-		std::transform(s.begin(), s.end(), l.begin(), ::towlower);
-		return whash(l);
-	}
-};
-struct WStringInsensitiveEquality {
-	size_t operator()(const wstring &x, const wstring &y) const
-	{
-		return _wcsicmp(x.c_str(), y.c_str()) == 0;
-	}
-};
-
-// Unsorted maps for fast case insensitive key lookups by name
-typedef std::unordered_map<wstring, wstring, WStringInsensitiveHash, WStringInsensitiveEquality> IniSectionMap;
-typedef std::unordered_set<wstring, WStringInsensitiveHash, WStringInsensitiveEquality> IniSectionSet;
-
-struct IniSection {
-	IniSectionMap kv_map;
-	IniSectionVector kv_vec;
-
-	// Stores the ini namespace/path that this section came from. ini_path
-	// is only set if a shader overrides it's namespace so we can still
-	// find shaders & resources loaded from disk next to the ini. Note that
-	// there is also an ini_namespace in the IniLine structure for global
-	// sections where the namespacing can be per-line:
-	wstring ini_namespace;
-	wstring ini_path;
-};
-
-// std::map is used so this is sorted for iterating over a prefix:
-typedef std::map<wstring, IniSection, WStringInsensitiveLess> IniSections;
+using xxmi::WStringInsensitiveLess;
+using xxmi::IniLine;
+using xxmi::IniSection;
+using xxmi::IniSections;
+using xxmi::IniSectionSet;
+using xxmi::IniSectionMap;
 
 IniSections ini_sections;
 std::unordered_set<wstring> recursive_includes;
@@ -369,93 +325,6 @@ static bool get_namespaced_section_path(const wchar_t *section, wstring *ret)
 	return _get_namespaced_section_path(&ini_sections, section, ret);
 }
 
-static void ParseIniSectionLine(wstring *wline, wstring *section,
-		int *warn_duplicates, bool *warn_lines_without_equals,
-		IniSection **section_entry, const wstring *ini_namespace,
-		const wstring *ini_path)
-{
-	bool allow_duplicate_sections = false;
-	size_t first, last;
-	bool namespaced_section = false;
-
-	*warn_duplicates = 1;
-	*warn_lines_without_equals = true;
-	*section_entry = NULL;
-
-	// To match the behaviour of GetPrivateProfileString, we use up until
-	// the first ] as the section name. If there is no ] character, we use
-	// the rest of the line.
-	last = wline->find(L']');
-	if (last == wline->npos)
-		last = wline->length();
-
-	// Strip whitespace:
-	first = wline->find_first_not_of(L" \t", 1);
-	last = wline->find_last_not_of(L" \t", last - 1);
-	*section = wline->substr(first, last - first + 1);
-
-	// Config files aside from the main one are namespaced to reduce the
-	// potential of mod conflicts. Only sections that have prefixes can be
-	// namespaced, since global sections are always global, but we do allow
-	// these config files to append/override values in global sections:
-	if (!ini_namespace->empty()) {
-		if (get_namespaced_section_name(section, ini_namespace, section)) {
-			namespaced_section = true;
-		} else {
-			allow_duplicate_sections = true;
-			*warn_duplicates = 2;
-		}
-	}
-
-	// If we find a duplicate section we only parse the first one to match
-	// the behaviour of GetPrivateProfileString. We might actually want to
-	// think about forgetting conforming to the old API as there is some
-	// advantage to being able to append additional values to a previous
-	// section to help organise the d3dx.ini into functional sections, and
-	// we did get a feature request to that effect at one point. If we do
-	// that though, we risk confusion if the user didn't realise they
-	// already had a second section of the same name, which isn't ideal -
-	// my thinking was that the user would have to e.g.  explicitly mark a
-	// section as continued elsewhere.  Also, if we do that keep in mind
-	// that some types of sections are considered duplicates if their hash
-	// key matches, which would have to be handled elsewhere.  For now,
-	// continue warning about duplicate sections and match the old
-	// behaviour.
-	// the behaviour of GetPrivateProfileString.
-	std::pair<IniSections::iterator, bool> result = ini_sections.emplace(*section, IniSection{});
-
-	if (!result.second && !allow_duplicate_sections) {
-		IniWarningW(L"Duplicate section found\n - [%ls]\n", section->c_str());
-		section->clear();
-		return;
-	}
-
-	IniSection* entry = &result.first->second;
-	*section_entry = entry;
-
-	// Record the namespace so we can use it later when looking up any
-	// referenced sections. Only for namespaced sections, not global
-	// sections:
-	if (namespaced_section) {
-		entry->ini_namespace = *ini_namespace;
-		if (*ini_path != *ini_namespace)
-			entry->ini_path = *ini_path;
-	}
-
-	// Sections that utilise a command list are allowed to have duplicate
-	// keys, while other sections are not. The command list parser will
-	// still check for duplicate keys that are not part of the command list.
-	if (IsCommandListSection(section->c_str())) {
-		if (*warn_duplicates == 1)
-			*warn_duplicates = 0;
-	} else if (!IsRegularSection(section->c_str())) {
-		IniWarningW(L"Unknown section type\n - [%ls] @ [%ls]\n", section->c_str(), ini_namespace->c_str());
-	}
-
-	if (DoesSectionAllowLinesWithoutEquals(section->c_str()))
-		*warn_lines_without_equals = false;
-}
-
 bool check_include_condition(wstring *val, const wstring *ini_namespace)
 {
 	CommandListExpression condition;
@@ -513,134 +382,26 @@ static bool ParseIniPreamble(wstring *wline, wstring *ini_namespace)
 	return true;
 }
 
-static void ParseIniKeyValLine(wstring *wline, wstring *section,
-		int warn_duplicates, bool warn_lines_without_equals,
-		IniSection *section_entry, const wstring *ini_namespace)
+static void WarnIniParser(const std::wstring &message)
 {
-	size_t first, last, delim;
-	wstring key, val;
-	bool inserted;
-
-	if (section->empty() || section_entry == NULL) {
-		IniWarningW(L"Entry outside of section: %ls\n - [%ls]\n", wline->c_str(), ini_namespace->c_str());
-		return;
-	}
-
-	// Key / Val pair
-	delim = wline->find(L"=");
-	if (delim != wline->npos) {
-		// Strip whitespace around delimiter:
-		last = wline->find_last_not_of(L" \t", delim - 1);
-		key = wline->substr(0, last + 1);
-		first = wline->find_first_not_of(L" \t", delim + 1);
-
-		if (first != wline->npos)
-			val = wline->substr(first);
-		else {
-			IniWarningW(L"No value found for: \"%ls\"\n - [%ls] @ [%ls]\n", wline->c_str(), section->c_str(), ini_namespace->c_str());
-			return;
-		}
-
-		if (warn_duplicates == 2) {
-			// Recursively loaded config files are permitted to
-			// override values from the main d3dx.ini:
-			section_entry->kv_map[key] = val;
-		} else {
-			// Only the first item with a given key is inserted to
-			// match the behaviour of GetPrivateProfileString for
-			// duplicate keys within a single section:
-			inserted = section_entry->kv_map.emplace(key, val).second;
-
-			if ((warn_duplicates == 1) && !inserted && !whitelisted_duplicate_key(section->c_str(), key.c_str())) {
-				IniWarningW(L"Duplicate key found: %ls\n - [%ls] @ [%ls]\n", key.c_str(), section->c_str(), ini_namespace->c_str());
-			}
-		}
-	} else {
-		// No = on line, don't store in key lookup maps to
-		// match the behaviour of GetPrivateProfileString, but
-		// we will store it in the section vector structure for the
-		// profile parser to process.
-		if (warn_lines_without_equals) {
-			IniWarningW(L"Malformed line: \"%ls\"\n - [%ls] @ [%ls]\n", wline->c_str(), section->c_str(), ini_namespace->c_str());
-			return;
-		}
-	}
-
-	section_entry->kv_vec.emplace_back(key, val, *wline, *ini_namespace);
+	IniWarningW(L"%ls", message.c_str());
 }
 
-static void ParseIniStream(wistream *stream, const wstring *_ini_namespace)
-{
-	string aline;
-	wstring wline, section, ini_path;
-
-	size_t first, last;
-	size_t line_start = 0;
-	IniSectionVector *section_vector = NULL;
-	IniSection* section_entry = NULL;
-
-	int warn_duplicates = 1;
-	bool warn_lines_without_equals = true;
-	wstring ini_namespace;
-	bool preamble = true;
-
-	// Simplify code further on by translating NULL to "" here:
-	if (_ini_namespace)
-		ini_namespace = *_ini_namespace;
-	else
-		ini_namespace = L"";
-	ini_path = ini_namespace;
-
-	while (std::getline(*stream, wline)) {
-		// Strip preceding and trailing whitespace:
-		first = wline.find_first_not_of(L" \t");
-		last = wline.find_last_not_of(L" \t");
-
-		if (first == wline.npos)
-			continue;
-
-		wline = wline.substr(first, last - first + 1);
-
-		// Comments are lines that start with a semicolon as the first
-		// non-whitespace character that we want to skip over (note
-		// that a semicolon appearing in the middle of a line is *NOT*
-		// a comment in an ini file. It might be tempting to treat them
-		// as comments since a lot of people do seem to try to do that,
-		// but there may be cases where a semicolon is part of valid
-		// syntax and I am hesitant to change that underlying handling
-		// here, at least not without auditing most of the d3dx.ini
-		// files already in the wild. Let's at least try not to add any
-		// new syntax that includes semicolons anyway!)
-		if (wline[0] == L';')
-			continue;
-
-		// Section?
-		if (wline[0] == L'[') {
-			preamble = false;
-			ParseIniSectionLine(&wline, &section, &warn_duplicates,
-					    &warn_lines_without_equals,
-					    &section_entry, &ini_namespace,
-					    &ini_path);
-			continue;
-		}
-
-		if (preamble) {
-			if (!ParseIniPreamble(&wline, &ini_namespace))
-				return;
-			continue;
-		}
-
-		ParseIniKeyValLine(&wline, &section, warn_duplicates,
-				   warn_lines_without_equals, section_entry,
-				   &ini_namespace);
-	}
-}
+static const xxmi::IniParsePolicy ini_parse_policy = {
+	get_namespaced_section_name,
+	IsCommandListSection,
+	IsRegularSection,
+	DoesSectionAllowLinesWithoutEquals,
+	whitelisted_duplicate_key,
+	ParseIniPreamble,
+	WarnIniParser,
+};
 
 static void ParseIniExcerpt(const wchar_t *excerpt)
 {
 	std::wistringstream stream(excerpt);
 
-	ParseIniStream(&stream, NULL);
+	xxmi::ParseIniStream(ini_sections, stream, nullptr, ini_parse_policy);
 }
 
 static bool ReadIniFileBytes(const wchar_t *ini, string *bytes)
@@ -694,7 +455,7 @@ static void ParseNamespacedIniFile(const wchar_t *ini, const wstring *ini_namesp
 
 	const char *start = bytes.data() + Utf8BomLength(bytes);
 	std::wistringstream stream(utf8_to_wstring(start, bytes.data() + bytes.size()));
-	ParseIniStream(&stream, ini_namespace);
+	xxmi::ParseIniStream(ini_sections, stream, ini_namespace, ini_parse_policy);
 }
 
 static void ParseIniFile(const wchar_t *ini)
@@ -1061,35 +822,6 @@ inline std::wstring NormalizeString(const std::wstring& value)
 	return normalized;
 }
 
-bool ParseBinaryLiterals(std::wstring_view input, size_t start, uint64_t& out, size_t& length)
-{
-	uint64_t value = 0;
-	length = 0;
-
-	for (; start < input.size(); ++start, ++length)
-	{
-		const wchar_t c = input[start];
-
-		if (c != L'0' && c != L'1')
-			break;
-
-		// uint64_t can hold at most 64 binary digits.
-		if (length >= 64)
-			return false;
-
-		value <<= 1;
-
-		if (c == L'1')
-			value |= 1;
-	}
-
-	if (length == 0)
-		return false;
-
-	out = value;
-	return true;
-}
-
 template<typename T, typename Converter>
 bool ParseIniExpression(
 	const wstring* ini_namespace_override,
@@ -1260,22 +992,6 @@ static bool TryParseNumericLiteral(const wstring& val, std::string& narrow, T& o
 	return result.ptr == last && ec != std::errc::invalid_argument;
 }
 
-// wcstof, with out-of-range results set here rather than left to the CRT:
-// overflow is ±infinity, and underflow keeps the ±0 or denormal wcstof gives.
-// MSVC documents HUGE_VALF as the largest representable float,
-// so ±infinity on overflow is not taken for granted.
-float WcstofWithInfinity(const wchar_t* str, wchar_t** end)
-{
-	errno = 0;
-	float out = std::wcstof(str, end);
-
-	// An underflow result is below 1 in magnitude, an overflow result is not:
-	if (errno == ERANGE && std::fabs(out) >= 1.0f)
-		out = std::copysign(std::numeric_limits<float>::infinity(), out);
-
-	return out;
-}
-
 // Hex floats (0x1p3) have no from_chars equivalent without stripping the prefix,
 // so anything it rejects gets the wcstof it replaced; this keeps the accepted set.
 // It also serves out_of_range literals: from_chars gives no value for them,
@@ -1283,7 +999,7 @@ float WcstofWithInfinity(const wchar_t* str, wchar_t** end)
 static bool TryParseFloatWithWcstof(const wstring& val, float& out)
 {
 	wchar_t* end = nullptr;
-	out = WcstofWithInfinity(val.c_str(), &end);
+	out = xxmi::WcstofWithInfinity(val.c_str(), &end);
 
 	return *end == L'\0';
 }
@@ -2381,26 +2097,33 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 		CommandList *post_command_list,
 		const wstring *ini_namespace)
 {
-	if (ParseCommandListVariableAssignment(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
-		return true;
+	using xxmi::IniCommandLine;
+	static constexpr xxmi::CommandParser parsers[] = {
+		[](const IniCommandLine &line) {
+			return ParseCommandListVariableAssignment(line.section, line.key, line.value, line.raw,
+					line.destination, line.pre, line.post, line.name_space);
+		},
+		[](const IniCommandLine &line) {
+			return line.raw && !line.explicit_destination &&
+				ParseCommandListFlowControl(line.section, line.raw, line.pre, line.post, line.name_space);
+		},
+		[](const IniCommandLine &line) {
+			return ParseCommandListGeneralCommands(line.section, line.key, line.value,
+					line.explicit_destination, line.pre, line.post, line.name_space);
+		},
+		[](const IniCommandLine &line) {
+			return ParseCommandListIniParamOverride(line.section, line.key, line.value, line.destination, line.name_space);
+		},
+		[](const IniCommandLine &line) {
+			return ParseCommandListResourceCopyTargetDirective(line.section, line.key, line.value, line.destination, line.name_space);
+		},
+		[](const IniCommandLine &line) {
+			return ParseCommandListResourceFilterTargetDirective(line.section, line.key, line.value, line.destination, line.name_space);
+		},
+	};
 
-	if (raw_line && !explicit_command_list &&
-		ParseCommandListFlowControl(ini_section, raw_line, pre_command_list, post_command_list, ini_namespace))
-		return true;
-
-	if (ParseCommandListGeneralCommands(ini_section, lhs, rhs, explicit_command_list, pre_command_list, post_command_list, ini_namespace))
-		return true;
-
-	if (ParseCommandListIniParamOverride(ini_section, lhs, rhs, command_list, ini_namespace))
-		return true;
-
-	if (ParseCommandListResourceCopyTargetDirective(ini_section, lhs, rhs, command_list, ini_namespace))
-		return true;
-
-	if (ParseCommandListResourceFilterTargetDirective(ini_section, lhs, rhs, command_list, ini_namespace))
-		return true;
-
-	return false;
+	return xxmi::ParseScriptCommand({ini_section, lhs, rhs, raw_line, command_list,
+			explicit_command_list, pre_command_list, post_command_list, ini_namespace}, parsers);
 }
 
 static bool ParseCommandListLine(const wchar_t *ini_section,

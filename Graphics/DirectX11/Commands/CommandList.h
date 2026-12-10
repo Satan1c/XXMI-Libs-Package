@@ -15,208 +15,22 @@
 #include "../DrawCallInfo.h"
 #include "../ResourceHash.h"
 #include "../HackerInputLayout.h"
-
-// Used to prevent typos leading to infinite recursion (or at least overflowing
-// the real stack) due to a section running itself or a circular reference. 64
-// should be more than generous - I don't want it to be too low and stifle
-// people's imagination, but I'd be very surprised if anyone ever has a
-// legitimate need to exceed this:
-#define MAX_COMMAND_LIST_RECURSION 256
+#include "../D3D11ScriptBackend.h"
+#include "../../../Script/Expressions/Expression.h"
 
 // Forward declarations instead of #includes to resolve circular includes (we
 // include Hacker*.h, which includes Globals.h, which includes us):
 class HackerDevice;
 class HackerContext;
 enum class FrameAnalysisOptions;
-class ResourceCopyTarget;
 class ResourceFilterTarget;
-struct ResolvedResource;
-class SlotCache;
 
-struct InputLayoutElementOverride {
-	struct Match {
-		std::string semantic_name;                // empty = wildcard
-		UINT semantic_index = UINT32_MAX;         // UINT32_MAX = wildcard
-		UINT input_slot = UINT32_MAX;             // UINT32_MAX = wildcard
-		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN; // UNKNOWN = wildcard
-		UINT format_byte_size = UINT32_MAX;       // UINT32_MAX = wildcard
-		UINT aligned_byte_offset = UINT32_MAX;    // UINT32_MAX = wildcard
-	} match;
-	struct Replace {
-		std::string semantic_name;                // empty = don't change
-		UINT semantic_index = UINT32_MAX;         // UINT32_MAX = don't change
-		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN; // DXGI_FORMAT_UNKNOWN = don't change
-		UINT aligned_byte_offset = UINT32_MAX;   // UINT32_MAX = don't change
-	} replace;
-};
-
-class CommandListState {
-public:
-	HackerDevice *mHackerDevice;
-	HackerContext *mHackerContext;
-	ID3D11Device1 *mOrigDevice1;
-	ID3D11DeviceContext1 *mOrigContext1;
-	// The context's t and cb slots, as the run sees them:
-	SlotCache *slot_cache;
-
-	// Used to avoid querying the render target dimensions twice in the
-	// common case we are going to store both width & height in separate
-	// ini params:
-	float rt_width, rt_height;
-	DrawCallInfo *call_info;
-	bool post;
-	bool aborted;
-
-	bool scissor_valid;
-	D3D11_RECT scissor_rects[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-
-	// If set this resource is in some way related to the command list
-	// invocation - a constant buffer we are analysing, a render target
-	// being cleared, etc.
-	ResourceCopyTarget *this_target;
-	ID3D11Resource **resource;
-	ID3D11View *view;
-	std::vector<InputLayoutElementOverride*> input_layout_overrides;
-
-	// TODO: Cursor info and resources would be better off being cached
-	// somewhere that is updated at most once per frame rather than once
-	// per command list execution, and we would ideally skip the resource
-	// creation if the cursor is unchanged.
-	CURSORINFO cursor_info;
-	POINT cursor_window_coords;
-	ICONINFO cursor_info_ex;
-	ID3D11Texture2D *cursor_mask_tex;
-	ID3D11Texture2D *cursor_color_tex;
-	ID3D11ShaderResourceView *cursor_mask_view;
-	ID3D11ShaderResourceView *cursor_color_view;
-	RECT window_rect;
-
-	// Resources resolved by a property read or a filter index comparison during a run,
-	// in storage ResolvedResourceScope owns for the length of that run.
-	// Emptied by anything that binds, which is what stops a resolve outliving what it read.
-	ResolvedResource *resolved_resources;
-	unsigned resolved_count;
-	unsigned resolved_capacity;
-
-	int recursion;
-	int extra_indent;
-	LARGE_INTEGER profiling_time_recursive;
-
-	// Anything that needs to be updated at the end of the command list:
-	bool update_params;
-
-	CommandListState();
-	~CommandListState();
-};
-
-class CommandListCommand {
-public:
-	wstring ini_line;
-
-	// For performance metrics:
-	LARGE_INTEGER pre_time_spent;
-	LARGE_INTEGER post_time_spent;
-	unsigned pre_executions;
-	unsigned post_executions;
-	unsigned profiling_generation = 0;
-
-	virtual ~CommandListCommand() {};
-
-	virtual void run(CommandListState*) = 0;
-	virtual bool optimise(HackerDevice *device) { return false; }
-	virtual bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) { return false; }
-};
-
-enum class VariableFlags {
-	NONE            = 0,
-	GLOBAL          = 0x00000001,
-	PERSIST         = 0x00000002,
-	LOCKED          = 0x00000004,
-	INVALID         = (signed)0xffffffff,
-};
-SENSIBLE_ENUM(VariableFlags);
 static EnumName_t<const wchar_t *, VariableFlags> VariableFlagNames[] = {
 	{L"global",  VariableFlags::GLOBAL},
 	{L"persist", VariableFlags::PERSIST},
 	{L"locked",  VariableFlags::LOCKED},
 
 	{NULL,       VariableFlags::INVALID} // End of list marker
-};
-
-class CommandListVariable {
-public:
-	wstring name;
-	// TODO: Additional types, such as hash
-	float fval;
-	VariableFlags flags;
-
-	CommandListVariable(wstring name, float fval, VariableFlags flags) :
-		name(name), fval(fval), flags(flags)
-	{}
-
-	void CopyStateFrom(const CommandListVariable& src)
-	{
-		fval = src.fval;
-		flags = src.flags;
-	}
-};
-
-typedef std::unordered_map<std::wstring, class CommandListVariable> CommandListVariables;
-extern CommandListVariables command_list_globals;
-extern std::vector<CommandListVariable*> persistent_variables;
-extern std::map<std::wstring, float> unknown_variables;
-
-// The scope object is used to declare local variables in a command list. The
-// multiple levels are to isolate variables declared inside if blocks from
-// being accessed in a parent or sibling scope, while allowing variables
-// declared in a parent scope to be used in an if block. This scope object is
-// only used during command list parsing - once allocated the commands and
-// operands referencing these variables will point directly to the variable
-// objects to avoid slow lookups at runtime, and the scope object will be
-// cleared to save memory (with some refactoring we could potentially even
-// remove it from the CommandList class altogether).
-typedef std::forward_list<std::unordered_map<std::wstring, CommandListVariable*>> CommandListScope;
-
-class CommandList {
-public:
-	// Using vector of pointers to allow mixed types, and shared_ptr to handle
-	// destruction of each object:
-	typedef std::vector<std::shared_ptr<CommandListCommand>> Commands;
-	Commands commands;
-
-	// For local/static variables. These are only used in the main pre
-	// command list as the post command list and any sub command lists (if
-	// blocks, etc) shares the same local variables and scope object as the
-	// pre list. static_vars used to hold the variables in the pre command
-	// list so they can be freed along with the command list, but at
-	// runtime they are accessed directly by pointer. forward_list is used
-	// because it doesn't invalidate pointers on insertion like vectors do.
-	std::forward_list<CommandListVariable> static_vars;
-	CommandListScope *scope;
-
-	// For performance metrics:
-	wstring ini_section;
-	bool post;
-	LARGE_INTEGER time_spent_inclusive;
-	LARGE_INTEGER time_spent_exclusive;
-	unsigned executions;
-	unsigned profiling_generation = 0;
-
-	bool runtime_populated = false;
-
-	void clear();
-
-	bool SetSourceCommandList(CommandList* source);
-	CommandList* ResolveCommandList();
-	bool noop();
-
-	CommandList() :
-		post(false),
-		scope(NULL)
-	{}
-
-private:
-	CommandList* source_command_list = nullptr;
 };
 
 extern std::vector<CommandList*> registered_command_lists;
@@ -258,7 +72,7 @@ struct InitialTexturesSnapshot
 // HackerDevice.h includes HackerContext.h includes CommandList.h
 class PresetOverride;
 
-class PresetCommand : public CommandListCommand {
+class PresetCommand : public D3D11ScriptCommand {
 public:
 	PresetOverride *preset;
 	bool exclude;
@@ -281,7 +95,7 @@ public:
 typedef std::unordered_map<std::wstring, class ExplicitCommandListSection> ExplicitCommandListSections;
 extern ExplicitCommandListSections explicitCommandListSections;
 
-class RunExplicitCommandList : public CommandListCommand {
+class RunExplicitCommandList : public D3D11ScriptCommand {
 public:
 	ExplicitCommandListSection *command_list_section;
 	bool run_pre_and_post_together;
@@ -298,7 +112,7 @@ public:
 // XXX: If this is ever used for a purpose other than ShaderRegex in the future
 // make sure the unlink_command_lists_and_filter_index function won't break
 // whatever it is you are using it for.
-class RunLinkedCommandList : public CommandListCommand {
+class RunLinkedCommandList : public D3D11ScriptCommand {
 public:
 	CommandList *link;
 
@@ -427,7 +241,7 @@ public:
 typedef std::unordered_map<std::wstring, class CustomShader> CustomShaders;
 extern CustomShaders customShaders;
 
-class RunCustomShaderCommand : public CommandListCommand {
+class RunCustomShaderCommand : public D3D11ScriptCommand {
 public:
 	CustomShader *custom_shader;
 
@@ -439,7 +253,7 @@ public:
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
-class SkipCommand : public CommandListCommand {
+class SkipCommand : public D3D11ScriptCommand {
 public:
 	wstring ini_section;
 
@@ -453,7 +267,7 @@ public:
 // Handling=abort aborts the current command list, and any command lists that
 // called it. e.g. it can be used in conjunction with checktextureoverride = oD
 // to abort command list execution if a specific depth target is in use.
-class AbortCommand : public CommandListCommand {
+class AbortCommand : public D3D11ScriptCommand {
 public:
 	wstring ini_section;
 
@@ -1445,7 +1259,7 @@ private:
 };
 
 
-class ResourceFilterCopyOperation : public CommandListCommand {
+class ResourceFilterCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceFilterTarget src;
 	ResourceFilterTarget dst;
@@ -1491,7 +1305,7 @@ struct ResourceCopyCache {
 	ID3D11View **view = nullptr;
 };
 
-class ResourceCopyOperation : public CommandListCommand {
+class ResourceCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	ResourceCopyTarget dst;
@@ -1546,7 +1360,7 @@ private:
 // XXGet/SetShaderResources call. The operations still resolve their own
 // views and run in ini order, so duplicate slots and unless_null keep their
 // sequential meaning.
-class ShaderResourceBatch : public CommandListCommand {
+class ShaderResourceBatch : public D3D11ScriptCommand {
 public:
 	wchar_t shader_type = L'\0';
 	unsigned first_slot = 0;
@@ -1615,7 +1429,7 @@ struct SlotRangeBindings;
 
 // "PoolFoo[$c:$d] = ref <stage>-t[$a:$b]" for t, u and cb slots. Bounds are
 // evaluated per run and the whole range goes through one XXGet/Set call.
-class SlotRangeCopyOperation : public CommandListCommand {
+class SlotRangeCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	ResourceCopyTarget dst;
@@ -1649,7 +1463,7 @@ private:
 
 // "PoolFoo[$a:$b] = ref PoolBar[$c:$d]":
 // the equivalent single element line for each element, with unless_null judged per element.
-class PoolRangeCopyOperation : public CommandListCommand {
+class PoolRangeCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	ResourceCopyTarget dst;
@@ -1667,7 +1481,7 @@ private:
 	void CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index);
 };
 
-class PoolCopyOperation : public CommandListCommand {
+class PoolCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	ResourceCopyTarget dst;
@@ -1681,7 +1495,7 @@ private:
 	CustomResourcePool* failed_root = nullptr;
 };
 
-class SnapshotInitialTexturesOperation : public CommandListCommand
+class SnapshotInitialTexturesOperation : public D3D11ScriptCommand
 {
 public:
 	void run(CommandListState* state) override;
@@ -1711,7 +1525,7 @@ public:
 	bool IsBatchable() const override { return false; }
 };
 
-class LayoutElementOperation : public CommandListCommand {
+class LayoutElementOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget dst;
 	InputLayoutElementOverride override;
@@ -2040,17 +1854,18 @@ private:
 	CommandListState *owner;
 };
 
-class CommandListExpression {
+class CommandListExpression : public xxmi::Expression {
 public:
 	std::shared_ptr<CommandListEvaluatable> evaluatable;
 
 	bool parse(const wstring *expression, const wstring *ini_namespace, CommandListScope *scope);
+	float evaluate(xxmi::ExecutionContext &context) override;
 	float evaluate(CommandListState *state, HackerDevice *device=NULL);
 	bool static_evaluate(float *ret, HackerDevice *device=NULL, bool evaluate_variables=false);
 	bool optimise(HackerDevice *device);
 };
 
-class AssignmentCommand : public CommandListCommand {
+class AssignmentCommand : public D3D11ScriptCommand {
 public:
 	CommandListExpression expression;
 
@@ -2092,7 +1907,7 @@ public:
 	void run(CommandListState*) override;
 };
 
-class IfCommand : public CommandListCommand {
+class IfCommand : public D3D11ScriptCommand {
 public:
 	CommandListExpression expression;
 	bool pre_finalised, post_finalised;
@@ -2127,7 +1942,7 @@ public:
 	{}
 };
 
-class CommandPlaceholder : public CommandListCommand {
+class CommandPlaceholder : public D3D11ScriptCommand {
 public:
 	void run(CommandListState*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
@@ -2135,7 +1950,7 @@ public:
 class ElsePlaceholder : public CommandPlaceholder {
 };
 
-class CheckTextureOverrideCommand : public CommandListCommand {
+class CheckTextureOverrideCommand : public D3D11ScriptCommand {
 public:
 	// For processing command lists in TextureOverride sections:
 	ResourceCopyTarget target;
@@ -2168,7 +1983,7 @@ enum class DrawCommandType {
 	AUTO_INDEX_INSTANCE_COUNT,
 };
 
-class DrawCommand : public CommandListCommand {
+class DrawCommand : public D3D11ScriptCommand {
 public:
 	wstring ini_section;
 	DrawCommandType type;
@@ -2188,7 +2003,7 @@ public:
 	void run(CommandListState*) override;
 };
 
-class StoreCommand : public CommandListCommand {
+class StoreCommand : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	CommandListVariable* var = nullptr;
@@ -2218,7 +2033,7 @@ public:
 	void SetOutputValue(CommandListState* state, float value);
 };
 
-class ClearViewCommand : public CommandListCommand {
+class ClearViewCommand : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget target;
 
@@ -2244,7 +2059,7 @@ public:
 	void run(CommandListState*) override;
 };
 
-class ResetPerFrameLimitsCommand : public CommandListCommand {
+class ResetPerFrameLimitsCommand : public D3D11ScriptCommand {
 public:
 	CustomShader *shader;
 	CustomResource *resource;
@@ -2257,7 +2072,7 @@ public:
 	void run(CommandListState*) override;
 };
 
-class FrameAnalysisChangeOptionsCommand : public CommandListCommand {
+class FrameAnalysisChangeOptionsCommand : public D3D11ScriptCommand {
 public:
 	FrameAnalysisOptions analyse_options;
 
@@ -2267,7 +2082,7 @@ public:
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
-class FrameAnalysisDumpCommand : public CommandListCommand {
+class FrameAnalysisDumpCommand : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget target;
 	wstring target_name;
@@ -2277,7 +2092,7 @@ public:
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
-class Draw3DMigotoOverlayCommand : public CommandListCommand {
+class Draw3DMigotoOverlayCommand : public D3D11ScriptCommand {
 public:
 	wstring ini_section;
 
@@ -2288,7 +2103,7 @@ public:
 	void run(CommandListState*) override;
 };
 
-class CopyCommandListCommand : public CommandListCommand
+class CopyCommandListCommand : public D3D11ScriptCommand
 {
 public:
 	ExplicitCommandListSection* dst;
@@ -2299,27 +2114,6 @@ public:
 private:
 	CommandList* failed_root = nullptr;
 };
-
-// Sends the slot cache's pending binds, and empties it once the scope is over.
-void FlushSlotCache(HackerContext *mHackerContext);
-void EndSlotCacheScope(HackerContext *mHackerContext);
-// Leaves the cache to the caller, which owns the scope: the draw and dispatch paths.
-void RunCommandListInScope(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
-		CommandList *command_list, DrawCallInfo *call_info,
-		bool post);
-void RunCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
-		CommandList *command_list, DrawCallInfo *call_info,
-		bool post);
-void RunResourceCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
-		CommandList *command_list, ID3D11Resource **resource,
-		bool post);
-void RunViewCommandList(HackerDevice *mHackerDevice,
-		HackerContext *mHackerContext,
-		CommandList *command_list, ID3D11View *view,
-		bool post);
 
 bool ParseRunExplicitCommandList(const wchar_t *section,
 		const wchar_t *key, wstring *val,

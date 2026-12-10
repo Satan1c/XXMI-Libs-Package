@@ -133,6 +133,7 @@
     </ClCompile>
     <ClCompile Include="ByteCodeReader.cpp" />
     <ClCompile Include="Commands\CommandList.cpp" />
+    <ClCompile Include="Commands\D3D11Expressions.cpp" />
     <ClCompile Include="..\..\iid.cpp" />
     <ClCompile Include="..\..\util.cpp" />
     <ClCompile Include="cursor.cpp" />
@@ -159,6 +160,18 @@
     <ClCompile Include="BindHazards.cpp" />
     <ClCompile Include="ResourceHash.cpp" />
     <ClCompile Include="ShaderRegex.cpp" />
+    <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp" />
+    <ClCompile Include="..\..\Script\Commands\FlowControl.cpp" />
+    <ClCompile Include="..\..\Script\Expressions\ExpressionParser.cpp" />
+    <ClCompile Include="..\..\Script\Ini\IniDocument.cpp" />
+    <ClCompile Include="..\..\Script\Ini\IniParser.cpp" />
+    <ClCompile Include="..\..\Script\Runtime\ScriptProgram.cpp" />
+    <ClCompile Include="..\..\Script\Runtime\ScriptRuntime.cpp" />
+    <ClCompile Include="..\..\Script\Variables\ScriptVariable.cpp" />
+    <ClCompile Include="..\..\Script\Variables\VariableStorage.cpp" />
+    <ClCompile Include="D3D11ScriptBackend.cpp" />
+    <ClCompile Include="..\DirectX12\D3D12CommandQueue.cpp" />
+    <ClCompile Include="..\DirectX12\D3D12ScriptBackend.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -234,6 +247,7 @@
     <ClInclude Include="lock.h" />
     <ClInclude Include="Overlay.h" />
     <ClInclude Include="Commands\CommandList.h" />
+    <ClInclude Include="Commands\CommandListLog.h" />
     <ClInclude Include="Override.h" />
     <ClInclude Include="profiling.h" />
     <ClInclude Include="SlotCache.h" />
@@ -241,6 +255,25 @@
     <ClInclude Include="ResourceHash.h" />
     <ClInclude Include="ShaderRegex.h" />
     <ClInclude Include="..\..\vkeys.h" />
+    <ClInclude Include="..\..\Script\Commands\CommandRegistry.h" />
+    <ClInclude Include="..\..\Script\Commands\FlowControl.h" />
+    <ClInclude Include="..\..\Script\Commands\ScriptCommand.h" />
+    <ClInclude Include="..\..\Script\Expressions\Expression.h" />
+    <ClInclude Include="..\..\Script\Expressions\ExpressionParser.h" />
+    <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
+    <ClInclude Include="..\..\Script\Ini\IniParser.h" />
+    <ClInclude Include="..\..\Script\Runtime\ExecutionContext.h" />
+    <ClInclude Include="..\..\Script\Runtime\ScriptProgram.h" />
+    <ClInclude Include="..\..\Script\Runtime\ScriptRuntime.h" />
+    <ClInclude Include="..\..\Script\Variables\ScriptVariable.h" />
+    <ClInclude Include="..\..\Script\Variables\VariableStorage.h" />
+    <ClInclude Include="..\Common\GraphicsApi.h" />
+    <ClInclude Include="..\Common\GraphicsEvent.h" />
+    <ClInclude Include="..\Common\GraphicsMetadata.h" />
+    <ClInclude Include="D3D11ScriptBackend.h" />
+    <ClInclude Include="..\DirectX12\D3D12CommandQueue.h" />
+    <ClInclude Include="..\DirectX12\D3D12ScriptBackend.h" />
+    <ClInclude Include="..\Vulkan\VulkanScriptBackend.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />

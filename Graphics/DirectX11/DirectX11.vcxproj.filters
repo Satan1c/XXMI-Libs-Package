@@ -67,6 +67,9 @@
     <ClCompile Include="Commands\CommandList.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="Commands\D3D11Expressions.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="SlotCache.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -197,6 +200,42 @@
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\dll_resources.cpp">
       <Filter>Third-Party Dependencies\ReShade\core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Commands\FlowControl.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Expressions\ExpressionParser.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\IniDocument.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\IniParser.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Runtime\ScriptProgram.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Runtime\ScriptRuntime.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Variables\ScriptVariable.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Variables\VariableStorage.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="D3D11ScriptBackend.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX12\D3D12CommandQueue.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX12\D3D12ScriptBackend.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Globals.h" />
@@ -267,6 +306,9 @@
       <Filter>Input</Filter>
     </ClInclude>
     <ClInclude Include="Commands\CommandList.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="Commands\CommandListLog.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="SlotCache.h">
@@ -419,6 +461,63 @@
     </ClInclude>
     <ClInclude Include="IniConfig.h">
       <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Commands\CommandRegistry.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Commands\FlowControl.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Commands\ScriptCommand.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Expressions\Expression.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Expressions\ExpressionParser.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\IniDocument.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\IniParser.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Runtime\ExecutionContext.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Runtime\ScriptProgram.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Runtime\ScriptRuntime.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Variables\ScriptVariable.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Variables\VariableStorage.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\GraphicsApi.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\GraphicsEvent.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Common\GraphicsMetadata.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
+    <ClInclude Include="D3D11ScriptBackend.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\DirectX12\D3D12CommandQueue.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\DirectX12\D3D12ScriptBackend.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Vulkan\VulkanScriptBackend.h">
+      <Filter>COM Wrappers</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
