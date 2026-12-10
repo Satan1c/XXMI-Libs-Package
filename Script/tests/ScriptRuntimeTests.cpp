@@ -35,6 +35,67 @@ std::vector<std::wstring> warnings;
 // hits are recorded here instead.
 std::vector<int> host_hits;
 
+// The IniHostPolicy callbacks are function pointers too, so the stub
+// evaluator's records live here as well.
+std::vector<std::wstring> host_evaluated;
+std::vector<std::wstring> host_logged;
+
+bool IniHostStubEvaluate(const wchar_t *section, const wchar_t *key,
+		const std::wstring &value, const std::wstring &,
+		const wchar_t *, bool,
+		bool &, bool &parsed, float &out)
+{
+	host_evaluated.push_back(
+			std::wstring(section) + L"/" + key + L"=" + value);
+
+	if (value == L"2 * $bar") {
+		parsed = true;
+		out = 16.0f;
+		return true;
+	}
+
+	// The stub never warns itself; the host formats the diagnostic from
+	// `parsed` and the type name. A value that parsed but could not be
+	// evaluated sets parsed; a parse failure leaves it false.
+	if (value == L"$undefined_var") {
+		parsed = true;
+		return false;
+	}
+
+	parsed = false;
+	return false;
+}
+
+void IniHostStubWarn(const std::wstring &message)
+{
+	warnings.push_back(message);
+}
+
+void IniHostStubLogDebug(const std::wstring &message)
+{
+	host_logged.push_back(message);
+}
+
+void IniHostStubLogInt(const wchar_t *key, int value)
+{
+	host_logged.push_back(std::wstring(key) + L"=" + std::to_wstring(value));
+}
+
+void IniHostStubLogBool(const wchar_t *key, bool value)
+{
+	host_logged.push_back(std::wstring(key) + L"=" + (value ? L"1" : L"0"));
+}
+
+void IniHostStubLogFloat(const wchar_t *key, float value)
+{
+	host_logged.push_back(std::wstring(key) + L"=" + std::to_wstring(value));
+}
+
+const std::wstring *IniHostStubSectionNamespace(const wchar_t *)
+{
+	return nullptr;
+}
+
 bool IsCommandList(const wchar_t *section)
 {
 	return std::wstring_view(section).starts_with(L"CommandList");
@@ -356,6 +417,118 @@ void TestIniHost()
 	assert(host::GetIniBool(sections, L"Settings", L"missing", true, &found)
 			&& !found);
 	assert(host::GetIniSection(sections, nullptr, L"missing") == false);
+
+	// Without a policy, a non-literal value silently falls back to the
+	// default and nothing is logged.
+	const host::IniHostPolicy default_policy{};
+	host::SetIniHostPolicy(default_policy);
+
+	warnings.clear();
+	sections[L"settings"].kv_map[L"expr"] = L"2 * $bar";
+	sections[L"settings"].kv_map[L"empty"] = L"";
+	assert(host::GetIniInt(sections, L"settings", L"expr", -1, &found) == -1);
+	assert(!found);
+	assert(warnings.empty());
+	assert(host::GetIniInt(sections, L"settings", L"empty", -1, &found) == -1);
+	assert(!found);
+	assert(warnings.empty());
+
+	// A stub evaluator stands in for the DX11 expression machinery: it
+	// resolves "2 * $bar" to 16 and records what it was asked about. The
+	// host applies the conversion semantics (int saturation, NaN rules)
+	// itself.
+	host_evaluated.clear();
+	host_logged.clear();
+	const host::IniHostPolicy policy = {
+		IniHostStubEvaluate,
+		IniHostStubWarn,
+		IniHostStubLogDebug,
+		IniHostStubLogInt,
+		IniHostStubLogBool,
+		IniHostStubLogFloat,
+		IniHostStubSectionNamespace,
+	};
+	host::SetIniHostPolicy(policy);
+
+	// Expression values are evaluated and converted: int saturates, bool
+	// treats non-zero and non-NaN as true, float preserves the value.
+	assert(host::GetIniInt(sections, L"settings", L"expr", -1, &found) == 16);
+	assert(found);
+	assert(host_evaluated.back() == L"settings/expr=2 * $bar");
+	assert(host_logged.back() == L"expr=16");
+
+	sections[L"settings"].kv_map[L"bool_expr"] = L"2 * $bar";
+	assert(host::GetIniBool(sections, L"settings", L"bool_expr", false,
+			&found) == true);
+	assert(found);
+	assert(host_evaluated.back() == L"settings/bool_expr=2 * $bar");
+	assert(host_logged.back() == L"bool_expr=1");
+
+	sections[L"settings"].kv_map[L"float_expr"] = L"2 * $bar";
+	assert(host::GetIniFloat(sections, L"settings", L"float_expr", 0.0f,
+			&found) == 16.0f);
+	assert(found);
+	assert(host_evaluated.back() == L"settings/float_expr=2 * $bar");
+
+	// A malformed value falls back to the default, the evaluator is told,
+	// and the host emits the legacy warning through the injected callback.
+	warnings.clear();
+	sections[L"settings"].kv_map[L"bad"] = L"not a number";
+	assert(host::GetIniInt(sections, L"settings", L"bad", -7, &found) == -7);
+	assert(!found);
+	assert(host_evaluated.back() == L"settings/bad=not a number");
+	assert(warnings.size() == 1);
+	assert(warnings[0] == L"Unable to parse integer expression for \"bad\": "
+			L"\"not a number\"\n - [settings] @ []\n");
+
+	// A value that parsed but could not be statically evaluated warns with
+	// the "cannot be statically evaluated" wording instead.
+	warnings.clear();
+	sections[L"settings"].kv_map[L"uneval"] = L"$undefined_var";
+	assert(host::GetIniInt(sections, L"settings", L"uneval", -7, &found) == -7);
+	assert(!found);
+	assert(warnings.size() == 1);
+	assert(warnings[0] == L"integer expression for \"uneval\" cannot be "
+			L"statically evaluated: \"$undefined_var\"\n - [settings] @ []\n");
+
+	// An empty value warns without ever reaching the evaluator.
+	warnings.clear();
+	host_evaluated.clear();
+	assert(host::GetIniInt(sections, L"settings", L"empty", -7, &found) == -7);
+	assert(!found);
+	assert(host_evaluated.empty());
+	assert(warnings.size() == 1);
+	assert(warnings[0] == L"Unable to parse integer value for \"empty\" "
+			L"from empty string\n - [settings] @ []\n");
+
+	// With warn=false nothing is reported either: the fallback is the
+	// default and no warning fires.
+	warnings.clear();
+	host_evaluated.clear();
+	sections[L"settings"].kv_map[L"quiet"] = L"not a number";
+	assert(host::GetIniInt(sections, L"settings", L"quiet", -7, &found,
+			false) == -7);
+	assert(!found);
+	assert(warnings.empty());
+
+	// The keyword shortcuts never reach the evaluator.
+	host_evaluated.clear();
+	assert(host::GetIniBool(sections, L"settings", L"missing", true, &found)
+			&& !found);
+	assert(host_evaluated.empty());
+
+	// GetIniSection logs the miss through the debug callback and still
+	// yields an empty vector rather than a failure.
+	host_logged.clear();
+	IniSectionVector *key_vals = nullptr;
+	assert(!host::GetIniSection(sections, &key_vals, L"nosuchsection"));
+	assert(key_vals && key_vals->empty());
+	assert(host_logged.size() == 1);
+	assert(host_logged[0] == L"WARNING: GetIniSection() called on a section not "
+			L"in the ini_sections map: nosuchsection\n");
+
+	// Restore the default policy so later tests see literal-only behaviour.
+	host::SetIniHostPolicy(default_policy);
 }
 
 }

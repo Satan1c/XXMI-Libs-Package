@@ -887,6 +887,98 @@ bool ParseFloatValue(const wchar_t* section, const wchar_t* key, const wstring& 
 	return ParseIniExpression(ini_namespace_override, section, key, val, out, warn, ConvertExpressionToFloat);
 }
 
+inline void LogIniFloat(const wchar_t* key, float value)
+{
+	LogInfoW(L"  %ls=%f\n", key, value);
+}
+
+inline void LogIniInt(const wchar_t* key, int value)
+{
+	LogInfoW(L"  %ls=%d\n", key, value);
+}
+
+inline void LogIniBool(const wchar_t* key, bool value)
+{
+	LogInfoW(L"  %ls=%d\n", key, value ? 1 : 0);
+}
+
+static void WarnIniHost(const std::wstring& message)
+{
+	IniWarningW(L"%ls", message.c_str());
+}
+
+static const std::wstring* IniHostSectionNamespace(const wchar_t* section)
+{
+	return &GetIniSectionNamespace(section);
+}
+
+// The host's expression evaluator: literal parsing already succeeded on the
+// portable side, so this runs the DX11 CommandListExpression machinery.
+// `value` is the text to parse (lower-cased for bool), `raw` the text the
+// legacy diagnostics quoted. Failures are reported here with the legacy
+// wording when `warn` is on; `warned` tells the host to stay silent. The
+// host applies the per-type conversion (saturating int, NaN-as-false bool,
+// IEEE-preserving float) from the raw evaluated value returned here.
+static bool EvaluateIniHostExpression(const wchar_t* section, const wchar_t* key,
+		const std::wstring& value, const std::wstring& raw,
+		const wchar_t* type_name, bool warn,
+		bool& warned, bool& parsed, float& out)
+{
+	const wstring& ini_namespace = GetIniNamespace(section, nullptr);
+
+	CommandListExpression expression;
+	if (!expression.parse(&value, &ini_namespace, nullptr)) {
+		warned = warn;
+		if (warn) {
+			IniWarningW(
+				L"Unable to parse %ls expression for \"%ls\": \"%ls\"\n"
+				L" - [%ls] @ [%ls]\n",
+				type_name, key, raw.c_str(),
+				section, ini_namespace.c_str());
+		}
+		parsed = false;
+		return false;
+	}
+
+	float expression_value;
+	if (!expression.static_evaluate(&expression_value, nullptr, true)) {
+		warned = warn;
+		if (warn) {
+			IniWarningW(
+				L"%ls expression for \"%ls\" cannot be statically evaluated: \"%ls\"\n"
+				L" - [%ls] @ [%ls]\n",
+				type_name, key, raw.c_str(),
+				section, ini_namespace.c_str());
+		}
+		parsed = false;
+		return false;
+	}
+
+	parsed = true;
+	out = expression_value;
+	return true;
+}
+
+static void DebugIniHost(const std::wstring& message)
+{
+	LogDebugW(L"%ls", message.c_str());
+}
+
+static const xxmi::host::IniHostPolicy ini_host_policy = {
+	EvaluateIniHostExpression,
+	WarnIniHost,
+	DebugIniHost,
+	LogIniInt,
+	LogIniBool,
+	LogIniFloat,
+	IniHostSectionNamespace,
+};
+
+static void RegisterIniHostPolicy()
+{
+	xxmi::host::SetIniHostPolicy(ini_host_policy);
+}
+
 float GetIniFloat(const wchar_t* section, const wchar_t* key, float def, bool* found)
 {
 	return xxmi::host::GetIniFloat(ini_sections, section, key, def, found);
@@ -4203,6 +4295,10 @@ void LoadConfigFile()
 	}
 
 	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
+
+	// The settings getters delegate to the portable host, which needs this
+	// backend's expression evaluator and diagnostics before the first read.
+	RegisterIniHostPolicy();
 
 	ParseIniFile(iniFile);
 	InsertBuiltInIniSections();
