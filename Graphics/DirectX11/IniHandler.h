@@ -1,3 +1,5 @@
+#pragma once
+
 #include "D3D11Device.h"
 #include "../../Script/Ini/IniDocument.h"
 #include "../../Platform/Windows/input.h"

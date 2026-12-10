@@ -3,6 +3,7 @@
 #include "../../Script/Ini/IniProgram.h"
 #include "../../Script/Expressions/ExpressionParser.h"
 #include "../../Script/Commands/CommandRegistry.h"
+#include "../../Script/Host/IniHost.h"
 
 #include <algorithm>
 #include <iterator>
@@ -634,7 +635,7 @@ static void _GetIniSection(IniSections *custom_ini_sections, IniSectionVector **
 
 void GetIniSection(IniSectionVector **key_vals, const wchar_t *section)
 {
-	return _GetIniSection(&ini_sections, key_vals, section);
+	xxmi::host::GetIniSection(ini_sections, key_vals, section);
 }
 
 const std::wstring& GetIniSectionNamespace(const wchar_t* section)
@@ -871,52 +872,6 @@ bool ParseIniExpression(
 	return true;
 }
 
-inline void SetFound(bool* found, bool value) noexcept
-{
-	if (found)
-		*found = value;
-}
-
-template<typename T, typename Parser, typename Logger>
-T GetIniValue(
-	const wchar_t* section,
-	const wchar_t* key,
-	T def,
-	bool* found,
-	bool warn,
-	Parser&& parser,
-	Logger&& logger)
-{
-	SetFound(found, false);
-
-	const wstring* val = GetIniWstring(section, key);
-	if (!val)
-		return def;
-
-	if (val->empty())
-	{
-		if (warn)
-		{
-			IniWarningW(
-				L"Unable to parse %ls value for \"%ls\" from empty string\n"
-				L" - [%ls] @ [%ls]\n",
-				IniValueTypeName<T>::value, key,
-				section, GetIniSectionNamespace(section).c_str());
-		}
-		return def;
-	}
-
-	T result{};
-	if (!parser(section, key, *val, result, warn, nullptr))
-		return def;
-
-	SetFound(found, true);
-
-	logger(key, result);
-
-	return result;
-}
-
 inline bool ConvertExpressionToFloat(float expr, float& out) noexcept
 {
 	// Preserve the evaluated IEEE-754 value, including NaN and ±infinity.
@@ -932,83 +887,19 @@ bool ParseFloatValue(const wchar_t* section, const wchar_t* key, const wstring& 
 	return ParseIniExpression(ini_namespace_override, section, key, val, out, warn, ConvertExpressionToFloat);
 }
 
-inline void LogIniFloat(const wchar_t* key, float value)
-{
-	LogInfoW(L"  %ls=%f\n", key, value);
-}
-
 float GetIniFloat(const wchar_t* section, const wchar_t* key, float def, bool* found)
 {
-	return GetIniValue(section, key, def, found, true, ParseFloatValue, LogIniFloat);
-}
-
-inline bool ConvertExpressionToInt(float expr, int& out) noexcept
-{
-	// Saturate infinities and out-of-range values. Map NaN to zero.
-	if (std::isnan(expr))
-		out = 0;
-	else if (expr <= static_cast<float>(INT_MIN))
-		out = INT_MIN;
-	else if (expr >= static_cast<float>(INT_MAX))
-		out = INT_MAX;
-	else
-		out = static_cast<int>(expr);
-
-	return true;
-}
-
-bool ParseIntValue(const wchar_t* section, const wchar_t* key, const wstring& val, int& out, bool warn = false, const wstring* ini_namespace_override = nullptr)
-{
-	if (xxmi::TryParseIntLiteral(val, out))
-		return true;
-
-	return ParseIniExpression(ini_namespace_override, section, key, val, out, warn, ConvertExpressionToInt);
-}
-
-inline void LogIniInt(const wchar_t* key, int value)
-{
-	LogInfoW(L"  %ls=%d\n", key, value);
+	return xxmi::host::GetIniFloat(ini_sections, section, key, def, found);
 }
 
 int GetIniInt(const wchar_t* section, const wchar_t* key, int def, bool* found, bool warn)
 {
-	return GetIniValue<int>(section, key, def, found, warn, ParseIntValue, LogIniInt);
-}
-
-inline bool ConvertExpressionToBool(float expr, bool& out) noexcept
-{
-	// NaN is false; all other non-zero values (including ±infinity) are true.
-	out = !std::isnan(expr) && expr != 0.0f;
-	return true;
-}
-
-bool ParseBoolValue(const wchar_t* section, const wchar_t* key, const wstring& val, bool& out, bool warn = false, const wstring* ini_namespace_override = nullptr)
-{
-	wstring normalized = NormalizeString(val);
-
-	if (normalized == L"1" || normalized == L"true" || normalized == L"yes" || normalized == L"on")
-	{
-		out = true;
-		return true;
-	}
-
-	if (normalized == L"0" || normalized == L"false" || normalized == L"no" || normalized == L"off")
-	{
-		out = false;
-		return true;
-	}
-
-	return ParseIniExpression(ini_namespace_override, section, key, normalized, out, warn, ConvertExpressionToBool, false);
-}
-
-inline void LogIniBool(const wchar_t* key, bool value)
-{
-	LogInfoW(L"  %ls=%d\n", key, value ? 1 : 0);
+	return xxmi::host::GetIniInt(ini_sections, section, key, def, found, warn);
 }
 
 bool GetIniBool(const wchar_t* section, const wchar_t* key, bool def, bool* found, bool warn)
 {
-	return GetIniValue<bool>(section, key, def, found, warn, ParseBoolValue, LogIniBool);
+	return xxmi::host::GetIniBool(ini_sections, section, key, def, found, warn);
 }
 
 static UINT64 GetIniHash(const wchar_t *section, const wchar_t *key, UINT64 def, bool *found)
@@ -2010,7 +1901,7 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 		},
 	};
 
-	return xxmi::ParseScriptCommand({ini_section, lhs, rhs, raw_line, command_list,
+	return xxmi::host::ParseCommandListLine({ini_section, lhs, rhs, raw_line, command_list,
 			explicit_command_list, pre_command_list, post_command_list, ini_namespace}, parsers);
 }
 
