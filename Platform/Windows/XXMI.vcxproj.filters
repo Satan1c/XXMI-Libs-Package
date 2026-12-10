@@ -98,6 +98,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
+    <ClCompile Include="IniFile.cpp">
+      <Filter>Hooking</Filter>
+    </ClCompile>
     <ClCompile Include="ReShadeRuntime.cpp">
       <Filter>Hooking</Filter>
     </ClCompile>

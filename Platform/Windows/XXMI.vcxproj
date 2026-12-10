@@ -149,6 +149,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11SwapChain.cpp" />
     <ClCompile Include="..\..\Graphics\Common\GraphicsBackend.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp" />
+    <ClCompile Include="IniFile.cpp" />
     <ClCompile Include="ReShadeRuntime.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\IniHandler.cpp" />
