@@ -4,8 +4,6 @@
 #include "../IniHandler.h"
 #include "../globals.h"
 
-#include <cmath>
-
 #pragma region CustomResourcePoolAPI
 
 void CustomResourcePool::Initialize(size_t pool_size)

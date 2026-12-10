@@ -558,12 +558,6 @@ struct PoolElement
 	CommandListVariable* variable = nullptr; // Lifetime managed by global variable registry `command_list_globals`.
 };
 
-struct PoolSlot
-{
-	uint32_t key = UINT32_MAX;
-	unsigned last_update_frame = UINT32_MAX;
-};
-
 class CustomResourcePool
 {
 public:
