@@ -1,5 +1,6 @@
 #include "GraphicsBackend.h"
 
+#include <cassert>
 #include <cstddef>
 
 namespace xxmi {
@@ -15,6 +16,13 @@ std::size_t backend_count = 0;
 
 void BackendRegistry::register_backend(const GraphicsBackend *backend)
 {
+	// The contract says a rejected backend must never disappear silently.
+	// Both rejection cases are caller bugs, so they fail loudly instead of
+	// being swallowed: assert keeps this TU portable (no platform logger),
+	// and the release build drops the registration deterministically.
+	assert(backend != nullptr && "register_backend called with a null backend");
+	assert(backend_count < max_backends && "BackendRegistry overflow: backend dropped");
+
 	if (!backend || backend_count >= max_backends)
 		return;
 
