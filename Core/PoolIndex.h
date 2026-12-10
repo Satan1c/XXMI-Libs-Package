@@ -1,0 +1,99 @@
+#pragma once
+
+// Pool indexing half of Graphics/DirectX11/Commands/CommandList.h's
+// CustomResourcePool, moved here from Resources/D3D11CustomResourcePool.cpp.
+// Ring index math, per-slot key bookkeeping, and expiry are pure index
+// logic; resource/variable creation stays in the backend and hooks in here
+// through the CreateResource and ResetElement callbacks.
+//
+// Frame time, frame number, and the spatial scale factor are supplied per
+// call (BackendClock) so Core reads no globals.
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
+
+#include "FlatHashMap.h"
+#include "Hash.h"
+#include "EnumName.h"
+
+namespace xxmi {
+namespace core {
+
+enum class PoolIndexType : uint8_t {
+	INVALID          = 0b00000000,
+
+	// Direct Index Types
+	RING             = 0b00000001,
+	STATIC           = 0b00000010,
+
+	// Index Table Based Types
+	FIFO             = 0b00000100,
+	SPATIAL          = 0b00001000,
+
+	INDEX_TABLE_MASK = 0b00001100,
+};
+SENSIBLE_ENUM(PoolIndexType)
+
+struct PoolSlot
+{
+	uint32_t key = UINT32_MAX;
+	unsigned last_update_frame = UINT32_MAX;
+};
+
+// Everything the index math needs from the outside world. All frame-derived
+// values are pushed in per call so the core stays free of globals:
+// BackendClock supplies them (globals.h frame_no / gFrameTime in the backend).
+struct PoolIndexEnv
+{
+	unsigned frame_no = 0;
+	// spatial_radius * frame_time * 120: G->gFrameTime * 120.0f in the backend.
+	float frame_scale = 0.0f;
+};
+
+class PoolIndex
+{
+public:
+	// Called when a slot expires and reset_expired_elements is set.
+	// The backend resets the element's resource and/or variable there.
+	std::function<void(size_t)> reset_element;
+
+	PoolIndexType index_type = PoolIndexType::RING;
+	bool lazy_initialization = true;
+	bool element_type_switch_reset = true;
+	bool allocate_slot_on_missing = false;
+	unsigned expiration_timeout_frames = UINT32_MAX;
+	bool reset_expired_elements = false;
+	bool read_refreshes_expiration = false;
+	uint32_t spatial_radius = 0;
+
+	void Initialize(size_t pool_size);
+
+	size_t RingIndex(float id) const;
+	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment,
+			const PoolIndexEnv &env);
+
+	// Pool size or SIZE_MAX when never initialized:
+	size_t GetPoolSize() const { return initialized ? pool_size : SIZE_MAX; }
+	unsigned GetLastUpdateFrame(float id, bool use_ring_index, const PoolIndexEnv &env);
+
+	void ResetSlotMetadata();
+
+private:
+	size_t pool_size = 0;
+	bool initialized = false;
+
+	std::vector<PoolSlot> index_table;
+	std::unique_ptr<FlatHashMap<uint32_t, size_t>> index_map;
+	size_t last_replacement_index = 0;
+	unsigned last_expiration_run = UINT32_MAX;
+
+	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env);
+	void ExpireElements(const PoolIndexEnv &env);
+	void AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
+};
+
+}
+}
