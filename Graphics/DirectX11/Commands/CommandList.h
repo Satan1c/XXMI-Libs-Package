@@ -18,6 +18,7 @@
 #include "../Resources/ResourceHash.h"
 #include "../Resources/D3D11InputLayout.h"
 #include "../D3D11ScriptBackend.h"
+#include "../../../Core/PoolIndex.h"
 #include "../../../Script/Expressions/Expression.h"
 #include "../../../Script/Commands/FlowControl.h"
 
@@ -580,6 +581,11 @@ public:
 	CustomResource* resource_template = nullptr;
 	std::unique_ptr<CommandListVariable> variable_template;
 
+	// Portable index math. Config fields are mirrored from this pool's
+	// public fields in Initialize (backend fields stay the source of truth
+	// until the parse code moves to Core in Batch 4).
+	xxmi::core::PoolIndex index;
+
 	void Initialize(size_t pool_size);
 	bool PropagateFlags(D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
 
@@ -601,27 +607,17 @@ private:
 	void InitializeResource(size_t pool_index);
 	void InitializeVariable(size_t pool_index);
 
-	void AssignSlot(size_t slot, uint32_t key, bool is_assignment);
 	void SwitchElementType(PoolElement& element, PoolElement::Type new_type);
 
 	void ResetResource(CustomResource* custom_resource);
 	void ResetVariable(CommandListVariable* variable);
 	void ResetElement(size_t pool_index, PoolElement::ResetType reset_type = PoolElement::ResetType::All);
 
-	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment);
-	void ExpireElements();
-
 	CustomResourcePool* source_pool = nullptr;
 
 	size_t pool_size = 0;
 
 	std::vector<PoolElement> elements;
-
-	std::unique_ptr <FlatHashMap<uint32_t, size_t>> index_map; // O(1) lookup of key -> pool_index
-	std::vector<PoolSlot> index_table; // O(1) lookup of pool_index -> key currently occupying slot
-
-	size_t last_replacement_index = 0; // Ring pointer for FIFO eviction
-	unsigned last_expiration_run = UINT32_MAX;
 };
 
 typedef std::unordered_map<std::wstring, CustomResourcePool> CustomResourcePools;
