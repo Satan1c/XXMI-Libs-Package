@@ -31,6 +31,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11SwapChain.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\Common\GraphicsBackend.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
@@ -538,6 +541,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\Common\GraphicsApi.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\Common\GraphicsBackend.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\Common\GraphicsEvent.h">
