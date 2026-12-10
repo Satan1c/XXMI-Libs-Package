@@ -1,6 +1,7 @@
 #include "ResourceHash.h"
 
 #include <INITGUID.h>
+#include "../../../Core/Hash.h"
 #include "../../Common/log.h"
 #include "../util.h"
 #include "../globals.h"
@@ -2837,148 +2838,15 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	return hash;
 }
 
-float BitCastToFloat(uint32_t bits)
-{
-	float value;
-	memcpy(&value, &bits, sizeof(value));
-	return value;
-}
-
-uint32_t BitCastToUint(float bits)
-{
-	uint32_t value;
-	memcpy(&value, &bits, sizeof(value));
-	return value;
-}
-
-float EncodeFloat30(const uint32_t hash)
-{
-	// IEEE-754 float layout:
-	//   [ sign:1 ][ exponent:8 ][ mantissa:23 ]
-	//
-	// We encode 30 bits as:
-	//   [ exponent payload:7 ][ mantissa payload:23 ]
-	//
-	// The sign bit is always zero, and the exponent range is limited to [1, 128] so we never produce:
-	//   exponent == 0   -> zero / subnormal values
-	//   exponent == 255 -> infinity / NaN values
-	//
-	// This guarantees that float equality behaves exactly like integer equality for all encoded values.
-
-	// Keep 30 bits.
-	constexpr uint32_t payload_mask = 0x3FFFFFFFu; // Lower 30 bits
-	uint32_t payload = hash & payload_mask;
-
-	// Upper 7 bits become the exponent.
-	// Add 1 so the exponent range is [1, 128] instead of [0, 127].
-	uint32_t exponent = 1u + (payload >> 23);
-
-	// Lower 23 bits become the mantissa.
-	constexpr uint32_t mantissa_mask = 0x007FFFFFu; // Lower 23 bits
-	uint32_t mantissa = payload & mantissa_mask;
-
-	// Construct the final IEEE-754 bit pattern.
-	uint32_t float_bits = (exponent << 23) | mantissa;
-
-	// TODO: Replace with std::bit_cast<float> after C++20 upgrade
-	return BitCastToFloat(float_bits);
-}
-
-uint64_t HashPointer(const void* p)
-{
-	uint64_t x = reinterpret_cast<uint64_t>(p);
-
-	x ^= x >> 33;
-	x *= 0xff51afd7ed558ccdULL;  // Murmur finalizer for better bit-mixing
-	x ^= x >> 33;
-
-	return x;
-}
-
-uint32_t HashUnsigned32(uint32_t u)
-{
-	u ^= u >> 16;
-	u *= 0x85ebca6b; // Murmur finalizer for better bit-mixing
-	u ^= u >> 13;
-
-	return u;
-}
-
-// Number of bits allocated to each axis.
-constexpr uint32_t X_BITS = 12; // Points to the right.
-constexpr uint32_t Y_BITS = 8;  // Points straight up.
-constexpr uint32_t Z_BITS = 12; // Points away from the camera (depth increases deeper into the screen).
-
-constexpr uint32_t X_MASK = (1u << X_BITS) - 1; // 4095
-constexpr uint32_t Y_MASK = (1u << Y_BITS) - 1; // 255
-constexpr uint32_t Z_MASK = (1u << Z_BITS) - 1; // 4095
-
-constexpr uint32_t X_SIZE = 1u << X_BITS; // 4096
-constexpr uint32_t Y_SIZE = 1u << Y_BITS; // 256
-constexpr uint32_t Z_SIZE = 1u << Z_BITS; // 4096
-
-constexpr uint32_t X_SHIFT = Y_BITS + Z_BITS;
-constexpr uint32_t Y_SHIFT = Z_BITS;
-constexpr uint32_t Z_SHIFT = 0;
-
-// Quantizes XYZ coords to grid cells.
-inline int32_t WorldToCell(float v, float cell_size)
-{
-	return (int32_t)std::floor(v / cell_size);
-}
-
-// Wraps coordinate into the representable range for a given axis, forcing it to stay within 4096x256x4096 cells grid. 
-// Coordinates are stored modulo the axis size, effectively treating the grid as a torus along each dimension.
-inline uint32_t WrapCellCoord(int32_t c, uint32_t mask)
-{
-    return static_cast<uint32_t>(c) & mask;
-}
-
-// Converts world position to grid cell coordinates and packs them into a 32-bit unsigned integer.
-// X and Z receive more bits because most scenes span a much larger horizontal area than vertical height.
-// Layout: [ X:12 bits ][ Y:8 bits ][ Z:12 bits ]
-uint32_t PackCellCoords(float x, float y, float z, float cell_size)
-{
-    return (WrapCellCoord(WorldToCell(x, cell_size), X_MASK) << X_SHIFT) |
-           (WrapCellCoord(WorldToCell(y, cell_size), Y_MASK) << Y_SHIFT) |
-            WrapCellCoord(WorldToCell(z, cell_size), Z_MASK);
-}
-
-// Unpacks packed grid coordinates back into their wrapped integer ranges:
-//   X: 0..4095, Y: 0..255, Z: 0..4095
-GridPos UnpackCellCoords(uint32_t packed)
-{
-	return {
-		(packed >> (Y_BITS + Z_BITS)) & X_MASK,
-		(packed >> Z_BITS) & Y_MASK,
-		 packed & Z_MASK
-	};
-}
-
-// Computes the shortest wrapped distance between two coordinates along a single axis.
-template <uint32_t Size>
-inline uint32_t AxisDistance(uint32_t a, uint32_t b)
-{
-	uint32_t d = (a > b) ? (a - b) : (b - a);
-
-	// Wrap around the torus.
-	uint32_t wrapped = Size - d;
-	return d < wrapped ? d : wrapped;
-}
-
-// Computes Chebyshev distance between two packed grid positions.
-// Diagonal movement has the same cost as axis-aligned movement:
-//   0 0      0 1
-//   1 0  ->  0 0
-//         ^- Chebyshev Distance == 1.
-uint32_t SpatialDistanceChebyshev(const GridPos& a, const GridPos& b)
-{
-	uint32_t dx = AxisDistance<X_SIZE>(a.x, b.x);
-	uint32_t dy = AxisDistance<Y_SIZE>(a.y, b.y);
-	uint32_t dz = AxisDistance<Z_SIZE>(a.z, b.z);
-
-	return (std::max)(dx, (std::max)(dy, dz));
-}
+// Pure hash math moved to Core/Hash (same results, verified by
+// Core/tests/HashTests.cpp). Thin wrappers keep the backend call sites and
+// signatures unchanged:
+float BitCastToFloat(uint32_t bits) { return xxmi::core::BitCastToFloat(bits); }
+uint32_t BitCastToUint(float bits) { return xxmi::core::BitCastToUint(bits); }
+float EncodeFloat30(const uint32_t hash) { return xxmi::core::EncodeFloat30(hash); }
+uint64_t HashPointer(const void* p) { return xxmi::core::HashPointer(p); }
+uint32_t HashUnsigned32(uint32_t u) { return xxmi::core::HashUnsigned32(u); }
+unsigned HammingDistance(uint64_t a, uint64_t b) { return xxmi::core::HammingDistance(a, b); }
 
 // Returns the packed 4096x256x4096 cell grid coordinates corresponding to the world position.
 // The packed value can be compared directly for cell equality and stored in single 32-bit container.
@@ -3053,7 +2921,7 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 	const float* data = reinterpret_cast<const float*>(ptr);
 
 	// Compute spatial hash for the 3D coordinates.
-	hash = PackCellCoords(data[offset_x], data[offset_y], data[offset_z], cell_size);
+	hash = xxmi::core::PackCellCoords(data[offset_x], data[offset_y], data[offset_z], cell_size);
 
 	// Store computed region hash in the L2 cache (local per ResourceHandleInfo).
 	handle_info->CacheRegionHash(level_2_cache_key, hash);
@@ -3173,18 +3041,4 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT
 	}
 
 	return true;
-}
-
-unsigned HammingDistance(uint64_t a, uint64_t b)
-{
-	// Treat an all-zero dHash as maximally different from any non-zero dHash.
-	// A zero dHash is produced when:
-	// * All 64 luminance comparison operations produce zero bits.
-	// * The flat-color fallback produces an all-zero RGBA value.
-	// This safeguard prevents false near-matches between zero-hash images
-	// and non-zero hashes that differ in only a few bits.
-	if ((a == 0) != (b == 0))
-		return 64;
-
-	return static_cast<unsigned>(__popcnt64(a ^ b));
 }

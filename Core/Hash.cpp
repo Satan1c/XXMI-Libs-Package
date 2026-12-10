@@ -1,7 +1,6 @@
 #include "Hash.h"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 
 namespace xxmi {
@@ -38,7 +37,10 @@ float EncodeFloat30(uint32_t hash)
 	// Construct the final IEEE-754 bit pattern.
 	uint32_t float_bits = (exponent << 23) | mantissa;
 
-	return std::bit_cast<float>(float_bits);
+	// C++17-safe reinterpreting memcpy (MSVC builds this TU as stdcpp17):
+	float result;
+	memcpy(&result, &float_bits, sizeof(float));
+	return result;
 }
 
 uint64_t HashPointer(const void *p)
@@ -185,7 +187,14 @@ unsigned HammingDistance(uint64_t a, uint64_t b)
 	if ((a == 0) != (b == 0))
 		return 64;
 
-	return static_cast<unsigned>(std::popcount(a ^ b));
+	// C++17-safe popcount (MSVC builds this TU as stdcpp17):
+	uint64_t x = a ^ b;
+	unsigned count = 0;
+	while (x) {
+		count += (unsigned)(x & 1u);
+		x >>= 1;
+	}
+	return count;
 }
 
 }
