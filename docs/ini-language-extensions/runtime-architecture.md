@@ -30,8 +30,49 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined \\
   Script/Ini/IniDocument.cpp Script/Ini/IniProgram.cpp Script/Host/IniHost.cpp \\
   Graphics/Common/GraphicsBackend.cpp \\
   Graphics/DirectX12/D3D12ScriptBackend.cpp \\
+  Core/Hash.cpp Core/PoolIndex.cpp Core/Commands/CopyCommandList.cpp \\
   -o /tmp/xxmi-script-runtime-tests
 /tmp/xxmi-script-runtime-tests
+\`\`\`
+
+The gate links the Core translation units as plain objects. The Core tests define their own \`main()\` and run separately as the Core regression set, one binary per command family. Same flag set, plus \`-I.\` for the repo-root includes:
+
+\`\`\`sh
+# Core utilities (Hash, FlatHashMap, EnumName, ShaderRegexText, IniParam, PoolIndex) via the combined CoreTests.cpp:
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  CoreTests.cpp Core/Hash.cpp Core/PoolIndex.cpp -o /tmp/core-tests && /tmp/core-tests
+# Command families (one binary each, plus the Script TUs the test links):
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/FlowCommandsTests.cpp -o /tmp/t1 && /tmp/t1
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/RunCommandsTests.cpp Script/Runtime/ScriptProgram.cpp \\
+  Script/Runtime/ScriptRuntime.cpp -o /tmp/t2 && /tmp/t2
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/IfCommandTests.cpp Script/Runtime/ScriptProgram.cpp \\
+  Script/Runtime/ScriptRuntime.cpp Script/Commands/FlowControl.cpp \\
+  Script/Variables/ScriptVariable.cpp Script/Variables/VariableStorage.cpp \\
+  -o /tmp/t3 && /tmp/t3
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/CopyCommandListTests.cpp Core/Commands/CopyCommandList.cpp \\
+  Script/Runtime/ScriptProgram.cpp Script/Runtime/ScriptRuntime.cpp \\
+  Script/Commands/FlowControl.cpp Script/Variables/ScriptVariable.cpp \\
+  Script/Variables/VariableStorage.cpp -o /tmp/t4 && /tmp/t4
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/AssignmentCommandsTests.cpp Script/Variables/ScriptVariable.cpp \\
+  -o /tmp/t5 && /tmp/t5
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/PoolVariableOperationTests.cpp Script/Variables/ScriptVariable.cpp \\
+  -o /tmp/t6 && /tmp/t6
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/PoolCopyOperationTests.cpp -o /tmp/t7 && /tmp/t7
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/PoolRangeCopyTests.cpp -o /tmp/t8 && /tmp/t8
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/ResetPerFrameLimitsTests.cpp -o /tmp/t9 && /tmp/t9
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/FilterCopyTests.cpp -o /tmp/t10 && /tmp/t10
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  Core/tests/ConditionalSlotCopyTests.cpp -o /tmp/t11 && /tmp/t11
 \`\`\`
 
 Use the Windows build and a DX11 application to validate the DLL entry points and graphics behavior. The portable checks exercise the script layer in isolation.

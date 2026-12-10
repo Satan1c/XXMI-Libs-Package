@@ -189,6 +189,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderReplacement.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniProgram.cpp" />
     <ClCompile Include="..\..\Script\Host\IniHost.cpp" />
+    <ClCompile Include="..\..\Core\Hash.cpp" />
+    <ClCompile Include="..\..\Core\PoolIndex.cpp" />
+    <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -297,6 +300,23 @@
     <ClInclude Include="..\..\Graphics\Vulkan\VulkanScriptBackend.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Objects.h" />
     <ClInclude Include="..\..\Script\Ini\IniProgram.h" />
+    <ClInclude Include="..\..\Core\Hash.h" />
+    <ClInclude Include="..\..\Core\FlatHashMap.h" />
+    <ClInclude Include="..\..\Core\EnumName.h" />
+    <ClInclude Include="..\..\Core\ShaderRegexText.h" />
+    <ClInclude Include="..\..\Core\IniParam.h" />
+    <ClInclude Include="..\..\Core\PoolIndex.h" />
+    <ClInclude Include="..\..\Core\Commands\FlowCommands.h" />
+    <ClInclude Include="..\..\Core\Commands\RunCommands.h" />
+    <ClInclude Include="..\..\Core\Commands\IfCommand.h" />
+    <ClInclude Include="..\..\Core\Commands\CopyCommandList.h" />
+    <ClInclude Include="..\..\Core\Commands\AssignmentCommands.h" />
+    <ClInclude Include="..\..\Core\Commands\PoolVariableOperation.h" />
+    <ClInclude Include="..\..\Core\Commands\PoolCopyOperation.h" />
+    <ClInclude Include="..\..\Core\Commands\PoolRangeCopy.h" />
+    <ClInclude Include="..\..\Core\Commands\ResetPerFrameLimits.h" />
+    <ClInclude Include="..\..\Core\Commands\FilterCopy.h" />
+    <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />
