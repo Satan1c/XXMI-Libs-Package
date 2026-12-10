@@ -1,6 +1,7 @@
 #include "../Commands/CommandRegistry.h"
 #include "../Commands/FlowControl.h"
 #include "../Expressions/ExpressionParser.h"
+#include "../Host/IniHost.h"
 #include "../Ini/IniParser.h"
 #include "../Ini/IniProgram.h"
 #include "../Runtime/ExecutionContext.h"
@@ -29,6 +30,10 @@ public:
 };
 
 std::vector<std::wstring> warnings;
+
+// CommandParser is a function pointer, so parser-table lambdas cannot capture;
+// hits are recorded here instead.
+std::vector<int> host_hits;
 
 bool IsCommandList(const wchar_t *section)
 {
@@ -316,6 +321,43 @@ void TestBackendRegistry()
 	assert(BackendRegistry::find(static_cast<GraphicsApi>(99)) == nullptr);
 }
 
+void TestIniHost()
+{
+	const CommandParser table[] = {
+		[](const IniCommandLine &line) {
+			if (std::wstring_view(line.key) == L"run") {
+				host_hits.push_back(1);
+				return true;
+			}
+			return false;
+		},
+	};
+
+	const IniCommandLine line = {
+		L"CommandListMain", L"run", nullptr, nullptr, nullptr, nullptr,
+		nullptr, nullptr, nullptr,
+	};
+	assert(host::ParseCommandListLine(line, table));
+	assert(!host::ParseCommandListLine(
+			{L"CommandListMain", L"other", nullptr, nullptr, nullptr,
+			 nullptr, nullptr, nullptr, nullptr}, table));
+	assert(host_hits.size() == 1);
+
+	// Settings getters over a hand-built section. GetIniInt/Bool/Float read
+	// kv_map (case-insensitive); GetIniSection hands out kv_vec.
+	IniSections sections;
+	sections[L"settings"].kv_map[L"count"] = L"42";
+	std::wstring key = L"count", val = L"42", raw = L"count = 42";
+	sections[L"settings"].kv_vec.push_back(IniLine(key, val, raw, key));
+
+	bool found = false;
+	assert(host::GetIniInt(sections, L"settings", L"count", 0, &found) == 42);
+	assert(found);
+	assert(host::GetIniBool(sections, L"Settings", L"missing", true, &found)
+			&& !found);
+	assert(host::GetIniSection(sections, nullptr, L"missing") == false);
+}
+
 }
 
 int main()
@@ -328,4 +370,5 @@ int main()
 	TestRuntime();
 	TestExpressionLiterals();
 	TestBackendRegistry();
+	TestIniHost();
 }

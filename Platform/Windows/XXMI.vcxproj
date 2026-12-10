@@ -186,6 +186,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderOverrides.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderReplacement.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniProgram.cpp" />
+    <ClCompile Include="..\..\Script\Host\IniHost.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -274,6 +275,7 @@
     <ClInclude Include="..\..\Script\Commands\ScriptCommand.h" />
     <ClInclude Include="..\..\Script\Expressions\Expression.h" />
     <ClInclude Include="..\..\Script\Expressions\ExpressionParser.h" />
+    <ClInclude Include="..\..\Script\Host\IniHost.h" />
     <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
     <ClInclude Include="..\..\Script\Ini\IniParser.h" />
     <ClInclude Include="..\..\Script\Runtime\ExecutionContext.h" />

@@ -278,6 +278,9 @@
     <ClCompile Include="..\..\Script\Ini\IniProgram.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Host\IniHost.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
@@ -569,6 +572,9 @@
     </ClInclude>
     <ClInclude Include="..\..\Script\Ini\IniProgram.h">
       <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Host\IniHost.h">
+      <Filter>INI Runtime</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
