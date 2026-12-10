@@ -112,22 +112,22 @@ void FlushD3D11ScriptState(CommandListState *state);
 void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
 
 // Sends the slot cache's pending binds, and empties it once the scope is over.
-void FlushSlotCache(xxmi::d3d11::D3D11Context *mContext);
-void EndSlotCacheScope(xxmi::d3d11::D3D11Context *mContext);
+void FlushSlotCache(xxmi::d3d11::D3D11Context *context);
+void EndSlotCacheScope(xxmi::d3d11::D3D11Context *context);
 // Leaves the cache to the caller, which owns the scope: the draw and dispatch paths.
-void RunCommandListInScope(xxmi::d3d11::D3D11Device *mDevice,
-		xxmi::d3d11::D3D11Context *mContext,
+void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list, DrawCallInfo *call_info,
 		bool post);
-void RunCommandList(xxmi::d3d11::D3D11Device *mDevice,
-		xxmi::d3d11::D3D11Context *mContext,
+void RunCommandList(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list, DrawCallInfo *call_info,
 		bool post, xxmi::GraphicsEventType event_type = xxmi::GraphicsEventType::Standalone);
-void RunResourceCommandList(xxmi::d3d11::D3D11Device *mDevice,
-		xxmi::d3d11::D3D11Context *mContext,
+void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list, ID3D11Resource **resource,
 		bool post);
-void RunViewCommandList(xxmi::d3d11::D3D11Device *mDevice,
-		xxmi::d3d11::D3D11Context *mContext,
+void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
+		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list, ID3D11View *view,
 		bool post);
