@@ -15,7 +15,9 @@
 #include "../D3D11Device.h"
 #include "../D3D11Context.h"
 
-class HackerSwapChain;
+namespace xxmi::d3d11 {
+class D3D11SwapChain;
+}
 
 class OverlayNotice {
 public:

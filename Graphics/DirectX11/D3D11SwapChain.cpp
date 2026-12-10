@@ -2,7 +2,7 @@
 // version of LockResourceCreationMode:
 #include "../../Platform/Windows/lock.h"
 
-#include "HackerSwapChain.h"
+#include "D3D11SwapChain.h"
 
 #include "log.h"
 #include "util.h"
@@ -67,58 +67,58 @@ void InstallSetWindowPosHook()
 
 // -----------------------------------------------------------------------------
 
-// In the Elite Dangerous case, they Release the HackerContext objects before creating the 
+// In the Elite Dangerous case, they Release the D3D11 context objects before creating the 
 // swap chain.  That causes problems, because we are not expecting anyone to get here without
 // having a valid context.  They later call GetImmediateContext, which will generate a wrapped
 // context.  So, since we need the context for our Overlay, let's do that a litte early in
 // this case, which will save the reference for their GetImmediateContext call.
 
-HackerSwapChain::HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *pContext)
+xxmi::d3d11::D3D11SwapChain::D3D11SwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *pContext)
 {
 	_interface_version = 1;
 
 	_orig = pSwapChain;
 
 	mFactory = pFactory;
-	mHackerDevice = pDevice;
-	mHackerContext = pContext;
+	mDevice = pDevice;
+	mContext = pContext;
 
 	// Keep the factory, device and context alive while the swap chain exists.
 	mFactory->AddRef();
-	mHackerDevice->AddRef();
-	if (mHackerContext) {
-		mHackerContext->AddRef();
+	mDevice->AddRef();
+	if (mContext) {
+		mContext->AddRef();
 	} else {
 		ID3D11DeviceContext *tmpContext = nullptr;
 
-		// GetImmediateContext ensures the immediate HackerContext exists.
-		mHackerDevice->GetImmediateContext(&tmpContext);
-		mHackerContext = mHackerDevice->GetD3D11Context();
+		// GetImmediateContext ensures the immediate D3D11 context exists.
+		mDevice->GetImmediateContext(&tmpContext);
+		mContext = mDevice->GetD3D11Context();
 	}
 
-	mHackerDevice->SetHackerSwapChain(this);
+	mDevice->SetSwapChain(this);
 
 	try {
 		// Create Overlay class that will be responsible for drawing any text
-		// info over the game. Using the Hacker Device and Context we gave the game.
-		mOverlay = new Overlay(mHackerDevice, mHackerContext, _orig);
+		// info over the game. Using the D3D11 device and context we gave the game.
+		mOverlay = new Overlay(mDevice, mContext, _orig);
 	}
 	catch (...) {
 		LogInfo("  *** Failed to create Overlay. Exception caught.\n");
 		mOverlay = nullptr;
 	}
 
-	COM_LOG_INFO("[HackerSwapChain][CREATE]: this=%p@%p device=%p context=%p",
-		this, _orig, mHackerDevice, mHackerContext);
+	COM_LOG_INFO("[D3D11SwapChain][CREATE]: this=%p@%p device=%p context=%p",
+		this, _orig, mDevice, mContext);
 }
 
-HackerSwapChain::HackerSwapChain(IDXGIFactory* factory, IDXGISwapChain* pSwapChain, xxmi::d3d11::D3D11Device* pDevice, xxmi::d3d11::D3D11Context* pContext) :
-	HackerSwapChain(factory, static_cast<IDXGISwapChain1*>(pSwapChain), pDevice, pContext)
+xxmi::d3d11::D3D11SwapChain::D3D11SwapChain(IDXGIFactory* factory, IDXGISwapChain* pSwapChain, xxmi::d3d11::D3D11Device* pDevice, xxmi::d3d11::D3D11Context* pContext) :
+	D3D11SwapChain(factory, static_cast<IDXGISwapChain1*>(pSwapChain), pDevice, pContext)
 {
 	_interface_version = 0;
 }
 
-HackerSwapChain::~HackerSwapChain()
+xxmi::d3d11::D3D11SwapChain::~D3D11SwapChain()
 {
 	if (last_fullscreen_swap_chain == _orig)
 		last_fullscreen_swap_chain = nullptr;
@@ -126,22 +126,22 @@ HackerSwapChain::~HackerSwapChain()
 	if (mOverlay)
 		delete mOverlay;
 
-	if (mHackerDevice) {
-		if (mHackerDevice->GetHackerSwapChain() == this) {
-			COM_LOG_DEBUG("[HackerSwapChain][DETACH]: device=%p (this=%p@%p)", mHackerDevice, this, _orig);
-			mHackerDevice->SetHackerSwapChain(nullptr);
+	if (mDevice) {
+		if (mDevice->GetSwapChain() == this) {
+			COM_LOG_DEBUG("[D3D11SwapChain][DETACH]: device=%p (this=%p@%p)", mDevice, this, _orig);
+			mDevice->SetSwapChain(nullptr);
 		}
-		mHackerDevice->Release();
+		mDevice->Release();
 	}
 
-	if (mHackerContext)
-		mHackerContext->Release();
+	if (mContext)
+		mContext->Release();
 
 	if (mFactory)
 		mFactory->Release();
 }
 
-bool HackerSwapChain::check_and_upgrade_interface(REFIID riid)
+bool xxmi::d3d11::D3D11SwapChain::check_and_upgrade_interface(REFIID riid)
 {
 	if (riid == __uuidof(this) ||
 		riid == __uuidof(IUnknown) ||
@@ -177,7 +177,7 @@ bool HackerSwapChain::check_and_upgrade_interface(REFIID riid)
 			_orig = static_cast<IDXGISwapChain1*>(new_interface);
 			_interface_version = version;
 
-			COM_LOG_INFO("[HackerSwapChain][INTERFACE_UPGRADE]: IDXGISwapChain%hu -> IDXGISwapChain%hu (wrapper=%p original_before=%p original_after=%p)",
+			COM_LOG_INFO("[D3D11SwapChain][INTERFACE_UPGRADE]: IDXGISwapChain%hu -> IDXGISwapChain%hu (wrapper=%p original_before=%p original_after=%p)",
 				static_cast<unsigned int>(previous_version), static_cast<unsigned int>(_interface_version), this, previous, _orig);
 		}
 
@@ -187,13 +187,13 @@ bool HackerSwapChain::check_and_upgrade_interface(REFIID riid)
 	return false;
 }
 
-IDXGISwapChain1* HackerSwapChain::GetOrigSwapChain1()
+IDXGISwapChain1* xxmi::d3d11::D3D11SwapChain::GetOrigSwapChain1()
 {
-	LogDebug("HackerSwapChain::GetOrigSwapChain returns %p\n", _orig);
+	LogDebug("D3D11SwapChain::GetOrigSwapChain returns %p\n", _orig);
 	return _orig;
 }
 
-void HackerSwapChain::DrawOverlay()
+void xxmi::d3d11::D3D11SwapChain::DrawOverlay()
 {
 	if (mOverlay && !G->suppress_overlay)
 		mOverlay->DrawOverlay();
@@ -203,9 +203,9 @@ void HackerSwapChain::DrawOverlay()
 // Called at each DXGI::Present() to give us reliable time to execute user
 // input and hunting commands.
 
-void HackerSwapChain::RunFrameActions()
+void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 {
-	LogDebug("Running frame actions.  Device: %p\n", mHackerDevice);
+	LogDebug("Running frame actions.  Device: %p\n", mDevice);
 
 	// Regardless of log settings, since this runs every frame, let's flush the log
 	// so that the most lost will be one frame worth.  Tradeoff of performance to accuracy
@@ -226,7 +226,7 @@ void HackerSwapChain::RunFrameActions()
 	// a pre-present command list. We have a separate post-present command
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
-	RunCommandList(mHackerDevice, mHackerContext, &G->present_command_list, NULL, false, xxmi::GraphicsEventType::Present);
+	RunCommandList(mDevice, mContext, &G->present_command_list, NULL, false, xxmi::GraphicsEventType::Present);
 
 	if (G->analyse_frame) {
 		// We don't allow hold to be changed mid-frame due to potential
@@ -252,16 +252,16 @@ void HackerSwapChain::RunFrameActions()
 	// present. If we ever needed to run the command list before this
 	// point, we should consider making an explicit "pre" command list for
 	// that purpose rather than breaking the existing behaviour.
-	bool newEvent = DispatchInputEvents(mHackerDevice);
+	bool newEvent = DispatchInputEvents(mDevice);
 
-	CurrentTransition.UpdatePresets(mHackerDevice);
-	CurrentTransition.UpdateTransitions(mHackerDevice);
+	CurrentTransition.UpdatePresets(mDevice);
+	CurrentTransition.UpdateTransitions(mDevice);
 
 	// The config file is not safe to reload from within the input handler
 	// since it needs to change the key bindings, so it sets this flag
 	// instead and we handle it now.
 	if (G->gReloadConfigPending)
-		ReloadConfig(mHackerDevice);
+		ReloadConfig(mDevice);
 
 	// Regular LoadConfigFile() on startup fails to properly load all resources in some edge cases 
 	// So, as bandaid solution, it has some sense to force ReloadConfig() after DLL is fully initialized
@@ -277,7 +277,7 @@ void HackerSwapChain::RunFrameActions()
 	else {
 		if (G->gTime > G->gConfigInitializationDelay) {
 			G->gConfigInitialized = true;
-			ReloadConfig(mHackerDevice);
+			ReloadConfig(mDevice);
 		}
 	}
 
@@ -293,7 +293,7 @@ void HackerSwapChain::RunFrameActions()
 	// moment, but let's do it last, because logically it makes sense to be
 	// incremented when we call the original present call:
 	G->frame_no++;
-	mHackerContext->ResetCallCounters();
+	mContext->ResetCallCounters();
 
 	// When not hunting most keybindings won't have been registered, but
 	// still skip the below logic that only applies while hunting.
@@ -323,11 +323,11 @@ void HackerSwapChain::RunFrameActions()
 
 #pragma region IUnknown
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::QueryInterface(REFIID riid, void ** ppvObj)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::QueryInterface(REFIID riid, void ** ppvObj)
 {
 	if (!ppvObj)
 	{
-		LogDebug("[HackerSwapChain]: QueryInterface(%s) -> NULL_OUTPUT_POINTER (hr=0x%08X via=error this=%p@%p)\n",
+		LogDebug("[D3D11SwapChain]: QueryInterface(%s) -> NULL_OUTPUT_POINTER (hr=0x%08X via=error this=%p@%p)\n",
 			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_POINTER), this, _orig);
 		return E_POINTER;
 	}
@@ -338,7 +338,7 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::QueryInterface(REFIID riid, void ** p
 	{
 		AddRef();
 		*ppvObj = this;
-		LogDebug("[HackerSwapChain]: QueryInterface(%s) -> %p (hr=0x%08X via=wrapper this=%p@%p)\n",
+		LogDebug("[D3D11SwapChain]: QueryInterface(%s) -> %p (hr=0x%08X via=wrapper this=%p@%p)\n",
 			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
 		return S_OK;
 	}
@@ -348,28 +348,28 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::QueryInterface(REFIID riid, void ** p
 	{
 		_orig->AddRef();
 		*ppvObj = _orig;
-		LogDebug("[HackerSwapChain]: QueryInterface(%s) -> %p (hr=0x%08X via=unwrapped_original this=%p@%p)\n",
+		LogDebug("[D3D11SwapChain]: QueryInterface(%s) -> %p (hr=0x%08X via=unwrapped_original this=%p@%p)\n",
 			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
 		return S_OK;
 	}
 
 	// Everything else goes to the real object
 	HRESULT hr = _orig->QueryInterface(riid, ppvObj);
-	LogDebug("[HackerSwapChain]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
+	LogDebug("[D3D11SwapChain]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
 		NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
 
 	return hr;
 }
 
-ULONG STDMETHODCALLTYPE HackerSwapChain::AddRef()
+ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::AddRef()
 {
 	const ULONG ref_orig = _orig->AddRef();
 	const ULONG ref = InterlockedIncrement(&_ref);
-	//LogDebug("[HackerSwapChain][ADDREF] wrapper=%p original=%p ref=%lu ref_orig=%lu\n", this, _orig, ref, ref_orig);
+	//LogDebug("[D3D11SwapChain][ADDREF] wrapper=%p original=%p ref=%lu ref_orig=%lu\n", this, _orig, ref, ref_orig);
 	return ref;
 }
 
-ULONG STDMETHODCALLTYPE HackerSwapChain::Release()
+ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Release()
 {
 	const void* const wrapper = this;
 	const auto orig = _orig;
@@ -379,7 +379,7 @@ ULONG STDMETHODCALLTYPE HackerSwapChain::Release()
 	if (ref != 0)
 	{
 		const ULONG ref_orig = _orig->Release();
-		//LogDebug("[HackerSwapChain]: Release(%p) -> ref=%lu orig_ref=%lu (this=%p@%p)\n", wrapper, ref, ref_orig, wrapper, orig);
+		//LogDebug("[D3D11SwapChain]: Release(%p) -> ref=%lu orig_ref=%lu (this=%p@%p)\n", wrapper, ref, ref_orig, wrapper, orig);
 		return ref;
 	}
 	
@@ -387,7 +387,7 @@ ULONG STDMETHODCALLTYPE HackerSwapChain::Release()
 
 	const ULONG ref_orig = orig->Release();
 
-	COM_LOG_INFO("[HackerSwapChain][DESTROY]: ref=0 orig_ref=%lu (this=%p@%p)", ref_orig, wrapper, orig);
+	COM_LOG_INFO("[D3D11SwapChain][DESTROY]: ref=0 orig_ref=%lu (this=%p@%p)", ref_orig, wrapper, orig);
 
 	return 0;
 }
@@ -396,9 +396,9 @@ ULONG STDMETHODCALLTYPE HackerSwapChain::Release()
 
 #pragma region IDXGIObject
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetPrivateData(REFGUID Name, UINT DataSize, const void* pData)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetPrivateData(REFGUID Name, UINT DataSize, const void* pData)
 {
-	LogInfo("HackerSwapChain::SetPrivateData(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
+	LogInfo("D3D11SwapChain::SetPrivateData(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 	LogInfo("  DataSize = %d\n", DataSize);
 
 	HRESULT hr = _orig->SetPrivateData(Name, DataSize, pData);
@@ -406,27 +406,27 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::SetPrivateData(REFGUID Name, UINT Dat
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetPrivateDataInterface(REFGUID Name, const IUnknown* pUnknown)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetPrivateDataInterface(REFGUID Name, const IUnknown* pUnknown)
 {
-	LogInfo("HackerSwapChain::SetPrivateDataInterface(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
+	LogInfo("D3D11SwapChain::SetPrivateDataInterface(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 
 	HRESULT hr = _orig->SetPrivateDataInterface(Name, pUnknown);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetPrivateData(REFGUID Name, UINT* pDataSize, void* pData)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetPrivateData(REFGUID Name, UINT* pDataSize, void* pData)
 {
-	LogInfo("HackerSwapChain::GetPrivateData(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
+	LogInfo("D3D11SwapChain::GetPrivateData(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 
 	HRESULT hr = _orig->GetPrivateData(Name, pDataSize, pData);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetParent(REFIID riid, void** ppParent)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetParent(REFIID riid, void** ppParent)
 {
-	LogInfo("HackerSwapChain::GetParent(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+	LogInfo("D3D11SwapChain::GetParent(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
 	if (!ppParent)
 		return E_POINTER;
@@ -448,16 +448,16 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetParent(REFIID riid, void** ppParen
 
 #pragma region IDXGIDeviceSubObject
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetDevice(REFIID riid, void** ppDevice)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetDevice(REFIID riid, void** ppDevice)
 {
-	LogDebug("HackerSwapChain::GetDevice(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+	LogDebug("D3D11SwapChain::GetDevice(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
 	if (!ppDevice)
 		return E_POINTER;
 
 	*ppDevice = nullptr;
 
-	HRESULT hr = mHackerDevice->QueryInterface(riid, ppDevice);
+	HRESULT hr = mDevice->QueryInterface(riid, ppDevice);
 
 	LogDebug("  returns result = %x, handle = %p\n", hr, SUCCEEDED(hr) ? *ppDevice : nullptr);
 	return hr;
@@ -467,9 +467,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetDevice(REFIID riid, void** ppDevic
 
 #pragma region IDXGISwapChain
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::Present(UINT SyncInterval, UINT Flags)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Present(UINT SyncInterval, UINT Flags)
 {
-	LogDebug("HackerSwapChain::Present(%s@%p) called with\n", type_name(this), this);
+	LogDebug("D3D11SwapChain::Present(%s@%p) called with\n", type_name(this), this);
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", Flags);
 
@@ -486,7 +486,7 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::Present(UINT SyncInterval, UINT Flags
 	return hr;
 }
 
-void HackerSwapChain::on_present(UINT flags, [[maybe_unused]] const DXGI_PRESENT_PARAMETERS* params)
+void xxmi::d3d11::D3D11SwapChain::on_present(UINT flags, [[maybe_unused]] const DXGI_PRESENT_PARAMETERS* params)
 {
 	Profiling::State profiling_state = {0};
 
@@ -498,7 +498,7 @@ void HackerSwapChain::on_present(UINT flags, [[maybe_unused]] const DXGI_PRESENT
 
 		if (G->hunting == HUNTING_MODE_ENABLED) {
 			if (G->overlay_buffer_hash_lifetime >= 0)
-				PurgeStaleVisitedBufferHashes(mHackerDevice);
+				PurgeStaleVisitedBufferHashes(mDevice);
 			if (G->mSelectedIndexBufferPos == INT_MAX) {
 				G->mSelectedIndexBufferPos = (int)G->mVisitedIndexBuffers.size() - 1;
 				G->mSelectedIndexBuffer = *std::prev(G->mVisitedIndexBuffers.end());
@@ -529,7 +529,7 @@ void HackerSwapChain::on_present(UINT flags, [[maybe_unused]] const DXGI_PRESENT
 	}
 }
 
-void HackerSwapChain::on_finish_present(HRESULT hr, UINT flags)
+void xxmi::d3d11::D3D11SwapChain::on_finish_present(HRESULT hr, UINT flags)
 {
 	Profiling::State profiling_state = { 0 };
 
@@ -541,25 +541,25 @@ void HackerSwapChain::on_finish_present(HRESULT hr, UINT flags)
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
-		RunCommandList(mHackerDevice, mHackerContext, &G->post_present_command_list, NULL, true, xxmi::GraphicsEventType::Present);
+		RunCommandList(mDevice, mContext, &G->post_present_command_list, NULL, true, xxmi::GraphicsEventType::Present);
 
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);
 	}
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetBuffer(UINT Buffer, REFIID riid, void** ppSurface)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetBuffer(UINT Buffer, REFIID riid, void** ppSurface)
 {
-	LogDebug("HackerSwapChain::GetBuffer(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
+	LogDebug("D3D11SwapChain::GetBuffer(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
 	HRESULT hr = _orig->GetBuffer(Buffer, riid, ppSurface);
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetFullscreenState(BOOL Fullscreen, IDXGIOutput* pTarget)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetFullscreenState(BOOL Fullscreen, IDXGIOutput* pTarget)
 {
-	LogInfo("HackerSwapChain::SetFullscreenState(%s@%p) called with\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::SetFullscreenState(%s@%p) called with\n", type_name(this), this);
 	LogInfo("  Fullscreen = %d\n", Fullscreen);
 	LogInfo("  Target = %p\n", pTarget);
 
@@ -594,9 +594,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::SetFullscreenState(BOOL Fullscreen, I
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFullscreenState(BOOL* pFullscreen, IDXGIOutput** ppTarget)
 {
-	LogDebug("HackerSwapChain::GetFullscreenState(%s@%p) called\n", type_name(this), this);
+	LogDebug("D3D11SwapChain::GetFullscreenState(%s@%p) called\n", type_name(this), this);
 
 	//IDXGIOutput *origOutput;
 	//HRESULT hr = _orig->GetFullscreenState(pFullscreen, &origOutput);
@@ -616,9 +616,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetFullscreenState(BOOL* pFullscreen,
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetDesc(DXGI_SWAP_CHAIN_DESC* pDesc)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetDesc(DXGI_SWAP_CHAIN_DESC* pDesc)
 {
-	LogDebug("HackerSwapChain::GetDesc(%s@%p) called\n", type_name(this), this);
+	LogDebug("D3D11SwapChain::GetDesc(%s@%p) called\n", type_name(this), this);
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
@@ -638,9 +638,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetDesc(DXGI_SWAP_CHAIN_DESC* pDesc)
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)
 {
-	LogInfo("HackerSwapChain::ResizeBuffers(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::ResizeBuffers(%s@%p) called\n", type_name(this), this);
 
 	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{
@@ -659,11 +659,11 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::ResizeBuffers(UINT BufferCount, UINT 
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::ResizeTarget(const DXGI_MODE_DESC* pNewTargetParameters)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeTarget(const DXGI_MODE_DESC* pNewTargetParameters)
 {
 	DXGI_MODE_DESC new_desc;
 
-	LogInfo("HackerSwapChain::ResizeTarget(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::ResizeTarget(%s@%p) called\n", type_name(this), this);
 	LogInfo("  Width: %d, Height: %d\n", pNewTargetParameters->Width, pNewTargetParameters->Height);
 	LogInfo("     Refresh rate = %f\n",
 		(float)pNewTargetParameters->RefreshRate.Numerator / (float)pNewTargetParameters->RefreshRate.Denominator);
@@ -692,25 +692,25 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::ResizeTarget(const DXGI_MODE_DESC* pN
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetContainingOutput(IDXGIOutput** ppOutput)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetContainingOutput(IDXGIOutput** ppOutput)
 {
-	LogInfo("HackerSwapChain::GetContainingOutput(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetContainingOutput(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->GetContainingOutput(ppOutput);
 	LogInfo("  returns result = %#x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetFrameStatistics(DXGI_FRAME_STATISTICS* pStats)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFrameStatistics(DXGI_FRAME_STATISTICS* pStats)
 {
-	LogInfo("HackerSwapChain::GetFrameStatistics(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetFrameStatistics(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->GetFrameStatistics(pStats);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetLastPresentCount(UINT* pLastPresentCount)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetLastPresentCount(UINT* pLastPresentCount)
 {
-	LogInfo("HackerSwapChain::GetLastPresentCount(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetLastPresentCount(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->GetLastPresentCount(pLastPresentCount);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -720,9 +720,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetLastPresentCount(UINT* pLastPresen
 
 #pragma region IDXGISwapChain1
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc)
 {
-	LogInfo("HackerSwapChain::GetDesc1(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetDesc1(%s@%p) called\n", type_name(this), this);
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
@@ -740,9 +740,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetDesc1(DXGI_SWAP_CHAIN_DESC1* pDesc
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pDesc)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pDesc)
 {
-	LogInfo("HackerSwapChain::GetFullscreenDesc(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetFullscreenDesc(%s@%p) called\n", type_name(this), this);
 
 	HRESULT hr = _orig->GetFullscreenDesc(pDesc);
 	if (hr == S_OK)
@@ -756,17 +756,17 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetFullscreenDesc(DXGI_SWAP_CHAIN_FUL
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetHwnd(HWND* pHwnd)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetHwnd(HWND* pHwnd)
 {
-	LogInfo("HackerSwapChain::GetHwnd(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetHwnd(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->GetHwnd(pHwnd);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetCoreWindow(REFIID refiid, void** ppUnk)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetCoreWindow(REFIID refiid, void** ppUnk)
 {
-	LogInfo("HackerSwapChain::GetCoreWindow(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(refiid).c_str());
+	LogInfo("D3D11SwapChain::GetCoreWindow(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(refiid).c_str());
 
 	HRESULT hr = _orig->GetCoreWindow(refiid, ppUnk);
 	LogInfo("  returns result = %x\n", hr);
@@ -781,11 +781,11 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetCoreWindow(REFIID refiid, void** p
 // it in action and works OK, remove the gLogDebug sets, because debug log
 // is too chatty for Present calls.
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::Present1(UINT SyncInterval, UINT PresentFlags, const DXGI_PRESENT_PARAMETERS* pPresentParameters)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Present1(UINT SyncInterval, UINT PresentFlags, const DXGI_PRESENT_PARAMETERS* pPresentParameters)
 {
 	gLogDebug = true;
 
-	LogDebug("HackerSwapChain::Present1(%s@%p) called\n", type_name(this), this);
+	LogDebug("D3D11SwapChain::Present1(%s@%p) called\n", type_name(this), this);
 	LogDebug("  SyncInterval = %d\n", SyncInterval);
 	LogDebug("  Flags = %d\n", PresentFlags);
 
@@ -805,49 +805,49 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::Present1(UINT SyncInterval, UINT Pres
 	return hr;
 }
 
-BOOL STDMETHODCALLTYPE HackerSwapChain::IsTemporaryMonoSupported()
+BOOL STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::IsTemporaryMonoSupported()
 {
-	LogInfo("HackerSwapChain::IsTemporaryMonoSupported(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::IsTemporaryMonoSupported(%s@%p) called\n", type_name(this), this);
 	BOOL ret = _orig->IsTemporaryMonoSupported();
 	LogInfo("  returns %d\n", ret);
 	return ret;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetRestrictToOutput(IDXGIOutput** ppRestrictToOutput)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetRestrictToOutput(IDXGIOutput** ppRestrictToOutput)
 {
-	LogInfo("HackerSwapChain::GetRestrictToOutput(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetRestrictToOutput(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->GetRestrictToOutput(ppRestrictToOutput);
 	LogInfo("  returns result = %x, handle = %p\n", hr, *ppRestrictToOutput);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetBackgroundColor(const DXGI_RGBA* pColor)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetBackgroundColor(const DXGI_RGBA* pColor)
 {
-	LogInfo("HackerSwapChain::SetBackgroundColor(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::SetBackgroundColor(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->SetBackgroundColor(pColor);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetBackgroundColor(DXGI_RGBA* pColor)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetBackgroundColor(DXGI_RGBA* pColor)
 {
-	LogInfo("HackerSwapChain::GetBackgroundColor(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetBackgroundColor(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->GetBackgroundColor(pColor);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetRotation(DXGI_MODE_ROTATION Rotation)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetRotation(DXGI_MODE_ROTATION Rotation)
 {
-	LogInfo("HackerSwapChain::SetRotation(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::SetRotation(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->SetRotation(Rotation);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetRotation(DXGI_MODE_ROTATION* pRotation)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetRotation(DXGI_MODE_ROTATION* pRotation)
 {
-	LogInfo("HackerSwapChain::GetRotation(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain::GetRotation(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = _orig->GetRotation(pRotation);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -857,9 +857,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetRotation(DXGI_MODE_ROTATION* pRota
 
 #pragma region IDXGISwapChain2
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetSourceSize(UINT Width, UINT Height)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetSourceSize(UINT Width, UINT Height)
 {
-	LogInfo("HackerSwapChain2::SetSourceSize(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain2::SetSourceSize(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
 	LogInfo("  Width = %d\n", Width);
 	LogInfo("  Height = %d\n", Height);
@@ -868,9 +868,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::SetSourceSize(UINT Width, UINT Height
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetSourceSize(UINT* pWidth, UINT* pHeight)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetSourceSize(UINT* pWidth, UINT* pHeight)
 {
-	LogInfo("HackerSwapChain2::GetSourceSize(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain2::GetSourceSize(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
 	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetSourceSize(pWidth, pHeight);
 	if (pWidth) LogInfo("  returns Width = %d\n", *pWidth);
@@ -879,9 +879,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetSourceSize(UINT* pWidth, UINT* pHe
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetMaximumFrameLatency(UINT MaxLatency)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetMaximumFrameLatency(UINT MaxLatency)
 {
-	LogInfo("HackerSwapChain2::SetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain2::SetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
 	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->SetMaximumFrameLatency(MaxLatency);
 	LogInfo("  MaxLatency = %d\n", MaxLatency);
@@ -889,9 +889,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::SetMaximumFrameLatency(UINT MaxLatenc
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetMaximumFrameLatency(UINT* pMaxLatency)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetMaximumFrameLatency(UINT* pMaxLatency)
 {
-	LogInfo("HackerSwapChain2::GetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain2::GetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
 	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetMaximumFrameLatency(pMaxLatency);
 	if (pMaxLatency) LogInfo("  returns MaxLatency = %d\n", *pMaxLatency);
@@ -899,9 +899,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetMaximumFrameLatency(UINT* pMaxLate
 	return hr;
 }
 
-HANDLE  STDMETHODCALLTYPE HackerSwapChain::GetFrameLatencyWaitableObject()
+HANDLE  STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFrameLatencyWaitableObject()
 {
-	LogInfo("HackerSwapChain2::GetFrameLatencyWaitableObject(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain2::GetFrameLatencyWaitableObject(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
 	HANDLE h = static_cast<IDXGISwapChain2*>(_orig)->GetFrameLatencyWaitableObject();
 	if (h)
@@ -911,9 +911,9 @@ HANDLE  STDMETHODCALLTYPE HackerSwapChain::GetFrameLatencyWaitableObject()
 	return h;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetMatrixTransform(const DXGI_MATRIX_3X2_F* pMatrix)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetMatrixTransform(const DXGI_MATRIX_3X2_F* pMatrix)
 {
-	LogInfo("HackerSwapChain2::SetMatrixTransform(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain2::SetMatrixTransform(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
 	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->SetMatrixTransform(pMatrix);
 	if (pMatrix)
@@ -924,9 +924,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::SetMatrixTransform(const DXGI_MATRIX_
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::GetMatrixTransform(DXGI_MATRIX_3X2_F* pMatrix)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetMatrixTransform(DXGI_MATRIX_3X2_F* pMatrix)
 {
-	LogInfo("HackerSwapChain2::GetMatrixTransform(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain2::GetMatrixTransform(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
 	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetMatrixTransform(pMatrix);
 	if (hr == S_OK)
@@ -944,18 +944,18 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::GetMatrixTransform(DXGI_MATRIX_3X2_F*
 
 #pragma region IDXGISwapChain3
 
-UINT STDMETHODCALLTYPE HackerSwapChain::GetCurrentBackBufferIndex()
+UINT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetCurrentBackBufferIndex()
 {
-	LogInfo("HackerSwapChain3::GetCurrentBackBufferIndex(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain3::GetCurrentBackBufferIndex(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 3);
 	UINT index = static_cast<IDXGISwapChain3*>(_orig)->GetCurrentBackBufferIndex();
 	LogInfo("  returns index = %u\n", index);
 	return index;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::CheckColorSpaceSupport(DXGI_COLOR_SPACE_TYPE ColorSpace, UINT* pColorSpaceSupport)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::CheckColorSpaceSupport(DXGI_COLOR_SPACE_TYPE ColorSpace, UINT* pColorSpaceSupport)
 {
-	LogInfo("HackerSwapChain3::CheckColorSpaceSupport(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain3::CheckColorSpaceSupport(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 3);
 	HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->CheckColorSpaceSupport(ColorSpace, pColorSpaceSupport);
 	LogInfo("  ColorSpace = %d\n", (int)ColorSpace);
@@ -967,9 +967,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::CheckColorSpaceSupport(DXGI_COLOR_SPA
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetColorSpace1(DXGI_COLOR_SPACE_TYPE ColorSpace)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetColorSpace1(DXGI_COLOR_SPACE_TYPE ColorSpace)
 {
-	LogInfo("HackerSwapChain3::SetColorSpace1(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain3::SetColorSpace1(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 3);
 
 	assert(!g_in_dxgi_runtime);
@@ -983,9 +983,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::SetColorSpace1(DXGI_COLOR_SPACE_TYPE 
 	return hr;
 }
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::ResizeBuffers1(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags, const UINT* pCreationNodeMask, IUnknown* const* ppPresentQueue)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers1(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags, const UINT* pCreationNodeMask, IUnknown* const* ppPresentQueue)
 {
-	LogInfo("HackerSwapChain3::ResizeBuffers1(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain3::ResizeBuffers1(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 3);
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
@@ -1014,9 +1014,9 @@ HRESULT STDMETHODCALLTYPE HackerSwapChain::ResizeBuffers1(UINT BufferCount, UINT
 
 #pragma region IDXGISwapChain4
 
-HRESULT STDMETHODCALLTYPE HackerSwapChain::SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size, void* pMetaData)
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetHDRMetaData(DXGI_HDR_METADATA_TYPE Type, UINT Size, void* pMetaData)
 {
-	LogInfo("HackerSwapChain4::SetHDRMetaData(%s@%p) called\n", type_name(this), this);
+	LogInfo("D3D11SwapChain4::SetHDRMetaData(%s@%p) called\n", type_name(this), this);
 	HRESULT hr = static_cast<IDXGISwapChain4*>(_orig)->SetHDRMetaData(Type, Size, pMetaData);
 	LogInfo("  Type = %d\n", (int)Type);
 	LogInfo("  Size = %d\n", (int)Size);

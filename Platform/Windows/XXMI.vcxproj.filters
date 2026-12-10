@@ -28,7 +28,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Device.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\HackerSwapChain.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\D3D11SwapChain.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.cpp">
@@ -308,7 +308,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Device.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\HackerSwapChain.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\D3D11SwapChain.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.h">

@@ -10,13 +10,11 @@
 #include "dxgi_device.hpp"
 
 #include "D3D11Context.h"
-#include "HackerSwapChain.h"
+#include "D3D11SwapChain.h"
 
 // {83FFD841-A5C9-46F4-8109-BC259558FEF4}
 DEFINE_GUID(IID_D3D11Device,
 0x83ffd841, 0xa5c9, 0x46f4, 0x81, 0x9, 0xbc, 0x25, 0x95, 0x58, 0xfe, 0xf4);
-
-class HackerSwapChain;
 
 
 namespace xxmi::d3d11 {
@@ -31,7 +29,7 @@ private:
 	LONG _ref = 1;
 
 	D3D11Context *mHackerContext;
-	HackerSwapChain *mHackerSwapChain;
+	D3D11SwapChain *mSwapChain;
 	std::unordered_map<uint64_t, HackerInputLayout*> mInputLayoutCache;
 
 	bool mRegistered = false;
@@ -119,10 +117,10 @@ public:
 	HRESULT CreateIniParamResources();
 	void Create3DMigotoResources();
 	void SetD3D11Context(D3D11Context *pHackerContext);
-	void SetHackerSwapChain(HackerSwapChain *pHackerSwapChain);
+	void SetSwapChain(D3D11SwapChain *pSwapChain);
 
 	D3D11Context* GetD3D11Context();
-	HackerSwapChain* GetHackerSwapChain();
+	D3D11SwapChain* GetSwapChain();
 	ID3D11Device1* GetPassThroughOrigDevice1();
 	ID3D11DeviceContext1* GetPassThroughOrigContext1();
 
