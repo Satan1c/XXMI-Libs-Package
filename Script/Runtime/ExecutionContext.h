@@ -10,10 +10,16 @@ public:
 	virtual ~ExecutionContext() = default;
 	virtual bool SkipDraw() { return false; }
 
+	// Portable log hook for script commands. The DX11 backend overrides this
+	// to route to FrameAnalysisLog with the recursion/extra-indent prefix;
+	// other backends and the portable tests leave it as the default no-op.
+	virtual void ScriptLog(const wchar_t *) {}
+
 	const GraphicsEvent event;
 	bool post = false;
 	bool aborted = false;
 	int recursion = 0;
+	int extra_indent = 0;
 };
 
 }
