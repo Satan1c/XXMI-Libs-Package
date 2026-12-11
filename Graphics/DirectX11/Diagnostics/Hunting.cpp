@@ -1205,13 +1205,13 @@ static void EnableFix(xxmi::d3d11::D3D11Device *device, void *private_data)
 
 static void _AnalyseFrameStop()
 {
-	G->analyse_frame = false;
+	G->analysis.analyse_frame = false;
 	if (G->shaders.DumpUsage) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			DumpUsage(G->ANALYSIS_PATH);
+			DumpUsage(G->analysis.ANALYSIS_PATH);
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
-	LogOverlayW(LOG_INFO, L"Frame analysis saved to %ls\n", G->ANALYSIS_PATH);
+	LogOverlayW(LOG_INFO, L"Frame analysis saved to %ls\n", G->analysis.ANALYSIS_PATH);
 }
 
 static void AnalyseFrame(xxmi::d3d11::D3D11Device *device, void *private_data)
@@ -1227,7 +1227,7 @@ static void AnalyseFrame(xxmi::d3d11::D3D11Device *device, void *private_data)
 	}
 	factx->Release();
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		// Frame analysis key has been pressed again while FA was
 		// already in progress, abort:
 		device->GetD3D11Context()->FrameAnalysisLog("----- Frame analysis aborted -----\n");
@@ -1257,12 +1257,12 @@ static void AnalyseFrame(xxmi::d3d11::D3D11Device *device, void *private_data)
 		return;
 	}
 
-	wcscpy(G->ANALYSIS_PATH, path);
+	wcscpy(G->analysis.ANALYSIS_PATH, path);
 
-	G->cur_analyse_options = G->def_analyse_options;
-	G->frame_analysis_seen_rts.clear();
-	G->analyse_frame_no = 1;
-	G->analyse_frame = true;
+	G->analysis.cur_analyse_options = G->analysis.def_analyse_options;
+	G->analysis.frame_analysis_seen_rts.clear();
+	G->analysis.analyse_frame_no = 1;
+	G->analysis.analyse_frame = true;
 }
 
 static void AnalyseFrameStop(xxmi::d3d11::D3D11Device *device, void *private_data)
@@ -1271,14 +1271,14 @@ static void AnalyseFrameStop(xxmi::d3d11::D3D11Device *device, void *private_dat
 	// the present call. We use this one when analyse_options=hold.
 	// We don't allow hold to be changed mid-frame due to potential
 	// for filename conflicts, so use def_analyse_options:
-	if (G->analyse_frame && (G->def_analyse_options & FrameAnalysisOptions::HOLD)) {
+	if (G->analysis.analyse_frame && (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)) {
 		// Sice we now process input during a frame analysis session,
 		// hold mode may have ended partway through a frame, and may
 		// not even have captured a complete frame. Report how many
 		// complete frames it dumped so the user knows if they did it
 		// right at a glance.
 		LogOverlay(LOG_NOTICE, "Frame analysis hold mode ended after %i complete frames\n",
-				G->analyse_frame_no - 1);
+				G->analysis.analyse_frame_no - 1);
 		_AnalyseFrameStop();
 	}
 }
@@ -2048,12 +2048,12 @@ void ParseHuntingSection()
 
 	G->hunting.show_original_enabled = RegisterIniKeyBinding(L"Hunting", L"show_original", DisableFix, EnableFix, noRepeat, NULL);
 
-	G->frame_analysis_registered = RegisterIniKeyBinding(L"Hunting", L"analyse_frame", AnalyseFrame, AnalyseFrameStop, noRepeat, NULL);
+	G->analysis.frame_analysis_registered = RegisterIniKeyBinding(L"Hunting", L"analyse_frame", AnalyseFrame, AnalyseFrameStop, noRepeat, NULL);
 	if (GetIniStringAndLog(L"Hunting", L"analyse_options", 0, buf, MAX_PATH)) {
-		G->def_analyse_options = parse_enum_option_string<const wchar_t *, FrameAnalysisOptions>
+		G->analysis.def_analyse_options = parse_enum_option_string<const wchar_t *, FrameAnalysisOptions>
 			(FrameAnalysisOptionNames, buf, NULL);
 	} else
-		G->def_analyse_options = FrameAnalysisOptions::INVALID;
+		G->analysis.def_analyse_options = FrameAnalysisOptions::INVALID;
 
 	// Quick hacks to see if DX11 features that we only have limited support for are responsible for anything important:
 	RegisterIniKeyBinding(L"Hunting", L"kill_deferred", DisableDeferred, EnableDeferred, noRepeat, NULL);

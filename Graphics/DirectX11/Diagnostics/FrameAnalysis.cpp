@@ -56,7 +56,7 @@ void FrameAnalysisContext::vFrameAnalysisLog(const char *fmt, va_list ap)
 	LogDebugNoNL("FrameAnalysisContext(%s@%p)::", type_name(this), this);
 	vLogDebug(fmt, ap);
 
-	if (!G->analyse_frame) {
+	if (!G->analysis.analyse_frame) {
 		if (frame_analysis_log)
 			fclose(frame_analysis_log);
 		frame_analysis_log = NULL;
@@ -79,9 +79,9 @@ void FrameAnalysisContext::vFrameAnalysisLog(const char *fmt, va_list ap)
 		// Use the original context to check the type, otherwise we
 		// will recursively call ourselves:
 		if (GetPassThroughOrigContext1()->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)
-			swprintf_s(filename, MAX_PATH, L"%ls\\log.txt", G->ANALYSIS_PATH);
+			swprintf_s(filename, MAX_PATH, L"%ls\\log.txt", G->analysis.ANALYSIS_PATH);
 		else
-			swprintf_s(filename, MAX_PATH, L"%ls\\log-0x%p.txt", G->ANALYSIS_PATH, this);
+			swprintf_s(filename, MAX_PATH, L"%ls\\log-0x%p.txt", G->analysis.ANALYSIS_PATH, this);
 
 		frame_analysis_log = _wfsopen(filename, L"w", _SH_DENYNO);
 		if (!frame_analysis_log) {
@@ -90,13 +90,13 @@ void FrameAnalysisContext::vFrameAnalysisLog(const char *fmt, va_list ap)
 		}
 		draw_call = 1;
 
-		fprintf(frame_analysis_log, "analyse_options: %08x\n", G->cur_analyse_options);
+		fprintf(frame_analysis_log, "analyse_options: %08x\n", G->analysis.cur_analyse_options);
 	}
 
 	// We don't allow hold to be changed mid-frame due to potential
 	// for filename conflicts, so use def_analyse_options:
-	if (G->def_analyse_options & FrameAnalysisOptions::HOLD)
-		fprintf(frame_analysis_log, "%u.", G->analyse_frame_no);
+	if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)
+		fprintf(frame_analysis_log, "%u.", G->analysis.analyse_frame_no);
 	fprintf(frame_analysis_log, "%06u ", draw_call);
 
 	vfprintf(frame_analysis_log, fmt, ap);
@@ -109,7 +109,7 @@ void FrameAnalysisContext::vFrameAnalysisLogW(const wchar_t* fmt, va_list ap)
 	LogDebugNoNL("FrameAnalysisContext(%s@%p)::", type_name(this), this);
 	vLogDebugW(fmt, ap);
 
-	if (!G->analyse_frame) {
+	if (!G->analysis.analyse_frame) {
 		if (frame_analysis_log)
 			fclose(frame_analysis_log);
 		frame_analysis_log = NULL;
@@ -132,9 +132,9 @@ void FrameAnalysisContext::vFrameAnalysisLogW(const wchar_t* fmt, va_list ap)
 		// Use the original context to check the type, otherwise we
 		// will recursively call ourselves:
 		if (GetPassThroughOrigContext1()->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)
-			swprintf_s(filename, MAX_PATH, L"%ls\\log.txt", G->ANALYSIS_PATH);
+			swprintf_s(filename, MAX_PATH, L"%ls\\log.txt", G->analysis.ANALYSIS_PATH);
 		else
-			swprintf_s(filename, MAX_PATH, L"%ls\\log-0x%p.txt", G->ANALYSIS_PATH, this);
+			swprintf_s(filename, MAX_PATH, L"%ls\\log-0x%p.txt", G->analysis.ANALYSIS_PATH, this);
 
 		frame_analysis_log = _wfsopen(filename, L"w", _SH_DENYNO);
 		if (!frame_analysis_log) {
@@ -143,13 +143,13 @@ void FrameAnalysisContext::vFrameAnalysisLogW(const wchar_t* fmt, va_list ap)
 		}
 		draw_call = 1;
 
-		fprintf(frame_analysis_log, "analyse_options: %08x\n", G->cur_analyse_options);
+		fprintf(frame_analysis_log, "analyse_options: %08x\n", G->analysis.cur_analyse_options);
 	}
 
 	// We don't allow hold to be changed mid-frame due to potential
 	// for filename conflicts, so use def_analyse_options:
-	if (G->def_analyse_options & FrameAnalysisOptions::HOLD)
-		fprintf(frame_analysis_log, "%u.", G->analyse_frame_no);
+	if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)
+		fprintf(frame_analysis_log, "%u.", G->analysis.analyse_frame_no);
 	fprintf(frame_analysis_log, "%06u ", draw_call);
 
 	vfwprintf(frame_analysis_log, fmt, ap);
@@ -199,7 +199,7 @@ void FrameAnalysisContext::FrameAnalysisLogShaderHash(ID3D11Shader *shader)
 	// Always complete the line in the debug log:
 	LogDebug("\n");
 
-	if (!G->analyse_frame || !frame_analysis_log)
+	if (!G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	if (!shader) {
@@ -224,7 +224,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 	struct ResourceHandleInfo *handle;
 	struct ResourceHashInfo *info;
 
-	if (!G->analyse_frame || !frame_analysis_log || !resource)
+	if (!G->analysis.analyse_frame || !frame_analysis_log || !resource)
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -269,7 +269,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHash(ID3D11Resource* resource
 	// Always complete the line in the debug log:
 	LogDebug("\n");
 
-	if (!G->analyse_frame || !frame_analysis_log)
+	if (!G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	FrameAnalysisLogResourceHashInline(resource, view);
@@ -279,7 +279,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHash(ID3D11Resource* resource
 
 void FrameAnalysisContext::FrameAnalysisLogResource(int slot, const char *slot_name, ID3D11Resource *resource, ID3D11View* view)
 {
-	if (!resource || !G->analyse_frame || !frame_analysis_log)
+	if (!resource || !G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	FrameAnalysisLogSlot(frame_analysis_log, slot, slot_name);
@@ -292,7 +292,7 @@ void FrameAnalysisContext::FrameAnalysisLogView(int slot, const char *slot_name,
 {
 	ID3D11Resource *resource;
 
-	if (!view || !G->analyse_frame || !frame_analysis_log)
+	if (!view || !G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	FrameAnalysisLogSlot(frame_analysis_log, slot, slot_name);
@@ -311,7 +311,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceArray(UINT start, UINT len, I
 {
 	UINT i;
 
-	if (!ppResources || !G->analyse_frame || !frame_analysis_log)
+	if (!ppResources || !G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	for (i = 0; i < len; i++)
@@ -322,7 +322,7 @@ void FrameAnalysisContext::FrameAnalysisLogViewArray(UINT start, UINT len, ID3D1
 {
 	UINT i;
 
-	if (!ppViews || !G->analyse_frame || !frame_analysis_log)
+	if (!ppViews || !G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	for (i = 0; i < len; i++)
@@ -334,7 +334,7 @@ void FrameAnalysisContext::FrameAnalysisLogMiscArray(UINT start, UINT len, void 
 	UINT i;
 	void *item;
 
-	if (!array || !G->analyse_frame || !frame_analysis_log)
+	if (!array || !G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	for (i = 0; i < len; i++) {
@@ -363,7 +363,7 @@ void FrameAnalysisContext::FrameAnalysisLogAsyncQuery(ID3D11Asynchronous *async)
 	// Always complete the line in the debug log:
 	LogDebug("\n");
 
-	if (!G->analyse_frame || !frame_analysis_log)
+	if (!G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	if (!async) {
@@ -458,7 +458,7 @@ void FrameAnalysisContext::FrameAnalysisLogData(void *buf, UINT size)
 	unsigned char *ptr = (unsigned char*)buf;
 	UINT i;
 
-	if (!buf || !size || !G->analyse_frame || !frame_analysis_log)
+	if (!buf || !size || !G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	fprintf(frame_analysis_log, "    data: ");
@@ -469,7 +469,7 @@ void FrameAnalysisContext::FrameAnalysisLogData(void *buf, UINT size)
 
 void FrameAnalysisContext::FrameAnalysisLogConstantBuffer(int slot, char* slot_name, ID3D11Resource* resource, UINT first_constant, UINT num_constants)
 {
-	if (!resource || !G->analyse_frame || !frame_analysis_log)
+	if (!resource || !G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	FrameAnalysisLogSlot(frame_analysis_log, slot, slot_name);
@@ -487,7 +487,7 @@ void FrameAnalysisContext::FrameAnalysisLogConstantBufferArray(UINT start, UINT 
 {
 	UINT i;
 
-	if (!ppResources || !G->analyse_frame || !frame_analysis_log)
+	if (!ppResources || !G->analysis.analyse_frame || !frame_analysis_log)
 		return;
 
 	for (i = 0; i < len; i++)
@@ -1628,7 +1628,7 @@ void FrameAnalysisContext::dump_deferred_resources(ID3D11CommandList *command_li
 		for (FrameAnalysisDeferredDumpBufferArgs &i : *deferred_buffers) {
 			// Process key inputs to allow user to abort long running frame analysis sessions:
 			DispatchInputEvents(GetD3D11Device());
-			if (!G->analyse_frame)
+			if (!G->analysis.analyse_frame)
 				break;
 
 			this->analyse_options = i.analyse_options;
@@ -1648,7 +1648,7 @@ void FrameAnalysisContext::dump_deferred_resources(ID3D11CommandList *command_li
 		for (FrameAnalysisDeferredDumpTex2DArgs &i : *deferred_tex2d) {
 			// Process key inputs to allow user to abort long running frame analysis sessions:
 			DispatchInputEvents(GetD3D11Device());
-			if (!G->analyse_frame)
+			if (!G->analysis.analyse_frame)
 				break;
 
 			this->analyse_options = i.analyse_options;
@@ -1851,7 +1851,7 @@ void FrameAnalysisContext::DumpBuffer(ID3D11Buffer *buffer, wchar_t *filename,
 	// analysis sessions (this case is specifically for dump_vb and dump_ib
 	// which bypasses DumpResource()):
 	DispatchInputEvents(GetD3D11Device());
-	if (!G->analyse_frame)
+	if (!G->analysis.analyse_frame)
 		return;
 
 	buffer->GetDesc(&desc);
@@ -1893,7 +1893,7 @@ void FrameAnalysisContext::DumpResource(ID3D11Resource *resource, wchar_t *filen
 
 	// Process key inputs to allow user to abort long running frame analysis sessions:
 	DispatchInputEvents(GetD3D11Device());
-	if (!G->analyse_frame)
+	if (!G->analysis.analyse_frame)
 		return;
 
 	resource->GetType(&dim);
@@ -1951,7 +1951,7 @@ void FrameAnalysisContext::get_deduped_dir(wchar_t *path, size_t size)
 		wcsrchr(path, L'\\')[1] = 0;
 		wcscat_s(path, size, L"FrameAnalysisDeduped");
 	} else {
-		_snwprintf_s(path, size, size, L"%ls\\deduped", G->ANALYSIS_PATH);
+		_snwprintf_s(path, size, size, L"%ls\\deduped", G->analysis.ANALYSIS_PATH);
 	}
 
 	CreateDirectoryEnsuringAccess(path);
@@ -1966,7 +1966,7 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 	size_t rem;
 	HRESULT hr;
 
-	StringCchPrintfExW(filename, size, &pos, &rem, NULL, L"%ls\\", G->ANALYSIS_PATH);
+	StringCchPrintfExW(filename, size, &pos, &rem, NULL, L"%ls\\", G->analysis.ANALYSIS_PATH);
 	if (GetPassThroughOrigContext1()->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED) {
 		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"ctx-0x%p\\", this);
 		if (!CreateDeferredFADirectory(filename))
@@ -1976,8 +1976,8 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 	if (!(analyse_options & FrameAnalysisOptions::FILENAME_REG)) {
 		// We don't allow hold to be changed mid-frame due to potential
 		// for filename conflicts, so use def_analyse_options:
-		if (G->def_analyse_options & FrameAnalysisOptions::HOLD)
-			StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%i.", G->analyse_frame_no);
+		if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)
+			StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%i.", G->analysis.analyse_frame_no);
 		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%06i-", draw_call);
 	}
 
@@ -1992,8 +1992,8 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"-");
 		// We don't allow hold to be changed mid-frame due to potential
 		// for filename conflicts, so use def_analyse_options:
-		if (G->def_analyse_options & FrameAnalysisOptions::HOLD)
-			StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%i.", G->analyse_frame_no);
+		if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)
+			StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%i.", G->analysis.analyse_frame_no);
 		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%06i", draw_call);
 	}
 
@@ -2075,7 +2075,7 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 	size_t rem;
 	HRESULT hr;
 
-	StringCchPrintfExW(filename, size, &pos, &rem, NULL, L"%ls\\", G->ANALYSIS_PATH);
+	StringCchPrintfExW(filename, size, &pos, &rem, NULL, L"%ls\\", G->analysis.ANALYSIS_PATH);
 	if (GetPassThroughOrigContext1()->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED) {
 		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"ctx-0x%p\\", this);
 		if (!CreateDeferredFADirectory(filename))
@@ -2084,8 +2084,8 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 
 	// We don't allow hold to be changed mid-frame due to potential
 	// for filename conflicts, so use def_analyse_options:
-	if (G->def_analyse_options & FrameAnalysisOptions::HOLD)
-		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%i.", G->analyse_frame_no);
+	if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)
+		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%i.", G->analysis.analyse_frame_no);
 	StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%06i.%i-", draw_call, non_draw_call_dump_counter);
 
 	StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%s", type);
@@ -2373,7 +2373,7 @@ void FrameAnalysisContext::_DumpCBs(char shader_type, bool compute,
 	HRESULT hr;
 	UINT i;
 
-	for (i = 0; i < D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT && G->analyse_frame; i++) {
+	for (i = 0; i < D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT && G->analysis.analyse_frame; i++) {
 		if (!buffers[i])
 			continue;
 
@@ -2397,7 +2397,7 @@ void FrameAnalysisContext::_DumpTextures(char shader_type, bool compute,
 	HRESULT hr;
 	UINT i;
 
-	for (i = 0; i < D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT && G->analyse_frame; i++) {
+	for (i = 0; i < D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT && G->analysis.analyse_frame; i++) {
 		if (!views[i])
 			continue;
 
@@ -2657,7 +2657,7 @@ void FrameAnalysisContext::DumpRenderTargets()
 
 	GetPassThroughOrigContext1()->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rtvs, NULL);
 
-	for (i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT && G->analyse_frame; ++i) {
+	for (i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT && G->analysis.analyse_frame; ++i) {
 		if (!rtvs[i])
 			continue;
 
@@ -2730,7 +2730,7 @@ void FrameAnalysisContext::DumpUAVs(bool compute)
 	else
 		GetPassThroughOrigContext1()->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, 0, D3D11_PS_CS_UAV_REGISTER_COUNT, uavs);
 
-	for (i = 0; i < D3D11_PS_CS_UAV_REGISTER_COUNT && G->analyse_frame; ++i) {
+	for (i = 0; i < D3D11_PS_CS_UAV_REGISTER_COUNT && G->analysis.analyse_frame; ++i) {
 		if (!uavs[i])
 			continue;
 
@@ -2766,7 +2766,7 @@ void FrameAnalysisContext::FrameAnalysisClearRT(ID3D11RenderTargetView *target)
 	// are assigned to fix assigned render targets not being cleared, and
 	// work better with frame analysis triggers
 
-	if (!(G->cur_analyse_options & FrameAnalysisOptions::CLEAR_RT))
+	if (!(G->analysis.cur_analyse_options & FrameAnalysisOptions::CLEAR_RT))
 		return;
 
 	// Use the address of the resource rather than the view to determine if
@@ -2777,9 +2777,9 @@ void FrameAnalysisContext::FrameAnalysisClearRT(ID3D11RenderTargetView *target)
 		return;
 	resource->Release(); // Don't need the object, only the address
 
-	if (G->frame_analysis_seen_rts.count(resource))
+	if (G->analysis.frame_analysis_seen_rts.count(resource))
 		return;
-	G->frame_analysis_seen_rts.insert(resource);
+	G->analysis.frame_analysis_seen_rts.insert(resource);
 
 	GetPassThroughOrigContext1()->ClearRenderTargetView(target, colour);
 }
@@ -2793,7 +2793,7 @@ void FrameAnalysisContext::FrameAnalysisClearUAV(ID3D11UnorderedAccessView *uav)
 	// are assigned to fix assigned render targets not being cleared, and
 	// work better with frame analysis triggers
 
-	if (!(G->cur_analyse_options & FrameAnalysisOptions::CLEAR_RT))
+	if (!(G->analysis.cur_analyse_options & FrameAnalysisOptions::CLEAR_RT))
 		return;
 
 	// Use the address of the resource rather than the view to determine if
@@ -2804,9 +2804,9 @@ void FrameAnalysisContext::FrameAnalysisClearUAV(ID3D11UnorderedAccessView *uav)
 		return;
 	resource->Release(); // Don't need the object, only the address
 
-	if (G->frame_analysis_seen_rts.count(resource))
+	if (G->analysis.frame_analysis_seen_rts.count(resource))
 		return;
-	G->frame_analysis_seen_rts.insert(resource);
+	G->analysis.frame_analysis_seen_rts.insert(resource);
 
 	GetPassThroughOrigContext1()->ClearUnorderedAccessViewUint(uav, values);
 }
@@ -2814,7 +2814,7 @@ void FrameAnalysisContext::FrameAnalysisClearUAV(ID3D11UnorderedAccessView *uav)
 void FrameAnalysisContext::FrameAnalysisTrigger(FrameAnalysisOptions new_options)
 {
 	if (new_options & FrameAnalysisOptions::PERSIST) {
-		G->cur_analyse_options = new_options;
+		G->analysis.cur_analyse_options = new_options;
 	} else {
 		if (oneshot_valid)
 			oneshot_analyse_options |= new_options;
@@ -2826,12 +2826,12 @@ void FrameAnalysisContext::FrameAnalysisTrigger(FrameAnalysisOptions new_options
 
 void FrameAnalysisContext::update_per_draw_analyse_options()
 {
-	analyse_options = G->cur_analyse_options;
+	analyse_options = G->analysis.cur_analyse_options;
 
 	// Log whenever new persistent options take effect, but only once:
-	if (G->cur_analyse_options & FrameAnalysisOptions::PERSIST) {
-		FALogInfo(L"analyse_options (persistent): %08x\n", G->cur_analyse_options);
-		G->cur_analyse_options &= (FrameAnalysisOptions)~FrameAnalysisOptions::PERSIST;
+	if (G->analysis.cur_analyse_options & FrameAnalysisOptions::PERSIST) {
+		FALogInfo(L"analyse_options (persistent): %08x\n", G->analysis.cur_analyse_options);
+		G->analysis.cur_analyse_options &= (FrameAnalysisOptions)~FrameAnalysisOptions::PERSIST;
 	}
 
 	if (!oneshot_valid)
@@ -2941,7 +2941,7 @@ void FrameAnalysisContext::_FrameAnalysisAfterUpdate(ID3D11Resource *resource,
 	wchar_t filename[MAX_PATH];
 	HRESULT hr;
 
-	analyse_options = G->cur_analyse_options;
+	analyse_options = G->analysis.cur_analyse_options;
 
 	if (!(analyse_options & type_mask))
 		return;
@@ -3141,7 +3141,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::Unmap(THIS_
 
 	xxmi::d3d11::D3D11Context::Unmap(pResource, Subresource);
 
-	if (G->analyse_frame)
+	if (G->analysis.analyse_frame)
 		FrameAnalysisAfterUnmap(pResource);
 }
 
@@ -3396,7 +3396,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::Dispatch(THIS_
 
 	xxmi::d3d11::D3D11Context::Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 
-	if (G->analyse_frame)
+	if (G->analysis.analyse_frame)
 		FrameAnalysisAfterDraw(true, NULL);
 	oneshot_valid = false;
 	non_draw_call_dump_counter = 0;
@@ -3414,7 +3414,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DispatchIndirect(THIS_
 
 	xxmi::d3d11::D3D11Context::DispatchIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
 
-	if (G->analyse_frame)
+	if (G->analysis.analyse_frame)
 		FrameAnalysisAfterDraw(true, NULL);
 	oneshot_valid = false;
 	non_draw_call_dump_counter = 0;
@@ -3516,7 +3516,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::UpdateSubresource(THIS_
 	xxmi::d3d11::D3D11Context::UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch,
 			SrcDepthPitch);
 
-	if (G->analyse_frame)
+	if (G->analysis.analyse_frame)
 		FrameAnalysisAfterUpdate(pDstResource);
 }
 
@@ -3796,7 +3796,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSSetUnorderedAccessViews(THIS_
 
 	xxmi::d3d11::D3D11Context::CSSetUnorderedAccessViews(StartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
 
-	if (G->analyse_frame && ppUnorderedAccessViews) {
+	if (G->analysis.analyse_frame && ppUnorderedAccessViews) {
 		for (UINT i = 0; i < NumUAVs; ++i) {
 			if (ppUnorderedAccessViews[i])
 				FrameAnalysisClearUAV(ppUnorderedAccessViews[i]);
@@ -4524,7 +4524,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DrawIndexed(THIS_
 
 	xxmi::d3d11::D3D11Context::DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		DrawCallInfo call_info(DrawCall::DrawIndexed, 0, IndexCount, 0, BaseVertexLocation, StartIndexLocation, 0, NULL, 0);
 		FrameAnalysisAfterDraw(false, &call_info);
 	}
@@ -4543,7 +4543,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::Draw(THIS_
 
 	xxmi::d3d11::D3D11Context::Draw(VertexCount, StartVertexLocation);
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		DrawCallInfo call_info(DrawCall::Draw, VertexCount, 0, 0, StartVertexLocation, 0, 0, NULL, 0);
 		FrameAnalysisAfterDraw(false, &call_info);
 	}
@@ -4584,7 +4584,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DrawIndexedInstanced(THIS_
 	xxmi::d3d11::D3D11Context::DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation,
 			BaseVertexLocation, StartInstanceLocation);
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		DrawCallInfo call_info(DrawCall::DrawIndexedInstanced, 0, IndexCountPerInstance, InstanceCount, BaseVertexLocation, StartIndexLocation, StartInstanceLocation, NULL, 0);
 		FrameAnalysisAfterDraw(false, &call_info);
 	}
@@ -4607,7 +4607,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DrawInstanced(THIS_
 
 	xxmi::d3d11::D3D11Context::DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		DrawCallInfo call_info(DrawCall::DrawInstanced, VertexCountPerInstance, 0, InstanceCount, StartVertexLocation, 0, StartInstanceLocation, NULL, 0);
 		FrameAnalysisAfterDraw(false, &call_info);
 	}
@@ -4645,7 +4645,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::OMSetRenderTargets(THIS_
 
 	xxmi::d3d11::D3D11Context::OMSetRenderTargets(NumViews, ppRenderTargetViews, pDepthStencilView);
 
-	if (G->analyse_frame && ppRenderTargetViews) {
+	if (G->analysis.analyse_frame && ppRenderTargetViews) {
 		for (UINT i = 0; i < NumViews; ++i) {
 			if (ppRenderTargetViews[i])
 				FrameAnalysisClearRT(ppRenderTargetViews[i]);
@@ -4680,7 +4680,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::OMSetRenderTargetsAndUnorderedAccessVi
 	xxmi::d3d11::D3D11Context::OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs, ppRenderTargetViews, pDepthStencilView,
 			UAVStartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		if (NumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL) {
 			if (ppRenderTargetViews) {
 				for (UINT i = 0; i < NumRTVs; ++i) {
@@ -4705,7 +4705,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DrawAuto(THIS)
 
 	xxmi::d3d11::D3D11Context::DrawAuto();
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		DrawCallInfo call_info(DrawCall::DrawAuto, 0, 0, 0, 0, 0, 0, NULL, 0);
 		FrameAnalysisAfterDraw(false, &call_info);
 	}
@@ -4725,7 +4725,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DrawIndexedInstancedIndirect(THIS_
 
 	xxmi::d3d11::D3D11Context::DrawIndexedInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		DrawCallInfo call_info(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs);
 		FrameAnalysisAfterDraw(false, &call_info);
 	}
@@ -4745,7 +4745,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DrawInstancedIndirect(THIS_
 
 	xxmi::d3d11::D3D11Context::DrawInstancedIndirect(pBufferForArgs, AlignedByteOffsetForArgs);
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		DrawCallInfo call_info(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs);
 		FrameAnalysisAfterDraw(false, &call_info);
 	}

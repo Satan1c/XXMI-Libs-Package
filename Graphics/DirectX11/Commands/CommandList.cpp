@@ -1610,7 +1610,7 @@ void FrameAnalysisChangeOptionsCommand::run(CommandListState *state)
 
 bool FrameAnalysisChangeOptionsCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
-	return (G->hunting.hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
+	return (G->hunting.hunting == HUNTING_MODE_DISABLED || G->analysis.frame_analysis_registered == false);
 }
 
 struct ViewInfo {
@@ -1799,7 +1799,7 @@ void FrameAnalysisDumpCommand::run(CommandListState *state)
 	ResourceCopyInfo info;
 
 	// Fast exit if frame analysis is currently inactive:
-	if (!G->analyse_frame)
+	if (!G->analysis.analyse_frame)
 		return;
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
@@ -1857,7 +1857,7 @@ void FrameAnalysisDumpCommand::run(CommandListState *state)
 
 bool FrameAnalysisDumpCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
-	return (G->hunting.hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
+	return (G->hunting.hunting == HUNTING_MODE_DISABLED || G->analysis.frame_analysis_registered == false);
 }
 
 void Draw3DMigotoOverlayCommand::run(CommandListState *state)
@@ -2814,7 +2814,7 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 		case ParamOverrideType::HUNTING:
 			return (float)G->hunting.hunting;
 		case ParamOverrideType::FRAME_ANALYSIS:
-			return G->analyse_frame;
+			return G->analysis.analyse_frame;
 		case ParamOverrideType::EFFECTIVE_DPI:
 			return get_effective_dpi();
 		case ParamOverrideType::SLI:
@@ -3027,7 +3027,7 @@ bool CommandListOperand::optimise(xxmi::d3d11::D3D11Device *device, std::shared_
 	// Load-time folding of these operands is neutralized so extracted portable
 	// commands evaluate them at runtime; runtime evaluation returns the same
 	// values (SLI/STEREO_* -> 0, HUNTING -> G->hunting.hunting, FRAME_ANALYSIS ->
-	// G->analyse_frame), and the fold was only ever correct at load time.
+	// G->analysis.analyse_frame), and the fold was only ever correct at load time.
 	if (type == ParamOverrideType::SLI || type == ParamOverrideType::STEREO_ACTIVE
 			|| type == ParamOverrideType::STEREO_AVAILABLE || type == ParamOverrideType::HUNTING
 			|| type == ParamOverrideType::FRAME_ANALYSIS)
@@ -3094,10 +3094,10 @@ void ParamOverride::run(CommandListState *state)
 {
 	// dest is resolved per run through the Core slot model (flagged: the
 	// original dereferenced the member pointer every run too). analyse_frame
-	// stays a run-time read of G->analyse_frame through the injected pointer:
+	// stays a run-time read of G->analysis.analyse_frame through the injected pointer:
 	portable.expression = &expression;
 	portable.dest = &reinterpret_cast<float*>(G->config.iniParams.data())[param.slot()];
-	portable.analyse_frame = G->analyse_frame;
+	portable.analyse_frame = G->analysis.analyse_frame;
 	portable.update_params = &state->update_params;
 	portable.ini_line = ini_line;
 	portable.format_value = [](float value) { return log_float(value); };
@@ -3108,7 +3108,7 @@ void VariableAssignment::run(CommandListState *state)
 {
 	portable.expression = &expression;
 	portable.var = var;
-	portable.analyse_frame = G->analyse_frame;
+	portable.analyse_frame = G->analysis.analyse_frame;
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.ini_line = ini_line;
 	portable.format_value = [](float value) { return log_float(value); };
@@ -5524,7 +5524,7 @@ void PoolVariableOperation::run(CommandListState* state)
 	// GetPoolSize()/GetVariable() the SetAllPoolVariables loop did:
 	portable.expression = &expression;
 	portable.ini_line = ini_line;
-	portable.analyse_frame = G->analyse_frame;
+	portable.analyse_frame = G->analysis.analyse_frame;
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.format_value = [](float value) { return log_float(value); };
 
@@ -8798,7 +8798,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 
 	FillInMissingInfo(src.type, src_info.resource, &src_info);
 
-	if (G->analyse_frame)
+	if (G->analysis.analyse_frame)
 		LogBindFlags(state, dst_target, cache, src_info);
 
 	// What the destination slot ends up bound to.
@@ -9909,7 +9909,7 @@ bool SlotRangeCopyOperation::UsesSlotOps() const
 // paid for on every run:
 #define SLOT_RANGE_LOG(state, fmt, ...) \
 	do { \
-		if (G->analyse_frame) \
+		if (G->analysis.analyse_frame) \
 			COMMAND_LIST_LOG(state, fmt, __VA_ARGS__); \
 	} while (0)
 
@@ -10211,7 +10211,7 @@ void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOp
 	ResourceCopyInfo src_info;
 	std::wstring dst_name, src_name;
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		dst_name = pool_element_log_name(dst, dst_first, index);
 		src_name = pool_element_log_name(src, src_first, index);
 	}

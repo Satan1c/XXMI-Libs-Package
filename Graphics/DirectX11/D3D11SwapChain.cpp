@@ -228,20 +228,20 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// affect something at the start of the frame.
 	RunCommandList(mDevice, mContext, &G->present_command_list, NULL, false, xxmi::GraphicsEventType::Present);
 
-	if (G->analyse_frame) {
+	if (G->analysis.analyse_frame) {
 		// We don't allow hold to be changed mid-frame due to potential
 		// for filename conflicts, so use def_analyse_options:
-		if (G->def_analyse_options & FrameAnalysisOptions::HOLD) {
+		if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD) {
 			// If using analyse_options=hold we don't stop the
 			// analysis at the frame boundary (it will be stopped
 			// at the key up event instead), but we do increment
 			// the frame count and reset the draw count:
-			G->analyse_frame_no++;
+			G->analysis.analyse_frame_no++;
 		} else {
-			G->analyse_frame = false;
+			G->analysis.analyse_frame = false;
 			if (G->shaders.DumpUsage)
-				DumpUsage(G->ANALYSIS_PATH);
-			LogOverlayW(LOG_INFO, L"Frame analysis saved to %ls\n", G->ANALYSIS_PATH);
+				DumpUsage(G->analysis.ANALYSIS_PATH);
+			LogOverlayW(LOG_INFO, L"Frame analysis saved to %ls\n", G->analysis.ANALYSIS_PATH);
 		}
 	}
 
