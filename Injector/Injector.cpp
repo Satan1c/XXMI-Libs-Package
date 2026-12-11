@@ -335,6 +335,11 @@ int main()
 	if (!ReadFile(ini_file, buf, filesize, &readsize, 0) || filesize != readsize)
 		wait_exit(EXIT_FAILURE, "Error reading d3dx.ini\n");
 
+	// IniParserLite scans for a NUL terminator; the file content alone does
+	// not guarantee one, so terminate the buffer explicitly. Without this
+	// the parser can read past the end of the allocation.
+	buf[filesize] = '\0';
+
 	CloseHandle(ini_file);
 
 	ini_section = find_ini_section_lite(buf, "loader");
