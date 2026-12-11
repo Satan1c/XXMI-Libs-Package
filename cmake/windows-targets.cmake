@@ -400,11 +400,7 @@ target_sources(xxmi_d3d11 PRIVATE
 # "${CMAKE_CURRENT_SOURCE_DIR}/Graphics/Common") - recorded as a Risks
 # contingency.)
 
-# d3d11-only: version header generation (F5 - DX12 has no such target in
-# the vcxproj, but Overlay.cpp/util.h compile into BOTH DLLs and include
-# version.h -> version.generated.h (F12/D21), so d3d12 also needs the file
-# to EXIST; the generate-version PRE_BUILD above therefore runs for both,
-# matching the vcxproj only in the XXMI project. Deviation is intentional
-# and recorded here: the DX12 vcxproj relies on the file already existing
-# from a previous XXMI build; the CMake mirror generates it for both so a
-# clean workspace builds either DLL standalone.
+# d3d11-only: version header generation (F5). Overlay.cpp and util.h include
+# version.h -> version.generated.h (F12/D21), so the file must exist before
+# they compile. The vcxproj relies on a previous XXMI build having created
+# it; this mirror generates it so a clean workspace builds the DLL standalone.

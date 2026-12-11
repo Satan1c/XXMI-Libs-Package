@@ -2,10 +2,9 @@ cmake_minimum_required(VERSION 3.21...4.5)
 
 project(xxmi LANGUAGES CXX)
 
-# Portable build of the platform-free layers (Core, Script, Graphics/Common,
-# the Vulkan script backend) plus their regression tests, and on
-# Windows the DLL targets CI ships. The .sln/.vcxproj files stay as a manual
-# fallback.
+# Portable build of the platform-free layers (Core, Script) plus their
+# regression tests, and on Windows the DLL targets CI ships. The
+# .sln/.vcxproj files stay as a manual fallback.
 #
 # Hard exclusions - these files are deliberately NOT part of any target
 # below and must never be added by a glob:
@@ -37,7 +36,7 @@ endif()
 
 # xxmi_portable: every portable target consumes headers via repo-root
 # includes (replicates the doc gate's -I.). Public because the test
-# executables (defined here) and the Vulkan/DX12 interface targets need it.
+# executables (defined here) need it.
 add_library(xxmi_portable INTERFACE)
 target_include_directories(xxmi_portable INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(xxmi_portable INTERFACE cxx_std_20)
