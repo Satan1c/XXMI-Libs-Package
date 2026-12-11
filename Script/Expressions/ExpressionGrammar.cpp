@@ -120,7 +120,9 @@ public:
 		if (!rhs)
 			throw ExpressionSyntaxError(L"BUG: RHS operand invalid", pos);
 
-		return std::make_shared<OperandToken>(pos, text, definition->create(std::move(lhs), std::move(rhs)));
+		auto node = std::make_shared<OperatorNode>(definition->apply, std::move(lhs), std::move(rhs));
+
+		return std::make_shared<OperandToken>(pos, text, std::move(node));
 	}
 };
 

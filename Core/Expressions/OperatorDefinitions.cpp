@@ -118,21 +118,13 @@ static uint32_t bits_of(float value)
 	X(logical_or,         Or,  L"||", (lhs || rhs))
 
 #define XXMI_DEFINE_OPERATOR(name, level, pattern, fn) \
-	class name##_node final : public OperatorNode { \
-	public: \
-		using OperatorNode::OperatorNode; \
-		float apply([[maybe_unused]] float lhs, [[maybe_unused]] float rhs) override { return (float)(fn); } \
-	}; \
-	static std::shared_ptr<OperatorNode> create_##name(ExpressionNodePtr lhs, ExpressionNodePtr rhs) \
-	{ \
-		return std::make_shared<name##_node>(std::move(lhs), std::move(rhs)); \
-	}
+	static float apply_##name([[maybe_unused]] float lhs, [[maybe_unused]] float rhs) { return (float)(fn); }
 
 XXMI_OPERATORS(XXMI_DEFINE_OPERATOR)
 
-#define XXMI_OPERATOR_ENTRY(name, level, pattern, fn) {pattern, OperatorLevel::level, create_##name},
+#define XXMI_OPERATOR_ENTRY(name, level, pattern, fn) {pattern, OperatorLevel::level, apply_##name},
 
-static const OperatorDefinition definitions[] = {
+static constexpr OperatorDefinition definitions[] = {
 	XXMI_OPERATORS(XXMI_OPERATOR_ENTRY)
 };
 

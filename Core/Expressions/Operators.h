@@ -23,27 +23,31 @@ enum class OperatorLevel {
 	Or,
 };
 
-// A unary operator leaves lhs empty.
-class OperatorNode : public ExpressionNode {
+using OperatorFunction = float (*)(float lhs, float rhs);
+
+// A unary operator leaves lhs empty and receives NaN in its place.
+// One class for every operator: the function pointer is the only thing that differs.
+class OperatorNode final : public ExpressionNode {
 public:
 	ExpressionNodePtr lhs;
 	ExpressionNodePtr rhs;
 
-	OperatorNode(ExpressionNodePtr lhs, ExpressionNodePtr rhs) :
-		lhs(std::move(lhs)), rhs(std::move(rhs))
+	OperatorNode(OperatorFunction apply, ExpressionNodePtr lhs, ExpressionNodePtr rhs) :
+		lhs(std::move(lhs)), rhs(std::move(rhs)), apply(apply)
 	{}
 
 	float evaluate(ExecutionContext *context) override;
 	bool static_evaluate(float *ret, bool evaluate_variables = false) override;
 	bool optimise(ExpressionNodePtr *replacement) override;
 
-	virtual float apply(float lhs, float rhs) = 0;
+private:
+	OperatorFunction apply;
 };
 
 struct OperatorDefinition {
 	const wchar_t *pattern;
 	OperatorLevel level;
-	std::shared_ptr<OperatorNode> (*create)(ExpressionNodePtr lhs, ExpressionNodePtr rhs);
+	OperatorFunction apply;
 };
 
 // Within one level the first matching pattern wins.
