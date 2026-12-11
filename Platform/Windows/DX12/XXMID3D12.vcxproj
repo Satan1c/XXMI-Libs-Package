@@ -585,12 +585,4 @@
           WorkingDirectory="$(SolutionDir)"
           EchoOff="false" />
   </Target>
-  <!-- Overlay.cpp/util.h compile into this DLL as well and include
-       version.h -> version.generated.h. The XXMI project generates that
-       header, but nothing orders XXMID3D12 after it, so a clean solution
-       build can compile d3d12 before the header exists. Generate it here
-       too; the script is idempotent. -->
-  <Target Name="GenerateVersionHeader" BeforeTargets="PrepareForBuild">
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(SolutionDir)tools\generate-version.ps1&quot; -VersionFile &quot;$(SolutionDir)Graphics\Common\version.h&quot; -OutputFile &quot;$(SolutionDir)Graphics\Common\version.generated.h&quot;" />
-  </Target>
 </Project>
