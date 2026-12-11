@@ -2080,7 +2080,7 @@ void RegisterVisitedIndexBufferNoLock(uint32_t hash)
 		return;
 	G->mVisitedIndexBuffers.insert(hash);
 	if (G->overlay_buffer_hash_lifetime >= 0)
-		G->mVisitedIndexBuffersLastSeenFrame[hash] = G->frame_no;
+		G->mVisitedIndexBuffersLastSeenFrame[hash] = G->timing.frame_no;
 }
 
 void RegisterVisitedIndexBuffer(uint32_t hash)
@@ -2099,7 +2099,7 @@ void RegisterVisitedVertexBufferNoLock(uint32_t hash, uint32_t slot_id)
 	}
 	G->mVisitedVertexBuffers.insert(hash);
 	if (G->overlay_buffer_hash_lifetime >= 0)
-		G->mVisitedVertexBuffersLastSeenFrame[hash] = G->frame_no;
+		G->mVisitedVertexBuffersLastSeenFrame[hash] = G->timing.frame_no;
 }
 
 void RegisterVisitedVertexBuffer(uint32_t hash, uint32_t slot_id)
@@ -2117,7 +2117,7 @@ static void PurgeStaleBuffers(std::set<uint32_t>* hashes, std::unordered_map<uin
 		uint32_t hash = it->first;
 		unsigned last_frame = it->second;
 
-		bool stale = (G->frame_no - last_frame) > (unsigned)G->overlay_buffer_hash_lifetime;
+		bool stale = (G->timing.frame_no - last_frame) > (unsigned)G->overlay_buffer_hash_lifetime;
 
 		if (stale) {
 			hashes->erase(hash);

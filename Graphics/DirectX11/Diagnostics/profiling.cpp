@@ -429,7 +429,7 @@ void Profiling::update_txt()
 {
 	static LARGE_INTEGER freq = {0};
 	LARGE_INTEGER end_time, collection_duration;
-	unsigned frames = G->frame_no - start_frame_no;
+	unsigned frames = G->timing.frame_no - start_frame_no;
 	wchar_t buf[256];
 
 	if (freeze)
@@ -514,6 +514,6 @@ void Profiling::clear()
 	max_executions_per_frame_exceeded = 0;
 	iniparams_updates = 0;
 
-	start_frame_no = G->frame_no;
+	start_frame_no = G->timing.frame_no;
 	QueryPerformanceCounter(&profiling_start_time);
 }

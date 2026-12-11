@@ -1941,8 +1941,8 @@ void RunCustomShaderCommand::run(CommandListState *state)
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
 	if (custom_shader->max_executions_per_frame) {
-		if (custom_shader->frame_no != G->frame_no) {
-			custom_shader->frame_no = G->frame_no;
+		if (custom_shader->frame_no != G->timing.frame_no) {
+			custom_shader->frame_no = G->timing.frame_no;
 			custom_shader->executions_this_frame = 1;
 		} else if (custom_shader->executions_this_frame++ >= custom_shader->max_executions_per_frame) {
 			COMMAND_LIST_LOG(state, "  max_executions_per_frame exceeded\n");
@@ -2804,13 +2804,13 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 		case ParamOverrideType::RES_HEIGHT:
 			return (float)G->mResolutionInfo.height;
 		case ParamOverrideType::TIME:
-			return G->gTime;
+			return G->timing.gTime;
 		case ParamOverrideType::FRAME_TIME:
-			return G->gFrameTime;
+			return G->timing.gFrameTime;
 		case ParamOverrideType::FPS:
-			return G->gFPSCounter.GetFPS();
+			return G->timing.gFPSCounter.GetFPS();
 		case ParamOverrideType::FRAME_NUMBER:
-			return (float)G->frame_no;
+			return (float)G->timing.frame_no;
 		case ParamOverrideType::HUNTING:
 			return (float)G->hunting;
 		case ParamOverrideType::FRAME_ANALYSIS:
@@ -2982,19 +2982,19 @@ bool CommandListOperand::static_evaluate(float *ret, xxmi::d3d11::D3D11Device *d
 			return false;
 		case ParamOverrideType::TIME:
 			if (evaluate_variables) {
-				*ret = G->gTime;
+				*ret = G->timing.gTime;
 				return true;
 			}
 			return false;
 		case ParamOverrideType::FRAME_TIME:
 			if (evaluate_variables) {
-				*ret = G->gFrameTime;
+				*ret = G->timing.gFrameTime;
 				return true;
 			}
 			return false;
 		case ParamOverrideType::FRAME_NUMBER:
 			if (evaluate_variables) {
-				*ret = (float)G->frame_no;
+				*ret = (float)G->timing.frame_no;
 				return true;
 			}
 			return false;
@@ -4899,7 +4899,7 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 	if (!state || !state->mContext || !state->mOrigContext1)
 		return;
 
-	const unsigned current_frame_number = G->frame_no;
+	const unsigned current_frame_number = G->timing.frame_no;
 	const unsigned current_call_number = state->mContext->GetCallNumber();
 
 	// A snapshot is taken at most once per draw.
@@ -5009,7 +5009,7 @@ void RestoreInitialTexturesOperation::run(CommandListState* state)
 
 	// The snapshot must be restored using the same frame AND draw in which it was captured.
 	// Clear it if that invariant has been violated.
-	if (snapshot.frame_number != G->frame_no || snapshot.call_number != state->mContext->GetCallNumber())
+	if (snapshot.frame_number != G->timing.frame_no || snapshot.call_number != state->mContext->GetCallNumber())
 	{
 		assert(false);
 		snapshot.Clear();
@@ -5151,12 +5151,12 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 	unsigned current_call_number = state->mContext->GetCallNumber();
 
 	// All matching operations must use the snapshot captured for the current draw.
-	if (!snapshot.active || snapshot.frame_number != G->frame_no || snapshot.call_number != current_call_number)
+	if (!snapshot.active || snapshot.frame_number != G->timing.frame_no || snapshot.call_number != current_call_number)
 	{
 		// Try to capture a snapshot automatically.
 		snapshot.SnapshotInitialTextures(state);
 
-		if (!snapshot.active || snapshot.frame_number != G->frame_no || snapshot.call_number != current_call_number)
+		if (!snapshot.active || snapshot.frame_number != G->timing.frame_no || snapshot.call_number != current_call_number)
 		{
 			assert(false);
 			return;
@@ -8886,8 +8886,8 @@ bool ResourceCopyOperation::WithinCopyBudget(CommandListState* state, CustomReso
 	if (!custom_resource->max_copies_per_frame)
 		return true;
 
-	if (custom_resource->frame_no != G->frame_no) {
-		custom_resource->frame_no = G->frame_no;
+	if (custom_resource->frame_no != G->timing.frame_no) {
+		custom_resource->frame_no = G->timing.frame_no;
 		custom_resource->copies_this_frame = 1;
 		return true;
 	}

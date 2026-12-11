@@ -213,12 +213,12 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 
 	uint64_t system_tick_count = GetSystemTicks();
 
-	G->gFrameTime = (system_tick_count - G->gSystemTickCount) / 1'000'000.0f;
-	G->gTime = (system_tick_count - G->ticks_at_launch) / 1'000'000.0f;
+	G->timing.gFrameTime = (system_tick_count - G->timing.gSystemTickCount) / 1'000'000.0f;
+	G->timing.gTime = (system_tick_count - G->timing.ticks_at_launch) / 1'000'000.0f;
 
-	G->gSystemTickCount = system_tick_count;
+	G->timing.gSystemTickCount = system_tick_count;
 
-	G->gFPSCounter.Update(system_tick_count);
+	G->timing.gFPSCounter.Update(system_tick_count);
 
 	// Run the command list here, before drawing the overlay so that a
 	// custom shader on the present call won't remove the overlay. Also,
@@ -268,14 +268,14 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// This way resources will be loaded properly before modded object appear on screen and cause crash
 	if (G->config.gConfigInitialized) {
 		// Autosave persistent variables every gSettingsAutoSaveInterval seconds
-		if (G->gTime - G->config.gSettingsSaveTime > G->config.gSettingsAutoSaveInterval) {
+		if (G->timing.gTime - G->config.gSettingsSaveTime > G->config.gSettingsAutoSaveInterval) {
 			if (SavePersistentSettings())
 				SaveUnknownPersistentSettings();
 			//LogOverlay(LOG_INFO, "Saved Persistent Variables\n");
 		}
 	}
 	else {
-		if (G->gTime > G->config.gConfigInitializationDelay) {
+		if (G->timing.gTime > G->config.gConfigInitializationDelay) {
 			G->config.gConfigInitialized = true;
 			ReloadConfig(mDevice);
 		}
@@ -292,7 +292,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// reload. It doesn't really matter which side we do it on at the
 	// moment, but let's do it last, because logically it makes sense to be
 	// incremented when we call the original present call:
-	G->frame_no++;
+	G->timing.frame_no++;
 	mContext->ResetCallCounters();
 
 	// When not hunting most keybindings won't have been registered, but

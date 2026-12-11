@@ -854,7 +854,7 @@ void ClearNotices()
 {
 	int level;
 
-	if (notice_cleared_frame == G->frame_no)
+	if (notice_cleared_frame == G->timing.frame_no)
 		return;
 
 	EnterCriticalSectionPretty(&notices.lock);
@@ -862,7 +862,7 @@ void ClearNotices()
 	for (level = 0; level < NUM_LOG_LEVELS; level++)
 		notices.notices[level].clear();
 
-	notice_cleared_frame = G->frame_no;
+	notice_cleared_frame = G->timing.frame_no;
 	has_notice = false;
 
 	LeaveCriticalSection(&notices.lock);

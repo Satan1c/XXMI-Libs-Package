@@ -4750,7 +4750,7 @@ static void ShowUnknownSettingsNotification()
 // appended back to the file separately.
 bool SavePersistentSettings(bool force)
 {
-	G->config.gSettingsSaveTime = G->gTime;
+	G->config.gSettingsSaveTime = G->timing.gTime;
 
 	if (!G->config.user_config_dirty && !force)
 		return false;

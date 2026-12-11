@@ -722,9 +722,9 @@ float random(float max)
 	float sign = max < 0.0f ? -1.0f : 1.0f;
 	max = fabs(max);
 
-	uint32_t seed = G->frame_no;
+	uint32_t seed = G->timing.frame_no;
 	seed += 0x9e3779b9 * random_call_counter++;
-	seed ^= static_cast<uint32_t>(G->gSystemTickCount);
+	seed ^= static_cast<uint32_t>(G->timing.gSystemTickCount);
 
 	uint32_t value = hash32(seed);
 

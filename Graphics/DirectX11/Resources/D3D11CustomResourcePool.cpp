@@ -64,8 +64,8 @@ size_t CustomResourcePool::RingIndex(float id) const
 size_t CustomResourcePool::GetElementIndex(float id, bool use_ring_index, bool is_assignment)
 {
 	xxmi::core::PoolIndexEnv env;
-	env.frame_no = G->frame_no;
-	env.frame_scale = G->gFrameTime * 120.0f;
+	env.frame_no = G->timing.frame_no;
+	env.frame_scale = G->timing.gFrameTime * 120.0f;
 
 	return index.GetElementIndex(id, use_ring_index, is_assignment, env);
 }
@@ -128,8 +128,8 @@ unsigned CustomResourcePool::GetLastUpdateFrame(float id, bool use_ring_index)
 		return source_pool->GetLastUpdateFrame(id, use_ring_index);
 
 	xxmi::core::PoolIndexEnv env;
-	env.frame_no = G->frame_no;
-	env.frame_scale = G->gFrameTime * 120.0f;
+	env.frame_no = G->timing.frame_no;
+	env.frame_scale = G->timing.gFrameTime * 120.0f;
 
 	return index.GetLastUpdateFrame(id, use_ring_index, env);
 }
