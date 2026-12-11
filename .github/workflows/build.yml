@@ -51,3 +51,26 @@ jobs:
       - name: Build Zip Release
         shell: pwsh
         run: ./tools/build.ps1 -Configuration "Zip Release" -SkipDependencyRestore -Rebuild
+
+  portable-tests:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: clang++
+          - compiler: g++
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure
+        run: cmake -S . -B build/portable -DXXMI_BUILD_TESTS=ON -DXXMI_SANITIZERS=ON -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+
+      - name: Build
+        run: cmake --build build/portable -j $(nproc)
+
+      - name: Test
+        run: ctest --test-dir build/portable --output-on-failure
