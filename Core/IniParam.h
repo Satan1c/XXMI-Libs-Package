@@ -8,6 +8,7 @@
 // so G->iniParams[i].x == ini_params[slot_of(OverrideParam(i, X))].
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace xxmi {
