@@ -86,7 +86,7 @@ bool xxmi::d3d11::D3D11Context::MapDenyCPURead(
 	if (Subresource != 0)
 		return false;
 
-	if (G->mTextureOverrideMap.empty())
+	if (G->shaders.mTextureOverrideMap.empty())
 		return false;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -94,7 +94,7 @@ bool xxmi::d3d11::D3D11Context::MapDenyCPURead(
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	i = lookup_textureoverride(hash);
-	if (i == G->mTextureOverrideMap.end())
+	if (i == G->shaders.mTextureOverrideMap.end())
 		return false;
 
 	return i->second.begin()->deny_cpu_read;
@@ -398,7 +398,7 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, U
 			dstHash, DstX, DstY, dstDesc.Width, dstDesc.Height);
 
 	i = lookup_textureoverride(dstHash);
-	if (i == G->mTextureOverrideMap.end())
+	if (i == G->shaders.mTextureOverrideMap.end())
 		return false;
 
 	if (!i->second.begin()->expand_region_copy)

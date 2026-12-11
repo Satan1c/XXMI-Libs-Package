@@ -210,7 +210,7 @@ void FrameAnalysisContext::FrameAnalysisLogShaderHash(ID3D11Shader *shader)
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	hash = lookup_shader_hash(shader);
-	if (hash != end(G->mShaders))
+	if (hash != end(G->shaders.mShaders))
 		fprintf(frame_analysis_log, " hash=%016llx", hash->second);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -2637,8 +2637,8 @@ void FrameAnalysisContext::DumpTextures(bool compute)
 		}
 		if (mCurrentPixelShader) {
 			ShaderBindings* bindings = nullptr;
-			auto it = G->mShaderBindingsCache.find(mCurrentPixelShader);
-			if (it != G->mShaderBindingsCache.end())
+			auto it = G->shaders.mShaderBindingsCache.find(mCurrentPixelShader);
+			if (it != G->shaders.mShaderBindingsCache.end())
 				bindings = &it->second;
 			GetPassThroughOrigContext1()->PSGetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, views);
 			_DumpTextures('p', compute, views, bindings);

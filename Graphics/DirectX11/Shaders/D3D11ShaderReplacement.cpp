@@ -32,16 +32,16 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 	if (pClassLinkage)
 		pClassLinkage->AddRef();
 
-	G->mReloadedShaders[ppShader].hash = hash;
-	G->mReloadedShaders[ppShader].shaderType = shaderType;
-	G->mReloadedShaders[ppShader].shaderModel = shaderModel;
-	G->mReloadedShaders[ppShader].linkage = pClassLinkage;
-	G->mReloadedShaders[ppShader].byteCode = byteCode;
-	G->mReloadedShaders[ppShader].timeStamp = timeStamp;
-	G->mReloadedShaders[ppShader].replacement = NULL;
-	G->mReloadedShaders[ppShader].infoText = text;
-	G->mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
-	G->mReloadedShaders[ppShader].deferred_replacement_processed = false;
+	G->shaders.mReloadedShaders[ppShader].hash = hash;
+	G->shaders.mReloadedShaders[ppShader].shaderType = shaderType;
+	G->shaders.mReloadedShaders[ppShader].shaderModel = shaderModel;
+	G->shaders.mReloadedShaders[ppShader].linkage = pClassLinkage;
+	G->shaders.mReloadedShaders[ppShader].byteCode = byteCode;
+	G->shaders.mReloadedShaders[ppShader].timeStamp = timeStamp;
+	G->shaders.mReloadedShaders[ppShader].replacement = NULL;
+	G->shaders.mReloadedShaders[ppShader].infoText = text;
+	G->shaders.mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
+	G->shaders.mReloadedShaders[ppShader].deferred_replacement_processed = false;
 }
 
 
@@ -58,7 +58,7 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 	HANDLE f;
 	bool exists = false;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_CACHE_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->shaders.SHADER_CACHE_PATH, hash, pShaderType);
 	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (f != INVALID_HANDLE_VALUE)
 	{
@@ -77,7 +77,7 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 			delete[] buf;
 			if (exists)
 				break;
-			swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_%d.bin", G->SHADER_CACHE_PATH, hash, pShaderType, ++cnt);
+			swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_%d.bin", G->shaders.SHADER_CACHE_PATH, hash, pShaderType, ++cnt);
 			f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		}
 	}
@@ -210,12 +210,12 @@ static bool LoadBinaryShaders(__in UINT64 hash, const wchar_t *pShaderType,
 {
 	wchar_t path[MAX_PATH];
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->SHADER_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->shaders.SHADER_PATH, hash, pShaderType);
 	if (LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp))
 		return true;
 
 	// If we can't find an HLSL compiled version, look for ASM assembled one.
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->shaders.SHADER_PATH, hash, pShaderType);
 	return LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp);
 }
 
@@ -231,7 +231,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 	HANDLE f;
 	string shaderModel;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->SHADER_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->shaders.SHADER_PATH, hash, pShaderType);
 	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (f != INVALID_HANDLE_VALUE)
 	{
@@ -289,7 +289,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			wcstombs(apath, path, MAX_PATH);
 			MigotoIncludeHandler include_handler(apath);
 			HRESULT ret = D3DCompile(srcData, srcDataSize, apath, 0,
-				G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
+				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 				"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &compiledOutput, &errorMsgs);
 			delete[] srcData; srcData = 0;
 			if (compiledOutput)
@@ -314,9 +314,9 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 				errorMsgs->Release();
 
 			// Cache binary replacement.
-			if (G->CACHE_SHADERS && pCode)
+			if (G->shaders.CACHE_SHADERS && pCode)
 			{
-				swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->SHADER_PATH, hash, pShaderType);
+				swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->shaders.SHADER_PATH, hash, pShaderType);
 				FILE *fw;
 				wfopen_ensuring_access(&fw, path, L"wb");
 				if (fw)
@@ -362,7 +362,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 	HANDLE f;
 	string shaderModel;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.txt", G->SHADER_PATH, hash, pShaderType);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.txt", G->shaders.SHADER_PATH, hash, pShaderType);
 	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (f != INVALID_HANDLE_VALUE)
 	{
@@ -400,7 +400,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 			try
 			{
 				vector<AssemblerParseError> parse_errors;
-				byteCode = AssembleFluganWithOptionalSignatureParsing(&asmTextBytes, G->assemble_signature_comments, &byteCode, &parse_errors);
+				byteCode = AssembleFluganWithOptionalSignatureParsing(&asmTextBytes, G->shaders.assemble_signature_comments, &byteCode, &parse_errors);
 
 				// Assuming the re-assembly worked, let's make it the active shader code.
 				pCodeSize = byteCode.size();
@@ -409,11 +409,11 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 
 				// Cache binary replacement.
 				if (parse_errors.empty()) {
-					if (G->CACHE_SHADERS && pCode && parse_errors.empty())
+					if (G->shaders.CACHE_SHADERS && pCode && parse_errors.empty())
 					{
 						// Write reassembled binary output as a cached shader.
 						FILE *fw;
-						swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->SHADER_PATH, hash, pShaderType);
+						swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->shaders.SHADER_PATH, hash, pShaderType);
 						wfopen_ensuring_access(&fw, path, L"wb");
 						if (fw)
 						{
@@ -472,21 +472,21 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	bool errorOccurred = false;
 	HRESULT hr;
 
-	if (!G->EXPORT_HLSL && !G->decompiler_settings.fixSvPosition && !G->decompiler_settings.recompileVs)
+	if (!G->shaders.EXPORT_HLSL && !G->decompiler_settings.fixSvPosition && !G->decompiler_settings.recompileVs)
 		return NULL;
 
 	// Skip?
-	swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_bad.txt", G->SHADER_PATH, hash, shaderType);
+	swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_bad.txt", G->shaders.SHADER_PATH, hash, shaderType);
 	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES) {
 		LogInfo("    skipping shader marked bad. %S\n", val);
 		return NULL;
 	}
 
 	// Store HLSL export files in ShaderCache, auto-Fixed shaders in ShaderFixes
-	if (G->EXPORT_HLSL >= 1)
-		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->SHADER_CACHE_PATH, hash, shaderType);
+	if (G->shaders.EXPORT_HLSL >= 1)
+		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->shaders.SHADER_CACHE_PATH, hash, shaderType);
 	else
-		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->SHADER_PATH, hash, shaderType);
+		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->shaders.SHADER_PATH, hash, shaderType);
 
 	// If we can open the file already, it exists, and thus we should skip doing this slow operation again.
 	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES)
@@ -515,7 +515,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		return NULL;
 	}
 
-	if ((G->EXPORT_HLSL >= 1) || (G->EXPORT_FIXED && patched))
+	if ((G->shaders.EXPORT_HLSL >= 1) || (G->shaders.EXPORT_FIXED && patched))
 	{
 		errno_t err = wfopen_ensuring_access(&fw, val, L"wb");
 		if (err != 0 || !fw)
@@ -531,7 +531,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		// Now also write the ASM text to the shader file as a set of comments at the bottom.
 		// That will make the ASM code the master reference for fixing shaders, and should be more
 		// convenient, especially in light of the numerous decompiler bugs we see.
-		if (G->EXPORT_HLSL >= 2)
+		if (G->shaders.EXPORT_HLSL >= 2)
 		{
 			fprintf_s(fw, "\n\n/*~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Original ASM ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
 			fwrite(asmText.c_str(), 1, asmText.size(), fw);
@@ -589,9 +589,9 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	// If requested by .ini, also write the newly re-compiled assembly code to the file.  This gives a direct
 	// comparison between original ASM, and recompiled ASM.
-	if ((G->EXPORT_HLSL >= 3) && pCompiledOutput)
+	if ((G->shaders.EXPORT_HLSL >= 3) && pCompiledOutput)
 	{
-		asmText = BinaryToAsmText(pCompiledOutput->GetBufferPointer(), pCompiledOutput->GetBufferSize(), G->patch_cb_offsets);
+		asmText = BinaryToAsmText(pCompiledOutput->GetBufferPointer(), pCompiledOutput->GetBufferSize(), G->shaders.patch_cb_offsets);
 		if (asmText.empty())
 		{
 			LogInfo("    disassembly of recompiled shader failed.\n");
@@ -679,16 +679,16 @@ char* xxmi::d3d11::D3D11Device::_ReplaceShaderFromShaderFixes(UINT64 hash, const
 
 	char *pCode = 0;
 
-	if (!G->SHADER_PATH[0] || !G->SHADER_CACHE_PATH[0])
+	if (!G->shaders.SHADER_PATH[0] || !G->shaders.SHADER_CACHE_PATH[0])
 		return NULL;
 
 	// Export every original game shader as a .bin file.
-	if (G->EXPORT_BINARY)
+	if (G->shaders.EXPORT_BINARY)
 		ExportOrigBinary(hash, shaderType, pShaderBytecode, BytecodeLength);
 
 	// Export every shader seen as an ASM text file.
-	if (G->EXPORT_SHADERS)
-		CreateAsmTextFile(G->SHADER_CACHE_PATH, hash, shaderType, pShaderBytecode, BytecodeLength, G->patch_cb_offsets);
+	if (G->shaders.EXPORT_SHADERS)
+		CreateAsmTextFile(G->shaders.SHADER_CACHE_PATH, hash, shaderType, pShaderBytecode, BytecodeLength, G->shaders.patch_cb_offsets);
 
 
 	// Read the binary compiled shaders, as previously cached shaders.  This is how
@@ -748,7 +748,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(UINT64 hash,
 
 	// Check if the user has overridden the shader model:
 	override = lookup_shaderoverride(hash);
-	if (override != G->mShaderOverrideMap.end()) {
+	if (override != G->shaders.mShaderOverrideMap.end()) {
 		if (override->second.model[0])
 			overrideShaderModel = override->second.model;
 	}
@@ -845,14 +845,14 @@ HRESULT xxmi::d3d11::D3D11Device::ProcessShaderNotFoundInShaderFixes(UINT64 hash
 				// Also add the original shader to the original shaders
 				// map so that if it is later replaced marking_mode =
 				// original and depth buffer filtering will work:
-				if (lookup_original_shader(*ppShader) == end(G->mOriginalShaders)) {
+				if (lookup_original_shader(*ppShader) == end(G->shaders.mOriginalShaders)) {
 					// Since we are both returning *and* storing this we need to
 					// bump the refcount to 2, otherwise it could get freed and we
 					// may get a crash later in RevertMissingShaders, especially
 					// easy to expose with the auto shader patching engine
 					// and reverting shaders:
 					(*ppShader)->AddRef();
-					G->mOriginalShaders[*ppShader] = *ppShader;
+					G->shaders.mOriginalShaders[*ppShader] = *ppShader;
 				}
 			}
 		LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -870,7 +870,7 @@ bool xxmi::d3d11::D3D11Device::NeedOriginalShader(UINT64 hash)
 		return true;
 
 	i = lookup_shaderoverride(hash);
-	if (i == G->mShaderOverrideMap.end())
+	if (i == G->shaders.mShaderOverrideMap.end())
 		return false;
 	shaderOverride = &i->second;
 
@@ -907,15 +907,15 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 
 	{
 		ShaderMap::iterator i = lookup_shader_hash(handle);
-		if (i != G->mShaders.end()) {
+		if (i != G->shaders.mShaders.end()) {
 			LogInfo("Shader handle %p reused, previous hash was: %016llx\n", handle, i->second);
-			G->mShaders.erase(i);
+			G->shaders.mShaders.erase(i);
 		}
 	}
 
 	{
 		ShaderReloadMap::iterator i = lookup_reloaded_shader(handle);
-		if (i != G->mReloadedShaders.end()) {
+		if (i != G->shaders.mReloadedShaders.end()) {
 			LogInfo("Shader handle %p reused, found in mReloadedShaders\n", handle);
 			if (i->second.replacement)
 				i->second.replacement->Release();
@@ -923,16 +923,16 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 				i->second.byteCode->Release();
 			if (i->second.linkage)
 				i->second.linkage->Release();
-			G->mReloadedShaders.erase(i);
+			G->shaders.mReloadedShaders.erase(i);
 		}
 	}
 
 	{
 		ShaderReplacementMap::iterator i = lookup_original_shader(handle);
-		if (i != G->mOriginalShaders.end()) {
+		if (i != G->shaders.mOriginalShaders.end()) {
 			LogInfo("Shader handle %p reused, releasing previous original shader\n", handle);
 			i->second->Release();
-			G->mOriginalShaders.erase(i);
+			G->shaders.mOriginalShaders.erase(i);
 		}
 	}
 
@@ -968,7 +968,7 @@ void xxmi::d3d11::D3D11Device::KeepOriginalShader(UINT64 hash, const wchar_t *sh
 		hr = (_orig->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &originalShader);
 		CleanupShaderMaps(originalShader);
 		if (SUCCEEDED(hr))
-			G->mOriginalShaders[pShader] = originalShader;
+			G->shaders.mOriginalShaders[pShader] = originalShader;
 
 		// Unlike the *other* code path in CreateShader that can also
 		// fill out this structure, we do *not* bump the refcount on
@@ -1074,7 +1074,7 @@ static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE
 	{
 		CriticalSectionGuard(&G->locks.mShaderBindingsLock);
 
-		if (G->mShaderBindingsCache.find(hash) != G->mShaderBindingsCache.end())
+		if (G->shaders.mShaderBindingsCache.find(hash) != G->shaders.mShaderBindingsCache.end())
 		{
 			LogDebug("  Skipped parsing %016I64x shader bindings from bytecode (already cached).\n", hash);
 			return;
@@ -1089,7 +1089,7 @@ static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE
 		CriticalSectionGuard(&G->locks.mShaderBindingsLock);
 
 		// Another thread may have inserted it while we were parsing.
-		std::pair<std::unordered_map<uint64_t, ShaderBindings>::iterator, bool > result = G->mShaderBindingsCache.emplace(hash, std::move(bindings));
+		std::pair<std::unordered_map<uint64_t, ShaderBindings>::iterator, bool > result = G->shaders.mShaderBindingsCache.emplace(hash, std::move(bindings));
 
 		if (!result.second)
 		{
@@ -1154,7 +1154,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShader(const void *pSh
 
 	if (hr == S_OK) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			G->mShaders[*ppShader] = hash;
+			G->shaders.mShaders[*ppShader] = hash;
 			LogDebugW(L"    %ls: handle = %p, hash = %016I64x\n", shaderType, *ppShader, hash);
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
@@ -1188,7 +1188,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateGeometryShaderWithStre
 	// shaders - hook them up and allow them to be overridden as well.
 	//
 	// Until then, a shader created here never passes through CreateShader(),
-	// so it gets no hash in G->mShaders and no cached bindings.
+	// so it gets no hash in G->shaders.mShaders and no cached bindings.
 	// Everything keyed off that lookup passes it by: hunting never sees it,
 	// and neither [ShaderOverride] nor ShaderFixes applies to it.
 	// The buffers it writes are reachable from the command list as so0..3,

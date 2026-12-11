@@ -248,7 +248,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	{
 		MigotoIncludeHandler include_handler(apath);
 		hr = D3DCompile(srcData.data(), srcDataSize, apath, macros,
-			G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
+			G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, (UINT)compile_flags, 0, ppBytecode, &pErrorMsgs);
 	}
 
@@ -266,7 +266,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 		goto err;
 	}
 
-	if (G->CACHE_SHADERS) {
+	if (G->shaders.CACHE_SHADERS) {
 		FILE *fw;
 
 		wfopen_ensuring_access(&fw, cache_path, L"wb");

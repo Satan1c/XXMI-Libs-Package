@@ -83,12 +83,12 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		if (use_orig) {
 			if (isPixelShader) {
 				ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentPixelShaderHandle);
-				if (i != G->mOriginalShaders.end())
+				if (i != G->shaders.mOriginalShaders.end())
 					data->oldPixelShader = SwitchPSShader((ID3D11PixelShader*)i->second);
 			}
 			else {
 				ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentVertexShaderHandle);
-				if (i != G->mOriginalShaders.end())
+				if (i != G->shaders.mOriginalShaders.end())
 					data->oldVertexShader = SwitchVSShader((ID3D11VertexShader*)i->second);
 			}
 		}
@@ -132,7 +132,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 
 	// Faster than catching an out_of_range exception from .at():
 	orig_info_i = lookup_reloaded_shader(shader);
-	if (orig_info_i == G->mReloadedShaders.end())
+	if (orig_info_i == G->shaders.mReloadedShaders.end())
 		goto out_drop;
 	orig_info = &orig_info_i->second;
 
@@ -157,8 +157,8 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		LogInfo("Performing deferred shader analysis on %S %016I64x...\n", shader_type, hash);
 
 		// Detect shader model
-		auto it = G->mShaderModelCache.find(hash);
-		if (it != G->mShaderModelCache.end()) {
+		auto it = G->shaders.mShaderModelCache.find(hash);
+		if (it != G->shaders.mShaderModelCache.end()) {
 			orig_info->shaderModel = it->second.shaderModel;
 			LogInfo("%S %016I64x shader model %s is loaded from cache.\n", shader_type, hash, orig_info->shaderModel.c_str());
 		}
@@ -170,7 +170,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 					goto out_drop;
 				}
 				// Store shader model in cache.
-				G->mShaderModelCache.emplace(hash, ShaderModelCacheEntry{ orig_info->shaderModel });
+				G->shaders.mShaderModelCache.emplace(hash, ShaderModelCacheEntry{ orig_info->shaderModel });
 				LogInfo("%S %016I64x shader model %s detected from bytecode.\n", shader_type, hash, orig_info->shaderModel.c_str());
 			}
 		}
@@ -190,16 +190,16 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		asm_text = BinaryToAsmText(
 			orig_info->byteCode->GetBufferPointer(),
 			orig_info->byteCode->GetBufferSize(),
-			G->patch_cb_offsets,
-			G->disassemble_undecipherable_custom_data);
+			G->shaders.patch_cb_offsets,
+			G->shaders.disassemble_undecipherable_custom_data);
 
 		if (asm_text.empty())
 			goto out_drop;
 
 		asm_text = BinaryToAsmText(orig_info->byteCode->GetBufferPointer(),
 				orig_info->byteCode->GetBufferSize(),
-				G->patch_cb_offsets,
-				G->disassemble_undecipherable_custom_data);
+				G->shaders.patch_cb_offsets,
+				G->shaders.disassemble_undecipherable_custom_data);
 		if (asm_text.empty())
 			goto out_drop;
 

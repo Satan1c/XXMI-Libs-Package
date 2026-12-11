@@ -159,13 +159,13 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 		//
 		// FIXME: This should itself ignore any checktextureoverrides
 		// inside these command lists
-		for (auto &tolkv : G->mTextureOverrideMap) {
+		for (auto &tolkv : G->shaders.mTextureOverrideMap) {
 			for (TextureOverride &to : tolkv.second) {
 				ignore_cto_pre = ignore_cto_pre && to.command_list.noop();
 				ignore_cto_post = ignore_cto_post && to.post_command_list.noop();
 			}
 		}
-		for (auto &tof : G->mFuzzyTextureOverrides) {
+		for (auto &tof : G->shaders.mFuzzyTextureOverrides) {
 			ignore_cto_pre = ignore_cto_pre && tof->texture_override->command_list.noop();
 			ignore_cto_post = ignore_cto_post && tof->texture_override->post_command_list.noop();
 		}
@@ -2317,13 +2317,13 @@ float CommandListOperand::process_shader_filter(CommandListState *state)
 
 	ShaderMap::iterator shader_it = lookup_shader_hash(shader);
 
-	if (shader_it == G->mShaders.end())
+	if (shader_it == G->shaders.mShaders.end())
 		return 0.0;
 
 	if (shader_target.evaluation_mode == ShaderTargetEvaluationMode::SHADER)
 	{
 		ShaderOverrideMap::iterator override = lookup_shaderoverride(shader_it->second);
-		if (override == G->mShaderOverrideMap.end())
+		if (override == G->shaders.mShaderOverrideMap.end())
 			return 0.0;  // Positive zero means shader bound with no ShaderOverride.
 
 		if (override->second.filter_index != FLT_MAX)
@@ -2334,8 +2334,8 @@ float CommandListOperand::process_shader_filter(CommandListState *state)
 
 	//LogDebug("ShaderTarget Member Evaluation hash=%016I64x\n", shader_it->second);
 
-	auto it = G->mShaderBindingsCache.find(shader_it->second);
-	if (it == G->mShaderBindingsCache.end()) {
+	auto it = G->shaders.mShaderBindingsCache.find(shader_it->second);
+	if (it == G->shaders.mShaderBindingsCache.end()) {
 		assert(false);
 		return 0.0;  // Safety check, should never happen;
 	}
@@ -4880,12 +4880,12 @@ static const ShaderBindings* ResolvePixelShaderBindings(CommandListState* state)
 
 	// Find the shader's registered hash.
 	auto shader_it = lookup_shader_hash(shader);
-	if (shader_it == G->mShaders.end())
+	if (shader_it == G->shaders.mShaders.end())
 		return nullptr;
 
 	// Find the resource binding metadata associated with that shader hash.
-	auto bindings_it = G->mShaderBindingsCache.find(shader_it->second);
-	if (bindings_it == G->mShaderBindingsCache.end())
+	auto bindings_it = G->shaders.mShaderBindingsCache.find(shader_it->second);
+	if (bindings_it == G->shaders.mShaderBindingsCache.end())
 	{
 		assert(false);
 		return nullptr;
@@ -6665,8 +6665,8 @@ void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const Re
 		}
 
 		// Originally, 3dmigoto has 2 methods of TextureOverride matching:
-		// 1. Hash Matching - prefilter by hash, filter by call_info: stored in G->mTextureOverrideMap (hash -> vector<TextureOverride>).
-		// 2. Fuzzy Matching - prefilter by match options, filter by call_info: stored in G->mFuzzyTextureOverrides (set<FuzzyMatchResourceDesc, FuzzyMatchResourceDescLess>).
+		// 1. Hash Matching - prefilter by hash, filter by call_info: stored in G->shaders.mTextureOverrideMap (hash -> vector<TextureOverride>).
+		// 2. Fuzzy Matching - prefilter by match options, filter by call_info: stored in G->shaders.mFuzzyTextureOverrides (set<FuzzyMatchResourceDesc, FuzzyMatchResourceDescLess>).
 		// Those methods cannot be used for SAME TextureOverride - if hash is defined, fuzzy match options will be ignored by INI parser.
 		if (!region_size) 
 		{
@@ -6680,7 +6680,7 @@ void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const Re
 			// For region hashes we need another method - prefilter by call_info, filter by hash.
 			// This path has higher CPU cost than Hash Matching, but it's still WAY cheaper than to region-hash every IB or VB.
 
-			// Prefilter TextureOverride sections from G->mTextureOverrideMap by call_info.
+			// Prefilter TextureOverride sections from G->shaders.mTextureOverrideMap by call_info.
 			TextureOverrideFuzzyMatches* draw_info_matches = get_fuzzy_matches_by_draw_info(state->call_info);
 
 			uint32_t region_hash = 0;

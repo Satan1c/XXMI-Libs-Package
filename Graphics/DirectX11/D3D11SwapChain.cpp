@@ -239,7 +239,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 			G->analyse_frame_no++;
 		} else {
 			G->analyse_frame = false;
-			if (G->DumpUsage)
+			if (G->shaders.DumpUsage)
 				DumpUsage(G->ANALYSIS_PATH);
 			LogOverlayW(LOG_INFO, L"Frame analysis saved to %ls\n", G->ANALYSIS_PATH);
 		}

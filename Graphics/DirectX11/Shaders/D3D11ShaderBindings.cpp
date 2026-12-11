@@ -39,9 +39,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		// lookup/find takes measurable amounts of CPU time.
 		//
 		// grumble grumble this optimisation caught me out *TWICE* grumble grumble -DSS
-		if (!G->mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting.hunting == HUNTING_MODE_ENABLED)) {
+		if (!G->shaders.mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting.hunting == HUNTING_MODE_ENABLED)) {
 			ShaderMap::iterator i = lookup_shader_hash(pShader);
-			if (i != G->mShaders.end()) {
+			if (i != G->shaders.mShaders.end()) {
 				*currentShaderHash = i->second;
 				LogDebug("  shader found: handle = %p, hash = %016I64x\n", *currentShaderHandle, *currentShaderHash);
 
@@ -63,7 +63,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		// If the shader has been live reloaded from ShaderFixes, use the new one
 		// No longer conditional on G->hunting.hunting now that hunting may be soft enabled via key binding
 		ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
-		if (it != G->mReloadedShaders.end() && it->second.replacement != NULL) {
+		if (it != G->shaders.mReloadedShaders.end() && it->second.replacement != NULL) {
 			LogDebug("  shader replaced by: %p\n", it->second.replacement);
 
 			// It might make sense to Release() the original shader, to recover memory on GPU
@@ -82,7 +82,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 			// Replacement map.
 			if (G->hunting.marking_mode == MarkingMode::ORIGINAL || !G->hunting.fix_enabled) {
 				ShaderReplacementMap::iterator j = lookup_original_shader(pShader);
-				if ((selectedShader == *currentShaderHash || !G->hunting.fix_enabled) && j != G->mOriginalShaders.end()) {
+				if ((selectedShader == *currentShaderHash || !G->hunting.fix_enabled) && j != G->shaders.mOriginalShaders.end()) {
 					repl_shader = (ID3D11Shader*)j->second;
 				}
 			}

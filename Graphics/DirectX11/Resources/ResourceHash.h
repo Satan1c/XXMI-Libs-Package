@@ -101,8 +101,8 @@ struct TextureOverride;
 // TextureOverride lookup memoised per resource. The resource description
 // never changes, so only the per-draw context filter such as
 // match_index_count still runs on each lookup. Lists keep the order of the
-// uncached lookup: hash_matches points into G->mTextureOverrideMap and
-// fuzzy_matches is the matching subset of G->mFuzzyTextureOverrides.
+// uncached lookup: hash_matches points into G->shaders.mTextureOverrideMap and
+// fuzzy_matches is the matching subset of G->shaders.mFuzzyTextureOverrides.
 struct TextureOverrideCandidates
 {
 	std::vector<TextureOverride>* hash_matches = nullptr;

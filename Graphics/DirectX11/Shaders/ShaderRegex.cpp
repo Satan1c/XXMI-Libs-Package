@@ -280,7 +280,7 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 	if (command_list.noop() && post_command_list.noop() && filter_index == FLT_MAX)
 		return;
 
-	shader_override = &G->mShaderOverrideMap[shader_hash];
+	shader_override = &G->shaders.mShaderOverrideMap[shader_hash];
 
 	// Initialise the ShaderOverride's command lists if they aren't already:
 	if (shader_override->command_list.ini_section.empty()) {
@@ -336,8 +336,8 @@ bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 	RunLinkedCommandList *link;
 	bool ret = false;
 
-	auto shader_override_i = G->mShaderOverrideMap.find(shader_hash);
-	if (shader_override_i == G->mShaderOverrideMap.end())
+	auto shader_override_i = G->shaders.mShaderOverrideMap.find(shader_hash);
+	if (shader_override_i == G->shaders.mShaderOverrideMap.end())
 		return false;
 
 	shader_override = &shader_override_i->second;
@@ -392,7 +392,7 @@ ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type
 	size_t suffix;
 	uint32_t i;
 
-	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->SHADER_CACHE_PATH, hash, shader_type);
+	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
 	wcscpy_s(path+suffix, MAX_PATH-suffix, L"dat");
 	meta_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (meta_f == INVALID_HANDLE_VALUE)
@@ -475,12 +475,12 @@ static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type
 	FILE *f = NULL;
 	size_t suffix;
 
-	if (!G->SHADER_CACHE_PATH[0] || (!G->CACHE_SHADERS && !G->EXPORT_FIXED))
+	if (!G->shaders.SHADER_CACHE_PATH[0] || (!G->shaders.CACHE_SHADERS && !G->shaders.EXPORT_FIXED))
 		return;
 
-	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->SHADER_CACHE_PATH, hash, shader_type);
+	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
 
-	if (G->CACHE_SHADERS) {
+	if (G->shaders.CACHE_SHADERS) {
 		// TODO: When we have a condition field in ShaderRegex: The evaluations
 		// of *all* valid conditions (not just those matched) must qualify the
 		// cache, either by encoding them in the filename or extending the
@@ -509,7 +509,7 @@ static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type
 		fclose(f);
 	}
 
-	if (G->EXPORT_FIXED) {
+	if (G->shaders.EXPORT_FIXED) {
 		wcscpy_s(path+suffix, MAX_PATH-suffix, L"txt");
 		if (patched) {
 			wfopen_ensuring_access(&f, path, L"wb");
@@ -535,10 +535,10 @@ void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector
 	wchar_t path[MAX_PATH];
 	FILE *f = NULL;
 
-	if (!G->CACHE_SHADERS || !G->SHADER_CACHE_PATH[0])
+	if (!G->shaders.CACHE_SHADERS || !G->shaders.SHADER_CACHE_PATH[0])
 		return;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.bin", G->SHADER_CACHE_PATH, hash, shader_type);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.bin", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
 
 	wfopen_ensuring_access(&f, path, L"wb");
 	if (!f)

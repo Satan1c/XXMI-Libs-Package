@@ -2301,7 +2301,7 @@ static void ParseShaderOverrideSections()
 	//  We actually already lock the entire config reload, so this is redundant -DSS
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	G->mShaderOverrideMap.clear();
+	G->shaders.mShaderOverrideMap.clear();
 
 	lower = ini_sections.lower_bound(wstring(L"ShaderOverride"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderOverride"));
@@ -2316,8 +2316,8 @@ static void ParseShaderOverrideSections()
 			continue;
 		}
 
-		duplicate = !!G->mShaderOverrideMap.count(hash);
-		override = &G->mShaderOverrideMap[hash];
+		duplicate = !!G->shaders.mShaderOverrideMap.count(hash);
+		override = &G->shaders.mShaderOverrideMap[hash];
 		if (!duplicate)
 			override->first_ini_section = id;
 
@@ -2590,9 +2590,9 @@ static void ParseShaderRegexSections()
 
 	// Hash any settings that may alter assembly or otherwise have an
 	// effect on ShaderRegex to invalidate the cache if these change:
-	hash = crc32c_hw(hash, &G->assemble_signature_comments, sizeof(G->assemble_signature_comments));
-	hash = crc32c_hw(hash, &G->disassemble_undecipherable_custom_data, sizeof(G->disassemble_undecipherable_custom_data));
-	hash = crc32c_hw(hash, &G->patch_cb_offsets, sizeof(G->patch_cb_offsets));
+	hash = crc32c_hw(hash, &G->shaders.assemble_signature_comments, sizeof(G->shaders.assemble_signature_comments));
+	hash = crc32c_hw(hash, &G->shaders.disassemble_undecipherable_custom_data, sizeof(G->shaders.disassemble_undecipherable_custom_data));
+	hash = crc32c_hw(hash, &G->shaders.patch_cb_offsets, sizeof(G->shaders.patch_cb_offsets));
 
 	lower = ini_sections.lower_bound(wstring(L"ShaderRegex"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderRegex"));
@@ -3135,7 +3135,7 @@ static void parse_texture_override_fuzzy_match(const wchar_t *section)
 
 	parse_texture_override_common(section, fuzzy->texture_override, true);
 
-	if (!G->mFuzzyTextureOverrides.insert(std::shared_ptr<FuzzyMatchResourceDesc>(fuzzy)).second) {
+	if (!G->shaders.mFuzzyTextureOverrides.insert(std::shared_ptr<FuzzyMatchResourceDesc>(fuzzy)).second) {
 		IniWarning("BUG: Unexpected error inserting fuzzy texture override\n");
 		DoubleBeepExit();
 	}
@@ -3150,7 +3150,7 @@ static void warn_if_duplicate_texture_hash(TextureOverride *override, uint32_t h
 		return;
 
 	i = lookup_textureoverride(hash);
-	if (i == G->mTextureOverrideMap.end())
+	if (i == G->shaders.mTextureOverrideMap.end())
 		return;
 
 	for (j = i->second.begin(); j != i->second.end(); j++) {
@@ -3195,7 +3195,7 @@ static void update_byte_width_overrides(map<uint32_t, int>& max_byte_width_map)
 
 		i = lookup_textureoverride(max_byte_width->first);
 
-		if (i == G->mTextureOverrideMap.end())
+		if (i == G->shaders.mTextureOverrideMap.end())
 			return;
 
 		for (j = i->second.begin(); j != i->second.end(); j++) {
@@ -3225,8 +3225,8 @@ static void ParseTextureOverrideSections()
 	//  We actually already lock the entire config reload, so this is redundant -DSS
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	G->mTextureOverrideMap.clear();
-	G->mFuzzyTextureOverrides.clear();
+	G->shaders.mTextureOverrideMap.clear();
+	G->shaders.mFuzzyTextureOverrides.clear();
 	InvalidateTextureOverrideCandidates();
 
 	lower = ini_sections.lower_bound(wstring(L"TextureOverride"));
@@ -3251,8 +3251,8 @@ static void ParseTextureOverrideSections()
 		if (texture_override_section_has_fuzzy_match_keys(id))
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);
 
-		G->mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
-		override = &G->mTextureOverrideMap[hash].back();
+		G->shaders.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
+		override = &G->shaders.mTextureOverrideMap[hash].back();
 		override->ini_section = id;
 
 		// Important that we do *not* register the command lists yet:
@@ -3271,7 +3271,7 @@ static void ParseTextureOverrideSections()
 	// Apply the largest per-hash buffer size overridesto all relevant TextureOverride sections.
 	update_byte_width_overrides(max_byte_width_map);
 
-	for (auto &tolkv : G->mTextureOverrideMap) {
+	for (auto &tolkv : G->shaders.mTextureOverrideMap) {
 		// Sort the TextureOverride sections sharing the same hash to
 		// ensure we get consistent results when processing them.
 		// TextureOverrideLess will sort by priority first and ini
@@ -4187,10 +4187,10 @@ static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 // Used in buffer region hashes tracking system.
 void BuildTextureOverrideDrawMaps()
 {
-	G->mTextureOverrideDrawIndexMap.clear();
-	G->mTextureOverrideDrawVertexMap.clear();
+	G->shaders.mTextureOverrideDrawIndexMap.clear();
+	G->shaders.mTextureOverrideDrawVertexMap.clear();
 
-	for (auto& pair : G->mTextureOverrideMap)
+	for (auto& pair : G->shaders.mTextureOverrideMap)
 	{
 		uint32_t hash = pair.first;
 		TextureOverrideList& list = pair.second;
@@ -4198,11 +4198,11 @@ void BuildTextureOverrideDrawMaps()
 		for (TextureOverride& ov : list)
 		{
 			if (ov.match_index_count.op == FuzzyMatchOp::EQUAL && ov.match_index_count.rhs_type1 == FuzzyMatchOperandType::VALUE) {
-				G->mTextureOverrideDrawIndexMap[ov.match_index_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
+				G->shaders.mTextureOverrideDrawIndexMap[ov.match_index_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
 				continue;
 			}
 			if (ov.match_vertex_count.op == FuzzyMatchOp::EQUAL && ov.match_vertex_count.rhs_type1 == FuzzyMatchOperandType::VALUE) {
-				G->mTextureOverrideDrawVertexMap[ov.match_vertex_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
+				G->shaders.mTextureOverrideDrawVertexMap[ov.match_vertex_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
 				continue;
 			}
 		}
@@ -4430,36 +4430,36 @@ void LoadConfigFile()
 	G->resources.dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, NULL);
 	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, NULL);
 
-	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->SHADER_PATH, MAX_PATH))
+	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->shaders.SHADER_PATH, MAX_PATH))
 	{
-		while (G->SHADER_PATH[wcslen(G->SHADER_PATH) - 1] == L' ')
-			G->SHADER_PATH[wcslen(G->SHADER_PATH) - 1] = 0;
-		if (G->SHADER_PATH[1] != ':' && G->SHADER_PATH[0] != '\\')
+		while (G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] == L' ')
+			G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] = 0;
+		if (G->shaders.SHADER_PATH[1] != ':' && G->shaders.SHADER_PATH[0] != '\\')
 		{
 			GetModuleFileName(migoto_handle, setting, MAX_PATH);
 			wcsrchr(setting, L'\\')[1] = 0;
-			wcscat(setting, G->SHADER_PATH);
-			wcscpy(G->SHADER_PATH, setting);
+			wcscat(setting, G->shaders.SHADER_PATH);
+			wcscpy(G->shaders.SHADER_PATH, setting);
 		}
 		// Create directory?
-		CreateDirectoryEnsuringAccess(G->SHADER_PATH);
+		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
 	}
-	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->SHADER_CACHE_PATH, MAX_PATH))
+	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
 	{
-		while (G->SHADER_CACHE_PATH[wcslen(G->SHADER_CACHE_PATH) - 1] == L' ')
-			G->SHADER_CACHE_PATH[wcslen(G->SHADER_CACHE_PATH) - 1] = 0;
-		if (G->SHADER_CACHE_PATH[1] != ':' && G->SHADER_CACHE_PATH[0] != '\\')
+		while (G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] == L' ')
+			G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] = 0;
+		if (G->shaders.SHADER_CACHE_PATH[1] != ':' && G->shaders.SHADER_CACHE_PATH[0] != '\\')
 		{
 			GetModuleFileName(migoto_handle, setting, MAX_PATH);
 			wcsrchr(setting, L'\\')[1] = 0;
-			wcscat(setting, G->SHADER_CACHE_PATH);
-			wcscpy(G->SHADER_CACHE_PATH, setting);
+			wcscat(setting, G->shaders.SHADER_CACHE_PATH);
+			wcscpy(G->shaders.SHADER_CACHE_PATH, setting);
 		}
 		// Create directory?
-		CreateDirectoryEnsuringAccess(G->SHADER_CACHE_PATH);
+		CreateDirectoryEnsuringAccess(G->shaders.SHADER_CACHE_PATH);
 	}
 
-	G->CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, NULL);
+	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, NULL);
 	G->SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, NULL);
 	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, NULL);
 
@@ -4482,16 +4482,16 @@ void LoadConfigFile()
 
 	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, NULL);
 	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, NULL);
-	G->assemble_signature_comments = GetIniBool(L"Rendering", L"assemble_signature_comments", false, NULL);
-	G->disassemble_undecipherable_custom_data = GetIniBool(L"Rendering", L"disassemble_undecipherable_custom_data", false, NULL);
-	G->patch_cb_offsets = GetIniBool(L"Rendering", L"patch_assembly_cb_offsets", false, NULL);
-	G->recursive_include = GetIniBoolOrInt(L"Rendering", L"recursive_include", false, NULL);
+	G->shaders.assemble_signature_comments = GetIniBool(L"Rendering", L"assemble_signature_comments", false, NULL);
+	G->shaders.disassemble_undecipherable_custom_data = GetIniBool(L"Rendering", L"disassemble_undecipherable_custom_data", false, NULL);
+	G->shaders.patch_cb_offsets = GetIniBool(L"Rendering", L"patch_assembly_cb_offsets", false, NULL);
+	G->shaders.recursive_include = GetIniBoolOrInt(L"Rendering", L"recursive_include", false, NULL);
 
-	G->EXPORT_FIXED = GetIniBool(L"Rendering", L"export_fixed", false, NULL);
-	G->EXPORT_SHADERS = GetIniBool(L"Rendering", L"export_shaders", false, NULL);
-	G->EXPORT_HLSL = GetIniInt(L"Rendering", L"export_hlsl", 0, NULL);
-	G->EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, NULL);
-	G->DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, NULL);
+	G->shaders.EXPORT_FIXED = GetIniBool(L"Rendering", L"export_fixed", false, NULL);
+	G->shaders.EXPORT_SHADERS = GetIniBool(L"Rendering", L"export_shaders", false, NULL);
+	G->shaders.EXPORT_HLSL = GetIniInt(L"Rendering", L"export_hlsl", 0, NULL);
+	G->shaders.EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, NULL);
+	G->shaders.DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, NULL);
 
 	G->config.IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, NULL);
 	G->decompiler_settings.IniParamsReg = G->config.IniParamsReg;
@@ -4894,7 +4894,7 @@ static void MarkAllShadersDeferredUnprocessed()
 {
 	ShaderReloadMap::iterator i;
 
-	for (i = G->mReloadedShaders.begin(); i != G->mReloadedShaders.end(); i++) {
+	for (i = G->shaders.mReloadedShaders.begin(); i != G->shaders.mReloadedShaders.end(); i++) {
 		// Whenever we reload the config we clear the processed flag on
 		// all auto patched shaders to ensure that they will be
 		// re-patched using the current patterns in the d3dx.ini. This

@@ -117,22 +117,22 @@ void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
 
 	if (mCurrentVertexShader) {
 		RecordShaderResourceUsage<&ID3D11DeviceContext::VSGetShaderResources>
-			(G->mVertexShaderInfo, mCurrentVertexShader);
+			(G->shaders.mVertexShaderInfo, mCurrentVertexShader);
 	}
 
 	if (mCurrentHullShader) {
 		RecordShaderResourceUsage<&ID3D11DeviceContext::HSGetShaderResources>
-			(G->mHullShaderInfo, mCurrentHullShader);
+			(G->shaders.mHullShaderInfo, mCurrentHullShader);
 	}
 
 	if (mCurrentDomainShader) {
 		RecordShaderResourceUsage<&ID3D11DeviceContext::DSGetShaderResources>
-			(G->mDomainShaderInfo, mCurrentDomainShader);
+			(G->shaders.mDomainShaderInfo, mCurrentDomainShader);
 	}
 
 	if (mCurrentGeometryShader) {
 		RecordShaderResourceUsage<&ID3D11DeviceContext::GSGetShaderResources>
-			(G->mGeometryShaderInfo, mCurrentGeometryShader);
+			(G->shaders.mGeometryShaderInfo, mCurrentGeometryShader);
 	}
 
 	if (mCurrentPixelShader) {
@@ -141,10 +141,10 @@ void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
 		OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, mCurrentPSUAVStartSlot, mCurrentPSNumUAVs, uavs);
 
 		RecordShaderResourceUsage<&ID3D11DeviceContext::PSGetShaderResources>
-			(G->mPixelShaderInfo, mCurrentPixelShader);
+			(G->shaders.mPixelShaderInfo, mCurrentPixelShader);
 
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			info = &G->mPixelShaderInfo[mCurrentPixelShader];
+			info = &G->shaders.mPixelShaderInfo[mCurrentPixelShader];
 
 			for (selectedRenderTargetPos = 0; selectedRenderTargetPos < mCurrentRenderTargets.size(); ++selectedRenderTargetPos) {
 				if (selectedRenderTargetPos >= info->RenderTargets.size())
@@ -193,7 +193,7 @@ void xxmi::d3d11::D3D11Context::RecordComputeShaderStats()
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-		info = &G->mComputeShaderInfo[mCurrentComputeShader];
+		info = &G->shaders.mComputeShaderInfo[mCurrentComputeShader];
 		_RecordShaderResourceUsage(info, srvs);
 
 		for (i = 0; i < num_uavs; i++) {
@@ -368,7 +368,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargets(THIS_
 			mCurrentPSNumUAVs = 0;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 
-		if (G->DumpUsage) {
+		if (G->shaders.DumpUsage) {
 			if (Profiling::mode == Profiling::Mode::SUMMARY)
 				Profiling::start(&profiling_state);
 
@@ -414,7 +414,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargetsAndUnorderedAcc
 		if (NumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL) {
 			mCurrentRenderTargets.clear();
 			mCurrentDepthTarget = NULL;
-			if (G->DumpUsage) {
+			if (G->shaders.DumpUsage) {
 				if (Profiling::mode == Profiling::Mode::SUMMARY)
 					Profiling::start(&profiling_state);
 

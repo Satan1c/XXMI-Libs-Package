@@ -254,12 +254,12 @@ void DumpUsage(wchar_t *dir)
 		return;
 	}
 
-	DumpShaderUsageInfo(f, &G->mVertexShaderInfo, "VertexShader");
-	DumpShaderUsageInfo(f, &G->mHullShaderInfo, "HullShader");
-	DumpShaderUsageInfo(f, &G->mDomainShaderInfo, "DomainShader");
-	DumpShaderUsageInfo(f, &G->mGeometryShaderInfo, "GeometryShader");
-	DumpShaderUsageInfo(f, &G->mPixelShaderInfo, "PixelShader");
-	DumpShaderUsageInfo(f, &G->mComputeShaderInfo, "ComputeShader");
+	DumpShaderUsageInfo(f, &G->shaders.mVertexShaderInfo, "VertexShader");
+	DumpShaderUsageInfo(f, &G->shaders.mHullShaderInfo, "HullShader");
+	DumpShaderUsageInfo(f, &G->shaders.mDomainShaderInfo, "DomainShader");
+	DumpShaderUsageInfo(f, &G->shaders.mGeometryShaderInfo, "GeometryShader");
+	DumpShaderUsageInfo(f, &G->shaders.mPixelShaderInfo, "PixelShader");
+	DumpShaderUsageInfo(f, &G->shaders.mComputeShaderInfo, "ComputeShader");
 
 	DumpUsageResourceInfo(f, &G->resources.mRenderTargetInfo, "RenderTarget");
 	DumpUsageResourceInfo(f, &G->resources.mDepthTargetInfo, "DepthTarget");
@@ -293,7 +293,7 @@ static void SimpleScreenShot(xxmi::d3d11::D3D11Device *pDevice, HashType hash, c
 	HRESULT hr = swapchain->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&backBuffer);
 	if (SUCCEEDED(hr))
 	{
-		swprintf_s(fullName, MAX_PATH, L"%ls\\%0*llx-%S.jpg", G->SHADER_PATH, hash_len, (UINT64)hash, shaderType);
+		swprintf_s(fullName, MAX_PATH, L"%ls\\%0*llx-%S.jpg", G->shaders.SHADER_PATH, hash_len, (UINT64)hash, shaderType);
 		hr = DirectX::SaveWICTextureToFile(pDevice->GetPassThroughOrigContext1(), backBuffer, GUID_ContainerFormatJpeg, fullName);
 		backBuffer->Release();
 	}
@@ -413,14 +413,14 @@ STDMETHODIMP MigotoIncludeHandler::Open(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFi
 	// handler would include "d" from the root instead. This might be
 	// contrived enough to ignore it and drop the option, but its safer to
 	// include the option.
-	if (G->recursive_include)
+	if (G->shaders.recursive_include)
 		apath = dir_stack.back() + pFileName;
 	else
 		apath = dir_stack.front() + pFileName;
 	wpath = utf8_to_wstring(apath);
 
 	f = CreateFile(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-	if (f == INVALID_HANDLE_VALUE && !G->recursive_include) {
+	if (f == INVALID_HANDLE_VALUE && !G->shaders.recursive_include) {
 		// If the included file is not found relative to the includer
 		// D3D_COMPILE_STANDARD_FILE_INCLUDE falls back to trying to
 		// open the file from the current working directory, so we do
@@ -554,7 +554,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 		wcstombs(apath, fullName, MAX_PATH);
 		MigotoIncludeHandler include_handler(apath);
 		HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath, 0,
-				G->recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
+				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pByteCode, &pErrorMsgs);
 
 		LogInfo("    compile result for replacement HLSL shader: %x\n", ret);
@@ -606,7 +606,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 		{
 			// Treat parse errors on shader reload as fatal since there should
 			// be a shaderhacker at the keyboard ready to fix their bugs.
-			byteCode = AssembleFluganWithOptionalSignatureParsing(&srcData, G->assemble_signature_comments, &byteCode);
+			byteCode = AssembleFluganWithOptionalSignatureParsing(&srcData, G->shaders.assemble_signature_comments, &byteCode);
 		}
 		catch (const exception &e)
 		{
@@ -700,7 +700,7 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 	// This needs to use the value to find the key, so a linear search.
 	// It's notable that the map can contain multiple copies of the same hash, used for different visual
 	// items, but with same original code.  We need to update all copies.
-	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->mReloadedShaders)
+	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders.mReloadedShaders)
 	{
 		if (iter.second.hash == hash)
 		{
@@ -725,11 +725,11 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 			// Not a _good_ reason, but I was worried about breaking something I didn't understand, 
 			// if I were to modify the original. Too many moving parts for me, no good way to test regressions.
 			//   -bo3b
-			G->mReloadedShaders[oldShader].found = true;
+			G->shaders.mReloadedShaders[oldShader].found = true;
 
 			// Check if the user has overridden the shader model:
 			ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
-			if (override != G->mShaderOverrideMap.end()) {
+			if (override != G->shaders.mShaderOverrideMap.end()) {
 				if (override->second.model[0])
 					shaderModel = override->second.model;
 			}
@@ -741,7 +741,7 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 				shaderModel = GetShaderModel(shaderCode->GetBufferPointer(), shaderCode->GetBufferSize());
 				if (shaderModel.empty())
 					goto err;
-				G->mReloadedShaders[oldShader].shaderModel = shaderModel;
+				G->shaders.mReloadedShaders[oldShader].shaderModel = shaderModel;
 			}
 
 			// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
@@ -754,8 +754,8 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 				goto err;
 
 			// Update timestamp, since we have an edited file.
-			G->mReloadedShaders[oldShader].timeStamp = timeStamp;
-			G->mReloadedShaders[oldShader].infoText = headerLine;
+			G->shaders.mReloadedShaders[oldShader].timeStamp = timeStamp;
+			G->shaders.mReloadedShaders[oldShader].infoText = headerLine;
 
 			replacement = NULL;
 			// This needs to call the real CreateVertexShader, not our wrapped version
@@ -801,9 +801,9 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 
 			// If we have an older reloaded shader, let's release it to avoid a memory leak.  This only happens after 1st reload.
 			// New shader is loaded on GPU and ready to be used as override in VSSetShader or PSSetShader
-			if (G->mReloadedShaders[oldShader].replacement != NULL)
-				G->mReloadedShaders[oldShader].replacement->Release();
-			G->mReloadedShaders[oldShader].replacement = replacement;
+			if (G->shaders.mReloadedShaders[oldShader].replacement != NULL)
+				G->shaders.mReloadedShaders[oldShader].replacement->Release();
+			G->shaders.mReloadedShaders[oldShader].replacement = replacement;
 
 			// We do *not* replace the byteCode in the ReloadedShaders map,
 			// since that is used in future CopyToFixes and ShaderRegex which
@@ -812,7 +812,7 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 
 			// Any shaders that we load from disk are no longer
 			// candidates for auto patching:
-			G->mReloadedShaders[oldShader].deferred_replacement_candidate = false;
+			G->shaders.mReloadedShaders[oldShader].deferred_replacement_candidate = false;
 
 			LogInfo("> successfully reloaded shader: %ls\n", fileName);
 		}
@@ -836,7 +836,7 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 	FILE *f;
 
 	swprintf_s(fileName, MAX_PATH, L"%016llx-%ls.txt", hash, shader_info.shaderType.c_str());
-	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH, fileName);
+	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->shaders.SHADER_PATH, fileName);
 
 	wfopen_ensuring_access(&f, fullName, L"wb");
 	if (!f) {
@@ -875,7 +875,7 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 
 	// Lastly, reload the shader generated, to check for decompile errors, set it as the active
 	// shader code, in case there are visual errors, and make it the match the code in the file.
-	return ReloadShader(G->SHADER_PATH, fileName, device, NULL);
+	return ReloadShader(G->shaders.SHADER_PATH, fileName, device, NULL);
 }
 
 // Write the decompiled text as HLSL source code to the txt file.
@@ -905,7 +905,7 @@ static bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 	// and that no longer modifies the file when touching it.
 
 	swprintf_s(fileName, MAX_PATH, L"%016llx-%ls_replace.txt", hash, shader_info.shaderType.c_str());
-	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->SHADER_PATH, fileName);
+	swprintf_s(fullName, MAX_PATH, L"%ls\\%ls", G->shaders.SHADER_PATH, fileName);
 	wfopen_ensuring_access(&fw, fullName, L"wb");
 	if (!fw)
 	{
@@ -925,7 +925,7 @@ static bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 
 	// Lastly, reload the shader generated, to check for decompile errors, set it as the active
 	// shader code, in case there are visual errors, and make it the match the code in the file.
-	ret = ReloadShader(G->SHADER_PATH, fileName, device, errText);
+	ret = ReloadShader(G->shaders.SHADER_PATH, fileName, device, errText);
 
 	if (!ret && remove_failed) {
 		LogInfo("    removing shader that failed to reload: %S\n", fullName);
@@ -957,7 +957,7 @@ static bool check_shader_file_already_exists(wchar_t *path, bool bin)
 		touch_file(path);
 		// To force explorer to immediately re-sort, touch the
 		// modification timestamp on the ShaderFixes directory as well:
-		touch_dir(G->SHADER_PATH);
+		touch_dir(G->shaders.SHADER_PATH);
 	}
 	return true;
 }
@@ -967,9 +967,9 @@ static bool shader_already_dumped(UINT64 hash, const char *type)
 	wchar_t path[MAX_PATH];
 	int ret = 0;
 
-	swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S_replace.txt", G->SHADER_PATH, hash, type);
+	swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S_replace.txt", G->shaders.SHADER_PATH, hash, type);
 	ret += check_shader_file_already_exists(path, false);
-	swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S.txt", G->SHADER_PATH, hash, type);
+	swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S.txt", G->shaders.SHADER_PATH, hash, type);
 	ret += check_shader_file_already_exists(path, false);
 
 	if (!ret) {
@@ -985,9 +985,9 @@ static bool shader_already_dumped(UINT64 hash, const char *type)
 		// could save them some hassle by dumping a new .txt file
 		// anyway... but for now erring on the side of warning and
 		// leaving it to the shaderhacker rather than assuming.
-		swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S_replace.bin", G->SHADER_PATH, hash, type);
+		swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S_replace.bin", G->shaders.SHADER_PATH, hash, type);
 		ret += check_shader_file_already_exists(path, true);
-		swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S.bin", G->SHADER_PATH, hash, type);
+		swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S.bin", G->shaders.SHADER_PATH, hash, type);
 		ret += check_shader_file_already_exists(path, true);
 	}
 
@@ -1006,7 +1006,7 @@ static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 	string asmText, hlslText, errText;
 
 	// The key of the map is the actual shader, we thus need to do a linear search to find our marked hash.
-	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->mReloadedShaders)
+	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders.mReloadedShaders)
 	{
 		if (iter.second.hash == hash)
 		{
@@ -1017,7 +1017,7 @@ static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 				// RDEF making it not all that useful to look at. Instead we will disassemble the
 				// original shader now (with RDEF assuming the game didn't strip that), run
 				// ShaderRegex and output that.
-				asmText = BinaryToAsmText(iter.second.byteCode->GetBufferPointer(), iter.second.byteCode->GetBufferSize(), G->patch_cb_offsets);
+				asmText = BinaryToAsmText(iter.second.byteCode->GetBufferPointer(), iter.second.byteCode->GetBufferSize(), G->shaders.patch_cb_offsets);
 				if (asmText.empty())
 					break;
 				wstring tagline(L"// MANUALLY DUMPED ");
@@ -1050,7 +1050,7 @@ static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 			}
 
 			if (asm_enabled) {
-				asmText = BinaryToAsmText(iter.second.byteCode->GetBufferPointer(), iter.second.byteCode->GetBufferSize(), G->patch_cb_offsets);
+				asmText = BinaryToAsmText(iter.second.byteCode->GetBufferPointer(), iter.second.byteCode->GetBufferSize(), G->shaders.patch_cb_offsets);
 				if (asmText.empty())
 					break;
 
@@ -1092,12 +1092,12 @@ static void RevertMissingShaders()
 	ID3D11DeviceChild* replacement = NULL;
 	ShaderReloadMap::iterator i;
 
-	for (i = G->mReloadedShaders.begin(); i != G->mReloadedShaders.end(); i++) {
+	for (i = G->shaders.mReloadedShaders.begin(); i != G->shaders.mReloadedShaders.end(); i++) {
 		if (i->second.found)
 			continue;
 
-		ShaderReplacementMap::iterator j = G->mOriginalShaders.find(i->first);
-		if (j == G->mOriginalShaders.end())
+		ShaderReplacementMap::iterator j = G->shaders.mOriginalShaders.find(i->first);
+		if (j == G->shaders.mOriginalShaders.end())
 			continue;
 		replacement = j->second;
 
@@ -1136,7 +1136,7 @@ static void ReloadFixes(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
 	LogInfo("> reloading *_replace.txt fixes from ShaderFixes\n");
 
-	if (G->SHADER_PATH[0])
+	if (G->shaders.SHADER_PATH[0])
 	{
 		bool success = true;
 		WIN32_FIND_DATA findFileData;
@@ -1152,18 +1152,18 @@ static void ReloadFixes(xxmi::d3d11::D3D11Device *device, void *private_data)
 		// of these actually takes effect in the current frame.
 		ClearNotices();
 
-		for (ShaderReloadMap::iterator iter = G->mReloadedShaders.begin(); iter != G->mReloadedShaders.end(); iter++)
+		for (ShaderReloadMap::iterator iter = G->shaders.mReloadedShaders.begin(); iter != G->shaders.mReloadedShaders.end(); iter++)
 			iter->second.found = false;
 
 		// Strict file name format, to allow renaming out of the way. 
 		// "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt"
 		// Will still blow up if the first characters are not hex.
-		swprintf_s(fileName, MAX_PATH, L"%ls\\????????????????-??*.txt", G->SHADER_PATH);
+		swprintf_s(fileName, MAX_PATH, L"%ls\\????????????????-??*.txt", G->shaders.SHADER_PATH);
 		HANDLE hFind = FindFirstFile(fileName, &findFileData);
 		if (hFind != INVALID_HANDLE_VALUE)
 		{
 			do {
-				success = ReloadShader(G->SHADER_PATH, findFileData.cFileName, device, NULL) && success;
+				success = ReloadShader(G->shaders.SHADER_PATH, findFileData.cFileName, device, NULL) && success;
 			} while (FindNextFile(hFind, &findFileData));
 			FindClose(hFind);
 		}
@@ -1206,7 +1206,7 @@ static void EnableFix(xxmi::d3d11::D3D11Device *device, void *private_data)
 static void _AnalyseFrameStop()
 {
 	G->analyse_frame = false;
-	if (G->DumpUsage) {
+	if (G->shaders.DumpUsage) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			DumpUsage(G->ANALYSIS_PATH);
 		LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -1661,7 +1661,7 @@ static void MarkVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_dat
 	for (std::set<UINT64>::iterator i = G->hunting.mSelectedVertexBuffer_VertexShader.begin(); i != G->hunting.mSelectedVertexBuffer_VertexShader.end(); ++i)
 		LogInfo("     visited vertex shader hash = %016I64x\n", *i);
 
-	if (G->DumpUsage)
+	if (G->shaders.DumpUsage)
 		DumpUsage(NULL);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -1685,7 +1685,7 @@ static void MarkIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data
 	for (std::set<UINT64>::iterator i = G->hunting.mSelectedIndexBuffer_VertexShader.begin(); i != G->hunting.mSelectedIndexBuffer_VertexShader.end(); ++i)
 		LogInfo("     visited vertex shader hash = %016I64x\n", *i);
 
-	if (G->DumpUsage)
+	if (G->shaders.DumpUsage)
 		DumpUsage(NULL);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -1725,7 +1725,7 @@ static void MarkShaderEnd(xxmi::d3d11::D3D11Device *device, const char *long_typ
 		}
 	}
 
-	if (G->DumpUsage)
+	if (G->shaders.DumpUsage)
 		DumpUsage(NULL);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -1740,7 +1740,7 @@ static void MarkPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data
 		LogInfo("     visited vertex buffer hash = %08x\n", *i);
 	for (std::set<uint32_t>::iterator i = G->hunting.mSelectedPixelShader_IndexBuffer.begin(); i != G->hunting.mSelectedPixelShader_IndexBuffer.end(); ++i)
 		LogInfo("     visited index buffer hash = %08x\n", *i);
-	for (std::set<UINT64>::iterator i = G->mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.begin(); i != G->mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders.mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.begin(); i != G->shaders.mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "pixel shader", "ps", G->hunting.mSelectedPixelShader);
@@ -1755,7 +1755,7 @@ static void MarkVertexShader(xxmi::d3d11::D3D11Device *device, void *private_dat
 		LogInfo("     visited vertex buffer hash = %08lx\n", *i);
 	for (std::set<uint32_t>::iterator i = G->hunting.mSelectedVertexShader_IndexBuffer.begin(); i != G->hunting.mSelectedVertexShader_IndexBuffer.end(); ++i)
 		LogInfo("     visited index buffer hash = %08lx\n", *i);
-	for (std::set<UINT64>::iterator i = G->mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.begin(); i != G->mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders.mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.begin(); i != G->shaders.mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "vertex shader", "vs", G->hunting.mSelectedVertexShader);
@@ -1773,7 +1773,7 @@ static void MarkGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_d
 	if (!MarkShaderBegin("geometry shader", G->hunting.mSelectedGeometryShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.begin(); i != G->mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders.mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.begin(); i != G->shaders.mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "geometry shader", "gs", G->hunting.mSelectedGeometryShader);
@@ -1784,7 +1784,7 @@ static void MarkDomainShader(xxmi::d3d11::D3D11Device *device, void *private_dat
 	if (!MarkShaderBegin("domain shader", G->hunting.mSelectedDomainShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.begin(); i != G->mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders.mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.begin(); i != G->shaders.mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "domain shader", "ds", G->hunting.mSelectedDomainShader);
@@ -1795,7 +1795,7 @@ static void MarkHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 	if (!MarkShaderBegin("hull shader", G->hunting.mSelectedHullShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.begin(); i != G->mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders.mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.begin(); i != G->shaders.mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "hull shader", "hs", G->hunting.mSelectedHullShader);
@@ -1836,7 +1836,7 @@ static void MarkRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_dat
 	for (std::set<ID3D11Resource *>::iterator i = G->hunting.mSelectedRenderTargetSnapshotList.begin(); i != G->hunting.mSelectedRenderTargetSnapshotList.end(); ++i)
 		LogRenderTarget(*i, "       ");
 
-	if (G->DumpUsage)
+	if (G->shaders.DumpUsage)
 		DumpUsage(NULL);
 
 	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)

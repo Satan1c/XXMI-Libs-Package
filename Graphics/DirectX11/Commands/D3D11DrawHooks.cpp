@@ -137,7 +137,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		// In some cases stat collection can have a significant
 		// performance impact or may result in a runaway memory leak,
 		// so only do it if dump_usage is enabled.
-		if (G->DumpUsage)
+		if (G->shaders.DumpUsage)
 			RecordGraphicsShaderStats();
 
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -241,18 +241,18 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 	DeferredShaderReplacementBeforeDraw();
 
 	// Override settings?
-	if (!G->mShaderOverrideMap.empty()) {
+	if (!G->shaders.mShaderOverrideMap.empty()) {
 		ShaderOverrideMap::iterator i;
 
 		i = lookup_shaderoverride(mCurrentVertexShader);
-		if (i != G->mShaderOverrideMap.end()) {
+		if (i != G->shaders.mShaderOverrideMap.end()) {
 			data.post_commands[0] = &i->second.post_command_list;
 			ProcessShaderOverride(&i->second, false, &data);
 		}
 
 		if (mCurrentHullShader) {
 			i = lookup_shaderoverride(mCurrentHullShader);
-			if (i != G->mShaderOverrideMap.end()) {
+			if (i != G->shaders.mShaderOverrideMap.end()) {
 				data.post_commands[1] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
 			}
@@ -260,7 +260,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 		if (mCurrentDomainShader) {
 			i = lookup_shaderoverride(mCurrentDomainShader);
-			if (i != G->mShaderOverrideMap.end()) {
+			if (i != G->shaders.mShaderOverrideMap.end()) {
 				data.post_commands[2] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
 			}
@@ -268,14 +268,14 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 		if (mCurrentGeometryShader) {
 			i = lookup_shaderoverride(mCurrentGeometryShader);
-			if (i != G->mShaderOverrideMap.end()) {
+			if (i != G->shaders.mShaderOverrideMap.end()) {
 				data.post_commands[3] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
 			}
 		}
 
 		i = lookup_shaderoverride(mCurrentPixelShader);
-		if (i != G->mShaderOverrideMap.end()) {
+		if (i != G->shaders.mShaderOverrideMap.end()) {
 			data.post_commands[4] = &i->second.post_command_list;
 			ProcessShaderOverride(&i->second, true, &data);
 		}
@@ -456,7 +456,7 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 	dispatch_number++;
 
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
-		if (G->DumpUsage)
+		if (G->shaders.DumpUsage)
 			RecordComputeShaderStats();
 
 		if (mCurrentComputeShader == G->hunting.mSelectedComputeShader) {
@@ -471,11 +471,11 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 	DeferredShaderReplacementBeforeDispatch();
 
 	// Override settings?
-	if (!G->mShaderOverrideMap.empty()) {
+	if (!G->shaders.mShaderOverrideMap.empty()) {
 		ShaderOverrideMap::iterator i;
 
 		i = lookup_shaderoverride(mCurrentComputeShader);
-		if (i != G->mShaderOverrideMap.end()) {
+		if (i != G->shaders.mShaderOverrideMap.end()) {
 			context->post_commands = &i->second.post_command_list;
 			// XXX: Not using ProcessShaderOverride() as a
 			// lot of it's logic doesn't really apply to
