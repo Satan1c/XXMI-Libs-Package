@@ -159,7 +159,7 @@ static void TestEnumName()
 		assert(lookup_enum_val(NarrowNames, "zzz", TestFlags::INVALID) == TestFlags::INVALID);
 	}
 
-	// Reverse name lookup (folded from HashTests.cpp):
+	// Reverse name lookup (folded from EnumNameTests.cpp):
 	assert(wcscmp(lookup_enum_name(TestFlagNames, TestFlags::B), L"b") == 0);
 	assert(lookup_enum_name(TestFlagNames, (TestFlags)0b1000) == nullptr);
 }
