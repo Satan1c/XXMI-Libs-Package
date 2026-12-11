@@ -622,19 +622,20 @@ static bool IniHasKey(const wchar_t *section, const wchar_t *key)
 	}
 }
 
-static void _GetIniSection(IniSections *custom_ini_sections, IniSectionVector **key_vals, const wchar_t *section)
+static void _GetIniSection(IniSections *custom_ini_sections, IniSectionVector **key_vals, std::wstring_view section)
 {
 	static IniSectionVector empty_section_vector;
 
 	try {
-		*key_vals = &custom_ini_sections->at(section).kv_vec;
+		// std::map::at() has no heterogeneous overload; only find() is view-transparent.
+		*key_vals = &custom_ini_sections->at(std::wstring(section)).kv_vec;
 	} catch (std::out_of_range) {
-		LogDebug("WARNING: GetIniSection() called on a section not in the ini_sections map: %S\n", section);
+		LogDebug("WARNING: GetIniSection() called on a section not in the ini_sections map: %.*S\n", (int)section.size(), section.data());
 		*key_vals = &empty_section_vector;
 	}
 }
 
-void GetIniSection(IniSectionVector **key_vals, const wchar_t *section)
+void GetIniSection(IniSectionVector **key_vals, std::wstring_view section)
 {
 	xxmi::host::GetIniSection(ini_sections, key_vals, section);
 }
@@ -660,7 +661,7 @@ const std::wstring& GetIniNamespace(const wchar_t* section, const wstring* overr
 // but we need to check that we don't depend on the existing behaviour first.
 // Note that it is the only GetIni...() function that does not perform any
 // automatic logging of present values
-int GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def,
+int GetIniString(std::wstring_view section, std::wstring_view key, const wchar_t *def,
 	wchar_t *ret, unsigned size)
 {
 	int rc;
@@ -683,7 +684,7 @@ int GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def,
 				// Funky return code of GetPrivateProfileString Not
 				// sure if we depend on this - if we don't I'd like a
 				// nicer return code or to raise an exception.
-				IniWarningW(L"\"%ls=%ls\" too long\n - [%ls]\n", key, val.c_str(), section);
+				IniWarningW(L"\"%.*ls=%ls\" too long\n - [%.*ls]\n", (int)key.size(), key.data(), val.c_str(), (int)section.size(), section.data());
 				rc = size - 1;
 			} else {
 				// I'd also rather not have to calculate the string
@@ -717,7 +718,7 @@ int GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def,
 // want to refactor out all our uses of wide characters that came from the ini
 // file courtesy of the old ini parsing API, and adding a new function that
 // returns wide characters would be counter-productive to that goal.
-bool GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def, std::string *ret)
+bool GetIniString(std::wstring_view section, std::wstring_view key, const wchar_t *def, std::string *ret)
 {
 	std::wstring wret;
 	bool found = false;
@@ -769,24 +770,24 @@ static std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section
 
 // Helper functions to parse common types and log their values. TODO: Convert
 // more of this file to use these where appropriate
-int GetIniStringAndLog(const wchar_t *section, const wchar_t *key,
+int GetIniStringAndLog(std::wstring_view section, std::wstring_view key,
 		const wchar_t *def, wchar_t *ret, unsigned size)
 {
 	int rc = GetIniString(section, key, def, ret, size);
 
 	if (rc)
-		LogInfo("  %S=%S\n", key, ret);
+		LogInfo("  %.*S=%S\n", (int)key.size(), key.data(), ret);
 
 	return rc;
 }
 
-static bool GetIniStringAndLog(const wchar_t *section, const wchar_t *key,
+static bool GetIniStringAndLog(std::wstring_view section, std::wstring_view key,
 		const wchar_t *def, std::string *ret)
 {
 	bool rc = GetIniString(section, key, def, ret);
 
 	if (rc)
-		LogInfo("  %S=%s\n", key, ret->c_str());
+		LogInfo("  %.*S=%s\n", (int)key.size(), key.data(), ret->c_str());
 
 	return rc;
 }
@@ -967,17 +968,17 @@ static void RegisterIniHostPolicy()
 	xxmi::host::SetIniHostPolicy(ini_host_policy);
 }
 
-float GetIniFloat(const wchar_t* section, const wchar_t* key, float def, bool* found)
+float GetIniFloat(std::wstring_view section, std::wstring_view key, float def, bool* found)
 {
 	return xxmi::host::GetIniFloat(ini_sections, section, key, def, found);
 }
 
-int GetIniInt(const wchar_t* section, const wchar_t* key, int def, bool* found, bool warn)
+int GetIniInt(std::wstring_view section, std::wstring_view key, int def, bool* found, bool warn)
 {
 	return xxmi::host::GetIniInt(ini_sections, section, key, def, found, warn);
 }
 
-bool GetIniBool(const wchar_t* section, const wchar_t* key, bool def, bool* found, bool warn)
+bool GetIniBool(std::wstring_view section, std::wstring_view key, bool def, bool* found, bool warn)
 {
 	return xxmi::host::GetIniBool(ini_sections, section, key, def, found, warn);
 }
@@ -1080,7 +1081,7 @@ static int GetIniEnum(const wchar_t *section, const wchar_t *key, int def, bool 
 // Want to remove this eventually, though since MarkingMode uses it and
 // the DirectXTK API uses wide characters we might keep it around.
 template <class T1, class T>
-T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found,
+T GetIniEnumClass(std::wstring_view section, std::wstring_view key, T def, bool *found,
 		EnumName_t<const wchar_t *, T> *enum_names)
 {
 	wchar_t val[MAX_PATH];
@@ -1095,9 +1096,9 @@ T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found
 		if (tmp_found) {
 			if (found)
 				*found = tmp_found;
-			LogInfo("  %S=%S\n", key, val);
+			LogInfo("  %.*S=%S\n", (int)key.size(), key.data(), val);
 		} else {
-			IniWarningW(L"Unknown Enum: %ls=%ls\n - [%ls]\n", key, val, section);
+			IniWarningW(L"Unknown Enum: %.*ls=%ls\n - [%.*ls]\n", (int)key.size(), key.data(), val, (int)section.size(), section.data());
 		}
 	}
 
@@ -1105,7 +1106,7 @@ T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found
 }
 
 template <class T>
-T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found,
+T GetIniEnumClass(std::wstring_view section, std::wstring_view key, T def, bool *found,
 		EnumName_t<const wchar_t *, T> *enum_names)
 {
 	return GetIniEnumClass<const wchar_t *, T>(section, key, def, found, enum_names);
@@ -1113,7 +1114,7 @@ T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found
 
 // char* specialisation of the above. No character limit
 template <class T1, class T>
-T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found,
+T GetIniEnumClass(std::wstring_view section, std::wstring_view key, T def, bool *found,
 		EnumName_t<const char *, T> *enum_names)
 {
 	string val;
@@ -1128,9 +1129,9 @@ T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found
 		if (tmp_found) {
 			if (found)
 				*found = tmp_found;
-			LogInfo("  %S=%s\n", key, val.c_str());
+			LogInfo("  %.*S=%s\n", (int)key.size(), key.data(), val.c_str());
 		} else {
-			IniWarningW(L"Unknown Enum: %ls=%S\n - [%ls]\n", key, val.c_str(), section);
+			IniWarningW(L"Unknown Enum: %.*ls=%S\n - [%.*ls]\n", (int)key.size(), key.data(), val.c_str(), (int)section.size(), section.data());
 		}
 	}
 
@@ -1139,9 +1140,9 @@ T GetIniEnumClass(const wchar_t *section, const wchar_t *key, T def, bool *found
 
 // Explicit template expansion is necessary to generate these functions for
 // the compiler to generate them so they can be used from other source files:
-template TransitionType GetIniEnumClass<const char *, TransitionType>(const wchar_t *section, const wchar_t *key, TransitionType def, bool *found,
+template TransitionType GetIniEnumClass<const char *, TransitionType>(std::wstring_view section, std::wstring_view key, TransitionType def, bool *found,
 		EnumName_t<const char *, TransitionType> *enum_names);
-template MarkingMode GetIniEnumClass<const wchar_t *, MarkingMode>(const wchar_t *section, const wchar_t *key, MarkingMode def, bool *found,
+template MarkingMode GetIniEnumClass<const wchar_t *, MarkingMode>(std::wstring_view section, std::wstring_view key, MarkingMode def, bool *found,
 		EnumName_t<const wchar_t *, MarkingMode> *enum_names);
 
 // For options that used to be booleans and are now integers. Boolean values

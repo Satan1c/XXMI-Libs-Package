@@ -45,17 +45,17 @@ struct IniValueTypeName<bool>
 	static constexpr const wchar_t* value = L"boolean";
 };
 
-void GetIniSection(IniSectionVector **key_vals, const wchar_t *section);
-int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, bool warn=true);
-bool GetIniBool(const wchar_t *section, const wchar_t *key, bool def, bool *found, bool warn=true);
-float GetIniFloat(const wchar_t *section, const wchar_t *key, float def, bool *found);
-int GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def,
+void GetIniSection(IniSectionVector **key_vals, std::wstring_view section);
+int GetIniInt(std::wstring_view section, std::wstring_view key, int def, bool *found, bool warn=true);
+bool GetIniBool(std::wstring_view section, std::wstring_view key, bool def, bool *found, bool warn=true);
+float GetIniFloat(std::wstring_view section, std::wstring_view key, float def, bool *found);
+int GetIniString(std::wstring_view section, std::wstring_view key, const wchar_t *def,
 		 wchar_t *ret, unsigned size);
-bool GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def, std::string *ret);
-int GetIniStringAndLog(const wchar_t *section, const wchar_t *key, const wchar_t *def,
+bool GetIniString(std::wstring_view section, std::wstring_view key, const wchar_t *def, std::string *ret);
+int GetIniStringAndLog(std::wstring_view section, std::wstring_view key, const wchar_t *def,
 		 wchar_t *ret, unsigned size);
 template <class T1, class T2>
-T2 GetIniEnumClass(const wchar_t *section, const wchar_t *key, T2 def, bool *found,
+T2 GetIniEnumClass(std::wstring_view section, std::wstring_view key, T2 def, bool *found,
 		EnumName_t<T1, T2> *enum_names);
 
 bool get_namespaced_section_name_lower(const wstring *section, const wstring *ini_namespace, wstring *ret);
