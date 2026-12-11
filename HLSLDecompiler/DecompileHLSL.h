@@ -45,8 +45,8 @@ struct DecompilerSettings
 struct ParseParameters
 {
 	const void *bytecode;
-	const char *decompiled;
-	size_t decompiledSize;
+	const char *asmText;
+	size_t asmTextSize;
 	bool ZeroOutput;
 
 	//dx9

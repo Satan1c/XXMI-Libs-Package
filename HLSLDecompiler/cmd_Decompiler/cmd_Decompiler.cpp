@@ -409,8 +409,8 @@ static HRESULT Decompile(const void *pShaderBytecode, size_t BytecodeLength, str
 	LogInfo("    creating HLSL representation\n");
 
 	p.bytecode = pShaderBytecode;
-	p.decompiled = disassembly.c_str(); // XXX: Why do we call this "decompiled" when it's actually disassembled?
-	p.decompiledSize = disassembly.size();
+	p.asmText = disassembly.c_str(); // XXX: Why do we call this "asmText" when it's actually disassembled?
+	p.asmTextSize = disassembly.size();
 	p.G = &d;
 
 	// Disable IniParams and StereoParams registers. This avoids inserting

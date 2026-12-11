@@ -505,8 +505,8 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	ParseParameters p;
 	p.bytecode = pShaderBytecode;
-	p.decompiled = asmText.c_str();
-	p.decompiledSize = asmText.size();
+	p.asmText = asmText.c_str();
+	p.asmTextSize = asmText.size();
 	p.ZeroOutput = false;
 	p.G = &G->runtime.decompiler_settings;
 	const string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);

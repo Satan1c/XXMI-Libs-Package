@@ -1620,7 +1620,9 @@ public:
 		}
 	}
 
-	// TODO: Convert other parsers to use this helper
+	// The other parsers use sscanf_s-based list loops (input/output
+	// signature parsing at ~455/546/655) rather than header scans, so
+	// this helper does not apply to them.
 	static size_t find_next_header(const char *headerid, const char *c, size_t pos, size_t size)
 	{
 		size_t header_len = strlen(headerid);
@@ -6785,27 +6787,27 @@ const string DecompileBinaryHLSL(ParseParameters &params, bool &patched, std::st
 
 		if (shader->dx9Shader)
 		{
-			d.ReadResourceBindingsDX9(params.decompiled, params.decompiledSize);
+			d.ReadResourceBindingsDX9(params.asmText, params.asmTextSize);
 		}
 		else
 		{
-			d.ParseStructureDefinitions(shader, params.decompiled, params.decompiledSize);
-			d.ReadResourceBindings(params.decompiled, params.decompiledSize);
+			d.ParseStructureDefinitions(shader, params.asmText, params.asmTextSize);
+			d.ReadResourceBindings(params.asmText, params.asmTextSize);
 		}
 
-		d.ParseBufferDefinitions(shader, params.decompiled, params.decompiledSize);
+		d.ParseBufferDefinitions(shader, params.asmText, params.asmTextSize);
 		d.WriteResourceDefinitions();
 		d.WriteAddOnDeclarations();
-		d.ParseInputSignature(shader, params.decompiled, params.decompiledSize);
-		d.ParseOutputSignature(params.decompiled, params.decompiledSize);
+		d.ParseInputSignature(shader, params.asmText, params.asmTextSize);
+		d.ParseOutputSignature(params.asmText, params.asmTextSize);
 		if (!params.ZeroOutput)
 		{
-			d.ParseCode(shader, params.decompiled, params.decompiledSize);
+			d.ParseCode(shader, params.asmText, params.asmTextSize);
 		}
 		else
 		{
-			d.ParseCodeOnlyShaderType(shader, params.decompiled, params.decompiledSize);
-			d.WriteZeroOutputSignature(params.decompiled, params.decompiledSize);
+			d.ParseCodeOnlyShaderType(shader, params.asmText, params.asmTextSize);
+			d.WriteZeroOutputSignature(params.asmText, params.asmTextSize);
 		}
 		d.mOutput.push_back('}');
 		d.WriteHeaderDeclarations();

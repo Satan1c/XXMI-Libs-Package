@@ -336,8 +336,8 @@ static string Decompile(ID3DBlob *pShaderByteCode, string *asmText)
 
 	ParseParameters p;
 	p.bytecode = pShaderByteCode->GetBufferPointer();
-	p.decompiled = asmText->c_str();
-	p.decompiledSize = asmText->size();
+	p.asmText = asmText->c_str();
+	p.asmTextSize = asmText->size();
 	p.ZeroOutput = false;
 	p.G = &G->runtime.decompiler_settings;
 	const string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);
@@ -879,7 +879,7 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 	return ReloadShader(G->shaders.SHADER_PATH, fileName, device, nullptr);
 }
 
-// Write the decompiled text as HLSL source code to the txt file.
+// Write the asmText text as HLSL source code to the txt file.
 // Now also writing the ASM text to the bottom of the file, commented out.
 // This keeps the ASM with the HLSL for reference and should be more convenient.
 //
@@ -1042,7 +1042,7 @@ static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 				if (asmText.empty())
 					break;
 
-				// Save the decompiled text, and ASM text into the HLSL .txt source file:
+				// Save the asmText text, and ASM text into the HLSL .txt source file:
 				success = WriteHLSL(&asmText, &hlslText, &errText, hash, iter.second, device, asm_enabled);
 				if (success)
 					break;
