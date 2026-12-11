@@ -39,7 +39,7 @@
 enum class FrameAnalysisOptions;
 class ResourceFilterTarget;
 
-static EnumName_t<const wchar_t *, VariableFlags> VariableFlagNames[] = {
+static constexpr EnumName_t<const wchar_t *, VariableFlags> VariableFlagNames[] = {
 	{L"global",  VariableFlags::GLOBAL},
 	{L"persist", VariableFlags::PERSIST},
 	{L"locked",  VariableFlags::LOCKED},
@@ -164,7 +164,7 @@ enum class D3DCompileFlags {
 	INVALID                            = (signed)0xffffffff,
 };
 SENSIBLE_ENUM(D3DCompileFlags);
-static EnumName_t<const wchar_t *, D3DCompileFlags> D3DCompileFlagNames[] = {
+static constexpr EnumName_t<const wchar_t *, D3DCompileFlags> D3DCompileFlagNames[] = {
 	{L"debug", D3DCompileFlags::DEBUG},
 	{L"skip_validation", D3DCompileFlags::SKIP_VALIDATION},
 	{L"skip_optimization", D3DCompileFlags::SKIP_OPTIMIZATION},
@@ -302,7 +302,7 @@ enum class CustomResourceType {
 	TEXTURE3D,
 	CUBE,
 };
-static EnumName_t<const wchar_t *, CustomResourceType> CustomResourceTypeNames[] = {
+static constexpr EnumName_t<const wchar_t *, CustomResourceType> CustomResourceTypeNames[] = {
 	// Use the same names as HLSL here since they are what shaderhackers
 	// will see in the shaders, even if some of these have no distinction
 	// from our point of view, or are just a misc flag:
@@ -331,7 +331,7 @@ enum class CustomColorSpace {
 	SRGB    = DirectX::WIC_LOADER_FLAGS::WIC_LOADER_FORCE_SRGB,
 	LINEAR  = DirectX::WIC_LOADER_FLAGS::WIC_LOADER_IGNORE_SRGB,
 };
-static EnumName_t<const wchar_t *, CustomColorSpace> CustomColorSpaceNames[] = {
+static constexpr EnumName_t<const wchar_t *, CustomColorSpace> CustomColorSpaceNames[] = {
 	{L"sRGB", CustomColorSpace::SRGB},
 	{L"Linear", CustomColorSpace::LINEAR},
 
@@ -359,7 +359,7 @@ enum class CustomResourceBindFlags {
 	VIDEO_ENCODER   = D3D11_BIND_VIDEO_ENCODER,
 };
 SENSIBLE_ENUM(CustomResourceBindFlags);
-static EnumName_t<const wchar_t *, CustomResourceBindFlags> CustomResourceBindFlagNames[] = {
+static constexpr EnumName_t<const wchar_t *, CustomResourceBindFlags> CustomResourceBindFlagNames[] = {
 	{L"vertex_buffer", CustomResourceBindFlags::VERTEX_BUFFER},
 	{L"index_buffer", CustomResourceBindFlags::INDEX_BUFFER},
 	{L"constant_buffer", CustomResourceBindFlags::CONSTANT_BUFFER},
@@ -382,7 +382,7 @@ enum class DataCacheBindFlags {
 	ALL_MASK = D3D11_BIND_VERTEX_BUFFER | D3D11_BIND_INDEX_BUFFER | D3D11_BIND_CONSTANT_BUFFER,
 };
 SENSIBLE_ENUM(DataCacheBindFlags);
-static EnumName_t<const wchar_t*, DataCacheBindFlags> DataCacheBindFlagNames[] = {
+static constexpr EnumName_t<const wchar_t*, DataCacheBindFlags> DataCacheBindFlagNames[] = {
 	{L"vertex_buffer", DataCacheBindFlags::VERTEX_BUFFER},
 	{L"index_buffer", DataCacheBindFlags::INDEX_BUFFER},
 	{L"constant_buffer", DataCacheBindFlags::CONSTANT_BUFFER},
@@ -539,7 +539,7 @@ enum class PoolIndexType : uint8_t {
 };
 SENSIBLE_ENUM(PoolIndexType);
 
-static EnumName_t<const wchar_t*, PoolIndexType> PoolIndexTypeNames[] = {
+static constexpr EnumName_t<const wchar_t*, PoolIndexType> PoolIndexTypeNames[] = {
 	{L"ring",    PoolIndexType::RING},
 	{L"fifo",    PoolIndexType::FIFO},
 	{L"static",  PoolIndexType::STATIC},
@@ -676,7 +676,7 @@ enum class ResourceCopyTargetType : uint32_t {
 
 };
 SENSIBLE_ENUM(ResourceCopyTargetType);
-static EnumName_t<const wchar_t*, ResourceCopyTargetType> ResourceCopyTargetTypeNames[] = {
+static constexpr EnumName_t<const wchar_t*, ResourceCopyTargetType> ResourceCopyTargetTypeNames[] = {
 	{L"Empty", ResourceCopyTargetType::EMPTY},
 	{L"ConstantBuffer", ResourceCopyTargetType::CONSTANT_BUFFER},
 	{L"ShaderResource", ResourceCopyTargetType::SHADER_RESOURCE},
@@ -747,7 +747,7 @@ enum class ResourceCopyTargetEvaluationMode : uint32_t {
 	SLOT_FILTER               = 0b00100000000000000000000000000000, // ps-t[FilterA]
 };
 SENSIBLE_ENUM(ResourceCopyTargetEvaluationMode);
-static EnumName_t<const wchar_t*, ResourceCopyTargetEvaluationMode> ResourceCopyTargetEvaluationModeNames[] = {
+static constexpr EnumName_t<const wchar_t*, ResourceCopyTargetEvaluationMode> ResourceCopyTargetEvaluationModeNames[] = {
 	{L"Resource", ResourceCopyTargetEvaluationMode::RESOURCE},
 	{L"ResourceIdentity", ResourceCopyTargetEvaluationMode::RESOURCE_IDENTITY},
 	{L"ResourceStride", ResourceCopyTargetEvaluationMode::RESOURCE_STRIDE},
@@ -1174,7 +1174,7 @@ enum class ResourceCopyOptions {
 	UNKNOWN         = 0b1000000000000000, // Parsing encountered unknown options
 };
 SENSIBLE_ENUM(ResourceCopyOptions);
-static EnumName_t<const wchar_t *, ResourceCopyOptions> ResourceCopyOptionNames[] = {
+static constexpr EnumName_t<const wchar_t *, ResourceCopyOptions> ResourceCopyOptionNames[] = {
 	{L"copy", ResourceCopyOptions::COPY},
 	{L"ref", ResourceCopyOptions::REFERENCE},
 	{L"reference", ResourceCopyOptions::REFERENCE},
@@ -1217,7 +1217,7 @@ enum class ResourceFilterTargetType : uint32_t {
 	EMPTY = 0b00000000000000000000000000000010,
 };
 SENSIBLE_ENUM(ResourceFilterTargetType);
-static EnumName_t<const wchar_t*, ResourceFilterTargetType> ResourceFilterTypeNames[] = {
+static constexpr EnumName_t<const wchar_t*, ResourceFilterTargetType> ResourceFilterTypeNames[] = {
 	{L"Filter", ResourceFilterTargetType::FILTER},
 	{L"Empty", ResourceFilterTargetType::EMPTY},
 
@@ -1232,7 +1232,7 @@ enum class ResourceFilterTargetEvaluationMode : uint32_t {
 	CONFIDENCE      = 0b00000000000000000000000000000100,
 };
 SENSIBLE_ENUM(ResourceFilterTargetEvaluationMode);
-static EnumName_t<const wchar_t*, ResourceFilterTargetEvaluationMode> ResourceFilterTargetEvaluationModeNames[] = {
+static constexpr EnumName_t<const wchar_t*, ResourceFilterTargetEvaluationMode> ResourceFilterTargetEvaluationModeNames[] = {
 	{L"FilterIdentity", ResourceFilterTargetEvaluationMode::FILTER_IDENTITY},
 	{L"Format", ResourceFilterTargetEvaluationMode::FORMAT},
 	{L"Confidence", ResourceFilterTargetEvaluationMode::CONFIDENCE},
@@ -1753,7 +1753,7 @@ enum class ParamOverrideType {
 	FPS,
 	RESOURCE_FILTER,
 };
-static EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] = {
+static constexpr EnumName_t<const wchar_t *, ParamOverrideType> ParamOverrideTypeNames[] = {
 	{L"rt_width", ParamOverrideType::RT_WIDTH},
 	{L"rt_height", ParamOverrideType::RT_HEIGHT},
 	{L"res_width", ParamOverrideType::RES_WIDTH},

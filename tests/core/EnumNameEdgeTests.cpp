@@ -22,6 +22,14 @@ static const EnumName_t<const wchar_t*, EdgeFlags> EdgeFlagNames[] = {
 	{ nullptr, EdgeFlags::INVALID },
 };
 
+// Sentinel-less constexpr table: the size-based span API is what lets
+// tables drop the { nullptr, INVALID } terminator.
+static constexpr EnumName_t<const wchar_t*, EdgeFlags> EdgeFlagNoSentinel[] = {
+	{ L"alpha", EdgeFlags::A },
+	{ L"beta", EdgeFlags::B },
+	{ L"gamma", EdgeFlags::C },
+};
+
 int main()
 {
 	// Empty query matches the FIRST entry (quirk, pinned):
@@ -46,6 +54,21 @@ int main()
 	// (SENSIBLE_ENUM provides no int == enum-class operator):
 	EXPECT_EQ(lookup_enum_name(EdgeFlagNames, EdgeFlags::B), L"beta");
 	EXPECT_TRUE(lookup_enum_name(EdgeFlagNames, (EdgeFlags)0x200) == nullptr);
+
+	// Size-based span API on a sentinel-less constexpr table:
+	EXPECT_EQ(lookup_enum_val(EdgeFlagNoSentinel, 3, L"GAMMA", EdgeFlags::INVALID, &found), EdgeFlags::C);
+	EXPECT_TRUE(found);
+	// Prefix variant with count:
+	EXPECT_EQ(lookup_enum_val(EdgeFlagNoSentinel, 3, L"bet", 3, EdgeFlags::INVALID), EdgeFlags::B);
+	// Miss returns the default and clears found:
+	EXPECT_EQ(lookup_enum_val(EdgeFlagNoSentinel, 3, L"zzz", EdgeFlags::INVALID, &found), EdgeFlags::INVALID);
+	EXPECT_TRUE(!found);
+	// Count shorter than the table truncates the scan:
+	EXPECT_EQ(lookup_enum_val(EdgeFlagNoSentinel, 2, L"gamma", EdgeFlags::INVALID, &found), EdgeFlags::INVALID);
+	EXPECT_TRUE(!found);
+	// Span reverse lookup:
+	EXPECT_EQ(lookup_enum_name(EdgeFlagNoSentinel, 3, EdgeFlags::C), L"gamma");
+	EXPECT_TRUE(lookup_enum_name(EdgeFlagNoSentinel, 3, (EdgeFlags)0x200) == nullptr);
 
 	return 0;
 }

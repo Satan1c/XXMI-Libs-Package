@@ -112,5 +112,52 @@ inline T1 lookup_enum_name(const EnumName_t<T1, T2> *enum_names, T3 val)
 	return nullptr;
 }
 
+// Size-based variants: take an explicit element count instead of relying on
+// a NUL sentinel. These work with constexpr tables that have no sentinel and
+// let callers pass std::size(array). The sentinel-based overloads above stay
+// for the existing call sites; new code should prefer these.
+
+template <class T1, class T2, class T3 = const wchar_t*>
+inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, size_t count, T3 name, size_t len, T2 def, bool *found = nullptr)
+{
+	for (size_t i = 0; i < count; i++) {
+		if (!enum_names[i].name)
+			break;
+		if (!enum_icmp_range(name, enum_names[i].name, len)) {
+			if (found)
+				*found = true;
+			return enum_names[i].val;
+		}
+	}
+
+	if (found)
+		*found = false;
+
+	return def;
+}
+
+template <class T1, class T2, class T3 = const wchar_t*>
+inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, size_t count, T3 name, T2 def, bool *found = nullptr)
+{
+	size_t len = 0;
+	while (name[len])
+		len++;
+
+	return lookup_enum_val<T1, T2>(enum_names, count, name, len, def, found);
+}
+
+template <class T1, class T2, class T3 = int>
+inline T1 lookup_enum_name(const EnumName_t<T1, T2> *enum_names, size_t count, T3 val)
+{
+	for (size_t i = 0; i < count; i++) {
+		if (!enum_names[i].name)
+			break;
+		if (val == enum_names[i].val)
+			return enum_names[i].name;
+	}
+
+	return nullptr;
+}
+
 }
 }
