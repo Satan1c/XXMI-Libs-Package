@@ -293,6 +293,15 @@
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\BindHazardBarrier.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\InputLayoutHash.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\DrawRegionMath.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
@@ -607,6 +616,24 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\PoolIndex.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\BindHazardBarrier.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\InputLayoutHash.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\DrawRegionMath.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\PageVersionedCache.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\SubresourceTracking.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\SlotCacheState.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h">
