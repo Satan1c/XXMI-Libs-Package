@@ -763,7 +763,7 @@ static void copy_until_extension(wchar_t *txt_filename, const wchar_t *bin_filen
 	else
 		ext_pos = wcslen(bin_filename);
 
-	StringCchPrintfExW(txt_filename, size, pos, rem, nullptr, L"%.*s", ext_pos, bin_filename);
+	StringCchPrintfExW(txt_filename, size, pos, rem, 0, L"%.*s", ext_pos, bin_filename);
 }
 
 void FrameAnalysisContext::dedupe_buf_filename_txt(const wchar_t *bin_filename,
@@ -776,13 +776,13 @@ void FrameAnalysisContext::dedupe_buf_filename_txt(const wchar_t *bin_filename,
 	copy_until_extension(txt_filename, bin_filename, MAX_PATH, &pos, &rem);
 
 	if (idx != -1)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-%cb%i", type, idx);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-%cb%i", type, idx);
 
 	if (offset)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-offset=%u", offset);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-offset=%u", offset);
 
 	if (stride)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-stride=%u", stride);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-stride=%u", stride);
 
 	if (FAILED(StringCchPrintfW(pos, rem, L".txt")))
 		FALogErr(L"Failed to create buffer filename\n");
@@ -884,33 +884,33 @@ void FrameAnalysisContext::dedupe_buf_filename_vb_txt(const wchar_t *bin_filenam
 
 	copy_until_extension(txt_filename, bin_filename, MAX_PATH, &pos, &rem);
 
-	StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-vb%i", idx);
+	StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-vb%i", idx);
 
 	if (layout) {
 		uint32_t layout_hash = (uint32_t)layout->GetLayoutHash();
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-layout=%08x", layout_hash);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-layout=%08x", layout_hash);
 	}
 
 	if (topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-topology=%S", TopologyStr(topology));
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-topology=%S", TopologyStr(topology));
 
 	if (offset)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-offset=%u", offset);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-offset=%u", offset);
 
 	if (stride)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-stride=%u", stride);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-stride=%u", stride);
 
 	if (first)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-first=%u", first);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-first=%u", first);
 
 	if (count)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-count=%u", count);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-count=%u", count);
 
 	if (call_info && call_info->FirstInstance)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-first_inst=%u", call_info->FirstInstance);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-first_inst=%u", call_info->FirstInstance);
 
 	if (call_info && call_info->InstanceCount)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-inst_count=%u", call_info->InstanceCount);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-inst_count=%u", call_info->InstanceCount);
 
 	if (FAILED(StringCchPrintfW(pos, rem, L".txt")))
 		FALogErr(L"Failed to create vertex buffer filename\n");
@@ -1443,22 +1443,22 @@ void FrameAnalysisContext::dedupe_buf_filename_ib_txt(const wchar_t *bin_filenam
 
 	copy_until_extension(txt_filename, bin_filename, MAX_PATH, &pos, &rem);
 
-	StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-ib");
+	StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-ib");
 
 	if (ib_fmt != DXGI_FORMAT_UNKNOWN)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-format=%S", TexFormatStr(ib_fmt));
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-format=%S", TexFormatStr(ib_fmt));
 
 	if (topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-topology=%S", TopologyStr(topology));
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-topology=%S", TopologyStr(topology));
 
 	if (offset)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-offset=%u", offset);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-offset=%u", offset);
 
 	if (first)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-first=%u", first);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-first=%u", first);
 
 	if (count)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-count=%u", count);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-count=%u", count);
 
 	if (FAILED(StringCchPrintfW(pos, rem, L".txt")))
 		FALogErr(L"Failed to create index buffer filename\n");
@@ -1966,9 +1966,9 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 	size_t rem;
 	HRESULT hr;
 
-	StringCchPrintfExW(filename, size, &pos, &rem, nullptr, L"%ls\\", G->analysis.ANALYSIS_PATH);
+	StringCchPrintfExW(filename, size, &pos, &rem, 0, L"%ls\\", G->analysis.ANALYSIS_PATH);
 	if (GetPassThroughOrigContext1()->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED) {
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"ctx-0x%p\\", this);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"ctx-0x%p\\", this);
 		if (!CreateDeferredFADirectory(filename))
 			return E_FAIL;
 	}
@@ -1977,24 +1977,24 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 		// We don't allow hold to be changed mid-frame due to potential
 		// for filename conflicts, so use def_analyse_options:
 		if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%i.", G->analysis.analyse_frame_no);
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%06i-", draw_call);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%i.", G->analysis.analyse_frame_no);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%06i-", draw_call);
 	}
 
 	if (shader_type)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%cs-", shader_type);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%cs-", shader_type);
 
-	StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%ls", reg);
+	StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%ls", reg);
 	if (idx != -1)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%i", idx);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%i", idx);
 
 	if (analyse_options & FrameAnalysisOptions::FILENAME_REG) {
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-");
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-");
 		// We don't allow hold to be changed mid-frame due to potential
 		// for filename conflicts, so use def_analyse_options:
 		if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%i.", G->analysis.analyse_frame_no);
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%06i", draw_call);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%i.", G->analysis.analyse_frame_no);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%06i", draw_call);
 	}
 
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
@@ -2021,40 +2021,40 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 		try {
 			info = &G->resources.mResourceInfo.at(orig_hash);
 			if (info->hash_contaminated) {
-				StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"=!");
+				StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"=!");
 				if (!info->map_contamination.empty())
-					StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"M");
+					StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"M");
 				if (!info->update_contamination.empty())
-					StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"U");
+					StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"U");
 				if (!info->copy_contamination.empty())
-					StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"C");
+					StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"C");
 				if (!info->region_contamination.empty())
-					StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"S");
-				StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"!");
+					StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"S");
+				StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"!");
 			}
 		} catch (std::out_of_range) {}
 
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"=%08x", hash);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"=%08x", hash);
 
 		if (hash != orig_hash)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"(%08x)", orig_hash);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"(%08x)", orig_hash);
 	}
 	if (analyse_options & FrameAnalysisOptions::FILENAME_HANDLE)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"@%p", handle);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"@%p", handle);
 
 	if (compute) {
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-cs=%016I64x", mCurrentComputeShader);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-cs=%016I64x", mCurrentComputeShader);
 	} else {
 		if (mCurrentVertexShader)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-vs=%016I64x", mCurrentVertexShader);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-vs=%016I64x", mCurrentVertexShader);
 		if (mCurrentHullShader)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-hs=%016I64x", mCurrentHullShader);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-hs=%016I64x", mCurrentHullShader);
 		if (mCurrentDomainShader)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-ds=%016I64x", mCurrentDomainShader);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-ds=%016I64x", mCurrentDomainShader);
 		if (mCurrentGeometryShader)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-gs=%016I64x", mCurrentGeometryShader);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-gs=%016I64x", mCurrentGeometryShader);
 		if (mCurrentPixelShader)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"-ps=%016I64x", mCurrentPixelShader);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-ps=%016I64x", mCurrentPixelShader);
 	}
 
 	hr = StringCchPrintfW(pos, rem, L".XXX");
@@ -2075,9 +2075,9 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 	size_t rem;
 	HRESULT hr;
 
-	StringCchPrintfExW(filename, size, &pos, &rem, nullptr, L"%ls\\", G->analysis.ANALYSIS_PATH);
+	StringCchPrintfExW(filename, size, &pos, &rem, 0, L"%ls\\", G->analysis.ANALYSIS_PATH);
 	if (GetPassThroughOrigContext1()->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED) {
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"ctx-0x%p\\", this);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"ctx-0x%p\\", this);
 		if (!CreateDeferredFADirectory(filename))
 			return E_FAIL;
 	}
@@ -2085,10 +2085,10 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 	// We don't allow hold to be changed mid-frame due to potential
 	// for filename conflicts, so use def_analyse_options:
 	if (G->analysis.def_analyse_options & FrameAnalysisOptions::HOLD)
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%i.", G->analysis.analyse_frame_no);
-	StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%06i.%i-", draw_call, non_draw_call_dump_counter);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%i.", G->analysis.analyse_frame_no);
+	StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%06i.%i-", draw_call, non_draw_call_dump_counter);
 
-	StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"%s", type);
+	StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"%s", type);
 
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 	try {
@@ -2103,28 +2103,28 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 		try {
 			info = &G->resources.mResourceInfo.at(orig_hash);
 			if (info->hash_contaminated) {
-				StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"=!");
+				StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"=!");
 				if (!info->map_contamination.empty())
-					StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"M");
+					StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"M");
 				if (!info->update_contamination.empty())
-					StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"U");
+					StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"U");
 				if (!info->copy_contamination.empty())
-					StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"C");
+					StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"C");
 				if (!info->region_contamination.empty())
-					StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"S");
-				StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"!");
+					StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"S");
+				StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"!");
 			}
 		} catch (std::out_of_range) {}
 
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"=%08x", hash);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"=%08x", hash);
 
 		if (hash != orig_hash)
-			StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"(%08x)", orig_hash);
+			StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"(%08x)", orig_hash);
 	}
 
 	// Always do this for update/unmap resource dumps since hashes are likely to clash:
 	if (force_filename_handle || (analyse_options & FrameAnalysisOptions::FILENAME_HANDLE))
-		StringCchPrintfExW(pos, rem, &pos, &rem, nullptr, L"@%p", handle);
+		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"@%p", handle);
 
 	hr = StringCchPrintfW(pos, rem, L".XXX");
 	if (FAILED(hr))
