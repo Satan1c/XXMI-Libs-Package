@@ -14,17 +14,17 @@ static std::wstring lowercase(const std::wstring &name)
 
 void OperandRegistry::add_resolver(OperandStage stage, OperandResolver resolver)
 {
-	resolvers[static_cast<size_t>(stage)].push_back(std::move(resolver));
+	resolvers[static_cast<size_t>(stage)].push_back(resolver);
 }
 
-void OperandRegistry::add_keyword(const std::wstring &name, OperandFactory factory)
+void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t param)
 {
-	keywords[lowercase(name)] = std::move(factory);
+	keywords[lowercase(name)] = Keyword{factory, kind, param};
 }
 
 std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const
 {
-	for (const OperandResolver &resolver : resolvers[static_cast<size_t>(stage)]) {
+	for (OperandResolver resolver : resolvers[static_cast<size_t>(stage)]) {
 		if (auto node = resolver(token, context))
 			return node;
 	}
@@ -36,7 +36,7 @@ std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const 
 	if (keyword == keywords.end())
 		return nullptr;
 
-	return keyword->second();
+	return keyword->second.factory(keyword->second.kind, keyword->second.param);
 }
 
 bool OperandRegistry::empty() const
@@ -50,14 +50,6 @@ bool OperandRegistry::empty() const
 	}
 
 	return true;
-}
-
-void OperandRegistry::clear()
-{
-	for (auto &stage : resolvers)
-		stage.clear();
-
-	keywords.clear();
 }
 
 }

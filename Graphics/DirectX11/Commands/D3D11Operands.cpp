@@ -5,28 +5,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 using namespace xxmi;
 
 namespace {
-
-template <float (*Read)(CommandListState &)>
-class StateReadOperand final : public D3D11StateOperand<StateReadOperand<Read>> {
-public:
-	float read(CommandListState &state) { return Read(state); }
-};
-
-template <typename Node>
-void add_keyword_node(OperandRegistry &registry, const wchar_t *name)
-{
-	registry.add_keyword(name, [] { return std::make_shared<Node>(); });
-}
-
-template <float (*Read)(CommandListState &)>
-void add_state_keyword(OperandRegistry &registry, const wchar_t *name)
-{
-	add_keyword_node<StateReadOperand<Read>>(registry, name);
-}
 
 float read_rt_width(CommandListState &state)
 {
@@ -50,13 +33,20 @@ float read_window_height(CommandListState &state)
 	return HeuristicGetWindowHeight(&state);
 }
 
-template <auto Member>
-float read_call_info(CommandListState &state)
+float read_call_info(CommandListState &state, uint32_t DrawMetadata::*member)
 {
 	if (!state.call_info)
 		return 0;
 
-	return (float)(state.call_info->*Member);
+	return (float)(state.call_info->*member);
+}
+
+float read_draw_type(CommandListState &state)
+{
+	if (!state.call_info)
+		return 0;
+
+	return (float)state.call_info->type;
 }
 
 float read_cursor_visible(CommandListState &state)
@@ -149,18 +139,132 @@ float read_dispatch_number(CommandListState &state)
 	return (float)state.mContext->GetDispatchNumber();
 }
 
-template <LONG RECT::*Side>
-class ScissorOperand final : public D3D11StateOperand<ScissorOperand<Side>> {
-public:
-	unsigned index;
+enum class ScissorSide : uint32_t { Left, Top, Right, Bottom };
 
-	explicit ScissorOperand(unsigned index) : index(index) {}
+class ScissorOperand final : public D3D11StateOperand<ScissorOperand> {
+public:
+	ScissorOperand(ScissorSide side, unsigned index) : side(side), index(index) {}
 
 	float read(CommandListState &state)
 	{
 		UpdateScissorInfo(&state);
-		return (float)(state.scissor_rects[index].*Side);
+		const RECT &rect = state.scissor_rects[index];
+
+		switch (side) {
+		case ScissorSide::Left:
+			return (float)rect.left;
+		case ScissorSide::Top:
+			return (float)rect.top;
+		case ScissorSide::Right:
+			return (float)rect.right;
+		case ScissorSide::Bottom:
+			return (float)rect.bottom;
+		}
+
+		return 0;
 	}
+
+private:
+	ScissorSide side;
+	unsigned index;
+};
+
+enum class StateKind : uint32_t {
+	VertexCount,
+	IndexCount,
+	InstanceCount,
+	FirstVertex,
+	FirstIndex,
+	FirstInstance,
+	ThreadGroupCountX,
+	ThreadGroupCountY,
+	ThreadGroupCountZ,
+	IndirectOffset,
+	DrawType,
+	DrawNumber,
+	DispatchNumber,
+	RtWidth,
+	RtHeight,
+	WindowWidth,
+	WindowHeight,
+	CursorVisible,
+	CursorScreenX,
+	CursorScreenY,
+	CursorWindowX,
+	CursorWindowY,
+	CursorX,
+	CursorY,
+	CursorHotspotX,
+	CursorHotspotY,
+};
+
+// Every operand that is a plain read of the command list state.
+class StateReadOperand final : public D3D11StateOperand<StateReadOperand> {
+public:
+	explicit StateReadOperand(StateKind kind) : kind(kind) {}
+
+	float read(CommandListState &state)
+	{
+		switch (kind) {
+		case StateKind::VertexCount:
+			return read_call_info(state, &DrawMetadata::VertexCount);
+		case StateKind::IndexCount:
+			return read_call_info(state, &DrawMetadata::IndexCount);
+		case StateKind::InstanceCount:
+			return read_call_info(state, &DrawMetadata::InstanceCount);
+		case StateKind::FirstVertex:
+			return read_call_info(state, &DrawMetadata::FirstVertex);
+		case StateKind::FirstIndex:
+			return read_call_info(state, &DrawMetadata::FirstIndex);
+		case StateKind::FirstInstance:
+			return read_call_info(state, &DrawMetadata::FirstInstance);
+		case StateKind::ThreadGroupCountX:
+			return read_call_info(state, &DrawMetadata::ThreadGroupCountX);
+		case StateKind::ThreadGroupCountY:
+			return read_call_info(state, &DrawMetadata::ThreadGroupCountY);
+		case StateKind::ThreadGroupCountZ:
+			return read_call_info(state, &DrawMetadata::ThreadGroupCountZ);
+		case StateKind::IndirectOffset:
+			return read_call_info(state, &DrawMetadata::args_offset);
+		case StateKind::DrawType:
+			return read_draw_type(state);
+		case StateKind::DrawNumber:
+			return read_draw_number(state);
+		case StateKind::DispatchNumber:
+			return read_dispatch_number(state);
+		case StateKind::RtWidth:
+			return read_rt_width(state);
+		case StateKind::RtHeight:
+			return read_rt_height(state);
+		case StateKind::WindowWidth:
+			return read_window_width(state);
+		case StateKind::WindowHeight:
+			return read_window_height(state);
+		case StateKind::CursorVisible:
+			return read_cursor_visible(state);
+		case StateKind::CursorScreenX:
+			return read_cursor_screen_x(state);
+		case StateKind::CursorScreenY:
+			return read_cursor_screen_y(state);
+		case StateKind::CursorWindowX:
+			return read_cursor_window_x(state);
+		case StateKind::CursorWindowY:
+			return read_cursor_window_y(state);
+		case StateKind::CursorX:
+			return read_cursor_x(state);
+		case StateKind::CursorY:
+			return read_cursor_y(state);
+		case StateKind::CursorHotspotX:
+			return read_cursor_hotspot_x(state);
+		case StateKind::CursorHotspotY:
+			return read_cursor_hotspot_y(state);
+		}
+
+		return 0;
+	}
+
+private:
+	StateKind kind;
 };
 
 class ShaderOperand final : public D3D11StateOperand<ShaderOperand> {
@@ -254,16 +358,24 @@ std::shared_ptr<OperandNode> resolve_ini_param(const std::wstring &token, const 
 	return std::make_shared<IniParamOperand>(param);
 }
 
+struct ScissorSideName {
+	const wchar_t *name;
+	ScissorSide side;
+};
+
+constexpr ScissorSideName scissor_side_names[] = {
+	{L"left", ScissorSide::Left},
+	{L"top", ScissorSide::Top},
+	{L"right", ScissorSide::Right},
+	{L"bottom", ScissorSide::Bottom},
+};
+
 std::shared_ptr<OperandNode> make_scissor(const wchar_t *side, unsigned index)
 {
-	if (!wcscmp(side, L"left"))
-		return std::make_shared<ScissorOperand<&RECT::left>>(index);
-	if (!wcscmp(side, L"top"))
-		return std::make_shared<ScissorOperand<&RECT::top>>(index);
-	if (!wcscmp(side, L"right"))
-		return std::make_shared<ScissorOperand<&RECT::right>>(index);
-	if (!wcscmp(side, L"bottom"))
-		return std::make_shared<ScissorOperand<&RECT::bottom>>(index);
+	for (const ScissorSideName &entry : scissor_side_names) {
+		if (!wcscmp(side, entry.name))
+			return std::make_shared<ScissorOperand>(entry.side, index);
+	}
 
 	return nullptr;
 }
@@ -287,11 +399,23 @@ std::shared_ptr<OperandNode> make_constant(float value)
 	return std::make_shared<ConstantNode>(value);
 }
 
+constexpr std::wstring_view dxgi_format_prefix = L"dxgi_format_";
+constexpr std::wstring_view d3d11_bind_prefix = L"d3d11_bind_";
+
+// The shortest suffix each prefix is followed by in a valid keyword.
+constexpr size_t dxgi_format_min_suffix = 2;
+constexpr size_t d3d11_bind_min_suffix = 7;
+
+bool has_keyword_prefix(const std::wstring &token, std::wstring_view prefix, size_t min_suffix)
+{
+	return token.size() >= prefix.size() + min_suffix && !token.compare(0, prefix.size(), prefix);
+}
+
 // The keywords that stand for a constant picked by a suffix:
 // `dxgi_format_*` and `d3d11_bind_*`.
 std::shared_ptr<OperandNode> resolve_constant_keyword(const std::wstring &token, const OperandContext &)
 {
-	if (token.size() >= 14 && !wcsncmp(token.c_str(), L"dxgi_format_", 12)) {
+	if (has_keyword_prefix(token, dxgi_format_prefix, dxgi_format_min_suffix)) {
 		float format = (float)ParseFormatString(token.c_str(), false);
 		if (format == -1.0f)
 			return nullptr;
@@ -299,9 +423,9 @@ std::shared_ptr<OperandNode> resolve_constant_keyword(const std::wstring &token,
 		return make_constant(format);
 	}
 
-	if (token.size() >= 18 && !wcsncmp(token.c_str(), L"d3d11_bind_", 11)) {
+	if (has_keyword_prefix(token, d3d11_bind_prefix, d3d11_bind_min_suffix)) {
 		CustomResourceBindFlags flags = lookup_enum_val<const wchar_t *, CustomResourceBindFlags>(
-			CustomResourceBindFlagNames, token.c_str() + 11, CustomResourceBindFlags::INVALID);
+			CustomResourceBindFlagNames, token.c_str() + d3d11_bind_prefix.size(), CustomResourceBindFlags::INVALID);
 
 		if (flags == CustomResourceBindFlags::INVALID)
 			return nullptr;
@@ -323,52 +447,71 @@ void register_resolvers(OperandRegistry &registry)
 	registry.add_resolver(OperandStage::Shader, resolve_shader);
 }
 
-void register_draw_keywords(OperandRegistry &registry)
-{
-	add_state_keyword<read_call_info<&DrawMetadata::VertexCount>>(registry, L"vertex_count");
-	add_state_keyword<read_call_info<&DrawMetadata::IndexCount>>(registry, L"index_count");
-	add_state_keyword<read_call_info<&DrawMetadata::InstanceCount>>(registry, L"instance_count");
-	add_state_keyword<read_call_info<&DrawMetadata::FirstVertex>>(registry, L"first_vertex");
-	add_state_keyword<read_call_info<&DrawMetadata::FirstIndex>>(registry, L"first_index");
-	add_state_keyword<read_call_info<&DrawMetadata::FirstInstance>>(registry, L"first_instance");
-	add_state_keyword<read_call_info<&DrawMetadata::ThreadGroupCountX>>(registry, L"thread_group_count_x");
-	add_state_keyword<read_call_info<&DrawMetadata::ThreadGroupCountY>>(registry, L"thread_group_count_y");
-	add_state_keyword<read_call_info<&DrawMetadata::ThreadGroupCountZ>>(registry, L"thread_group_count_z");
-	add_state_keyword<read_call_info<&DrawMetadata::args_offset>>(registry, L"indirect_offset");
-	add_state_keyword<read_call_info<&DrawMetadata::type>>(registry, L"draw_type");
-	add_state_keyword<read_draw_number>(registry, L"draw_number");
-	add_state_keyword<read_dispatch_number>(registry, L"dispatch_number");
-}
-
-void register_window_keywords(OperandRegistry &registry)
-{
-	add_state_keyword<read_rt_width>(registry, L"rt_width");
-	add_state_keyword<read_rt_height>(registry, L"rt_height");
-	add_state_keyword<read_window_width>(registry, L"window_width");
-	add_state_keyword<read_window_height>(registry, L"window_height");
-	add_keyword_node<EffectiveDpiOperand>(registry, L"effective_dpi");
-}
-
-void register_cursor_keywords(OperandRegistry &registry)
-{
-	add_state_keyword<read_cursor_visible>(registry, L"cursor_showing");
-	add_state_keyword<read_cursor_screen_x>(registry, L"cursor_screen_x");
-	add_state_keyword<read_cursor_screen_y>(registry, L"cursor_screen_y");
-	add_state_keyword<read_cursor_window_x>(registry, L"cursor_window_x");
-	add_state_keyword<read_cursor_window_y>(registry, L"cursor_window_y");
-	add_state_keyword<read_cursor_x>(registry, L"cursor_x");
-	add_state_keyword<read_cursor_y>(registry, L"cursor_y");
-	add_state_keyword<read_cursor_hotspot_x>(registry, L"cursor_hotspot_x");
-	add_state_keyword<read_cursor_hotspot_y>(registry, L"cursor_hotspot_y");
-}
+constexpr KeywordRow<StateKind> state_keywords[] = {
+	{L"vertex_count", StateKind::VertexCount},
+	{L"index_count", StateKind::IndexCount},
+	{L"instance_count", StateKind::InstanceCount},
+	{L"first_vertex", StateKind::FirstVertex},
+	{L"first_index", StateKind::FirstIndex},
+	{L"first_instance", StateKind::FirstInstance},
+	{L"thread_group_count_x", StateKind::ThreadGroupCountX},
+	{L"thread_group_count_y", StateKind::ThreadGroupCountY},
+	{L"thread_group_count_z", StateKind::ThreadGroupCountZ},
+	{L"indirect_offset", StateKind::IndirectOffset},
+	{L"draw_type", StateKind::DrawType},
+	{L"draw_number", StateKind::DrawNumber},
+	{L"dispatch_number", StateKind::DispatchNumber},
+	{L"rt_width", StateKind::RtWidth},
+	{L"rt_height", StateKind::RtHeight},
+	{L"window_width", StateKind::WindowWidth},
+	{L"window_height", StateKind::WindowHeight},
+	{L"cursor_showing", StateKind::CursorVisible},
+	{L"cursor_screen_x", StateKind::CursorScreenX},
+	{L"cursor_screen_y", StateKind::CursorScreenY},
+	{L"cursor_window_x", StateKind::CursorWindowX},
+	{L"cursor_window_y", StateKind::CursorWindowY},
+	{L"cursor_x", StateKind::CursorX},
+	{L"cursor_y", StateKind::CursorY},
+	{L"cursor_hotspot_x", StateKind::CursorHotspotX},
+	{L"cursor_hotspot_y", StateKind::CursorHotspotY},
+};
 
 // Without an index these read scissor rectangle 0.
-void register_scissor_keywords(OperandRegistry &registry)
+constexpr KeywordRow<ScissorSide> scissor_keywords[] = {
+	{L"scissor_left", ScissorSide::Left},
+	{L"scissor_top", ScissorSide::Top},
+	{L"scissor_right", ScissorSide::Right},
+	{L"scissor_bottom", ScissorSide::Bottom},
+};
+
+// The keywords that need neither the command list state nor a plain read of it.
+enum class StandaloneKind : uint32_t { EffectiveDpi, ResourceFilter };
+
+constexpr KeywordRow<StandaloneKind> standalone_keywords[] = {
+	{L"effective_dpi", StandaloneKind::EffectiveDpi},
+	{L"resource_filter", StandaloneKind::ResourceFilter},
+};
+
+std::shared_ptr<OperandNode> make_state_read(uint32_t kind, uint32_t)
 {
-	registry.add_keyword(L"scissor_left", [] { return std::make_shared<ScissorOperand<&RECT::left>>(0); });
-	registry.add_keyword(L"scissor_top", [] { return std::make_shared<ScissorOperand<&RECT::top>>(0); });
-	registry.add_keyword(L"scissor_right", [] { return std::make_shared<ScissorOperand<&RECT::right>>(0); });
-	registry.add_keyword(L"scissor_bottom", [] { return std::make_shared<ScissorOperand<&RECT::bottom>>(0); });
+	return std::make_shared<StateReadOperand>(static_cast<StateKind>(kind));
+}
+
+std::shared_ptr<OperandNode> make_scissor_keyword(uint32_t kind, uint32_t index)
+{
+	return std::make_shared<ScissorOperand>(static_cast<ScissorSide>(kind), index);
+}
+
+std::shared_ptr<OperandNode> make_standalone(uint32_t kind, uint32_t)
+{
+	switch (static_cast<StandaloneKind>(kind)) {
+	case StandaloneKind::EffectiveDpi:
+		return std::make_shared<EffectiveDpiOperand>();
+	case StandaloneKind::ResourceFilter:
+		return std::make_shared<ResourceFilterOperand>();
+	}
+
+	return nullptr;
 }
 
 }
@@ -376,10 +519,8 @@ void register_scissor_keywords(OperandRegistry &registry)
 void RegisterD3D11Operands(OperandRegistry &registry)
 {
 	register_resolvers(registry);
-	register_draw_keywords(registry);
-	register_window_keywords(registry);
-	register_cursor_keywords(registry);
-	register_scissor_keywords(registry);
 
-	add_keyword_node<ResourceFilterOperand>(registry, L"resource_filter");
+	registry.add_keywords(state_keywords, make_state_read);
+	registry.add_keywords(scissor_keywords, make_scissor_keyword);
+	registry.add_keywords(standalone_keywords, make_standalone);
 }

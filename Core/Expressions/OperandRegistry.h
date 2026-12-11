@@ -1,6 +1,7 @@
 #pragma once
 
-#include <functional>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -27,11 +28,22 @@ enum class OperandStage {
 	Target,
 	Filter,
 	Shader,
+	Count,
 };
 
 // Returns null when the token is not an operand of this resolver's kind.
-using OperandResolver = std::function<std::shared_ptr<OperandNode>(const std::wstring &token, const OperandContext &context)>;
-using OperandFactory = std::function<std::shared_ptr<OperandNode>()>;
+using OperandResolver = std::shared_ptr<OperandNode> (*)(const std::wstring &token, const OperandContext &context);
+
+// Builds the operand of a keyword from the kind and param of its table row.
+using OperandFactory = std::shared_ptr<OperandNode> (*)(uint32_t kind, uint32_t param);
+
+// A row of a keyword table: constexpr data, one table per operand category.
+template <typename Kind>
+struct KeywordRow {
+	const wchar_t *name;
+	Kind kind;
+	uint32_t param = 0;
+};
 
 // Maps operand names to the nodes that read them.
 // Filled by explicit registration before any expression is parsed;
@@ -41,18 +53,30 @@ public:
 	void add_resolver(OperandStage stage, OperandResolver resolver);
 
 	// Matched case-insensitively against a whole token in the Keyword stage.
-	void add_keyword(const std::wstring &name, OperandFactory factory);
+	void add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t param = 0);
+
+	template <typename Kind, size_t Count>
+	void add_keywords(const KeywordRow<Kind> (&rows)[Count], OperandFactory factory)
+	{
+		for (const KeywordRow<Kind> &row : rows)
+			add_keyword(row.name, factory, static_cast<uint32_t>(row.kind), row.param);
+	}
 
 	std::shared_ptr<OperandNode> resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const;
 
 	bool empty() const;
-	void clear();
 
 private:
-	static constexpr size_t stage_count = 8;
+	static constexpr size_t stage_count = static_cast<size_t>(OperandStage::Count);
+
+	struct Keyword {
+		OperandFactory factory;
+		uint32_t kind;
+		uint32_t param;
+	};
 
 	std::vector<OperandResolver> resolvers[stage_count];
-	std::unordered_map<std::wstring, OperandFactory> keywords;
+	std::unordered_map<std::wstring, Keyword> keywords;
 };
 
 // Registers the operands that read only Core state:
