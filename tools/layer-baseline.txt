@@ -29,7 +29,6 @@ Graphics/DirectX11/globals.h -> ../../Platform/Windows/lock.h
 [unresolved]
 # Quoted includes that resolve only through a build include path.
 Graphics/Common/version.h -> version.generated.h
-Graphics/DirectX11/Commands/BindHazards.cpp -> ../../Core/BindHazardBarrier.h
 Graphics/DirectX11/D3D11Context.cpp -> com_ptr.hpp
 Graphics/DirectX11/D3D11Context.cpp -> com_utils.hpp
 Graphics/DirectX11/D3D11Device.cpp -> com_ptr.hpp
@@ -38,7 +37,6 @@ Graphics/DirectX11/D3D11Device.h -> dxgi_device.hpp
 Graphics/DirectX11/D3D11SwapChain.cpp -> com_ptr.hpp
 Graphics/DirectX11/D3D11SwapChain.cpp -> com_utils.hpp
 Graphics/DirectX11/D3D11SwapChain.cpp -> dll_log.hpp
-Graphics/DirectX11/Diagnostics/Hunting.cpp -> DecompileHLSL.h
 Graphics/DirectX11/Diagnostics/Hunting.cpp -> ScreenGrab.h
 Graphics/DirectX11/Diagnostics/Hunting.cpp -> wincodec.h
 Graphics/DirectX11/Diagnostics/Overlay.cpp -> SimpleMath.h
@@ -51,8 +49,6 @@ Graphics/DirectX11/Diagnostics/Overlay.h -> SpriteFont.h
 Graphics/DirectX11/Diagnostics/Overlay.h -> VertexTypes.h
 Graphics/DirectX11/IniHandler.cpp -> vector
 Graphics/DirectX11/Shaders/ByteCodeReader.cpp -> um/d3d11TokenizedProgramFormat.hpp
-Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp -> D3D_Shaders\stdafx.h
-Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp -> DecompileHLSL.h
 Graphics/DirectX11/d3d11.cpp -> d3d11_device.hpp
 Graphics/DirectX11/d3d11.cpp -> d3d11_device_context.hpp
 Graphics/DirectX11/d3d11.cpp -> dll_log.hpp
@@ -68,8 +64,6 @@ Graphics/DirectX11/d3d11on12.cpp -> dll_log.hpp
 Graphics/DirectX11/d3d11on12.cpp -> dxgi/dxgi_adapter.hpp
 Graphics/DirectX11/d3d11on12.cpp -> dxgi/dxgi_factory.hpp
 Graphics/DirectX11/d3d11on12.cpp -> hook_manager.hpp
-Graphics/DirectX11/globals.h -> DecompileHLSL.h
 Graphics/DirectX11/globals.h -> DirectXMath.h
-Graphics/DirectX11/util.h -> D3D_Shaders\stdafx.h
 Graphics/DirectX11/util.h -> crc32c.h
 Platform/Windows/ReShadeRuntime.hpp -> dll_main.h

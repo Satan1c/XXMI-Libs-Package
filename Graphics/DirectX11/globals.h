@@ -12,7 +12,7 @@
 #include "../../Platform/Windows/DllMain.h"
 #include "DirectXMath.h"
 #include "util.h"
-#include "DecompileHLSL.h"
+#include "../../HLSLDecompiler/DecompileHLSL.h"
 
 #include "../../Core/State/CoreState.h"
 #include "Resources/ResourceHash.h"

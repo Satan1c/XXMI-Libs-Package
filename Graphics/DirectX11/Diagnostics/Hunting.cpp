@@ -9,7 +9,7 @@
 #include "wincodec.h"
 
 #include "../util.h"
-#include "DecompileHLSL.h"
+#include "../../../HLSLDecompiler/DecompileHLSL.h"
 #include "../../../Platform/Windows/input.h"
 #include "../globals.h"
 #include "../IniHandler.h"

@@ -15,15 +15,15 @@
 #include <D3Dcompiler.h>
 #include <DirectXMath.h>
 
-#include "Graphics/Common/version.h"
-#include "Graphics/Common/log.h"
+#include "../Common/version.h"
+#include "../Common/log.h"
 #include "crc32c.h"
-#include "Graphics/Common/util_min.h"
+#include "../Common/util_min.h"
 #include "../../Core/Hash.h"
 #include "../../Core/IniParam.h"
 #include "../../Core/FpsCounter.h"
 
-#include "D3D_Shaders\stdafx.h"
+#include "../../D3D_Shaders/stdafx.h"
 
 // Sets the threshold for warning about IniParams size. The larger IniParams is
 // the more CPU -> GPU bandwidth we will require to update it, so we want to

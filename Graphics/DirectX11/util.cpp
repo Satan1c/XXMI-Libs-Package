@@ -10,8 +10,8 @@
 #include <exception>
 
 // FIXME: Move any dependencies from these headers into common:
-#include "Graphics/DirectX11/D3D11Device.h"
-#include "Graphics/DirectX11/D3D11Context.h"
+#include "D3D11Device.h"
+#include "D3D11Context.h"
 
 // Sometimes game directories get funny permissions that cause us problems. I
 // have no clue how or why this happens, and the usual way to deal with it is
