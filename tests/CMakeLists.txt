@@ -95,6 +95,19 @@ xxmi_add_test(IniHostTests
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
+xxmi_add_test(ExpressionGrammarTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ExpressionGrammarTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionLexer.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionGrammar.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/ExpressionNode.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandNode.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandRegistry.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/CoreOperands.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/Operators.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/OperatorDefinitions.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
 xxmi_add_test(IniParserHostileTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniParserHostileTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniParser.cpp
