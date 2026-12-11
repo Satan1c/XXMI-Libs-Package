@@ -285,7 +285,6 @@ set(XXMI_D3D12_SOURCES
   "Graphics/DirectX11/Shaders/D3D11CustomShader.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderBindings.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderOverrides.cpp"
   "Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp"  "Script/Ini/IniProgram.cpp"  "Script/Host/IniHost.cpp"
   "Core/Hash.cpp"  "Core/PoolIndex.cpp"  "Core/Commands/CopyCommandList.cpp"
-  "Core/BindHazardBarrier.cpp"  "Core/InputLayoutHash.cpp"  "Core/DrawRegionMath.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES
@@ -304,9 +303,9 @@ set(XXMI_STDCPP17_SOURCES
 )
 
 # BinaryDecompiler static library (mirrors BinaryDecompiler/BinaryDecompiler.vcxproj,
-# a ProjectReference of BOTH dll vcxprojs). Pure shader-decompiler logic: no
-# Win32 API, so no UNICODE/_UNICODE and no extra defines beyond NDEBUG in the
-# non-Debug configs. The dll targets link it via target_link_libraries below.
+# a ProjectReference of BOTH dll vcxprojs). The vcxproj sets CharacterSet
+# Unicode, so UNICODE/_UNICODE are defined even though the code makes no Win32
+# calls. The dll targets link it via target_link_libraries below.
 add_library(xxmi_binary_decompiler STATIC
   "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/decode.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/decodeDX9.cpp"
@@ -318,7 +317,14 @@ target_include_directories(xxmi_binary_decompiler PRIVATE
 
 target_compile_options(xxmi_binary_decompiler PRIVATE "/W3" "/EHa") # BinaryDecompiler.vcxproj uses ExceptionHandling=Async
 target_compile_definitions(xxmi_binary_decompiler PRIVATE
+  UNICODE
+  _UNICODE
   "$<${XXMI_RELEASEISH}:NDEBUG>")
+
+# BufferSecurityCheck=false in the vcxproj Release and Zip Release configs;
+# Debug keeps the CMake /GS default.
+target_compile_options(xxmi_binary_decompiler PRIVATE
+  "$<${XXMI_RELEASEISH}:/GS->")
 
 # BinaryDecompiler.vcxproj sets no LanguageStandard, so MSBuild uses the v143
 # default (C++14). The root project sets CMAKE_CXX_STANDARD 20, which this
@@ -329,7 +335,8 @@ set_target_properties(xxmi_binary_decompiler PROPERTIES
   CXX_STANDARD_REQUIRED ON)
 
 set_target_properties(xxmi_binary_decompiler PROPERTIES
-  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+  INTERPROCEDURAL_OPTIMIZATION "$<${XXMI_RELEASEISH}:ON>")
 
 xxmi_add_windows_dll(
   TARGET_NAME xxmi_d3d11
