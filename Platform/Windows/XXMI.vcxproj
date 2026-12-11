@@ -348,7 +348,6 @@
     <ClInclude Include="..\..\Core\Commands\PoolRangeCopy.h" />
     <ClInclude Include="..\..\Core\Commands\ResetPerFrameLimits.h" />
     <ClInclude Include="..\..\Core\Commands\FilterCopy.h" />
-    <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="DirectX11.rc" />

@@ -70,8 +70,6 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/ResetPerFrameLimitsTests.cpp -o /tmp/t9 && /tmp/t9
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/FilterCopyTests.cpp -o /tmp/t10 && /tmp/t10
-clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  tests/core/ConditionalSlotCopyTests.cpp -o /tmp/t11 && /tmp/t11
 \`\`\`
 
 The `make test` target (root Makefile) is the CMake/CTest equivalent of these commands: it builds the full test set with the same flags (C++20, -Wall -Wextra -Werror, ASan/UBSan) and runs them via ctest. The raw clang++ commands above remain the ground truth; the CMake path automates the same proof for CI and Linux validation.

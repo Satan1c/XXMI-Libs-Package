@@ -737,9 +737,6 @@
     <ClInclude Include="..\..\Core\Commands\FilterCopy.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h">
-      <Filter>Core</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Third-Party Dependencies">

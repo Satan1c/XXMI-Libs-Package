@@ -63,8 +63,6 @@ xxmi_add_test(t9_ResetPerFrameLimits
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResetPerFrameLimitsTests.cpp)
 xxmi_add_test(t10_FilterCopy
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterCopyTests.cpp)
-xxmi_add_test(t11_ConditionalSlotCopy
-    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ConditionalSlotCopyTests.cpp)
 
 # Standalone Core test binaries (outside the doc gate, same flags).
 xxmi_add_test(HashTests
