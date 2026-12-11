@@ -109,7 +109,7 @@ bool xxmi::d3d11::D3D11Context::MapTrackRegionHashes(ID3D11Resource* pResource, 
 	D3D11_BUFFER_DESC buf_desc;
 	((ID3D11Buffer*)pResource)->GetDesc(&buf_desc);
 
-	return (buf_desc.BindFlags & (D3D11_BIND_FLAG)G->cache_resource_data) != 0;
+	return (buf_desc.BindFlags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0;
 }
 
 void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
@@ -183,7 +183,7 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource
 
 	// Divert CB or IB or VB buffer for use in region hashes system cache.
 	// Data will be copied during TrackAndDivertUnmap from allocated replacement.
-	if (!divert && G->cache_resource_data != DataCacheBindFlags::INVALID)
+	if (!divert && G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 		divert = MapTrackRegionHashes(pResource, MapType, &dim);
 
 	if (!track && !divert && !track_texture_state)
@@ -292,10 +292,10 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, U
 
 			bool deallocate_diverted_memory = true;
 
-			if ((map_info->bind_flags & (D3D11_BIND_FLAG)G->cache_resource_data) != 0)
+			if ((map_info->bind_flags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0)
 				UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
 
-			if (G->track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
+			if (G->resources.track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
 				UpdateResourceHashFromCPU(pResource, map_info->map.pData, map_info->map.RowPitch, map_info->map.DepthPitch);
 
 			if (map_info->orig_pData) {
@@ -425,7 +425,7 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 	((ID3D11Buffer*)pDstResource)->GetDesc(&dst_desc);
 
 	// Cache the destination buffer only if at least one of its bind flags is selected for resource data caching.
-	if ((dst_desc.BindFlags & (D3D11_BIND_FLAG)G->cache_resource_data) == 0)
+	if ((dst_desc.BindFlags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) == 0)
 		return;
 
 	UINT src_offset = 0;
@@ -492,7 +492,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopySubresourceRegion(THIS_
 	D3D11_BOX replaceSrcBox;
 	UINT replaceDstX = DstX;
 
-	if (G->hunting.hunting && G->track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
+	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
 		MarkResourceHashContaminated(pDstResource, DstSubresource, pSrcResource, SrcSubresource, 'S', DstX, DstY, DstZ, pSrcBox);
 	}
 
@@ -511,10 +511,10 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopySubresourceRegion(THIS_
 	// it stands to reason that it won't always fill the entire resource
 	// and the hashes might be less predictable. Possibly something to
 	// enable as an option in the future if there is a proven need.
-	if (G->track_texture_updates == 1 && DstSubresource == 0 && DstX == 0 && DstY == 0 && DstZ == 0 && pSrcBox == NULL)
+	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && DstX == 0 && DstY == 0 && DstZ == 0 && pSrcBox == NULL)
 		PropagateResourceHash(pDstResource, pSrcResource);
 
-	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 		CopySubresourceRegionCache(pSrcResource, pDstResource, DstX, pSrcBox);
 }
 
@@ -524,11 +524,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
 	/* [annotation] */
 	__in  ID3D11Resource *pSrcResource)
 {
-	if (G->hunting.hunting && G->track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
+	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
 		MarkResourceHashContaminated(pDstResource, 0, pSrcResource, 0, 'C', 0, 0, 0, NULL);
 	}
 
-	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pDstResource);
 
 	TextureOverrideMatches matches;
@@ -559,7 +559,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
 				NULL                    // pSrcBox (can be NULL to copy whole buffer)
 			);
 
-			if (G->track_texture_updates == 1)
+			if (G->resources.track_texture_updates == 1)
 				PropagateResourceHash(pDstResource, pSrcResource);
 
 			return;
@@ -571,7 +571,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
 	// Propagate subresource initialization state.
 	UpdateTextureResourceStateFromCopy(pDstResource, pSrcResource);
 
-	if (G->track_texture_updates == 1)
+	if (G->resources.track_texture_updates == 1)
 		PropagateResourceHash(pDstResource, pSrcResource);
 }
 
@@ -594,11 +594,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
 	/* [annotation] */
 	__in  UINT SrcDepthPitch)
 {
-	if (G->hunting.hunting && G->track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
+	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
 		MarkResourceHashContaminated(pDstResource, DstSubresource, NULL, 0, 'U', 0, 0, 0, NULL);
 	}
 
-	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pDstResource);
 
 	 _orig->UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch,
@@ -614,7 +614,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
 	// it stands to reason that it won't always fill the entire resource
 	// and the hashes might be less predictable. Possibly something to
 	// enable as an option in the future if there is a proven need.
-	if (G->track_texture_updates == 1 && DstSubresource == 0 && pDstBox == NULL)
+	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && pDstBox == NULL)
 		UpdateResourceHashFromCPU(pDstResource, pSrcData, SrcRowPitch, SrcDepthPitch);
 }
 
@@ -664,7 +664,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::CopySubresourceRegion1(
 	/* [annotation] */
 	_In_  UINT CopyFlags)
 {
-	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pDstResource);
 
 	_orig->CopySubresourceRegion1(pDstResource, DstSubresource, DstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox, CopyFlags);
@@ -688,7 +688,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::UpdateSubresource1(
 	/* [annotation] */
 	_In_  UINT CopyFlags)
 {
-	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pDstResource);
 
 	_orig->UpdateSubresource1(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch, CopyFlags);
@@ -707,7 +707,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::DiscardResource(
 	/* [annotation] */
 	_In_  ID3D11Resource *pResource)
 {
-	if (G->cache_resource_data != DataCacheBindFlags::INVALID)
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pResource);
 
 	_orig->DiscardResource(pResource);

@@ -516,7 +516,7 @@ void xxmi::d3d11::D3D11SwapChain::on_present(UINT flags, [[maybe_unused]] const 
 			}
 		}
 
-		if (G->track_region_hashes) {
+		if (G->resources.track_region_hashes) {
 			ClearRegionHashesGlobalCache();
 		}
 

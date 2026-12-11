@@ -2881,7 +2881,7 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 	override->width_multiply = GetIniFloat(id, L"width_multiply", 1.0f, NULL);
 	override->height_multiply = GetIniFloat(id, L"height_multiply", 1.0f, NULL);
 
-	if (G->allow_buffer_resize) 
+	if (G->resources.allow_buffer_resize) 
 	{
 		// Handle buffer resize aka vertex limit raise feature.
 		int override_vertex_count = GetIniInt(id, L"override_vertex_count", -1, &found);
@@ -4424,11 +4424,11 @@ void LoadConfigFile()
 	// [Rendering]
 	LogInfo("[Rendering]\n");
 
-	G->shader_hash_type = GetIniEnumClass(L"Rendering", L"shader_hash", ShaderHashType::FNV, NULL, ShaderHashNames);
-	G->texture_hash_version = GetIniInt(L"Rendering", L"texture_hash", 0, NULL);
+	G->resources.shader_hash_type = GetIniEnumClass(L"Rendering", L"shader_hash", ShaderHashType::FNV, NULL, ShaderHashNames);
+	G->resources.texture_hash_version = GetIniInt(L"Rendering", L"texture_hash", 0, NULL);
 
-	G->dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, NULL);
-	G->dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, NULL);
+	G->resources.dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, NULL);
+	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, NULL);
 
 	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->SHADER_PATH, MAX_PATH))
 	{
@@ -4461,27 +4461,27 @@ void LoadConfigFile()
 
 	G->CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, NULL);
 	G->SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, NULL);
-	G->track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, NULL);
+	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, NULL);
 
 	if (GetIniStringAndLog(L"Rendering", L"cache_resource_data", 0, setting, MAX_PATH)) {
 		if (wcscmp(setting, L"none") == 0)
-			G->cache_resource_data = DataCacheBindFlags::INVALID;
+			G->resources.cache_resource_data = DataCacheBindFlags::INVALID;
 		else
-			G->cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
+			G->resources.cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
 				(DataCacheBindFlagNames, setting, NULL);
 	}
 
-	G->track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, NULL);
+	G->resources.track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, NULL);
 	// Force enable IB and VB data caching, since efficient region hashing requires data to be in RAM.
-	if (G->track_region_hashes) {
-		G->cache_resource_data |= DataCacheBindFlags::INDEX_BUFFER;
-		G->cache_resource_data |= DataCacheBindFlags::VERTEX_BUFFER;
+	if (G->resources.track_region_hashes) {
+		G->resources.cache_resource_data |= DataCacheBindFlags::INDEX_BUFFER;
+		G->resources.cache_resource_data |= DataCacheBindFlags::VERTEX_BUFFER;
 		// CB caching is not really required, but lets keep it there until everyone gets updated EFMI and XXMI Launcher.
-		G->cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
+		G->resources.cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
 	}
 
-	G->track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, NULL);
-	G->allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, NULL);
+	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, NULL);
+	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, NULL);
 	G->assemble_signature_comments = GetIniBool(L"Rendering", L"assemble_signature_comments", false, NULL);
 	G->disassemble_undecipherable_custom_data = GetIniBool(L"Rendering", L"disassemble_undecipherable_custom_data", false, NULL);
 	G->patch_cb_offsets = GetIniBool(L"Rendering", L"patch_assembly_cb_offsets", false, NULL);
@@ -4569,8 +4569,8 @@ void LoadConfigFile()
 	{
 		uint32_t hash;
 		swscanf_s(setting, L"%08lx", &hash);
-		G->ZBufferHashToInject = hash;
-		G->decompiler_settings.ZRepair_DepthBuffer = !!G->ZBufferHashToInject;
+		G->resources.ZBufferHashToInject = hash;
+		G->decompiler_settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
 	}
 	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform1", 0, setting, MAX_PATH))
 		G->decompiler_settings.BackProject_Vector1 = readStringParameter(setting);
@@ -4646,7 +4646,7 @@ void LoadConfigFile()
 	ParseTextureOverrideSections();
 
 	// Build match_index_cound and match_vertex_count based cache for TextureOverride's
-	if (G->track_region_hashes)
+	if (G->resources.track_region_hashes)
 		BuildTextureOverrideDrawMaps();
 
 	LogInfo("[Present]\n");

@@ -56,7 +56,7 @@ void xxmi::d3d11::D3D11Context::_RecordShaderResourceUsage(ShaderInfoData *shade
 
 	for (i = 0; i < D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; i++) {
 		if (views[i]) {
-			resource = RecordResourceViewStats(views[i], &G->mShaderResourceInfo);
+			resource = RecordResourceViewStats(views[i], &G->resources.mShaderResourceInfo);
 			if (resource)
 				shader_info->ResourceRegisters[i].insert(SnapshotResource(resource));
 			views[i]->Release();
@@ -159,7 +159,7 @@ void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
 			if (mCurrentPSNumUAVs) {
 				for (i = 0; i < mCurrentPSNumUAVs; i++) {
 					if (uavs[i]) {
-						resource = RecordResourceViewStats(uavs[i], &G->mUnorderedAccessInfo);
+						resource = RecordResourceViewStats(uavs[i], &G->resources.mUnorderedAccessInfo);
 						if (resource)
 							info->UAVs[i + mCurrentPSUAVStartSlot].insert(SnapshotResource(resource));
 
@@ -198,7 +198,7 @@ void xxmi::d3d11::D3D11Context::RecordComputeShaderStats()
 
 		for (i = 0; i < num_uavs; i++) {
 			if (uavs[i]) {
-				resource = RecordResourceViewStats(uavs[i], &G->mUnorderedAccessInfo);
+				resource = RecordResourceViewStats(uavs[i], &G->resources.mUnorderedAccessInfo);
 				if (resource)
 					info->UAVs[i].insert(SnapshotResource(resource));
 
@@ -240,7 +240,7 @@ void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *t
 
 		mCurrentRenderTargets.push_back(resource);
 		G->hunting.mVisitedRenderTargets.insert(resource);
-		G->mRenderTargetInfo.insert(orig_hash);
+		G->resources.mRenderTargetInfo.insert(orig_hash);
 
 out_unlock:
 	LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -270,7 +270,7 @@ void xxmi::d3d11::D3D11Context::RecordDepthStencil(ID3D11DepthStencilView *targe
 		resource->Release();
 
 		mCurrentDepthTarget = resource;
-		G->mDepthTargetInfo.insert(orig_hash);
+		G->resources.mDepthTargetInfo.insert(orig_hash);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
@@ -307,7 +307,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
 
 	 // Store raw binding for current vertex buffers. Usage:
 	 // 1. For vertex buffer region hashes support in Shader Hunting Mode (to calculate region hash in BeforeDraw, with its draw context).
-	 if (G->track_region_hashes) {
+	 if (G->resources.track_region_hashes) {
 		 for (UINT i = StartSlot; (i < StartSlot + NumBuffers) && (i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT); i++) {
 			UINT idx = i - StartSlot;
 			if (ppVertexBuffers && ppVertexBuffers[idx]) {
@@ -343,7 +343,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetIndexBuffer(THIS_
 	// Store raw binding for current index buffer. Usage:
 	// 1. For index buffer region hashes support in Shader Hunting Mode (to calculate region hash in BeforeDraw, with its draw context).
 	// 2. For implicit index buffer tracking (to call IASetIndexBuffer in BeforeDraw of next draws without IB explicitly set).
-	if (G->track_region_hashes || G->track_implicit_index_buffers) {
+	if (G->resources.track_region_hashes || G->resources.track_implicit_index_buffers) {
 		mCurrentIndexBufferBinding.buffer = pIndexBuffer;
 		mCurrentIndexBufferBinding.format = Format;
 		mCurrentIndexBufferBinding.offset = Offset;

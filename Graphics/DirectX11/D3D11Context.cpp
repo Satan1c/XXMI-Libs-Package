@@ -630,7 +630,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ExecuteCommandList(THIS_
 	__in  ID3D11CommandList *pCommandList,
 	BOOL RestoreContextState)
 {
-	if (G->deferred_contexts_enabled)
+	if (G->resources.deferred_contexts_enabled)
 		_orig->ExecuteCommandList(pCommandList, RestoreContextState);
 
 	if (!RestoreContextState) {

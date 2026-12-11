@@ -1037,7 +1037,7 @@ static UINT64 hash_shader(const void *pShaderBytecode, SIZE_T BytecodeLength)
 	if (BytecodeLength < sizeof(struct dxbc_header))
 		goto fnv;
 
-	switch (G->shader_hash_type) {
+	switch (G->resources.shader_hash_type) {
 		case ShaderHashType::FNV:
 fnv:
 			hash = fnv_64_buf(pShaderBytecode, BytecodeLength);

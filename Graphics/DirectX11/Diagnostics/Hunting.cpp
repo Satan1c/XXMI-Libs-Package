@@ -45,7 +45,7 @@ static void DumpUsageResourceInfo(HANDLE f, std::set<uint32_t> *hashes, const ch
 
 	for (orig_hash = hashes->begin(); orig_hash != hashes->end(); orig_hash++) {
 		try {
-			info = &G->mResourceInfo.at(*orig_hash);
+			info = &G->resources.mResourceInfo.at(*orig_hash);
 		} catch (std::out_of_range) {
 			continue;
 		}
@@ -168,7 +168,7 @@ static void DumpUsageRegister(HANDLE f, const char *tag, int id, const ResourceS
 	}
 
 	try {
-		if (G->mResourceInfo.at(info.orig_hash).hash_contaminated) {
+		if (G->resources.mResourceInfo.at(info.orig_hash).hash_contaminated) {
 			sprintf(buf, " hash_contaminated=true");
 			WriteFile(f, buf, castStrLen(buf), &written, 0);
 		}
@@ -261,11 +261,11 @@ void DumpUsage(wchar_t *dir)
 	DumpShaderUsageInfo(f, &G->mPixelShaderInfo, "PixelShader");
 	DumpShaderUsageInfo(f, &G->mComputeShaderInfo, "ComputeShader");
 
-	DumpUsageResourceInfo(f, &G->mRenderTargetInfo, "RenderTarget");
-	DumpUsageResourceInfo(f, &G->mDepthTargetInfo, "DepthTarget");
-	DumpUsageResourceInfo(f, &G->mUnorderedAccessInfo, "UAV");
-	DumpUsageResourceInfo(f, &G->mShaderResourceInfo, "Register");
-	DumpUsageResourceInfo(f, &G->mCopiedResourceInfo, "CopySource");
+	DumpUsageResourceInfo(f, &G->resources.mRenderTargetInfo, "RenderTarget");
+	DumpUsageResourceInfo(f, &G->resources.mDepthTargetInfo, "DepthTarget");
+	DumpUsageResourceInfo(f, &G->resources.mUnorderedAccessInfo, "UAV");
+	DumpUsageResourceInfo(f, &G->resources.mShaderResourceInfo, "Register");
+	DumpUsageResourceInfo(f, &G->resources.mCopiedResourceInfo, "CopySource");
 	CloseHandle(f);
 }
 
@@ -1314,7 +1314,7 @@ static void DisableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data
 		return;
 
 	LogInfo("Disabling execution of deferred command lists\n");
-	G->deferred_contexts_enabled = false;
+	G->resources.deferred_contexts_enabled = false;
 }
 
 static void EnableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data)
@@ -1323,7 +1323,7 @@ static void EnableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data)
 		return;
 
 	LogInfo("Enabling execution of deferred command lists\n");
-	G->deferred_contexts_enabled = true;
+	G->resources.deferred_contexts_enabled = true;
 }
 
 static void NextMarkingMode(xxmi::d3d11::D3D11Device *device, void *private_data)
@@ -1812,10 +1812,10 @@ static uint32_t LogRenderTarget(ID3D11Resource *target, const char *log_prefix)
 	}
 
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-	uint32_t hash = G->mResources[target].hash;
-	uint32_t orig_hash = G->mResources[target].orig_hash;
+	uint32_t hash = G->resources.mResources[target].hash;
+	uint32_t orig_hash = G->resources.mResources[target].orig_hash;
 	LeaveCriticalSection(&G->locks.mResourcesLock);
-	struct ResourceHashInfo &info = G->mResourceInfo[orig_hash];
+	struct ResourceHashInfo &info = G->resources.mResourceInfo[orig_hash];
 	StrResourceDesc(buf, 256, info);
 	LogInfo("%srender target handle = %p, hash = %08lx, orig_hash = %08lx, %s\n",
 		log_prefix, target, hash, orig_hash, buf);
@@ -1956,7 +1956,7 @@ void ParseHuntingSection()
 	// If >= 0, stale hashes are removed by PurgeStaleVisitedBufferHashes() once per
 	// frame at the start of D3D11SwapChain::Present().
 	G->hunting.overlay_buffer_hash_lifetime = GetIniInt(L"Hunting", L"overlay_buffer_hash_lifetime", -1, NULL);
-	if (G->track_region_hashes && G->hunting.overlay_buffer_hash_lifetime < 0)
+	if (G->resources.track_region_hashes && G->hunting.overlay_buffer_hash_lifetime < 0)
 		G->hunting.overlay_buffer_hash_lifetime = 0;
 
 	// reload_config is registered even if not hunting - this allows us to
@@ -2071,7 +2071,7 @@ void ParseHuntingSection()
 
 	G->hunting.verbose_overlay = GetIniBool(L"Hunting", L"verbose_overlay", false, NULL);
 
-	G->dump_mips = GetIniBool(L"Hunting", L"dump_mips", true, NULL);
+	G->resources.dump_mips = GetIniBool(L"Hunting", L"dump_mips", true, NULL);
 }
 
 void RegisterVisitedIndexBufferNoLock(uint32_t hash)

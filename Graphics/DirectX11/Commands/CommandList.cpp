@@ -5085,7 +5085,7 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter
 		uint64_t initial_dhash = 0;
 
 		// Calculate the initial texture's dHash and compare it with the filter's precomputed match_dhash.
-		const bool has_dhash = GetDhash(state->mContext, initial_resource, G->dhash_mip_size, G->dhash_allow_rehash, initial_dhash, initial_srv);
+		const bool has_dhash = GetDhash(state->mContext, initial_resource, G->resources.dhash_mip_size, G->resources.dhash_allow_rehash, initial_dhash, initial_srv);
 
 		initial_resource->Release();
 
@@ -6648,7 +6648,7 @@ void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const Re
 	// mCurrentVertexBuffers[] /mCurrentIndexBuffer, and that the hunting overlay displays.
 	// That way the hash the user copies from the overlay matches the one looked up
 	// here, and ini `CheckTextureOverride` triggers [TextureOverride] sections correctly.
-	if (G->track_region_hashes)
+	if (G->resources.track_region_hashes)
 	{
 		// Region hashing is only applicable to vertex/index buffers where offsets define subregions of a shared resource.
 		UINT region_offset = 0, region_size = 0;
@@ -7190,7 +7190,7 @@ float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
 		goto cleanup;
 	}
 
-	has_resource_dhash = GetDhash(state->mContext, resource, G->dhash_mip_size, G->dhash_allow_rehash, resource_dhash, view);
+	has_resource_dhash = GetDhash(state->mContext, resource, G->resources.dhash_mip_size, G->resources.dhash_allow_rehash, resource_dhash, view);
 
 	if (has_resource_dhash)
 	{
@@ -8954,7 +8954,7 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 		COMMAND_LIST_LOG(state, "  performing region copy (src_stride=%d src_offset=%d src_size=%d dst_size=%d)\n",
 			src_info->stride, src_info->offset, src_info->size, dst_info->size);
 		Profiling::buffer_region_copies++;
-		if (G->cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
+		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
 			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size);
 		// Clears src_info's offset:
 		// the region lands at the start of the destination,
@@ -8966,7 +8966,7 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 		COMMAND_LIST_LOG(state, "  performing full copy (src_stride=%d src_offset=%d src_size=%d)\n",
 			src_info->stride, src_info->offset, src_info->size);
 		Profiling::resource_full_copies++;
-		if (G->cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
+		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
 			cache.custom_resource->SetHandleInfo(src_info->resource, 0, dst_info->size);
 		state->mOrigContext1->CopyResource(dst_info->resource, src_info->resource);
 	}
@@ -8984,7 +8984,7 @@ void ResourceCopyOperation::ReferenceSource(CommandListState* state, ResourceCop
 		src_info->stride, src_info->offset, src_info->size, dst_info->size);
 	Profiling::resource_reference_copies++;
 
-	if (G->cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
 		cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size ? dst_info->size : src_info->size);
 
 	dst_info->resource = src_info->resource;

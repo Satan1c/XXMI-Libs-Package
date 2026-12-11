@@ -231,7 +231,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
 	try {
-		handle = &G->mResources.at(resource);
+		handle = &G->resources.mResources.at(resource);
 
 		hash = handle->hash;
 		orig_hash = handle->orig_hash;
@@ -240,7 +240,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 		if (orig_hash != hash)
 			fprintf(frame_analysis_log, " orig_hash=%08x", orig_hash);
 
-		info = &G->mResourceInfo.at(orig_hash);
+		info = &G->resources.mResourceInfo.at(orig_hash);
 		if (info->hash_contaminated) {
 			fprintf(frame_analysis_log, " hash_contamination=");
 			if (!info->map_contamination.empty())
@@ -254,7 +254,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 		}
 
 		uint64_t dhash = 0;
-		if (GetDhash(this, resource, G->dhash_mip_size, G->dhash_allow_rehash, dhash, view))
+		if (GetDhash(this, resource, G->resources.dhash_mip_size, G->resources.dhash_allow_rehash, dhash, view))
 			fprintf(frame_analysis_log, " dhash=%016llx", dhash);
 
 	} catch (std::out_of_range) {
@@ -372,7 +372,7 @@ void FrameAnalysisContext::FrameAnalysisLogAsyncQuery(ID3D11Asynchronous *async)
 	}
 
 	try {
-		type = G->mQueryTypes.at(async);
+		type = G->resources.mQueryTypes.at(async);
 	} catch (std::out_of_range) {
 		return;
 	}
@@ -563,7 +563,7 @@ void FrameAnalysisContext::Dump2DResourceImmediateCtx(ID3D11Texture2D *staging,
 		hr = S_OK;
 		if (GetFileAttributes(save_filename.c_str()) == INVALID_FILE_ATTRIBUTES)
 		{
-			if (G->dump_mips)
+			if (G->resources.dump_mips)
 			{
 				// Capture the entire texture, including its mip chain.
 				DirectX::ScratchImage image;
@@ -2006,11 +2006,11 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 		// resource's stored base hash when no override is given.
 		if (override_hash) {
 			hash = override_hash;
-			orig_hash = G->mResources.at(handle).orig_hash;
+			orig_hash = G->resources.mResources.at(handle).orig_hash;
 		}
 		else {
-			hash = G->mResources.at(handle).hash;
-			orig_hash = G->mResources.at(handle).orig_hash;
+			hash = G->resources.mResources.at(handle).hash;
+			orig_hash = G->resources.mResources.at(handle).orig_hash;
 		}
 	} catch (std::out_of_range) {
 		hash = orig_hash = 0;
@@ -2019,7 +2019,7 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 
 	if (hash) {
 		try {
-			info = &G->mResourceInfo.at(orig_hash);
+			info = &G->resources.mResourceInfo.at(orig_hash);
 			if (info->hash_contaminated) {
 				StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"=!");
 				if (!info->map_contamination.empty())
@@ -2092,8 +2092,8 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 	try {
-		hash = G->mResources.at(handle).hash;
-		orig_hash = G->mResources.at(handle).orig_hash;
+		hash = G->resources.mResources.at(handle).hash;
+		orig_hash = G->resources.mResources.at(handle).orig_hash;
 	} catch (std::out_of_range) {
 		hash = orig_hash = 0;
 	}
@@ -2101,7 +2101,7 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 
 	if (hash) {
 		try {
-			info = &G->mResourceInfo.at(orig_hash);
+			info = &G->resources.mResourceInfo.at(orig_hash);
 			if (info->hash_contaminated) {
 				StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"=!");
 				if (!info->map_contamination.empty())
@@ -2550,7 +2550,7 @@ void FrameAnalysisContext::DumpVBs(DrawCallInfo *call_info, ID3D11Buffer *staged
 			goto continue_release;
 
 		region_hash = 0;
-		if (G->track_region_hashes && strides[i]) {
+		if (G->resources.track_region_hashes && strides[i]) {
 			UINT region_offset = GetVertexBufferRegionOffset(strides[i], call_info, offsets[i]);
 			UINT region_size = GetVertexBufferRegionSize(strides[i], call_info);
 			region_hash = GetRegionHash(this, buffers[i], region_offset, region_size);
@@ -2592,7 +2592,7 @@ void FrameAnalysisContext::DumpIB(DrawCallInfo *call_info, ID3D11Buffer **staged
 	GetPassThroughOrigContext1()->IAGetPrimitiveTopology(&topology);
 
 	uint32_t region_hash = 0;
-	if (G->track_region_hashes) {
+	if (G->resources.track_region_hashes) {
 		UINT region_offset = GetIndexBufferRegionOffset(*format, call_info, *offset);
 		UINT region_size = GetIndexBufferRegionSize(*format, call_info);
 		region_hash = GetRegionHash(this, buffer, region_offset, region_size);

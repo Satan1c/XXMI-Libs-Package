@@ -698,7 +698,7 @@ uint32_t CalcTexture2DDataHash(
 	if (!pDesc || !pInitialData || !pInitialData->pSysMem)
 		return 0;
 
-	if (G->texture_hash_version)
+	if (G->resources.texture_hash_version)
 		return CalcTexture2DDataHashAccurate(pDesc, pInitialData);
 
 	// In 3DMigoto v1.2, this is what we were using as the length of the
@@ -825,7 +825,7 @@ ResourceHandleInfo* GetResourceHandleInfo(ID3D11Resource *resource)
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
 	j = lookup_resource_handle_info(resource);
-	if (j != G->mResources.end())
+	if (j != G->resources.mResources.end())
 		ret = &j->second;
 
 	LeaveCriticalSection(&G->locks.mResourcesLock);
@@ -872,7 +872,7 @@ static ResourceHandleInfo* FindTrackedTexture2DNoLock(ID3D11Resource* resource)
 
 	auto it = lookup_resource_handle_info(resource);
 
-	if (it == G->mResources.end())
+	if (it == G->resources.mResources.end())
 		return nullptr;
 
 	ResourceHandleInfo& info = it->second;
@@ -1293,8 +1293,8 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 		Profiling::hash_tracking_overhead.hits++;
 
 	// Faster than catching an out_of_range exception from .at():
-	info_i = G->mResourceInfo.find(dstHash);
-	if (info_i == G->mResourceInfo.end())
+	info_i = G->resources.mResourceInfo.find(dstHash);
+	if (info_i == G->resources.mResourceInfo.end())
 		goto out_unlock;
 	dstInfo = &info_i->second;
 
@@ -1310,11 +1310,11 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 
 	if (src) {
 		srcHash = GetOrigResourceHash(src);
-		G->mCopiedResourceInfo.insert(srcHash);
+		G->resources.mCopiedResourceInfo.insert(srcHash);
 
 		// Faster than catching an out_of_range exception from .at():
-		info_i = G->mResourceInfo.find(srcHash);
-		if (info_i != G->mResourceInfo.end()) {
+		info_i = G->resources.mResourceInfo.find(srcHash);
+		if (info_i != G->resources.mResourceInfo.end()) {
 			srcInfo = &info_i->second;
 			GetResourceInfoFields(srcInfo, srcSubresource,
 					&srcWidth, &srcHeight, &srcDepth,
@@ -1322,7 +1322,7 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 
 			if (dstHash != srcHash && srcInfo->initial_data_used_in_hash) {
 				dstInfo->initial_data_used_in_hash = true;
-				if (G->track_texture_updates == 0)
+				if (G->resources.track_texture_updates == 0)
 					dstInfo->hash_contaminated = true;
 			}
 		}
@@ -1332,13 +1332,13 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 		case 'U':
 			dstInfo->update_contamination.insert(DstSubresource);
 			dstInfo->initial_data_used_in_hash = true;
-			if (G->track_texture_updates == 0)
+			if (G->resources.track_texture_updates == 0)
 				dstInfo->hash_contaminated = true;
 			break;
 		case 'M':
 			dstInfo->map_contamination.insert(DstSubresource);
 			dstInfo->initial_data_used_in_hash = true;
-			if (G->track_texture_updates == 0)
+			if (G->resources.track_texture_updates == 0)
 				dstInfo->hash_contaminated = true;
 			break;
 		case 'C':
@@ -1541,7 +1541,7 @@ out_unlock:
 
 bool MapTrackResourceHashUpdate(ID3D11Resource *pResource, UINT Subresource)
 {
-	if (G->hunting.hunting && G->track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
+	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
 		MarkResourceHashContaminated(pResource, Subresource, NULL, 0, 'M', 0, 0, 0, NULL);
 	}
 
@@ -1550,7 +1550,7 @@ bool MapTrackResourceHashUpdate(ID3D11Resource *pResource, UINT Subresource)
 	// updates regardless (just not the full resource hash) so the option
 	// can be turned on live and work. But there's a few pieces we would
 	// need for that to work so for now let's not over-complicate things.
-	return G->track_texture_updates == 1 && Subresource == 0;
+	return G->resources.track_texture_updates == 1 && Subresource == 0;
 }
 
 // -----------------------------------------------------------------------------------------------
@@ -1622,7 +1622,7 @@ ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 		//                                                        //
 		////////////////////////////////////////////////////////////
 		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-		G->mResources.erase(resource);
+		G->resources.mResources.erase(resource);
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 		delete this;
 	}
@@ -2058,7 +2058,7 @@ void InvalidateTextureOverrideCandidates()
 {
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
-	for (auto &entry : G->mResources) {
+	for (auto &entry : G->resources.mResources) {
 		entry.second.texture_override_candidates_valid = false;
 		entry.second.texture_override_candidates.hash_matches = NULL;
 		entry.second.texture_override_candidates.fuzzy_matches.clear();
@@ -2650,7 +2650,7 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 	buffer->GetDesc(&desc);
 
 	// Prevent caching if it's not enabled for any of this buffer's bind flags.
-	if ((desc.BindFlags & (D3D11_BIND_FLAG)G->cache_resource_data) == 0)
+	if ((desc.BindFlags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) == 0)
 		return false;
 
 	// Acquire a cached staging buffer. Buffers are pooled by size and reused

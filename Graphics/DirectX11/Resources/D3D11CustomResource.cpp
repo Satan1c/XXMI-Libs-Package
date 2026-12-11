@@ -229,11 +229,11 @@ void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 	buf_size = (UINT)size;
 
 	// TODO: Research for possible usefulness of RAM caching of loaded files.
-	//if(G->track_region_hashes)
+	//if(G->resources.track_region_hashes)
 	//	InitializeHandleInfo(buf, buf_size);
 
 out_delete:
-	//if (!G->track_region_hashes)
+	//if (!G->resources.track_region_hashes)
 	free(buf);
 out_close:
 	CloseHandle(f);

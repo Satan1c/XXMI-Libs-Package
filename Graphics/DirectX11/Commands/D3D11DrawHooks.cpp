@@ -81,7 +81,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 	// Register index buffer if it wasn't explicitly set in current indexed draw call.
 	// Required for CheckTextureOverride to work for indexed draw calls that are re-using previously set IB.
-	if (G->track_implicit_index_buffers)
+	if (G->resources.track_implicit_index_buffers)
 	{
 		IndexBufferBinding& b = mCurrentIndexBufferBinding;
 		if (!b.is_explicit && b.buffer && data.call_info.IndexCount) {
@@ -94,7 +94,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED)
 	{
 		// Register currently set index and vertex buffers for browsing in Shader Hunting Mode overlay.
-		if (G->track_region_hashes)
+		if (G->resources.track_region_hashes)
 		{
 			// Register Index Buffer hash.
 			if (G->hunting.mSelectedIndexBuffer != 0 && G->hunting.mSelectedIndexBuffer != UINT32_MAX || G->hunting.mSelectedIndexBufferPos == INT_MAX) {

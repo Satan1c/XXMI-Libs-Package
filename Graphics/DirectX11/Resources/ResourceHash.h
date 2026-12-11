@@ -297,7 +297,7 @@ class CustomResource;
 // This is a COM object that can be attached to a resource via
 // ID3D11DeviceChild::SetPrivateDataInterface(), so that when the resource is
 // released this class will be as well, giving us a way to reliably know when a
-// resource is released and purge it from G->mResources to make sure that if
+// resource is released and purge it from G->resources.mResources to make sure that if
 // the address is later reused we won't use stale data.
 //
 // This approach is a bit of an experiment - we know the performance of

@@ -176,7 +176,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 	if (hr == S_OK && ppBuffer && *ppBuffer)
 	{
 		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[*ppBuffer];
+			ResourceHandleInfo *handle_info = &G->resources.mResources[*ppBuffer];
 			new ResourceReleaseTracker(*ppBuffer);
 			handle_info->type = D3D11_RESOURCE_DIMENSION_BUFFER;
 			handle_info->hash = hash;
@@ -192,8 +192,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			// For stat collection and hash contamination tracking:
 			if (G->hunting.hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+				G->resources.mResourceInfo[hash] = *pDesc;
+				G->resources.mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
@@ -225,7 +225,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_
 	if (hr == S_OK && ppTexture1D && *ppTexture1D)
 	{
 		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[*ppTexture1D];
+			ResourceHandleInfo *handle_info = &G->resources.mResources[*ppTexture1D];
 			new ResourceReleaseTracker(*ppTexture1D);
 			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE1D;
 			handle_info->hash = hash;
@@ -240,8 +240,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_
 
 			// For stat collection and hash contamination tracking:
 			if (G->hunting.hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+				G->resources.mResourceInfo[hash] = *pDesc;
+				G->resources.mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
@@ -338,7 +338,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 		(*ppTexture2D)->GetDesc(&actualDesc);
 
 		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[*ppTexture2D];
+			ResourceHandleInfo *handle_info = &G->resources.mResources[*ppTexture2D];
 			new ResourceReleaseTracker(*ppTexture2D);
 			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE2D;
 			handle_info->hash = hash;
@@ -351,8 +351,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			if (G->hunting.hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+				G->resources.mResourceInfo[hash] = *pDesc;
+				G->resources.mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
@@ -403,7 +403,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 	if (hr == S_OK && ppTexture3D)
 	{
 		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-			ResourceHandleInfo *handle_info = &G->mResources[*ppTexture3D];
+			ResourceHandleInfo *handle_info = &G->resources.mResources[*ppTexture3D];
 			new ResourceReleaseTracker(*ppTexture3D);
 			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE3D;
 			handle_info->hash = hash;
@@ -414,8 +414,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			if (G->hunting.hunting && pDesc) {
-				G->mResourceInfo[hash] = *pDesc;
-				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
+				G->resources.mResourceInfo[hash] = *pDesc;
+				G->resources.mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
@@ -432,11 +432,11 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShaderResourceView(ID3
 	HRESULT hr = _orig->CreateShaderResourceView(pResource, pDesc, ppSRView);
 
 	// Check for depth buffer view.
-	if (hr == S_OK && G->ZBufferHashToInject && ppSRView)
+	if (hr == S_OK && G->resources.ZBufferHashToInject && ppSRView)
 	{
 		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 		unordered_map<ID3D11Resource *, ResourceHandleInfo>::iterator i = lookup_resource_handle_info(pResource);
-		if (i != G->mResources.end() && i->second.hash == G->ZBufferHashToInject)
+		if (i != G->resources.mResources.end() && i->second.hash == G->resources.ZBufferHashToInject)
 		{
 			LogInfo("  resource view of z buffer found: handle = %p, hash = %08lx\n", *ppSRView, i->second.hash);
 
