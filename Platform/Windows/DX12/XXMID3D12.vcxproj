@@ -585,4 +585,13 @@
           WorkingDirectory="$(SolutionDir)"
           EchoOff="false" />
   </Target>
+  <!-- Overlay.cpp and FrameAnalysis.cpp compile into this DLL and include
+       version.h -> version.generated.h, a gitignored build output. Only the
+       XXMI project generated that header, so a clean standalone build of this
+       project (or a solution build ordered before XXMI) failed to find it.
+       Generate it here too; the script is idempotent and produces identical
+       content for the same git state. -->
+  <Target Name="GenerateVersionHeader" BeforeTargets="PrepareForBuild">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(SolutionDir)tools\generate-version.ps1&quot; -VersionFile &quot;$(SolutionDir)Graphics\Common\version.h&quot; -OutputFile &quot;$(SolutionDir)Graphics\Common\version.generated.h&quot;" />
+  </Target>
 </Project>
