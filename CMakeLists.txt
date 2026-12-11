@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21...4.5)
 project(xxmi LANGUAGES CXX)
 
 # Portable build of the platform-free layers (Core, Script, Graphics/Common,
-# the Vulkan and DX12 script backends) plus their regression tests, and on
+# the Vulkan script backend) plus their regression tests, and on
 # Windows the DLL targets CI ships. The .sln/.vcxproj files stay as a manual
 # fallback.
 #
@@ -52,10 +52,6 @@ add_library(xxmi_core STATIC
   Core/FuzzyMatch.cpp)
 target_link_libraries(xxmi_core PUBLIC xxmi_portable)
 
-add_library(xxmi_graphics_common STATIC
-  Graphics/Common/GraphicsBackend.cpp)
-target_link_libraries(xxmi_graphics_common PUBLIC xxmi_portable)
-
 add_library(xxmi_script STATIC
   Core/Runtime/ScriptProgram.cpp
   Core/Runtime/ScriptRuntime.cpp
@@ -76,18 +72,18 @@ add_library(xxmi_script STATIC
   Script/Ini/IniDocument.cpp
   Script/Ini/IniProgram.cpp
   Script/Host/IniHost.cpp)
-target_link_libraries(xxmi_script PUBLIC xxmi_core xxmi_graphics_common)
+target_link_libraries(xxmi_script PUBLIC xxmi_core)
 
 # Header-only Vulkan skeleton: references no Vk* types, so it compiles
 # without the Vulkan SDK.
 add_library(xxmi_vulkan INTERFACE)
-target_link_libraries(xxmi_vulkan INTERFACE xxmi_script xxmi_graphics_common)
+target_link_libraries(xxmi_vulkan INTERFACE xxmi_script)
 target_sources(xxmi_vulkan INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/Graphics/Vulkan/VulkanScriptBackend.h")
 
 add_library(xxmi_d3d12_portable STATIC
   Graphics/DirectX12/D3D12ScriptBackend.cpp)
-target_link_libraries(xxmi_d3d12_portable PUBLIC xxmi_script xxmi_graphics_common)
+target_link_libraries(xxmi_d3d12_portable PUBLIC xxmi_script)
 
 if(XXMI_BUILD_TESTS)
   enable_testing()

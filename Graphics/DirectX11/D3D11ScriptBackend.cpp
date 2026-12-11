@@ -7,7 +7,6 @@
 #include "D3D11Device.h"
 #include "Diagnostics/profiling.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
-#include "../Common/GraphicsBackend.h"
 
 // Command lists and commands register themselves in the profiling sets the
 // first time they run in a collection window. The generation counter lets
@@ -498,28 +497,4 @@ bool CommandListState::ScriptLogEnabled() const
 {
 	// FrameAnalysisLog only writes in these two cases, so anything else would be dropped:
 	return G->analysis.analyse_frame || gLogVerbosity >= LogVerbosity::DEBUG;
-}
-
-namespace {
-
-class D3D11Backend final : public xxmi::GraphicsBackend {
-public:
-	xxmi::GraphicsApi api() const override { return xxmi::GraphicsApi::DirectX11; }
-	const wchar_t *name() const override { return L"D3D11"; }
-	void run_script(void *program, void *context) override
-	{
-		// Backend-private downcast: DX11 commands already expect
-		// CommandListState, which is this backend's ExecutionContext.
-		RunD3D11Script(static_cast<xxmi::ScriptProgram *>(program),
-				static_cast<CommandListState *>(context));
-	}
-};
-
-const D3D11Backend d3d11_backend;
-
-const bool d3d11_registered = [] {
-	xxmi::BackendRegistry::register_backend(&d3d11_backend);
-	return true;
-}();
-
 }

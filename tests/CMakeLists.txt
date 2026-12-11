@@ -123,10 +123,6 @@ xxmi_add_test(VariableStorageTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/VariableStorageTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
-# GraphicsBackend.cpp is compiled INTO the test TU (local NDEBUG trick), so
-# no xxmi_graphics_common link here; the gate command lists only the test.
-xxmi_add_test(BackendRegistryTests
-    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/BackendRegistryTests.cpp)
 xxmi_add_test(ExpressionParserTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ExpressionParserTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp

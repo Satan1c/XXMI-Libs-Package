@@ -7,7 +7,6 @@
 #include "../../Core/Runtime/ExecutionContext.h"
 #include "../../Core/Runtime/ScriptProgram.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
-#include "../../Graphics/Common/GraphicsBackend.h"
 #include "../../Graphics/DirectX12/D3D12ScriptBackend.h"
 #include "../../Graphics/Vulkan/VulkanScriptBackend.h"
 #include "tests/test_support.h"
@@ -19,15 +18,6 @@
 using namespace xxmi;
 
 namespace {
-
-// Stand-in backend proving register/find round-trips and that a miss is an
-// explicit nullptr the caller must handle - never a silent fallback.
-class ProbeBackend final : public GraphicsBackend {
-public:
-	GraphicsApi api() const override { return GraphicsApi::Vulkan; }
-	const wchar_t *name() const override { return L"Probe"; }
-	void run_script(void *, void *) override {}
-};
 
 std::vector<std::wstring> warnings;
 
@@ -367,21 +357,6 @@ void TestExpressionLiterals()
 	EXPECT_TRUE(!ParseHashToken(L"0x10000000000000000", hash, length));
 }
 
-void TestBackendRegistry()
-{
-	// 3.3's static registrar already put the real D3D12 backend in.
-	const GraphicsBackend *dx12 = BackendRegistry::find(GraphicsApi::DirectX12);
-	EXPECT_TRUE(dx12 != nullptr);
-	EXPECT_TRUE(std::wstring_view(dx12->name()) == L"D3D12");
-
-	const ProbeBackend probe;
-	BackendRegistry::register_backend(&probe);
-	EXPECT_TRUE(BackendRegistry::find(GraphicsApi::Vulkan) == &probe);
-
-	// A miss is an explicit nullptr - the caller logs and disables, never falls back.
-	EXPECT_TRUE(BackendRegistry::find(static_cast<GraphicsApi>(99)) == nullptr);
-}
-
 void TestIniHost()
 {
 	const CommandParser table[] = {
@@ -542,6 +517,5 @@ int main()
 	TestCommandRegistry();
 	TestRuntime();
 	TestExpressionLiterals();
-	TestBackendRegistry();
 	TestIniHost();
 }

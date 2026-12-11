@@ -149,7 +149,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Context.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Device.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11SwapChain.cpp" />
-    <ClCompile Include="..\..\Graphics\Common\GraphicsBackend.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp" />
     <ClCompile Include="IniFile.cpp" />
     <ClCompile Include="ReShadeRuntime.cpp" />
@@ -310,7 +309,6 @@
     <ClInclude Include="..\..\Core\Expressions\OperandRegistry.h" />
     <ClInclude Include="..\..\Core\Expressions\Operators.h" />
     <ClInclude Include="..\..\Graphics\Common\GraphicsApi.h" />
-    <ClInclude Include="..\..\Graphics\Common\GraphicsBackend.h" />
     <ClInclude Include="..\..\Graphics\Common\GraphicsEvent.h" />
     <ClInclude Include="..\..\Graphics\Common\GraphicsMetadata.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.h" />

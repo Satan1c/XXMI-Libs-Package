@@ -28,7 +28,6 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/script/ScriptRuntimeTests.cpp Core/Runtime/*.cpp Core/Variables/*.cpp \\
   Script/Commands/*.cpp Script/Expressions/*.cpp Script/Ini/IniParser.cpp \\
   Script/Ini/IniDocument.cpp Script/Ini/IniProgram.cpp Script/Host/IniHost.cpp \\
-  Graphics/Common/GraphicsBackend.cpp \\
   Graphics/DirectX12/D3D12ScriptBackend.cpp \\
   Core/Hash.cpp Core/PoolIndex.cpp Core/Commands/CopyCommandList.cpp \\
   -o /tmp/xxmi-script-runtime-tests
