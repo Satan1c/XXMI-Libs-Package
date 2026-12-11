@@ -3055,7 +3055,7 @@ bool CommandArgumentReader::GetEnum(const EnumName_t<const wchar_t*, T>* names, 
 
 	bool found;
 
-	*out = lookup_enum_val(const_cast<EnumName_t<const wchar_t*, T>*>(names), token.c_str(), invalid, &found);
+	*out = lookup_enum_val(names, token.c_str(), invalid, &found);
 
 	if (!found)
 	{

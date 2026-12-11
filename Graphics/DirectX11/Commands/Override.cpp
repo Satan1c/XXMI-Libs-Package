@@ -167,7 +167,7 @@ struct KeyOverrideCycleParam
 	}
 
 	template <class T1, class T2>
-	T2 as_enum(EnumName_t<T1, T2> *enum_names, T2 def)
+	T2 as_enum(EnumName_t<T1, T2> const *enum_names, T2 def)
 	{
 		T2 val;
 

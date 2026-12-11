@@ -242,7 +242,7 @@ using xxmi::core::lookup_enum_val;
 using xxmi::core::lookup_enum_name;
 
 template <class T2>
-static wstring lookup_enum_bit_names(EnumName_t<const wchar_t*, T2> *enum_names, T2 val)
+static wstring lookup_enum_bit_names(EnumName_t<const wchar_t*, T2> const *enum_names, T2 val)
 {
 	wstring ret;
 	T2 remaining = val;
@@ -278,7 +278,7 @@ static wstring lookup_enum_bit_names(EnumName_t<const wchar_t*, T2> *enum_names,
 // unrecognised option will be returned. Multiple unrecognised options are
 // still considered errors.
 template <class T1, class T2, class T3>
-static T2 parse_enum_option_string(EnumName_t<T1, T2> *enum_names, T3 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string(EnumName_t<T1, T2> const *enum_names, T3 option_string, T1 *unrecognised)
 {
 	T3 ptr = option_string, cur;
 	T2 ret = (T2)0;
@@ -326,7 +326,7 @@ static T2 parse_enum_option_string(EnumName_t<T1, T2> *enum_names, T3 option_str
 // cannot use const, so the three argument template version above is to allow
 // both const and non-const types passed in.
 template <class T1, class T2>
-static T2 parse_enum_option_string(EnumName_t<T1, T2> *enum_names, T1 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string(EnumName_t<T1, T2> const *enum_names, T1 option_string, T1 *unrecognised)
 {
 	return parse_enum_option_string<T1, T2, T1>(enum_names, option_string, unrecognised);
 }
@@ -335,7 +335,7 @@ static T2 parse_enum_option_string(EnumName_t<T1, T2> *enum_names, T1 option_str
 // keyword and returns the position without throwing any errors. It also
 // doesn't modify the option_string, allowing it to be used with C++ strings.
 template <class T1, class T2>
-static T2 parse_enum_option_string_prefix(EnumName_t<T1, T2> *enum_names, T1 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string_prefix(EnumName_t<T1, T2> const *enum_names, T1 option_string, T1 *unrecognised)
 {
 	T1 ptr = option_string, cur;
 	T2 ret = (T2)0;
