@@ -126,6 +126,18 @@ public:
 	}
 };
 
+// A bind of an input that shares its resource with an output comes out unbound,
+// which is not predicted: what is bound while an output may be, is read back to know.
+// The range has already passed RangeFits.
+template <typename T, unsigned N>
+void MarkNonNullUnknown(BoundSlots<T, N> &table, uint32_t first, uint32_t num, const T *items)
+{
+	for (uint32_t i = 0; items && i < num; i++) {
+		if (items[i])
+			table.MarkUnknown(first + i, 1);
+	}
+}
+
 // OMSetRenderTargets: the views from num up are unbound, and the depth view is replaced.
 template <typename T, unsigned N, typename D>
 void ApplyRenderTargets(BoundSlots<T, N> &rtvs, BoundValue<D> &dsv, uint32_t num, const T *views, const D &depth)

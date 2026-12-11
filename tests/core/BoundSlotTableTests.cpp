@@ -181,6 +181,29 @@ int main()
 		EXPECT_FALSE(RangeFits(0xfffffff0u, 0x20, 8));
 	}
 
+	// An output bind leaves the inputs unknown.
+	// An input set while outputs may be bound keeps its null slots known and leaves the bound ones to be read back:
+	{
+		BoundSlots<const Fake *, 8> srvs;
+		srvs.Reset();
+		srvs.MarkAllUnknown();
+		EXPECT_FALSE(srvs.IsKnown(0));
+
+		const Fake *in[3] = { &a, nullptr, &c };
+		srvs.SetRange(2, 3, in);
+		MarkNonNullUnknown(srvs, 2, 3, in);
+
+		EXPECT_FALSE(srvs.IsKnown(2));
+		EXPECT_TRUE(srvs.IsKnown(3));
+		EXPECT_FALSE(srvs.IsKnown(4));
+		EXPECT_TRUE(srvs.Read(3, [](unsigned) { return &b; }) == nullptr);
+		EXPECT_TRUE(srvs.Read(4, [](unsigned) { return &b; }) == &b);
+
+		srvs.SetRange(0, 2, nullptr);
+		MarkNonNullUnknown(srvs, 0, 2, static_cast<const Fake *const *>(nullptr));
+		EXPECT_TRUE(srvs.IsRangeKnown(0, 2));
+	}
+
 	// A reset binds nothing and trusts all of it:
 	{
 		BoundSlots<const Fake *, 8> slots;

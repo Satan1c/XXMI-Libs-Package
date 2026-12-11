@@ -114,17 +114,6 @@ bool ReadRange(xxmi::BoundSlots<T, N> &table, const char *what, int stage, UINT 
 	return true;
 }
 
-// A bind of an input that shares its resource with an output comes out unbound,
-// which is not predicted: what is bound while an output may be, is read back to know:
-template <typename T, unsigned N>
-void MarkNonNullUnknown(xxmi::BoundSlots<T, N> &table, UINT first, UINT num, const T *items)
-{
-	for (UINT i = 0; items && i < num; i++) {
-		if (items[i])
-			table.MarkUnknown(first + i, 1);
-	}
-}
-
 template <class Shader>
 ShaderBinding FetchShaderOf(ID3D11DeviceContext1 *context,
 		void (__stdcall ID3D11DeviceContext::*get)(Shader **, ID3D11ClassInstance **, UINT *))
@@ -394,7 +383,7 @@ void D3D11StateTracker::RecordShaderResources(Stage stage, UINT first, UINT num,
 	table.SetRange(first, num, views);
 
 	if (mOutputsMayBeBound)
-		MarkNonNullUnknown(table, first, num, views);
+		xxmi::MarkNonNullUnknown(table, first, num, views);
 }
 
 void D3D11StateTracker::RecordSamplers(Stage stage, UINT first, UINT num, ID3D11SamplerState *const *samplers)
