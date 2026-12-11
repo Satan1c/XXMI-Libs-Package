@@ -23,8 +23,8 @@ namespace {
 // the getters literal-only, with failures silent and nothing logged.
 IniHostPolicy ini_host_policy;
 
-// Mirrors GetIniWstring (IniHandler.cpp:792): case-insensitive kv_map
-// lookup, nullptr when the section or key is absent.
+// Case-insensitive kv_map lookup, nullptr when the section or key is
+// absent.
 const std::wstring *find_value(const IniSections &sections, const wchar_t *section,
 		const wchar_t *key)
 {

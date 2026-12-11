@@ -791,19 +791,6 @@ static bool GetIniStringAndLog(const wchar_t *section, const wchar_t *key,
 	return rc;
 }
 
-const wstring* GetIniWstring(const wchar_t* section, const wchar_t* key)
-{
-	auto section_it = ini_sections.find(section);
-	if (section_it == ini_sections.end())
-		return nullptr;
-
-	auto value_it = section_it->second.kv_map.find(key);
-	if (value_it == section_it->second.kv_map.end())
-		return nullptr;
-
-	return &value_it->second;
-}
-
 inline std::wstring NormalizeString(const std::wstring& value)
 {
 	std::wstring normalized = value;
