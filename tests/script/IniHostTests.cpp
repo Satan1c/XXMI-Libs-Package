@@ -18,7 +18,6 @@ float stub_value = 0.0f;
 int eval_calls = 0;
 std::vector<std::wstring> warnings;
 std::vector<std::wstring> debug_logs;
-int logged_ints = 0, logged_bools = 0, logged_floats = 0;
 
 bool StubEvaluate(const wchar_t *, const wchar_t *, const std::wstring &,
 		const std::wstring &, const wchar_t *, bool, bool &warned, bool &parsed, float &out)
@@ -32,9 +31,9 @@ bool StubEvaluate(const wchar_t *, const wchar_t *, const std::wstring &,
 
 void StubWarn(const std::wstring &m) { warnings.push_back(m); }
 void StubLogDebug(const std::wstring &m) { debug_logs.push_back(m); }
-void StubLogInt(const wchar_t *, int) { logged_ints++; }
-void StubLogBool(const wchar_t *, bool) { logged_bools++; }
-void StubLogFloat(const wchar_t *, float) { logged_floats++; }
+void StubLogInt(const wchar_t *, int) {}
+void StubLogBool(const wchar_t *, bool) {}
+void StubLogFloat(const wchar_t *, float) {}
 
 const std::wstring *StubNamespace(const wchar_t *section)
 {

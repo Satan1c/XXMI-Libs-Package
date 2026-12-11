@@ -23,8 +23,9 @@ static const EnumName_t<const wchar_t*, TestFlags> TestFlagNames[] = {
 int main()
 {
 	bool found;
-	assert(lookup_enum_val(TestFlagNames, L"A", 1, TestFlags::INVALID, &found));
+	const TestFlags value = lookup_enum_val(TestFlagNames, L"A", 1, TestFlags::INVALID, &found);
 	assert(found);
+	assert(value == TestFlags::A);
 	// Whole-string, case-insensitive path (_autoicmp):
 	assert(lookup_enum_val(TestFlagNames, L"C", TestFlags::INVALID) == TestFlags::C);
 	wchar_t buf[] = L"b";
