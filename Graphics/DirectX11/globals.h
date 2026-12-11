@@ -651,11 +651,11 @@ struct Globals
 		bool gForceDetectColorSpace;
 	} runtime;
 	Globals() :
-		config{ { }, false, false, false, false, true, { }, { }, { }, { }, { }, { }, false, -1, -1, -1, 0, { }, false, false, false, { }, 0, { }, 0, 0, 0, true, 0, 0 },
-		timing{ { }, 0, 0, 0, { }, 0 },
+		config{ { }, false, false, false, false, true, true, { }, { }, { }, L"d3dx.ini", { }, false, -1, -1, -1, 0, { }, false, false, false, { }, 0, { }, 0, 0, 0, true, 0, 0 },
+		timing{ { }, 0, 0, 0, { 0.1f, 1.0f }, 0 },
 		locks{ { }, { }, { } },
 		hunting{ MarkingMode::INVALID, MarkingAction::INVALID, HUNTING_MODE_DISABLED, -1, true, false, 0, false, false, { }, -1, false, { }, { }, { }, { }, { }, (uint32_t)-1, -1, { }, { }, { }, (uint32_t)-1, -1, { }, { }, { }, (UINT64)-1, -1, { }, { }, { }, (UINT64)-1, -1, { }, { }, 0, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (ID3D11Resource *)-1, -1, 0, { } },
-		resources{ true, { }, ShaderHashType::FNV, false, { }, false, true, 0, { }, { }, { }, 0, { }, { }, { }, { }, { }, { }, { }, { } },
+		resources{ true, true, ShaderHashType::FNV, false, { }, false, true, 0, { }, { }, { }, 0, { }, { }, { }, { }, { }, { }, { }, { } },
 		shaders{ { }, { }, 0, false, false, false, false, false, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { } },
 		analysis{ false, false, 0, { }, FrameAnalysisOptions::INVALID, FrameAnalysisOptions::INVALID, { } },
 		runtime{ false, 0, false, { }, 0.001f, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, false, NULL, false }
