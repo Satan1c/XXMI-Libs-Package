@@ -1054,18 +1054,18 @@ static bool IsFullTexture2DCopy(
 	const D3D11_BOX* pSrcBox)
 {
 	if (!dstInfo || !srcInfo ||
-		dstInfo->mip_levels == 0 ||
-		srcInfo->mip_levels == 0 ||
-		dstSubresource >= dstInfo->subresource_generations.size() ||
-		srcSubresource >= srcInfo->subresource_generations.size())
+		dstInfo->subresource_tracking.mip_levels == 0 ||
+		srcInfo->subresource_tracking.mip_levels == 0 ||
+		dstSubresource >= dstInfo->subresource_tracking.subresource_generations.size() ||
+		srcSubresource >= srcInfo->subresource_tracking.subresource_generations.size())
 		return false;
 
 	// Destination must start at the origin.
 	if (dstX != 0 || dstY != 0 || dstZ != 0)
 		return false;
 
-	const UINT dstMip = dstSubresource % dstInfo->mip_levels;
-	const UINT srcMip = srcSubresource % srcInfo->mip_levels;
+	const UINT dstMip = dstSubresource % dstInfo->subresource_tracking.mip_levels;
+	const UINT srcMip = srcSubresource % srcInfo->subresource_tracking.mip_levels;
 
 	const UINT dstWidth = GetMipDimension(dstInfo->desc2D.Width, dstMip);
 	const UINT dstHeight = GetMipDimension(dstInfo->desc2D.Height, dstMip);
@@ -2342,151 +2342,9 @@ uint32_t ResourceHandleInfo::GetCachedRegionHash(const RegionHashKeyL2& key)
 	return region_hashes_cache->Get(key);
 }
 
-void ResourceHandleInfo::InitializeSubresourceTracking(UINT mipLevels, UINT arraySize, bool dataUploaded)
-{
-	mip_levels = mipLevels;
-	array_size = arraySize;
-
-	resource_generation = 0;
-
-	const UINT subresource_count = mipLevels * arraySize;
-
-	subresource_generations.assign(subresource_count, 0);
-
-	if (dataUploaded && subresource_count > 0) {
-		// Treat initial data as one resource-generation event.
-		++resource_generation;
-		std::fill(subresource_generations.begin(), subresource_generations.end(), resource_generation);
-	}
-}
-
-void ResourceHandleInfo::ProcessSubresourceUpdate(UINT subresource, bool fullSubresource, bool discard)
-{
-	if (mip_levels == 0 || subresource >= subresource_generations.size())
-		return;
-
-	const bool wasInitialized = subresource_generations[subresource] != 0;
-
-	// Every update/discard is a new generation event.
-	// Never reset this counter.
-	++resource_generation;
-
-	// With discard, previous resource contents are no longer guaranteed.
-	if (discard)
-		std::fill(subresource_generations.begin(), subresource_generations.end(), 0);
-
-	// A full upload initializes the destination subresource.
-	// A partial non-discard update preserves initialization
-	// only if the subresource was already initialized.
-	if (fullSubresource || (!discard && wasInitialized))
-		subresource_generations[subresource] = resource_generation;
-}
-
 void ResourceHandleInfo::ProcessResourceCopy(const ResourceHandleInfo* srcInfo)
 {
-	if (mip_levels == 0)
-		return;
-
-	// A CopyResource operation is one generation event for the destination.
-	++resource_generation;
-
-	const size_t count = subresource_generations.size();
-
-	// If the source isn't tracked, or its subresource layout doesn't match,
-	// we cannot reliably determine which destination subresources are valid.
-	if (!srcInfo ||
-		srcInfo->mip_levels != mip_levels ||
-		srcInfo->array_size != array_size ||
-		srcInfo->subresource_generations.size() != count)
-	{
-		std::fill(subresource_generations.begin(), subresource_generations.end(), 0);
-	}
-	else
-	{
-		// Copy initialization state, not generation numbers.
-		// Every initialized destination subresource was updated by this copy.
-		for (size_t i = 0; i < count; ++i)
-		{
-			subresource_generations[i] = srcInfo->subresource_generations[i] != 0 ? resource_generation : 0;
-		}
-	}
-}
-
-void ResourceHandleInfo::ProcessSubresourceCopy(UINT dstSubresource, bool sourceInitialized, bool fullDestinationSubresource, bool discard)
-{
-	if (mip_levels == 0 || dstSubresource >= subresource_generations.size())
-		return;
-
-	const bool wasInitialized = IsSubresourceUploaded(dstSubresource);
-
-	// One generation event per copy operation.
-	++resource_generation;
-
-	// Discard can invalidate contents outside the copied region, including other subresources.
-	if (discard)
-		std::fill(subresource_generations.begin(), subresource_generations.end(), 0);
-
-	if (sourceInitialized && (fullDestinationSubresource || (!discard && wasInitialized)))
-		subresource_generations[dstSubresource] = resource_generation;
-	else if (!sourceInitialized)
-		subresource_generations[dstSubresource] = 0;
-}
-
-void ResourceHandleInfo::ProcessGenerateMips(UINT mostDetailedMip, UINT viewMipLevels, UINT firstArraySlice, UINT viewArraySize)
-{
-	if (mip_levels == 0 ||
-		mostDetailedMip >= mip_levels ||
-		firstArraySlice >= array_size)
-		return;
-
-	// UINT_MAX means all remaining mip levels / array slices.
-	const UINT availableMips = mip_levels - mostDetailedMip;
-	const UINT availableSlices = array_size - firstArraySlice;
-
-	viewMipLevels = (viewMipLevels == UINT_MAX) ? availableMips : (std::min)(viewMipLevels, availableMips);
-
-	viewArraySize = (viewArraySize == UINT_MAX) ? availableSlices : (std::min)(viewArraySize, availableSlices);
-
-	// Nothing to generate if the view contains only one mip.
-	if (viewMipLevels <= 1 || viewArraySize == 0)
-		return;
-
-	// One generation event for the entire GenerateMips operation.
-	++resource_generation;
-
-	for (UINT slice = firstArraySlice; slice < firstArraySlice + viewArraySize; ++slice)
-	{
-		const UINT sourceSubresource = D3D11CalcSubresource(mostDetailedMip, slice, mip_levels);
-
-		// Generated mips are only considered initialized when
-		// their source mip was already initialized.
-		const bool sourceInitialized = subresource_generations[sourceSubresource] != 0;
-
-		// The source mip itself is unchanged.
-		for (UINT mip = mostDetailedMip + 1; mip < mostDetailedMip + viewMipLevels; ++mip)
-		{
-			const UINT subresource = D3D11CalcSubresource(mip, slice, mip_levels);
-			subresource_generations[subresource] = sourceInitialized ? resource_generation : 0;
-		}
-	}
-}
-
-bool ResourceHandleInfo::IsSubresourceUploaded(UINT subresource) const
-{
-	return subresource < subresource_generations.size() && subresource_generations[subresource];
-}
-
-uint64_t ResourceHandleInfo::GetSubresourceGeneration(UINT subresource) const
-{
-	return subresource < subresource_generations.size() ? subresource_generations[subresource] : 0;
-}
-
-UINT ResourceHandleInfo::GetSubresourceIndex(UINT mip, UINT arraySlice) const
-{
-	if (mip >= mip_levels || arraySlice >= array_size)
-		return UINT_MAX;
-
-	return D3D11CalcSubresource(mip, arraySlice, mip_levels);
+	subresource_tracking.ProcessResourceCopy(srcInfo ? &srcInfo->subresource_tracking : nullptr);
 }
 
 UINT ResourceHandleInfo::FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT min_mip_size, uint64_t min_generation)
@@ -2847,7 +2705,7 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT
 
 		if (handle_info)
 		{
-			if (handle_info->dhash_generation == handle_info->resource_generation && handle_info->dhash_generation != 0)
+			if (handle_info->dhash_generation == handle_info->subresource_tracking.resource_generation && handle_info->dhash_generation != 0)
 			{
 				// Use cached dhash. Same generation means there were no data uploads to texture resource since last calculation.
 				out_hash = handle_info->dhash;
@@ -2865,11 +2723,11 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT
 					compute_dhash = rehash_updated_mip;
 					// Request the latest updated mip.
 					if (compute_dhash)
-						min_mip_generation = handle_info->resource_generation;
+						min_mip_generation = handle_info->subresource_tracking.resource_generation;
 				}
 
 				if (!compute_dhash)
-					handle_info->dhash_generation = handle_info->resource_generation;
+					handle_info->dhash_generation = handle_info->subresource_tracking.resource_generation;
 				else
 					mip_level = handle_info->FindOptimalMip(desc, prefer_mip_size, min_mip_generation);
 			}
@@ -2899,7 +2757,7 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT
 			if (handle_info)
 			{
 				handle_info->dhash = out_hash;
-				handle_info->dhash_generation = handle_info->resource_generation;
+				handle_info->dhash_generation = handle_info->subresource_tracking.resource_generation;
 				handle_info->dhash_mip_level = mip_level;
 			}
 		}

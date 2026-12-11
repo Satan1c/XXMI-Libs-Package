@@ -15,6 +15,7 @@
 #include "../../../Core/FlatHashMap.h"
 #include "../../../Core/Hash.h"
 #include "../../../Core/PageVersionedCache.h"
+#include "../../../Core/SubresourceTracking.h"
 #include "../util.h"
 #include "../DrawCallInfo.h"
 
@@ -124,15 +125,12 @@ struct ResourceHandleInfo
 		D3D11_TEXTURE3D_DESC desc3D;
 	};
 
-	// Texture subresource tracking.
-	// Indexed using D3D11CalcSubresource(mip, arraySlice, mip_levels).
-	// These are the actual dimensions of the created resource, not
-	// necessarily the values from the original creation descriptor.
-	UINT mip_levels = 0;
-	UINT array_size = 0;
-	uint64_t resource_generation = 0;
-	// One entry per subresource. Access only while G->locks.mResourcesLock is held.
-	std::vector<uint64_t> subresource_generations;
+	// Texture subresource tracking. Moved to Core/SubresourceTracking.h;
+	// methods forward to the embedded state. Indexed using
+	// D3D11CalcSubresource(mip, arraySlice, mip_levels). The counters are
+	// the actual dimensions of the created resource, not necessarily the
+	// values from the original creation descriptor.
+	xxmi::SubresourceTracking subresource_tracking;
 
 	void InitializeDataCache(size_t size, size_t offset = 0);
 	void SetDataCache(void* src, size_t size);
@@ -145,15 +143,42 @@ struct ResourceHandleInfo
 	void CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash);
 	uint32_t GetCachedRegionHash(const RegionHashKeyL2& key);
 
-	void InitializeSubresourceTracking(UINT mipLevels, UINT arraySize, bool dataUploaded = false);
-	void ProcessSubresourceUpdate(UINT subresource, bool fullSubresource, bool discard);
+	void InitializeSubresourceTracking(UINT mipLevels, UINT arraySize, bool dataUploaded = false)
+	{
+		subresource_tracking.InitializeSubresourceTracking(mipLevels, arraySize, dataUploaded);
+	}
+
+	void ProcessSubresourceUpdate(UINT subresource, bool fullSubresource, bool discard)
+	{
+		subresource_tracking.ProcessSubresourceUpdate(subresource, fullSubresource, discard);
+	}
+
 	void ProcessResourceCopy(const ResourceHandleInfo* srcInfo);
-	void ProcessSubresourceCopy(UINT dstSubresource, bool sourceInitialized, bool fullDestinationSubresource, bool discard = false);
-	void ProcessGenerateMips(UINT mostDetailedMip, UINT viewMipLevels, UINT firstArraySlice, UINT viewArraySize);
-	
-	bool IsSubresourceUploaded(UINT subresource) const;
-	uint64_t GetSubresourceGeneration(UINT subresource) const;
-	UINT GetSubresourceIndex(UINT mip, UINT arraySlice = 0) const;
+
+	void ProcessSubresourceCopy(UINT dstSubresource, bool sourceInitialized, bool fullDestinationSubresource, bool discard = false)
+	{
+		subresource_tracking.ProcessSubresourceCopy(dstSubresource, sourceInitialized, fullDestinationSubresource, discard);
+	}
+
+	void ProcessGenerateMips(UINT mostDetailedMip, UINT viewMipLevels, UINT firstArraySlice, UINT viewArraySize)
+	{
+		subresource_tracking.ProcessGenerateMips(mostDetailedMip, viewMipLevels, firstArraySlice, viewArraySize);
+	}
+
+	bool IsSubresourceUploaded(UINT subresource) const
+	{
+		return subresource_tracking.IsSubresourceUploaded(subresource);
+	}
+
+	uint64_t GetSubresourceGeneration(UINT subresource) const
+	{
+		return subresource_tracking.GetSubresourceGeneration(subresource);
+	}
+
+	UINT GetSubresourceIndex(UINT mip, UINT arraySlice = 0) const
+	{
+		return subresource_tracking.GetSubresourceIndex(mip, arraySlice);
+	}
 
 	UINT FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT min_mip_size, uint64_t min_generation);
 };
