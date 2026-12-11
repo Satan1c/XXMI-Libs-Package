@@ -7,7 +7,8 @@
 #include "../../Script/Commands/ScriptCommand.h"
 #include "../../Script/Runtime/ExecutionContext.h"
 
-#include <functional>
+#include "ContextAction.h"
+
 #include <string>
 
 namespace xxmi {
@@ -18,9 +19,9 @@ public:
 	SourceKind src_kind;
 
 	// Injected filter actions:
-	std::function<void()> copy_filter_fields;   // dst.filter->CopyMetadataFrom(*src.filter)
-	std::function<void()> copy_filter_by_ref;   // dst.filter->SetSource(src.filter) + failed_root handling
-	std::function<void()> reset_filter;         // dst.filter->SetSource(nullptr)
+	ContextAction copy_filter_fields;   // dst.filter->CopyMetadataFrom(*src.filter)
+	ContextAction copy_filter_by_ref;   // dst.filter->SetSource(src.filter) + failed_root handling
+	ContextAction reset_filter;         // dst.filter->SetSource(nullptr)
 
 	ResourceFilterCopyOperation() :
 		src_kind(SourceKind::EMPTY)
@@ -35,12 +36,12 @@ public:
 		{
 		case SourceKind::FILTER:
 			if (copy_filter_fields)
-				copy_filter_fields();
+				copy_filter_fields(context);
 			return;
 
 		case SourceKind::EMPTY:
 			if (reset_filter)
-				reset_filter();
+				reset_filter(context);
 			return;
 		}
 	}

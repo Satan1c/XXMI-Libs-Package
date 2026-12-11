@@ -7,7 +7,8 @@
 #include "../../Script/Commands/ScriptCommand.h"
 #include "../../Script/Runtime/ExecutionContext.h"
 
-#include <functional>
+#include "ContextAction.h"
+
 #include <string>
 
 namespace xxmi {
@@ -19,11 +20,11 @@ public:
 	SourceKind src_kind;
 
 	// Injected pool actions (backend resolves the ResourceCopyTarget):
-	std::function<void()> invalidate_resolved;      // invalidate_resolved_resources(state)
-	std::function<void()> copy_pool_to_pool;        // CopyPoolToPool body (metadata/ref + failed_root)
-	std::function<void()> reset_elements_resource;  // ResetElements(ResetType::Resource)
-	std::function<void()> reset_elements_variable;  // ResetElements(ResetType::Variable)
-	std::function<void()> reset_pool;               // ResetPool(false)
+	ContextAction invalidate_resolved;      // invalidate_resolved_resources(state)
+	ContextAction copy_pool_to_pool;        // CopyPoolToPool body (metadata/ref + failed_root)
+	ContextAction reset_elements_resource;  // ResetElements(ResetType::Resource)
+	ContextAction reset_elements_variable;  // ResetElements(ResetType::Variable)
+	ContextAction reset_pool;               // ResetPool(false)
 
 	// Destination evaluation mode for the EMPTY source (POOL_FULL_RANGE_*):
 	enum class EmptyDstMode { POOL_FULL_RANGE_RESOURCE, POOL_FULL_RANGE_VARIABLE, RESET_POOL };
@@ -41,13 +42,13 @@ public:
 
 		// Pools change without going through SetResource():
 		if (invalidate_resolved)
-			invalidate_resolved();
+			invalidate_resolved(context);
 
 		switch (src_kind)
 		{
 		case SourceKind::POOL:
 			if (copy_pool_to_pool)
-				copy_pool_to_pool();
+				copy_pool_to_pool(context);
 			return;
 
 		case SourceKind::EMPTY:
@@ -55,17 +56,17 @@ public:
 			{
 			case EmptyDstMode::POOL_FULL_RANGE_RESOURCE:
 				if (reset_elements_resource)
-					reset_elements_resource();
+					reset_elements_resource(context);
 				return;
 
 			case EmptyDstMode::POOL_FULL_RANGE_VARIABLE:
 				if (reset_elements_variable)
-					reset_elements_variable();
+					reset_elements_variable(context);
 				return;
 
 			default:
 				if (reset_pool)
-					reset_pool();
+					reset_pool(context);
 				return;
 			}
 		}

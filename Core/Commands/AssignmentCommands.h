@@ -36,19 +36,27 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		const float orig = *dest;
+		run(context, dest, update_params, analyse_frame);
+	}
+
+	// The destination slot and flags are per-run inputs.
+	// The backend resolves them on each run,
+	// so one instance is safe on several threads and under recursion:
+	void run(ExecutionContext &context, float *slot, bool *update, bool analyse) const
+	{
+		const float orig = *slot;
 
 		// The original logged "%S\n" (CommandList.cpp:3135); ScriptLog carries
 		// the whole line, so the newline belongs to the string:
 		context.ScriptLog((ini_line + L"\n").c_str());
 
-		*dest = expression->evaluate(context);
+		*slot = expression->evaluate(context);
 
-		if (analyse_frame)
-			context.ScriptLog((L"  ini param override = " + format_value(*dest) + L"\n").c_str());
+		if (analyse)
+			context.ScriptLog((L"  ini param override = " + format_value(*slot) + L"\n").c_str());
 
-		if (update_params)
-			*update_params |= (*dest != orig);
+		if (update)
+			*update |= (*slot != orig);
 	}
 };
 
@@ -70,6 +78,12 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
+		run(context, analyse_frame);
+	}
+
+	// analyse_frame is a per-run input, see ParamOverride:
+	void run(ExecutionContext &context, bool analyse) const
+	{
 		const float orig = var->fval;
 
 		// The original logged "%S\n" (CommandList.cpp:3150):
@@ -77,7 +91,7 @@ public:
 
 		var->fval = expression->evaluate(context);
 
-		if (analyse_frame)
+		if (analyse)
 			context.ScriptLog((L"  = " + format_value(var->fval) + L"\n").c_str());
 
 		if ((var->flags & VariableFlags::PERSIST) && var->fval != orig && user_config_dirty)

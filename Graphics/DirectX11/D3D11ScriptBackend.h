@@ -102,6 +102,9 @@ class D3D11ScriptCommand : public CommandListCommand {
 public:
 	void run(xxmi::ExecutionContext &context) final;
 	virtual void run(CommandListState *state) = 0;
+	// Builds anything derived from the parsed fields once, after the parser set ini_line,
+	// so run() never has to touch shared state:
+	virtual void finalise() {}
 	virtual bool optimise(xxmi::d3d11::D3D11Device *device) { return false; }
 	virtual bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) { return false; }
 };

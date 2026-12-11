@@ -206,6 +206,12 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 	dynamically_allocated_command_lists.clear();
 }
 
+static void finalise_command(CommandListCommand *command)
+{
+	if (auto *d3d11_command = dynamic_cast<D3D11ScriptCommand*>(command))
+		d3d11_command->finalise();
+}
+
 static bool AddCommandToList(CommandListCommand *command,
 		CommandList *explicit_command_list,
 		CommandList *sensible_command_list,
@@ -219,6 +225,8 @@ static bool AddCommandToList(CommandListCommand *command,
 		if (val)
 			command->ini_line += L" = " + *val;
 	}
+
+	finalise_command(command);
 
 	if (explicit_command_list) {
 		// User explicitly specified "pre" or "post", so only add the
@@ -1103,12 +1111,16 @@ static bool UAVSupportsFloatClear(ID3D11UnorderedAccessView *uav)
 	}
 }
 
-void ResetPerFrameLimitsCommand::run(CommandListState *state)
+void ResetPerFrameLimitsCommand::finalise()
 {
 	// The Core command writes zeros through the injected counter pointers:
 	portable.shader_executions = shader ? &shader->executions_this_frame : nullptr;
 	portable.resource_copies = resource ? &resource->copies_this_frame : nullptr;
 	portable.ini_line = ini_line;
+}
+
+void ResetPerFrameLimitsCommand::run(CommandListState *state)
+{
 	portable.run(*state);
 }
 
@@ -1882,7 +1894,7 @@ void Draw3DMigotoOverlayCommand::run(CommandListState *state)
 	}
 }
 
-void CopyCommandListCommand::run(CommandListState* state)
+void CopyCommandListCommand::finalise()
 {
 	// The failed-root cycle detection, the warning and the SetSourceCommandList
 	// calls all live in the portable command (CopyCommandList.cpp); the
@@ -1891,6 +1903,10 @@ void CopyCommandListCommand::run(CommandListState* state)
 	portable.warn = [](const wchar_t *message) {
 		LogOverlayW(LOG_NOTICE, L"%ls", message);
 	};
+}
+
+void CopyCommandListCommand::run(CommandListState* state)
+{
 	portable.run(*state);
 }
 
@@ -2109,14 +2125,17 @@ bool RunCustomShaderCommand::noop(bool post, bool ignore_cto_pre, bool ignore_ct
 
 #pragma region CommandListRuntimePart2
 
+void RunExplicitCommandList::finalise()
+{
+	portable.ini_line = ini_line;
+}
+
 void RunExplicitCommandList::run(CommandListState *state)
 {
 	// The portable command logs the ini_line itself and holds the parse-time
 	// fields (the parser fills them into portable); each nested list still
 	// runs through RunD3D11Script so the observer instrumentation
 	// (profiling) is unchanged:
-	portable.ini_line = ini_line;
-
 	if (portable.run_pre_and_post_together) {
 		bool saved_post = state->post;
 		state->post = false;
@@ -3101,29 +3120,35 @@ CommandListSyntaxTree::Walk CommandListOperator::walk()
 	return ret;
 }
 
-void ParamOverride::run(CommandListState *state)
+void ParamOverride::finalise()
 {
-	// dest is resolved per run through the Core slot model (flagged: the
-	// original dereferenced the member pointer every run too). analyse_frame
-	// stays a run-time read of G->analysis.analyse_frame through the injected pointer:
 	portable.expression = &expression;
-	portable.dest = &reinterpret_cast<float*>(G->config.iniParams.data())[param.slot()];
-	portable.analyse_frame = G->analysis.analyse_frame;
-	portable.update_params = &state->update_params;
 	portable.ini_line = ini_line;
 	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
-	portable.run(*state);
+}
+
+void ParamOverride::run(CommandListState *state)
+{
+	// dest is resolved per run through the Core slot model
+	// (flagged: the original dereferenced the member pointer every run too),
+	// and analyse_frame is read at run time as the original did:
+	float *dest = &reinterpret_cast<float*>(G->config.iniParams.data())[param.slot()];
+
+	portable.run(*state, dest, &state->update_params, G->analysis.analyse_frame);
+}
+
+void VariableAssignment::finalise()
+{
+	portable.expression = &expression;
+	portable.var = var;
+	portable.user_config_dirty = &G->config.user_config_dirty;
+	portable.ini_line = ini_line;
+	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
 }
 
 void VariableAssignment::run(CommandListState *state)
 {
-	portable.expression = &expression;
-	portable.var = var;
-	portable.analyse_frame = G->analysis.analyse_frame;
-	portable.user_config_dirty = &G->config.user_config_dirty;
-	portable.ini_line = ini_line;
-	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
-	portable.run(*state);
+	portable.run(*state, G->analysis.analyse_frame);
 }
 
 bool AssignmentCommand::optimise(xxmi::d3d11::D3D11Device *device)
@@ -3308,6 +3333,7 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 	G->config.iniParamsReserved = std::max(G->config.iniParamsReserved, param->param.idx + 1);
 
 	param->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	param->finalise();
 	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(param));
 	return true;
 bail:
@@ -3399,6 +3425,7 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 		goto bail;
 
 	command->ini_line = L"[" + wstring(section) + L"] " + line + L" = " + *val;
+	command->finalise();
 	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
 	return true;
 
@@ -3651,7 +3678,7 @@ float ResourceFilterTarget::GetFilterId(CommandListState* state)
 
 #pragma endregion ResourceFilterTargetDirective
 
-void ResourceFilterCopyOperation::run(CommandListState* state)
+void ResourceFilterCopyOperation::finalise()
 {
 	// The dispatch shape is portable (FilterCopy.h); the filter actions keep
 	// their original bodies, with the failed_root cycle logic staying here
@@ -3661,7 +3688,9 @@ void ResourceFilterCopyOperation::run(CommandListState* state)
 		? xxmi::ResourceFilterCopyOperation::SourceKind::FILTER
 		: xxmi::ResourceFilterCopyOperation::SourceKind::EMPTY;
 
-	portable.copy_filter_fields = [this, state]() {
+	portable.copy_filter_fields = [this](xxmi::ExecutionContext &context) {
+		CommandListState *state = &dynamic_cast<CommandListState&>(context);
+
 		// Operation enters "failed" state when recursively resolved SRC root is DST.
 		// It allows to bail on cyclic reference to avoid runtime overhead from warnings spam.
 		if (failed_root) {
@@ -3691,7 +3720,10 @@ void ResourceFilterCopyOperation::run(CommandListState* state)
 		// Reset filter proxy state.
 		dst.filter->SetSource(nullptr);
 	};
+}
 
+void ResourceFilterCopyOperation::run(CommandListState* state)
+{
 	portable.run(*state);
 }
 
@@ -3813,6 +3845,7 @@ bool ParseCommandListResourceFilterTargetDirective(
 	//LogInfo("Parsed ParseResourceFilterTargetDirective: `%ls = %ls`\n", key, val->c_str());
 
 	operation->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	finalise_command(operation);
 	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(operation));
 
 	return true;
@@ -4766,14 +4799,18 @@ void PoolCopyOperation::CopyPoolToPool(CommandListState* state)
 	}
 }
 
-void PoolCopyOperation::run(CommandListState* state)
+void PoolCopyOperation::finalise()
 {
 	// The dispatch shape is portable (PoolCopyOperation.h): the portable
 	// command logs the ini_line, invalidates the resolved resources, then
 	// dispatches on the source kind. The bodies are the original ones:
 	portable.ini_line = ini_line;
-	portable.invalidate_resolved = [state]() { invalidate_resolved_resources(state); };
-	portable.copy_pool_to_pool = [this, state]() { CopyPoolToPool(state); };
+	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
+		invalidate_resolved_resources(&dynamic_cast<CommandListState&>(context));
+	};
+	portable.copy_pool_to_pool = [this](xxmi::ExecutionContext &context) {
+		CopyPoolToPool(&dynamic_cast<CommandListState&>(context));
+	};
 
 	switch (src.type)
 	{
@@ -4814,6 +4851,13 @@ void PoolCopyOperation::run(CommandListState* state)
 	default:
 		return;
 	}
+}
+
+void PoolCopyOperation::run(CommandListState* state)
+{
+	// finalise() leaves the callbacks unset for a source it does not dispatch:
+	if (src.type != ResourceCopyTargetType::POOL && src.type != ResourceCopyTargetType::EMPTY)
+		return;
 
 	portable.run(*state);
 }
@@ -5487,34 +5531,37 @@ bail:
 	return nullptr;
 }
 
-void PoolVariableOperation::run(CommandListState* state)
+void PoolVariableOperation::finalise()
 {
-	// The variable-write shape is portable (PoolVariableOperation.h). The
-	// original resolved dst.GetPoolVariable(state, true) per run, so the
-	// adapter does the same below; the pool iteration reads the same
-	// GetPoolSize()/GetVariable() the SetAllPoolVariables loop did:
+	// The variable-write shape is portable (PoolVariableOperation.h):
+	// the target kind is fixed by the parsed dst.
 	portable.expression = &expression;
 	portable.ini_line = ini_line;
-	portable.analyse_frame = G->analysis.analyse_frame;
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
 
 	if (dst.type == ResourceCopyTargetType::POOL) {
 		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::POOL;
-		portable.pool_size = (unsigned)dst.custom_resource_pool->GetPoolSize();
 		CustomResourcePool *pool = dst.custom_resource_pool;
 		portable.get_variable = [pool](unsigned slot_index) {
 			return pool->GetVariable((float)slot_index, false, true, true);
 		};
-		portable.var = nullptr;
 	} else {
 		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::VARIABLE;
-		portable.var = dst.GetPoolVariable(state, true);
-		portable.pool_size = 0;
-		portable.get_variable = nullptr;
+	}
+}
+
+void PoolVariableOperation::run(CommandListState* state)
+{
+	// The original resolved dst.GetPoolVariable(state, true) and the pool size per run,
+	// so the adapter does the same and passes them in;
+	// the pool iteration reads the same GetVariable() the SetAllPoolVariables loop did:
+	if (dst.type == ResourceCopyTargetType::POOL) {
+		portable.run(*state, nullptr, (unsigned)dst.custom_resource_pool->GetPoolSize(), G->analysis.analyse_frame);
+		return;
 	}
 
-	portable.run(*state);
+	portable.run(*state, dst.GetPoolVariable(state, true), 0, G->analysis.analyse_frame);
 }
 
 bool PoolVariableOperation::optimise(xxmi::d3d11::D3D11Device* device)
@@ -5705,6 +5752,7 @@ bool ParseCommandListResourceCopyTargetDirective(
 	//LogInfo("Parsed CommandListResourceCopyTargetDirective: `%ls = %ls`\n", key, val->c_str());
 
 	operation->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	finalise_command(operation);
 	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(operation));
 
 	return true;
@@ -5817,17 +5865,9 @@ IfCommand::IfCommand(const wchar_t *section, bool else_if) :
 void IfCommand::run(CommandListState *state)
 {
 	// The condition, the extra_indent handling and the branch selection live
-	// in the portable command (IfCommand.h); the branch lists themselves stay
-	// owned by this class and its registries, so mirror the pointers in:
-	portable.expression = &expression;
-	portable.true_commands_pre = true_commands_pre;
-	portable.true_commands_post = true_commands_post;
-	portable.false_commands_pre = false_commands_pre;
-	portable.false_commands_post = false_commands_post;
-	portable.has_nested_else_if = has_nested_else_if;
-	portable.section = section;
-	portable.ini_line = ini_line;
-	portable.run(*state);
+	// in the portable RunIf (IfCommand.h);
+	// the branch lists stay owned by this class and its registries, so it reads them from here:
+	xxmi::RunIf(*state, expression, *this, section, ini_line);
 }
 
 bool IfCommand::optimise(xxmi::d3d11::D3D11Device *device)
@@ -9247,8 +9287,9 @@ ConditionalSlotBranch* ConditionalSlotCopyOperation::MatchingBranch(CommandListS
 // in the original MatchingBranch, and the portable matcher has no concept of
 // that, so such a branch is skipped here; the run_branch callback carries the
 // deferred-binding handoff, which is backend (ResourceCopyOperation) logic:
-void ConditionalSlotCopyOperation::SyncPortableBranches(CommandListState *state)
+void ConditionalSlotCopyOperation::finalise()
 {
+	portable.ini_line = ini_line;
 	portable.branches.clear();
 
 	for (auto &branch : branches) {
@@ -9259,12 +9300,12 @@ void ConditionalSlotCopyOperation::SyncPortableBranches(CommandListState *state)
 
 		xxmi::ConditionalSlotBranchPortable portable_branch;
 		portable_branch.condition = branch.condition;
-		portable_branch.run_branch = [this, op, state](xxmi::ExecutionContext &) {
+		portable_branch.run_branch = [this, op](xxmi::ExecutionContext &context) {
 			// Hand our own deferred binding to whichever branch matched,
 			// and let its operation run with its own dst/src/options,
 			// exactly as if it had run standalone:
 			op->deferred = deferred;
-			op->run(state);
+			op->run(&dynamic_cast<CommandListState&>(context));
 			op->deferred = nullptr;
 		};
 		portable.branches.push_back(std::move(portable_branch));
@@ -9273,8 +9314,6 @@ void ConditionalSlotCopyOperation::SyncPortableBranches(CommandListState *state)
 
 void ConditionalSlotCopyOperation::run(CommandListState *state)
 {
-	portable.ini_line = ini_line;
-	SyncPortableBranches(state);
 	portable.run(*state);
 }
 
@@ -9414,6 +9453,7 @@ static std::shared_ptr<ResourceCopyOperation> fold_conditional_slot_chain(const 
 		folded->options |= ResourceCopyOptions::UNLESS_NULL;
 	folded->ini_line = if_cmd->ini_line;
 	folded->source_if = if_cmd;
+	folded->finalise();
 
 	return folded;
 }

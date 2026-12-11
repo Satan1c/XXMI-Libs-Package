@@ -50,21 +50,28 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
+		run(context, var, pool_size, analyse_frame);
+	}
+
+	// The resolved variable, the pool size and analyse_frame are per-run inputs,
+	// so one instance is safe on several threads and under recursion:
+	void run(ExecutionContext &context, ScriptVariable *target, unsigned size, bool analyse) const
+	{
 		const float new_value = expression->evaluate(context);
 
 		switch (target_kind)
 		{
 		case TargetKind::VARIABLE:
-			SetVariableValue(context, var, new_value);
+			SetVariableValue(context, target, new_value, analyse);
 			return;
 		case TargetKind::POOL:
-			SetAllPoolVariables(context, new_value);
+			SetAllPoolVariables(context, new_value, size, analyse);
 			return;
 		}
 	}
 
 private:
-	void SetVariableValue(ExecutionContext &context, ScriptVariable *dst, float value)
+	void SetVariableValue(ExecutionContext &context, ScriptVariable *dst, float value, bool analyse) const
 	{
 		const float orig = dst->fval;
 
@@ -73,17 +80,17 @@ private:
 
 		dst->fval = value;
 
-		if (analyse_frame)
+		if (analyse)
 			context.ScriptLog((L"  = " + format_value(dst->fval) + L"\n").c_str());
 
 		if ((dst->flags & VariableFlags::PERSIST) && dst->fval != orig && user_config_dirty)
 			*user_config_dirty = true;
 	}
 
-	void SetAllPoolVariables(ExecutionContext &context, float value)
+	void SetAllPoolVariables(ExecutionContext &context, float value, unsigned size, bool analyse) const
 	{
-		for (unsigned slot_index = 0; slot_index < pool_size; ++slot_index)
-			SetVariableValue(context, get_variable(slot_index), value);
+		for (unsigned slot_index = 0; slot_index < size; ++slot_index)
+			SetVariableValue(context, get_variable(slot_index), value, analyse);
 	}
 };
 

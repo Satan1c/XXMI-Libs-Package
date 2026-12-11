@@ -118,6 +118,7 @@ public:
 
 	RunExplicitCommandList() = default;
 
+	void finalise() override;
 	void run(CommandListState*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
@@ -1267,6 +1268,7 @@ public:
 	ResourceFilterTarget dst;
 	ResourceCopyOptions options;
 
+	void finalise() override;
 	void run(CommandListState*) override;
 
 private:
@@ -1417,6 +1419,8 @@ public:
 	// and an operation left out of a batch goes back in as the chain itself:
 	std::shared_ptr<CommandListCommand> source_if;
 
+	// Call once `branches` is final:
+	void finalise() override;
 	void run(CommandListState*) override;
 	void RunWithSource(CommandListState* state, ID3D11Resource* src_resource, ID3D11View* src_view) override;
 	const ResourceCopyTarget& BatchTarget(BatchDirection direction) const override;
@@ -1427,7 +1431,6 @@ private:
 
 	// Branch matching and dispatch are portable (Core ConditionalSlotCopy.h);
 	// the deferred-binding handoff stays here, injected per run:
-	void SyncPortableBranches(CommandListState *state);
 	xxmi::ConditionalSlotCopyOperation portable;
 };
 
@@ -1499,6 +1502,7 @@ public:
 
 	void CopyPoolToPool(CommandListState* state);
 
+	void finalise() override;
 	void run(CommandListState*) override;
 
 private:
@@ -1894,6 +1898,7 @@ public:
 		param(-1, xxmi::core::IniParamComponent::Type::INVALID)
 	{}
 
+	void finalise() override;
 	void run(CommandListState*) override;
 
 private:
@@ -1908,6 +1913,7 @@ public:
 		var(nullptr)
 	{}
 
+	void finalise() override;
 	void run(CommandListState*) override;
 
 private:
@@ -1919,11 +1925,12 @@ public:
 	ResourceCopyTarget dst;
 
 	bool optimise(xxmi::d3d11::D3D11Device* device) override;
+	void finalise() override;
 	void run(CommandListState*) override;
 
 private:
 	// The variable-write shape is portable (Core PoolVariableOperation.h);
-	// per-run pool resolution is injected as the get_variable callback:
+	// the pool is resolved per run and passed to it:
 	xxmi::PoolVariableOperation portable;
 };
 
@@ -1941,12 +1948,6 @@ public:
 	void run(CommandListState*) override;
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
-
-private:
-	// The run logic is portable (Core IfCommand.h); the branch lists stay
-	// owned by this class and its registries and are mirrored into the
-	// portable command at run time:
-	xxmi::IfCommand portable;
 };
 
 class CommandPlaceholder : public D3D11ScriptCommand {
@@ -2076,6 +2077,7 @@ public:
 		resource(nullptr)
 	{}
 
+	void finalise() override;
 	void run(CommandListState*) override;
 
 private:
@@ -2120,6 +2122,7 @@ public:
 	// Delegates to the portable Core command, which holds the sections.
 	xxmi::CopyCommandListCommand portable;
 
+	void finalise() override;
 	virtual void run(CommandListState* state) override;
 };
 
