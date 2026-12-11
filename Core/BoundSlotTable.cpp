@@ -47,6 +47,14 @@ void PointerSlots::SetRange(unsigned first, unsigned num, void *const *src)
 	SetKnown(first, num, true);
 }
 
+void PointerSlots::SetRangeWithinCap(unsigned first, unsigned num, void *const *src, unsigned cap)
+{
+	if (RangeFits(first, num, cap))
+		SetRange(first, num, src);
+	else
+		MarkUnknown(first, num);
+}
+
 void PointerSlots::NullFrom(unsigned first)
 {
 	SetRange(first, mSlots, nullptr);
@@ -117,12 +125,12 @@ bool ApplyRenderTargets(PointerSlots &rtvs, uint32_t num, void *const *views)
 	return true;
 }
 
-void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, void *const *views)
+void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, void *const *views, unsigned cap)
 {
 	if (num == kKeepBinding)
 		return;
 
-	uavs.SetRange(start, num, views);
+	uavs.SetRangeWithinCap(start, num, views, cap);
 }
 
 } // namespace xxmi

@@ -205,19 +205,19 @@ int main()
 		Context ctx;
 		ctx.answer = pc;
 		void *views[2] = { pa, pb };
-		ApplyOutputMergerUavs(uavs, 4, 2, views);
+		ApplyOutputMergerUavs(uavs, 4, 2, views, 8);
 
 		EXPECT_TRUE(uavs.IsRangeKnown(4, 2));
 		EXPECT_FALSE(uavs.IsKnown(3));
 		EXPECT_FALSE(uavs.IsKnown(6));
 		EXPECT_TRUE(Read(uavs, 5, ctx) == pb);
 
-		ApplyOutputMergerUavs(uavs, 0, kKeepBinding, nullptr);
+		ApplyOutputMergerUavs(uavs, 0, kKeepBinding, nullptr, 8);
 		EXPECT_TRUE(uavs.IsRangeKnown(4, 2));
 		EXPECT_FALSE(uavs.IsKnown(3));
 
 		void *none[1] = { nullptr };
-		ApplyOutputMergerUavs(uavs, 5, 1, none);
+		ApplyOutputMergerUavs(uavs, 5, 1, none, 8);
 		EXPECT_TRUE(Read(uavs, 4, ctx) == pa);
 		EXPECT_TRUE(Read(uavs, 5, ctx) == nullptr);
 		EXPECT_EQ(ctx.calls, 0);
@@ -285,6 +285,48 @@ int main()
 		EXPECT_TRUE(slots.IsRangeKnown(0, 8));
 		EXPECT_TRUE(Read(slots, 0, ctx) == nullptr);
 		EXPECT_EQ(ctx.calls, 0);
+	}
+
+	// A range past the device's own cap is dropped by the runtime, so it is not mirrored:
+	{
+		PointerTable<64> storage;
+		PointerSlots uavs = storage.View();
+		Context ctx;
+		ctx.answer = pc;
+		void *in[8] = { pa, pa, pa, pa, pa, pa, pa, pa };
+
+		uavs.SetRangeWithinCap(0, 8, in, 8);
+		EXPECT_TRUE(uavs.IsRangeKnown(0, 4));
+
+		uavs.SetRangeWithinCap(6, 4, in, 8);
+		EXPECT_FALSE(uavs.IsKnown(6));
+		EXPECT_FALSE(uavs.IsKnown(9));
+		EXPECT_TRUE(uavs.IsKnown(5));
+		EXPECT_TRUE(Read(uavs, 7, ctx) == pc);
+		EXPECT_EQ(ctx.calls, 1);
+
+		uavs.SetRangeWithinCap(6, 4, in, 64);
+		EXPECT_TRUE(uavs.IsRangeKnown(6, 4));
+		EXPECT_TRUE(Read(uavs, 9, ctx) == pa);
+		EXPECT_EQ(ctx.calls, 1);
+	}
+
+	// The output merger UAVs follow the same cap, and a kept range stays as it is:
+	{
+		PointerTable<64> storage;
+		PointerSlots uavs = storage.View();
+		void *in[4] = { pa, pb, pa, pb };
+
+		ApplyOutputMergerUavs(uavs, 7, 2, in, 8);
+		EXPECT_FALSE(uavs.IsKnown(7));
+		EXPECT_FALSE(uavs.IsKnown(8));
+
+		ApplyOutputMergerUavs(uavs, 6, 2, in, 8);
+		EXPECT_TRUE(uavs.IsRangeKnown(6, 2));
+		EXPECT_FALSE(uavs.IsKnown(8));
+
+		ApplyOutputMergerUavs(uavs, 60, 4, in, 64);
+		EXPECT_TRUE(uavs.IsRangeKnown(60, 4));
 	}
 
 	// Anything bound counts, and a null array binds nothing:

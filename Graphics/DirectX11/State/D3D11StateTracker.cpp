@@ -211,6 +211,14 @@ void VerifySide([[maybe_unused]] const char *what, [[maybe_unused]] int stage, [
 	}
 }
 
+// 64 UAV slots from feature level 11.1 and 8 below it, whatever the table can hold.
+unsigned UavCapOf(ID3D11Device *device)
+{
+	if (device->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1)
+		return D3D11_1_UAV_SLOT_COUNT;
+	return D3D11_PS_CS_UAV_REGISTER_COUNT;
+}
+
 // The entries a Set call just wrote are known.
 // A read of anything unknown asks the context for the whole range at once, and keeps what it says.
 // Rejected is a range D3D11 would reject, which leaves out untouched as a Get call does.
@@ -382,7 +390,9 @@ bool StageFromShaderType(wchar_t shader_type, Stage *stage)
 	return false;
 }
 
-D3D11StateTracker::D3D11StateTracker(ID3D11DeviceContext1 *context) : mContext(context)
+D3D11StateTracker::D3D11StateTracker(ID3D11DeviceContext1 *context, ID3D11Device *device) :
+	mContext(context),
+	mUavCap(UavCapOf(device))
 {
 }
 
@@ -464,7 +474,7 @@ void D3D11StateTracker::RecordComputeUavs(UINT first, UINT num, ID3D11UnorderedA
 	if (!xxmi::RangeFits(first, num, kUavSlots))
 		return;
 
-	mComputeUavs.View().SetRange(first, num, Raw(uavs));
+	mComputeUavs.View().SetRangeWithinCap(first, num, Raw(uavs), mUavCap);
 
 	bool bound = xxmi::AnyNonNull(Raw(uavs), num);
 	OnOutputBind(bound, bound);
@@ -506,7 +516,7 @@ void D3D11StateTracker::RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTa
 	else if (num_uavs != xxmi::kKeepBinding)
 		targets.MarkUnknown(uav_start, kRtvSlots);
 
-	xxmi::ApplyOutputMergerUavs(output_uavs, uav_start, num_uavs, Raw(uavs));
+	xxmi::ApplyOutputMergerUavs(output_uavs, uav_start, num_uavs, Raw(uavs), mUavCap);
 
 	bool uavs_bound = num_uavs != xxmi::kKeepBinding && xxmi::AnyNonNull(Raw(uavs), num_uavs);
 	bool rtvs_bound = num_rtvs != xxmi::kKeepBinding && (dsv || xxmi::AnyNonNull(Raw(rtvs), num_rtvs));

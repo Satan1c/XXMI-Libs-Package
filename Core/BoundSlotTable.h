@@ -36,6 +36,10 @@ public:
 	// A range running off the table is clamped.
 	void SetRange(unsigned first, unsigned num, void *const *src);
 
+	// As SetRange, for a device that takes fewer slots than the table holds:
+	// a range past the cap is dropped by the runtime, which the mirror cannot predict, so it is marked unknown.
+	void SetRangeWithinCap(unsigned first, unsigned num, void *const *src, unsigned cap);
+
 	void NullFrom(unsigned first);
 	void MarkUnknown(unsigned first, unsigned num);
 	void MarkAllUnknown();
@@ -81,7 +85,7 @@ bool ApplyRenderTargets(PointerSlots &rtvs, uint32_t num, void *const *views);
 
 // The UAV half of OMSetRenderTargetsAndUnorderedAccessViews:
 // the slots outside the new range keep their bindings.
-void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, void *const *views);
+void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, void *const *views, unsigned cap);
 
 // A mirror of one piece of state that is bound or not as a whole.
 template <typename T>

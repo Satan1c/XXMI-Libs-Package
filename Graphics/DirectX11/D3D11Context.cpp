@@ -93,7 +93,7 @@ xxmi::d3d11::D3D11Context* xxmi::d3d11::D3D11Context::Create(ID3D11Device1* pDev
 }
 
 xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1) :
-	mTracker(pContext1)
+	mTracker(pContext1, pDevice1)
 {
 	mOrigDevice1 = pDevice1;
 	_orig = pContext1;

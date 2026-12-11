@@ -122,7 +122,7 @@ struct ScissorSet {
 // (An output bind unbinds the inputs that share its resource.)
 class D3D11StateTracker {
 public:
-	explicit D3D11StateTracker(ID3D11DeviceContext1 *context);
+	D3D11StateTracker(ID3D11DeviceContext1 *context, ID3D11Device *device);
 	D3D11StateTracker(const D3D11StateTracker &) = delete;
 	D3D11StateTracker &operator=(const D3D11StateTracker &) = delete;
 
@@ -222,6 +222,10 @@ private:
 	xxmi::BoundValue<ID3D11RasterizerState *> mRasterizerState;
 	xxmi::BoundValue<BlendBinding> mBlend;
 	xxmi::BoundValue<DepthStencilBinding> mDepthStencilState;
+
+	// How many UAV slots the device takes, which depends on its feature level.
+	// A UAV range past it is dropped by the runtime, so it is never mirrored.
+	unsigned mUavCap;
 
 	// Whether something may be bound as an output.
 	// That makes a bind of a view or buffer that shares its resource come out unbound; unknown counts as bound.
