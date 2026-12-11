@@ -11,6 +11,7 @@
 #include <memory>
 #include <atomic>
 
+#include "../../../Core/DrawRegionMath.h"
 #include "../../../Core/FlatHashMap.h"
 #include "../../../Core/Hash.h"
 #include "../util.h"
@@ -339,10 +340,48 @@ uint32_t GetOrigResourceHash(ID3D11Resource *resource);
 uint32_t GetResourceHash(ID3D11Resource *resource);
 static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, ResourceHandleInfo* info);
 void ClearResourceRegionHashCache(ID3D11Resource* resource);
-UINT GetVertexBufferRegionOffset(UINT stride, DrawCallInfo* call_info, UINT byte_offset);
-UINT GetIndexBufferRegionOffset(DXGI_FORMAT format, DrawCallInfo* call_info, UINT byte_offset);
-UINT GetIndexBufferRegionSize(DXGI_FORMAT format, DrawCallInfo* call_info);
-UINT GetVertexBufferRegionSize(UINT stride, DrawCallInfo* call_info);
+// The region math moved to Core/DrawRegionMath.h; these thin forwards keep
+// the D3D11-facing signatures (DrawCallInfo*, DXGI_FORMAT) at the call sites.
+namespace resource_hash_detail {
+
+inline xxmi::DrawRegionInfo ToDrawRegionInfo(const DrawCallInfo* call_info)
+{
+	xxmi::DrawRegionInfo region;
+	region.VertexCount = call_info->VertexCount;
+	region.IndexCount = call_info->IndexCount;
+	region.FirstVertex = call_info->FirstVertex;
+	region.FirstIndex = call_info->FirstIndex;
+	return region;
+}
+
+inline bool IsR32UintFormat(DXGI_FORMAT format)
+{
+	return format == DXGI_FORMAT_R32_UINT;
+}
+
+}
+
+inline UINT GetVertexBufferRegionOffset(UINT stride, DrawCallInfo* call_info, UINT byte_offset)
+{
+	return xxmi::GetVertexBufferRegionOffset(stride, resource_hash_detail::ToDrawRegionInfo(call_info), byte_offset);
+}
+
+inline UINT GetIndexBufferRegionOffset(DXGI_FORMAT format, DrawCallInfo* call_info, UINT byte_offset)
+{
+	return xxmi::GetIndexBufferRegionOffset(resource_hash_detail::IsR32UintFormat(format),
+		resource_hash_detail::ToDrawRegionInfo(call_info), byte_offset);
+}
+
+inline UINT GetVertexBufferRegionSize(UINT stride, DrawCallInfo* call_info)
+{
+	return xxmi::GetVertexBufferRegionSize(stride, resource_hash_detail::ToDrawRegionInfo(call_info));
+}
+
+inline UINT GetIndexBufferRegionSize(DXGI_FORMAT format, DrawCallInfo* call_info)
+{
+	return xxmi::GetIndexBufferRegionSize(resource_hash_detail::IsR32UintFormat(format),
+		resource_hash_detail::ToDrawRegionInfo(call_info));
+}
 
 void UpdateTextureSubresourceState(ID3D11Resource* resource, UINT subresource, bool fullSubresource, bool discard);
 void UpdateTextureResourceStateFromCopy(ID3D11Resource* dstResource, ID3D11Resource* srcResource);

@@ -1,6 +1,7 @@
 #include "ResourceHash.h"
 
 #include <INITGUID.h>
+#include "../../../Core/DrawRegionMath.h"
 #include "../../../Core/Hash.h"
 #include "../../Common/log.h"
 #include "../util.h"
@@ -2707,40 +2708,6 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 	//LogInfo("Fallback CacheBufferData size=%d, hash=%08lx, data_hash=%08lx, pResource=0x%p\n", desc.ByteWidth, handle_info->hash, handle_info->cached_data_hash, buffer);
 
 	return true;
-}
-
-UINT GetVertexBufferRegionOffset(UINT stride, DrawCallInfo* call_info, UINT byte_offset)
-{
-	UINT byte_size = stride * call_info->FirstVertex;
-	return byte_offset + byte_size;
-}
-
-UINT GetIndexBufferRegionOffset(DXGI_FORMAT format, DrawCallInfo* call_info, UINT byte_offset)
-{
-	UINT index_stride = (format == DXGI_FORMAT_R32_UINT) ? 4 : 2;
-	UINT byte_size = index_stride * call_info->FirstIndex;
-	return byte_offset + byte_size;
-}
-
-// Computes the byte size of the vertex buffer region used by a draw call.
-// Used to determine how much data should be hashed for change detection.
-UINT GetVertexBufferRegionSize(UINT stride, DrawCallInfo* call_info)
-{
-	// If VertexCount is not provided, estimate it from the index count.
-	// 0.15 * x + 3
-	UINT vertex_count = call_info->VertexCount > 0 ? call_info->VertexCount : (3 * call_info->IndexCount + 10) / 20 + 3;
-	UINT region_size = stride * vertex_count;
-	//LogInfo("GetVertexBufferRegionSize region_size=%d, stride=%d, VertexCount=%d, IndexCount=%d \n", region_size, stride, call_info->VertexCount, call_info->IndexCount);
-	return region_size;
-}
-
-// Computes the byte size of the index buffer region referenced by a draw call.
-UINT GetIndexBufferRegionSize(DXGI_FORMAT format, DrawCallInfo* call_info)
-{
-	UINT index_stride = (format == DXGI_FORMAT_R32_UINT) ? 4 : 2;
-	UINT region_size = index_stride * call_info->IndexCount;
-	//LogInfo("GetIndexBufferRegionSize region_size=%d, stride=%d, IndexCount=%d \n", region_size, index_stride, call_info->IndexCount);
-	return region_size;
 }
 
 // Global "L3" cache with per-frame reset in D3D11SwapChain::Present.
