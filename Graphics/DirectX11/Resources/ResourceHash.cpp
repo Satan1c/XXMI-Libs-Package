@@ -827,7 +827,7 @@ ResourceHandleInfo* GetResourceHandleInfo(ID3D11Resource *resource)
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
 	j = lookup_resource_handle_info(resource);
-	if (j != G->resources.mResources.end())
+	if (j != G->resources_d3d11.mResources.end())
 		ret = &j->second;
 
 	LeaveCriticalSection(&G->locks.mResourcesLock);
@@ -874,7 +874,7 @@ static ResourceHandleInfo* FindTrackedTexture2DNoLock(ID3D11Resource* resource)
 
 	auto it = lookup_resource_handle_info(resource);
 
-	if (it == G->resources.mResources.end())
+	if (it == G->resources_d3d11.mResources.end())
 		return nullptr;
 
 	ResourceHandleInfo& info = it->second;
@@ -1295,8 +1295,8 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 		Profiling::hash_tracking_overhead.hits++;
 
 	// Faster than catching an out_of_range exception from .at():
-	info_i = G->resources.mResourceInfo.find(dstHash);
-	if (info_i == G->resources.mResourceInfo.end())
+	info_i = G->resources_d3d11.mResourceInfo.find(dstHash);
+	if (info_i == G->resources_d3d11.mResourceInfo.end())
 		goto out_unlock;
 	dstInfo = &info_i->second;
 
@@ -1315,8 +1315,8 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 		G->resources.mCopiedResourceInfo.insert(srcHash);
 
 		// Faster than catching an out_of_range exception from .at():
-		info_i = G->resources.mResourceInfo.find(srcHash);
-		if (info_i != G->resources.mResourceInfo.end()) {
+		info_i = G->resources_d3d11.mResourceInfo.find(srcHash);
+		if (info_i != G->resources_d3d11.mResourceInfo.end()) {
 			srcInfo = &info_i->second;
 			GetResourceInfoFields(srcInfo, srcSubresource,
 					&srcWidth, &srcHeight, &srcDepth,
@@ -1624,7 +1624,7 @@ ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 		//                                                        //
 		////////////////////////////////////////////////////////////
 		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-		G->resources.mResources.erase(resource);
+		G->resources_d3d11.mResources.erase(resource);
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 		delete this;
 	}
@@ -1909,7 +1909,7 @@ void find_texture_override_for_hash(uint32_t hash, TextureOverrideMatches *match
 	TextureOverrideList::iterator j;
 
 	i = lookup_textureoverride(hash);
-	if (i == G->shaders.mTextureOverrideMap.end())
+	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
 		return;
 
 	for (j = i->second.begin(); j != i->second.end(); j++) {
@@ -1934,15 +1934,15 @@ TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(DrawCallInfo* call_i
 {
 	if (call_info->IndexCount)
 	{
-		auto it = G->shaders.mTextureOverrideDrawIndexMap.find(call_info->IndexCount);
-		if (it != G->shaders.mTextureOverrideDrawIndexMap.end()) {
+		auto it = G->shaders_d3d11.mTextureOverrideDrawIndexMap.find(call_info->IndexCount);
+		if (it != G->shaders_d3d11.mTextureOverrideDrawIndexMap.end()) {
 			return &it->second;
 		}
 	}
 	else if (call_info->VertexCount)
 	{
-		auto it = G->shaders.mTextureOverrideDrawVertexMap.find(call_info->VertexCount);
-		if (it != G->shaders.mTextureOverrideDrawVertexMap.end()){
+		auto it = G->shaders_d3d11.mTextureOverrideDrawVertexMap.find(call_info->VertexCount);
+		if (it != G->shaders_d3d11.mTextureOverrideDrawVertexMap.end()){
 			return &it->second;
 		}
 	}
@@ -1981,7 +1981,7 @@ static void collect_fuzzy_texture_overrides_for_desc(const DescType *desc, std::
 		Profiling::start(&profiling_state);
 	}
 
-	for (i = G->shaders.mFuzzyTextureOverrides.begin(); i != G->shaders.mFuzzyTextureOverrides.end(); i++) {
+	for (i = G->shaders_d3d11.mFuzzyTextureOverrides.begin(); i != G->shaders_d3d11.mFuzzyTextureOverrides.end(); i++) {
 		if ((*i)->matches(desc))
 			out->push_back((*i)->texture_override);
 	}
@@ -2029,7 +2029,7 @@ void InvalidateTextureOverrideCandidates()
 {
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
-	for (auto &entry : G->resources.mResources) {
+	for (auto &entry : G->resources_d3d11.mResources) {
 		entry.second.texture_override_candidates_valid = false;
 		entry.second.texture_override_candidates.hash_matches = nullptr;
 		entry.second.texture_override_candidates.fuzzy_matches.clear();
@@ -2057,7 +2057,7 @@ TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource *resou
 	TextureOverrideCandidates *candidates = &handle_info->texture_override_candidates;
 
 	if (!handle_info->texture_override_candidates_valid) {
-		if (!G->shaders.mFuzzyTextureOverrides.empty())
+		if (!G->shaders_d3d11.mFuzzyTextureOverrides.empty())
 			collect_fuzzy_texture_overrides_for_resource(resource, &candidates->fuzzy_matches);
 
 		handle_info->texture_override_candidates_valid = true;
@@ -2067,9 +2067,9 @@ TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource *resou
 	if (handle_info->texture_override_hash != handle_info->hash) {
 		candidates->hash_matches = nullptr;
 
-		if (handle_info->hash && !G->shaders.mTextureOverrideMap.empty()) {
+		if (handle_info->hash && !G->shaders_d3d11.mTextureOverrideMap.empty()) {
 			TextureOverrideMap::iterator i = lookup_textureoverride(handle_info->hash);
-			if (i != G->shaders.mTextureOverrideMap.end())
+			if (i != G->shaders_d3d11.mTextureOverrideMap.end())
 				candidates->hash_matches = &i->second;
 		}
 
@@ -2084,7 +2084,7 @@ TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource *resou
 // and must not use the cached whole-resource hash_matches.
 void find_fuzzy_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverrideMatches *matches, DrawCallInfo *call_info)
 {
-	if (G->shaders.mFuzzyTextureOverrides.empty())
+	if (G->shaders_d3d11.mFuzzyTextureOverrides.empty())
 		return;
 
 	Profiling::State profiling_state;
@@ -2125,7 +2125,7 @@ static void find_texture_overrides_for_desc(const DescType *desc, TextureOverrid
 		Profiling::start(&profiling_state);
 	}
 
-	for (i = G->shaders.mFuzzyTextureOverrides.begin(); i != G->shaders.mFuzzyTextureOverrides.end(); i++) {
+	for (i = G->shaders_d3d11.mFuzzyTextureOverrides.begin(); i != G->shaders_d3d11.mFuzzyTextureOverrides.end(); i++) {
 		if ((*i)->matches(desc) && matches_draw_info((*i)->texture_override, call_info))
 			matches->push_back((*i)->texture_override);
 	}
@@ -2158,7 +2158,7 @@ template void find_texture_overrides<D3D11_TEXTURE3D_DESC>(uint32_t hash, const 
 
 void find_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverrideMatches *matches, DrawCallInfo *call_info)
 {
-	if (G->shaders.mTextureOverrideMap.empty() && G->shaders.mFuzzyTextureOverrides.empty())
+	if (G->shaders_d3d11.mTextureOverrideMap.empty() && G->shaders_d3d11.mFuzzyTextureOverrides.empty())
 		return;
 
 	Profiling::State profiling_state;

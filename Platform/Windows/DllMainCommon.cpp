@@ -24,6 +24,11 @@
 Globals StaticG;
 Globals* G = &StaticG;
 
+CoreState& core_state()
+{
+	return *G;
+}
+
 FILE* LogFile = 0;		// off by default.
 bool gLogDebug = false;
 LogVerbosity gLogVerbosity = LogVerbosity::INVALID;

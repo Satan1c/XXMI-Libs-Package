@@ -33,8 +33,8 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 				G->config.iniParamsReserved, INI_PARAMS_SIZE_WARNING);
 	}
 
-	G->config.iniParams.resize(G->config.iniParamsReserved);
-	if (G->config.iniParams.empty()) {
+	G->config_d3d11.iniParams.resize(G->config.iniParamsReserved);
+	if (G->config_d3d11.iniParams.empty()) {
 		LogInfo("  No IniParams used, skipping texture creation.\n");
 		return S_OK;
 	}
@@ -43,10 +43,10 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 
 	// Stuff the constants read from the .ini file into the subresource data structure, so
 	// we can init the texture with them.
-	initialData.pSysMem = G->config.iniParams.data();
-	initialData.SysMemPitch = sizeof(DirectX::XMFLOAT4) * (UINT)G->config.iniParams.size(); // Ignored for Texture1D, but still recommended for debugging
+	initialData.pSysMem = G->config_d3d11.iniParams.data();
+	initialData.SysMemPitch = sizeof(DirectX::XMFLOAT4) * (UINT)G->config_d3d11.iniParams.size(); // Ignored for Texture1D, but still recommended for debugging
 
-	desc.Width = (UINT)G->config.iniParams.size();					// n texels, .rgba as a float4
+	desc.Width = (UINT)G->config_d3d11.iniParams.size();					// n texels, .rgba as a float4
 	desc.MipLevels = 1;
 	desc.ArraySize = 1;
 	desc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;				// float4
@@ -96,8 +96,8 @@ void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 		LogInfo("  Created pink mode pixel shader: %d\n", hr);
 		if (SUCCEEDED(hr))
 		{
-			hr = _orig->CreatePixelShader((DWORD*)blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &G->hunting.mPinkingShader);
-			CleanupShaderMaps(G->hunting.mPinkingShader);
+			hr = _orig->CreatePixelShader((DWORD*)blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &G->hunting_d3d11.mPinkingShader);
+			CleanupShaderMaps(G->hunting_d3d11.mPinkingShader);
 			if (FAILED(hr))
 				LogInfo("  Failed to create pinking pixel shader: %d\n", hr);
 			blob->Release();

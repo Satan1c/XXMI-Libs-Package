@@ -110,11 +110,11 @@ void Profiling::update_cto_warning(bool warn)
 	Profiling::cto_warning = L"\nThe following commands prevented optimising out all implicit post checktextureoverrides:\n";
 	warned_cto_command_lists.clear();
 
-	for (auto &tolkv : G->shaders.mTextureOverrideMap) {
+	for (auto &tolkv : G->shaders_d3d11.mTextureOverrideMap) {
 		for (TextureOverride &to : tolkv.second)
 			cto_warn_post_commands(&to.post_command_list);
 	}
-	for (auto &tof : G->shaders.mFuzzyTextureOverrides)
+	for (auto &tof : G->shaders_d3d11.mFuzzyTextureOverrides)
 		cto_warn_post_commands(&tof->texture_override->post_command_list);
 
 	LogInfoNoNL("%S", Profiling::cto_warning.c_str());
@@ -305,7 +305,7 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    L"               Skipped draw calls: %4u/frame (Cost saving)\n"
 			    L"max_executions_per_frame exceeded: %4u/frame (Cost saving)\n"
 			    ,
-			    Profiling::iniparams_updates / frames, G->config.iniParams.size() * sizeof(DirectX::XMFLOAT4),
+			    Profiling::iniparams_updates / frames, G->config_d3d11.iniParams.size() * sizeof(DirectX::XMFLOAT4),
 			    Profiling::resource_full_copies / frames,
 			    Profiling::resource_reference_copies / frames,
 			    Profiling::inter_device_copies / frames,

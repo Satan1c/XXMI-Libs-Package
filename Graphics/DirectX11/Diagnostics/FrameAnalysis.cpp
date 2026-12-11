@@ -210,7 +210,7 @@ void FrameAnalysisContext::FrameAnalysisLogShaderHash(ID3D11Shader *shader)
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	hash = lookup_shader_hash(shader);
-	if (hash != end(G->shaders.mShaders))
+	if (hash != end(G->shaders_d3d11.mShaders))
 		fprintf(frame_analysis_log, " hash=%016llx", hash->second);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -231,7 +231,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
 	try {
-		handle = &G->resources.mResources.at(resource);
+		handle = &G->resources_d3d11.mResources.at(resource);
 
 		hash = handle->hash;
 		orig_hash = handle->orig_hash;
@@ -240,7 +240,7 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 		if (orig_hash != hash)
 			fprintf(frame_analysis_log, " orig_hash=%08x", orig_hash);
 
-		info = &G->resources.mResourceInfo.at(orig_hash);
+		info = &G->resources_d3d11.mResourceInfo.at(orig_hash);
 		if (info->hash_contaminated) {
 			fprintf(frame_analysis_log, " hash_contamination=");
 			if (!info->map_contamination.empty())
@@ -372,7 +372,7 @@ void FrameAnalysisContext::FrameAnalysisLogAsyncQuery(ID3D11Asynchronous *async)
 	}
 
 	try {
-		type = G->resources.mQueryTypes.at(async);
+		type = G->resources_d3d11.mQueryTypes.at(async);
 	} catch (std::out_of_range) {
 		return;
 	}
@@ -2006,11 +2006,11 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 		// resource's stored base hash when no override is given.
 		if (override_hash) {
 			hash = override_hash;
-			orig_hash = G->resources.mResources.at(handle).orig_hash;
+			orig_hash = G->resources_d3d11.mResources.at(handle).orig_hash;
 		}
 		else {
-			hash = G->resources.mResources.at(handle).hash;
-			orig_hash = G->resources.mResources.at(handle).orig_hash;
+			hash = G->resources_d3d11.mResources.at(handle).hash;
+			orig_hash = G->resources_d3d11.mResources.at(handle).orig_hash;
 		}
 	} catch (std::out_of_range) {
 		hash = orig_hash = 0;
@@ -2019,7 +2019,7 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 
 	if (hash) {
 		try {
-			info = &G->resources.mResourceInfo.at(orig_hash);
+			info = &G->resources_d3d11.mResourceInfo.at(orig_hash);
 			if (info->hash_contaminated) {
 				StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"=!");
 				if (!info->map_contamination.empty())
@@ -2092,8 +2092,8 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 	try {
-		hash = G->resources.mResources.at(handle).hash;
-		orig_hash = G->resources.mResources.at(handle).orig_hash;
+		hash = G->resources_d3d11.mResources.at(handle).hash;
+		orig_hash = G->resources_d3d11.mResources.at(handle).orig_hash;
 	} catch (std::out_of_range) {
 		hash = orig_hash = 0;
 	}
@@ -2101,7 +2101,7 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 
 	if (hash) {
 		try {
-			info = &G->resources.mResourceInfo.at(orig_hash);
+			info = &G->resources_d3d11.mResourceInfo.at(orig_hash);
 			if (info->hash_contaminated) {
 				StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"=!");
 				if (!info->map_contamination.empty())
@@ -2637,8 +2637,8 @@ void FrameAnalysisContext::DumpTextures(bool compute)
 		}
 		if (mCurrentPixelShader) {
 			ShaderBindings* bindings = nullptr;
-			auto it = G->shaders.mShaderBindingsCache.find(mCurrentPixelShader);
-			if (it != G->shaders.mShaderBindingsCache.end())
+			auto it = G->shaders_d3d11.mShaderBindingsCache.find(mCurrentPixelShader);
+			if (it != G->shaders_d3d11.mShaderBindingsCache.end())
 				bindings = &it->second;
 			GetPassThroughOrigContext1()->PSGetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, views);
 			_DumpTextures('p', compute, views, bindings);

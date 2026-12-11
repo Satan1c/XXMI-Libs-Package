@@ -160,14 +160,14 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 					if (mCurrentVertexBuffers[i] == G->hunting.mSelectedVertexBuffer) {
 						G->hunting.gVisitedVertexBufferSlotIds.insert(i);
 						if (G->hunting.gSelectedVertexBufferSlotId == -1 || i == G->hunting.gSelectedVertexBufferSlotId) {
-							G->hunting.gSelectedVertexBufferDrawInfo = data.call_info;
+							G->hunting_d3d11.gSelectedVertexBufferDrawInfo = data.call_info;
 							selectedVertexBufferPos = i;
 						}
 					}
 				}
 			}
 			for (selectedRenderTargetPos = 0; selectedRenderTargetPos < mCurrentRenderTargets.size(); ++selectedRenderTargetPos) {
-				if (mCurrentRenderTargets[selectedRenderTargetPos] == G->hunting.mSelectedRenderTarget)
+				if (mCurrentRenderTargets[selectedRenderTargetPos] == G->hunting_d3d11.mSelectedRenderTarget)
 					break;
 			}
 			if (mCurrentIndexBuffer == G->hunting.mSelectedIndexBuffer ||
@@ -183,12 +183,12 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 					mCurrentIndexBuffer, mCurrentVertexShader, mCurrentPixelShader);
 
 				// Snapshot render target list.
-				if (G->hunting.mSelectedRenderTargetSnapshot != G->hunting.mSelectedRenderTarget)
+				if (G->hunting_d3d11.mSelectedRenderTargetSnapshot != G->hunting_d3d11.mSelectedRenderTarget)
 				{
-					G->hunting.mSelectedRenderTargetSnapshotList.clear();
-					G->hunting.mSelectedRenderTargetSnapshot = G->hunting.mSelectedRenderTarget;
+					G->hunting_d3d11.mSelectedRenderTargetSnapshotList.clear();
+					G->hunting_d3d11.mSelectedRenderTargetSnapshot = G->hunting_d3d11.mSelectedRenderTarget;
 				}
-				G->hunting.mSelectedRenderTargetSnapshotList.insert(mCurrentRenderTargets.begin(), mCurrentRenderTargets.end());
+				G->hunting_d3d11.mSelectedRenderTargetSnapshotList.insert(mCurrentRenderTargets.begin(), mCurrentRenderTargets.end());
 				// Snapshot info.
 				if (G->hunting.mSelectedVertexBuffer != 0 && G->hunting.mSelectedVertexBuffer != UINT32_MAX) {
 					UINT start_pos = 0, end_pos = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
@@ -205,7 +205,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 				}
 				if (G->hunting.mSelectedIndexBuffer != 0 && G->hunting.mSelectedIndexBuffer != UINT32_MAX) {
 					if (mCurrentIndexBuffer == G->hunting.mSelectedIndexBuffer) {
-						G->hunting.gSelectedIndexBufferDrawInfo = data.call_info;
+						G->hunting_d3d11.gSelectedIndexBufferDrawInfo = data.call_info;
 						G->hunting.mSelectedIndexBuffer_VertexShader.insert(mCurrentVertexShader);
 						G->hunting.mSelectedIndexBuffer_PixelShader.insert(mCurrentPixelShader);
 					}
@@ -239,8 +239,8 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 				}
 				else if (G->hunting.marking_mode == MarkingMode::PINK)
 				{
-					if (G->hunting.mPinkingShader)
-						data.oldPixelShader = SwitchPSShader(G->hunting.mPinkingShader);
+					if (G->hunting_d3d11.mPinkingShader)
+						data.oldPixelShader = SwitchPSShader(G->hunting_d3d11.mPinkingShader);
 				}
 			}
 		}
@@ -253,18 +253,18 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 	DeferredShaderReplacementBeforeDraw();
 
 	// Override settings?
-	if (!G->shaders.mShaderOverrideMap.empty()) {
+	if (!G->shaders_d3d11.mShaderOverrideMap.empty()) {
 		ShaderOverrideMap::iterator i;
 
 		i = lookup_shaderoverride(mCurrentVertexShader);
-		if (i != G->shaders.mShaderOverrideMap.end()) {
+		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 			data.post_commands[0] = &i->second.post_command_list;
 			ProcessShaderOverride(&i->second, false, &data);
 		}
 
 		if (mCurrentHullShader) {
 			i = lookup_shaderoverride(mCurrentHullShader);
-			if (i != G->shaders.mShaderOverrideMap.end()) {
+			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 				data.post_commands[1] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
 			}
@@ -272,7 +272,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 		if (mCurrentDomainShader) {
 			i = lookup_shaderoverride(mCurrentDomainShader);
-			if (i != G->shaders.mShaderOverrideMap.end()) {
+			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 				data.post_commands[2] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
 			}
@@ -280,14 +280,14 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 		if (mCurrentGeometryShader) {
 			i = lookup_shaderoverride(mCurrentGeometryShader);
-			if (i != G->shaders.mShaderOverrideMap.end()) {
+			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 				data.post_commands[3] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
 			}
 		}
 
 		i = lookup_shaderoverride(mCurrentPixelShader);
-		if (i != G->shaders.mShaderOverrideMap.end()) {
+		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 			data.post_commands[4] = &i->second.post_command_list;
 			ProcessShaderOverride(&i->second, true, &data);
 		}
@@ -457,9 +457,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearRenderTargetView(THIS_
 	/* [annotation] */
 	__in  const FLOAT ColorRGBA[4])
 {
-	RunViewCommandList(mDevice, this, &G->runtime.clear_rtv_command_list, pRenderTargetView, false);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_rtv_command_list, pRenderTargetView, false);
 	_orig->ClearRenderTargetView(pRenderTargetView, ColorRGBA);
-	RunViewCommandList(mDevice, this, &G->runtime.post_clear_rtv_command_list, pRenderTargetView, true);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_rtv_command_list, pRenderTargetView, true);
 }
 
 bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
@@ -482,11 +482,11 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 	DeferredShaderReplacementBeforeDispatch();
 
 	// Override settings?
-	if (!G->shaders.mShaderOverrideMap.empty()) {
+	if (!G->shaders_d3d11.mShaderOverrideMap.empty()) {
 		ShaderOverrideMap::iterator i;
 
 		i = lookup_shaderoverride(mCurrentComputeShader);
-		if (i != G->shaders.mShaderOverrideMap.end()) {
+		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 			context->post_commands = &i->second.post_command_list;
 			// XXX: Not using ProcessShaderOverride() as a
 			// lot of it's logic doesn't really apply to
@@ -549,9 +549,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewUint(THIS
 	/* [annotation] */
 	__in  const UINT Values[4])
 {
-	RunViewCommandList(mDevice, this, &G->runtime.clear_uav_uint_command_list, pUnorderedAccessView, false);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_uav_uint_command_list, pUnorderedAccessView, false);
 	_orig->ClearUnorderedAccessViewUint(pUnorderedAccessView, Values);
-	RunViewCommandList(mDevice, this, &G->runtime.post_clear_uav_uint_command_list, pUnorderedAccessView, true);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_uav_uint_command_list, pUnorderedAccessView, true);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewFloat(THIS_
@@ -560,9 +560,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewFloat(THI
 	/* [annotation] */
 	__in  const FLOAT Values[4])
 {
-	RunViewCommandList(mDevice, this, &G->runtime.clear_uav_float_command_list, pUnorderedAccessView, false);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_uav_float_command_list, pUnorderedAccessView, false);
 	_orig->ClearUnorderedAccessViewFloat(pUnorderedAccessView, Values);
-	RunViewCommandList(mDevice, this, &G->runtime.post_clear_uav_float_command_list, pUnorderedAccessView, true);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_uav_float_command_list, pUnorderedAccessView, true);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearDepthStencilView(THIS_
@@ -575,7 +575,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearDepthStencilView(THIS_
 	/* [annotation] */
 	__in  UINT8 Stencil)
 {
-	RunViewCommandList(mDevice, this, &G->runtime.clear_dsv_command_list, pDepthStencilView, false);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_dsv_command_list, pDepthStencilView, false);
 	_orig->ClearDepthStencilView(pDepthStencilView, ClearFlags, Depth, Stencil);
-	RunViewCommandList(mDevice, this, &G->runtime.post_clear_dsv_command_list, pDepthStencilView, true);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_dsv_command_list, pDepthStencilView, true);
 }

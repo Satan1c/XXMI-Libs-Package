@@ -117,22 +117,22 @@ void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
 
 	if (mCurrentVertexShader) {
 		RecordShaderResourceUsage<&ID3D11DeviceContext::VSGetShaderResources>
-			(G->shaders.mVertexShaderInfo, mCurrentVertexShader);
+			(G->shaders_d3d11.mVertexShaderInfo, mCurrentVertexShader);
 	}
 
 	if (mCurrentHullShader) {
 		RecordShaderResourceUsage<&ID3D11DeviceContext::HSGetShaderResources>
-			(G->shaders.mHullShaderInfo, mCurrentHullShader);
+			(G->shaders_d3d11.mHullShaderInfo, mCurrentHullShader);
 	}
 
 	if (mCurrentDomainShader) {
 		RecordShaderResourceUsage<&ID3D11DeviceContext::DSGetShaderResources>
-			(G->shaders.mDomainShaderInfo, mCurrentDomainShader);
+			(G->shaders_d3d11.mDomainShaderInfo, mCurrentDomainShader);
 	}
 
 	if (mCurrentGeometryShader) {
 		RecordShaderResourceUsage<&ID3D11DeviceContext::GSGetShaderResources>
-			(G->shaders.mGeometryShaderInfo, mCurrentGeometryShader);
+			(G->shaders_d3d11.mGeometryShaderInfo, mCurrentGeometryShader);
 	}
 
 	if (mCurrentPixelShader) {
@@ -141,10 +141,10 @@ void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
 		OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, mCurrentPSUAVStartSlot, mCurrentPSNumUAVs, uavs);
 
 		RecordShaderResourceUsage<&ID3D11DeviceContext::PSGetShaderResources>
-			(G->shaders.mPixelShaderInfo, mCurrentPixelShader);
+			(G->shaders_d3d11.mPixelShaderInfo, mCurrentPixelShader);
 
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			info = &G->shaders.mPixelShaderInfo[mCurrentPixelShader];
+			info = &G->shaders_d3d11.mPixelShaderInfo[mCurrentPixelShader];
 
 			for (selectedRenderTargetPos = 0; selectedRenderTargetPos < mCurrentRenderTargets.size(); ++selectedRenderTargetPos) {
 				if (selectedRenderTargetPos >= info->RenderTargets.size())
@@ -193,7 +193,7 @@ void xxmi::d3d11::D3D11Context::RecordComputeShaderStats()
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-		info = &G->shaders.mComputeShaderInfo[mCurrentComputeShader];
+		info = &G->shaders_d3d11.mComputeShaderInfo[mCurrentComputeShader];
 		_RecordShaderResourceUsage(info, srvs);
 
 		for (i = 0; i < num_uavs; i++) {
@@ -239,7 +239,7 @@ void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *t
 			goto out_unlock;
 
 		mCurrentRenderTargets.push_back(resource);
-		G->hunting.mVisitedRenderTargets.insert(resource);
+		G->hunting_d3d11.mVisitedRenderTargets.insert(resource);
 		G->resources.mRenderTargetInfo.insert(orig_hash);
 
 out_unlock:

@@ -582,8 +582,8 @@ static void CreateShaderCountString(wchar_t *counts)
 	}
 	if (G->hunting.mSelectedIndexBuffer != -1)
 		AppendShaderText(counts, L"IB", G->hunting.mSelectedIndexBufferPos, G->hunting.mVisitedIndexBuffers.size());
-	if (G->hunting.mSelectedRenderTarget != (ID3D11Resource *)-1)
-		AppendShaderText(counts, L"RT", G->hunting.mSelectedRenderTargetPos, G->hunting.mVisitedRenderTargets.size());
+	if (G->hunting_d3d11.mSelectedRenderTarget != (ID3D11Resource *)-1)
+		AppendShaderText(counts, L"RT", G->hunting.mSelectedRenderTargetPos, G->hunting_d3d11.mVisitedRenderTargets.size());
 }
 
 
@@ -593,7 +593,7 @@ static void CreateShaderCountString(wchar_t *counts)
 
 static bool FindInfoText(wchar_t *info, UINT64 selectedShader)
 {
-	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> loaded : G->shaders.mReloadedShaders)
+	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> loaded : G->shaders_d3d11.mReloadedShaders)
 	{
 		if ((loaded.second.hash == selectedShader) && !loaded.second.infoText.empty())
 		{
@@ -669,11 +669,11 @@ void Overlay::DrawShaderInfoLine(const char *type, UINT64 selectedShader, float 
 		DrawCallInfo* drawInfo;
 
 		if (strcmp(type, "VB") == 0) {
-			drawInfo = &G->hunting.gSelectedVertexBufferDrawInfo;
+			drawInfo = &G->hunting_d3d11.gSelectedVertexBufferDrawInfo;
 			uint32_t fallback_slot_id = G->hunting.gSelectedVertexBufferSlotId >= 0 ? G->hunting.gSelectedVertexBufferSlotId : 0;
 			swprintf_s(osdString, maxstring, L"%S%s %08llx", type, FormatSet(G->hunting.gVisitedVertexBufferSlotIds, L"/", fallback_slot_id).c_str(), selectedShader);
 		} else {
-			drawInfo = &G->hunting.gSelectedIndexBufferDrawInfo;
+			drawInfo = &G->hunting_d3d11.gSelectedIndexBufferDrawInfo;
 			swprintf_s(osdString, maxstring, L"%S %08llx", type, selectedShader);
 		}
 
@@ -712,8 +712,8 @@ void Overlay::DrawShaderInfoLines(float *y)
 	DrawShaderInfoLine("PS", G->hunting.mSelectedPixelShader, y, true);
 	DrawShaderInfoLine("CS", G->hunting.mSelectedComputeShader, y, true);
 	// FIXME? This one is stored as a handle, not a hash:
-	if (G->hunting.mSelectedRenderTarget != (ID3D11Resource *)-1)
-		DrawShaderInfoLine("RT", GetOrigResourceHash(G->hunting.mSelectedRenderTarget), y, false);
+	if (G->hunting_d3d11.mSelectedRenderTarget != (ID3D11Resource *)-1)
+		DrawShaderInfoLine("RT", GetOrigResourceHash(G->hunting_d3d11.mSelectedRenderTarget), y, false);
 }
 
 void Overlay::DrawNotices(float *y)

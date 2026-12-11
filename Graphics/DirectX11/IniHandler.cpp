@@ -2340,7 +2340,7 @@ static void ParseShaderOverrideSections()
 	//  We actually already lock the entire config reload, so this is redundant -DSS
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	G->shaders.mShaderOverrideMap.clear();
+	G->shaders_d3d11.mShaderOverrideMap.clear();
 
 	lower = ini_sections.lower_bound(wstring(L"ShaderOverride"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderOverride"));
@@ -2355,8 +2355,8 @@ static void ParseShaderOverrideSections()
 			continue;
 		}
 
-		duplicate = !!G->shaders.mShaderOverrideMap.count(hash);
-		override = &G->shaders.mShaderOverrideMap[hash];
+		duplicate = !!G->shaders_d3d11.mShaderOverrideMap.count(hash);
+		override = &G->shaders_d3d11.mShaderOverrideMap[hash];
 		if (!duplicate)
 			override->first_ini_section = id;
 
@@ -3182,7 +3182,7 @@ static void parse_texture_override_fuzzy_match(const wchar_t *section)
 
 	parse_texture_override_common(section, fuzzy->texture_override, true);
 
-	if (!G->shaders.mFuzzyTextureOverrides.insert(std::shared_ptr<FuzzyMatchResourceDesc>(fuzzy)).second) {
+	if (!G->shaders_d3d11.mFuzzyTextureOverrides.insert(std::shared_ptr<FuzzyMatchResourceDesc>(fuzzy)).second) {
 		IniWarning("BUG: Unexpected error inserting fuzzy texture override\n");
 		DoubleBeepExit();
 	}
@@ -3197,7 +3197,7 @@ static void warn_if_duplicate_texture_hash(TextureOverride *override, uint32_t h
 		return;
 
 	i = lookup_textureoverride(hash);
-	if (i == G->shaders.mTextureOverrideMap.end())
+	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
 		return;
 
 	for (j = i->second.begin(); j != i->second.end(); j++) {
@@ -3242,7 +3242,7 @@ static void update_byte_width_overrides(map<uint32_t, int>& max_byte_width_map)
 
 		i = lookup_textureoverride(max_byte_width->first);
 
-		if (i == G->shaders.mTextureOverrideMap.end())
+		if (i == G->shaders_d3d11.mTextureOverrideMap.end())
 			return;
 
 		for (j = i->second.begin(); j != i->second.end(); j++) {
@@ -3272,8 +3272,8 @@ static void ParseTextureOverrideSections()
 	//  We actually already lock the entire config reload, so this is redundant -DSS
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	G->shaders.mTextureOverrideMap.clear();
-	G->shaders.mFuzzyTextureOverrides.clear();
+	G->shaders_d3d11.mTextureOverrideMap.clear();
+	G->shaders_d3d11.mFuzzyTextureOverrides.clear();
 	InvalidateTextureOverrideCandidates();
 
 	lower = ini_sections.lower_bound(wstring(L"TextureOverride"));
@@ -3298,8 +3298,8 @@ static void ParseTextureOverrideSections()
 		if (texture_override_section_has_fuzzy_match_keys(id))
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);
 
-		G->shaders.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
-		override = &G->shaders.mTextureOverrideMap[hash].back();
+		G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
+		override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
 		override->ini_section = id;
 
 		// Important that we do *not* register the command lists yet:
@@ -3318,7 +3318,7 @@ static void ParseTextureOverrideSections()
 	// Apply the largest per-hash buffer size overridesto all relevant TextureOverride sections.
 	update_byte_width_overrides(max_byte_width_map);
 
-	for (auto &tolkv : G->shaders.mTextureOverrideMap) {
+	for (auto &tolkv : G->shaders_d3d11.mTextureOverrideMap) {
 		// Sort the TextureOverride sections sharing the same hash to
 		// ensure we get consistent results when processing them.
 		// TextureOverrideLess will sort by priority first and ini
@@ -4234,10 +4234,10 @@ static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 // Used in buffer region hashes tracking system.
 void BuildTextureOverrideDrawMaps()
 {
-	G->shaders.mTextureOverrideDrawIndexMap.clear();
-	G->shaders.mTextureOverrideDrawVertexMap.clear();
+	G->shaders_d3d11.mTextureOverrideDrawIndexMap.clear();
+	G->shaders_d3d11.mTextureOverrideDrawVertexMap.clear();
 
-	for (auto& pair : G->shaders.mTextureOverrideMap)
+	for (auto& pair : G->shaders_d3d11.mTextureOverrideMap)
 	{
 		uint32_t hash = pair.first;
 		TextureOverrideList& list = pair.second;
@@ -4245,11 +4245,11 @@ void BuildTextureOverrideDrawMaps()
 		for (TextureOverride& ov : list)
 		{
 			if (ov.match_index_count.op == FuzzyMatchOp::EQUAL && ov.match_index_count.rhs_type1 == FuzzyMatchOperandType::VALUE) {
-				G->shaders.mTextureOverrideDrawIndexMap[ov.match_index_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
+				G->shaders_d3d11.mTextureOverrideDrawIndexMap[ov.match_index_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
 				continue;
 			}
 			if (ov.match_vertex_count.op == FuzzyMatchOp::EQUAL && ov.match_vertex_count.rhs_type1 == FuzzyMatchOperandType::VALUE) {
-				G->shaders.mTextureOverrideDrawVertexMap[ov.match_vertex_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
+				G->shaders_d3d11.mTextureOverrideDrawVertexMap[ov.match_vertex_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
 				continue;
 			}
 		}
@@ -4418,7 +4418,7 @@ static void LoadExportGlobals()
 static void LoadIniParamGlobals()
 {
 	G->config.IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, nullptr);
-	G->runtime.decompiler_settings.IniParamsReg = G->config.IniParamsReg;
+	G->runtime_d3d11.decompiler_settings.IniParamsReg = G->config.IniParamsReg;
 	if (G->config.IniParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
 		IniWarningW(L"Option ini_params=%i out of range\n - [%ls]\n", G->config.IniParamsReg, INI_FILENAME);
 		G->config.IniParamsReg = -1;
@@ -4430,34 +4430,34 @@ static void LoadDecompilerGlobals()
 {
 	wchar_t setting[MAX_PATH];
 
-	G->runtime.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr);
-	G->runtime.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, nullptr);
+	G->runtime_d3d11.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr);
+	G->runtime_d3d11.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, nullptr);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture1", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
 		wcstombs(buf, setting, MAX_PATH);
 		char *end = RightStripA(buf);
-		G->runtime.decompiler_settings.ZRepair_DepthTextureReg1 = *end; *(end - 1) = 0;
+		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTextureReg1 = *end; *(end - 1) = 0;
 		char *start = buf; while (isspace(*start)) start++;
-		G->runtime.decompiler_settings.ZRepair_DepthTexture1 = start;
+		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTexture1 = start;
 	}
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture2", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
 		wcstombs(buf, setting, MAX_PATH);
 		char *end = RightStripA(buf);
-		G->runtime.decompiler_settings.ZRepair_DepthTextureReg2 = *end; *(end - 1) = 0;
+		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTextureReg2 = *end; *(end - 1) = 0;
 		char *start = buf; while (isspace(*start)) start++;
-		G->runtime.decompiler_settings.ZRepair_DepthTexture2 = start;
+		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTexture2 = start;
 	}
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc1", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ZRepair_ZPosCalc1 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.ZRepair_ZPosCalc1 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc2", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ZRepair_ZPosCalc2 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.ZRepair_ZPosCalc2 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionTexture", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ZRepair_PositionTexture = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.ZRepair_PositionTexture = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionCalc", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ZRepair_WorldPosCalc = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.ZRepair_WorldPosCalc = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies1", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
@@ -4466,7 +4466,7 @@ static void LoadDecompilerGlobals()
 		while (*start)
 		{
 			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-			G->runtime.decompiler_settings.ZRepair_Dependencies1.push_back(string(start, end));
+			G->runtime_d3d11.decompiler_settings.ZRepair_Dependencies1.push_back(string(start, end));
 			start = end; if (*start == ',') ++start;
 		}
 	}
@@ -4478,7 +4478,7 @@ static void LoadDecompilerGlobals()
 		while (*start)
 		{
 			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-			G->runtime.decompiler_settings.ZRepair_Dependencies2.push_back(string(start, end));
+			G->runtime_d3d11.decompiler_settings.ZRepair_Dependencies2.push_back(string(start, end));
 			start = end; if (*start == ',') ++start;
 		}
 	}
@@ -4490,7 +4490,7 @@ static void LoadDecompilerGlobals()
 		while (*start)
 		{
 			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-			G->runtime.decompiler_settings.InvTransforms.push_back(string(start, end));
+			G->runtime_d3d11.decompiler_settings.InvTransforms.push_back(string(start, end));
 			start = end; if (*start == ',') ++start;
 		}
 	}
@@ -4499,60 +4499,60 @@ static void LoadDecompilerGlobals()
 		uint32_t hash;
 		swscanf_s(setting, L"%08lx", &hash);
 		G->resources.ZBufferHashToInject = hash;
-		G->runtime.decompiler_settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
+		G->runtime_d3d11.decompiler_settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
 	}
 	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform1", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.BackProject_Vector1 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.BackProject_Vector1 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform2", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.BackProject_Vector2 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.BackProject_Vector2 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ObjectPos_ID1 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.ObjectPos_ID1 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ObjectPos_ID2 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.ObjectPos_ID2 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1Multiplier", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ObjectPos_MUL1 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.ObjectPos_MUL1 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2Multiplier", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ObjectPos_MUL2 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.ObjectPos_MUL2 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.MatrixPos_ID1 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.MatrixPos_ID1 = readStringParameter(setting);
 	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
+		G->runtime_d3d11.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
 }
 
 static void LoadCommandListGlobals()
 {
-	G->runtime.constants_command_list.clear();
-	G->runtime.post_constants_command_list.clear();
+	G->runtime_d3d11.constants_command_list.clear();
+	G->runtime_d3d11.post_constants_command_list.clear();
 }
 
 static void LoadPresentCommandListGlobals()
 {
-	G->runtime.present_command_list.clear();
-	G->runtime.post_present_command_list.clear();
+	G->runtime_d3d11.present_command_list.clear();
+	G->runtime_d3d11.post_present_command_list.clear();
 }
 
 static void LoadClearRtvCommandListGlobals()
 {
-	G->runtime.clear_rtv_command_list.clear();
-	G->runtime.post_clear_rtv_command_list.clear();
+	G->runtime_d3d11.clear_rtv_command_list.clear();
+	G->runtime_d3d11.post_clear_rtv_command_list.clear();
 }
 
 static void LoadClearDsvCommandListGlobals()
 {
-	G->runtime.clear_dsv_command_list.clear();
-	G->runtime.post_clear_dsv_command_list.clear();
+	G->runtime_d3d11.clear_dsv_command_list.clear();
+	G->runtime_d3d11.post_clear_dsv_command_list.clear();
 }
 
 static void LoadClearUavUintCommandListGlobals()
 {
-	G->runtime.clear_uav_uint_command_list.clear();
-	G->runtime.post_clear_uav_uint_command_list.clear();
+	G->runtime_d3d11.clear_uav_uint_command_list.clear();
+	G->runtime_d3d11.post_clear_uav_uint_command_list.clear();
 }
 
 static void LoadClearUavFloatCommandListGlobals()
 {
-	G->runtime.clear_uav_float_command_list.clear();
-	G->runtime.post_clear_uav_float_command_list.clear();
+	G->runtime_d3d11.clear_uav_float_command_list.clear();
+	G->runtime_d3d11.post_clear_uav_float_command_list.clear();
 }
 
 void LoadConfigFile()
@@ -4764,7 +4764,7 @@ void LoadConfigFile()
 
 	// Second pass for the Constants command list:
 	LoadCommandListGlobals();
-	ParseCommandList(L"Constants", &G->runtime.constants_command_list, &G->runtime.post_constants_command_list, nullptr);
+	ParseCommandList(L"Constants", &G->runtime_d3d11.constants_command_list, &G->runtime_d3d11.post_constants_command_list, nullptr);
 
 	// Must be done after [Constants] has allocated global variables:
 	RegisterPresetKeyBindings();
@@ -4785,23 +4785,23 @@ void LoadConfigFile()
 
 	LogInfo("[Present]\n");
 	LoadPresentCommandListGlobals();
-	ParseCommandList(L"Present", &G->runtime.present_command_list, &G->runtime.post_present_command_list, nullptr);
+	ParseCommandList(L"Present", &G->runtime_d3d11.present_command_list, &G->runtime_d3d11.post_present_command_list, nullptr);
 
 	LogInfo("[ClearRenderTargetView]\n");
 	LoadClearRtvCommandListGlobals();
-	ParseCommandList(L"ClearRenderTargetView", &G->runtime.clear_rtv_command_list, &G->runtime.post_clear_rtv_command_list, nullptr);
+	ParseCommandList(L"ClearRenderTargetView", &G->runtime_d3d11.clear_rtv_command_list, &G->runtime_d3d11.post_clear_rtv_command_list, nullptr);
 
 	LogInfo("[ClearDepthStencilView]\n");
 	LoadClearDsvCommandListGlobals();
-	ParseCommandList(L"ClearDepthStencilView", &G->runtime.clear_dsv_command_list, &G->runtime.post_clear_dsv_command_list, nullptr);
+	ParseCommandList(L"ClearDepthStencilView", &G->runtime_d3d11.clear_dsv_command_list, &G->runtime_d3d11.post_clear_dsv_command_list, nullptr);
 
 	LogInfo("[ClearUnorderedAccessViewUint]\n");
 	LoadClearUavUintCommandListGlobals();
-	ParseCommandList(L"ClearUnorderedAccessViewUint", &G->runtime.clear_uav_uint_command_list, &G->runtime.post_clear_uav_uint_command_list, nullptr);
+	ParseCommandList(L"ClearUnorderedAccessViewUint", &G->runtime_d3d11.clear_uav_uint_command_list, &G->runtime_d3d11.post_clear_uav_uint_command_list, nullptr);
 
 	LogInfo("[ClearUnorderedAccessViewFloat]\n");
 	LoadClearUavFloatCommandListGlobals();
-	ParseCommandList(L"ClearUnorderedAccessViewFloat", &G->runtime.clear_uav_float_command_list, &G->runtime.post_clear_uav_float_command_list, nullptr);
+	ParseCommandList(L"ClearUnorderedAccessViewFloat", &G->runtime_d3d11.clear_uav_float_command_list, &G->runtime_d3d11.post_clear_uav_float_command_list, nullptr);
 
 	// Every command list is parsed now, so bind flags can be resolved
 	// through chains of custom resource references:
@@ -5023,7 +5023,7 @@ static void MarkAllShadersDeferredUnprocessed()
 {
 	ShaderReloadMap::iterator i;
 
-	for (i = G->shaders.mReloadedShaders.begin(); i != G->shaders.mReloadedShaders.end(); i++) {
+	for (i = G->shaders_d3d11.mReloadedShaders.begin(); i != G->shaders_d3d11.mReloadedShaders.end(); i++) {
 		// Whenever we reload the config we clear the processed flag on
 		// all auto patched shaders to ensure that they will be
 		// re-patched using the current patterns in the d3dx.ini. This
@@ -5109,8 +5109,8 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	// initialise iniParams and perform any other custom initialisation the
 	// user may have defined:
 	if (context) {
-		if (G->config.iniParams.size() != G->config.iniParamsReserved) {
-			LogInfo("  Resizing IniParams from %Ii to %d\n", G->config.iniParams.size(), G->config.iniParamsReserved);
+		if (G->config_d3d11.iniParams.size() != G->config.iniParamsReserved) {
+			LogInfo("  Resizing IniParams from %Ii to %d\n", G->config_d3d11.iniParams.size(), G->config.iniParamsReserved);
 			device->CreateIniParamResources();
 			context->Bind3DMigotoResources();
 		}

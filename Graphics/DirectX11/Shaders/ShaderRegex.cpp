@@ -290,7 +290,7 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 	if (command_list.noop() && post_command_list.noop() && filter_index == FLT_MAX)
 		return;
 
-	shader_override = &G->shaders.mShaderOverrideMap[shader_hash];
+	shader_override = &G->shaders_d3d11.mShaderOverrideMap[shader_hash];
 
 	// Initialise the ShaderOverride's command lists if they aren't already:
 	if (shader_override->command_list.ini_section.empty()) {
@@ -346,8 +346,8 @@ bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 	RunLinkedCommandList *link;
 	bool ret = false;
 
-	auto shader_override_i = G->shaders.mShaderOverrideMap.find(shader_hash);
-	if (shader_override_i == G->shaders.mShaderOverrideMap.end())
+	auto shader_override_i = G->shaders_d3d11.mShaderOverrideMap.find(shader_hash);
+	if (shader_override_i == G->shaders_d3d11.mShaderOverrideMap.end())
 		return false;
 
 	shader_override = &shader_override_i->second;

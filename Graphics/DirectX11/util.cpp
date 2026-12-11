@@ -396,8 +396,8 @@ float get_effective_dpi()
 
 	if (fnGetDpiForMonitor) {
 		HMONITOR mon;
-		if (G->runtime.hWnd)
-			mon = MonitorFromWindow(G->runtime.hWnd, MONITOR_DEFAULTTONEAREST);
+		if (G->runtime_d3d11.hWnd)
+			mon = MonitorFromWindow(G->runtime_d3d11.hWnd, MONITOR_DEFAULTTONEAREST);
 		else
 			mon = MonitorFromPoint(POINT{ 0,0 }, MONITOR_DEFAULTTOPRIMARY);
 		UINT x = 0, y = 0;
@@ -764,37 +764,6 @@ uint64_t GetSystemTicks()
 	return std::chrono::duration_cast<std::chrono::microseconds>(
 		std::chrono::steady_clock::now().time_since_epoch()
 	).count();
-}
-
-void FPSCounter::Update(uint64_t system_tick_count)
-{
-	if (!m_initialized)
-	{
-		m_last_tick = system_tick_count;
-		m_initialized = true;
-		return;
-	}
-
-	const uint64_t delta = system_tick_count - m_last_tick;
-	m_last_tick = system_tick_count;
-
-	// Ignore zero frame times and long pauses.
-	if (delta == 0 || delta > m_max_delta)
-		return;
-
-	const float frame_time = delta / 1'000'000.0f;
-
-	if (m_average_frame_time == 0.0f)
-		m_average_frame_time = frame_time;
-	else
-		m_average_frame_time += (frame_time - m_average_frame_time) * m_smoothing;
-
-	m_fps = static_cast<float>(1.0f / m_average_frame_time);
-}
-
-float FPSCounter::GetFPS() const
-{
-	return m_fps;
 }
 
 bool iequals(std::string_view a, std::string_view b) noexcept

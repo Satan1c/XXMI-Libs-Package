@@ -46,7 +46,7 @@ static void DumpUsageResourceInfo(HANDLE f, std::set<uint32_t> *hashes, const ch
 
 	for (orig_hash = hashes->begin(); orig_hash != hashes->end(); orig_hash++) {
 		try {
-			info = &G->resources.mResourceInfo.at(*orig_hash);
+			info = &G->resources_d3d11.mResourceInfo.at(*orig_hash);
 		} catch (std::out_of_range) {
 			continue;
 		}
@@ -169,7 +169,7 @@ static void DumpUsageRegister(HANDLE f, const char *tag, int id, const ResourceS
 	}
 
 	try {
-		if (G->resources.mResourceInfo.at(info.orig_hash).hash_contaminated) {
+		if (G->resources_d3d11.mResourceInfo.at(info.orig_hash).hash_contaminated) {
 			sprintf(buf, " hash_contaminated=true");
 			WriteFile(f, buf, castStrLen(buf), &written, 0);
 		}
@@ -255,12 +255,12 @@ void DumpUsage(wchar_t *dir)
 		return;
 	}
 
-	DumpShaderUsageInfo(f, &G->shaders.mVertexShaderInfo, "VertexShader");
-	DumpShaderUsageInfo(f, &G->shaders.mHullShaderInfo, "HullShader");
-	DumpShaderUsageInfo(f, &G->shaders.mDomainShaderInfo, "DomainShader");
-	DumpShaderUsageInfo(f, &G->shaders.mGeometryShaderInfo, "GeometryShader");
-	DumpShaderUsageInfo(f, &G->shaders.mPixelShaderInfo, "PixelShader");
-	DumpShaderUsageInfo(f, &G->shaders.mComputeShaderInfo, "ComputeShader");
+	DumpShaderUsageInfo(f, &G->shaders_d3d11.mVertexShaderInfo, "VertexShader");
+	DumpShaderUsageInfo(f, &G->shaders_d3d11.mHullShaderInfo, "HullShader");
+	DumpShaderUsageInfo(f, &G->shaders_d3d11.mDomainShaderInfo, "DomainShader");
+	DumpShaderUsageInfo(f, &G->shaders_d3d11.mGeometryShaderInfo, "GeometryShader");
+	DumpShaderUsageInfo(f, &G->shaders_d3d11.mPixelShaderInfo, "PixelShader");
+	DumpShaderUsageInfo(f, &G->shaders_d3d11.mComputeShaderInfo, "ComputeShader");
 
 	DumpUsageResourceInfo(f, &G->resources.mRenderTargetInfo, "RenderTarget");
 	DumpUsageResourceInfo(f, &G->resources.mDepthTargetInfo, "DepthTarget");
@@ -340,7 +340,7 @@ static string Decompile(ID3DBlob *pShaderByteCode, string *asmText)
 	p.asmText = asmText->c_str();
 	p.asmTextSize = asmText->size();
 	p.ZeroOutput = false;
-	p.G = &G->runtime.decompiler_settings;
+	p.G = &G->runtime_d3d11.decompiler_settings;
 	const string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);
 
 	if (!decompiledCode.size())
@@ -702,7 +702,7 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 	// This needs to use the value to find the key, so a linear search.
 	// It's notable that the map can contain multiple copies of the same hash, used for different visual
 	// items, but with same original code.  We need to update all copies.
-	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders.mReloadedShaders)
+	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders_d3d11.mReloadedShaders)
 	{
 		if (iter.second.hash == hash)
 		{
@@ -727,11 +727,11 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 			// Not a _good_ reason, but I was worried about breaking something I didn't understand, 
 			// if I were to modify the original. Too many moving parts for me, no good way to test regressions.
 			//   -bo3b
-			G->shaders.mReloadedShaders[oldShader].found = true;
+			G->shaders_d3d11.mReloadedShaders[oldShader].found = true;
 
 			// Check if the user has overridden the shader model:
 			ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
-			if (override != G->shaders.mShaderOverrideMap.end()) {
+			if (override != G->shaders_d3d11.mShaderOverrideMap.end()) {
 				if (override->second.model[0])
 					shaderModel = override->second.model;
 			}
@@ -743,7 +743,7 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 				shaderModel = GetShaderModel(shaderCode->GetBufferPointer(), shaderCode->GetBufferSize());
 				if (shaderModel.empty())
 					goto err;
-				G->shaders.mReloadedShaders[oldShader].shaderModel = shaderModel;
+				G->shaders_d3d11.mReloadedShaders[oldShader].shaderModel = shaderModel;
 			}
 
 			// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
@@ -756,8 +756,8 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 				goto err;
 
 			// Update timestamp, since we have an edited file.
-			G->shaders.mReloadedShaders[oldShader].timeStamp = timeStamp;
-			G->shaders.mReloadedShaders[oldShader].infoText = headerLine;
+			G->shaders_d3d11.mReloadedShaders[oldShader].timeStamp = timeStamp;
+			G->shaders_d3d11.mReloadedShaders[oldShader].infoText = headerLine;
 
 			replacement = nullptr;
 			// This needs to call the real CreateVertexShader, not our wrapped version
@@ -803,9 +803,9 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 
 			// If we have an older reloaded shader, let's release it to avoid a memory leak.  This only happens after 1st reload.
 			// New shader is loaded on GPU and ready to be used as override in VSSetShader or PSSetShader
-			if (G->shaders.mReloadedShaders[oldShader].replacement != nullptr)
-				G->shaders.mReloadedShaders[oldShader].replacement->Release();
-			G->shaders.mReloadedShaders[oldShader].replacement = replacement;
+			if (G->shaders_d3d11.mReloadedShaders[oldShader].replacement != nullptr)
+				G->shaders_d3d11.mReloadedShaders[oldShader].replacement->Release();
+			G->shaders_d3d11.mReloadedShaders[oldShader].replacement = replacement;
 
 			// We do *not* replace the byteCode in the ReloadedShaders map,
 			// since that is used in future CopyToFixes and ShaderRegex which
@@ -814,7 +814,7 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 
 			// Any shaders that we load from disk are no longer
 			// candidates for auto patching:
-			G->shaders.mReloadedShaders[oldShader].deferred_replacement_candidate = false;
+			G->shaders_d3d11.mReloadedShaders[oldShader].deferred_replacement_candidate = false;
 
 			LogInfo("> successfully reloaded shader: %ls\n", fileName);
 		}
@@ -1008,7 +1008,7 @@ static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 	string asmText, hlslText, errText;
 
 	// The key of the map is the actual shader, we thus need to do a linear search to find our marked hash.
-	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders.mReloadedShaders)
+	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders_d3d11.mReloadedShaders)
 	{
 		if (iter.second.hash == hash)
 		{
@@ -1094,12 +1094,12 @@ static void RevertMissingShaders()
 	ID3D11DeviceChild* replacement = nullptr;
 	ShaderReloadMap::iterator i;
 
-	for (i = G->shaders.mReloadedShaders.begin(); i != G->shaders.mReloadedShaders.end(); i++) {
+	for (i = G->shaders_d3d11.mReloadedShaders.begin(); i != G->shaders_d3d11.mReloadedShaders.end(); i++) {
 		if (i->second.found)
 			continue;
 
-		ShaderReplacementMap::iterator j = G->shaders.mOriginalShaders.find(i->first);
-		if (j == G->shaders.mOriginalShaders.end())
+		ShaderReplacementMap::iterator j = G->shaders_d3d11.mOriginalShaders.find(i->first);
+		if (j == G->shaders_d3d11.mOriginalShaders.end())
 			continue;
 		replacement = j->second;
 
@@ -1154,7 +1154,7 @@ static void ReloadFixes(xxmi::d3d11::D3D11Device *device, void *private_data)
 		// of these actually takes effect in the current frame.
 		ClearNotices();
 
-		for (ShaderReloadMap::iterator iter = G->shaders.mReloadedShaders.begin(); iter != G->shaders.mReloadedShaders.end(); iter++)
+		for (ShaderReloadMap::iterator iter = G->shaders_d3d11.mReloadedShaders.begin(); iter != G->shaders_d3d11.mReloadedShaders.end(); iter++)
 			iter->second.found = false;
 
 		// Strict file name format, to allow renaming out of the way. 
@@ -1463,7 +1463,7 @@ static void NextHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 }
 static void NextRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<ID3D11Resource *>("render target", &G->hunting.mVisitedRenderTargets, &G->hunting.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
+	HuntNext<ID3D11Resource *>("render target", &G->hunting_d3d11.mVisitedRenderTargets, &G->hunting_d3d11.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
 }
 
 template <typename ItemType>
@@ -1605,7 +1605,7 @@ static void PrevHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 }
 static void PrevRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntPrev<ID3D11Resource *>("render target", &G->hunting.mVisitedRenderTargets, &G->hunting.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
+	HuntPrev<ID3D11Resource *>("render target", &G->hunting_d3d11.mVisitedRenderTargets, &G->hunting_d3d11.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
 }
 
 template <typename HashType>
@@ -1742,7 +1742,7 @@ static void MarkPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data
 		LogInfo("     visited vertex buffer hash = %08x\n", *i);
 	for (std::set<uint32_t>::iterator i = G->hunting.mSelectedPixelShader_IndexBuffer.begin(); i != G->hunting.mSelectedPixelShader_IndexBuffer.end(); ++i)
 		LogInfo("     visited index buffer hash = %08x\n", *i);
-	for (std::set<UINT64>::iterator i = G->shaders.mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.begin(); i != G->shaders.mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.begin(); i != G->shaders_d3d11.mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "pixel shader", "ps", G->hunting.mSelectedPixelShader);
@@ -1757,7 +1757,7 @@ static void MarkVertexShader(xxmi::d3d11::D3D11Device *device, void *private_dat
 		LogInfo("     visited vertex buffer hash = %08lx\n", *i);
 	for (std::set<uint32_t>::iterator i = G->hunting.mSelectedVertexShader_IndexBuffer.begin(); i != G->hunting.mSelectedVertexShader_IndexBuffer.end(); ++i)
 		LogInfo("     visited index buffer hash = %08lx\n", *i);
-	for (std::set<UINT64>::iterator i = G->shaders.mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.begin(); i != G->shaders.mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.begin(); i != G->shaders_d3d11.mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "vertex shader", "vs", G->hunting.mSelectedVertexShader);
@@ -1775,7 +1775,7 @@ static void MarkGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_d
 	if (!MarkShaderBegin("geometry shader", G->hunting.mSelectedGeometryShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->shaders.mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.begin(); i != G->shaders.mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.begin(); i != G->shaders_d3d11.mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "geometry shader", "gs", G->hunting.mSelectedGeometryShader);
@@ -1786,7 +1786,7 @@ static void MarkDomainShader(xxmi::d3d11::D3D11Device *device, void *private_dat
 	if (!MarkShaderBegin("domain shader", G->hunting.mSelectedDomainShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->shaders.mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.begin(); i != G->shaders.mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.begin(); i != G->shaders_d3d11.mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "domain shader", "ds", G->hunting.mSelectedDomainShader);
@@ -1797,7 +1797,7 @@ static void MarkHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 	if (!MarkShaderBegin("hull shader", G->hunting.mSelectedHullShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->shaders.mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.begin(); i != G->shaders.mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.begin(); i != G->shaders_d3d11.mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
 	MarkShaderEnd(device, "hull shader", "hs", G->hunting.mSelectedHullShader);
@@ -1814,10 +1814,10 @@ static uint32_t LogRenderTarget(ID3D11Resource *target, const char *log_prefix)
 	}
 
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-	uint32_t hash = G->resources.mResources[target].hash;
-	uint32_t orig_hash = G->resources.mResources[target].orig_hash;
+	uint32_t hash = G->resources_d3d11.mResources[target].hash;
+	uint32_t orig_hash = G->resources_d3d11.mResources[target].orig_hash;
 	LeaveCriticalSection(&G->locks.mResourcesLock);
-	struct ResourceHashInfo &info = G->resources.mResourceInfo[orig_hash];
+	struct ResourceHashInfo &info = G->resources_d3d11.mResourceInfo[orig_hash];
 	StrResourceDesc(buf, 256, info);
 	LogInfo("%srender target handle = %p, hash = %08lx, orig_hash = %08lx, %s\n",
 		log_prefix, target, hash, orig_hash, buf);
@@ -1834,8 +1834,8 @@ static void MarkRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_dat
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	hash = LogRenderTarget(G->hunting.mSelectedRenderTarget, ">>>> Render target marked: ");
-	for (std::set<ID3D11Resource *>::iterator i = G->hunting.mSelectedRenderTargetSnapshotList.begin(); i != G->hunting.mSelectedRenderTargetSnapshotList.end(); ++i)
+	hash = LogRenderTarget(G->hunting_d3d11.mSelectedRenderTarget, ">>>> Render target marked: ");
+	for (std::set<ID3D11Resource *>::iterator i = G->hunting_d3d11.mSelectedRenderTargetSnapshotList.begin(); i != G->hunting_d3d11.mSelectedRenderTargetSnapshotList.end(); ++i)
 		LogRenderTarget(*i, "       ");
 
 	if (G->shaders.DumpUsage)
@@ -1886,7 +1886,7 @@ void TimeoutHuntingBuffers()
 	G->hunting.mVisitedGeometryShaders.clear();
 	G->hunting.mVisitedDomainShaders.clear();
 	G->hunting.mVisitedHullShaders.clear();
-	G->hunting.mVisitedRenderTargets.clear();
+	G->hunting_d3d11.mVisitedRenderTargets.clear();
 }
 
 // User has requested all shaders be re-enabled
@@ -1913,7 +1913,7 @@ static void DoneHunting(xxmi::d3d11::D3D11Device *device, void *private_data)
 	G->hunting.mSelectedHullShaderPos = -1;
 
 	G->hunting.mSelectedRenderTargetPos = -1;
-	G->hunting.mSelectedRenderTarget = ((ID3D11Resource *)-1);
+	G->hunting_d3d11.mSelectedRenderTarget = ((ID3D11Resource *)-1);
 	G->hunting.mSelectedVertexBuffer = -1;
 	G->hunting.mSelectedVertexBufferPos = -1;
 	G->hunting.gSelectedVertexBufferSlotId = -1;

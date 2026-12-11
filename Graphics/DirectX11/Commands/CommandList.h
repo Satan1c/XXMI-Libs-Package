@@ -20,6 +20,7 @@
 #include "../D3D11ScriptBackend.h"
 #include "../../../Core/PoolIndex.h"
 #include "../../../Core/IniParam.h"
+#include "../../../Core/State/ResourceState.h"
 #include "../../../Core/Commands/FlowCommands.h"
 #include "../../../Core/Commands/RunCommands.h"
 #include "../../../Core/Commands/IfCommand.h"
@@ -374,22 +375,10 @@ static constexpr EnumName_t<const wchar_t *, CustomResourceBindFlags> CustomReso
 	{nullptr, CustomResourceBindFlags::INVALID} // End of list marker
 };
 
-enum class DataCacheBindFlags {
-	INVALID = 0x00000000,
-	VERTEX_BUFFER = D3D11_BIND_VERTEX_BUFFER,
-	INDEX_BUFFER = D3D11_BIND_INDEX_BUFFER,
-	CONSTANT_BUFFER = D3D11_BIND_CONSTANT_BUFFER,
-
-	ALL_MASK = D3D11_BIND_VERTEX_BUFFER | D3D11_BIND_INDEX_BUFFER | D3D11_BIND_CONSTANT_BUFFER,
-};
-SENSIBLE_ENUM(DataCacheBindFlags);
-static constexpr EnumName_t<const wchar_t*, DataCacheBindFlags> DataCacheBindFlagNames[] = {
-	{L"vertex_buffer", DataCacheBindFlags::VERTEX_BUFFER},
-	{L"index_buffer", DataCacheBindFlags::INDEX_BUFFER},
-	{L"constant_buffer", DataCacheBindFlags::CONSTANT_BUFFER},
-	{L"all", DataCacheBindFlags::ALL_MASK},
-	{nullptr, DataCacheBindFlags::INVALID} // End of list marker
-};
+// The Core enum cannot name the D3D11 flags, so pin its bit values here.
+static_assert((int)DataCacheBindFlags::VERTEX_BUFFER == D3D11_BIND_VERTEX_BUFFER);
+static_assert((int)DataCacheBindFlags::INDEX_BUFFER == D3D11_BIND_INDEX_BUFFER);
+static_assert((int)DataCacheBindFlags::CONSTANT_BUFFER == D3D11_BIND_CONSTANT_BUFFER);
 
 class ResourceFilter
 {
@@ -1891,7 +1880,7 @@ public:
 class ParamOverride : public AssignmentCommand {
 public:
 	// Delegates to the portable Core command; the param slot resolves to
-	// &G->config.iniParams[idx][component] through the flat IniParamRef slot:
+	// &G->config_d3d11.iniParams[idx][component] through the flat IniParamRef slot:
 	xxmi::core::IniParamRef param;
 
 	ParamOverride() :

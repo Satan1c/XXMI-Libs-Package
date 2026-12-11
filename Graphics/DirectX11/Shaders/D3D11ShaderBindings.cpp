@@ -39,9 +39,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		// lookup/find takes measurable amounts of CPU time.
 		//
 		// grumble grumble this optimisation caught me out *TWICE* grumble grumble -DSS
-		if (!G->shaders.mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting.hunting == HUNTING_MODE_ENABLED)) {
+		if (!G->shaders_d3d11.mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting.hunting == HUNTING_MODE_ENABLED)) {
 			ShaderMap::iterator i = lookup_shader_hash(pShader);
-			if (i != G->shaders.mShaders.end()) {
+			if (i != G->shaders_d3d11.mShaders.end()) {
 				*currentShaderHash = i->second;
 				LogDebug("  shader found: handle = %p, hash = %016I64x\n", *currentShaderHandle, *currentShaderHash);
 
@@ -63,7 +63,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		// If the shader has been live reloaded from ShaderFixes, use the new one
 		// No longer conditional on G->hunting.hunting now that hunting may be soft enabled via key binding
 		ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
-		if (it != G->shaders.mReloadedShaders.end() && it->second.replacement != nullptr) {
+		if (it != G->shaders_d3d11.mReloadedShaders.end() && it->second.replacement != nullptr) {
 			LogDebug("  shader replaced by: %p\n", it->second.replacement);
 
 			// It might make sense to Release() the original shader, to recover memory on GPU
@@ -82,7 +82,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 			// Replacement map.
 			if (G->hunting.marking_mode == MarkingMode::ORIGINAL || !G->hunting.fix_enabled) {
 				ShaderReplacementMap::iterator j = lookup_original_shader(pShader);
-				if ((selectedShader == *currentShaderHash || !G->hunting.fix_enabled) && j != G->shaders.mOriginalShaders.end()) {
+				if ((selectedShader == *currentShaderHash || !G->hunting.fix_enabled) && j != G->shaders_d3d11.mOriginalShaders.end()) {
 					repl_shader = (ID3D11Shader*)j->second;
 				}
 			}
@@ -173,7 +173,7 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 
 	// The command list only changes ini params that are defined, but for
 	// consistency we want all other ini params to be initialised as well:
-	memset(G->config.iniParams.data(), 0, sizeof(DirectX::XMFLOAT4) * G->config.iniParams.size());
+	memset(G->config_d3d11.iniParams.data(), 0, sizeof(DirectX::XMFLOAT4) * G->config_d3d11.iniParams.size());
 
 	// Update the IniParams resource on the GPU before executing the
 	// [Constants] command list. This ensures that it does get updated,
@@ -189,7 +189,7 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	if (mDevice->mIniTexture) {
 		hr = _orig->Map(mDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 		if (SUCCEEDED(hr)) {
-			memcpy(mappedResource.pData, G->config.iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->config.iniParams.size());
+			memcpy(mappedResource.pData, G->config_d3d11.iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->config_d3d11.iniParams.size());
 			_orig->Unmap(mDevice->mIniTexture, 0);
 			Profiling::iniparams_updates++;
 		} else {
@@ -198,12 +198,12 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	}
 
 	// The command list will take care of initialising any non-zero values:
-	RunCommandList(mDevice, this, &G->runtime.constants_command_list, nullptr, false);
+	RunCommandList(mDevice, this, &G->runtime_d3d11.constants_command_list, nullptr, false);
 	// We don't consider persistent globals set in the [Constants] pre
 	// command list as making the user config file dirty, because this
 	// command list includes the user config file's [Constants] itself.
 	G->config.user_config_dirty = false;
-	RunCommandList(mDevice, this, &G->runtime.post_constants_command_list, nullptr, true);
+	RunCommandList(mDevice, this, &G->runtime_d3d11.post_constants_command_list, nullptr, true);
 
 	// Only want to run [Constants] on initial load and config reload. In
 	// some games we see additional DirectX devices & contexts being

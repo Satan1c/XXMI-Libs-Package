@@ -385,7 +385,7 @@ bool override_swapchain_desc(DXGI_SWAP_CHAIN_DESC* pDesc)
 	bool modified = false;
 
 	// Save window handle so we can translate mouse coordinates to the window:
-	G->runtime.hWnd = pDesc->OutputWindow;
+	G->runtime_d3d11.hWnd = pDesc->OutputWindow;
 
 	if (G->runtime.mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{
@@ -407,7 +407,7 @@ bool override_swapchain_desc(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLS
 	bool modified = false;
 
 	// Save window handle so we can translate mouse coordinates to the window:
-	G->runtime.hWnd = window;
+	G->runtime_d3d11.hWnd = window;
 
 	if (G->runtime.mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{

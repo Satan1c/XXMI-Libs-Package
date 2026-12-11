@@ -83,12 +83,12 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		if (use_orig) {
 			if (isPixelShader) {
 				ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentPixelShaderHandle);
-				if (i != G->shaders.mOriginalShaders.end())
+				if (i != G->shaders_d3d11.mOriginalShaders.end())
 					data->oldPixelShader = SwitchPSShader((ID3D11PixelShader*)i->second);
 			}
 			else {
 				ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentVertexShaderHandle);
-				if (i != G->shaders.mOriginalShaders.end())
+				if (i != G->shaders_d3d11.mOriginalShaders.end())
 					data->oldVertexShader = SwitchVSShader((ID3D11VertexShader*)i->second);
 			}
 		}
@@ -132,7 +132,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 
 	// Faster than catching an out_of_range exception from .at():
 	orig_info_i = lookup_reloaded_shader(shader);
-	if (orig_info_i == G->shaders.mReloadedShaders.end())
+	if (orig_info_i == G->shaders_d3d11.mReloadedShaders.end())
 		goto out_drop;
 	orig_info = &orig_info_i->second;
 

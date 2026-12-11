@@ -226,7 +226,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// a pre-present command list. We have a separate post-present command
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
-	RunCommandList(mDevice, mContext, &G->runtime.present_command_list, nullptr, false, xxmi::GraphicsEventType::Present);
+	RunCommandList(mDevice, mContext, &G->runtime_d3d11.present_command_list, nullptr, false, xxmi::GraphicsEventType::Present);
 
 	if (G->analysis.analyse_frame) {
 		// We don't allow hold to be changed mid-frame due to potential
@@ -541,7 +541,7 @@ void xxmi::d3d11::D3D11SwapChain::on_finish_present(HRESULT hr, UINT flags)
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
-		RunCommandList(mDevice, mContext, &G->runtime.post_present_command_list, nullptr, true, xxmi::GraphicsEventType::Present);
+		RunCommandList(mDevice, mContext, &G->runtime_d3d11.post_present_command_list, nullptr, true, xxmi::GraphicsEventType::Present);
 
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);

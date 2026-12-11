@@ -599,7 +599,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateQuery(const D3D11_QUER
 {
 	HRESULT hr = _orig->CreateQuery(pQueryDesc, ppQuery);
 	if (G->hunting.hunting && SUCCEEDED(hr) && ppQuery && *ppQuery)
-		G->resources.mQueryTypes[*ppQuery] = AsyncQueryType::QUERY;
+		G->resources_d3d11.mQueryTypes[*ppQuery] = AsyncQueryType::QUERY;
 	return hr;
 }
 
@@ -607,7 +607,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreatePredicate(const D3D11_
 {
 	HRESULT hr = _orig->CreatePredicate(pPredicateDesc, ppPredicate);
 	if (G->hunting.hunting && SUCCEEDED(hr) && ppPredicate && *ppPredicate)
-		G->resources.mQueryTypes[*ppPredicate] = AsyncQueryType::PREDICATE;
+		G->resources_d3d11.mQueryTypes[*ppPredicate] = AsyncQueryType::PREDICATE;
 	return hr;
 }
 
@@ -615,7 +615,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCounter(const D3D11_CO
 {
 	HRESULT hr = _orig->CreateCounter(pCounterDesc, ppCounter);
 	if (G->hunting.hunting && SUCCEEDED(hr) && ppCounter && *ppCounter)
-		G->resources.mQueryTypes[*ppCounter] = AsyncQueryType::COUNTER;
+		G->resources_d3d11.mQueryTypes[*ppCounter] = AsyncQueryType::COUNTER;
 	return hr;
 }
 

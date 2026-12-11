@@ -33,16 +33,16 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 	if (pClassLinkage)
 		pClassLinkage->AddRef();
 
-	G->shaders.mReloadedShaders[ppShader].hash = hash;
-	G->shaders.mReloadedShaders[ppShader].shaderType = shaderType;
-	G->shaders.mReloadedShaders[ppShader].shaderModel = shaderModel;
-	G->shaders.mReloadedShaders[ppShader].linkage = pClassLinkage;
-	G->shaders.mReloadedShaders[ppShader].byteCode = byteCode;
-	G->shaders.mReloadedShaders[ppShader].timeStamp = timeStamp;
-	G->shaders.mReloadedShaders[ppShader].replacement = nullptr;
-	G->shaders.mReloadedShaders[ppShader].infoText = text;
-	G->shaders.mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
-	G->shaders.mReloadedShaders[ppShader].deferred_replacement_processed = false;
+	G->shaders_d3d11.mReloadedShaders[ppShader].hash = hash;
+	G->shaders_d3d11.mReloadedShaders[ppShader].shaderType = shaderType;
+	G->shaders_d3d11.mReloadedShaders[ppShader].shaderModel = shaderModel;
+	G->shaders_d3d11.mReloadedShaders[ppShader].linkage = pClassLinkage;
+	G->shaders_d3d11.mReloadedShaders[ppShader].byteCode = byteCode;
+	G->shaders_d3d11.mReloadedShaders[ppShader].timeStamp = timeStamp;
+	G->shaders_d3d11.mReloadedShaders[ppShader].replacement = nullptr;
+	G->shaders_d3d11.mReloadedShaders[ppShader].infoText = text;
+	G->shaders_d3d11.mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
+	G->shaders_d3d11.mReloadedShaders[ppShader].deferred_replacement_processed = false;
 }
 
 
@@ -473,7 +473,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	bool errorOccurred = false;
 	HRESULT hr;
 
-	if (!G->shaders.EXPORT_HLSL && !G->runtime.decompiler_settings.fixSvPosition && !G->runtime.decompiler_settings.recompileVs)
+	if (!G->shaders.EXPORT_HLSL && !G->runtime_d3d11.decompiler_settings.fixSvPosition && !G->runtime_d3d11.decompiler_settings.recompileVs)
 		return false;
 
 	// Skip?
@@ -509,7 +509,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	p.asmText = asmText.c_str();
 	p.asmTextSize = asmText.size();
 	p.ZeroOutput = false;
-	p.G = &G->runtime.decompiler_settings;
+	p.G = &G->runtime_d3d11.decompiler_settings;
 	const string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);
 	if (!decompiledCode.size() || errorOccurred)
 	{
@@ -750,7 +750,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(UINT64 hash,
 
 	// Check if the user has overridden the shader model:
 	override = lookup_shaderoverride(hash);
-	if (override != G->shaders.mShaderOverrideMap.end()) {
+	if (override != G->shaders_d3d11.mShaderOverrideMap.end()) {
 		if (override->second.model[0])
 			overrideShaderModel = override->second.model;
 	}
@@ -847,14 +847,14 @@ HRESULT xxmi::d3d11::D3D11Device::ProcessShaderNotFoundInShaderFixes(UINT64 hash
 				// Also add the original shader to the original shaders
 				// map so that if it is later replaced marking_mode =
 				// original and depth buffer filtering will work:
-				if (lookup_original_shader(*ppShader) == end(G->shaders.mOriginalShaders)) {
+				if (lookup_original_shader(*ppShader) == end(G->shaders_d3d11.mOriginalShaders)) {
 					// Since we are both returning *and* storing this we need to
 					// bump the refcount to 2, otherwise it could get freed and we
 					// may get a crash later in RevertMissingShaders, especially
 					// easy to expose with the auto shader patching engine
 					// and reverting shaders:
 					(*ppShader)->AddRef();
-					G->shaders.mOriginalShaders[*ppShader] = *ppShader;
+					G->shaders_d3d11.mOriginalShaders[*ppShader] = *ppShader;
 				}
 			}
 		LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -872,7 +872,7 @@ bool xxmi::d3d11::D3D11Device::NeedOriginalShader(UINT64 hash)
 		return true;
 
 	i = lookup_shaderoverride(hash);
-	if (i == G->shaders.mShaderOverrideMap.end())
+	if (i == G->shaders_d3d11.mShaderOverrideMap.end())
 		return false;
 	shaderOverride = &i->second;
 
@@ -909,15 +909,15 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 
 	{
 		ShaderMap::iterator i = lookup_shader_hash(handle);
-		if (i != G->shaders.mShaders.end()) {
+		if (i != G->shaders_d3d11.mShaders.end()) {
 			LogInfo("Shader handle %p reused, previous hash was: %016llx\n", handle, i->second);
-			G->shaders.mShaders.erase(i);
+			G->shaders_d3d11.mShaders.erase(i);
 		}
 	}
 
 	{
 		ShaderReloadMap::iterator i = lookup_reloaded_shader(handle);
-		if (i != G->shaders.mReloadedShaders.end()) {
+		if (i != G->shaders_d3d11.mReloadedShaders.end()) {
 			LogInfo("Shader handle %p reused, found in mReloadedShaders\n", handle);
 			if (i->second.replacement)
 				i->second.replacement->Release();
@@ -925,16 +925,16 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 				i->second.byteCode->Release();
 			if (i->second.linkage)
 				i->second.linkage->Release();
-			G->shaders.mReloadedShaders.erase(i);
+			G->shaders_d3d11.mReloadedShaders.erase(i);
 		}
 	}
 
 	{
 		ShaderReplacementMap::iterator i = lookup_original_shader(handle);
-		if (i != G->shaders.mOriginalShaders.end()) {
+		if (i != G->shaders_d3d11.mOriginalShaders.end()) {
 			LogInfo("Shader handle %p reused, releasing previous original shader\n", handle);
 			i->second->Release();
-			G->shaders.mOriginalShaders.erase(i);
+			G->shaders_d3d11.mOriginalShaders.erase(i);
 		}
 	}
 
@@ -970,7 +970,7 @@ void xxmi::d3d11::D3D11Device::KeepOriginalShader(UINT64 hash, const wchar_t *sh
 		hr = (_orig->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &originalShader);
 		CleanupShaderMaps(originalShader);
 		if (SUCCEEDED(hr))
-			G->shaders.mOriginalShaders[pShader] = originalShader;
+			G->shaders_d3d11.mOriginalShaders[pShader] = originalShader;
 
 		// Unlike the *other* code path in CreateShader that can also
 		// fill out this structure, we do *not* bump the refcount on
@@ -1076,7 +1076,7 @@ static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE
 	{
 		CriticalSectionGuard(&G->locks.mShaderBindingsLock);
 
-		if (G->shaders.mShaderBindingsCache.find(hash) != G->shaders.mShaderBindingsCache.end())
+		if (G->shaders_d3d11.mShaderBindingsCache.find(hash) != G->shaders_d3d11.mShaderBindingsCache.end())
 		{
 			LogDebug("  Skipped parsing %016I64x shader bindings from bytecode (already cached).\n", hash);
 			return;
@@ -1091,7 +1091,7 @@ static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE
 		CriticalSectionGuard(&G->locks.mShaderBindingsLock);
 
 		// Another thread may have inserted it while we were parsing.
-		std::pair<std::unordered_map<uint64_t, ShaderBindings>::iterator, bool > result = G->shaders.mShaderBindingsCache.emplace(hash, std::move(bindings));
+		std::pair<std::unordered_map<uint64_t, ShaderBindings>::iterator, bool > result = G->shaders_d3d11.mShaderBindingsCache.emplace(hash, std::move(bindings));
 
 		if (!result.second)
 		{
@@ -1156,7 +1156,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShader(const void *pSh
 
 	if (hr == S_OK) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			G->shaders.mShaders[*ppShader] = hash;
+			G->shaders_d3d11.mShaders[*ppShader] = hash;
 			LogDebugW(L"    %ls: handle = %p, hash = %016I64x\n", shaderType, *ppShader, hash);
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
@@ -1190,7 +1190,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateGeometryShaderWithStre
 	// shaders - hook them up and allow them to be overridden as well.
 	//
 	// Until then, a shader created here never passes through CreateShader(),
-	// so it gets no hash in G->shaders.mShaders and no cached bindings.
+	// so it gets no hash in G->shaders_d3d11.mShaders and no cached bindings.
 	// Everything keyed off that lookup passes it by: hunting never sees it,
 	// and neither [ShaderOverride] nor ShaderFixes applies to it.
 	// The buffers it writes are reachable from the command list as so0..3,

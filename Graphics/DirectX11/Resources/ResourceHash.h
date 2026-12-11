@@ -85,8 +85,8 @@ struct TextureOverride;
 // TextureOverride lookup memoised per resource. The resource description
 // never changes, so only the per-draw context filter such as
 // match_index_count still runs on each lookup. Lists keep the order of the
-// uncached lookup: hash_matches points into G->shaders.mTextureOverrideMap and
-// fuzzy_matches is the matching subset of G->shaders.mFuzzyTextureOverrides.
+// uncached lookup: hash_matches points into G->shaders_d3d11.mTextureOverrideMap;
+// fuzzy_matches is the matching subset of G->shaders_d3d11.mFuzzyTextureOverrides.
 struct TextureOverrideCandidates
 {
 	std::vector<TextureOverride>* hash_matches = nullptr;
@@ -305,8 +305,8 @@ class CustomResource;
 // This is a COM object that can be attached to a resource via
 // ID3D11DeviceChild::SetPrivateDataInterface(), so that when the resource is
 // released this class will be as well, giving us a way to reliably know when a
-// resource is released and purge it from G->resources.mResources to make sure that if
-// the address is later reused we won't use stale data.
+// resource is released and purge it from G->resources_d3d11.mResources,
+// to make sure that if the address is later reused we won't use stale data.
 //
 // This approach is a bit of an experiment - we know the performance of
 // Set/GetPrivateData sucks and must be avoided in fast paths, but we never
