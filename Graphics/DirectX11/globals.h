@@ -411,46 +411,46 @@ struct Globals
 	struct Config
 	{
 		std::string gDefaultLocale;
-		bool bIntendedTargetExe;
-		bool gReloadConfigPending;
-		bool gConfigInitialized;
-		bool gWipeUserConfig;
-		bool gShowWarnings;
+		bool bIntendedTargetExe = false;
+		bool gReloadConfigPending = false;
+		bool gConfigInitialized = false;
+		bool gWipeUserConfig = false;
+		bool gShowWarnings = true;
 		bool clear_unknown_settings = true;
 		uint32_t current_unknown_settings_hash = 0;
 		uint32_t last_unknown_settings_hash = 0;
-		float gSettingsSaveTime;
+		float gSettingsSaveTime = 0;
 		const std::wstring gDefaultNamespace = L"d3dx.ini";
 		std::wstring user_config;
-		bool user_config_dirty;
+		bool user_config_dirty = false;
 
-		int SCREEN_WIDTH;
-		int SCREEN_HEIGHT;
-		int SCREEN_REFRESH;
-		int SCREEN_FULLSCREEN;
-		int FILTER_REFRESH[11];
-		bool SCREEN_ALLOW_COMMANDS;
-		bool implicit_post_checktextureoverride_used;
-		bool config_reloadable;
+		int SCREEN_WIDTH = -1;
+		int SCREEN_HEIGHT = -1;
+		int SCREEN_REFRESH = -1;
+		int SCREEN_FULLSCREEN = 0;
+		int FILTER_REFRESH[11]{};
+		bool SCREEN_ALLOW_COMMANDS = false;
+		bool implicit_post_checktextureoverride_used = false;
+		bool config_reloadable = false;
 		std::vector<DirectX::XMFLOAT4> iniParams;
-		int iniParamsReserved;
-		int IniParamsReg;
-		int gDllInitializationDelay;
-		int gSettingsAutoSaveInterval;
-		int gConfigInitializationDelay;
-		bool gSkipEarlyIncludesLoad;
-		int gFallbackScreenWidth;
-		int gFallbackScreenHeight;
+		int iniParamsReserved = 0;
+		int IniParamsReg = 0;
+		int gDllInitializationDelay = 0;
+		int gSettingsAutoSaveInterval = 0;
+		int gConfigInitializationDelay = 0;
+		bool gSkipEarlyIncludesLoad = true;
+		int gFallbackScreenWidth = 0;
+		int gFallbackScreenHeight = 0;
 	} config;
 
 	struct Timing
 	{
-		uint64_t ticks_at_launch;
-		uint64_t gSystemTickCount;
-		float gTime;
-		float gFrameTime;
+		uint64_t ticks_at_launch = 0;
+		uint64_t gSystemTickCount = 0;
+		float gTime = 0;
+		float gFrameTime = 0;
 		FPSCounter gFPSCounter{ 0.1f, 1.0f };
-		unsigned frame_no;
+		unsigned frame_no = 0;
 	} timing;
 
 	struct Locks
@@ -480,93 +480,93 @@ struct Globals
 		// the potential to lead to a deadlock if the timing is unfortunate. //
 		//                                                                   //
 		///////////////////////////////////////////////////////////////////////
-		CRITICAL_SECTION mCriticalSection;
-		CRITICAL_SECTION mShaderBindingsLock;
-		CRITICAL_SECTION mResourcesLock;
+		CRITICAL_SECTION mCriticalSection{};
+		CRITICAL_SECTION mShaderBindingsLock{};
+		CRITICAL_SECTION mResourcesLock{};
 	} locks;
 
 	struct Hunting
 	{
-		MarkingMode marking_mode;
-		MarkingAction marking_actions;
+		MarkingMode marking_mode = MarkingMode::INVALID;
+		MarkingAction marking_actions = MarkingAction::INVALID;
 
-		UINT hunting;
-		int overlay_buffer_hash_lifetime;
-		bool fix_enabled;
-		bool show_original_enabled;
-		time_t huntTime;
-		bool verbose_overlay;
-		bool suppress_overlay;
+		UINT hunting = HUNTING_MODE_DISABLED;
+		int overlay_buffer_hash_lifetime = -1;
+		bool fix_enabled = true;
+		bool show_original_enabled = false;
+		time_t huntTime = 0;
+		bool verbose_overlay = false;
+		bool suppress_overlay = false;
 		std::set<uint32_t> gVisitedVertexBufferSlotIds;
-		INT gSelectedVertexBufferSlotId;
-		bool gResetSelectedVertexBufferSlotId;
-		DrawCallInfo gSelectedIndexBufferDrawInfo;
-		DrawCallInfo gSelectedVertexBufferDrawInfo;
+		INT gSelectedVertexBufferSlotId = -1;
+		bool gResetSelectedVertexBufferSlotId = false;
+		DrawCallInfo gSelectedIndexBufferDrawInfo{};
+		DrawCallInfo gSelectedVertexBufferDrawInfo{};
 		std::unordered_map<uint32_t, unsigned> mVisitedIndexBuffersLastSeenFrame;
 		std::unordered_map<uint32_t, unsigned> mVisitedVertexBuffersLastSeenFrame;
 
 		std::set<uint32_t> mVisitedIndexBuffers;		        // std::set is sorted for consistent order while hunting
-		uint32_t mSelectedIndexBuffer;
-		int mSelectedIndexBufferPos;
+		uint32_t mSelectedIndexBuffer = (uint32_t)-1;
+		int mSelectedIndexBufferPos = -1;
 		std::set<UINT64> mSelectedIndexBuffer_VertexShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
 		std::set<UINT64> mSelectedIndexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
 
 		std::set<uint32_t> mVisitedVertexBuffers;		        // std::set is sorted for consistent order while hunting
-		uint32_t mSelectedVertexBuffer;
-		int mSelectedVertexBufferPos;
+		uint32_t mSelectedVertexBuffer = (uint32_t)-1;
+		int mSelectedVertexBufferPos = -1;
 		std::set<UINT64> mSelectedVertexBuffer_VertexShader;	// std::set so that shaders used with an index buffer will be sorted in log when marked
 		std::set<UINT64> mSelectedVertexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
 
 		std::set<UINT64> mVisitedVertexShaders;					// Only shaders seen since last hunting timeout; std::set for consistent order while hunting
-		UINT64 mSelectedVertexShader;				 			// Hash.  -1 now for unselected state. The shader selected using Input object.
-		int mSelectedVertexShaderPos;							// -1 for unselected state.
+		UINT64 mSelectedVertexShader = (UINT64)-1;				 			// Hash.  -1 now for unselected state. The shader selected using Input object.
+		int mSelectedVertexShaderPos = -1;							// -1 for unselected state.
 		std::set<uint32_t> mSelectedVertexShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 		std::set<uint32_t> mSelectedVertexShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 
 		std::set<UINT64> mVisitedPixelShaders;					// std::set is sorted for consistent order while hunting
-		UINT64 mSelectedPixelShader;							// Hash.  -1 now for unselected state.
-		int mSelectedPixelShaderPos;							// -1 for unselected state.
+		UINT64 mSelectedPixelShader = (UINT64)-1;							// Hash.  -1 now for unselected state.
+		int mSelectedPixelShaderPos = -1;							// -1 for unselected state.
 		std::set<uint32_t> mSelectedPixelShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 		std::set<uint32_t> mSelectedPixelShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-		ID3D11PixelShader* mPinkingShader;						// Special pixels shader to mark a selection with hot pink.
+		ID3D11PixelShader* mPinkingShader = nullptr;						// Special pixels shader to mark a selection with hot pink.
 		std::set<UINT64> mVisitedComputeShaders;
-		UINT64 mSelectedComputeShader;
-		int mSelectedComputeShaderPos;
+		UINT64 mSelectedComputeShader = (UINT64)-1;
+		int mSelectedComputeShaderPos = -1;
 
 		std::set<UINT64> mVisitedGeometryShaders;
-		UINT64 mSelectedGeometryShader;
-		int mSelectedGeometryShaderPos;
+		UINT64 mSelectedGeometryShader = (UINT64)-1;
+		int mSelectedGeometryShaderPos = -1;
 
 		std::set<UINT64> mVisitedDomainShaders;
-		UINT64 mSelectedDomainShader;
-		int mSelectedDomainShaderPos;
+		UINT64 mSelectedDomainShader = (UINT64)-1;
+		int mSelectedDomainShaderPos = -1;
 
 		std::set<UINT64> mVisitedHullShaders;
-		UINT64 mSelectedHullShader;
-		int mSelectedHullShaderPos;
+		UINT64 mSelectedHullShader = (UINT64)-1;
+		int mSelectedHullShaderPos = -1;
 		std::set<ID3D11Resource *> mVisitedRenderTargets;						// std::set is sorted for consistent order while hunting
-		ID3D11Resource *mSelectedRenderTarget;
-		int mSelectedRenderTargetPos;
+		ID3D11Resource *mSelectedRenderTarget = (ID3D11Resource *)-1;
+		int mSelectedRenderTargetPos = -1;
 		// Snapshot of all targets for selection.
-		ID3D11Resource *mSelectedRenderTargetSnapshot;
+		ID3D11Resource *mSelectedRenderTargetSnapshot = nullptr;
 		std::set<ID3D11Resource *> mSelectedRenderTargetSnapshotList;			// std::set so that render targets will be sorted in log when marked
 	} hunting;
 
 	struct Resources
 	{
-		bool deferred_contexts_enabled;
+		bool deferred_contexts_enabled = true;
 		bool dump_mips = true;
 
-		ShaderHashType shader_hash_type;
-		bool track_region_hashes;
+		ShaderHashType shader_hash_type = ShaderHashType::FNV;
+		bool track_region_hashes = false;
 		DataCacheBindFlags cache_resource_data = (DataCacheBindFlags)0;
-		bool track_implicit_index_buffers;
-		bool allow_buffer_resize;
-		int texture_hash_version;
+		bool track_implicit_index_buffers = false;
+		bool allow_buffer_resize = true;
+		int texture_hash_version = 0;
 		int dhash_mip_size = 0;
 		bool dhash_allow_rehash = false;
-		int track_texture_updates;
-		uint32_t ZBufferHashToInject;
+		int track_texture_updates = 0;
+		uint32_t ZBufferHashToInject = 0;
 		ResourceMap mResources;
 
 		std::unordered_map<ID3D11Asynchronous*, AsyncQueryType> mQueryTypes;
@@ -581,18 +581,18 @@ struct Globals
 
 	struct Shaders
 	{
-		wchar_t SHADER_PATH[MAX_PATH];
-		wchar_t SHADER_CACHE_PATH[MAX_PATH];
-		int EXPORT_HLSL;		// 0=off, 1=HLSL only, 2=HLSL+OriginalASM, 3= HLSL+OriginalASM+recompiledASM
-	bool EXPORT_SHADERS;
-	bool EXPORT_FIXED;
-	bool EXPORT_BINARY;
-	bool CACHE_SHADERS;
-		bool DumpUsage;
-		bool assemble_signature_comments;
-		bool disassemble_undecipherable_custom_data;
-		bool patch_cb_offsets;
-		int recursive_include;
+		wchar_t SHADER_PATH[MAX_PATH]{};
+		wchar_t SHADER_CACHE_PATH[MAX_PATH]{};
+		int EXPORT_HLSL = 0;		// 0=off, 1=HLSL only, 2=HLSL+OriginalASM, 3= HLSL+OriginalASM+recompiledASM
+	bool EXPORT_SHADERS = false;
+	bool EXPORT_FIXED = false;
+	bool EXPORT_BINARY = false;
+	bool CACHE_SHADERS = false;
+		bool DumpUsage = false;
+		bool assemble_signature_comments{};
+		bool disassemble_undecipherable_custom_data{};
+		bool patch_cb_offsets{};
+		int recursive_include{};
 		ShaderMap mShaders;										// All shaders ever registered with CreateXXXShader
 		ShaderReloadMap mReloadedShaders;						// Shaders that were reloaded live from ShaderFixes
 		ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
@@ -616,49 +616,41 @@ struct Globals
 
 	struct Analysis
 	{
-		bool frame_analysis_registered;
-		bool analyse_frame;
-		unsigned analyse_frame_no;
-		wchar_t ANALYSIS_PATH[MAX_PATH];
-	FrameAnalysisOptions def_analyse_options;
-	FrameAnalysisOptions cur_analyse_options;
+		bool frame_analysis_registered = false;
+		bool analyse_frame = false;
+		unsigned analyse_frame_no = 0;
+		wchar_t ANALYSIS_PATH[MAX_PATH]{};
+	FrameAnalysisOptions def_analyse_options = FrameAnalysisOptions::INVALID;
+	FrameAnalysisOptions cur_analyse_options = FrameAnalysisOptions::INVALID;
 		std::unordered_set<void*> frame_analysis_seen_rts;
 	} analysis;
 
 	struct Runtime
 	{
-		bool dump_all_profiles;
-	bool SCISSOR_DISABLE;
-		bool ENABLE_TUNE;
-	float gTuneValue[4];
-	float gTuneStep;
-		DecompilerSettings decompiler_settings;
-		ResolutionInfo mResolutionInfo;
-		CommandList present_command_list;
-		CommandList post_present_command_list;
-		CommandList clear_rtv_command_list;
-		CommandList post_clear_rtv_command_list;
-		CommandList clear_dsv_command_list;
-		CommandList post_clear_dsv_command_list;
-		CommandList clear_uav_float_command_list;
-		CommandList post_clear_uav_float_command_list;
-		CommandList clear_uav_uint_command_list;
-		CommandList post_clear_uav_uint_command_list;
-		CommandList constants_command_list;
-		CommandList post_constants_command_list;
-		bool constants_run;
-		HWND hWnd; // To translate mouse coordinates to the window
-		bool gForceDetectColorSpace;
+		bool dump_all_profiles = false;
+	bool SCISSOR_DISABLE = false;
+		bool ENABLE_TUNE = false;
+	float gTuneValue[4]{};
+	float gTuneStep = 0.001f;
+		DecompilerSettings decompiler_settings{};
+		ResolutionInfo mResolutionInfo{};
+		CommandList present_command_list{};
+		CommandList post_present_command_list{};
+		CommandList clear_rtv_command_list{};
+		CommandList post_clear_rtv_command_list{};
+		CommandList clear_dsv_command_list{};
+		CommandList post_clear_dsv_command_list{};
+		CommandList clear_uav_float_command_list{};
+		CommandList post_clear_uav_float_command_list{};
+		CommandList clear_uav_uint_command_list{};
+		CommandList post_clear_uav_uint_command_list{};
+		CommandList constants_command_list{};
+		CommandList post_constants_command_list{};
+		bool constants_run = false;
+		HWND hWnd = nullptr; // To translate mouse coordinates to the window
+		bool gForceDetectColorSpace = false;
 	} runtime;
-	Globals() :
-		config{ { }, false, false, false, false, true, true, { }, { }, { }, L"d3dx.ini", { }, false, -1, -1, -1, 0, { }, false, false, false, { }, 0, { }, 0, 0, 0, true, 0, 0 },
-		timing{ { }, 0, 0, 0, { 0.1f, 1.0f }, 0 },
-		locks{ { }, { }, { } },
-		hunting{ MarkingMode::INVALID, MarkingAction::INVALID, HUNTING_MODE_DISABLED, -1, true, false, 0, false, false, { }, -1, false, { }, { }, { }, { }, { }, (uint32_t)-1, -1, { }, { }, { }, (uint32_t)-1, -1, { }, { }, { }, (UINT64)-1, -1, { }, { }, { }, (UINT64)-1, -1, { }, { }, 0, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (ID3D11Resource *)-1, -1, 0, { } },
-		resources{ true, true, ShaderHashType::FNV, false, { }, false, true, 0, { }, { }, { }, 0, { }, { }, { }, { }, { }, { }, { }, { } },
-		shaders{ { }, { }, 0, false, false, false, false, false, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { } },
-		analysis{ false, false, 0, { }, FrameAnalysisOptions::INVALID, FrameAnalysisOptions::INVALID, { } },
-		runtime{ false, 0, false, { }, 0.001f, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, false, nullptr, false }
+	Globals()
 	{
 		int i;
 
