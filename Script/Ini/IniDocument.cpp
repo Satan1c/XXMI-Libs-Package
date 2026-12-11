@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cwchar>
 #include <cwctype>
+#ifndef _WIN32
+#include <strings.h> // wcscasecmp (POSIX)
+#endif
 
 namespace xxmi {
 
