@@ -256,7 +256,7 @@ set(XXMI_D3D11_SOURCES
   "Script/Commands/CommandRegistry.cpp"  "Script/Commands/FlowControl.cpp"  "Script/Expressions/ExpressionParser.cpp"
   "Script/Ini/IniDocument.cpp"  "Script/Ini/IniParser.cpp"  "Script/Runtime/ScriptProgram.cpp"
   "Script/Runtime/ScriptRuntime.cpp"  "Script/Variables/ScriptVariable.cpp"  "Script/Variables/VariableStorage.cpp"
-  "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX12/D3D12CommandQueue.cpp"  "Graphics/DirectX12/D3D12ScriptBackend.cpp"
+  "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX12/D3D12CommandQueue.cpp"
   "Graphics/DirectX11/Commands/D3D11DrawHooks.cpp"  "Graphics/DirectX11/Commands/D3D11ScriptResources.cpp"
   "Graphics/DirectX11/Diagnostics/D3D11ContextHunting.cpp"  "Graphics/DirectX11/Resources/D3D11ContextResources.cpp"  "Graphics/DirectX11/Resources/D3D11CustomResource.cpp"
   "Graphics/DirectX11/Resources/D3D11CustomResourcePool.cpp"  "Graphics/DirectX11/Resources/D3D11InputLayoutCache.cpp"  "Graphics/DirectX11/Resources/D3D11ResourceCreation.cpp"
