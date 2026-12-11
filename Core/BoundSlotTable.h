@@ -13,97 +13,75 @@ constexpr bool RangeFits(uint32_t first, uint32_t num, uint32_t slots)
 	return first <= slots && num <= slots - first;
 }
 
-// A mirror of the slots one Set* family fills.
+// A mirror of the slots one Set* family fills, as untyped pointers:
+// one body serves every table, and the typed callers only cast.
 // A bit per slot says whether the mirror is trusted; an unknown slot is fetched from the real context on its first read.
-template <typename T, unsigned N>
-class BoundSlots {
-	static constexpr unsigned kWords = (N + 63) / 64;
+// This is a view: the storage lives in a PointerTable.
+class PointerSlots {
+	void **mValue;
+	uint64_t *mKnown;
+	unsigned mSlots;
 
-	T value[N] = {};
-	uint64_t known[kWords] = {};
-
-	static unsigned Clamp(unsigned first, unsigned num)
-	{
-		return first >= N ? 0 : (num > N - first ? N - first : num);
-	}
-
-	void SetKnownBit(unsigned slot, bool on)
-	{
-		const uint64_t bit = 1ull << (slot % 64);
-		if (on)
-			known[slot / 64] |= bit;
-		else
-			known[slot / 64] &= ~bit;
-	}
+	void SetKnown(unsigned first, unsigned num, bool on);
 
 public:
-	bool IsKnown(unsigned slot) const
-	{
-		return slot < N && (known[slot / 64] >> (slot % 64)) & 1;
-	}
+	PointerSlots(void **value, uint64_t *known, unsigned slots) : mValue(value), mKnown(known), mSlots(slots) {}
 
-	bool IsRangeKnown(unsigned first, unsigned num) const
-	{
-		num = Clamp(first, num);
-		for (unsigned i = first; i < first + num; i++) {
-			if (!IsKnown(i))
-				return false;
-		}
-		return true;
-	}
+	unsigned Slots() const { return mSlots; }
+
+	bool IsKnown(unsigned slot) const;
+	bool IsRangeKnown(unsigned first, unsigned num) const;
 
 	// A Set* call: only [first, first + num) changes, and a null array unbinds it.
-	void SetRange(unsigned first, unsigned num, const T *src)
-	{
-		num = Clamp(first, num);
-		for (unsigned i = 0; i < num; i++) {
-			value[first + i] = src ? src[i] : T();
-			SetKnownBit(first + i, true);
-		}
-	}
+	// A range running off the table is clamped.
+	void SetRange(unsigned first, unsigned num, void *const *src);
 
-	void NullFrom(unsigned first)
-	{
-		SetRange(first, N, nullptr);
-	}
+	void NullFrom(unsigned first);
+	void MarkUnknown(unsigned first, unsigned num);
+	void MarkAllUnknown();
 
-	void MarkUnknown(unsigned first, unsigned num)
-	{
-		num = Clamp(first, num);
-		for (unsigned i = 0; i < num; i++)
-			SetKnownBit(first + i, false);
-	}
+	// A bind of an input that shares its resource with an output comes out unbound,
+	// which is not predicted: what is bound while an output may be, is read back to know.
+	void MarkNonNullUnknown(unsigned first, unsigned num, void *const *items);
 
-	void MarkAllUnknown() { MarkUnknown(0, N); }
-
-	void Reset() { SetRange(0, N, nullptr); }
+	void Reset();
 
 	// The mirrored values of a range that is entirely known; false (and out untouched) otherwise.
-	bool CopyIfKnown(unsigned first, unsigned num, T *out) const
-	{
-		if (first + num > N || !IsRangeKnown(first, num))
-			return false;
-
-		for (unsigned i = 0; i < num; i++)
-			out[i] = value[first + i];
-		return true;
-	}
-
-	// fetch(slot) asks the real context for one slot;
-	// a slot past the mirror is always asked for, as the cap of some tables depends on the device.
-	template <typename Fetch>
-	T Read(unsigned slot, Fetch &&fetch)
-	{
-		if (slot >= N)
-			return fetch(slot);
-
-		if (!IsKnown(slot)) {
-			value[slot] = fetch(slot);
-			SetKnownBit(slot, true);
-		}
-		return value[slot];
-	}
+	bool CopyIfKnown(unsigned first, unsigned num, void **out) const;
 };
+
+// The storage of one PointerSlots view.
+template <unsigned N>
+struct PointerTable {
+	void *value[N] = {};
+	uint64_t known[(N + 63) / 64] = {};
+
+	PointerSlots View() { return PointerSlots(value, known, N); }
+};
+
+bool AnyNonNull(void *const *items, unsigned num);
+
+// Asks the real context for [first, first + num) and fills out; context is the caller's.
+using PointerGetter = void (*)(void *context, unsigned first, unsigned num, void **out);
+
+enum class PointerRead {
+	// A range D3D11 would reject: out is untouched, as a Get call leaves it.
+	Rejected,
+	// Answered from the mirror.
+	Mirrored,
+	// Asked the context, and the mirror keeps what it said.
+	Fetched,
+};
+
+PointerRead ReadPointerRange(PointerSlots &table, unsigned first, unsigned num, void **out, PointerGetter get, void *context);
+
+// OMSetRenderTargets: the views from num up are unbound.
+// False for the keep sentinel, which also leaves the depth view alone.
+bool ApplyRenderTargets(PointerSlots &rtvs, uint32_t num, void *const *views);
+
+// The UAV half of OMSetRenderTargetsAndUnorderedAccessViews:
+// the slots outside the new range keep their bindings.
+void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, void *const *views);
 
 // A mirror of one piece of state that is bound or not as a whole.
 template <typename T>
@@ -125,40 +103,5 @@ public:
 		return value;
 	}
 };
-
-// A bind of an input that shares its resource with an output comes out unbound,
-// which is not predicted: what is bound while an output may be, is read back to know.
-// The range has already passed RangeFits.
-template <typename T, unsigned N>
-void MarkNonNullUnknown(BoundSlots<T, N> &table, uint32_t first, uint32_t num, const T *items)
-{
-	for (uint32_t i = 0; items && i < num; i++) {
-		if (items[i])
-			table.MarkUnknown(first + i, 1);
-	}
-}
-
-// OMSetRenderTargets: the views from num up are unbound, and the depth view is replaced.
-template <typename T, unsigned N, typename D>
-void ApplyRenderTargets(BoundSlots<T, N> &rtvs, BoundValue<D> &dsv, uint32_t num, const T *views, const D &depth)
-{
-	if (num == kKeepBinding)
-		return;
-
-	rtvs.SetRange(0, num, views);
-	rtvs.NullFrom(num);
-	dsv.Set(depth);
-}
-
-// The UAV half of OMSetRenderTargetsAndUnorderedAccessViews:
-// the slots outside the new range keep their bindings.
-template <typename T, unsigned N>
-void ApplyOutputMergerUavs(BoundSlots<T, N> &uavs, uint32_t start, uint32_t num, const T *views)
-{
-	if (num == kKeepBinding)
-		return;
-
-	uavs.SetRange(start, num, views);
-}
 
 } // namespace xxmi

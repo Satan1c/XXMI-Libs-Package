@@ -46,6 +46,7 @@ add_library(xxmi_core STATIC
   Core/PoolIndex.cpp
   Core/Commands/CopyCommandList.cpp
   Core/BindHazardBarrier.cpp
+  Core/BoundSlotTable.cpp
   Core/InputLayoutHash.cpp
   Core/DrawRegionMath.cpp
   Core/FuzzyMatch.cpp)

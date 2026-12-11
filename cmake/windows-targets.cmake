@@ -262,7 +262,7 @@ set(XXMI_D3D11_SOURCES
   "Graphics/DirectX11/Shaders/D3D11CustomShader.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderBindings.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderOverrides.cpp"
   "Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp"  "Script/Ini/IniProgram.cpp"  "Script/Host/IniHost.cpp"
   "Core/Hash.cpp"  "Core/PoolIndex.cpp"  "Core/Commands/CopyCommandList.cpp"
-  "Core/BindHazardBarrier.cpp"  "Core/InputLayoutHash.cpp"  "Core/DrawRegionMath.cpp"
+  "Core/BindHazardBarrier.cpp"  "Core/BoundSlotTable.cpp"  "Core/InputLayoutHash.cpp"  "Core/DrawRegionMath.cpp"
   "Core/FuzzyMatch.cpp"
 )
 

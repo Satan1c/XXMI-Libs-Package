@@ -42,19 +42,6 @@ template <> constexpr Stage ShaderStage<ID3D11GeometryShader>() { return Stage::
 template <> constexpr Stage ShaderStage<ID3D11PixelShader>() { return Stage::PS; }
 template <> constexpr Stage ShaderStage<ID3D11ComputeShader>() { return Stage::CS; }
 
-// The window is in constants of 16 bytes, as XXGetConstantBuffers1 reports it.
-// A buffer bound whole, or an empty slot, is left unknown, since the runtime reports a window of its own for it.
-struct ConstantBufferBinding {
-	ID3D11Buffer *buffer = nullptr;
-	UINT first = 0;
-	UINT num = 0;
-
-	bool operator==(const ConstantBufferBinding &o) const
-	{
-		return buffer == o.buffer && first == o.first && num == o.num;
-	}
-};
-
 struct ShaderBinding {
 	ID3D11DeviceChild *shader = nullptr;
 	bool has_class_instances = false;
@@ -62,17 +49,6 @@ struct ShaderBinding {
 	bool operator==(const ShaderBinding &o) const
 	{
 		return shader == o.shader && has_class_instances == o.has_class_instances;
-	}
-};
-
-struct VertexBufferBinding {
-	ID3D11Buffer *buffer = nullptr;
-	UINT stride = 0;
-	UINT offset = 0;
-
-	bool operator==(const VertexBufferBinding &o) const
-	{
-		return buffer == o.buffer && stride == o.stride && offset == o.offset;
 	}
 };
 
@@ -198,22 +174,38 @@ public:
 	DepthStencilBinding DepthStencilState();
 
 private:
+	// The tables keep their pointers untyped, so one body of code serves them all.
+	// The side data of a slot sits in parallel arrays, written and read with the pointer.
+	// A window is in constants of 16 bytes, as XXGetConstantBuffers1 reports it:
+	// a buffer bound whole, or an empty slot, is left unknown, since the runtime reports a window of its own for it.
+	struct ConstantBufferTable {
+		xxmi::PointerTable<kCbSlots> buffers;
+		UINT first[kCbSlots] = {};
+		UINT num[kCbSlots] = {};
+	};
+
+	struct VertexBufferTable {
+		xxmi::PointerTable<kVbSlots> buffers;
+		UINT stride[kVbSlots] = {};
+		UINT offset[kVbSlots] = {};
+	};
+
 	struct StageTables {
-		xxmi::BoundSlots<ID3D11ShaderResourceView *, kSrvSlots> srvs;
-		xxmi::BoundSlots<ConstantBufferBinding, kCbSlots> cbs;
-		xxmi::BoundSlots<ID3D11SamplerState *, kSamplerSlots> samplers;
+		xxmi::PointerTable<kSrvSlots> srvs;
+		ConstantBufferTable cbs;
+		xxmi::PointerTable<kSamplerSlots> samplers;
 		xxmi::BoundValue<ShaderBinding> shader;
 	};
 
 	ID3D11DeviceContext1 *mContext;
 
 	StageTables mStages[kStageCount];
-	xxmi::BoundSlots<ID3D11UnorderedAccessView *, kUavSlots> mComputeUavs;
-	xxmi::BoundSlots<ID3D11UnorderedAccessView *, kUavSlots> mOutputMergerUavs;
-	xxmi::BoundSlots<ID3D11RenderTargetView *, kRtvSlots> mRenderTargets;
+	xxmi::PointerTable<kUavSlots> mComputeUavs;
+	xxmi::PointerTable<kUavSlots> mOutputMergerUavs;
+	xxmi::PointerTable<kRtvSlots> mRenderTargets;
 	xxmi::BoundValue<ID3D11DepthStencilView *> mDepthStencil;
-	xxmi::BoundSlots<ID3D11Buffer *, kSoSlots> mStreamOutputTargets;
-	xxmi::BoundSlots<VertexBufferBinding, kVbSlots> mVertexBuffers;
+	xxmi::PointerTable<kSoSlots> mStreamOutputTargets;
+	VertexBufferTable mVertexBuffers;
 	xxmi::BoundValue<IndexBufferBinding> mIndexBuffer;
 	xxmi::BoundValue<D3D11_PRIMITIVE_TOPOLOGY> mTopology;
 	xxmi::BoundValue<ID3D11InputLayout *> mInputLayout;

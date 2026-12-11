@@ -202,6 +202,7 @@
     <ClCompile Include="..\..\Core\PoolIndex.cpp" />
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp" />
     <ClCompile Include="..\..\Core\BindHazardBarrier.cpp" />
+    <ClCompile Include="..\..\Core\BoundSlotTable.cpp" />
     <ClCompile Include="..\..\Core\InputLayoutHash.cpp" />
     <ClCompile Include="..\..\Core\DrawRegionMath.cpp" />
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />

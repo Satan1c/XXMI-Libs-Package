@@ -7,57 +7,100 @@ namespace {
 
 struct Fake { int id; };
 
-const Fake a{1}, b{2}, c{3};
+Fake a{1}, b{2}, c{3};
+
+void *const pa = &a;
+void *const pb = &b;
+void *const pc = &c;
+
+// A context that answers every slot with one pointer, and counts what it was asked.
+struct Context {
+	void *answer = nullptr;
+	int calls = 0;
+	unsigned first = 0;
+	unsigned num = 0;
+};
+
+void Answer(void *context, unsigned first, unsigned num, void **out)
+{
+	Context *ctx = static_cast<Context *>(context);
+	ctx->calls++;
+	ctx->first = first;
+	ctx->num = num;
+
+	for (unsigned i = 0; i < num; i++)
+		out[i] = ctx->answer;
+}
+
+// The one slot a read of [slot, slot + 1) gives:
+void *Read(PointerSlots &table, unsigned slot, Context &ctx)
+{
+	void *out[1] = {};
+	ReadPointerRange(table, slot, 1, out, Answer, &ctx);
+	return out[0];
+}
 
 }
 
 int main()
 {
-	// Everything starts unknown, and a read fetches exactly the slot asked, once:
+	// Everything starts unknown, and a read fetches exactly the range asked, once:
 	{
-		BoundSlots<const Fake *, 8> slots;
-		int fetches = 0;
-		auto fetch = [&](unsigned slot) { fetches++; EXPECT_EQ(slot, 3u); return &a; };
+		PointerTable<8> storage;
+		PointerSlots slots = storage.View();
+		Context ctx;
+		ctx.answer = pa;
+		void *out[2] = {};
 
 		EXPECT_FALSE(slots.IsKnown(3));
-		EXPECT_TRUE(slots.Read(3, fetch) == &a);
-		EXPECT_TRUE(slots.Read(3, fetch) == &a);
-		EXPECT_EQ(fetches, 1);
+		EXPECT_TRUE(ReadPointerRange(slots, 3, 2, out, Answer, &ctx) == PointerRead::Fetched);
+		EXPECT_TRUE(out[0] == pa && out[1] == pa);
+		EXPECT_TRUE(ReadPointerRange(slots, 3, 2, out, Answer, &ctx) == PointerRead::Mirrored);
+		EXPECT_EQ(ctx.calls, 1);
+		EXPECT_EQ(ctx.first, 3u);
+		EXPECT_EQ(ctx.num, 2u);
 		EXPECT_FALSE(slots.IsKnown(2));
+		EXPECT_FALSE(slots.IsKnown(5));
 	}
 
 	// A Set* call changes only its own range and marks it known:
 	{
-		BoundSlots<const Fake *, 8> slots;
-		const Fake *in[2] = { &a, &b };
+		PointerTable<8> storage;
+		PointerSlots slots = storage.View();
+		void *in[2] = { pa, pb };
 		slots.SetRange(2, 2, in);
 
 		EXPECT_FALSE(slots.IsKnown(1));
 		EXPECT_TRUE(slots.IsRangeKnown(2, 2));
 		EXPECT_FALSE(slots.IsKnown(4));
 
-		const Fake *out[2] = {};
+		void *out[2] = {};
 		EXPECT_TRUE(slots.CopyIfKnown(2, 2, out));
-		EXPECT_TRUE(out[0] == &a && out[1] == &b);
+		EXPECT_TRUE(out[0] == pa && out[1] == pb);
 		EXPECT_FALSE(slots.CopyIfKnown(1, 2, out));
 	}
 
 	// A null entry unbinds, and a null array unbinds the whole range:
 	{
-		BoundSlots<const Fake *, 8> slots;
-		const Fake *in[3] = { &a, nullptr, &c };
+		PointerTable<8> storage;
+		PointerSlots slots = storage.View();
+		Context ctx;
+		ctx.answer = pb;
+		void *in[3] = { pa, nullptr, pc };
 		slots.SetRange(0, 3, in);
-		EXPECT_TRUE(slots.Read(1, [](unsigned) { return &b; }) == nullptr);
+		EXPECT_TRUE(Read(slots, 1, ctx) == nullptr);
 
 		slots.SetRange(0, 3, nullptr);
-		EXPECT_TRUE(slots.Read(0, [](unsigned) { return &b; }) == nullptr);
-		EXPECT_TRUE(slots.Read(2, [](unsigned) { return &b; }) == nullptr);
+		EXPECT_TRUE(Read(slots, 0, ctx) == nullptr);
+		EXPECT_TRUE(Read(slots, 2, ctx) == nullptr);
+		EXPECT_EQ(ctx.calls, 0);
 	}
 
 	// A range running off the end is clamped instead of overrunning:
 	{
-		BoundSlots<const Fake *, 4> slots;
-		const Fake *in[4] = { &a, &a, &a, &a };
+		PointerTable<4> storage;
+		PointerSlots slots = storage.View();
+		void *in[4] = { pa, pa, pa, pa };
 		slots.SetRange(2, 4, in);
 		slots.SetRange(9, 1, in);
 
@@ -67,7 +110,10 @@ int main()
 
 	// Marking unknown drops the trust but a later read fetches fresh:
 	{
-		BoundSlots<const Fake *, 8> slots;
+		PointerTable<8> storage;
+		PointerSlots slots = storage.View();
+		Context ctx;
+		ctx.answer = pc;
 		slots.Reset();
 		EXPECT_TRUE(slots.IsRangeKnown(0, 8));
 
@@ -76,7 +122,7 @@ int main()
 		EXPECT_FALSE(slots.IsKnown(2));
 		EXPECT_FALSE(slots.IsKnown(3));
 		EXPECT_TRUE(slots.IsKnown(4));
-		EXPECT_TRUE(slots.Read(2, [](unsigned) { return &c; }) == &c);
+		EXPECT_TRUE(Read(slots, 2, ctx) == pc);
 
 		slots.MarkAllUnknown();
 		EXPECT_FALSE(slots.IsKnown(0));
@@ -84,91 +130,110 @@ int main()
 
 	// Slots past the first word of the mask work (128 shader resource slots):
 	{
-		BoundSlots<const Fake *, 128> slots;
-		const Fake *in[1] = { &b };
+		PointerTable<128> storage;
+		PointerSlots slots = storage.View();
+		void *in[1] = { pb };
 		slots.SetRange(100, 1, in);
 
 		EXPECT_TRUE(slots.IsKnown(100));
 		EXPECT_FALSE(slots.IsKnown(36));
 		EXPECT_FALSE(slots.IsKnown(101));
 		EXPECT_FALSE(slots.IsKnown(128));
+
+		slots.MarkUnknown(100, 1);
+		EXPECT_FALSE(slots.IsKnown(100));
 	}
 
 	// A scalar is unknown until set or fetched:
 	{
-		BoundValue<const Fake *> value;
+		BoundValue<void *> value;
 		EXPECT_FALSE(value.IsKnown());
-		EXPECT_TRUE(value.Read([] { return &a; }) == &a);
-		EXPECT_TRUE(value.Read([] { return &b; }) == &a);
+		EXPECT_TRUE(value.Read([] { return pa; }) == pa);
+		EXPECT_TRUE(value.Read([] { return pb; }) == pa);
 
 		value.MarkUnknown();
-		EXPECT_TRUE(value.Read([] { return &b; }) == &b);
+		EXPECT_TRUE(value.Read([] { return pb; }) == pb);
 
 		value.Reset();
 		EXPECT_TRUE(value.IsKnown());
-		EXPECT_TRUE(value.Read([] { return &b; }) == nullptr);
+		EXPECT_TRUE(value.Read([] { return pb; }) == nullptr);
 	}
 
 	// Render targets: the views from NumViews up are unbound and the depth view is replaced:
 	{
-		BoundSlots<const Fake *, 8> rtvs;
-		BoundValue<const Fake *> dsv;
-		const Fake *first[3] = { &a, &b, &c };
-		ApplyRenderTargets(rtvs, dsv, 3, first, &c);
+		PointerTable<8> storage;
+		PointerSlots rtvs = storage.View();
+		BoundValue<void *> dsv;
+		Context ctx;
+		ctx.answer = pa;
+		void *first[3] = { pa, pb, pc };
+		if (ApplyRenderTargets(rtvs, 3, first))
+			dsv.Set(pc);
 
-		const Fake *second[1] = { &b };
-		ApplyRenderTargets(rtvs, dsv, 1, second, static_cast<const Fake *>(nullptr));
+		void *second[1] = { pb };
+		if (ApplyRenderTargets(rtvs, 1, second))
+			dsv.Set(nullptr);
 
-		EXPECT_TRUE(rtvs.Read(0, [](unsigned) { return &a; }) == &b);
-		EXPECT_TRUE(rtvs.Read(1, [](unsigned) { return &a; }) == nullptr);
-		EXPECT_TRUE(rtvs.Read(2, [](unsigned) { return &a; }) == nullptr);
+		EXPECT_TRUE(Read(rtvs, 0, ctx) == pb);
+		EXPECT_TRUE(Read(rtvs, 1, ctx) == nullptr);
+		EXPECT_TRUE(Read(rtvs, 2, ctx) == nullptr);
 		EXPECT_TRUE(rtvs.IsRangeKnown(0, 8));
 		EXPECT_TRUE(dsv.IsKnown());
-		EXPECT_TRUE(dsv.Read([] { return &a; }) == nullptr);
+		EXPECT_TRUE(dsv.Read([] { return pa; }) == nullptr);
 	}
 
 	// The keep sentinel leaves the render targets and the depth view alone:
 	{
-		BoundSlots<const Fake *, 8> rtvs;
-		BoundValue<const Fake *> dsv;
-		const Fake *first[2] = { &a, &b };
-		ApplyRenderTargets(rtvs, dsv, 2, first, &c);
-		ApplyRenderTargets(rtvs, dsv, kKeepBinding, static_cast<const Fake *const *>(nullptr), static_cast<const Fake *>(nullptr));
+		PointerTable<8> storage;
+		PointerSlots rtvs = storage.View();
+		BoundValue<void *> dsv;
+		Context ctx;
+		void *first[2] = { pa, pb };
+		if (ApplyRenderTargets(rtvs, 2, first))
+			dsv.Set(pc);
 
-		EXPECT_TRUE(rtvs.Read(1, [](unsigned) { return nullptr; }) == &b);
-		EXPECT_TRUE(dsv.Read([] { return nullptr; }) == &c);
+		EXPECT_FALSE(ApplyRenderTargets(rtvs, kKeepBinding, nullptr));
+		EXPECT_TRUE(Read(rtvs, 1, ctx) == pb);
+		EXPECT_TRUE(dsv.Read([] { return nullptr; }) == pc);
+		EXPECT_EQ(ctx.calls, 0);
 	}
 
 	// UAVs: only the new range changes, and the sentinel keeps them all:
 	{
-		BoundSlots<const Fake *, 8> uavs;
-		const Fake *views[2] = { &a, &b };
+		PointerTable<8> storage;
+		PointerSlots uavs = storage.View();
+		Context ctx;
+		ctx.answer = pc;
+		void *views[2] = { pa, pb };
 		ApplyOutputMergerUavs(uavs, 4, 2, views);
 
 		EXPECT_TRUE(uavs.IsRangeKnown(4, 2));
 		EXPECT_FALSE(uavs.IsKnown(3));
 		EXPECT_FALSE(uavs.IsKnown(6));
-		EXPECT_TRUE(uavs.Read(5, [](unsigned) { return nullptr; }) == &b);
+		EXPECT_TRUE(Read(uavs, 5, ctx) == pb);
 
-		ApplyOutputMergerUavs(uavs, 0, kKeepBinding, static_cast<const Fake *const *>(nullptr));
+		ApplyOutputMergerUavs(uavs, 0, kKeepBinding, nullptr);
 		EXPECT_TRUE(uavs.IsRangeKnown(4, 2));
 		EXPECT_FALSE(uavs.IsKnown(3));
 
-		const Fake *none[1] = { nullptr };
+		void *none[1] = { nullptr };
 		ApplyOutputMergerUavs(uavs, 5, 1, none);
-		EXPECT_TRUE(uavs.Read(4, [](unsigned) { return nullptr; }) == &a);
-		EXPECT_TRUE(uavs.Read(5, [](unsigned) { return &c; }) == nullptr);
+		EXPECT_TRUE(Read(uavs, 4, ctx) == pa);
+		EXPECT_TRUE(Read(uavs, 5, ctx) == nullptr);
+		EXPECT_EQ(ctx.calls, 0);
 	}
 
-	// A slot past the mirror is fetched every time and never stored:
+	// A range past the table is rejected and asks nobody, as D3D11 would reject the Get call:
 	{
-		BoundSlots<const Fake *, 4> slots;
-		int fetches = 0;
-		auto fetch = [&](unsigned) { fetches++; return &a; };
+		PointerTable<4> storage;
+		PointerSlots slots = storage.View();
+		Context ctx;
+		void *out[2] = { pa, pa };
 
-		EXPECT_TRUE(slots.Read(9, fetch) == &a);
-		EXPECT_TRUE(slots.Read(9, fetch) == &a);
-		EXPECT_EQ(fetches, 2);
+		EXPECT_TRUE(ReadPointerRange(slots, 3, 2, out, Answer, &ctx) == PointerRead::Rejected);
+		EXPECT_TRUE(ReadPointerRange(slots, 9, 0, out, Answer, &ctx) == PointerRead::Rejected);
+		EXPECT_EQ(ctx.calls, 0);
+		EXPECT_TRUE(out[0] == pa && out[1] == pa);
 	}
 
 	// A range that runs past the table fits no slot, whatever the sum does when it wraps:
@@ -184,35 +249,53 @@ int main()
 	// An output bind leaves the inputs unknown.
 	// An input set while outputs may be bound keeps its null slots known and leaves the bound ones to be read back:
 	{
-		BoundSlots<const Fake *, 8> srvs;
+		PointerTable<8> storage;
+		PointerSlots srvs = storage.View();
+		Context ctx;
+		ctx.answer = pb;
 		srvs.Reset();
 		srvs.MarkAllUnknown();
 		EXPECT_FALSE(srvs.IsKnown(0));
 
-		const Fake *in[3] = { &a, nullptr, &c };
+		void *in[3] = { pa, nullptr, pc };
 		srvs.SetRange(2, 3, in);
-		MarkNonNullUnknown(srvs, 2, 3, in);
+		srvs.MarkNonNullUnknown(2, 3, in);
 
 		EXPECT_FALSE(srvs.IsKnown(2));
 		EXPECT_TRUE(srvs.IsKnown(3));
 		EXPECT_FALSE(srvs.IsKnown(4));
-		EXPECT_TRUE(srvs.Read(3, [](unsigned) { return &b; }) == nullptr);
-		EXPECT_TRUE(srvs.Read(4, [](unsigned) { return &b; }) == &b);
+		EXPECT_TRUE(Read(srvs, 3, ctx) == nullptr);
+		EXPECT_TRUE(Read(srvs, 4, ctx) == pb);
 
 		srvs.SetRange(0, 2, nullptr);
-		MarkNonNullUnknown(srvs, 0, 2, static_cast<const Fake *const *>(nullptr));
+		srvs.MarkNonNullUnknown(0, 2, nullptr);
 		EXPECT_TRUE(srvs.IsRangeKnown(0, 2));
 	}
 
 	// A reset binds nothing and trusts all of it:
 	{
-		BoundSlots<const Fake *, 8> slots;
-		const Fake *in[1] = { &a };
+		PointerTable<8> storage;
+		PointerSlots slots = storage.View();
+		Context ctx;
+		ctx.answer = pb;
+		void *in[1] = { pa };
 		slots.SetRange(0, 1, in);
 		slots.Reset();
 
 		EXPECT_TRUE(slots.IsRangeKnown(0, 8));
-		EXPECT_TRUE(slots.Read(0, [](unsigned) { return &b; }) == nullptr);
+		EXPECT_TRUE(Read(slots, 0, ctx) == nullptr);
+		EXPECT_EQ(ctx.calls, 0);
+	}
+
+	// Anything bound counts, and a null array binds nothing:
+	{
+		void *none[2] = { nullptr, nullptr };
+		void *some[2] = { nullptr, pa };
+
+		EXPECT_FALSE(AnyNonNull(nullptr, 2));
+		EXPECT_FALSE(AnyNonNull(none, 2));
+		EXPECT_TRUE(AnyNonNull(some, 2));
+		EXPECT_FALSE(AnyNonNull(some, 1));
 	}
 
 	return 0;
