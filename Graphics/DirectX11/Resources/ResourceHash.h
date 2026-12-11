@@ -605,15 +605,15 @@ public:
 	FuzzyMatch CPUAccessFlags;      // Common
 	FuzzyMatch MiscFlags;           // Common
 	FuzzyMatch ByteWidth;           // Buffer+StructuredBuffer
-	FuzzyMatch StructureByteStride; //        StructuredBuffer XXX: I think I may have seen this later set to 0 if it was initially set on a regular buffer?
-	FuzzyMatch MipLevels;           // 1D+2D+3D XXX: Need to check what happens for resources created with mips=0 and mips generated later
+	FuzzyMatch StructureByteStride; //        StructuredBuffer open question: I think I may have seen this later set to 0 if it was initially set on a regular buffer?
+	FuzzyMatch MipLevels;           // 1D+2D+3D open question: need to check what happens for resources created with mips=0 and mips generated later
 	FuzzyMatch Format;              // 1D+2D+3D
 	FuzzyMatch Width;               // 1D+2D+3D
 	FuzzyMatch Height;              //    2D+3D
 	FuzzyMatch Depth;               //       3D
 	FuzzyMatch ArraySize;           // 1D+2D
 	FuzzyMatch SampleDesc_Count;    //    2D
-	FuzzyMatch SampleDesc_Quality;  //    2D    XXX Can anything change here if count=1?
+	FuzzyMatch SampleDesc_Quality;  //    2D    open question: can anything change here if count=1?
 
 	FuzzyMatchResourceDesc(std::wstring section);
 	~FuzzyMatchResourceDesc();

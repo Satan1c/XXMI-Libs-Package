@@ -500,14 +500,14 @@ ID3D11DeviceContext* FrameAnalysisContext::GetDumpingContext()
 		return GetPassThroughOrigContext1();
 
 	if (analyse_options & FrameAnalysisOptions::DEFRD_CTX_IMM) {
-		// XXX Experimental deferred context support: Use the immediate
+		// Experimental deferred context support: Use the immediate
 		// context to stage a resource back to the CPU and dump it to
 		// disk, before the deferred command list has executed. This
 		// may not be thread safe.
 		return GetD3D11Device()->GetPassThroughOrigContext1();
 	}
 
-	// XXX Alternate experiemental deferred context support - in this mode
+	// Alternate experimental deferred context support - in this mode
 	// we are back to using the current context, but we will delay CPU
 	// reads until the command list is executed in the immediate context.
 	return GetPassThroughOrigContext1();
@@ -647,7 +647,7 @@ HRESULT FrameAnalysisContext::CreateStagingResource(ID3D11Texture2D **resource,
 	desc.BindFlags = 0;
 
 	// Mip maps requires bind flags, but we set them to 0:
-	// XXX: Possibly want a whilelist instead? DirectXTK only allows
+	// Open question: possibly want a whitelist instead? DirectXTK only allows
 	// D3D11_RESOURCE_MISC_TEXTURECUBE
 	desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
 
@@ -1212,11 +1212,11 @@ static int fprint_dxgi_format(FILE *fd, DXGI_FORMAT format, uint8_t *buf)
 			return fprintf(fd, "%02x", u8[0]);
 
 		case DXGI_FORMAT_R8G8B8A8_UNORM:
-		case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB: // XXX: Should we apply the SRGB formula?
+		case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB: // Open question: should we apply the SRGB formula?
 		case DXGI_FORMAT_B8G8R8A8_UNORM:
 		case DXGI_FORMAT_B8G8R8X8_UNORM:
-		case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB: // XXX: Should we apply the SRGB formula?
-		case DXGI_FORMAT_B8G8R8X8_UNORM_SRGB: // XXX: Should we apply the SRGB formula?
+		case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB: // Open question: should we apply the SRGB formula?
+		case DXGI_FORMAT_B8G8R8X8_UNORM_SRGB: // Open question: should we apply the SRGB formula?
 		case DXGI_FORMAT_R8G8_B8G8_UNORM:
 		case DXGI_FORMAT_G8R8_G8B8_UNORM:
 			return fprintf(fd, "%.9g, %.9g, %.9g, %.9g", unorm8(u8[0]), unorm8(u8[1]), unorm8(u8[2]), unorm8(u8[3]));
@@ -1294,7 +1294,7 @@ static void dump_vb_elem(FILE *fd, uint8_t *buf,
 			fprintf(fd, "# WARNING: Unknown format alignment, vertex buffer may be decoded incorrectly\n");
 		} else if (offset % alignment) {
 			fprintf(fd, "# WARNING: Untested alignment code in use, please report incorrectly decoded vertex buffers\n");
-			// XXX: Also, what if the entire vertex is misaligned in the buffer?
+			// Open question: also, what if the entire vertex is misaligned in the buffer?
 			offset += alignment - (offset % alignment);
 		}
 	}

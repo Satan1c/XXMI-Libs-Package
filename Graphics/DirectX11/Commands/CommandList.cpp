@@ -2673,7 +2673,7 @@ static void UpdateCursorResources(CommandListState *state)
 
 	UpdateCursorInfoEx(state);
 
-	// XXX: Should maybe be the device context for the window?
+	// Open question: should maybe be the device context for the window?
 	dc = GetDC(NULL);
 	if (!dc) {
 		LogInfo("Software Mouse: GetDC() failed\n");
@@ -6076,8 +6076,8 @@ static void GetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t 
 			context->CSGetUnorderedAccessViews(first, count, views);
 			break;
 		case L'p':
-			// XXX: Not clear if the start slot is ok like this from the docs?
-			// Particularly, what happens if we retrieve a subsequent UAV?
+			// Open question: not clear if the start slot is ok like this from the docs;
+			// particularly, what happens if we retrieve a subsequent UAV?
 			context->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, first, count, views);
 			break;
 		default:
