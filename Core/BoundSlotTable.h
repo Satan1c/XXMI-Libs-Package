@@ -87,6 +87,13 @@ bool ApplyRenderTargets(PointerSlots &rtvs, uint32_t num, void *const *views);
 // the slots outside the new range keep their bindings.
 void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, void *const *views, unsigned cap);
 
+// A UAV range past the device cap, which makes the runtime drop the whole OMSetRenderTargetsAndUnorderedAccessViews call.
+bool OutputMergerUavsPastCap(uint32_t start, uint32_t num, unsigned cap);
+
+// The mirror of a dropped call: the runtime may or may not have applied it, so whatever it could have set is unknown.
+// True when the render targets were among those, so the caller marks the depth view too.
+bool MarkDroppedOutputMerger(PointerSlots &rtvs, PointerSlots &uavs, uint32_t num_rtvs);
+
 // A mirror of one piece of state that is bound or not as a whole.
 template <typename T>
 class BoundValue {

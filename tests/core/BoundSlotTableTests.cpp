@@ -329,6 +329,28 @@ int main()
 		EXPECT_TRUE(uavs.IsRangeKnown(60, 4));
 	}
 
+	// A UAV range past the cap drops the whole call, so what it could have set is unknown:
+	{
+		EXPECT_TRUE(OutputMergerUavsPastCap(7, 2, 8));
+		EXPECT_FALSE(OutputMergerUavsPastCap(6, 2, 8));
+		EXPECT_FALSE(OutputMergerUavsPastCap(7, kKeepBinding, 8));
+
+		PointerTable<8> rtv_storage;
+		PointerTable<64> uav_storage;
+		PointerSlots rtvs = rtv_storage.View();
+		PointerSlots uavs = uav_storage.View();
+		rtvs.SetRange(0, 2, nullptr);
+		uavs.SetRange(0, 2, nullptr);
+
+		EXPECT_TRUE(MarkDroppedOutputMerger(rtvs, uavs, 1));
+		EXPECT_FALSE(rtvs.IsKnown(0));
+		EXPECT_FALSE(uavs.IsKnown(0));
+
+		rtvs.SetRange(0, 2, nullptr);
+		EXPECT_FALSE(MarkDroppedOutputMerger(rtvs, uavs, kKeepBinding));
+		EXPECT_TRUE(rtvs.IsRangeKnown(0, 2));
+	}
+
 	// Anything bound counts, and a null array binds nothing:
 	{
 		void *none[2] = { nullptr, nullptr };

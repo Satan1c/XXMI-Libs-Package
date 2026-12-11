@@ -133,4 +133,21 @@ void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, voi
 	uavs.SetRangeWithinCap(start, num, views, cap);
 }
 
+bool OutputMergerUavsPastCap(uint32_t start, uint32_t num, unsigned cap)
+{
+	return num != kKeepBinding && !RangeFits(start, num, cap);
+}
+
+bool MarkDroppedOutputMerger(PointerSlots &rtvs, PointerSlots &uavs, uint32_t num_rtvs)
+{
+	uavs.MarkAllUnknown();
+
+	// The kept render targets are not part of the call, so a drop leaves them as they were.
+	if (num_rtvs == kKeepBinding)
+		return false;
+
+	rtvs.MarkAllUnknown();
+	return true;
+}
+
 } // namespace xxmi

@@ -506,6 +506,17 @@ void D3D11StateTracker::RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTa
 	PointerSlots targets = mRenderTargets.View();
 	PointerSlots output_uavs = mOutputMergerUavs.View();
 
+	bool uavs_bound = num_uavs != xxmi::kKeepBinding && xxmi::AnyNonNull(Raw(uavs), num_uavs);
+	bool rtvs_bound = num_rtvs != xxmi::kKeepBinding && (dsv || xxmi::AnyNonNull(Raw(rtvs), num_rtvs));
+
+	if (xxmi::OutputMergerUavsPastCap(uav_start, num_uavs, mUavCap)) {
+		if (xxmi::MarkDroppedOutputMerger(targets, output_uavs, num_rtvs))
+			mDepthStencil.MarkUnknown();
+
+		OnOutputBind(uavs_bound || rtvs_bound, uavs_bound);
+		return;
+	}
+
 	if (xxmi::ApplyRenderTargets(targets, num_rtvs, Raw(rtvs)))
 		mDepthStencil.Set(dsv);
 
@@ -518,8 +529,6 @@ void D3D11StateTracker::RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTa
 
 	xxmi::ApplyOutputMergerUavs(output_uavs, uav_start, num_uavs, Raw(uavs), mUavCap);
 
-	bool uavs_bound = num_uavs != xxmi::kKeepBinding && xxmi::AnyNonNull(Raw(uavs), num_uavs);
-	bool rtvs_bound = num_rtvs != xxmi::kKeepBinding && (dsv || xxmi::AnyNonNull(Raw(rtvs), num_rtvs));
 	OnOutputBind(uavs_bound || rtvs_bound, uavs_bound);
 }
 
