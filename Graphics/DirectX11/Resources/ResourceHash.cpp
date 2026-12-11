@@ -416,26 +416,26 @@ static void AdjustForConstResolution(UINT *hashWidth, UINT *hashHeight)
 	int width = *hashWidth;
 	int height = *hashHeight;
 
-	if (G->mResolutionInfo.from == GetResolutionFrom::INVALID)
+	if (G->runtime.mResolutionInfo.from == GetResolutionFrom::INVALID)
 		return;
 
-	if (width == G->mResolutionInfo.width && height == G->mResolutionInfo.height) {
+	if (width == G->runtime.mResolutionInfo.width && height == G->runtime.mResolutionInfo.height) {
 		*hashWidth = 'SRES';
 		*hashHeight = 'SRES';
 	}
-	else if (width == G->mResolutionInfo.width * 2 && height == G->mResolutionInfo.height * 2) {
+	else if (width == G->runtime.mResolutionInfo.width * 2 && height == G->runtime.mResolutionInfo.height * 2) {
 		*hashWidth = 'SR*2';
 		*hashHeight = 'SR*2';
 	}
-	else if (width == G->mResolutionInfo.width * 4 && height == G->mResolutionInfo.height * 4) {
+	else if (width == G->runtime.mResolutionInfo.width * 4 && height == G->runtime.mResolutionInfo.height * 4) {
 		*hashWidth = 'SR*4';
 		*hashHeight = 'SR*4';
 	}
-	else if (width == G->mResolutionInfo.width * 8 && height == G->mResolutionInfo.height * 8) {
+	else if (width == G->runtime.mResolutionInfo.width * 8 && height == G->runtime.mResolutionInfo.height * 8) {
 		*hashWidth = 'SR*8';
 		*hashHeight = 'SR*8';
 	}
-	else if (width == G->mResolutionInfo.width / 2 && height == G->mResolutionInfo.height / 2) {
+	else if (width == G->runtime.mResolutionInfo.width / 2 && height == G->runtime.mResolutionInfo.height / 2) {
 		*hashWidth = 'SR/2';
 		*hashHeight = 'SR/2';
 	}
@@ -1679,9 +1679,9 @@ static UINT eval_field(FuzzyMatchOperandType type, UINT val, const DescType *des
 		case FuzzyMatchOperandType::ARRAY:
 			return get_resource_array(desc);
 		case FuzzyMatchOperandType::RES_WIDTH:
-			return G->mResolutionInfo.width;
+			return G->runtime.mResolutionInfo.width;
 		case FuzzyMatchOperandType::RES_HEIGHT:
-			return G->mResolutionInfo.height;
+			return G->runtime.mResolutionInfo.height;
 	};
 
 	LogOverlay(LOG_DIRE, "BUG: Invalid fuzzy field %u\n", type);

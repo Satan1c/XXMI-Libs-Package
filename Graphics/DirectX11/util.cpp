@@ -394,8 +394,8 @@ float get_effective_dpi()
 
 	if (fnGetDpiForMonitor) {
 		HMONITOR mon;
-		if (G->hWnd)
-			mon = MonitorFromWindow(G->hWnd, MONITOR_DEFAULTTONEAREST);
+		if (G->runtime.hWnd)
+			mon = MonitorFromWindow(G->runtime.hWnd, MONITOR_DEFAULTTONEAREST);
 		else
 			mon = MonitorFromPoint(POINT{ 0,0 }, MONITOR_DEFAULTTOPRIMARY);
 		UINT x = 0, y = 0;

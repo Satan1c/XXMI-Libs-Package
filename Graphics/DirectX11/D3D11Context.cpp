@@ -83,7 +83,7 @@ xxmi::d3d11::D3D11Context* xxmi::d3d11::D3D11Context::Create(ID3D11Device1* pDev
 	context->SetD3D11Device(pDevice);
 	context->Bind3DMigotoResources();
 
-	if (immediate && !G->constants_run)
+	if (immediate && !G->runtime.constants_run)
 		context->InitIniParams();
 
 	COM_LOG_INFO("[D3D11Context][CREATE]: this=%p@%p type=%s device=%p",

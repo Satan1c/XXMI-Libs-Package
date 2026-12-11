@@ -289,13 +289,13 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 	// the game's resolution, for games that upscale to their swap chains:
 	if (pDesc &&
 		(pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) &&
-		G->mResolutionInfo.from == GetResolutionFrom::DEPTH_STENCIL &&
+		G->runtime.mResolutionInfo.from == GetResolutionFrom::DEPTH_STENCIL &&
 		heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height))
 	{
-		G->mResolutionInfo.width = pDesc->Width;
-		G->mResolutionInfo.height = pDesc->Height;
+		G->runtime.mResolutionInfo.width = pDesc->Width;
+		G->runtime.mResolutionInfo.height = pDesc->Height;
 		LogInfo("Got resolution from depth/stencil buffer: %ix%i\n",
-			G->mResolutionInfo.width, G->mResolutionInfo.height);
+			G->runtime.mResolutionInfo.width, G->runtime.mResolutionInfo.height);
 	}
 
 	// Hash based on raw texture data
@@ -376,12 +376,12 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 	// Rectangular depth stencil textures of at least 640x480 may indicate
 	// the game's resolution, for games that upscale to their swap chains:
 	if (pDesc && (pDesc->BindFlags & D3D11_BIND_DEPTH_STENCIL) &&
-		G->mResolutionInfo.from == GetResolutionFrom::DEPTH_STENCIL &&
+		G->runtime.mResolutionInfo.from == GetResolutionFrom::DEPTH_STENCIL &&
 		heuristic_could_be_possible_resolution(pDesc->Width, pDesc->Height)) {
-		G->mResolutionInfo.width = pDesc->Width;
-		G->mResolutionInfo.height = pDesc->Height;
+		G->runtime.mResolutionInfo.width = pDesc->Width;
+		G->runtime.mResolutionInfo.height = pDesc->Height;
 		LogInfo("Got resolution from depth/stencil buffer: %ix%i\n",
-			G->mResolutionInfo.width, G->mResolutionInfo.height);
+			G->runtime.mResolutionInfo.width, G->runtime.mResolutionInfo.height);
 	}
 
 	// Create hash code from raw texture data and description.

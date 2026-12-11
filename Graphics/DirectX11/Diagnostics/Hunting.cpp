@@ -338,7 +338,7 @@ static string Decompile(ID3DBlob *pShaderByteCode, string *asmText)
 	p.decompiled = asmText->c_str();
 	p.decompiledSize = asmText->size();
 	p.ZeroOutput = false;
-	p.G = &G->decompiler_settings;
+	p.G = &G->runtime.decompiler_settings;
 	const string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);
 
 	if (!decompiledCode.size())
@@ -1855,8 +1855,8 @@ static void TuneUp(xxmi::d3d11::D3D11Device *device, void *private_data)
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
-	G->gTuneValue[index] += G->gTuneStep;
-	LogInfo("> Value %Ii tuned to %f\n", index + 1, G->gTuneValue[index]);
+	G->runtime.gTuneValue[index] += G->runtime.gTuneStep;
+	LogInfo("> Value %Ii tuned to %f\n", index + 1, G->runtime.gTuneValue[index]);
 }
 
 static void TuneDown(xxmi::d3d11::D3D11Device *device, void *private_data)
@@ -1866,8 +1866,8 @@ static void TuneDown(xxmi::d3d11::D3D11Device *device, void *private_data)
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
-	G->gTuneValue[index] -= G->gTuneStep;
-	LogInfo("> Value %Ii tuned to %f\n", index + 1, G->gTuneValue[index]);
+	G->runtime.gTuneValue[index] -= G->runtime.gTuneStep;
+	LogInfo("> Value %Ii tuned to %f\n", index + 1, G->runtime.gTuneValue[index]);
 }
 
 
@@ -2058,8 +2058,8 @@ void ParseHuntingSection()
 	// Quick hacks to see if DX11 features that we only have limited support for are responsible for anything important:
 	RegisterIniKeyBinding(L"Hunting", L"kill_deferred", DisableDeferred, EnableDeferred, noRepeat, NULL);
 
-	G->ENABLE_TUNE = GetIniBool(L"Hunting", L"tune_enable", false, NULL);
-	G->gTuneStep = GetIniFloat(L"Hunting", L"tune_step", 1.0f, NULL);
+	G->runtime.ENABLE_TUNE = GetIniBool(L"Hunting", L"tune_enable", false, NULL);
+	G->runtime.gTuneStep = GetIniFloat(L"Hunting", L"tune_step", 1.0f, NULL);
 
 	for (i = 0; i < 4; i++) {
 		_snwprintf(buf, 16, L"tune%Ii_up", i + 1);

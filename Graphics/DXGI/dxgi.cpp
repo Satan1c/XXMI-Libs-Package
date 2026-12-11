@@ -385,13 +385,13 @@ bool override_swapchain_desc(DXGI_SWAP_CHAIN_DESC* pDesc)
 	bool modified = false;
 
 	// Save window handle so we can translate mouse coordinates to the window:
-	G->hWnd = pDesc->OutputWindow;
+	G->runtime.hWnd = pDesc->OutputWindow;
 
-	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
+	if (G->runtime.mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{
-		G->mResolutionInfo.width = pDesc->BufferDesc.Width;
-		G->mResolutionInfo.height = pDesc->BufferDesc.Height;
-		LogInfo("Got resolution from swap chain: %ix%i\n", G->mResolutionInfo.width, G->mResolutionInfo.height);
+		G->runtime.mResolutionInfo.width = pDesc->BufferDesc.Width;
+		G->runtime.mResolutionInfo.height = pDesc->BufferDesc.Height;
+		LogInfo("Got resolution from swap chain: %ix%i\n", G->runtime.mResolutionInfo.width, G->runtime.mResolutionInfo.height);
 	}
 
 	modified |= ForceDisplayParams(pDesc);
@@ -407,13 +407,13 @@ bool override_swapchain_desc(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLS
 	bool modified = false;
 
 	// Save window handle so we can translate mouse coordinates to the window:
-	G->hWnd = window;
+	G->runtime.hWnd = window;
 
-	if (G->mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
+	if (G->runtime.mResolutionInfo.from == GetResolutionFrom::SWAP_CHAIN)
 	{
-		G->mResolutionInfo.width = pDesc->Width;
-		G->mResolutionInfo.height = pDesc->Height;
-		LogInfo("Got resolution from swap chain: %ix%i\n", G->mResolutionInfo.width, G->mResolutionInfo.height);
+		G->runtime.mResolutionInfo.width = pDesc->Width;
+		G->runtime.mResolutionInfo.height = pDesc->Height;
+		LogInfo("Got resolution from swap chain: %ix%i\n", G->runtime.mResolutionInfo.width, G->runtime.mResolutionInfo.height);
 	}
 
 	modified |= ForceDisplayParams1(pDesc, pFullscreenDesc);

@@ -709,7 +709,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateRasterizerState(const 
 		pRasterizerDesc->SlopeScaledDepthBias, pRasterizerDesc->DepthClipEnable, pRasterizerDesc->ScissorEnable,
 		pRasterizerDesc->MultisampleEnable, pRasterizerDesc->AntialiasedLineEnable);
 
-	if (G->SCISSOR_DISABLE && pRasterizerDesc && pRasterizerDesc->ScissorEnable)
+	if (G->runtime.SCISSOR_DISABLE && pRasterizerDesc && pRasterizerDesc->ScissorEnable)
 	{
 		LogDebug("  disabling scissor mode.\n");
 		const_cast<D3D11_RASTERIZER_DESC*>(pRasterizerDesc)->ScissorEnable = FALSE;

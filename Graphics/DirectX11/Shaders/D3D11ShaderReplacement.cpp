@@ -472,7 +472,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	bool errorOccurred = false;
 	HRESULT hr;
 
-	if (!G->shaders.EXPORT_HLSL && !G->decompiler_settings.fixSvPosition && !G->decompiler_settings.recompileVs)
+	if (!G->shaders.EXPORT_HLSL && !G->runtime.decompiler_settings.fixSvPosition && !G->runtime.decompiler_settings.recompileVs)
 		return NULL;
 
 	// Skip?
@@ -507,7 +507,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	p.decompiled = asmText.c_str();
 	p.decompiledSize = asmText.size();
 	p.ZeroOutput = false;
-	p.G = &G->decompiler_settings;
+	p.G = &G->runtime.decompiler_settings;
 	const string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);
 	if (!decompiledCode.size() || errorOccurred)
 	{

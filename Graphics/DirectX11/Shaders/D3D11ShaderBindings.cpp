@@ -198,12 +198,12 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	}
 
 	// The command list will take care of initialising any non-zero values:
-	RunCommandList(mDevice, this, &G->constants_command_list, NULL, false);
+	RunCommandList(mDevice, this, &G->runtime.constants_command_list, NULL, false);
 	// We don't consider persistent globals set in the [Constants] pre
 	// command list as making the user config file dirty, because this
 	// command list includes the user config file's [Constants] itself.
 	G->config.user_config_dirty = false;
-	RunCommandList(mDevice, this, &G->post_constants_command_list, NULL, true);
+	RunCommandList(mDevice, this, &G->runtime.post_constants_command_list, NULL, true);
 
 	// Only want to run [Constants] on initial load and config reload. In
 	// some games we see additional DirectX devices & contexts being
@@ -222,7 +222,7 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	// resource on one device and later need it on another (which we now do
 	// through on-demand inter-device transfers - which has some
 	// limitations), but I might wait until we have a proven need for that.
-	G->constants_run = true;
+	G->runtime.constants_run = true;
 }
 
 // This function makes sure that the StereoParams and IniParams resources

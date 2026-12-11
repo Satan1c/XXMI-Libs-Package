@@ -2448,8 +2448,8 @@ static void UpdateWindowInfo(CommandListState *state)
 	if (state->window_rect.right)
 		return;
 
-	if (G->hWnd)
-		GetClientRect(G->hWnd, &state->window_rect);
+	if (G->runtime.hWnd)
+		GetClientRect(G->runtime.hWnd, &state->window_rect);
 	else
 		LogDebug("UpdateWindowInfo: No hWnd\n");
 }
@@ -2463,8 +2463,8 @@ static void UpdateCursorInfo(CommandListState *state)
 	GetCursorInfo(&state->cursor_info);
 	memcpy(&state->cursor_window_coords, &state->cursor_info.ptScreenPos, sizeof(POINT));
 
-	if (G->hWnd)
-		ScreenToClient(G->hWnd, &state->cursor_window_coords);
+	if (G->runtime.hWnd)
+		ScreenToClient(G->runtime.hWnd, &state->cursor_window_coords);
 	else
 		LogDebug("UpdateCursorInfo: No hWnd\n");
 }
@@ -2734,7 +2734,7 @@ static float HeuristicGetWindowWidth(CommandListState* state)
 		return fret;
 	}
 	// Fallback to RES_WIDTH
-	fret = (float)G->mResolutionInfo.width;
+	fret = (float)G->runtime.mResolutionInfo.width;
 	if (fret >= 640) {
 		return fret;
 	}
@@ -2759,7 +2759,7 @@ static float HeuristicGetWindowHeight(CommandListState* state)
 		return fret;
 	}
 	// Fallback to RES_HEIGHT
-	fret = (float)G->mResolutionInfo.height;
+	fret = (float)G->runtime.mResolutionInfo.height;
 	if (fret >= 480) {
 		return fret;
 	}
@@ -2800,9 +2800,9 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 		case ParamOverrideType::VARIABLE:
 			return *var_ftarget;
 		case ParamOverrideType::RES_WIDTH:
-			return (float)G->mResolutionInfo.width;
+			return (float)G->runtime.mResolutionInfo.width;
 		case ParamOverrideType::RES_HEIGHT:
-			return (float)G->mResolutionInfo.height;
+			return (float)G->runtime.mResolutionInfo.height;
 		case ParamOverrideType::TIME:
 			return G->timing.gTime;
 		case ParamOverrideType::FRAME_TIME:
