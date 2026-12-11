@@ -11,26 +11,18 @@ on:
 permissions:
   contents: read
 
-env:
-  # Largest tolerated size gap between the MSBuild and CMake DLLs, in bytes.
-  PARITY_MAX_SIZE_DELTA_BYTES: 16384
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  parity:
+  build-dll:
     runs-on: windows-2022
 
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - config: Release
-            preset: windows-release
-          - config: Zip Release
-            preset: windows-zip-release
+        preset: [windows-release, windows-zip-release]
 
     steps:
       - name: Checkout
@@ -40,8 +32,8 @@ jobs:
           submodules: recursive
 
       # CMakeLists.txt requires CMake 4.5 (cmake_minimum_required); the
-      # windows-2022 image ships 3.31.6 and ubuntu-latest 4.4.5, so both jobs
-      # install the pinned official release instead of relying on the image.
+      # windows-2022 image ships 3.31.6 and ubuntu-latest 4.4.5, so this job
+      # installs the pinned official release instead of relying on the image.
       # Checksums from Kitware/CMake v4.5.1 SHA-256.txt.
       - name: Install CMake 4.5.1
         shell: pwsh
@@ -66,11 +58,6 @@ jobs:
           restore-keys: |
             vcpkg-win2022-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-overlays/triplets/**') }}-
 
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
-        with:
-          vs-version: '17.0'
-
       # generate-version.ps1 derives the DLL version from the nearest v* tag.
       # The fork carries no tags; take them from upstream so the version
       # header can be generated. Tags are fetched, not pushed, so the release
@@ -88,149 +75,13 @@ jobs:
         shell: pwsh
         run: ./tools/generate-version.ps1 -VersionFile ./Graphics/Common/version.h -OutputFile ./Graphics/Common/version.generated.h
 
-      - name: Build MSBuild leg
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          msbuild.exe StereovisionHacks.sln `
-            -property:Configuration="${{ matrix.config }}" `
-            -property:Platform=x64 `
-            -property:SkipVcpkgRestore=true `
-            -target:DirectX11 `
-            -verbosity:minimal
-          if ($LASTEXITCODE -ne 0) { throw "MSBuild leg failed with exit code $LASTEXITCODE." }
+      # The restore and version steps above already ran, so CMake skips
+      # its own PRE_BUILD copies of them.
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON
 
-      - name: Configure CMake leg
-        run: cmake --preset ${{ matrix.preset }} -DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON "-DXXMI_OUTPUT_ROOT=${{ github.workspace }}/build/cmake-out"
-
-      - name: Build CMake leg
+      - name: Build d3d11.dll
         run: cmake --build --preset ${{ matrix.preset }} --target xxmi_d3d11
-
-      - name: Compare artifacts (dumpbin exports, imports, sizes)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $msbuildDir = "./x64/${{ matrix.config }}"
-          $cmakeDir = "./build/cmake-out/${{ matrix.config }}"
-          $failures = @()
-
-          # dumpbin is not on PATH (setup-msbuild only adds MSBuild.exe). Use the
-          # default toolset that the v143 platform toolset resolves to, so dumpbin
-          # and cl.exe come from the same MSVC version.
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vsPath = & $vswhere -latest -property installationPath
-          if (-not $vsPath) { throw "vswhere found no Visual Studio installation" }
-          $toolsVersion = (Get-Content -LiteralPath "$vsPath\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt").Trim()
-          $dumpbin = Get-Item -LiteralPath "$vsPath\VC\Tools\MSVC\$toolsVersion\bin\HostX64\x64\dumpbin.exe"
-          Write-Host "dumpbin: $($dumpbin.FullName) (MSVC $toolsVersion)"
-
-          if (-not $env:PARITY_MAX_SIZE_DELTA_BYTES) { throw "PARITY_MAX_SIZE_DELTA_BYTES is not set" }
-          $maxDelta = [long]$env:PARITY_MAX_SIZE_DELTA_BYTES
-
-          function Get-SectionSizes {
-            param([string]$Path)
-            $sizes = @{}
-            $section = $null
-            foreach ($line in (& $dumpbin.FullName /HEADERS $Path 2>&1)) {
-              $t = $line.ToString()
-              if ($t -match '^\s+(\.\S+) name$') { $section = $Matches[1]; continue }
-              if ($section -and $t -match '^\s+([0-9A-Fa-f]+) virtual size$') {
-                $sizes[$section] = [Convert]::ToInt64($Matches[1], 16)
-              }
-            }
-            return $sizes
-          }
-
-          function Compare-DllPair {
-            param([string]$Name, [string]$MsbuildPath, [string]$CmakePath)
-
-            if (!(Test-Path -LiteralPath $MsbuildPath)) { throw "Missing MSBuild output: $MsbuildPath" }
-            if (!(Test-Path -LiteralPath $CmakePath)) { throw "Missing CMake output: $CmakePath" }
-
-            # Size is gated, not exact: the linkers lay out sections differently, so
-            # a gap up to PARITY_MAX_SIZE_DELTA_BYTES is tolerated. Section sizes
-            # are printed to show where a larger gap comes from.
-            $msSize = (Get-Item -LiteralPath $MsbuildPath).Length
-            $cmSize = (Get-Item -LiteralPath $CmakePath).Length
-            $sizeDelta = [math]::Abs($msSize - $cmSize)
-            Write-Host "${Name}: size msbuild=$msSize cmake=$cmSize (delta=$sizeDelta, max=$maxDelta)"
-
-            $msSections = Get-SectionSizes -Path $MsbuildPath
-            $cmSections = Get-SectionSizes -Path $CmakePath
-            foreach ($section in '.text', '.rdata', '.data') {
-              Write-Host "  ${section} virtual size: msbuild=$($msSections[$section]) cmake=$($cmSections[$section])"
-            }
-            if ($sizeDelta -gt $maxDelta) {
-              $script:failures += "${Name}: size delta $sizeDelta bytes exceeds PARITY_MAX_SIZE_DELTA_BYTES=$maxDelta"
-            }
-
-            # Export symbol names: dumpbin /EXPORTS lines look like
-            #   n ordinal rva name [forwarded]
-            # Keep only the name token (field 4+), dropping ordinal/rva/forward.
-            $msExports = & $dumpbin.FullName /EXPORTS $MsbuildPath 2>&1 |
-              ForEach-Object { $_.ToString() } |
-              Where-Object { $_ -match '^\s*\d+\s+\d+\s+[0-9A-Fa-f]+\s+(\S+)' } |
-              ForEach-Object { $Matches[1] } | Sort-Object -Unique
-            $cmExports = & $dumpbin.FullName /EXPORTS $CmakePath 2>&1 |
-              ForEach-Object { $_.ToString() } |
-              Where-Object { $_ -match '^\s*\d+\s+\d+\s+[0-9A-Fa-f]+\s+(\S+)' } |
-              ForEach-Object { $Matches[1] } | Sort-Object -Unique
-
-            $exportDiff = Compare-Object -ReferenceObject $msExports -DifferenceObject $cmExports
-            if ($exportDiff) {
-              $script:failures += "${Name}: export symbols differ:"
-              $script:failures += ($exportDiff | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" })
-            }
-
-            # Imported module + function names. dumpbin /IMPORTS output format:
-            #   Section contains the following imports:
-            #     KERNEL32.dll       <- indented DLL name (no address)
-            #       ... metadata lines (Import Address Table, time date stamp, etc.)
-            #       12345678 CreateFileA   <- hex address/index + function name
-            # Keep only the DLL names and function names, drop everything else.
-            function Get-ImportNames {
-              param([string]$Path)
-              $names = @()
-              $currentDll = $null
-              foreach ($line in (& $dumpbin.FullName /IMPORTS $Path 2>&1)) {
-                $t = $line.ToString()
-                if ($t -match '^\s*Section contains') { continue }
-                if ($t -match '^\s*Dump of file') { continue }
-                if ($t -match '^\s*File Type') { continue }
-                if ($t -match '^\s*Summary') { continue }
-                if ($t -match '^\s*[0-9A-Fa-f]+\s+\.') { continue }   # section summary line
-                # A DLL name line: indented, ends with .dll/.DLL/.ocx/.DRV/.sys (no address)
-                if ($t -match '^\s+(\S+\.(dll|DLL|ocx|drv|DRV|sys|SYS))\s*$') {
-                  $currentDll = $Matches[1]
-                  $names += $currentDll
-                  continue
-                }
-                # A function line: indented, starts with hex address/index, then name
-                if ($currentDll -and $t -match '^\s+[0-9A-Fa-f]+\s+([A-Za-z_?@][A-Za-z0-9_?@]*)') {
-                  $names += "$currentDll!$($Matches[1])"
-                }
-              }
-              return $names | Sort-Object -Unique
-            }
-
-            $msImports = Get-ImportNames -Path $MsbuildPath
-            $cmImports = Get-ImportNames -Path $CmakePath
-
-            $importDiff = Compare-Object -ReferenceObject $msImports -DifferenceObject $cmImports
-            if ($importDiff) {
-              $script:failures += "${Name}: import symbols differ:"
-              $script:failures += ($importDiff | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" })
-            }
-          }
-
-          Compare-DllPair -Name "d3d11 (${{ matrix.config }})" `
-            -MsbuildPath "$msbuildDir/d3d11.dll" -CmakePath "$cmakeDir/d3d11.dll"
-
-          if ($failures.Count -gt 0) {
-            $failures | ForEach-Object { Write-Host $_ }
-            throw "Parity check FAILED for ${{ matrix.config }}."
-          }
-          Write-Host "Parity check PASSED for ${{ matrix.config }}."
 
       # Test package for people to try the branch build (Zip Release leg
       # only): the same DLL set the tag-driven release ships, published as
