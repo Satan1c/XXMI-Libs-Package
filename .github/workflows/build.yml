@@ -110,6 +110,17 @@ jobs:
           $cmakeDir = "./build/cmake-out/${{ matrix.config }}"
           $failures = @()
 
+          # dumpbin is not on PATH (setup-msbuild only adds MSBuild.exe);
+          # locate it inside the VS installation via vswhere.
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          if (-not $vsPath) { throw "vswhere found no Visual Studio installation" }
+          $dumpbin = Get-ChildItem "$vsPath\VC\Tools\MSVC" -Recurse -Filter "dumpbin.exe" |
+            Where-Object { $_.FullName -match "HostX64\\x64" } |
+            Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin.exe not found under $vsPath\VC\Tools\MSVC" }
+          Write-Host "dumpbin: $($dumpbin.FullName)"
+
           function Compare-DllPair {
             param([string]$Name, [string]$MsbuildPath, [string]$CmakePath)
 
@@ -123,10 +134,10 @@ jobs:
             }
 
             foreach ($section in @("/EXPORTS", "/IMPORTS")) {
-              $msDump = & dumpbin $section $MsbuildPath 2>&1 |
+              $msDump = & $dumpbin.FullName $section $MsbuildPath 2>&1 |
                 ForEach-Object { $_.ToString().Trim() } |
                 Where-Object { $_ -ne "" } | Sort-Object
-              $cmDump = & dumpbin $section $CmakePath 2>&1 |
+              $cmDump = & $dumpbin.FullName $section $CmakePath 2>&1 |
                 ForEach-Object { $_.ToString().Trim() } |
                 Where-Object { $_ -ne "" } | Sort-Object
 
