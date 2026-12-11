@@ -2998,7 +2998,7 @@ static bool texture_override_section_has_fuzzy_match_keys(const wchar_t *section
 	return false;
 }
 
-template <class T1, class T>
+template <class T>
 static bool parse_masked_flags_field(const wstring setting, unsigned *val, unsigned *mask,
 		EnumName_t<const wchar_t *, T> const *enum_names)
 {
