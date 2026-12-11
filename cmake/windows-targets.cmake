@@ -296,12 +296,42 @@ set(XXMI_STDCPP17_SOURCES
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"
 )
 
+# BinaryDecompiler static library (mirrors BinaryDecompiler/BinaryDecompiler.vcxproj,
+# a ProjectReference of BOTH dll vcxprojs). Pure shader-decompiler logic: no
+# Win32 API, so no UNICODE/_UNICODE and no extra defines beyond NDEBUG in the
+# non-Debug configs. The dll targets link it via target_link_libraries below.
+add_library(xxmi_binary_decompiler STATIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/decode.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/decodeDX9.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/reflect.cpp")
+
+target_include_directories(xxmi_binary_decompiler PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/include")
+
+target_compile_options(xxmi_binary_decompiler PRIVATE "/W3" "/EHsc")
+target_compile_definitions(xxmi_binary_decompiler PRIVATE
+  "$<${XXMI_RELEASEISH}:NDEBUG>")
+
+# BinaryDecompiler.vcxproj sets no LanguageStandard, so MSBuild uses the v143
+# default (C++14). The root project sets CMAKE_CXX_STANDARD 20, which this
+# target would otherwise inherit; pin it to 14 so the object code matches the
+# vcxproj build (the parity job is the drift detector).
+set_target_properties(xxmi_binary_decompiler PROPERTIES
+  CXX_STANDARD 14
+  CXX_STANDARD_REQUIRED ON)
+
+set_target_properties(xxmi_binary_decompiler PROPERTIES
+  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 xxmi_add_windows_dll(
   TARGET_NAME xxmi_d3d11
   OUTPUT_NAME d3d11
   DEF_FILE Platform/Windows/exports.def
   SOURCES ${XXMI_D3D11_SOURCES}
   STDCPP17_SOURCES ${XXMI_STDCPP17_SOURCES})
+
+target_link_libraries(xxmi_d3d11 PRIVATE xxmi_binary_decompiler)
 
 xxmi_add_windows_dll(
   TARGET_NAME xxmi_d3d12
@@ -310,6 +340,8 @@ xxmi_add_windows_dll(
   OUTPUT_SUBDIR "/d3d12"
   SOURCES ${XXMI_D3D12_SOURCES}
   STDCPP17_SOURCES ${XXMI_STDCPP17_SOURCES})
+
+target_link_libraries(xxmi_d3d12 PRIVATE xxmi_binary_decompiler)
 
 # d3d11-only extras (F5): resource script. Added to the d3d11 target only.
 target_sources(xxmi_d3d11 PRIVATE
