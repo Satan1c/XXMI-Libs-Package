@@ -219,6 +219,12 @@
     <ClCompile Include="..\..\Script\Expressions\ExpressionParser.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Expressions\ExpressionLexer.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Expressions\ExpressionGrammar.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Script\Ini\IniDocument.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
@@ -567,6 +573,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Expressions\ExpressionParser.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Expressions\ExpressionLexer.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Ini\IniDocument.h">

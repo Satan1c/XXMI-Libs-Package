@@ -167,6 +167,8 @@
     <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp" />
     <ClCompile Include="..\..\Core\Runtime\FlowControl.cpp" />
     <ClCompile Include="..\..\Script\Expressions\ExpressionParser.cpp" />
+    <ClCompile Include="..\..\Script\Expressions\ExpressionLexer.cpp" />
+    <ClCompile Include="..\..\Script\Expressions\ExpressionGrammar.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniDocument.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniParser.cpp" />
     <ClCompile Include="..\..\Core\Runtime\ScriptProgram.cpp" />
@@ -292,6 +294,7 @@
     <ClInclude Include="..\..\Core\Commands\ScriptCommand.h" />
     <ClInclude Include="..\..\Core\Expressions\Expression.h" />
     <ClInclude Include="..\..\Script\Expressions\ExpressionParser.h" />
+    <ClInclude Include="..\..\Script\Expressions\ExpressionLexer.h" />
     <ClInclude Include="..\..\Script\Host\IniHost.h" />
     <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
     <ClInclude Include="..\..\Script\Ini\IniParser.h" />

@@ -70,6 +70,8 @@ add_library(xxmi_script STATIC
   Script/Commands/CommandRegistry.cpp
   Core/Runtime/FlowControl.cpp
   Script/Expressions/ExpressionParser.cpp
+  Script/Expressions/ExpressionLexer.cpp
+  Script/Expressions/ExpressionGrammar.cpp
   Script/Ini/IniParser.cpp
   Script/Ini/IniDocument.cpp
   Script/Ini/IniProgram.cpp

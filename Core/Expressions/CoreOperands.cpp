@@ -20,7 +20,7 @@ public:
 	explicit VariableNode(float *target) : target(target) {}
 
 	bool allowed_outside_command_list() const override { return true; }
-	float evaluate(ExecutionContext *context) override { return *target; }
+	float evaluate(ExecutionContext *) override { return *target; }
 
 	bool static_evaluate(float *ret, bool evaluate_variables) override
 	{
@@ -38,19 +38,19 @@ private:
 class ResolutionWidthNode final : public CoreStateOperand {
 public:
 	bool allowed_outside_command_list() const override { return true; }
-	float evaluate(ExecutionContext *context) override { return (float)state.runtime.mResolutionInfo.width; }
+	float evaluate(ExecutionContext *) override { return (float)state.runtime.mResolutionInfo.width; }
 };
 
 class ResolutionHeightNode final : public CoreStateOperand {
 public:
 	bool allowed_outside_command_list() const override { return true; }
-	float evaluate(ExecutionContext *context) override { return (float)state.runtime.mResolutionInfo.height; }
+	float evaluate(ExecutionContext *) override { return (float)state.runtime.mResolutionInfo.height; }
 };
 
 class TimeNode final : public CoreStateOperand {
 public:
 	bool allowed_outside_command_list() const override { return true; }
-	float evaluate(ExecutionContext *context) override { return state.timing.gTime; }
+	float evaluate(ExecutionContext *) override { return state.timing.gTime; }
 
 	bool static_evaluate(float *ret, bool evaluate_variables) override
 	{
@@ -64,7 +64,7 @@ public:
 
 class FrameTimeNode final : public CoreStateOperand {
 public:
-	float evaluate(ExecutionContext *context) override { return state.timing.gFrameTime; }
+	float evaluate(ExecutionContext *) override { return state.timing.gFrameTime; }
 
 	bool static_evaluate(float *ret, bool evaluate_variables) override
 	{
@@ -78,13 +78,13 @@ public:
 
 class FpsNode final : public CoreStateOperand {
 public:
-	float evaluate(ExecutionContext *context) override { return state.timing.gFPSCounter.GetFPS(); }
+	float evaluate(ExecutionContext *) override { return state.timing.gFPSCounter.GetFPS(); }
 };
 
 class FrameNumberNode final : public CoreStateOperand {
 public:
 	bool allowed_outside_command_list() const override { return true; }
-	float evaluate(ExecutionContext *context) override { return (float)state.timing.frame_no; }
+	float evaluate(ExecutionContext *) override { return (float)state.timing.frame_no; }
 
 	bool static_evaluate(float *ret, bool evaluate_variables) override
 	{
@@ -100,7 +100,7 @@ public:
 // so they fold to zero for as long as it is disabled.
 class HuntingFoldingOperand : public CoreStateOperand {
 public:
-	bool static_evaluate(float *ret, bool evaluate_variables) override
+	bool static_evaluate(float *ret, bool) override
 	{
 		if (state.hunting.hunting != HUNTING_MODE_DISABLED)
 			return false;
@@ -113,21 +113,21 @@ public:
 class HuntingNode final : public HuntingFoldingOperand {
 public:
 	bool allowed_outside_command_list() const override { return true; }
-	float evaluate(ExecutionContext *context) override { return (float)state.hunting.hunting; }
+	float evaluate(ExecutionContext *) override { return (float)state.hunting.hunting; }
 };
 
 class FrameAnalysisNode final : public HuntingFoldingOperand {
 public:
-	float evaluate(ExecutionContext *context) override { return state.analysis.analyse_frame; }
+	float evaluate(ExecutionContext *) override { return state.analysis.analyse_frame; }
 };
 
 // SLI and stereo are not supported, so they read as a constant zero.
 class UnsupportedFeatureNode final : public OperandNode {
 public:
 	bool allowed_outside_command_list() const override { return true; }
-	float evaluate(ExecutionContext *context) override { return 0; }
+	float evaluate(ExecutionContext *) override { return 0; }
 
-	bool static_evaluate(float *ret, bool evaluate_variables) override
+	bool static_evaluate(float *ret, bool) override
 	{
 		*ret = 0;
 		return true;

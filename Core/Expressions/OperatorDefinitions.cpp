@@ -121,7 +121,7 @@ static uint32_t bits_of(float value)
 	class name##_node final : public OperatorNode { \
 	public: \
 		using OperatorNode::OperatorNode; \
-		float apply(float lhs, float rhs) override { return (float)(fn); } \
+		float apply([[maybe_unused]] float lhs, [[maybe_unused]] float rhs) override { return (float)(fn); } \
 	}; \
 	static std::shared_ptr<OperatorNode> create_##name(ExpressionNodePtr lhs, ExpressionNodePtr rhs) \
 	{ \

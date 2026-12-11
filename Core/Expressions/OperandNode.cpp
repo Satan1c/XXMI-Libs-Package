@@ -13,7 +13,7 @@ bool OperandNode::optimise(ExpressionNodePtr *replacement)
 	return true;
 }
 
-bool ConstantNode::static_evaluate(float *ret, bool evaluate_variables)
+bool ConstantNode::static_evaluate(float *ret, bool)
 {
 	*ret = value;
 	return true;
