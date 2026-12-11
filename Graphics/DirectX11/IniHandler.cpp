@@ -4,6 +4,7 @@
 #include "../../Script/Expressions/ExpressionParser.h"
 #include "../../Script/Commands/CommandRegistry.h"
 #include "../../Script/Host/IniHost.h"
+#include "../../Core/BindHazardBarrier.h"
 
 #include <algorithm>
 #include <iterator>
@@ -2055,7 +2056,7 @@ static void ParseCommandList(const wchar_t *id,
 				return false;
 
 			LogInfoW(L"  %ls\n", line.raw->c_str());
-			if (IsBindHazardBarrier(line.key, *line.raw)) {
+			if (xxmi::IsBindHazardBarrier(line.key, *line.raw)) {
 				pre_hazards.Reset();
 				post_hazards.Reset();
 			}

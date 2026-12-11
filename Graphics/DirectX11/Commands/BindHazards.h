@@ -42,6 +42,3 @@ private:
 	// Keyed by slot name, e.g. "ps-t2" or "o0".
 	std::map<std::wstring, Binding> bindings;
 };
-
-// Lines after which the slots may hold something else, or which only some draws run.
-bool IsBindHazardBarrier(const wchar_t *key, const std::wstring &line);
