@@ -2650,13 +2650,6 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	UINT max_region_size = (UINT)(handle_info->cached_data_size - offset);
 	if (size > max_region_size) {
 		size = max_region_size;
-
-		// The clamp shrank the region the hash actually covers, so the keys
-		// must describe the clamped region too: storing a hash computed over
-		// fewer bytes under the requested-size key would make every later
-		// query for that size return the wrong hash.
-		level_2_cache_key.size = size;
-		level_3_cache_key.size = size;
 	}
 
 	// Make pointer for given offset in L1 cache (raw data).
