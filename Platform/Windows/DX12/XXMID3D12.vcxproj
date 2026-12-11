@@ -308,6 +308,16 @@
     <ClInclude Include="..\..\..\Core\EnumName.h" />
     <ClInclude Include="..\..\..\Core\ShaderRegexText.h" />
     <ClInclude Include="..\..\..\Core\IniParam.h" />
+    <ClInclude Include="..\..\..\Core\FpsCounter.h" />
+    <ClInclude Include="..\..\..\Core\State\ConfigState.h" />
+    <ClInclude Include="..\..\..\Core\State\CoreState.h" />
+    <ClInclude Include="..\..\..\Core\State\FrameAnalysisState.h" />
+    <ClInclude Include="..\..\..\Core\State\HuntingState.h" />
+    <ClInclude Include="..\..\..\Core\State\PathCapacity.h" />
+    <ClInclude Include="..\..\..\Core\State\ResourceState.h" />
+    <ClInclude Include="..\..\..\Core\State\RuntimeState.h" />
+    <ClInclude Include="..\..\..\Core\State\ShaderState.h" />
+    <ClInclude Include="..\..\..\Core\State\TimingState.h" />
     <ClInclude Include="..\..\..\Core\PoolIndex.h" />
     <ClInclude Include="..\..\..\Core\FuzzyMatch.h" />
     <ClInclude Include="..\..\..\Core\Commands\FlowCommands.h" />
