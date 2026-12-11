@@ -31,6 +31,33 @@
       "name": "windows-zip-release",
       "inherits": "windows-base",
       "displayName": "Windows Zip Release"
+    },
+    {
+      "name": "portable-base",
+      "hidden": true,
+      "displayName": "Portable base (host toolchain, tests, sanitizers)",
+      "cacheVariables": {
+        "XXMI_BUILD_TESTS": "ON",
+        "XXMI_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "portable-gcc",
+      "inherits": "portable-base",
+      "displayName": "Portable g++",
+      "binaryDir": "${sourceDir}/build/portable-gcc",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++"
+      }
+    },
+    {
+      "name": "portable-clang",
+      "inherits": "portable-base",
+      "displayName": "Portable clang++",
+      "binaryDir": "${sourceDir}/build/portable-clang",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++"
+      }
     }
   ],
   "buildPresets": [
@@ -51,6 +78,28 @@
       "configurePreset": "windows-zip-release",
       "displayName": "Build Zip Release",
       "configuration": "Zip Release"
+    },
+    {
+      "name": "portable-gcc",
+      "configurePreset": "portable-gcc",
+      "displayName": "Build portable g++"
+    },
+    {
+      "name": "portable-clang",
+      "configurePreset": "portable-clang",
+      "displayName": "Build portable clang++"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "portable-gcc",
+      "configurePreset": "portable-gcc",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "portable-clang",
+      "configurePreset": "portable-clang",
+      "output": { "outputOnFailure": true }
     }
   ]
 }

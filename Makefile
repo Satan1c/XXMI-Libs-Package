@@ -1,32 +1,41 @@
-# Thin wrapper around CMake for the portable layers (Core, Script,
+# Thin wrapper around the CMake presets for the portable layers (Core, Script,
 # Graphics/Common, Vulkan skeleton, DX12 script backend) and their CTest
-# suite. Mirrors the MSBuild path's role; the two systems share no state.
+# suite. CI runs the same presets (.github/workflows/build.yml), so a local
+# build is the CI build. The windows-* presets build the DLLs and only work
+# on a Windows host.
 #
-# Build dir build/portable is gitignored (.gitignore:26 "build/").
+# Build dirs build/<preset> are gitignored (.gitignore:26 "build/").
 
-BUILD_DIR ?= build/portable
+PRESET ?= portable-gcc
 JOBS ?= 8
-COMPILER ?=
 
-# COMPILER pins the C++ compiler (CI matrix: clang++ / g++). Empty by
-# default; set only when a non-default toolchain is required.
-COMPILER_FLAG = $(if $(COMPILER),-DCMAKE_CXX_COMPILER=$(COMPILER),)
-
-.PHONY: all configure test sanitize clean
+.PHONY: all configure test sanitize clean windows-debug windows-release windows-zip-release
 
 all:
-	cmake -S . -B $(BUILD_DIR) -DXXMI_BUILD_TESTS=ON -DXXMI_SANITIZERS=OFF $(COMPILER_FLAG)
-	cmake --build $(BUILD_DIR) -j $(JOBS)
+	cmake --preset $(PRESET) -DXXMI_SANITIZERS=OFF
+	cmake --build --preset $(PRESET) --parallel $(JOBS)
 
 configure:
-	cmake -S . -B $(BUILD_DIR) -DXXMI_BUILD_TESTS=ON -DXXMI_SANITIZERS=OFF $(COMPILER_FLAG)
+	cmake --preset $(PRESET) -DXXMI_SANITIZERS=OFF
 
 test:
-	cmake -S . -B $(BUILD_DIR) -DXXMI_BUILD_TESTS=ON -DXXMI_SANITIZERS=ON $(COMPILER_FLAG)
-	cmake --build $(BUILD_DIR) -j $(JOBS)
-	ctest --test-dir $(BUILD_DIR) --output-on-failure
+	cmake --preset $(PRESET)
+	cmake --build --preset $(PRESET) --parallel $(JOBS)
+	ctest --preset $(PRESET)
 
 sanitize: test
 
 clean:
-	rm -rf $(BUILD_DIR)
+	rm -rf build
+
+windows-debug:
+	cmake --preset windows-debug
+	cmake --build --preset windows-debug
+
+windows-release:
+	cmake --preset windows-release
+	cmake --build --preset windows-release
+
+windows-zip-release:
+	cmake --preset windows-zip-release
+	cmake --build --preset windows-zip-release
