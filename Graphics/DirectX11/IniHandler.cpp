@@ -31,6 +31,7 @@
 #include <cmath>
 #include <limits>
 #include <cwctype>
+#include <cassert>
 
 #define INI_FILENAME L"d3dx.ini"
 
@@ -408,8 +409,12 @@ static const xxmi::IniParsePolicy ini_parse_policy = {
 	WarnIniParser,
 };
 
+static void RegisterIniHostPolicy();
+
 static void ParseIniExcerpt(const wchar_t *excerpt)
 {
+	RegisterIniHostPolicy();
+
 	std::wistringstream stream(excerpt);
 
 	xxmi::ParseIniStream(ini_sections, stream, nullptr, ini_parse_policy);
@@ -471,6 +476,9 @@ static void ParseNamespacedIniFile(const wchar_t *ini, const wstring *ini_namesp
 
 static void ParseIniFile(const wchar_t *ini)
 {
+	// Every load and reload parses through here, before any settings getter runs.
+	RegisterIniHostPolicy();
+
 	ini_sections.clear();
 
 	return ParseNamespacedIniFile(ini, nullptr);
@@ -985,23 +993,43 @@ static const xxmi::host::IniHostPolicy ini_host_policy = {
 	IniHostSectionNamespace,
 };
 
+static bool ini_host_policy_registered = false;
+
 static void RegisterIniHostPolicy()
 {
 	xxmi::host::SetIniHostPolicy(ini_host_policy);
+	ini_host_policy_registered = true;
+}
+
+// Without the policy the portable getters silently stay literal-only,
+// so a missing registration must be loud instead.
+static void RequireIniHostPolicy(const char *func)
+{
+	if (ini_host_policy_registered)
+		return;
+
+	LogWarning("ERROR: %s: INI host policy not registered before reading settings\n", func);
+	assert(ini_host_policy_registered);
 }
 
 float GetIniFloat(std::wstring_view section, std::wstring_view key, float def, bool* found)
 {
+	RequireIniHostPolicy(__func__);
+
 	return xxmi::host::GetIniFloat(ini_sections, section, key, def, found);
 }
 
 int GetIniInt(std::wstring_view section, std::wstring_view key, int def, bool* found, bool warn)
 {
+	RequireIniHostPolicy(__func__);
+
 	return xxmi::host::GetIniInt(ini_sections, section, key, def, found, warn);
 }
 
 bool GetIniBool(std::wstring_view section, std::wstring_view key, bool def, bool* found, bool warn)
 {
+	RequireIniHostPolicy(__func__);
+
 	return xxmi::host::GetIniBool(ini_sections, section, key, def, found, warn);
 }
 
@@ -4603,10 +4631,6 @@ void LoadConfigFile()
 	}
 
 	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
-
-	// The settings getters delegate to the portable host, which needs this
-	// backend's expression evaluator and diagnostics before the first read.
-	RegisterIniHostPolicy();
 
 	ParseIniFile(iniFile);
 	InsertBuiltInIniSections();
