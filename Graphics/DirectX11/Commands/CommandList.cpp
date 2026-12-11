@@ -4696,10 +4696,6 @@ static CommandListCommand* parse_pool_copy_operation(
 	const wchar_t* section, ResourceCopyTarget& dst, ResourceCopyTarget& src, ResourceCopyOptions options, CommandList* command_list, const wstring* ini_namespace
 )
 {
-	//LogInfoW(L"parse_pool_copy_operation dst_type=%ls, dst_mode=%ls, src_type=%ls, src_mode=%ls\n",
-	//	lookup_enum_name(ResourceCopyTargetTypeNames, dst.type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, dst.evaluation_mode),
-	//	lookup_enum_name(ResourceCopyTargetTypeNames, src.type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, src.evaluation_mode));
-
 	switch (src.type)
 	{
 	case ResourceCopyTargetType::POOL:
@@ -5216,10 +5212,6 @@ static CommandListCommand* parse_resource_copy_operation(
 	const wchar_t* section, ResourceCopyTarget& dst, ResourceCopyTarget& src, ResourceCopyOptions options, CommandList* command_list, const wstring* ini_namespace
 )
 {
-	//LogInfoW(L"parse_resource_copy_operation dst_type=%ls, dst_mode=%ls, src_type=%ls, src_mode=%ls\n",
-	//	lookup_enum_name(ResourceCopyTargetTypeNames, dst.type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, dst.evaluation_mode),
-	//	lookup_enum_name(ResourceCopyTargetTypeNames, src.type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, src.evaluation_mode));
-
 	if (!(options & ResourceCopyOptions::COPY_TYPE_MASK)) {
 		// If the copy method was not speficied make a guess.
 		// References aren't always safe (e.g. a resource can't be both
@@ -5304,10 +5296,6 @@ static CommandListCommand* parse_slot_filter_operation(
 	const wchar_t* section, ResourceCopyTarget& dst, ResourceCopyTarget& src, ResourceCopyOptions options, CommandList* command_list, const wstring* ini_namespace
 )
 {
-	//LogInfoW(L"parse_slot_filter_operation dst_type=%ls, dst_mode=%ls, src_type=%ls, src_mode=%ls\n",
-	//	lookup_enum_name(ResourceCopyTargetTypeNames, dst.type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, dst.evaluation_mode),
-	//	lookup_enum_name(ResourceCopyTargetTypeNames, src.type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, src.evaluation_mode));
-
 	if (dst.shader_type != L'p' || dst.type != ResourceCopyTargetType::SHADER_RESOURCE)
 	{
 		LogOverlayW(LOG_WARNING, L"Work in progress - slot filtering is only supported for ps-t slots\n - [%ls] @ [%ls]\n", section, ini_namespace->c_str());
@@ -5419,25 +5407,11 @@ static CommandListCommand* parse_layout_operation(
 	operation->override.match.semantic_name = std::string(arg0.begin(), arg0.end());
 	operation->override.match.input_slot = dst.slot;
 
-	//LogInfo("input_slot=%d, semantic_name=%s, semantic_index=%d ",
-	//		operation->override.match.input_slot, operation->override.match.semantic_name.c_str(), operation->override.match.semantic_index);
-
-	//switch (dst.evaluation_mode)
-	//{
-	//case ResourceCopyTargetEvaluationMode::LAYOUT_ELEMENT_FORMAT:
-	//	LogInfo("new_format=%s\n", TexFormatStr(operation->override.replace.format));
-	//	break;
-	//case ResourceCopyTargetEvaluationMode::LAYOUT_ELEMENT_OFFSET:
-	//	LogInfo("new_offset=%d\n", operation->override.replace.aligned_byte_offset);
-	//	break;
-	//}
-
 	operation->dst = std::move(dst);
 
 	return operation;
 
 bail:
-	//LogInfo("ERROR!\n");
 	delete operation;
 	return nullptr;
 }
@@ -5450,13 +5424,6 @@ void LayoutElementOperation::run(CommandListState* state)
 
 	if (state->input_layout_overrides.empty())
 		state->input_layout_overrides.reserve(16);
-
-	//LogInfo("Adding override: semantic=%s index=%u slot=%u format=%d, total_overrides=%u\n",
-	//	override.match.semantic_name.c_str(),
-	//	override.match.semantic_index,
-	//	override.match.input_slot,
-	//	override.replace.format,
-	//	state->input_layout_overrides.size());
 
 	state->input_layout_overrides.push_back(&override);
 
@@ -5472,9 +5439,6 @@ CommandListCommand* parse_pool_variable_operation(
 	const wchar_t *section, ResourceCopyTarget& dst, wstring *val, CommandList *command_list, const wstring *ini_namespace, const wchar_t* key
 )
 {
-	//LogInfoW(L"parse_pool_variable_operation dst_type=%ls, dst_mode=%ls, val=%ls\n",
-	//	lookup_enum_name(ResourceCopyTargetTypeNames, dst.type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, dst.evaluation_mode), val->c_str());
-
 	bool loading_user_config = *ini_namespace == G->config.user_config;
 
 	// Persistent user config may only assign pool variables if pool still has persistent variables enabled.

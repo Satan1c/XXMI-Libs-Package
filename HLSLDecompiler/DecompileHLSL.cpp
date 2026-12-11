@@ -5720,20 +5720,6 @@ public:
 							sprintf(buffer, "  %s = saturate(%s ? %s : %s);\n", writeTarget(op1), ci(op2).c_str(), ci(op3).c_str(), ci(op4).c_str());
 						appendOutput(buffer);
 
-						//int idx = 0;
-						//char *pop1 = strrchr(op1, '.'); *pop1 = 0;
-						//char *pop2 = strrchr(op2, '.'); if (pop2) *pop2 = 0;
-						//while (*++pop1)
-						//{
-						//if (pop1) sprintf(op5, "%s.%c", op1, *pop1); else sprintf(op5, "%s", op1);
-						//if (pop2) sprintf(op6, "%s.%c", op2, *++pop2); else sprintf(op6, "%s", op2);
-						//if (!instr->bSaturate)
-						//	sprintf(buffer, "  %s = %s ? %s : %s;\n", writeTarget(op5), ci(op6).c_str(), ci(GetSuffix(op3, idx)).c_str(), ci(GetSuffix(op4, idx)).c_str());
-						//else
-						//	sprintf(buffer, "  %s = saturate(%s ? %s : %s);\n", writeTarget(op5), ci(op6).c_str(), ci(GetSuffix(op3, idx)).c_str(), ci(GetSuffix(op4, idx)).c_str());
-						//appendOutput(buffer);
-						//	++idx;
-						//}
 						removeBoolean(op1);
 						break;
 					}

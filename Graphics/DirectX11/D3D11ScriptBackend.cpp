@@ -150,8 +150,6 @@ static void RealignInputLayoutOffsets(
 {
 	const UINT inputSlot = elements[modified_index].InputSlot;
 
-	//LogInfo("RealignInputLayoutOffsets: index=%zu slot=%u originalOffset=%u sizeDelta=%d\n", modifiedIndex, inputSlot, originalOffset, sizeDelta);
-
 	for (size_t i = 0; i < elements.size(); ++i)
 	{
 		if (i == modified_index)
@@ -168,7 +166,6 @@ static void RealignInputLayoutOffsets(
 		UINT boundary = original_format + dxgi_format_size(original_format);
 
 		if (element.AlignedByteOffset >= boundary) {
-			//LogInfo("  Element %zu offset %u -> %u\n", i, element.AlignedByteOffset, static_cast<UINT>(static_cast<INT>(element.AlignedByteOffset) + sizeDelta));
 			element.AlignedByteOffset = static_cast<UINT>(static_cast<INT>(element.AlignedByteOffset) + size_delta);
 		}
 	}
@@ -176,19 +173,6 @@ static void RealignInputLayoutOffsets(
 
 static bool MatchesInputLayoutOverride(const D3D11_INPUT_ELEMENT_DESC& element, const InputLayoutElementOverride::Match& match)
 {
-	//LogInfo("Matching override: semantic=%s index=%u slot=%u format=%s offset=%u | "
-	//	"match: semantic=%s index=%u slot=%u format=%s offset=%u\n",
-	//	element.SemanticName ? element.SemanticName : "<null>",
-	//	element.SemanticIndex,
-	//	element.InputSlot,
-	//	TexFormatStr(element.Format),
-	//	element.AlignedByteOffset,
-	//	match.semantic_name.empty() ? "<any>" : match.semantic_name.c_str(),
-	//	match.semantic_index,
-	//	match.input_slot,
-	//	TexFormatStr(match.format),
-	//	match.aligned_byte_offset);
-
 	if (!match.semantic_name.empty())
 	{
 		if (!element.SemanticName)
@@ -218,29 +202,23 @@ static bool MatchesInputLayoutOverride(const D3D11_INPUT_ELEMENT_DESC& element, 
 
 static void ApplyInputLayoutOverride(D3D11_INPUT_ELEMENT_DESC& element, const InputLayoutElementOverride::Replace& replace)
 {
-	//LogInfo("Applying override to %s\n", element.SemanticName ? element.SemanticName : "<null>");
-
 	if (!replace.semantic_name.empty())
 	{
-		//LogInfo("  SemanticName: %s -> %s\n", element.SemanticName ? element.SemanticName : "<null>", replace.semantic_name.c_str());
 		element.SemanticName = replace.semantic_name.c_str();
 	}
 
 	if (replace.semantic_index != UINT32_MAX)
 	{
-		//LogInfo("  SemanticIndex: %u -> %u\n", element.SemanticIndex, replace.semantic_index);
 		element.SemanticIndex = replace.semantic_index;
 	}
 
 	if (replace.format != DXGI_FORMAT_UNKNOWN)
 	{
-		//LogInfo("  Format: %s -> %s\n", TexFormatStr(element.Format), TexFormatStr(replace.format));
 		element.Format = replace.format;
 	}
 
 	if (replace.aligned_byte_offset != UINT32_MAX)
 	{
-		//LogInfo("  Offset: %u -> %u\n", element.AlignedByteOffset, replace.aligned_byte_offset);
 		element.AlignedByteOffset = replace.aligned_byte_offset;
 	}
 }
@@ -248,8 +226,6 @@ static void ApplyInputLayoutOverride(D3D11_INPUT_ELEMENT_DESC& element, const In
 static bool ApplyInputLayoutOverrides(std::vector<D3D11_INPUT_ELEMENT_DESC>& elements, CommandListState* state)
 {
 	bool modified = false;
-
-	//LogInfo("ApplyInputLayoutOverrides: element count=%zu\n", elements.size());
 
 	for (size_t i = 0; i < elements.size(); ++i)
 	{
@@ -272,14 +248,9 @@ static bool ApplyInputLayoutOverrides(std::vector<D3D11_INPUT_ELEMENT_DESC>& ele
 		if (!element_modified)
 			continue;
 
-		//LogInfo("Element %zu modified\n", i);
-
 		if ((element.Format != original_format) && (original_offset != D3D11_APPEND_ALIGNED_ELEMENT))
 		{
 			INT size_delta = static_cast<INT>(dxgi_format_size(element.Format)) - static_cast<INT>(dxgi_format_size(original_format));
-
-			//LogInfo("Format changed: old=%s new=%s sizeDelta=%d\n",
-			//	TexFormatStr(original_format), TexFormatStr(element.Format), size_delta);
 
 			if (size_delta != 0)
 				RealignInputLayoutOffsets(elements, i, original_offset, original_format, size_delta);
@@ -293,8 +264,6 @@ static bool ApplyInputLayoutOverrides(std::vector<D3D11_INPUT_ELEMENT_DESC>& ele
 
 void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 {
-	//LogInfo("UpdateInputLayout called\n");
-
 	xxmi::d3d11::D3D11InputLayout* current_layout = nullptr;
 
 	state->mContext->IAGetInputLayout(reinterpret_cast<ID3D11InputLayout**>(&current_layout));
@@ -302,35 +271,7 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 	if (!current_layout)
 		return;
 
-	//LogInfo("Original InputLayout elements: %u\n", current_layout->GetElementCount());
-	//for (UINT i = 0; i < current_layout->GetElementCount(); i++)
-	//{
-	//	const auto& e = current_layout->GetElements()[i];
-
-	//	LogInfo("[%u] %s index=%u slot=%u format=%s offset=%u\n",
-	//		i,
-	//		e.SemanticName ? e.SemanticName : "<null>",
-	//		e.SemanticIndex,
-	//		e.InputSlot,
-	//		TexFormatStr(e.Format),
-	//		e.AlignedByteOffset);
-	//}
-
 	std::vector<D3D11_INPUT_ELEMENT_DESC> elements(current_layout->GetElements(), current_layout->GetElements() + current_layout->GetElementCount());
-
-	//LogInfo("ApplyInputLayoutOverrides: override count=%zu\n", state->input_layout_overrides.size());
-
-	//for (size_t i = 0; i < state->input_layout_overrides.size(); i++)
-	//{
-	//	const auto& o = state->input_layout_overrides[i];
-
-	//	LogInfo("Override[%zu]: semantic='%s' index=%u slot=%u format=%s\n",
-	//		i,
-	//		o->match.semantic_name.empty() ? "<empty>" : o->match.semantic_name.c_str(),
-	//		o->match.semantic_index,
-	//		o->match.input_slot,
-	//		TexFormatStr(o->replace.format));
-	//}
 
 	if (ApplyInputLayoutOverrides(elements, state))
 	{
@@ -342,22 +283,6 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 
 		if (SUCCEEDED(hr) && new_layout)
 		{
-
-			//xxmi::d3d11::D3D11InputLayout* new_lay = static_cast<xxmi::d3d11::D3D11InputLayout*>(new_layout);
-
-			//LogInfo("NEW InputLayout elements: %u\n", new_lay->GetElementCount());
-			//for (UINT i = 0; i < new_lay->GetElementCount(); i++)
-			//{
-			//	const auto& e = new_lay->GetElements()[i];
-
-			//	LogInfo("[%u] %s index=%u slot=%u format=%s offset=%u\n",
-			//		i,
-			//		e.SemanticName ? e.SemanticName : "<null>",
-			//		e.SemanticIndex,
-			//		e.InputSlot,
-			//		TexFormatStr(e.Format),
-			//		e.AlignedByteOffset);
-			//}
 
 			state->mContext->DeferInputLayoutOverride(static_cast<xxmi::d3d11::D3D11InputLayout*>(new_layout));
 		}

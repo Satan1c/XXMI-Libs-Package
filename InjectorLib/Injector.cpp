@@ -129,30 +129,17 @@ out_close:
 DLL_EXPORT int HookLibrary(LPCWSTR module_path, HHOOK *hook, HANDLE *mutex)
 {
 	FARPROC fn;
-	//wchar_t module_full_path[MAX_PATH];
-
-	//printf("Hooking %S", module_path);
-
 	*mutex = CreateMutexA(0, FALSE, "Local\\3DMigotoLoader");
 	if (GetLastError() == ERROR_ALREADY_EXISTS) {
 		return 100;
 	}
 
-	//GetModuleFileName(NULL, module_full_path, MAX_PATH);
-	//printf("WorkDir %S\n\n", module_full_path);
-
-	// For relative path:
-	//SetDllDirectory(L"SUBDIR");
 	//module = LoadLibraryExW(L"d3d11.dll", NULL, LOAD_LIBRARY_SEARCH_USER_DIRS | LOAD_LIBRARY_SEARCH_SYSTEM32);
 
 	*module = LoadLibraryExW(module_path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
 	if (!*module) {
-		//printf("Error loading dll: %d/n", GetLastError());
 		return 200;
 	}
-
-	//GetModuleFileName(module, module_full_path, MAX_PATH);
-	//printf("Loaded %S\n\n", module_full_path);
 
 	// Check if dll has CBTProc callback
 	fn = GetProcAddress(*module, "CBTProc");

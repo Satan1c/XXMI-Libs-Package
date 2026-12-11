@@ -184,10 +184,6 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 			handle_info->data_hash = data_hash;
 
 			// XXX: This is only used for hash tracking, which we
-			// don't enable for buffers for performance reasons:
-			// if (pDesc)
-			//	memcpy(&handle_info->descBuf, pDesc, sizeof(D3D11_BUFFER_DESC));
-
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			// For stat collection and hash contamination tracking:
@@ -232,9 +228,6 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_
 			handle_info->orig_hash = hash;
 			handle_info->data_hash = data_hash;
 
-			// TODO: For hash tracking if we ever need it for Texture1Ds:
-			// if (pDesc)
-			// 	memcpy(&handle_info->desc1D, pDesc, sizeof(D3D11_TEXTURE1D_DESC));
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
