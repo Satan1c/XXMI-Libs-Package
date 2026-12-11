@@ -73,13 +73,6 @@ add_library(xxmi_script STATIC
   Script/Host/IniHost.cpp)
 target_link_libraries(xxmi_script PUBLIC xxmi_core)
 
-# Header-only Vulkan skeleton: references no Vk* types, so it compiles
-# without the Vulkan SDK.
-add_library(xxmi_vulkan INTERFACE)
-target_link_libraries(xxmi_vulkan INTERFACE xxmi_script)
-target_sources(xxmi_vulkan INTERFACE
-  "${CMAKE_CURRENT_SOURCE_DIR}/Graphics/Vulkan/VulkanScriptBackend.h")
-
 if(XXMI_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)

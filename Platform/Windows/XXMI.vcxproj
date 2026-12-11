@@ -313,7 +313,6 @@
     <ClInclude Include="..\..\Graphics\Common\GraphicsMetadata.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.h" />
     <ClInclude Include="..\..\Graphics\DirectX12\D3D12CommandQueue.h" />
-    <ClInclude Include="..\..\Graphics\Vulkan\VulkanScriptBackend.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Objects.h" />
     <ClInclude Include="..\..\Script\Ini\IniProgram.h" />
     <ClInclude Include="..\..\Core\Hash.h" />

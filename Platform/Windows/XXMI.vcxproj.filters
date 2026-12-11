@@ -629,9 +629,6 @@
     <ClInclude Include="..\..\Graphics\DirectX12\D3D12CommandQueue.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\Vulkan\VulkanScriptBackend.h">
-      <Filter>COM Wrappers</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Objects.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>

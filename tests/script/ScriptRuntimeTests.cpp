@@ -8,7 +8,7 @@
 #include "../../Core/Runtime/ScriptProgram.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
 #include "../../Core/State/CoreState.h"
-#include "../../Graphics/Vulkan/VulkanScriptBackend.h"
+#include "ScriptTestRunner.h"
 #include "tests/test_support.h"
 
 #include <cmath>
