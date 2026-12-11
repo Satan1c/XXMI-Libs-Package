@@ -31,6 +31,14 @@ class UnresolvedIncludeTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_quoted_include_resolves_through_include_dir(self):
+        self.checker.INCLUDE_DIRS = ["Shared"]
+        (self.checker.ROOT / "Shared").mkdir()
+        (self.checker.ROOT / "Shared" / "shared.h").write_text("")
+        (self.checker.ROOT / "Core" / "a.cpp").write_text('#include "shared.h"\n')
+
+        self.assertEqual(list(self.checker.findings()), [])
+
     def test_quoted_include_is_reported_and_angle_system_include_is_not(self):
         found = list(self.checker.findings())
 

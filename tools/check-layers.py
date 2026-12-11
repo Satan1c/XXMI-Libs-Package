@@ -11,6 +11,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Repo-relative include dirs, in the order of XXMI_INCLUDE_DIRS in
+# cmake/windows-targets.cmake. The repo root is searched before these.
+INCLUDE_DIRS = [
+    "HLSLDecompiler",
+    "D3D_Shaders",
+    "BinaryDecompiler",
+    "BinaryDecompiler/include",
+    "ThirdPartyLibs/d3d12/include/directx",
+    "ThirdPartyLibs/d3d911on12/include",
+    "vcpkg-installed/x64-windows-static/include",
+    "vcpkg-installed/x64-windows-static/include/directxtk",
+    "ThirdPartyLibs/WindowsSDK",
+    "ThirdPartyLibs/CRC32C",
+    "ThirdPartyLibs/utfcpp/source",
+    "ThirdPartyLibs/ReShade/include",
+    "ThirdPartyLibs/ReShade/res",
+    "ThirdPartyLibs/ReShade/source",
+    "ThirdPartyLibs/ReShade/source/d3d11",
+    "ThirdPartyLibs/ReShade/source/d3d12",
+    "ThirdPartyLibs/ReShade/source/dxgi",
+]
+
 # Longest prefix wins, so Graphics/Common and Graphics/DirectX11 stay
 # separate layers although both live under Graphics/.
 LAYER_DIRS = {
@@ -52,9 +74,10 @@ def layer_of(path: Path):
     return None
 
 
-def resolve(including: Path, target: str, quoted: bool):
-    # Angle includes skip the including file's own directory.
-    bases = (including.parent, ROOT) if quoted else (ROOT,)
+def resolve(including: Path, target: str):
+    # One search order for both forms: the checker needs the file a
+    # header names, not the compiler's exact rule for <>.
+    bases = [including.parent, ROOT, *(ROOT / d for d in INCLUDE_DIRS)]
     for base in bases:
         candidate = (base / target).resolve()
         if candidate.is_file():
@@ -85,7 +108,7 @@ def findings():
     for path, number, target, quoted in includes():
         rel = path.relative_to(ROOT).as_posix()
         key = f"{rel} -> {target}"
-        resolved = resolve(path, target, quoted)
+        resolved = resolve(path, target)
 
         # An angle include that finds no project file is a system header.
         if resolved is None:
