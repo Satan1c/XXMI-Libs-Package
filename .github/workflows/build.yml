@@ -66,11 +66,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Configure
-        run: cmake -S . -B build/portable -DXXMI_BUILD_TESTS=ON -DXXMI_SANITIZERS=ON -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
-
-      - name: Build
-        run: cmake --build build/portable -j $(nproc)
-
-      - name: Test
-        run: ctest --test-dir build/portable --output-on-failure
+      - name: Configure, build and test
+        # Same entry point developers use (make test); CI only pins the
+        # compiler for the matrix and scales jobs to the runner.
+        run: make test JOBS=$(nproc) COMPILER=${{ matrix.compiler }}
