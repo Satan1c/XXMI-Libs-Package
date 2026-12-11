@@ -47,10 +47,14 @@ int main()
 	EXPECT_TRUE(find_global_variable(L"$foo", &other, &target));
 	EXPECT_TRUE(target && target->fval == 1.0f);
 
-	// find_local_variable: the scope maps hold pointers:
+	// find_local_variable: the scope maps hold pointers. Production stores
+	// addresses of externally-owned variables (CommandList.cpp:284 keeps
+	// &static_vars elements); the scope never owns them. Mirror that with a
+	// stack object so the test adds no allocation of its own:
 	VariableScope scope;
 	scope.emplace_front();
-	scope.front()[L"$local"] = new ScriptVariable(L"$local", 5.0f, VariableFlags::NONE);
+	const ScriptVariable local_var(L"$local", 5.0f, VariableFlags::NONE);
+	scope.front()[L"$local"] = const_cast<ScriptVariable *>(&local_var);
 	ScriptVariable *lvar = nullptr;
 	EXPECT_TRUE(find_local_variable(L"$local", &scope, &lvar));
 	EXPECT_TRUE(lvar && lvar->fval == 5.0f);
