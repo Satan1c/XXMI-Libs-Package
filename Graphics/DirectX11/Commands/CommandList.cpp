@@ -1903,6 +1903,7 @@ void CopyCommandListCommand::finalise()
 	portable.warn = [](const wchar_t *message) {
 		LogOverlayW(LOG_NOTICE, L"%ls", message);
 	};
+	portable.ini_line = ini_line;
 }
 
 void CopyCommandListCommand::run(CommandListState* state)
@@ -9294,7 +9295,14 @@ void ConditionalSlotCopyOperation::finalise()
 		portable_branch.run_branch = [this, op](xxmi::ExecutionContext &context) {
 			// Hand our own deferred binding to whichever branch matched,
 			// and let its operation run with its own dst/src/options,
-			// exactly as if it had run standalone:
+			// exactly as if it had run standalone.
+			// Outside a batch there is nothing to hand over,
+			// so the shared branch op is left untouched:
+			if (!deferred) {
+				op->run(&as_d3d11_state(context));
+				return;
+			}
+
 			op->deferred = deferred;
 			op->run(&as_d3d11_state(context));
 			op->deferred = nullptr;
