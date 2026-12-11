@@ -9,7 +9,6 @@
 #include "../../Script/Runtime/ScriptProgram.h"
 
 #include <functional>
-#include <string>
 
 namespace xxmi {
 
