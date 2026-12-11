@@ -127,25 +127,70 @@ jobs:
             if (!(Test-Path -LiteralPath $MsbuildPath)) { throw "Missing MSBuild output: $MsbuildPath" }
             if (!(Test-Path -LiteralPath $CmakePath)) { throw "Missing CMake output: $CmakePath" }
 
+            # Size is reported but NOT a hard failure: two builds with identical
+            # exports/imports can still differ in size because the linker lays
+            # out sections/alignment differently per build system. The plan's
+            # parity gate is symbol-level (D15); size is diagnostic only.
             $msSize = (Get-Item -LiteralPath $MsbuildPath).Length
             $cmSize = (Get-Item -LiteralPath $CmakePath).Length
-            if ($msSize -ne $cmSize) {
-              $script:failures += "${Name}: size differs (msbuild=$msSize cmake=$cmSize)"
+            Write-Host "${Name}: size msbuild=$msSize cmake=$cmSize (diff=$($msSize - $cmSize))"
+
+            # Export symbol names: dumpbin /EXPORTS lines look like
+            #   n ordinal rva name [forwarded]
+            # Keep only the name token (field 4+), dropping ordinal/rva/forward.
+            $msExports = & $dumpbin.FullName /EXPORTS $MsbuildPath 2>&1 |
+              ForEach-Object { $_.ToString() } |
+              Where-Object { $_ -match '^\s*\d+\s+\d+\s+[0-9A-Fa-f]+\s+(\S+)' } |
+              ForEach-Object { $Matches[1] } | Sort-Object -Unique
+            $cmExports = & $dumpbin.FullName /EXPORTS $CmakePath 2>&1 |
+              ForEach-Object { $_.ToString() } |
+              Where-Object { $_ -match '^\s*\d+\s+\d+\s+[0-9A-Fa-f]+\s+(\S+)' } |
+              ForEach-Object { $Matches[1] } | Sort-Object -Unique
+
+            $exportDiff = Compare-Object -ReferenceObject $msExports -DifferenceObject $cmExports
+            if ($exportDiff) {
+              $script:failures += "${Name}: export symbols differ:"
+              $script:failures += ($exportDiff | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" })
             }
 
-            foreach ($section in @("/EXPORTS", "/IMPORTS")) {
-              $msDump = & $dumpbin.FullName $section $MsbuildPath 2>&1 |
-                ForEach-Object { $_.ToString().Trim() } |
-                Where-Object { $_ -ne "" } | Sort-Object
-              $cmDump = & $dumpbin.FullName $section $CmakePath 2>&1 |
-                ForEach-Object { $_.ToString().Trim() } |
-                Where-Object { $_ -ne "" } | Sort-Object
-
-              $diff = Compare-Object -ReferenceObject $msDump -DifferenceObject $cmDump
-              if ($diff) {
-                $script:failures += "${Name}: dumpbin ${section} differs:"
-                $script:failures += ($diff | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" })
+            # Imported module + function names. dumpbin /IMPORTS output format:
+            #   Section contains the following imports:
+            #     KERNEL32.dll       <- indented DLL name (no address)
+            #       ... metadata lines (Import Address Table, time date stamp, etc.)
+            #       12345678 CreateFileA   <- hex address/index + function name
+            # Keep only the DLL names and function names, drop everything else.
+            function Get-ImportNames {
+              param([string]$Path)
+              $names = @()
+              $currentDll = $null
+              foreach ($line in (& $dumpbin.FullName /IMPORTS $Path 2>&1)) {
+                $t = $line.ToString()
+                if ($t -match '^\s*Section contains') { continue }
+                if ($t -match '^\s*Dump of file') { continue }
+                if ($t -match '^\s*File Type') { continue }
+                if ($t -match '^\s*Summary') { continue }
+                if ($t -match '^\s*[0-9A-Fa-f]+\s+\.') { continue }   # section summary line
+                # A DLL name line: indented, ends with .dll/.DLL/.ocx/.DRV/.sys (no address)
+                if ($t -match '^\s+(\S+\.(dll|DLL|ocx|drv|DRV|sys|SYS))\s*$') {
+                  $currentDll = $Matches[1]
+                  $names += $currentDll
+                  continue
+                }
+                # A function line: indented, starts with hex address/index, then name
+                if ($currentDll -and $t -match '^\s+[0-9A-Fa-f]+\s+([A-Za-z_?@][A-Za-z0-9_?@]*)') {
+                  $names += "$currentDll!$($Matches[1])"
+                }
               }
+              return $names | Sort-Object -Unique
+            }
+
+            $msImports = Get-ImportNames -Path $MsbuildPath
+            $cmImports = Get-ImportNames -Path $CmakePath
+
+            $importDiff = Compare-Object -ReferenceObject $msImports -DifferenceObject $cmImports
+            if ($importDiff) {
+              $script:failures += "${Name}: import symbols differ:"
+              $script:failures += ($importDiff | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" })
             }
           }
 
