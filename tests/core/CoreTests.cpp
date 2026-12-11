@@ -4,7 +4,7 @@
 
 #include "../../Core/Hash.h"
 #include "../../Core/ShaderRegexText.h"
-#include "../../Core/EnumName.h"
+#include "../../Graphics/Common/EnumName.h"
 #include "../../Core/IniParam.h"
 #include "../../Core/PoolIndex.h"
 #include "../../Core/FlatHashMap.h"

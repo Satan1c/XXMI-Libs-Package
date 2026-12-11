@@ -17,7 +17,7 @@
 
 #include "FlatHashMap.h"
 #include "Hash.h"
-#include "EnumName.h"
+#include "../Graphics/Common/EnumName.h"
 
 namespace xxmi::core {
 

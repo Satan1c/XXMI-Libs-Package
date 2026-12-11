@@ -612,7 +612,7 @@
     <ClInclude Include="..\..\..\Core\FlatHashMap.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\Core\EnumName.h">
+    <ClInclude Include="..\..\..\Graphics\Common\EnumName.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Core\ShaderRegexText.h">

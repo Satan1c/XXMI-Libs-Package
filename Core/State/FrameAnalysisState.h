@@ -1,7 +1,7 @@
 #pragma once
 
 #include <unordered_set>
-#include "../EnumName.h"
+#include "../../Graphics/Common/EnumName.h"
 #include "PathCapacity.h"
 
 enum class FrameAnalysisOptions {

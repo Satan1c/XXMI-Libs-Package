@@ -1,7 +1,7 @@
 // EnumName edge cases: the empty-query matches the FIRST table entry
 // (enum_icmp_range returns 0 for len 0, which _wcsnicmp treats as a match),
 // and the prefix-vs-whole-string boundary.
-#include "../../Core/EnumName.h"
+#include "../../Graphics/Common/EnumName.h"
 #include "tests/test_support.h"
 
 using namespace xxmi;

@@ -230,7 +230,7 @@ static DECLSPEC_NORETURN void DoubleBeepExit()
 
 // -----------------------------------------------------------------------------------------------
 
-// lookup_enum_val / lookup_enum_name / EnumName_t moved to Core/EnumName.h;
+// lookup_enum_val / lookup_enum_name / EnumName_t moved to Graphics/Common/EnumName.h;
 // the using-declarations below keep every call site unchanged, including
 // the explicit instantiations. The Core bodies use ASCII towlower compares
 // instead of _wcsicmp/_wcsnicmp (all enum-name tables are ASCII).

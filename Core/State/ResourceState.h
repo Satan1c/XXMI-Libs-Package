@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <set>
-#include "../EnumName.h"
+#include "../../Graphics/Common/EnumName.h"
 
 enum class ShaderHashType {
 	INVALID = -1,

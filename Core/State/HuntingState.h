@@ -4,7 +4,7 @@
 #include <ctime>
 #include <set>
 #include <unordered_map>
-#include "../EnumName.h"
+#include "../../Graphics/Common/EnumName.h"
 
 enum HuntingMode {
 	HUNTING_MODE_DISABLED = 0,

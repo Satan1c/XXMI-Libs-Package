@@ -1,7 +1,7 @@
 #pragma once
 // Less dependencies for inclusion in Hooked*.cpp that cannot include certain headers
 
-#include "../../Core/EnumName.h"
+#include "EnumName.h"
 
 // Grant enums sensible powers that were taken away when C++ ignored C
 // MS already defines a macro DEFINE_ENUM_FLAG_OPERATORS that goes part way,
@@ -26,13 +26,13 @@ inline bool operator && (    bool a,  ENUMTYPE b) { return (((int)a) && ((int)b)
 inline bool operator && (ENUMTYPE a,      bool b) { return (((int)a) && ((int)b)); } \
 inline bool operator ! (ENUMTYPE a) { return (!((int)a)); }
 
-// EnumName_t moved to Core/EnumName.h; the alias keeps this header's callers
-// unchanged:
+// EnumName_t moved to EnumName.h;
+// the alias keeps this header's callers unchanged:
 template <class T1, class T2>
 using EnumName_t = xxmi::EnumName_t<T1, T2>;
 
 // SENSIBLE_ENUM stays here (it expands inline in the backend); the portable
-// Core/EnumName.h carries its own copy for Core translation units.
+// EnumName.h carries its own copy for Core translation units.
 
 const char* find_ini_section_lite(const char *buf, const char *section_name);
 bool find_ini_setting_lite(const char *buf, const char *setting, char *ret, size_t n);

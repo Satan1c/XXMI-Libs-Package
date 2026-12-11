@@ -305,7 +305,7 @@
     <ClInclude Include="..\..\Script\Ini\IniProgram.h" />
     <ClInclude Include="..\..\Core\Hash.h" />
     <ClInclude Include="..\..\Core\FlatHashMap.h" />
-    <ClInclude Include="..\..\Core\EnumName.h" />
+    <ClInclude Include="..\..\Graphics\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\ShaderRegexText.h" />
     <ClInclude Include="..\..\Core\IniParam.h" />
     <ClInclude Include="..\..\Core\FpsCounter.h" />

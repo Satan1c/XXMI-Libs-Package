@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../EnumName.h"
+#include "../../Graphics/Common/EnumName.h"
 
 enum class GetResolutionFrom {
 	INVALID       = -1,
