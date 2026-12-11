@@ -23,7 +23,9 @@ cd XXMI-Libs-Package
 
 The `master` branch is the recommended starting point for a standard build. Use another branch only when you specifically intend to build that branch's development state.
 
-## Build in Visual Studio
+## Build in Visual Studio (canonical path)
+
+> **Note:** the CMake path below is under active parity validation; both paths produce identical DLLs (CI-proven).
 
 1. Open `StereovisionHacks.sln` in Visual Studio 2022.
 2. Select the `x64` platform.
@@ -52,29 +54,36 @@ Dependencies are installed locally in `vcpkg-installed/`, while the vcpkg checko
 
 Subsequent builds check the dependency state and skip restoration when the pinned inputs and installed libraries are already up to date.
 
-## Command-Line Build
+## Command-Line Build (CMake)
 
-Open **Developer PowerShell for Visual Studio 2022**, navigate to the repository root, and run the desired build command.
+Requires CMake 4.5+ and Visual Studio 2022 (or Build Tools) — the CMake
+Visual Studio generator selects the toolset itself; no Developer prompt
+needed.
 
-Release:
-
-```powershell
-.\tools\build.ps1 -Configuration Release -Rebuild
-```
-
-Zip Release:
+Configure once:
 
 ```powershell
-.\tools\build.ps1 -Configuration "Zip Release" -Rebuild
+cmake --preset windows-release
 ```
 
-Debug:
+Build (choose one configuration; the configure step is shared, multi-config):
 
 ```powershell
-.\tools\build.ps1 -Configuration Debug -Rebuild
+cmake --build --preset windows-debug
+cmake --build --preset windows-release
+cmake --build --preset windows-zip-release
 ```
 
-The build script invokes MSBuild and performs dependency restoration automatically.
+Dependencies and the version header are restored/generated automatically
+before the first compile of each target (same fingerprint-cached logic as
+the Visual Studio path). To skip both (e.g. in CI after a one-time restore):
+
+```powershell
+cmake --preset windows-release -DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON
+```
+
+Outputs land in the same directories as the Visual Studio/MSBuild path
+(see Build Output below).
 
 To restore dependencies without compiling:
 
@@ -82,7 +91,7 @@ To restore dependencies without compiling:
 .\tools\restore-deps.ps1
 ```
 
-This step is optional when building through Visual Studio or `tools/build.ps1`, because dependency restoration is already integrated into the normal build process.
+This step is optional when building through Visual Studio or the CMake presets, because dependency restoration is already integrated into the normal build process.
 
 ## Dependencies
 
@@ -112,4 +121,4 @@ The compiled DLL and supporting files are placed in the corresponding configurat
 | Release | `x64/Release/` |
 | Zip Release | `x64/Zip Release/` |
 
-The main Direct3D 11 library is named `d3d11.dll`.
+The main Direct3D 11 library is named `d3d11.dll`. Each configuration directory also contains the corresponding import library. The DirectX 12 library is built into a `d3d12/` subdirectory of the configuration directory: `x64/<Config>/d3d12/`.
