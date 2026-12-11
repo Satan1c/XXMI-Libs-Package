@@ -10,8 +10,8 @@
 #include "../../Graphics/Common/GraphicsBackend.h"
 #include "../../Graphics/DirectX12/D3D12ScriptBackend.h"
 #include "../../Graphics/Vulkan/VulkanScriptBackend.h"
+#include "tests/test_support.h"
 
-#include <cassert>
 #include <cmath>
 #include <limits>
 #include <sstream>
@@ -134,26 +134,26 @@ void TestIniParsing()
 	std::wistringstream main(L"[Settings]\nkey = first; inline\nKEY = second\n"
 			L"[CommandListMain]\nif 1\nrun = first\nrun = second\nendif\n");
 	ParseIniStream(sections, main, nullptr, policy);
-	assert(sections.at(L"settings").kv_map.at(L"KEY") == L"first; inline");
-	assert(sections.at(L"Settings").kv_vec.size() == 2);
+	EXPECT_TRUE(sections.at(L"settings").kv_map.at(L"KEY") == L"first; inline");
+	EXPECT_EQ(sections.at(L"Settings").kv_vec.size(), (size_t)2);
 	const auto &commands = sections.at(L"commandlistmain").kv_vec;
-	assert(commands.size() == 4 && commands.front().raw_line == L"if 1");
-	assert(commands[1].second == L"first" && commands[2].second == L"second");
-	assert(warnings == std::vector<std::wstring>{L"Duplicate key found: KEY\n - [Settings] @ []\n"});
+	EXPECT_TRUE(commands.size() == 4 && commands.front().raw_line == L"if 1");
+	EXPECT_TRUE(commands[1].second == L"first" && commands[2].second == L"second");
+	EXPECT_TRUE(warnings == std::vector<std::wstring>{L"Duplicate key found: KEY\n - [Settings] @ []\n"});
 
 	const std::wstring source = L"source";
 	std::wistringstream included(L"namespace = renamed\n[Settings]\nkey = included\n"
 			L"[CommandListMod]\nrun = included\n");
 	ParseIniStream(sections, included, &source, policy);
-	assert(sections.at(L"settings").kv_map.at(L"key") == L"included");
+	EXPECT_TRUE(sections.at(L"settings").kv_map.at(L"key") == L"included");
 	const auto &section = sections.at(L"CommandList\\renamed\\Mod");
-	assert(section.ini_namespace == L"renamed" && section.ini_path == L"source");
-	assert(section.kv_vec.front().ini_namespace == L"renamed");
+	EXPECT_TRUE(section.ini_namespace == L"renamed" && section.ini_path == L"source");
+	EXPECT_TRUE(section.kv_vec.front().ini_namespace == L"renamed");
 
 	std::wistringstream excluded(L"condition = 0\n[Settings]\nkey = ignored\n");
 	ParseIniStream(sections, excluded, &source, policy);
-	assert(sections.at(L"settings").kv_map.at(L"key") == L"included");
-	assert(warnings.size() == 1);
+	EXPECT_TRUE(sections.at(L"settings").kv_map.at(L"key") == L"included");
+	EXPECT_EQ(warnings.size(), (size_t)1);
 }
 
 void TestIniProgram()
@@ -177,31 +177,31 @@ void TestIniProgram()
 
 	CompileIniProgram(L"Test", entries, pre, &post, whitelist, L"user",
 		[&](const IniCommandLine &line) {
-			assert(std::wstring_view(line.section) == L"Test");
-			assert(line.pre == &pre && line.post == &post);
-			assert(pre.scope && pre.scope == post.scope);
-			assert(!pre.post && post.post);
+			EXPECT_TRUE(std::wstring_view(line.section) == L"Test");
+			EXPECT_TRUE(line.pre == &pre && line.post == &post);
+			EXPECT_TRUE(pre.scope && pre.scope == post.scope);
+			EXPECT_TRUE(!pre.post && post.post);
 			if (std::wstring_view(line.key) != L"run")
 				return false;
 
 			if (parsed == 0) {
-				assert(line.explicit_destination == &pre && line.destination == &pre);
-				assert(*line.value == L"first" && *line.raw == L"pre run = first");
+				EXPECT_TRUE(line.explicit_destination == &pre && line.destination == &pre);
+				EXPECT_TRUE(*line.value == L"first" && *line.raw == L"pre run = first");
 			} else if (parsed == 1) {
-				assert(line.explicit_destination == &post && line.destination == &post);
-				assert(*line.value == L"second");
+				EXPECT_TRUE(line.explicit_destination == &post && line.destination == &post);
+				EXPECT_TRUE(*line.value == L"second");
 			} else {
-				assert(line.explicit_destination == nullptr && line.destination == &pre);
+				EXPECT_TRUE(line.explicit_destination == nullptr && line.destination == &pre);
 			}
 			++parsed;
 			return true;
 		},
 		[](const std::wstring &message) { warnings.push_back(message); });
 
-	assert(parsed == 3 && pre.scope == nullptr && post.scope == nullptr);
-	assert(warnings.size() == 2);
-	assert(warnings[0] == L"Duplicate non-command list key found: mode\n - [Test]\n");
-	assert(warnings[1] == L"Unrecognised entry: unknown = no\n - [Test] @ [mod]\n");
+	EXPECT_TRUE(parsed == 3 && pre.scope == nullptr && post.scope == nullptr);
+	EXPECT_EQ(warnings.size(), (size_t)2);
+	EXPECT_TRUE(warnings[0] == L"Duplicate non-command list key found: mode\n - [Test]\n");
+	EXPECT_TRUE(warnings[1] == L"Unrecognised entry: unknown = no\n - [Test] @ [mod]\n");
 }
 
 struct NoopCommand : ScriptCommand {
@@ -227,37 +227,37 @@ void TestConditionalBranches()
 	pre.commands = {outer, marker, inner, body, marker, fallback};
 	post.commands = {outer, marker, inner, fallback};
 
-	assert(CloseConditionalBranches(pre, false));
-	assert(CloseConditionalBranches(post, true));
-	assert(outer->pre_finalised && outer->post_finalised && outer->has_nested_else_if);
-	assert(pre.commands.size() == 1 && post.commands.size() == 1);
-	assert(outer->false_commands_pre->commands == ScriptProgram::Commands{inner});
-	assert(outer->false_commands_post->commands == ScriptProgram::Commands{inner});
-	assert(inner->true_commands_pre->commands == ScriptProgram::Commands{body});
-	assert(inner->false_commands_pre->commands == ScriptProgram::Commands{fallback});
-	assert(inner->true_commands_post->commands == ScriptProgram::Commands{fallback});
-	assert(inner->false_commands_post->commands.empty());
-	assert(!CloseConditionalBranches(pre, false));
+	EXPECT_TRUE(CloseConditionalBranches(pre, false));
+	EXPECT_TRUE(CloseConditionalBranches(post, true));
+	EXPECT_TRUE(outer->pre_finalised && outer->post_finalised && outer->has_nested_else_if);
+	EXPECT_TRUE(pre.commands.size() == 1 && post.commands.size() == 1);
+	EXPECT_TRUE(outer->false_commands_pre->commands == ScriptProgram::Commands{inner});
+	EXPECT_TRUE(outer->false_commands_post->commands == ScriptProgram::Commands{inner});
+	EXPECT_TRUE(inner->true_commands_pre->commands == ScriptProgram::Commands{body});
+	EXPECT_TRUE(inner->false_commands_pre->commands == ScriptProgram::Commands{fallback});
+	EXPECT_TRUE(inner->true_commands_post->commands == ScriptProgram::Commands{fallback});
+	EXPECT_TRUE(inner->false_commands_post->commands.empty());
+	EXPECT_TRUE(!CloseConditionalBranches(pre, false));
 }
 
 void TestVariableLookup()
 {
 	const std::wstring source = L"Mods\\Example";
 	const std::wstring empty;
-	assert(valid_variable_name(L"$variable_1"));
-	assert(!valid_variable_name(L"$1variable"));
+	EXPECT_TRUE(valid_variable_name(L"$variable_1"));
+	EXPECT_TRUE(!valid_variable_name(L"$1variable"));
 
 	auto name = get_namespaced_var_name_lower(L"$value", &source);
-	assert(name == L"$\\mods\\example\\value");
+	EXPECT_TRUE(name == L"$\\mods\\example\\value");
 	command_list_globals.try_emplace(L"$value", L"$value", 1, VariableFlags::GLOBAL);
 	command_list_globals.try_emplace(name, name, 2, VariableFlags::GLOBAL);
 
 	ScriptVariable *value = nullptr;
-	assert(find_global_variable(L"$VALUE", &source, &value) && value->fval == 2);
-	assert(find_global_variable(L"$VALUE", &empty, &value) && value->fval == 1);
+	EXPECT_TRUE(find_global_variable(L"$VALUE", &source, &value) && value->fval == 2);
+	EXPECT_TRUE(find_global_variable(L"$VALUE", &empty, &value) && value->fval == 1);
 
 	command_list_globals.erase(name);
-	assert(find_global_variable(L"$VALUE", &source, &value) && value->fval == 1);
+	EXPECT_TRUE(find_global_variable(L"$VALUE", &source, &value) && value->fval == 1);
 	command_list_globals.clear();
 }
 
@@ -275,11 +275,11 @@ void TestCommandRegistry()
 			*line.value += L" second";
 			return true;
 		},
-		[](const IniCommandLine &) { assert(false); return true; },
+		[](const IniCommandLine &) { EXPECT_TRUE(false); return true; },
 	};
 
-	assert(ParseScriptCommand(line, parsers));
-	assert(value == L"input first second");
+	EXPECT_TRUE(ParseScriptCommand(line, parsers));
+	EXPECT_TRUE(value == L"input first second");
 }
 
 struct RecordCommand : ScriptCommand {
@@ -293,9 +293,9 @@ struct RecordCommand : ScriptCommand {
 
 	void run(ExecutionContext &context) override
 	{
-		assert(context.event.api == api);
-		assert(context.event.type == GraphicsEventType::Draw);
-		assert(context.event.draw && context.event.draw->VertexCount == 3);
+		EXPECT_TRUE(context.event.api == api);
+		EXPECT_TRUE(context.event.type == GraphicsEventType::Draw);
+		EXPECT_TRUE(context.event.draw && context.event.draw->VertexCount == 3);
 		calls.push_back(context.recursion);
 		context.aborted = abort;
 	}
@@ -321,65 +321,65 @@ void TestRuntime()
 	source.commands.push_back(std::make_shared<RecordCommand>(calls, GraphicsApi::Vulkan, true));
 	source.commands.push_back(std::make_shared<RecordCommand>(calls, GraphicsApi::Vulkan));
 
-	assert(destination.SetSourceCommandList(&source));
-	assert(!source.SetSourceCommandList(&destination));
-	assert(&BranchForPhase(context, source, destination) == &source);
+	EXPECT_TRUE(destination.SetSourceCommandList(&source));
+	EXPECT_TRUE(!source.SetSourceCommandList(&destination));
+	EXPECT_TRUE(&BranchForPhase(context, source, destination) == &source);
 	context.post = true;
-	assert(&BranchForPhase(context, source, destination) == &destination);
+	EXPECT_TRUE(&BranchForPhase(context, source, destination) == &destination);
 
 	Observer observer;
 	RunScriptProgram(destination, context, true, &observer);
-	assert(calls == std::vector<int>{1});
-	assert(observer.order == "{+-}");
-	assert(context.aborted && context.recursion == 0);
+	EXPECT_TRUE(calls == std::vector<int>{1});
+	EXPECT_TRUE(observer.order == "{+-}");
+	EXPECT_TRUE(context.aborted && context.recursion == 0);
 
 	context.aborted = false;
 	context.recursion = 257;
 	RunScriptProgram(destination, context, true, &observer);
-	assert(calls.size() == 1 && observer.order == "{+-}!");
+	EXPECT_TRUE(calls.size() == 1 && observer.order == "{+-}!");
 
 	d3d12::ScriptContext dx12(GraphicsEventType::Draw, &draw, nullptr, nullptr, false);
 	ScriptProgram program;
 	program.commands.push_back(std::make_shared<RecordCommand>(calls, GraphicsApi::DirectX12));
 	d3d12::RunScript(program, dx12);
-	assert(calls.size() == 2 && dx12.recursion == 0);
+	EXPECT_TRUE(calls.size() == 2 && dx12.recursion == 0);
 }
 
 void TestExpressionLiterals()
 {
 	float value;
 	std::size_t length;
-	assert(ParseFloatToken(L"0b101+4", value, length) && value == 5 && length == 5);
-	assert(ParseFloatToken(L"+.5*2", value, length) && value == 0.5f && length == 3);
-	assert(ParseFloatToken(L"-1e999", value, length) && std::isinf(value) && std::signbit(value));
-	assert(ParseFloatToken(L"-1e-999", value, length) && value == 0 && std::signbit(value));
-	assert(!ParseFloatToken(L"not-a-number", value, length));
-	assert(TryParseFloatLiteral(L"", value) && value == 0);
-	assert(TryParseFloatLiteral(L"0x1p3", value) && value == 8);
-	assert(!TryParseFloatLiteral(L"1+2", value));
+	EXPECT_TRUE(ParseFloatToken(L"0b101+4", value, length) && value == 5 && length == 5);
+	EXPECT_TRUE(ParseFloatToken(L"+.5*2", value, length) && value == 0.5f && length == 3);
+	EXPECT_TRUE(ParseFloatToken(L"-1e999", value, length) && std::isinf(value) && std::signbit(value));
+	EXPECT_TRUE(ParseFloatToken(L"-1e-999", value, length) && value == 0 && std::signbit(value));
+	EXPECT_TRUE(!ParseFloatToken(L"not-a-number", value, length));
+	EXPECT_TRUE(TryParseFloatLiteral(L"", value) && value == 0);
+	EXPECT_TRUE(TryParseFloatLiteral(L"0x1p3", value) && value == 8);
+	EXPECT_TRUE(!TryParseFloatLiteral(L"1+2", value));
 	int integer;
-	assert(TryParseIntLiteral(L"  +32", integer) && integer == 32);
-	assert(TryParseIntLiteral(L"999999999999999999999", integer) && integer == std::numeric_limits<int>::max());
-	assert(TryParseIntLiteral(L"-999999999999999999999", integer) && integer == std::numeric_limits<int>::min());
-	assert(!TryParseIntLiteral(L"1.1", integer));
+	EXPECT_TRUE(TryParseIntLiteral(L"  +32", integer) && integer == 32);
+	EXPECT_TRUE(TryParseIntLiteral(L"999999999999999999999", integer) && integer == std::numeric_limits<int>::max());
+	EXPECT_TRUE(TryParseIntLiteral(L"-999999999999999999999", integer) && integer == std::numeric_limits<int>::min());
+	EXPECT_TRUE(!TryParseIntLiteral(L"1.1", integer));
 	std::uint64_t hash;
-	assert(ParseHashToken(L"0x1abc", hash, length) && hash == 0x1abc && length == 6);
-	assert(!ParseHashToken(L"0x10000000000000000", hash, length));
+	EXPECT_TRUE(ParseHashToken(L"0x1abc", hash, length) && hash == 0x1abc && length == 6);
+	EXPECT_TRUE(!ParseHashToken(L"0x10000000000000000", hash, length));
 }
 
 void TestBackendRegistry()
 {
 	// 3.3's static registrar already put the real D3D12 backend in.
 	const GraphicsBackend *dx12 = BackendRegistry::find(GraphicsApi::DirectX12);
-	assert(dx12 != nullptr);
-	assert(std::wstring_view(dx12->name()) == L"D3D12");
+	EXPECT_TRUE(dx12 != nullptr);
+	EXPECT_TRUE(std::wstring_view(dx12->name()) == L"D3D12");
 
 	ProbeBackend probe;
 	BackendRegistry::register_backend(&probe);
-	assert(BackendRegistry::find(GraphicsApi::Vulkan) == &probe);
+	EXPECT_TRUE(BackendRegistry::find(GraphicsApi::Vulkan) == &probe);
 
 	// A miss is an explicit nullptr - the caller logs and disables, never falls back.
-	assert(BackendRegistry::find(static_cast<GraphicsApi>(99)) == nullptr);
+	EXPECT_TRUE(BackendRegistry::find(static_cast<GraphicsApi>(99)) == nullptr);
 }
 
 void TestIniHost()
@@ -398,11 +398,11 @@ void TestIniHost()
 		L"CommandListMain", L"run", nullptr, nullptr, nullptr, nullptr,
 		nullptr, nullptr, nullptr,
 	};
-	assert(host::ParseCommandListLine(line, table));
-	assert(!host::ParseCommandListLine(
+	EXPECT_TRUE(host::ParseCommandListLine(line, table));
+	EXPECT_TRUE(!host::ParseCommandListLine(
 			{L"CommandListMain", L"other", nullptr, nullptr, nullptr,
 			 nullptr, nullptr, nullptr, nullptr}, table));
-	assert(host_hits.size() == 1);
+	EXPECT_TRUE(host_hits.size() == 1);
 
 	// Settings getters over a hand-built section. GetIniInt/Bool/Float read
 	// kv_map (case-insensitive); GetIniSection hands out kv_vec.
@@ -412,11 +412,11 @@ void TestIniHost()
 	sections[L"settings"].kv_vec.push_back(IniLine(key, val, raw, key));
 
 	bool found = false;
-	assert(host::GetIniInt(sections, L"settings", L"count", 0, &found) == 42);
-	assert(found);
-	assert(host::GetIniBool(sections, L"Settings", L"missing", true, &found)
+	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"count", 0, &found) == 42);
+	EXPECT_TRUE(found);
+	EXPECT_TRUE(host::GetIniBool(sections, L"Settings", L"missing", true, &found)
 			&& !found);
-	assert(host::GetIniSection(sections, nullptr, L"missing") == false);
+	EXPECT_TRUE(host::GetIniSection(sections, nullptr, L"missing") == false);
 
 	// Without a policy, a non-literal value silently falls back to the
 	// default and nothing is logged.
@@ -426,12 +426,12 @@ void TestIniHost()
 	warnings.clear();
 	sections[L"settings"].kv_map[L"expr"] = L"2 * $bar";
 	sections[L"settings"].kv_map[L"empty"] = L"";
-	assert(host::GetIniInt(sections, L"settings", L"expr", -1, &found) == -1);
-	assert(!found);
-	assert(warnings.empty());
-	assert(host::GetIniInt(sections, L"settings", L"empty", -1, &found) == -1);
-	assert(!found);
-	assert(warnings.empty());
+	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"expr", -1, &found) == -1);
+	EXPECT_TRUE(!found);
+	EXPECT_TRUE(warnings.empty());
+	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"empty", -1, &found) == -1);
+	EXPECT_TRUE(!found);
+	EXPECT_TRUE(warnings.empty());
 
 	// A stub evaluator stands in for the DX11 expression machinery: it
 	// resolves "2 * $bar" to 16 and records what it was asked about. The
@@ -452,53 +452,53 @@ void TestIniHost()
 
 	// Expression values are evaluated and converted: int saturates, bool
 	// treats non-zero and non-NaN as true, float preserves the value.
-	assert(host::GetIniInt(sections, L"settings", L"expr", -1, &found) == 16);
-	assert(found);
-	assert(host_evaluated.back() == L"settings/expr=2 * $bar");
-	assert(host_logged.back() == L"expr=16");
+	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"expr", -1, &found) == 16);
+	EXPECT_TRUE(found);
+	EXPECT_TRUE(host_evaluated.back() == L"settings/expr=2 * $bar");
+	EXPECT_TRUE(host_logged.back() == L"expr=16");
 
 	sections[L"settings"].kv_map[L"bool_expr"] = L"2 * $bar";
-	assert(host::GetIniBool(sections, L"settings", L"bool_expr", false,
+	EXPECT_TRUE(host::GetIniBool(sections, L"settings", L"bool_expr", false,
 			&found) == true);
-	assert(found);
-	assert(host_evaluated.back() == L"settings/bool_expr=2 * $bar");
-	assert(host_logged.back() == L"bool_expr=1");
+	EXPECT_TRUE(found);
+	EXPECT_TRUE(host_evaluated.back() == L"settings/bool_expr=2 * $bar");
+	EXPECT_TRUE(host_logged.back() == L"bool_expr=1");
 
 	sections[L"settings"].kv_map[L"float_expr"] = L"2 * $bar";
-	assert(host::GetIniFloat(sections, L"settings", L"float_expr", 0.0f,
+	EXPECT_TRUE(host::GetIniFloat(sections, L"settings", L"float_expr", 0.0f,
 			&found) == 16.0f);
-	assert(found);
-	assert(host_evaluated.back() == L"settings/float_expr=2 * $bar");
+	EXPECT_TRUE(found);
+	EXPECT_TRUE(host_evaluated.back() == L"settings/float_expr=2 * $bar");
 
 	// A malformed value falls back to the default, the evaluator is told,
 	// and the host emits the legacy warning through the injected callback.
 	warnings.clear();
 	sections[L"settings"].kv_map[L"bad"] = L"not a number";
-	assert(host::GetIniInt(sections, L"settings", L"bad", -7, &found) == -7);
-	assert(!found);
-	assert(host_evaluated.back() == L"settings/bad=not a number");
-	assert(warnings.size() == 1);
-	assert(warnings[0] == L"Unable to parse integer expression for \"bad\": "
+	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"bad", -7, &found) == -7);
+	EXPECT_TRUE(!found);
+	EXPECT_TRUE(host_evaluated.back() == L"settings/bad=not a number");
+	EXPECT_TRUE(warnings.size() == 1);
+	EXPECT_TRUE(warnings[0] == L"Unable to parse integer expression for \"bad\": "
 			L"\"not a number\"\n - [settings] @ []\n");
 
 	// A value that parsed but could not be statically evaluated warns with
 	// the "cannot be statically evaluated" wording instead.
 	warnings.clear();
 	sections[L"settings"].kv_map[L"uneval"] = L"$undefined_var";
-	assert(host::GetIniInt(sections, L"settings", L"uneval", -7, &found) == -7);
-	assert(!found);
-	assert(warnings.size() == 1);
-	assert(warnings[0] == L"integer expression for \"uneval\" cannot be "
+	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"uneval", -7, &found) == -7);
+	EXPECT_TRUE(!found);
+	EXPECT_TRUE(warnings.size() == 1);
+	EXPECT_TRUE(warnings[0] == L"integer expression for \"uneval\" cannot be "
 			L"statically evaluated: \"$undefined_var\"\n - [settings] @ []\n");
 
 	// An empty value warns without ever reaching the evaluator.
 	warnings.clear();
 	host_evaluated.clear();
-	assert(host::GetIniInt(sections, L"settings", L"empty", -7, &found) == -7);
-	assert(!found);
-	assert(host_evaluated.empty());
-	assert(warnings.size() == 1);
-	assert(warnings[0] == L"Unable to parse integer value for \"empty\" "
+	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"empty", -7, &found) == -7);
+	EXPECT_TRUE(!found);
+	EXPECT_TRUE(host_evaluated.empty());
+	EXPECT_TRUE(warnings.size() == 1);
+	EXPECT_TRUE(warnings[0] == L"Unable to parse integer value for \"empty\" "
 			L"from empty string\n - [settings] @ []\n");
 
 	// With warn=false nothing is reported either: the fallback is the
@@ -506,25 +506,25 @@ void TestIniHost()
 	warnings.clear();
 	host_evaluated.clear();
 	sections[L"settings"].kv_map[L"quiet"] = L"not a number";
-	assert(host::GetIniInt(sections, L"settings", L"quiet", -7, &found,
+	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"quiet", -7, &found,
 			false) == -7);
-	assert(!found);
-	assert(warnings.empty());
+	EXPECT_TRUE(!found);
+	EXPECT_TRUE(warnings.empty());
 
 	// The keyword shortcuts never reach the evaluator.
 	host_evaluated.clear();
-	assert(host::GetIniBool(sections, L"settings", L"missing", true, &found)
+	EXPECT_TRUE(host::GetIniBool(sections, L"settings", L"missing", true, &found)
 			&& !found);
-	assert(host_evaluated.empty());
+	EXPECT_TRUE(host_evaluated.empty());
 
 	// GetIniSection logs the miss through the debug callback and still
 	// yields an empty vector rather than a failure.
 	host_logged.clear();
 	IniSectionVector *key_vals = nullptr;
-	assert(!host::GetIniSection(sections, &key_vals, L"nosuchsection"));
-	assert(key_vals && key_vals->empty());
-	assert(host_logged.size() == 1);
-	assert(host_logged[0] == L"WARNING: GetIniSection() called on a section not "
+	EXPECT_TRUE(!host::GetIniSection(sections, &key_vals, L"nosuchsection"));
+	EXPECT_TRUE(key_vals && key_vals->empty());
+	EXPECT_TRUE(host_logged.size() == 1);
+	EXPECT_TRUE(host_logged[0] == L"WARNING: GetIniSection() called on a section not "
 			L"in the ini_sections map: nosuchsection\n");
 
 	// Restore the default policy so later tests see literal-only behaviour.
