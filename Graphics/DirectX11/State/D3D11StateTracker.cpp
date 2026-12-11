@@ -376,11 +376,11 @@ void D3D11StateTracker::RecordConstantBuffers(Stage stage, UINT first, UINT num,
 	table.SetRange(first, num, bindings);
 
 	for (UINT i = 0; i < num; i++) {
-		if (!bindings[i].buffer)
-			continue;
-
 		bool whole = !cb_num || (!bindings[i].first && bindings[i].num >= kWholeBufferConstants);
-		if (whole || mBufferOutputsMayBeBound)
+		bool unbound = !bindings[i].buffer;
+
+		// The window Get reports for an empty slot is not documented, so it is read back:
+		if (unbound || whole || mBufferOutputsMayBeBound)
 			table.MarkUnknown(first + i, 1);
 	}
 }

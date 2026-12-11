@@ -43,7 +43,7 @@ template <> constexpr Stage ShaderStage<ID3D11PixelShader>() { return Stage::PS;
 template <> constexpr Stage ShaderStage<ID3D11ComputeShader>() { return Stage::CS; }
 
 // The window is in constants of 16 bytes, as XXGetConstantBuffers1 reports it.
-// A buffer bound whole is left unknown, since the runtime reports a window of its own for it.
+// A buffer bound whole, or an empty slot, is left unknown, since the runtime reports a window of its own for it.
 struct ConstantBufferBinding {
 	ID3D11Buffer *buffer = nullptr;
 	UINT first = 0;
