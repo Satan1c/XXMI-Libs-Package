@@ -28,7 +28,8 @@ test:
 	ctest --preset $(PRESET)
 
 layers:
-	python3 tools/check-layers.py
+	python3 -B tools/check-layers.py
+	python3 -B tools/test_check_layers.py
 
 sanitize: test
 

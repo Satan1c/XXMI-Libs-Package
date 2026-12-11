@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Fail when an #include crosses a forbidden layer edge (see LAYER_RULES)."""
+"""Fail when an #include crosses a forbidden layer edge (see LAYER_RULES).
+
+A quoted include that resolves to no file fails too, unless the baseline
+lists it under [unresolved]: an include nobody can resolve hides its edge.
+"""
 
 import re
 import sys
@@ -29,11 +33,15 @@ LAYER_RULES = {
 }
 
 # Existing edges that predate the rules, one "file -> include" per line.
+# Lines before any section header, and under [edges], are layer edges;
+# lines under [unresolved] are quoted includes that resolve to no file.
 # Entries only ever get removed: a new edge fails, and so does a stale entry.
 BASELINE_FILE = ROOT / "tools" / "layer-baseline.txt"
+EDGES_SECTION = "edges"
+UNRESOLVED_SECTION = "unresolved"
 
 SOURCE_SUFFIXES = {".h", ".hpp", ".cpp", ".inl"}
-INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
+INCLUDE_RE = re.compile(r'^\s*#\s*include\s+(?:"([^"]+)"|<([^>]+)>)')
 
 
 def layer_of(path: Path):
@@ -44,8 +52,10 @@ def layer_of(path: Path):
     return None
 
 
-def resolve(including: Path, target: str):
-    for base in (including.parent, ROOT):
+def resolve(including: Path, target: str, quoted: bool):
+    # Angle includes skip the including file's own directory.
+    bases = (including.parent, ROOT) if quoted else (ROOT,)
+    for base in bases:
         candidate = (base / target).resolve()
         if candidate.is_file():
             return candidate
@@ -59,39 +69,65 @@ def source_files():
                 yield path
 
 
-def edges():
+def includes():
+    """Yield (path, line number, target, quoted) for every #include."""
     for path in source_files():
-        layer = layer_of(path)
         text = path.read_text(encoding="utf-8", errors="replace")
         for number, line in enumerate(text.splitlines(), 1):
             match = INCLUDE_RE.match(line)
-            if not match:
-                continue
-            resolved = resolve(path, match.group(1))
-            target_layer = layer_of(resolved) if resolved else None
-            if target_layer is None or target_layer == layer:
-                continue
-            if target_layer not in LAYER_RULES[layer]:
-                rel = path.relative_to(ROOT).as_posix()
-                yield f"{rel} -> {match.group(1)}", f"{rel}:{number} -> {match.group(1)} ({layer} -> {target_layer})"
+            if match:
+                quoted = match.group(1) is not None
+                yield path, number, match.group(1) or match.group(2), quoted
+
+
+def findings():
+    """Yield (section, baseline key, description) for each problem found."""
+    for path, number, target, quoted in includes():
+        rel = path.relative_to(ROOT).as_posix()
+        key = f"{rel} -> {target}"
+        resolved = resolve(path, target, quoted)
+
+        # An angle include that finds no project file is a system header.
+        if resolved is None:
+            if quoted:
+                yield UNRESOLVED_SECTION, key, f"{rel}:{number} -> {target} (unresolved)"
+            continue
+
+        layer = layer_of(path)
+        target_layer = layer_of(resolved)
+        if target_layer is None or target_layer == layer:
+            continue
+        if target_layer not in LAYER_RULES[layer]:
+            yield EDGES_SECTION, key, f"{rel}:{number} -> {target} ({layer} -> {target_layer})"
 
 
 def load_baseline():
+    baseline = {EDGES_SECTION: set(), UNRESOLVED_SECTION: set()}
     if not BASELINE_FILE.is_file():
-        return set()
-    lines = BASELINE_FILE.read_text(encoding="utf-8").splitlines()
-    return {line for line in lines if line and not line.startswith("#")}
+        return baseline
+    section = EDGES_SECTION
+    for line in BASELINE_FILE.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            section = line.strip("[]")
+            if section not in baseline:
+                raise SystemExit(f"unknown baseline section: {line}")
+            continue
+        baseline[section].add(line)
+    return baseline
 
 
 def main() -> int:
     baseline = load_baseline()
-    seen = set()
+    seen = {EDGES_SECTION: set(), UNRESOLVED_SECTION: set()}
     failures = []
-    for key, description in edges():
-        seen.add(key)
-        if key not in baseline:
+    for section, key, description in findings():
+        seen[section].add(key)
+        if key not in baseline[section]:
             failures.append(description)
-    failures += [f"stale baseline entry: {key}" for key in sorted(baseline - seen)]
+    for section in seen:
+        failures += [f"stale {section} baseline entry: {key}" for key in sorted(baseline[section] - seen[section])]
 
     for entry in failures:
         print(entry)
