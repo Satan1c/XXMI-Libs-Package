@@ -19,7 +19,7 @@ static const EnumName_t<const wchar_t*, EdgeFlags> EdgeFlagNames[] = {
 	{ L"alpha", EdgeFlags::A },
 	{ L"beta", EdgeFlags::B },
 	{ L"gamma", EdgeFlags::C },
-	{ NULL, EdgeFlags::INVALID },
+	{ nullptr, EdgeFlags::INVALID },
 };
 
 int main()

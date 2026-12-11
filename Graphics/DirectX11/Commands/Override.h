@@ -20,7 +20,7 @@ static EnumName_t<const wchar_t *, KeyOverrideType> KeyOverrideTypeNames[] = {
 	{L"hold", KeyOverrideType::HOLD},
 	{L"toggle", KeyOverrideType::TOGGLE},
 	{L"cycle", KeyOverrideType::CYCLE},
-	{NULL, KeyOverrideType::INVALID} // End of list marker
+	{nullptr, KeyOverrideType::INVALID} // End of list marker
 };
 
 enum class TransitionType {
@@ -31,7 +31,7 @@ enum class TransitionType {
 static EnumName_t<const char *, TransitionType> TransitionTypeNames[] = {
 	{"linear", TransitionType::LINEAR},
 	{"cosine", TransitionType::COSINE},
-	{NULL, TransitionType::INVALID} // End of list marker
+	{nullptr, TransitionType::INVALID} // End of list marker
 };
 
 // The param-slot model moved to Core/IniParam.h (IniParamRef); the alias and

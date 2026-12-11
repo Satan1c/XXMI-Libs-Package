@@ -150,7 +150,7 @@ static std::wstring utf8_to_wstring(const char *first, const char *last)
 	if (!first || last <= first)
 		return std::wstring();
 
-	int len = MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), NULL, 0);
+	int len = MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), nullptr, 0);
 	if (len <= 0)
 		return std::wstring();
 
@@ -285,7 +285,7 @@ static T2 parse_enum_option_string(EnumName_t<T1, T2> *enum_names, T3 option_str
 	T2 tmp = T2::INVALID;
 
 	if (unrecognised)
-		*unrecognised = NULL;
+		*unrecognised = nullptr;
 
 	while (*ptr) {
 		// Skip over whitespace:
@@ -343,7 +343,7 @@ static T2 parse_enum_option_string_prefix(EnumName_t<T1, T2> *enum_names, T1 opt
 	size_t len;
 
 	if (unrecognised)
-		*unrecognised = NULL;
+		*unrecognised = nullptr;
 
 	while (*ptr) {
 		// Skip over whitespace:
@@ -680,7 +680,7 @@ static const char* type_name(T* object)
 		return "<NO_RTTI>";
 	}
 	catch (bad_typeid) {
-		return "<NULL>";
+		return "<nullptr>";
 	}
 }
 // -----------------------------------------------------------------------------------------------

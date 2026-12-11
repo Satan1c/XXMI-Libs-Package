@@ -665,7 +665,7 @@ static uint32_t hash_tex2d_data(uint32_t hash, const void *data, size_t length,
 	size_t msize = std::min(row_pitch, (size_t)mapped_row_pitch);
 
 	signed padding = (signed)mapped_row_pitch - (signed)row_pitch;
-	uint8_t *zeroes = NULL;
+	uint8_t *zeroes = nullptr;
 	if (zero_padding && padding > 0) {
 		zeroes = new uint8_t[padding];
 		memset(zeroes, 0, padding);
@@ -821,7 +821,7 @@ uint32_t CalcTexture2DDataHashAccurate(
 ResourceHandleInfo* GetResourceHandleInfo(ID3D11Resource *resource)
 {
 	std::unordered_map<ID3D11Resource *, ResourceHandleInfo>::iterator j;
-	ResourceHandleInfo* ret = NULL;
+	ResourceHandleInfo* ret = nullptr;
 
 	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
@@ -1251,7 +1251,7 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 		UINT DstX, UINT DstY, UINT DstZ, const D3D11_BOX *SrcBox)
 {
 	ResourceHandleInfo *dst_handle_info;
-	struct ResourceHashInfo *dstInfo, *srcInfo = NULL;
+	struct ResourceHashInfo *dstInfo, *srcInfo = nullptr;
 	uint32_t srcHash = 0, dstHash = 0;
 	UINT srcWidth = 1, srcHeight = 1, srcDepth = 1, srcMip = 0, srcIdx = 0, srcArraySize = 1;
 	UINT dstWidth = 1, dstHeight = 1, dstDepth = 1, dstMip = 0, dstIdx = 0, dstArraySize = 1;
@@ -1397,7 +1397,7 @@ void UpdateResourceHashFromCPU(ID3D11Resource *resource,
 	D3D11_TEXTURE2D_DESC *desc2D;
 	D3D11_TEXTURE3D_DESC *desc3D;
 	uint32_t old_data_hash, old_hash;
-	ResourceHandleInfo *info = NULL;
+	ResourceHandleInfo *info = nullptr;
 	Profiling::State profiling_state;
 
 	if (!resource || !data)
@@ -1543,7 +1543,7 @@ out_unlock:
 bool MapTrackResourceHashUpdate(ID3D11Resource *pResource, UINT Subresource)
 {
 	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
-		MarkResourceHashContaminated(pResource, Subresource, NULL, 0, 'M', 0, 0, 0, NULL);
+		MarkResourceHashContaminated(pResource, Subresource, nullptr, 0, 'M', 0, 0, 0, nullptr);
 	}
 
 	// TODO: If track_texture_updated is disabled, but we are in hunting
@@ -2061,7 +2061,7 @@ void InvalidateTextureOverrideCandidates()
 
 	for (auto &entry : G->resources.mResources) {
 		entry.second.texture_override_candidates_valid = false;
-		entry.second.texture_override_candidates.hash_matches = NULL;
+		entry.second.texture_override_candidates.hash_matches = nullptr;
 		entry.second.texture_override_candidates.fuzzy_matches.clear();
 	}
 
@@ -2082,7 +2082,7 @@ TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource *resou
 {
 	ResourceHandleInfo *handle_info = GetResourceHandleInfo(resource);
 	if (!handle_info)
-		return NULL;
+		return nullptr;
 
 	TextureOverrideCandidates *candidates = &handle_info->texture_override_candidates;
 
@@ -2095,7 +2095,7 @@ TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource *resou
 	}
 
 	if (handle_info->texture_override_hash != handle_info->hash) {
-		candidates->hash_matches = NULL;
+		candidates->hash_matches = nullptr;
 
 		if (handle_info->hash && !G->shaders.mTextureOverrideMap.empty()) {
 			TextureOverrideMap::iterator i = lookup_textureoverride(handle_info->hash);

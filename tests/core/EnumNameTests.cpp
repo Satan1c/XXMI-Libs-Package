@@ -17,7 +17,7 @@ static const EnumName_t<const wchar_t*, TestFlags> TestFlagNames[] = {
 	{ L"a", TestFlags::A },
 	{ L"b", TestFlags::B },
 	{ L"c", TestFlags::C },
-	{ NULL, TestFlags::INVALID },
+	{ nullptr, TestFlags::INVALID },
 };
 
 int main()
@@ -51,7 +51,7 @@ int main()
 		static const EnumName_t<const char *, TestFlags> NarrowNames[] = {
 			{ "a", TestFlags::A },
 			{ "b", TestFlags::B },
-			{ NULL, TestFlags::INVALID },
+			{ nullptr, TestFlags::INVALID },
 		};
 		assert(lookup_enum_val(NarrowNames, "b", TestFlags::INVALID) == TestFlags::B);
 		assert(lookup_enum_val(NarrowNames, "B", TestFlags::INVALID) == TestFlags::B);

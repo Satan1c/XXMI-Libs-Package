@@ -262,10 +262,10 @@ static int validate_assembly(string *assembly, vector<char> *old_shader)
 {
 	vector<char> assembly_vec(assembly->begin(), assembly->end());
 	vector<byte> new_shader;
-	struct dxbc_header *old_dxbc_header = NULL, *new_dxbc_header = NULL;
-	struct section_header *old_section_header = NULL, *new_section_header = NULL;
-	uint32_t *old_section_offset_ptr = NULL, *new_section_offset_ptr = NULL;
-	unsigned char *old_section = NULL, *new_section = NULL;
+	struct dxbc_header *old_dxbc_header = nullptr, *new_dxbc_header = nullptr;
+	struct section_header *old_section_header = nullptr, *new_section_header = nullptr;
+	uint32_t *old_section_offset_ptr = nullptr, *new_section_offset_ptr = nullptr;
+	unsigned char *old_section = nullptr, *new_section = nullptr;
 	uint32_t size;
 	unsigned i, j;
 	int rc = 0;
@@ -435,8 +435,8 @@ static HRESULT Decompile(const void *pShaderBytecode, size_t BytecodeLength, str
 
 static int validate_hlsl(string *hlsl, string *shaderModel)
 {
-	ID3DBlob *ppBytecode = NULL;
-	ID3DBlob *pErrorMsgs = NULL;
+	ID3DBlob *ppBytecode = nullptr;
+	ID3DBlob *pErrorMsgs = nullptr;
 	HRESULT hr;
 
 	// Using optimisation level 0 for faster verification:
@@ -477,7 +477,7 @@ static int ReadInput(vector<T> *srcData, string const *filename)
 
 	// TODO: Handle reading from stdin for use in a pipeline
 
-	fp = CreateFileA(filename->c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	fp = CreateFileA(filename->c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (fp == INVALID_HANDLE_VALUE) {
 		LogInfo("    Shader not found: %s\n", filename->c_str());
 		return EXIT_FAILURE;

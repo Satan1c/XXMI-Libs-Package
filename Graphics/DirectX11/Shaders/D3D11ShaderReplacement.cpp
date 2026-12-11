@@ -39,7 +39,7 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 	G->shaders.mReloadedShaders[ppShader].linkage = pClassLinkage;
 	G->shaders.mReloadedShaders[ppShader].byteCode = byteCode;
 	G->shaders.mReloadedShaders[ppShader].timeStamp = timeStamp;
-	G->shaders.mReloadedShaders[ppShader].replacement = NULL;
+	G->shaders.mReloadedShaders[ppShader].replacement = nullptr;
 	G->shaders.mReloadedShaders[ppShader].infoText = text;
 	G->shaders.mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
 	G->shaders.mReloadedShaders[ppShader].deferred_replacement_processed = false;
@@ -60,7 +60,7 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 	bool exists = false;
 
 	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->shaders.SHADER_CACHE_PATH, hash, pShaderType);
-	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f != INVALID_HANDLE_VALUE)
 	{
 		int cnt = 0;
@@ -79,7 +79,7 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 			if (exists)
 				break;
 			swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_%d.bin", G->shaders.SHADER_CACHE_PATH, hash, pShaderType, ++cnt);
-			f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+			f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 		}
 	}
 	if (!exists)
@@ -104,11 +104,11 @@ static bool GetFileLastWriteTime(wchar_t *path, FILETIME *ftWrite)
 {
 	HANDLE f;
 
-	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE)
 		return false;
 
-	GetFileTime(f, NULL, NULL, ftWrite);
+	GetFileTime(f, nullptr, nullptr, ftWrite);
 	CloseHandle(f);
 	return true;
 }
@@ -116,12 +116,12 @@ static bool GetFileLastWriteTime(wchar_t *path, FILETIME *ftWrite)
 static bool CheckCacheTimestamp(HANDLE binHandle, wchar_t *binPath, FILETIME &pTimeStamp)
 {
 	FILETIME txtTime, binTime;
-	wchar_t txtPath[MAX_PATH], *end = NULL;
+	wchar_t txtPath[MAX_PATH], *end = nullptr;
 
 	wcscpy_s(txtPath, MAX_PATH, binPath);
 	end = wcsstr(txtPath, L".bin");
 	wcscpy_s(end, sizeof(L".bin"), L".txt");
-	if (GetFileLastWriteTime(txtPath, &txtTime) && GetFileTime(binHandle, NULL, NULL, &binTime)) {
+	if (GetFileLastWriteTime(txtPath, &txtTime) && GetFileTime(binHandle, nullptr, nullptr, &binTime)) {
 		// We need to compare the timestamp on the .bin and .txt files.
 		// This needs to be an exact match to ensure that the .bin file
 		// corresponds to this .txt file (and we need to explicitly set
@@ -166,7 +166,7 @@ static bool LoadCachedShader(wchar_t *binPath, const wchar_t *pShaderType,
 	HANDLE f;
 	DWORD codeSize, readSize;
 
-	f = CreateFile(binPath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(binPath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE)
 		return false;
 
@@ -197,7 +197,7 @@ static bool LoadCachedShader(wchar_t *binPath, const wchar_t *pShaderType,
 
 err_free_code:
 	delete[] pCode;
-	pCode = NULL;
+	pCode = nullptr;
 bail_close_handle:
 	CloseHandle(f);
 	return false;
@@ -233,7 +233,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 	string shaderModel;
 
 	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->shaders.SHADER_PATH, hash, pShaderType);
-	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f != INVALID_HANDLE_VALUE)
 	{
 		LogInfo("    Replacement shader found. Loading replacement HLSL code.\n");
@@ -244,7 +244,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 		DWORD readSize;
 		FILETIME ftWrite;
 		if (!ReadFile(f, srcData, srcDataSize, &readSize, 0)
-			|| !GetFileTime(f, NULL, NULL, &ftWrite)
+			|| !GetFileTime(f, nullptr, nullptr, &ftWrite)
 			|| srcDataSize != readSize)
 			LogInfo("    Error reading file.\n");
 		CloseHandle(f);
@@ -364,7 +364,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 	string shaderModel;
 
 	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.txt", G->shaders.SHADER_PATH, hash, pShaderType);
-	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f != INVALID_HANDLE_VALUE)
 	{
 		LogInfo("    Replacement ASM shader found. Assembling replacement ASM code.\n");
@@ -375,7 +375,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 		DWORD readSize;
 		FILETIME ftWrite;
 		if (!ReadFile(f, asmTextBytes.data(), srcDataSize, &readSize, 0)
-			|| !GetFileTime(f, NULL, NULL, &ftWrite)
+			|| !GetFileTime(f, nullptr, nullptr, &ftWrite)
 			|| srcDataSize != readSize)
 			LogInfo("    Error reading file.\n");
 		CloseHandle(f);
@@ -467,20 +467,20 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 {
 	wchar_t val[MAX_PATH];
 	string asmText;
-	FILE *fw = NULL;
+	FILE *fw = nullptr;
 	string shaderModel = "";
 	bool patched = false;
 	bool errorOccurred = false;
 	HRESULT hr;
 
 	if (!G->shaders.EXPORT_HLSL && !G->runtime.decompiler_settings.fixSvPosition && !G->runtime.decompiler_settings.recompileVs)
-		return NULL;
+		return nullptr;
 
 	// Skip?
 	swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_bad.txt", G->shaders.SHADER_PATH, hash, shaderType);
 	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES) {
 		LogInfo("    skipping shader marked bad. %S\n", val);
-		return NULL;
+		return nullptr;
 	}
 
 	// Store HLSL export files in ShaderCache, auto-Fixed shaders in ShaderFixes
@@ -491,13 +491,13 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	// If we can open the file already, it exists, and thus we should skip doing this slow operation again.
 	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES)
-		return NULL;
+		return nullptr;
 
 	// Disassemble old shader for fixing.
 	asmText = BinaryToAsmText(pShaderBytecode, BytecodeLength, false);
 	if (asmText.empty()) {
 		LogInfo("    disassembly of original shader failed.\n");
-		return NULL;
+		return nullptr;
 	}
 
 	// Decompile code.
@@ -513,7 +513,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	if (!decompiledCode.size() || errorOccurred)
 	{
 		LogInfo("    error while decompiling.\n");
-		return NULL;
+		return nullptr;
 	}
 
 	if ((G->shaders.EXPORT_HLSL >= 1) || (G->shaders.EXPORT_FIXED && patched))
@@ -522,7 +522,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		if (err != 0 || !fw)
 		{
 			LogInfo("    !!! Fail to open replace.txt file: 0x%x\n", err);
-			return NULL;
+			return nullptr;
 		}
 
 		LogInfo("    storing patched shader to %S\n", val);
@@ -560,7 +560,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	// TODO: Add #defines for StereoParams and IniParams
 
 	ID3DBlob *pErrorMsgs = nullptr;
-	ID3DBlob *pCompiledOutput = NULL;
+	ID3DBlob *pCompiledOutput = nullptr;
 	// Probably unecessary here since this shader is one we freshly decompiled,
 	// but for consistency pass the path here as well so that the standard
 	// include handler can correctly handle includes with paths relative to the
@@ -616,14 +616,14 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 			memcpy(pCode, pCompiledOutput->GetBufferPointer(), pCodeSize);
 		}
 		pCompiledOutput->Release();
-		pCompiledOutput = NULL;
+		pCompiledOutput = nullptr;
 	}
 
 	if (fw)
 	{
 		// Any HLSL compiled shaders are reloading candidates, if moved to ShaderFixes
 		FILETIME ftWrite;
-		GetFileTime(fw, NULL, NULL, &ftWrite);
+		GetFileTime(fw, nullptr, nullptr, &ftWrite);
 		foundShaderModel = shaderModel;
 		timeStamp = ftWrite;
 
@@ -681,7 +681,7 @@ char* xxmi::d3d11::D3D11Device::_ReplaceShaderFromShaderFixes(UINT64 hash, const
 	char *pCode = 0;
 
 	if (!G->shaders.SHADER_PATH[0] || !G->shaders.SHADER_CACHE_PATH[0])
-		return NULL;
+		return nullptr;
 
 	// Export every original game shader as a .bin file.
 	if (G->shaders.EXPORT_BINARY)
@@ -715,7 +715,7 @@ char* xxmi::d3d11::D3D11Device::_ReplaceShaderFromShaderFixes(UINT64 hash, const
 		return pCode;
 	}
 
-	return NULL;
+	return nullptr;
 }
 
 // This function handles shaders replaced from ShaderFixes at load time with or
@@ -740,7 +740,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(UINT64 hash,
 		const wchar_t *shaderType)
 {
 	ShaderOverrideMap::iterator override;
-	const char *overrideShaderModel = NULL;
+	const char *overrideShaderModel = nullptr;
 	SIZE_T replaceShaderSize;
 	string shaderModel;
 	wstring headerLine;
@@ -763,7 +763,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(UINT64 hash,
 	// Create the new shader.
 	LogDebug("    D3D11Device::Create%lsShader.  Device: %p\n", shaderType, this);
 
-	*ppShader = NULL; // Appease the static analysis gods
+	*ppShader = nullptr; // Appease the static analysis gods
 	hr = (_orig->*OrigCreateShader)(replaceShader, replaceShaderSize, pClassLinkage, ppShader);
 	if (FAILED(hr)) {
 		LogInfo("    error replacing shader.\n");
@@ -824,7 +824,7 @@ HRESULT xxmi::d3d11::D3D11Device::ProcessShaderNotFoundInShaderFixes(UINT64 hash
 {
 	HRESULT hr;
 
-	*ppShader = NULL; // Appease the static analysis gods
+	*ppShader = nullptr; // Appease the static analysis gods
 	hr = (_orig->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, ppShader);
 	if (FAILED(hr))
 		return hr;
@@ -956,7 +956,7 @@ void xxmi::d3d11::D3D11Device::KeepOriginalShader(UINT64 hash, const wchar_t *sh
 		SIZE_T BytecodeLength,
 		ID3D11ClassLinkage *pClassLinkage)
 {
-	ID3D11Shader *originalShader = NULL;
+	ID3D11Shader *originalShader = nullptr;
 	HRESULT hr;
 
 	if (!NeedOriginalShader(hash))
@@ -1197,7 +1197,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateGeometryShaderWithStre
 
 	HRESULT hr = _orig->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration,
 		NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, ppGeometryShader);
-	LogInfo("  returns result = %x, handle = %p\n", hr, (ppGeometryShader ? *ppGeometryShader : NULL));
+	LogInfo("  returns result = %x, handle = %p\n", hr, (ppGeometryShader ? *ppGeometryShader : nullptr));
 
 	return hr;
 }

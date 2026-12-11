@@ -8,10 +8,10 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateUnorderedAccessView(ID
 	if (pDesc) {
 		TextureOverrideMatches matches;
 
-		find_texture_overrides_for_resource(pResource, &matches, NULL);
+		find_texture_overrides_for_resource(pResource, &matches, nullptr);
 
 		if (!matches.empty()) {
-			TextureOverride* textureOverride = NULL;
+			TextureOverride* textureOverride = nullptr;
 			int override_num_elements = -1;
 
 			for (unsigned i = 0; i < matches.size(); i++) {
@@ -112,11 +112,11 @@ static const DescType* process_texture_override(uint32_t hash,
 		DescType *newDesc)
 {
 	TextureOverrideMatches matches;
-	TextureOverride *textureOverride = NULL;
+	TextureOverride *textureOverride = nullptr;
 	const DescType* ret = origDesc;
 	unsigned i;
 
-	find_texture_overrides(hash, origDesc, &matches, NULL);
+	find_texture_overrides(hash, origDesc, &matches, nullptr);
 
 	if (origDesc && !matches.empty()) {
 		// There is at least one matching texture override, which means
@@ -152,7 +152,7 @@ static const DescType* process_texture_override(uint32_t hash,
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUFFER_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, ID3D11Buffer **ppBuffer)
 {
 	D3D11_BUFFER_DESC newDesc;
-	const D3D11_BUFFER_DESC *pNewDesc = NULL;
+	const D3D11_BUFFER_DESC *pNewDesc = nullptr;
 
 	LogDebug("D3D11Device::CreateBuffer called\n");
 	if (pDesc)
@@ -199,7 +199,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_TEXTURE1D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, ID3D11Texture1D **ppTexture1D)
 {
 	D3D11_TEXTURE1D_DESC newDesc;
-	const D3D11_TEXTURE1D_DESC *pNewDesc = NULL;
+	const D3D11_TEXTURE1D_DESC *pNewDesc = nullptr;
 	uint32_t data_hash, hash;
 
 	LogDebug("D3D11Device::CreateTexture1D called\n");
@@ -263,7 +263,7 @@ static bool heuristic_could_be_possible_resolution(unsigned width, unsigned heig
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_TEXTURE2D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, ID3D11Texture2D **ppTexture2D)
 {
 	D3D11_TEXTURE2D_DESC newDesc;
-	const D3D11_TEXTURE2D_DESC *pNewDesc = NULL;
+	const D3D11_TEXTURE2D_DESC *pNewDesc = nullptr;
 
 	LogDebug("D3D11Device::CreateTexture2D called with parameters\n");
 	if (pDesc)
@@ -356,7 +356,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_TEXTURE3D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, ID3D11Texture3D **ppTexture3D)
 {
 	D3D11_TEXTURE3D_DESC newDesc;
-	const D3D11_TEXTURE3D_DESC *pNewDesc = NULL;
+	const D3D11_TEXTURE3D_DESC *pNewDesc = nullptr;
 
 	LogInfo("D3D11Device::CreateTexture3D called with parameters\n");
 	if (pDesc)

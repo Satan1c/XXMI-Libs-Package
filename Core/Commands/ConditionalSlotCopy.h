@@ -42,7 +42,7 @@ private:
 			if (!branch.condition || branch.condition->evaluate(context))
 				return &branch;
 		}
-		return NULL;
+		return nullptr;
 	}
 };
 

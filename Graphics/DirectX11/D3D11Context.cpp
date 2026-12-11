@@ -96,25 +96,25 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 {
 	mOrigDevice1 = pDevice1;
 	_orig = pContext1;
-	mDevice = NULL;
+	mDevice = nullptr;
 
 	memset(mCurrentVertexBuffers, 0, sizeof(mCurrentVertexBuffers));
 	mCurrentIndexBuffer = 0;
 	memset(mCurrentVertexBuffersBindings, 0, sizeof(mCurrentVertexBuffersBindings));
 	memset(&mCurrentIndexBufferBinding, 0, sizeof(mCurrentIndexBufferBinding));
 	mCurrentVertexShader = 0;
-	mCurrentVertexShaderHandle = NULL;
+	mCurrentVertexShaderHandle = nullptr;
 	mCurrentPixelShader = 0;
-	mCurrentPixelShaderHandle = NULL;
+	mCurrentPixelShaderHandle = nullptr;
 	mCurrentComputeShader = 0;
-	mCurrentComputeShaderHandle = NULL;
+	mCurrentComputeShaderHandle = nullptr;
 	mCurrentGeometryShader = 0;
-	mCurrentGeometryShaderHandle = NULL;
+	mCurrentGeometryShaderHandle = nullptr;
 	mCurrentDomainShader = 0;
-	mCurrentDomainShaderHandle = NULL;
+	mCurrentDomainShaderHandle = nullptr;
 	mCurrentHullShader = 0;
-	mCurrentHullShaderHandle = NULL;
-	mCurrentDepthTarget = NULL;
+	mCurrentHullShaderHandle = nullptr;
+	mCurrentDepthTarget = nullptr;
 	mCurrentPSUAVStartSlot = 0;
 	mCurrentPSNumUAVs = 0;
 	mCurrentInputLayout = nullptr;

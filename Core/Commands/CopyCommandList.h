@@ -25,11 +25,11 @@ public:
 
 	// Enters "failed" state when recursively resolved SRC root is DST,
 	// bailing on cyclic reference to avoid runtime overhead from warning spam:
-	ScriptProgram *failed_root = NULL;
+	ScriptProgram *failed_root = nullptr;
 
 	CopyCommandListCommand() :
-		dst(NULL),
-		src(NULL)
+		dst(nullptr),
+		src(nullptr)
 	{}
 
 	void run(ExecutionContext &context) override;

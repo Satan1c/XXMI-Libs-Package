@@ -48,7 +48,7 @@ int main()
 
 	// NULL condition = always taken:
 	ConditionalSlotCopyOperation op3;
-	op3.branches.push_back({ NULL, [&](ExecutionContext &) { branch_b++; } });
+	op3.branches.push_back({ nullptr, [&](ExecutionContext &) { branch_b++; } });
 	op3.run(ctx);
 	assert(branch_b == 1);
 }

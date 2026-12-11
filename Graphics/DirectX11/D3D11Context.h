@@ -35,8 +35,8 @@ struct DrawContext
 			UINT VertexCount, UINT IndexCount, UINT InstanceCount,
 			UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
 			ID3D11Buffer **indirect_buffer, UINT args_offset) :
-		oldVertexShader(NULL),
-		oldPixelShader(NULL),
+		oldVertexShader(nullptr),
+		oldPixelShader(nullptr),
 		call_info(type, VertexCount, IndexCount, InstanceCount, FirstVertex, FirstIndex, FirstInstance,
 				indirect_buffer, args_offset)
 	{
@@ -50,12 +50,12 @@ struct DispatchContext
 	DrawCallInfo call_info;
 
 	DispatchContext(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ) :
-		post_commands(NULL),
-		call_info(DrawCall::Dispatch, 0, 0, 0, 0, 0, 0, NULL, 0, ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ)
+		post_commands(nullptr),
+		call_info(DrawCall::Dispatch, 0, 0, 0, 0, 0, 0, nullptr, 0, ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ)
 	{}
 
 	DispatchContext(ID3D11Buffer **indirect_buffer, UINT args_offset) :
-		post_commands(NULL),
+		post_commands(nullptr),
 		call_info(DrawCall::DispatchIndirect, 0, 0, 0, 0, 0, 0, indirect_buffer, args_offset)
 	{}
 };
@@ -76,7 +76,7 @@ struct MappedResourceInfo {
 	bool tracks_texture_subresource;
 
 	MappedResourceInfo() :
-		orig_pData(NULL),
+		orig_pData(nullptr),
 		size(0),
 		mapped_writable(false),
 		bind_flags(0),

@@ -27,7 +27,7 @@ public:
 	bool run_pre_and_post_together;
 
 	RunExplicitCommandList() :
-		command_list_section(NULL),
+		command_list_section(nullptr),
 		run_pre_and_post_together(false)
 	{}
 

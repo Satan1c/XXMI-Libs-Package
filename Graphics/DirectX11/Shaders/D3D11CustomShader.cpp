@@ -9,14 +9,14 @@
 CustomShader::CustomShader() :
 	vs_override(false), hs_override(false), ds_override(false),
 	gs_override(false), ps_override(false), cs_override(false),
-	vs(NULL), hs(NULL), ds(NULL), gs(NULL), ps(NULL), cs(NULL),
-	vs_bytecode(NULL), hs_bytecode(NULL), ds_bytecode(NULL),
-	gs_bytecode(NULL), ps_bytecode(NULL), cs_bytecode(NULL),
-	blend_override(0), blend_state(NULL),
+	vs(nullptr), hs(nullptr), ds(nullptr), gs(nullptr), ps(nullptr), cs(nullptr),
+	vs_bytecode(nullptr), hs_bytecode(nullptr), ds_bytecode(nullptr),
+	gs_bytecode(nullptr), ps_bytecode(nullptr), cs_bytecode(nullptr),
+	blend_override(0), blend_state(nullptr),
 	blend_sample_mask(0xffffffff), blend_sample_mask_merge_mask(0xffffffff),
-	depth_stencil_override(0), depth_stencil_state(NULL),
+	depth_stencil_override(0), depth_stencil_state(nullptr),
 	stencil_ref(0), stencil_ref_mask(~0),
-	rs_override(0), rs_state(NULL),
+	rs_override(0), rs_state(nullptr),
 	topology(D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED),
 	substantiated(false),
 	max_executions_per_frame(0),
@@ -78,11 +78,11 @@ static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3
 	HANDLE f_cache;
 	DWORD filesize, readsize;
 
-	f_cache = CreateFile(cache_path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f_cache = CreateFile(cache_path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f_cache == INVALID_HANDLE_VALUE)
 		return false;
 
-	if (!GetFileTime(f_cache, NULL, NULL, &cache_timestamp)
+	if (!GetFileTime(f_cache, nullptr, nullptr, &cache_timestamp)
 	 || CompareFileTime(&hlsl_timestamp, &cache_timestamp)) {
 		LogInfo("    Discarding stale cached shader: %S\n", cache_path);
 		goto err_close;
@@ -106,18 +106,18 @@ static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3
 
 err_free:
 	(*ppBytecode)->Release();
-	*ppBytecode = NULL;
+	*ppBytecode = nullptr;
 err_close:
 	CloseHandle(f_cache);
 	return false;
 }
 
-static const D3D_SHADER_MACRO vs_macros[] = { "VERTEX_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO hs_macros[] = { "HULL_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO ds_macros[] = { "DOMAIN_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO gs_macros[] = { "GEOMETRY_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO ps_macros[] = { "PIXEL_SHADER", "", NULL, NULL };
-static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", NULL, NULL };
+static const D3D_SHADER_MACRO vs_macros[] = { "VERTEX_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO hs_macros[] = { "HULL_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO ds_macros[] = { "DOMAIN_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO gs_macros[] = { "GEOMETRY_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO ps_macros[] = { "PIXEL_SHADER", "", nullptr, nullptr };
+static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", nullptr, nullptr };
 
 // This is similar to the other compile routines, but still distinct enough to
 // get it's own function for now - TODO: Refactor out the common code
@@ -130,9 +130,9 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	vector<char> srcData;
 	HRESULT hr;
 	char shaderModel[7];
-	ID3DBlob **ppBytecode = NULL;
-	ID3DBlob *pErrorMsgs = NULL;
-	const D3D_SHADER_MACRO *macros = NULL;
+	ID3DBlob **ppBytecode = nullptr;
+	ID3DBlob *pErrorMsgs = nullptr;
+	const D3D_SHADER_MACRO *macros = nullptr;
 	bool found = false;
 	FILETIME timestamp;
 	wchar_t *ext;
@@ -201,7 +201,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 		wcscat(wpath, filename);
 	}
 
-	f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		LogOverlayW(LOG_WARNING, L"Shader not found: %ls\n", wpath);
 		goto err;
@@ -220,7 +220,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	else
 		swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
 
-	GetFileTime(f, NULL, NULL, &timestamp);
+	GetFileTime(f, nullptr, nullptr, &timestamp);
 	if (load_cached_shader(timestamp, cache_path, ppBytecode)) {
 		CloseHandle(f);
 		return false;
@@ -294,40 +294,40 @@ void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
 	substantiated = true;
 
 	if (vs_bytecode) {
-		mOrigDevice1->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), NULL, &vs);
+		mOrigDevice1->CreateVertexShader(vs_bytecode->GetBufferPointer(), vs_bytecode->GetBufferSize(), nullptr, &vs);
 		CleanupShaderMaps(vs);
 		vs_bytecode->Release();
-		vs_bytecode = NULL;
+		vs_bytecode = nullptr;
 	}
 	if (hs_bytecode) {
-		mOrigDevice1->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), NULL, &hs);
+		mOrigDevice1->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), nullptr, &hs);
 		CleanupShaderMaps(hs);
 		hs_bytecode->Release();
-		hs_bytecode = NULL;
+		hs_bytecode = nullptr;
 	}
 	if (ds_bytecode) {
-		mOrigDevice1->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), NULL, &ds);
+		mOrigDevice1->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), nullptr, &ds);
 		CleanupShaderMaps(ds);
 		ds_bytecode->Release();
-		ds_bytecode = NULL;
+		ds_bytecode = nullptr;
 	}
 	if (gs_bytecode) {
-		mOrigDevice1->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), NULL, &gs);
+		mOrigDevice1->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), nullptr, &gs);
 		CleanupShaderMaps(gs);
 		gs_bytecode->Release();
-		gs_bytecode = NULL;
+		gs_bytecode = nullptr;
 	}
 	if (ps_bytecode) {
-		mOrigDevice1->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), NULL, &ps);
+		mOrigDevice1->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), nullptr, &ps);
 		CleanupShaderMaps(ps);
 		ps_bytecode->Release();
-		ps_bytecode = NULL;
+		ps_bytecode = nullptr;
 	}
 	if (cs_bytecode) {
-		mOrigDevice1->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), NULL, &cs);
+		mOrigDevice1->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), nullptr, &cs);
 		CleanupShaderMaps(cs);
 		cs_bytecode->Release();
-		cs_bytecode = NULL;
+		cs_bytecode = nullptr;
 	}
 
 	if (blend_override == 1) // 2 will merge the blend state at draw time
@@ -367,7 +367,7 @@ void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_ble
 
 	if (blend_state)
 		blend_state->Release();
-	blend_state = NULL;
+	blend_state = nullptr;
 
 	if (src_state) {
 		src_state->GetDesc(&src_desc);
@@ -409,7 +409,7 @@ void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state
 
 	if (depth_stencil_state)
 		depth_stencil_state->Release();
-	depth_stencil_state = NULL;
+	depth_stencil_state = nullptr;
 
 	if (src_state) {
 		src_state->GetDesc(&src_desc);
@@ -448,7 +448,7 @@ void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3
 
 	if (rs_state)
 		rs_state->Release();
-	rs_state = NULL;
+	rs_state = nullptr;
 
 	if (src_state) {
 		src_state->GetDesc(&src_desc);

@@ -79,7 +79,7 @@ static bool check_file_description(const char *buf, const char *module_path)
 
 static void check_3dmigoto_version(const char *module_path, const char *ini_section)
 {
-	VS_FIXEDFILEINFO *query = NULL;
+	VS_FIXEDFILEINFO *query = nullptr;
 	DWORD pointless_handle = 0;
 	unsigned int size;
 	char *buf;
@@ -252,7 +252,7 @@ static void elevate_privileges()
 	DWORD size = sizeof(TOKEN_ELEVATION);
 	TOKEN_ELEVATION Elevation;
 	wchar_t path[MAX_PATH];
-	HANDLE token = NULL;
+	HANDLE token = nullptr;
 	int rc;
 
 	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
@@ -268,11 +268,11 @@ static void elevate_privileges()
 	if (Elevation.TokenIsElevated)
 		return;
 
-	if (!GetModuleFileName(NULL, path, MAX_PATH))
+	if (!GetModuleFileName(nullptr, path, MAX_PATH))
 		return;
 
-	CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-	rc = (int)(uintptr_t)ShellExecute(NULL, L"runas", path, NULL, NULL, SW_SHOWNORMAL);
+	CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+	rc = (int)(uintptr_t)ShellExecute(nullptr, L"runas", path, nullptr, nullptr, SW_SHOWNORMAL);
 	if (rc > 32) // Success
 		exit(0);
 	if (rc == SE_ERR_ACCESSDENIED)
@@ -284,15 +284,15 @@ static void elevate_privileges()
 wchar_t* deduce_working_directory(wchar_t *setting, wchar_t dir[MAX_PATH])
 {
 	DWORD ret;
-	wchar_t *file_part = NULL;
+	wchar_t *file_part = nullptr;
 
 	ret = GetFullPathName(setting, MAX_PATH, dir, &file_part);
 	if (!ret || ret >= MAX_PATH)
-		return NULL;
+		return nullptr;
 
 	ret = GetFileAttributes(dir);
 	if (ret == INVALID_FILE_ATTRIBUTES)
-		return NULL;
+		return nullptr;
 
 	if (!(ret & FILE_ATTRIBUTE_DIRECTORY) && file_part)
 		*file_part = '\0';
@@ -305,7 +305,7 @@ wchar_t* deduce_working_directory(wchar_t *setting, wchar_t dir[MAX_PATH])
 int main()
 {
 	char *buf, target[MAX_PATH], setting[MAX_PATH], module_path[MAX_PATH];
-	wchar_t setting_w[MAX_PATH], working_dir[MAX_PATH], *working_dir_p = NULL;
+	wchar_t setting_w[MAX_PATH], working_dir[MAX_PATH], *working_dir_p = nullptr;
 	DWORD filesize, readsize;
 	const char *ini_section;
 	wchar_t module_full_path[MAX_PATH];
@@ -323,11 +323,11 @@ int main()
 
 	printf("\n------------------------------- 3DMigoto Loader ------------------------------\n\n");
 
-	ini_file = CreateFile(L"d3dx.ini", GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	ini_file = CreateFile(L"d3dx.ini", GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (ini_file == INVALID_HANDLE_VALUE)
 		exit_usage("Unable to open d3dx.ini\n");
 
-	filesize = GetFileSize(ini_file, NULL);
+	filesize = GetFileSize(ini_file, nullptr);
 	buf = new char[filesize + 1];
 	if (!buf)
 		wait_exit(EXIT_FAILURE, "Unable to allocate d3dx.ini buffer\n");
@@ -393,14 +393,14 @@ int main()
 	launch = find_ini_setting_lite(ini_section, "launch", setting, MAX_PATH);
 	if (launch) {
 		printf("3DMigoto ready, launching \"%s\"...\n", setting);
-		CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+		CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
 		if (!MultiByteToWideChar(CP_UTF8, 0, setting, -1, setting_w, MAX_PATH))
 			wait_exit(EXIT_FAILURE, "Invalid launch setting\n");
 
 		working_dir_p = deduce_working_directory(setting_w, working_dir);
 
-		ShellExecute(NULL, NULL, setting_w, NULL, working_dir_p, SW_SHOWNORMAL);
+		ShellExecute(nullptr, nullptr, setting_w, nullptr, working_dir_p, SW_SHOWNORMAL);
 	} else {
 		printf("3DMigoto ready - Now run the game.\n");
 	}

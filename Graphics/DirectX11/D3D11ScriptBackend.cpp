@@ -376,7 +376,7 @@ void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
 	using xxmi::GraphicsEventType;
 
 	auto event_type = GraphicsEventType::Standalone;
-	ID3D11Resource **resource = NULL;
+	ID3D11Resource **resource = nullptr;
 
 	if (call_info) {
 		resource = (ID3D11Resource**)call_info->indirect_buffer;
@@ -385,7 +385,7 @@ void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
 	}
 
 	RunCommandListComplete(device, context, command_list,
-		call_info, resource, NULL, post, event_type);
+		call_info, resource, nullptr, post, event_type);
 }
 
 void RunCommandList(xxmi::d3d11::D3D11Device *device,
@@ -397,7 +397,7 @@ void RunCommandList(xxmi::d3d11::D3D11Device *device,
 	if (call_info)
 		RunCommandListInScope(device, context, command_list, call_info, post);
 	else
-		RunCommandListComplete(device, context, command_list, NULL, NULL, NULL, post, event_type);
+		RunCommandListComplete(device, context, command_list, nullptr, nullptr, nullptr, post, event_type);
 
 	EndSlotCacheScope(context);
 }
@@ -409,7 +409,7 @@ void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
 		bool post)
 {
 	RunCommandListComplete(device, context, command_list,
-			NULL, resource, NULL, post, xxmi::GraphicsEventType::Resource);
+			nullptr, resource, nullptr, post, xxmi::GraphicsEventType::Resource);
 	EndSlotCacheScope(context);
 }
 
@@ -419,13 +419,13 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 		ID3D11View *view,
 		bool post)
 {
-	ID3D11Resource *res = NULL;
+	ID3D11Resource *res = nullptr;
 
 	if (view)
 		view->GetResource(&res);
 
 	RunCommandListComplete(device, context, command_list,
-			NULL, &res, view, post, xxmi::GraphicsEventType::ClearView);
+			nullptr, &res, view, post, xxmi::GraphicsEventType::ClearView);
 	EndSlotCacheScope(context);
 
 	if (res)
@@ -434,23 +434,23 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 
 CommandListState::CommandListState(xxmi::GraphicsEvent event) :
 	ExecutionContext(event),
-	mDevice(NULL),
-	mContext(NULL),
-	mOrigDevice1(NULL),
-	mOrigContext1(NULL),
+	mDevice(nullptr),
+	mContext(nullptr),
+	mOrigDevice1(nullptr),
+	mOrigContext1(nullptr),
 	slot_cache(nullptr),
 	rt_width(-1),
 	rt_height(-1),
-	call_info(NULL),
+	call_info(nullptr),
 	scissor_valid(false),
-	this_target(NULL),
-	resource(NULL),
-	view(NULL),
-	cursor_mask_tex(NULL),
-	cursor_color_tex(NULL),
-	cursor_mask_view(NULL),
-	cursor_color_view(NULL),
-	resolved_resources(NULL),
+	this_target(nullptr),
+	resource(nullptr),
+	view(nullptr),
+	cursor_mask_tex(nullptr),
+	cursor_color_tex(nullptr),
+	cursor_mask_view(nullptr),
+	cursor_color_view(nullptr),
+	resolved_resources(nullptr),
 	resolved_count(0),
 	resolved_capacity(0),
 	update_params(false)

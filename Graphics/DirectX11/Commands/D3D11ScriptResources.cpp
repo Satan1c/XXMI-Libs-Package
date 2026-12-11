@@ -19,12 +19,12 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 	// If we are resizing IniParams we must release the old versions:
 	if (mIniResourceView) {
 		long refcount = mIniResourceView->Release();
-		mIniResourceView = NULL;
+		mIniResourceView = nullptr;
 		LogInfo("  releasing ini parameters resource view, refcount = %d\n", refcount);
 	}
 	if (mIniTexture) {
 		long refcount = mIniTexture->Release();
-		mIniTexture = NULL;
+		mIniTexture = nullptr;
 		LogInfo("  releasing iniparams texture, refcount = %d\n", refcount);
 	}
 
@@ -69,7 +69,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 	D3D11_SHADER_RESOURCE_VIEW_DESC descRV;
 	memset(&descRV, 0, sizeof(D3D11_SHADER_RESOURCE_VIEW_DESC));
 
-	ret = _orig->CreateShaderResourceView(mIniTexture, NULL, &mIniResourceView);
+	ret = _orig->CreateShaderResourceView(mIniTexture, nullptr, &mIniResourceView);
 	if (FAILED(ret))
 	{
 		LogInfo("   CreateShaderResourceView call failed with result = %x.\n", ret);
@@ -91,12 +91,12 @@ void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 			"	return float4(1,0,1,1);"
 			"}";
 
-		ID3D10Blob* blob = NULL;
-		HRESULT hr = D3DCompile(hlsl, strlen(hlsl), "JustPink", NULL, NULL, "pshader", "ps_4_0", 0, 0, &blob, NULL);
+		ID3D10Blob* blob = nullptr;
+		HRESULT hr = D3DCompile(hlsl, strlen(hlsl), "JustPink", nullptr, nullptr, "pshader", "ps_4_0", 0, 0, &blob, nullptr);
 		LogInfo("  Created pink mode pixel shader: %d\n", hr);
 		if (SUCCEEDED(hr))
 		{
-			hr = _orig->CreatePixelShader((DWORD*)blob->GetBufferPointer(), blob->GetBufferSize(), NULL, &G->hunting.mPinkingShader);
+			hr = _orig->CreatePixelShader((DWORD*)blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &G->hunting.mPinkingShader);
 			CleanupShaderMaps(G->hunting.mPinkingShader);
 			if (FAILED(hr))
 				LogInfo("  Failed to create pinking pixel shader: %d\n", hr);

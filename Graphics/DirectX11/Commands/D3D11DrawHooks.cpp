@@ -341,7 +341,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawIndexed(THIS_
 	/* [annotation] */
 	__in  INT BaseVertexLocation)
 {
-	DrawContext c = DrawContext(DrawCall::DrawIndexed, 0, IndexCount, 0, BaseVertexLocation, StartIndexLocation, 0, NULL, 0);
+	DrawContext c = DrawContext(DrawCall::DrawIndexed, 0, IndexCount, 0, BaseVertexLocation, StartIndexLocation, 0, nullptr, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
@@ -355,7 +355,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Draw(THIS_
 	/* [annotation] */
 	__in  UINT StartVertexLocation)
 {
-	DrawContext c = DrawContext(DrawCall::Draw, VertexCount, 0, 0, StartVertexLocation, 0, 0, NULL, 0);
+	DrawContext c = DrawContext(DrawCall::Draw, VertexCount, 0, 0, StartVertexLocation, 0, 0, nullptr, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
@@ -375,7 +375,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawIndexedInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawContext c = DrawContext(DrawCall::DrawIndexedInstanced, 0, IndexCountPerInstance, InstanceCount, BaseVertexLocation, StartIndexLocation, StartInstanceLocation, NULL, 0);
+	DrawContext c = DrawContext(DrawCall::DrawIndexedInstanced, 0, IndexCountPerInstance, InstanceCount, BaseVertexLocation, StartIndexLocation, StartInstanceLocation, nullptr, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
@@ -394,7 +394,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawInstanced(THIS_
 	/* [annotation] */
 	__in  UINT StartInstanceLocation)
 {
-	DrawContext c = DrawContext(DrawCall::DrawInstanced, VertexCountPerInstance, 0, InstanceCount, StartVertexLocation, 0, StartInstanceLocation, NULL, 0);
+	DrawContext c = DrawContext(DrawCall::DrawInstanced, VertexCountPerInstance, 0, InstanceCount, StartVertexLocation, 0, StartInstanceLocation, nullptr, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)
@@ -404,7 +404,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawInstanced(THIS_
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawAuto(THIS)
 {
-	DrawContext c = DrawContext(DrawCall::DrawAuto, 0, 0, 0, 0, 0, 0, NULL, 0);
+	DrawContext c = DrawContext(DrawCall::DrawAuto, 0, 0, 0, 0, 0, 0, nullptr, 0);
 	BeforeDraw(c);
 
 	if (!c.call_info.skip)

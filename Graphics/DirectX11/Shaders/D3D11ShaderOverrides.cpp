@@ -56,9 +56,9 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		// list can match oD for the depth buffer, which will return
 		// negative zero -0.0 if no depth buffer is assigned.
 		if (shaderOverride->depth_filter != DepthBufferFilter::NONE) {
-			ID3D11DepthStencilView *pDepthStencilView = NULL;
+			ID3D11DepthStencilView *pDepthStencilView = nullptr;
 
-			_orig->OMGetRenderTargets(0, NULL, &pDepthStencilView);
+			_orig->OMGetRenderTargets(0, nullptr, &pDepthStencilView);
 
 			// Remember - we are NOT switching to the original shader when the condition is true
 			if (shaderOverride->depth_filter == DepthBufferFilter::DEPTH_ACTIVE && !pDepthStencilView) {
@@ -115,10 +115,10 @@ template <class ID3D11Shader,
 >
 void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 hash, const wchar_t *shader_type)
 {
-	ID3D11Shader *orig_shader = NULL, *patched_shader = NULL;
+	ID3D11Shader *orig_shader = nullptr, *patched_shader = nullptr;
 	ID3D11ClassInstance *class_instances[256];
 	ShaderReloadMap::iterator orig_info_i;
-	OriginalShaderInfo *orig_info = NULL;
+	OriginalShaderInfo *orig_info = nullptr;
 	UINT num_instances = 0;
 	string asm_text;
 	bool patch_regex = false;

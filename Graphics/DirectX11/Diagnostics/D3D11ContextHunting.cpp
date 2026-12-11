@@ -10,15 +10,15 @@
 // should only be used for map lookups.
 ID3D11Resource* xxmi::d3d11::D3D11Context::RecordResourceViewStats(ID3D11View *view, std::set<uint32_t> *resource_info)
 {
-	ID3D11Resource *resource = NULL;
+	ID3D11Resource *resource = nullptr;
 	uint32_t orig_hash = 0;
 
 	if (!view)
-		return NULL;
+		return nullptr;
 
 	view->GetResource(&resource);
 	if (!resource)
-		return NULL;
+		return nullptr;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
@@ -138,7 +138,7 @@ void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
 	if (mCurrentPixelShader) {
 		// This API is poorly designed, because we have to know the
 		// current UAV start slot.
-		OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, mCurrentPSUAVStartSlot, mCurrentPSNumUAVs, uavs);
+		OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, mCurrentPSUAVStartSlot, mCurrentPSNumUAVs, uavs);
 
 		RecordShaderResourceUsage<&ID3D11DeviceContext::PSGetShaderResources>
 			(G->shaders.mPixelShaderInfo, mCurrentPixelShader);
@@ -215,7 +215,7 @@ void xxmi::d3d11::D3D11Context::RecordComputeShaderStats()
 void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *target, UINT view_num)
 {
 	D3D11_RENDER_TARGET_VIEW_DESC desc;
-	ID3D11Resource *resource = NULL;
+	ID3D11Resource *resource = nullptr;
 	uint32_t orig_hash = 0;
 
 	target->GetDesc(&desc);
@@ -249,7 +249,7 @@ out_unlock:
 void xxmi::d3d11::D3D11Context::RecordDepthStencil(ID3D11DepthStencilView *target)
 {
 	D3D11_DEPTH_STENCIL_VIEW_DESC desc;
-	ID3D11Resource *resource = NULL;
+	ID3D11Resource *resource = nullptr;
 	uint32_t orig_hash = 0;
 
 	if (!target)
@@ -364,7 +364,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargets(THIS_
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			mCurrentRenderTargets.clear();
-			mCurrentDepthTarget = NULL;
+			mCurrentDepthTarget = nullptr;
 			mCurrentPSNumUAVs = 0;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 
@@ -413,7 +413,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargetsAndUnorderedAcc
 
 		if (NumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL) {
 			mCurrentRenderTargets.clear();
-			mCurrentDepthTarget = NULL;
+			mCurrentDepthTarget = nullptr;
 			if (G->shaders.DumpUsage) {
 				if (Profiling::mode == Profiling::Mode::SUMMARY)
 					Profiling::start(&profiling_state);

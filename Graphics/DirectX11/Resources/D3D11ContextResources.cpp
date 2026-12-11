@@ -110,16 +110,16 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource
 		D3D11_MAPPED_SUBRESOURCE *pMappedResource)
 {
 	D3D11_RESOURCE_DIMENSION dim;
-	ID3D11Buffer *buf = NULL;
-	ID3D11Texture1D *tex1d = NULL;
-	ID3D11Texture2D *tex2d = NULL;
-	ID3D11Texture3D *tex3d = NULL;
+	ID3D11Buffer *buf = nullptr;
+	ID3D11Texture1D *tex1d = nullptr;
+	ID3D11Texture2D *tex2d = nullptr;
+	ID3D11Texture3D *tex3d = nullptr;
 	D3D11_BUFFER_DESC buf_desc;
 	D3D11_TEXTURE1D_DESC tex1d_desc;
 	D3D11_TEXTURE2D_DESC tex2d_desc;
 	D3D11_TEXTURE3D_DESC tex3d_desc;
-	MappedResourceInfo *map_info = NULL;
-	void *replace = NULL;
+	MappedResourceInfo *map_info = nullptr;
+	void *replace = nullptr;
 	bool divertable = false, divert = false, track = false;
 	bool write = false, read = false, deny = false;
 	bool track_texture_state = false;
@@ -501,7 +501,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopySubresourceRegion(THIS_
 	// it stands to reason that it won't always fill the entire resource
 	// and the hashes might be less predictable. Possibly something to
 	// enable as an option in the future if there is a proven need.
-	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && DstX == 0 && DstY == 0 && DstZ == 0 && pSrcBox == NULL)
+	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && DstX == 0 && DstY == 0 && DstZ == 0 && pSrcBox == nullptr)
 		PropagateResourceHash(pDstResource, pSrcResource);
 
 	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
@@ -515,20 +515,20 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
 	__in  ID3D11Resource *pSrcResource)
 {
 	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
-		MarkResourceHashContaminated(pDstResource, 0, pSrcResource, 0, 'C', 0, 0, 0, NULL);
+		MarkResourceHashContaminated(pDstResource, 0, pSrcResource, 0, 'C', 0, 0, 0, nullptr);
 	}
 
 	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 		ClearResourceRegionHashCache(pDstResource);
 
 	TextureOverrideMatches matches;
-	find_texture_overrides_for_resource(pDstResource, &matches, NULL);
+	find_texture_overrides_for_resource(pDstResource, &matches, nullptr);
 
 	if (!matches.empty()) {
 		// Use CopySubresourceRegion when copying to resized buffer
 		// Otherwise CopyResource fails on buffers size mismatch
 
-		TextureOverride* textureOverride = NULL;
+		TextureOverride* textureOverride = nullptr;
 		int override_byte_width = -1;
 
 		for (unsigned i = 0; i < matches.size(); i++) {
@@ -546,7 +546,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
 				0, 0,                   // DstY, DstZ (must be 0 for buffer)
 				pSrcResource,           // pSrcResource
 				0,                      // SrcSubresource (0 for buffers)
-				NULL                    // pSrcBox (can be NULL to copy whole buffer)
+				nullptr                    // pSrcBox (can be NULL to copy whole buffer)
 			);
 
 			if (G->resources.track_texture_updates == 1)
@@ -585,7 +585,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
 	__in  UINT SrcDepthPitch)
 {
 	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
-		MarkResourceHashContaminated(pDstResource, DstSubresource, NULL, 0, 'U', 0, 0, 0, NULL);
+		MarkResourceHashContaminated(pDstResource, DstSubresource, nullptr, 0, 'U', 0, 0, 0, nullptr);
 	}
 
 	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
@@ -604,7 +604,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
 	// it stands to reason that it won't always fill the entire resource
 	// and the hashes might be less predictable. Possibly something to
 	// enable as an option in the future if there is a proven need.
-	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && pDstBox == NULL)
+	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && pDstBox == nullptr)
 		UpdateResourceHashFromCPU(pDstResource, pSrcData, SrcRowPitch, SrcDepthPitch);
 }
 

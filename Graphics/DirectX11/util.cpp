@@ -38,7 +38,7 @@ static SECURITY_ATTRIBUTES* init_security_attributes(SECURITY_ATTRIBUTES *sa)
 {
 	sa->nLength = sizeof(SECURITY_ATTRIBUTES);
 	sa->bInheritHandle = FALSE;
-	sa->lpSecurityDescriptor = NULL;
+	sa->lpSecurityDescriptor = nullptr;
 
 	if (ConvertStringSecurityDescriptorToSecurityDescriptor(
 			L"D:" // Discretionary ACL
@@ -47,17 +47,17 @@ static SECURITY_ATTRIBUTES* init_security_attributes(SECURITY_ATTRIBUTES *sa)
 			L"(A;OICI;GA;;;AU)" // Allow full control to authenticated users (GRGWGX is not enough to delete contents?)
 			// Using "CO" for Creator/Owner instead of "AU" seems ineffective
 			L"(A;OICI;GA;;;BA)" // Allow full control to administrators
-			, SDDL_REVISION_1, &sa->lpSecurityDescriptor, NULL)) {
+			, SDDL_REVISION_1, &sa->lpSecurityDescriptor, nullptr)) {
 		return sa;
 	}
 
 	LogInfo("ConvertStringSecurityDescriptorToSecurityDescriptor failed\n");
-	return NULL;
+	return nullptr;
 }
 
 BOOL CreateDirectoryEnsuringAccess(LPCWSTR path)
 {
-	SECURITY_ATTRIBUTES sa, *psa = NULL;
+	SECURITY_ATTRIBUTES sa, *psa = nullptr;
 	BOOL ret = false;
 
 	psa = init_security_attributes(&sa);
@@ -73,19 +73,19 @@ BOOL CreateDirectoryEnsuringAccess(LPCWSTR path)
 // attributes. Supports write ("w") and append ("a") modes.
 errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wchar_t *mode)
 {
-	SECURITY_ATTRIBUTES sa, *psa = NULL;
-	HANDLE fh = NULL;
+	SECURITY_ATTRIBUTES sa, *psa = nullptr;
+	HANDLE fh = nullptr;
 	int fd = -1;
-	FILE *fp = NULL;
+	FILE *fp = nullptr;
 	int osf_flags = 0;
 	DWORD creation_disposition;
 
-	*pFile = NULL;
+	*pFile = nullptr;
 
-	if (wcsstr(mode, L"w") != NULL) {
+	if (wcsstr(mode, L"w") != nullptr) {
 		creation_disposition = CREATE_ALWAYS;
 	}
-	else if (wcsstr(mode, L"a") != NULL) {
+	else if (wcsstr(mode, L"a") != nullptr) {
 		creation_disposition = OPEN_ALWAYS;
 	}
 	else {
@@ -93,7 +93,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 		DoubleBeepExit();
 	}
 
-	if (wcsstr(mode, L"b") == NULL)
+	if (wcsstr(mode, L"b") == nullptr)
 		osf_flags |= _O_TEXT;
 
 	psa = init_security_attributes(&sa);
@@ -101,7 +101,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 	// CreateFile is used instead of _wfopen_s so we can supply our security
 	// attributes when creating the file. Convert the resulting HANDLE to a
 	// CRT file descriptor and then to a FILE* for normal stdio operations.
-	fh = CreateFile(filename, GENERIC_WRITE, 0, psa, creation_disposition, FILE_ATTRIBUTE_NORMAL, NULL);
+	fh = CreateFile(filename, GENERIC_WRITE, 0, psa, creation_disposition, FILE_ATTRIBUTE_NORMAL, nullptr);
 
 	LocalFree(sa.lpSecurityDescriptor);
 
@@ -117,7 +117,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 		return EIO;
 	}
 
-	if (wcsstr(mode, L"a") != NULL) {
+	if (wcsstr(mode, L"a") != nullptr) {
 		if (_lseeki64(fd, 0, SEEK_END) == -1) {
 			_close(fd);
 			return EIO;
@@ -146,11 +146,11 @@ void set_file_last_write_time(wchar_t *path, FILETIME *ftWrite, DWORD flags)
 {
 	HANDLE f;
 
-	f = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | flags, NULL);
+	f = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | flags, nullptr);
 	if (f == INVALID_HANDLE_VALUE)
 		return;
 
-	SetFileTime(f, NULL, NULL, ftWrite);
+	SetFileTime(f, nullptr, nullptr, ftWrite);
 	CloseHandle(f);
 }
 
@@ -388,7 +388,7 @@ float get_effective_dpi()
 			LogInfo("Obsolete Windows version, SetThreadDpiAwarenessContext() unavailable, effective_dpi will be at the mercy of the process DPI awareness\n");
 		if (fnGetProcessDpiAwareness) {
 			PROCESS_DPI_AWARENESS awareness;
-			fnGetProcessDpiAwareness(NULL, &awareness);
+			fnGetProcessDpiAwareness(nullptr, &awareness);
 			LogInfo("Process DPI Awareness: %u\n", awareness);
 		}
 		init_done = true;
@@ -476,7 +476,7 @@ void save_om_state(ID3D11DeviceContext *context, struct OMState *state)
 
 	// Finally get all the UAVs. Since we already retrieved the RTVs and
 	// DSV we can skip getting them:
-	context->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, state->UAVStartSlot, state->NumUAVs, state->uavs);
+	context->OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, state->UAVStartSlot, state->NumUAVs, state->uavs);
 }
 
 void restore_om_state(ID3D11DeviceContext *context, struct OMState *state)
@@ -526,7 +526,7 @@ static DWORD WINAPI crash_handler_switch_to_window(_In_ LPVOID lpParameter)
 		LogInfo("Attempting emergency switch to windowed mode on swap chain %p\n",
 				last_fullscreen_swap_chain);
 
-		last_fullscreen_swap_chain->SetFullscreenState(FALSE, NULL);
+		last_fullscreen_swap_chain->SetFullscreenState(FALSE, nullptr);
 		//last_fullscreen_swap_chain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
 	}
 
@@ -583,7 +583,7 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 	// this could fail - if we really want a robust crash handler we could
 	// bring in something like breakpad
 
-	ltime = time(NULL);
+	ltime = time(nullptr);
 	localtime_s(&timestruct, &ltime);
 	wcsftime(path, MAX_PATH, L"3DM-%Y%m%d%H%M%S.dmp", &timestruct);
 
@@ -592,7 +592,7 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 	EnterCriticalSectionPretty(&crash_handler_lock);
 
 	auto fp = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ,
-			0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+			0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (fp != INVALID_HANDLE_VALUE) {
 		LogInfo("Writing minidump to %S...\n", path);
 
@@ -600,7 +600,7 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 			{ GetCurrentThreadId(), ExceptionInfo, FALSE };
 
 		if (MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(),
-				fp, MiniDumpWithHandleData, &dump_info, NULL, NULL))
+				fp, MiniDumpWithHandleData, &dump_info, nullptr, nullptr))
 			LogInfo("Succeeded\n");
 		else
 			LogInfo("Failed :(\n");

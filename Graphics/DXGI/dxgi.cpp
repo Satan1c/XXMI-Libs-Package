@@ -275,7 +275,7 @@ bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 // There is now also ForceDisplayParams1 which has some overlap.
 static bool ForceDisplayParams(DXGI_SWAP_CHAIN_DESC* pDesc)
 {
-	if (pDesc == NULL)
+	if (pDesc == nullptr)
 		return false;
 
 	LogInfo("     Windowed = %d\n", pDesc->Windowed);

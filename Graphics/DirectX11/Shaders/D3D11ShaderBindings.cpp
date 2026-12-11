@@ -63,7 +63,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		// If the shader has been live reloaded from ShaderFixes, use the new one
 		// No longer conditional on G->hunting.hunting now that hunting may be soft enabled via key binding
 		ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
-		if (it != G->shaders.mReloadedShaders.end() && it->second.replacement != NULL) {
+		if (it != G->shaders.mReloadedShaders.end() && it->second.replacement != nullptr) {
 			LogDebug("  shader replaced by: %p\n", it->second.replacement);
 
 			// It might make sense to Release() the original shader, to recover memory on GPU
@@ -198,12 +198,12 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	}
 
 	// The command list will take care of initialising any non-zero values:
-	RunCommandList(mDevice, this, &G->runtime.constants_command_list, NULL, false);
+	RunCommandList(mDevice, this, &G->runtime.constants_command_list, nullptr, false);
 	// We don't consider persistent globals set in the [Constants] pre
 	// command list as making the user config file dirty, because this
 	// command list includes the user config file's [Constants] itself.
 	G->config.user_config_dirty = false;
-	RunCommandList(mDevice, this, &G->runtime.post_constants_command_list, NULL, true);
+	RunCommandList(mDevice, this, &G->runtime.post_constants_command_list, nullptr, true);
 
 	// Only want to run [Constants] on initial load and config reload. In
 	// some games we see additional DirectX devices & contexts being
@@ -234,7 +234,7 @@ template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 void xxmi::d3d11::D3D11Context::SetShaderResources(UINT StartSlot, UINT NumViews,
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	ID3D11ShaderResourceView **override_srvs = NULL;
+	ID3D11ShaderResourceView **override_srvs = nullptr;
 
 	if (!mDevice)
 		return;

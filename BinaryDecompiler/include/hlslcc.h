@@ -246,7 +246,7 @@ struct ShaderVarType {
   ShaderVarType *Members;
 
   ShaderVarType() :
-	  Members(NULL)
+	  Members(nullptr)
   {}
 
   ~ShaderVarType()

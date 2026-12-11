@@ -81,7 +81,7 @@ static string convertF(DWORD original)
 {
 	char buf[80];
 	char scientific[80];
-	char *scientific_exp = NULL;
+	char *scientific_exp = nullptr;
 	int exp;
 
 	float fOriginal = reinterpret_cast<float &>(original);
@@ -2823,7 +2823,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 	char* asmBuffer;
 	size_t asmSize;
 	vector<byte_t> asmBuf;
-	ID3DBlob* pDissassembly = NULL;
+	ID3DBlob* pDissassembly = nullptr;
 
 	// We disable debug info in the disassembler as it interferes with our
 	// ability to match assembly lines with bytecode below
@@ -2838,7 +2838,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 	asmSize = pDissassembly->GetBufferSize();
 
 	int codeChunk = 0;
-	byte_t* codeByteStart = NULL;
+	byte_t* codeByteStart = nullptr;
 	for (DWORD i = 1; i <= numChunks; i++) {
 		codeChunk = numChunks - i;
 		const size_t off = chunkOffsets[numChunks - i];
@@ -3161,7 +3161,7 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	asmBuffer = asmFile->data();
 	asmSize = asmFile->size();
 	int codeChunk = 0;
-	byte_t* codeByteStart = NULL;
+	byte_t* codeByteStart = nullptr;
 	for (DWORD i = 1; i <= numChunks; i++) {
 		codeChunk = numChunks - i;
 		const size_t off = chunkOffsets[numChunks - i];

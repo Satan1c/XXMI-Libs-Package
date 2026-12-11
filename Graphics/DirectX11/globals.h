@@ -28,7 +28,7 @@ static EnumName_t<const wchar_t*, LogVerbosity> LogVerbosityNames[] = {
 	{L"warning",  LogVerbosity::WARNING},
 	{L"info",     LogVerbosity::INFO},
 	{L"debug",    LogVerbosity::DEBUG},
-	{NULL,        LogVerbosity::INVALID} // End of list marker
+	{nullptr,        LogVerbosity::INVALID} // End of list marker
 };
 
 enum HuntingMode {
@@ -50,7 +50,7 @@ static EnumName_t<const wchar_t *, MarkingMode> MarkingModeNames[] = {
 	{L"mono", MarkingMode::MONO},
 	{L"original", MarkingMode::ORIGINAL},
 	{L"pink", MarkingMode::PINK},
-	{NULL, MarkingMode::INVALID} // End of list marker
+	{nullptr, MarkingMode::INVALID} // End of list marker
 };
 
 enum class MarkingAction {
@@ -75,7 +75,7 @@ static EnumName_t<const wchar_t *, MarkingAction> MarkingActionNames[] = {
 	{L"clipboard", MarkingAction::CLIPBOARD},
 	{L"mono_snapshot", MarkingAction::MONO_SS},
 	{L"snapshot_if_pink", MarkingAction::SS_IF_PINK},
-	{NULL, MarkingAction::INVALID} // End of list marker
+	{nullptr, MarkingAction::INVALID} // End of list marker
 };
 
 enum class ShaderHashType {
@@ -88,7 +88,7 @@ static EnumName_t<const wchar_t *, ShaderHashType> ShaderHashNames[] = {
 	{L"3dmigoto", ShaderHashType::FNV},
 	{L"embedded", ShaderHashType::EMBEDDED},
 	{L"bytecode", ShaderHashType::BYTECODE},
-	{NULL, ShaderHashType::INVALID} // End of list marker
+	{nullptr, ShaderHashType::INVALID} // End of list marker
 };
 
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every
@@ -239,7 +239,7 @@ static EnumName_t<const wchar_t *, FrameAnalysisOptions> FrameAnalysisOptionName
 	{L"dump_vb_txt", FrameAnalysisOptions::DUMP_VB_TXT},
 	{L"dump_ib_txt", FrameAnalysisOptions::DUMP_IB_TXT},
 
-	{NULL, FrameAnalysisOptions::INVALID} // End of list marker
+	{nullptr, FrameAnalysisOptions::INVALID} // End of list marker
 };
 
 enum class DepthBufferFilter {
@@ -252,7 +252,7 @@ static EnumName_t<const wchar_t *, DepthBufferFilter> DepthBufferFilterNames[] =
 	{L"none", DepthBufferFilter::NONE},
 	{L"depth_active", DepthBufferFilter::DEPTH_ACTIVE},
 	{L"depth_inactive", DepthBufferFilter::DEPTH_INACTIVE},
-	{NULL, DepthBufferFilter::INVALID} // End of list marker
+	{nullptr, DepthBufferFilter::INVALID} // End of list marker
 };
 
 struct ShaderOverride {
@@ -373,7 +373,7 @@ enum class GetResolutionFrom {
 static EnumName_t<const wchar_t *, GetResolutionFrom> GetResolutionFromNames[] = {
 	{L"swap_chain", GetResolutionFrom::SWAP_CHAIN},
 	{L"depth_stencil", GetResolutionFrom::DEPTH_STENCIL},
-	{NULL, GetResolutionFrom::INVALID} // End of list marker
+	{nullptr, GetResolutionFrom::INVALID} // End of list marker
 };
 
 struct ResolutionInfo
@@ -403,7 +403,7 @@ static EnumName_t<const wchar_t*, InputDisableScope> InputDisableScopeNames[] = 
 	{L"mods", InputDisableScope::MODS},
 	{L"all", InputDisableScope::ALL},
 
-	{NULL, InputDisableScope::INVALID} // End of list marker
+	{nullptr, InputDisableScope::INVALID} // End of list marker
 };
 
 struct Globals
@@ -658,7 +658,7 @@ struct Globals
 		resources{ true, true, ShaderHashType::FNV, false, { }, false, true, 0, { }, { }, { }, 0, { }, { }, { }, { }, { }, { }, { }, { } },
 		shaders{ { }, { }, 0, false, false, false, false, false, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { } },
 		analysis{ false, false, 0, { }, FrameAnalysisOptions::INVALID, FrameAnalysisOptions::INVALID, { } },
-		runtime{ false, 0, false, { }, 0.001f, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, false, NULL, false }
+		runtime{ false, 0, false, { }, 0.001f, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, false, nullptr, false }
 	{
 		int i;
 

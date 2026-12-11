@@ -323,12 +323,12 @@ bool check_include_condition(wstring *val, const wstring *ini_namespace)
 	// Expressions are case insensitive:
 	std::transform(sbuf.begin(), sbuf.end(), sbuf.begin(), ::towlower);
 
-	if (!condition.parse(&sbuf, ini_namespace, NULL)) {
+	if (!condition.parse(&sbuf, ini_namespace, nullptr)) {
 		IniWarningW(L"Unable to parse include condition: %ls\n - [%ls]\n", val->c_str(), ini_namespace->c_str());
 		return false;
 	}
 
-	if (!condition.static_evaluate(&ret, NULL)) {
+	if (!condition.static_evaluate(&ret, nullptr)) {
 		IniWarningW(L"Include condition could not be statically evaluated: %ls\n - [%ls]\n", val->c_str(), ini_namespace->c_str());
 		return false;
 	}
@@ -451,7 +451,7 @@ static void ParseIniFile(const wchar_t *ini)
 {
 	ini_sections.clear();
 
-	return ParseNamespacedIniFile(ini, NULL);
+	return ParseNamespacedIniFile(ini, nullptr);
 }
 
 static void InsertBuiltInIniSections()
@@ -486,21 +486,21 @@ static void InsertBuiltInIniSections()
 
 static pcre2_code* glob_to_regex(wstring &pattern)
 {
-	PCRE2_UCHAR *converted = NULL;
+	PCRE2_UCHAR *converted = nullptr;
 	PCRE2_SIZE blength = 0;
-	pcre2_code *regex = NULL;
+	pcre2_code *regex = nullptr;
 	string apattern(pattern.begin(), pattern.end());
 	PCRE2_SIZE err_off;
 	int err;
 
 	if (pcre2_pattern_convert((PCRE2_SPTR)apattern.c_str(),
 				apattern.length(), PCRE2_CONVERT_GLOB,
-				&converted, &blength, NULL)) {
+				&converted, &blength, nullptr)) {
 		LogInfo("Bad pattern: exclude_recursive=%S\n", pattern.c_str());
-		return NULL;
+		return nullptr;
 	}
 
-	regex = pcre2_compile(converted, blength, PCRE2_CASELESS, &err, &err_off, NULL);
+	regex = pcre2_compile(converted, blength, PCRE2_CASELESS, &err, &err_off, nullptr);
 	if (!regex)
 		LogInfo("WARNING: exclude_recursive PCRE2 regex compilation failed");
 
@@ -530,11 +530,11 @@ static void free_globbing_vector(vector<pcre2_code*> &patterns) {
 static string to_utf8(const wstring& wstr) {
 	if (wstr.empty())
 		return string();
-	int len = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, NULL, 0, NULL, NULL);
+	int len = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, nullptr, 0, nullptr, nullptr);
 	if (len == 0)
 		return string();
 	string utf8_str(len, 0);
-	WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, &utf8_str[0], len, NULL, NULL);
+	WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, &utf8_str[0], len, nullptr, nullptr);
 	return utf8_str;
 }
 
@@ -551,8 +551,8 @@ static bool matches_globbing_vector(wchar_t *filename, vector<pcre2_code*> &patt
 	afilename = to_utf8(filename); // Replaced deprecated wstring_convert with custom optimized function
 
 	for (pcre2_code *regex : patterns) {
-		md = pcre2_match_data_create_from_pattern(regex, NULL);
-		rc = pcre2_match(regex, (PCRE2_SPTR)afilename.c_str(), PCRE2_ZERO_TERMINATED, 0, 0, md, NULL);
+		md = pcre2_match_data_create_from_pattern(regex, nullptr);
+		rc = pcre2_match(regex, (PCRE2_SPTR)afilename.c_str(), PCRE2_ZERO_TERMINATED, 0, 0, md, nullptr);
 		pcre2_match_data_free(md);
 		if (rc > 0)
 			return true;
@@ -756,7 +756,7 @@ bool GetIniString(std::wstring_view section, std::wstring_view key, const wchar_
 static std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section, const wchar_t *key)
 {
 	std::vector<std::wstring> ret;
-	IniSectionVector *sv = NULL;
+	IniSectionVector *sv = nullptr;
 	IniSectionVector::iterator entry;
 
 	GetIniSection(&sv, section);
@@ -992,7 +992,7 @@ static UINT64 GetIniHash(const wchar_t *section, const wchar_t *key, UINT64 def,
 	if (found)
 		*found = false;
 
-	if (GetIniString(section, key, NULL, &val)) {
+	if (GetIniString(section, key, nullptr, &val)) {
 		if (sscanf_s(val.c_str(), "%16llx%n", &ret, &len) != 1 || len != val.length()) {
 			wstring ini_namespace = ini_sections[section].ini_namespace;
 			IniWarningW(L"Hash parse error: %ls=%S\n - [%ls] @ [%ls]\n", key, val.c_str(), section, ini_namespace.c_str());
@@ -1016,7 +1016,7 @@ static int GetIniHexString(const wchar_t *section, const wchar_t *key, int def, 
 	if (found)
 		*found = false;
 
-	if (GetIniString(section, key, NULL, &val)) {
+	if (GetIniString(section, key, nullptr, &val)) {
 		if (sscanf_s(val.c_str(), "%x%n", &ret, &len) != 1 || len != val.length()) {
 			wstring ini_namespace = ini_sections[section].ini_namespace;
 			IniWarningW(L"Hex string parse error: %ls=%S\n - [%ls] @ [%ls]\n", key, val.c_str(), section, ini_namespace.c_str());
@@ -1202,7 +1202,7 @@ static void ParseIncludedIniFiles()
 	IniSections include_sections;
 	IniSections::iterator lower, upper, i;
 	const wstring *section_id;
-	IniSectionVector *section = NULL;
+	IniSectionVector *section = nullptr;
 	IniSectionVector::iterator entry;
 	wstring *key, *val;
 	std::unordered_set<wstring> seen;
@@ -1344,10 +1344,10 @@ static void RegisterPresetKeyBindings()
 			continue;
 		}
 
-		type = GetIniEnumClass(id, L"type", KeyOverrideType::ACTIVATE, NULL, KeyOverrideTypeNames);
+		type = GetIniEnumClass(id, L"type", KeyOverrideType::ACTIVATE, nullptr, KeyOverrideTypeNames);
 
-		delay = GetIniInt(id, L"delay", 0, NULL);
-		release_delay = GetIniInt(id, L"release_delay", 0, NULL);
+		delay = GetIniInt(id, L"delay", 0, nullptr);
+		release_delay = GetIniInt(id, L"release_delay", 0, nullptr);
 
 		// Only keys declared by INIs from "recursive_includes" paths should be disabled by "input_disable_mode = mods".
 		bool is_mod = starts_with_any(i->second.ini_path.empty() ? i->second.ini_namespace : i->second.ini_path, recursive_includes);
@@ -1405,7 +1405,7 @@ static void ParsePresetOverrideSections()
 
 		// Read parameters from ini
 		preset->ParseIniSection(id);
-		preset->unique_triggers_required = GetIniInt(id, L"unique_triggers_required", 0, NULL);
+		preset->unique_triggers_required = GetIniInt(id, L"unique_triggers_required", 0, nullptr);
 	}
 }
 
@@ -1589,7 +1589,7 @@ static void ParseResourceInitialData(CustomResource *custom_resource, const wcha
 	int format_type = 0;
 	DXGI_FORMAT format;
 
-	if (!GetIniStringAndLog(section, L"data", NULL, &setting))
+	if (!GetIniStringAndLog(section, L"data", nullptr, &setting))
 		return;
 
 	std::istringstream tokens(setting);
@@ -1746,7 +1746,7 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 	custom_resource->name = resource_id;
 	custom_resource->pool_index = -2;
 
-	custom_resource->max_copies_per_frame = GetIniInt(section_name, L"max_copies_per_frame", 0, NULL);
+	custom_resource->max_copies_per_frame = GetIniInt(section_name, L"max_copies_per_frame", 0, nullptr);
 
 	if (GetIniStringAndLog(section_name, L"filename", 0, setting, MAX_PATH)) {
 		// If this section was not in the main d3dx.ini, look
@@ -1772,7 +1772,7 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 		custom_resource->filename = path;
 	}
 
-	custom_resource->override_type = GetIniEnumClass(section_name, L"type", CustomResourceType::INVALID, NULL, CustomResourceTypeNames);
+	custom_resource->override_type = GetIniEnumClass(section_name, L"type", CustomResourceType::INVALID, nullptr, CustomResourceTypeNames);
 
 	if (GetIniString(section_name, L"format", 0, setting, MAX_PATH)) {
 		custom_resource->override_format = ParseFormatString(setting, true);
@@ -1783,28 +1783,28 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 		}
 	}
 
-	custom_resource->override_color_space = GetIniEnumClass(section_name, L"color_space", CustomColorSpace::DEFAULT, NULL, CustomColorSpaceNames);
-	custom_resource->override_width = GetIniInt(section_name, L"width", -1, NULL);
-	custom_resource->override_height = GetIniInt(section_name, L"height", -1, NULL);
-	custom_resource->override_depth = GetIniInt(section_name, L"depth", -1, NULL);
-	custom_resource->override_mips = GetIniInt(section_name, L"mips", -1, NULL);
-	custom_resource->override_array = GetIniInt(section_name, L"array", -1, NULL);
-	custom_resource->override_msaa = GetIniInt(section_name, L"msaa", -1, NULL);
-	custom_resource->override_msaa_quality = GetIniInt(section_name, L"msaa_quality", -1, NULL);
-	custom_resource->override_byte_width = GetIniInt(section_name, L"byte_width", -1, NULL);
-	custom_resource->override_stride = GetIniInt(section_name, L"stride", -1, NULL);
+	custom_resource->override_color_space = GetIniEnumClass(section_name, L"color_space", CustomColorSpace::DEFAULT, nullptr, CustomColorSpaceNames);
+	custom_resource->override_width = GetIniInt(section_name, L"width", -1, nullptr);
+	custom_resource->override_height = GetIniInt(section_name, L"height", -1, nullptr);
+	custom_resource->override_depth = GetIniInt(section_name, L"depth", -1, nullptr);
+	custom_resource->override_mips = GetIniInt(section_name, L"mips", -1, nullptr);
+	custom_resource->override_array = GetIniInt(section_name, L"array", -1, nullptr);
+	custom_resource->override_msaa = GetIniInt(section_name, L"msaa", -1, nullptr);
+	custom_resource->override_msaa_quality = GetIniInt(section_name, L"msaa_quality", -1, nullptr);
+	custom_resource->override_byte_width = GetIniInt(section_name, L"byte_width", -1, nullptr);
+	custom_resource->override_stride = GetIniInt(section_name, L"stride", -1, nullptr);
 
-	custom_resource->width_multiply = GetIniFloat(section_name, L"width_multiply", 1.0f, NULL);
-	custom_resource->height_multiply = GetIniFloat(section_name, L"height_multiply", 1.0f, NULL);
+	custom_resource->width_multiply = GetIniFloat(section_name, L"width_multiply", 1.0f, nullptr);
+	custom_resource->height_multiply = GetIniFloat(section_name, L"height_multiply", 1.0f, nullptr);
 
 	if (GetIniStringAndLog(section_name, L"bind_flags", 0, setting, MAX_PATH)) {
 		custom_resource->override_bind_flags = parse_enum_option_string<const wchar_t*, CustomResourceBindFlags, wchar_t*>
-			(CustomResourceBindFlagNames, setting, NULL);
+			(CustomResourceBindFlagNames, setting, nullptr);
 	}
 
 	if (GetIniStringAndLog(section_name, L"misc_flags", 0, setting, MAX_PATH)) {
 		custom_resource->override_misc_flags = parse_enum_option_string<const wchar_t*, ResourceMiscFlags, wchar_t*>
-			(ResourceMiscFlagNames, setting, NULL);
+			(ResourceMiscFlagNames, setting, nullptr);
 	}
 
 	ParseResourceInitialData(custom_resource, section_name);
@@ -1814,7 +1814,7 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 
 static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 {
-	int pool_size = GetIniInt(section_name, L"pool_size", 1, NULL);
+	int pool_size = GetIniInt(section_name, L"pool_size", 1, nullptr);
 
 	if (pool_size < 1)
 		return nullptr;
@@ -1826,18 +1826,18 @@ static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 
 	pool->name = pool_id;
 
-	pool->index_type = GetIniEnumClass(section_name, L"pool_index_type", PoolIndexType::RING, NULL, PoolIndexTypeNames);
-	pool->lazy_initialization = GetIniBool(section_name, L"pool_lazy_initialization", true, NULL);
-	pool->element_type_switch_reset = GetIniBool(section_name, L"pool_element_type_switch_reset", true, NULL);
-	pool->allocate_slot_on_missing = GetIniBool(section_name, L"pool_allocate_slot_on_missing", false, NULL);
+	pool->index_type = GetIniEnumClass(section_name, L"pool_index_type", PoolIndexType::RING, nullptr, PoolIndexTypeNames);
+	pool->lazy_initialization = GetIniBool(section_name, L"pool_lazy_initialization", true, nullptr);
+	pool->element_type_switch_reset = GetIniBool(section_name, L"pool_element_type_switch_reset", true, nullptr);
+	pool->allocate_slot_on_missing = GetIniBool(section_name, L"pool_allocate_slot_on_missing", false, nullptr);
 	
-	int expiration_timeout_frames = GetIniInt(section_name, L"pool_expiration_timeout_frames", -1, NULL);
+	int expiration_timeout_frames = GetIniInt(section_name, L"pool_expiration_timeout_frames", -1, nullptr);
 	if (expiration_timeout_frames >= 0)
 		pool->expiration_timeout_frames = (unsigned)expiration_timeout_frames;
-	pool->reset_expired_elements = GetIniBool(section_name, L"pool_expiration_reset_elements", true, NULL);
-	pool->read_refreshes_expiration = GetIniBool(section_name, L"pool_expiration_refresh_on_read", false, NULL);
+	pool->reset_expired_elements = GetIniBool(section_name, L"pool_expiration_reset_elements", true, nullptr);
+	pool->read_refreshes_expiration = GetIniBool(section_name, L"pool_expiration_refresh_on_read", false, nullptr);
 	
-	int spatial_radius = GetIniInt(section_name, L"pool_spatial_radius", 1, NULL);
+	int spatial_radius = GetIniInt(section_name, L"pool_spatial_radius", 1, nullptr);
 	if (spatial_radius < 1) {
 		IniWarningW(L"Specified spatial radius \"%d\" is below minimum \"1\".\n - [%ls]\n", spatial_radius, pool->name.c_str());
 		spatial_radius = 1;
@@ -1849,7 +1849,7 @@ static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 	pool->resource_template->pool = pool;
 	pool->resource_template->pool_index = -1;
 
-	bool persist_variables = GetIniBool(section_name, L"pool_persist_variables", false, NULL);
+	bool persist_variables = GetIniBool(section_name, L"pool_persist_variables", false, nullptr);
 	if (persist_variables && pool->index_type != PoolIndexType::RING) {
 		persist_variables = false;
 		IniWarningW(L"Pool variables persistence is not supported for \"%ls\" index type (\"ring\" index only feature).\n - [%ls]\n",
@@ -1858,7 +1858,7 @@ static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 
 	pool->variable_template = std::make_unique<CommandListVariable> (
 		pool_id + L"_template",
-		GetIniFloat(section_name, L"pool_variable_default_value", 0, NULL),
+		GetIniFloat(section_name, L"pool_variable_default_value", 0, nullptr),
 		persist_variables ? VariableFlags::PERSIST : VariableFlags::NONE
 	);
 
@@ -1993,7 +1993,7 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 {
 	wstring srhs = wstring(rhs);
 
-	return ParseCommandListLine(ini_section, lhs, &srhs, raw_line, command_list, command_list, NULL, NULL, ini_namespace);
+	return ParseCommandListLine(ini_section, lhs, &srhs, raw_line, command_list, command_list, nullptr, nullptr, ini_namespace);
 }
 
 static void WarnBindConflict(BindHazardTracker &tracker, CommandList *command_list, size_t old_count,
@@ -2032,7 +2032,7 @@ static void ParseCommandList(const wchar_t *id,
 			registered_command_lists.push_back(post_command_list);
 	}
 
-	IniSectionVector *section = NULL;
+	IniSectionVector *section = nullptr;
 	GetIniSection(&section, id);
 	BindHazardTracker pre_hazards, post_hazards;
 
@@ -2076,7 +2076,7 @@ CommandListVariable* RegisterGlobalVariable(wstring& name, float* fval, Variable
 static void ParseConstantsSection()
 {
 	VariableFlags flags;
-	IniSectionVector* section = NULL;
+	IniSectionVector* section = nullptr;
 	wstring* key, * val, name;
 	const wchar_t* name_pos;
 	const wstring* ini_namespace;
@@ -2198,8 +2198,8 @@ static void check_shaderoverride_duplicates(bool duplicate, const wchar_t *id, S
 	// warnings of duplicate settings between the sections, but at least we
 	// try not to clobber their values from earlier sections with the
 	// defaults.
-	allow_duplicates = GetIniBoolIntOrEnum(id, L"allow_duplicate_hash", 0, NULL,
-			NULL, true_false_overrule, ARRAYSIZE(true_false_overrule), 0);
+	allow_duplicates = GetIniBoolIntOrEnum(id, L"allow_duplicate_hash", 0, nullptr,
+			nullptr, true_false_overrule, ARRAYSIZE(true_false_overrule), 0);
 
 	if (allow_duplicates == 2 || override->allow_duplicate_hashes == 2) {
 		// Overrule - one section said it doesn't care if any other
@@ -2273,7 +2273,7 @@ const wchar_t *ShaderOverrideIniKeys[] = {
 	L"model",
 	L"disable_scissor",
 	L"filter_index",
-	NULL
+	nullptr
 };
 static void ParseShaderOverrideSections()
 {
@@ -2312,10 +2312,10 @@ static void ParseShaderOverrideSections()
 
 		check_shaderoverride_duplicates(duplicate, id, override, hash);
 
-		override->depth_filter = GetIniEnumClass(id, L"depth_filter", DepthBufferFilter::NONE, NULL, DepthBufferFilterNames);
+		override->depth_filter = GetIniEnumClass(id, L"depth_filter", DepthBufferFilter::NONE, nullptr, DepthBufferFilterNames);
 
 		// Superior partner shader filtering that also supports a bound/unbound case
-		override->filter_index = GetIniFloat(id, L"filter_index", FLT_MAX, NULL);
+		override->filter_index = GetIniFloat(id, L"filter_index", FLT_MAX, nullptr);
 		// Backup version not affected by ShaderRegex:
 		override->backup_filter_index = override->filter_index;
 
@@ -2334,9 +2334,9 @@ static void ParseShaderOverrideSections()
 			get_section_namespace(id, &ini_namespace);
 
 			if (disable_scissor)
-				ParseCommandListLine(id, L"run", L"builtincustomshaderdisablescissorclipping", NULL, &override->command_list, &ini_namespace);
+				ParseCommandListLine(id, L"run", L"builtincustomshaderdisablescissorclipping", nullptr, &override->command_list, &ini_namespace);
 			else
-				ParseCommandListLine(id, L"run", L"builtincustomshaderenablescissorclipping", NULL, &override->command_list, &ini_namespace);
+				ParseCommandListLine(id, L"run", L"builtincustomshaderenablescissorclipping", nullptr, &override->command_list, &ini_namespace);
 		}
 
 		warn_deprecated_shaderoverride_options(id, override);
@@ -2376,7 +2376,7 @@ static std::set<T> vec_to_set(const std::vector<T> &v)
 
 static uint32_t hash_ini_section(uint32_t hash, const wstring *sname)
 {
-	IniSectionVector *svec = NULL;
+	IniSectionVector *svec = nullptr;
 	IniSectionVector::iterator entry;
 
 	hash = crc32c_hw(hash, sname->c_str(), sname->size());
@@ -2397,25 +2397,25 @@ const wchar_t *ShaderRegexIniKeys[] = {
 	L"filter_index",
 	// L"type" =asm/hlsl? I'd rather not encourage autofixes on HLSL
 	//         shaders, because there is too much potential for trouble
-	NULL
+	nullptr
 };
 static bool parse_shader_regex_section_main(const std::wstring *section_id, ShaderRegexGroup *regex_group)
 {
 	std::string setting;
 	std::vector<std::string> items;
 
-	if (!GetIniStringAndLog(section_id->c_str(), L"shader_model", NULL, &setting)) {
+	if (!GetIniStringAndLog(section_id->c_str(), L"shader_model", nullptr, &setting)) {
 		IniWarningW(L"RegEx section missing shader_model\n - [%ls]\n", section_id->c_str());
 		return false;
 	}
 	regex_group->shader_models = vec_to_set(split_string(&setting, ' '));
 
-	if (GetIniStringAndLog(section_id->c_str(), L"temps", NULL, &setting))
+	if (GetIniStringAndLog(section_id->c_str(), L"temps", nullptr, &setting))
 		regex_group->temp_regs = vec_to_set(split_string(&setting, ' '));
 
 	regex_group->ini_section = *section_id;
 
-	regex_group->filter_index = GetIniFloat(section_id->c_str(), L"filter_index", FLT_MAX, NULL);
+	regex_group->filter_index = GetIniFloat(section_id->c_str(), L"filter_index", FLT_MAX, nullptr);
 
 	ParseCommandList(section_id->c_str(), &regex_group->command_list, &regex_group->post_command_list, ShaderRegexIniKeys);
 	return true;
@@ -2423,7 +2423,7 @@ static bool parse_shader_regex_section_main(const std::wstring *section_id, Shad
 
 static bool parse_shader_regex_section_pattern(const std::wstring *section_id, const std::wstring *pattern_id, ShaderRegexGroup *regex_group)
 {
-	IniSectionVector *section = NULL;
+	IniSectionVector *section = nullptr;
 	IniSectionVector::iterator entry;
 	ShaderRegexPattern *regex_pattern;
 	std::wstring *wline;
@@ -2469,7 +2469,7 @@ static bool parse_shader_regex_section_pattern(const std::wstring *section_id, c
 
 static bool parse_shader_regex_section_declarations(const std::wstring *section_id, const std::wstring *pattern_id, ShaderRegexGroup *regex_group)
 {
-	IniSectionVector *section = NULL;
+	IniSectionVector *section = nullptr;
 	IniSectionVector::iterator entry;
 	std::wstring *wline;
 	std::string aline;
@@ -2491,7 +2491,7 @@ static bool parse_shader_regex_section_declarations(const std::wstring *section_
 
 static bool parse_shader_regex_section_replace(const std::wstring *section_id, const std::wstring *pattern_id, ShaderRegexGroup *regex_group)
 {
-	IniSectionVector *section = NULL;
+	IniSectionVector *section = nullptr;
 	IniSectionVector::iterator entry;
 	ShaderRegexPattern *regex_pattern;
 	std::wstring *wline;
@@ -2536,7 +2536,7 @@ static ShaderRegexGroup* get_regex_group(std::wstring *regex_id, bool allow_crea
 		return &shader_regex_groups.at(*regex_id);
 	} catch (std::out_of_range) {
 		IniWarningW(L"Missing section\n - [%ls]\n", regex_id->c_str());
-		return NULL;
+		return nullptr;
 	}
 }
 
@@ -2708,12 +2708,12 @@ const wchar_t *TextureOverrideIniKeys[] = {
 	L"match_priority",
 	TEXTURE_OVERRIDE_FUZZY_MATCHES,
 	TEXTURE_OVERRIDE_DRAW_CALL_MATCHES,
-	NULL
+	nullptr
 };
 // List of keys for fuzzy matching that cannot be used together with hash:
 const wchar_t *TextureOverrideFuzzyMatchesIniKeys[] = {
 	TEXTURE_OVERRIDE_FUZZY_MATCHES,
-	NULL
+	nullptr
 };
 
 static void parse_fuzzy_numeric_match_expression_error(const wchar_t *text)
@@ -2864,11 +2864,11 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 	if (found)
 		override->has_match_priority = true;
 
-	override->format = GetIniInt(id, L"Format", -1, NULL);
-	override->width = GetIniInt(id, L"Width", -1, NULL);
-	override->height = GetIniInt(id, L"Height", -1, NULL);
-	override->width_multiply = GetIniFloat(id, L"width_multiply", 1.0f, NULL);
-	override->height_multiply = GetIniFloat(id, L"height_multiply", 1.0f, NULL);
+	override->format = GetIniInt(id, L"Format", -1, nullptr);
+	override->width = GetIniInt(id, L"Width", -1, nullptr);
+	override->height = GetIniInt(id, L"Height", -1, nullptr);
+	override->width_multiply = GetIniFloat(id, L"width_multiply", 1.0f, nullptr);
+	override->height_multiply = GetIniFloat(id, L"height_multiply", 1.0f, nullptr);
 
 	if (G->resources.allow_buffer_resize) 
 	{
@@ -2876,7 +2876,7 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 		int override_vertex_count = GetIniInt(id, L"override_vertex_count", -1, &found);
 		if (override_vertex_count > 0) {
 			// Ensure that stride is specified.
-			int override_byte_stride = GetIniInt(id, L"override_byte_stride", -1, NULL);
+			int override_byte_stride = GetIniInt(id, L"override_byte_stride", -1, nullptr);
 			if (override_byte_stride <= 0) {
 				LogOverlayW(LOG_DIRE, L"Failed to detect stride for override_vertex_count=%d, please set override_byte_stride!\n - [%ls]\n", override_vertex_count, override->ini_section.c_str());
 				return;
@@ -2922,10 +2922,10 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 		}
 	}
 
-	override->filter_index = GetIniFloat(id, L"filter_index", FLT_MAX, NULL);
+	override->filter_index = GetIniFloat(id, L"filter_index", FLT_MAX, nullptr);
 
-	override->expand_region_copy = GetIniBool(id, L"expand_region_copy", false, NULL);
-	override->deny_cpu_read = GetIniBool(id, L"deny_cpu_read", false, NULL);
+	override->expand_region_copy = GetIniBool(id, L"expand_region_copy", false, nullptr);
+	override->deny_cpu_read = GetIniBool(id, L"deny_cpu_read", false, nullptr);
 
 	// Draw call context matching:
 	if (GetIniStringAndLog(id, L"match_first_vertex", 0, setting, MAX_PATH)) {
@@ -3483,7 +3483,7 @@ static void ParseBlendState(CustomShader *shader, const wchar_t *section)
 		shader->blend_sample_mask_merge_mask = 0;
 	}
 
-	if (GetIniBool(section, L"blend_state_merge", false, NULL))
+	if (GetIniBool(section, L"blend_state_merge", false, nullptr))
 		shader->blend_override = 2;
 }
 
@@ -3637,7 +3637,7 @@ static void ParseDepthStencilState(CustomShader *shader, const wchar_t *section)
 		shader->stencil_ref_mask = 0;
 	}
 
-	if (GetIniBool(section, L"depth_stencil_state_merge", false, NULL))
+	if (GetIniBool(section, L"depth_stencil_state_merge", false, nullptr))
 		shader->depth_stencil_override = 2;
 }
 
@@ -3686,7 +3686,7 @@ static void ParseRSState(CustomShader *shader, const wchar_t *section)
 	}
 
 	desc->FrontCounterClockwise = (BOOL)GetIniEnum(section, L"front", 0, &found,
-			NULL, FrontDirection, ARRAYSIZE(FrontDirection), 0);
+			nullptr, FrontDirection, ARRAYSIZE(FrontDirection), 0);
 	if (found) {
 		shader->rs_override = 1;
 		mask->FrontCounterClockwise = 0;
@@ -3734,7 +3734,7 @@ static void ParseRSState(CustomShader *shader, const wchar_t *section)
 		mask->AntialiasedLineEnable = 0;
 	}
 
-	if (GetIniBool(section, L"rasterizer_state_merge", false, NULL))
+	if (GetIniBool(section, L"rasterizer_state_merge", false, nullptr))
 		shader->rs_override = 2;
 }
 
@@ -3906,7 +3906,7 @@ const wchar_t *CustomShaderIniKeys[] = {
 	// Sampler State overrides
 	L"sampler", // TODO: add additional sampler parameter 
 				// For now due to the lack of sampler as a custom resource only filtering is added no further parameter are implemented
-	NULL
+	nullptr
 };
 static void _EnumerateCustomShaderSections(IniSections::iterator lower, IniSections::iterator upper)
 {
@@ -3961,7 +3961,7 @@ static void ParseCustomShaderSections()
 		// We can add vs_flags and so on later if we really need to.
 		if (GetIniStringAndLog(shader_id->c_str(), L"flags", 0, setting, MAX_PATH)) {
 			custom_shader->compile_flags = parse_enum_option_string<const wchar_t *, D3DCompileFlags, wchar_t*>
-				(D3DCompileFlagNames, setting, NULL);
+				(D3DCompileFlagNames, setting, nullptr);
 		}
 
 		get_namespaced_section_path(i->first.c_str(), &namespace_path);
@@ -3999,7 +3999,7 @@ static void ParseCustomShaderSections()
 		ParseSamplerState(custom_shader, shader_id->c_str());
 
 		custom_shader->max_executions_per_frame =
-			GetIniInt(shader_id->c_str(), L"max_executions_per_frame", 0, NULL);
+			GetIniInt(shader_id->c_str(), L"max_executions_per_frame", 0, nullptr);
 
 		ParseCommandList(shader_id->c_str(), &custom_shader->command_list, &custom_shader->post_command_list, CustomShaderIniKeys);
 	}
@@ -4051,7 +4051,7 @@ static void ParseExplicitCommandListSections()
 		// FIXME: This will be logged in lower case. It would be better
 		// to use the original case, but not a big deal:
 		LogInfoW(L"[%s]\n", section_id->c_str());
-		ParseCommandList(section_id->c_str(), &command_list_section->command_list, &command_list_section->post_command_list, NULL);
+		ParseCommandList(section_id->c_str(), &command_list_section->command_list, &command_list_section->post_command_list, nullptr);
 	}
 }
 
@@ -4147,7 +4147,7 @@ static void ForceFullScreen(xxmi::d3d11::D3D11Device *device, void *private_data
 
 	swap_chain = swapchain->GetOrigSwapChain1();
 
-	swap_chain->SetFullscreenState(TRUE, NULL);
+	swap_chain->SetFullscreenState(TRUE, nullptr);
 	swap_chain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
 }
 
@@ -4156,7 +4156,7 @@ static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 	wchar_t exe_ini_path[MAX_PATH];
 	DWORD attrib;
 
-	if (!GetModuleFileName(NULL, exe_ini_path, MAX_PATH))
+	if (!GetModuleFileName(nullptr, exe_ini_path, MAX_PATH))
 		return;
 	wcsrchr(exe_ini_path, L'\\')[1] = 0;
 	wcscat(exe_ini_path, L"d3dx.ini");
@@ -4204,53 +4204,53 @@ void BuildTextureOverrideDrawMaps()
 
 static void LoadLoggingGlobals()
 {
-	G->runtime.dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, NULL);
-	G->config.gShowWarnings = GetIniBool(L"Logging", L"show_warnings", true, NULL);
+	G->runtime.dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, nullptr);
+	G->config.gShowWarnings = GetIniBool(L"Logging", L"show_warnings", true, nullptr);
 }
 
 static void LoadSystemGlobals()
 {
 	// Allows to delay DLL initialization by given ms count
-	G->config.gDllInitializationDelay = GetIniInt(L"System", L"dll_initialization_delay", 0, NULL);
+	G->config.gDllInitializationDelay = GetIniInt(L"System", L"dll_initialization_delay", 0, nullptr);
 
 	// If enabled, prevents loading of includes during initialization
-	G->config.gSkipEarlyIncludesLoad = GetIniBool(L"System", L"skip_early_includes_load", true, NULL);
+	G->config.gSkipEarlyIncludesLoad = GetIniBool(L"System", L"skip_early_includes_load", true, nullptr);
 
 	// Allows to delay initial config reload (any negative number disables it)
-	G->config.gConfigInitializationDelay = GetIniInt(L"System", L"config_initialization_delay", 0, NULL);
+	G->config.gConfigInitializationDelay = GetIniInt(L"System", L"config_initialization_delay", 0, nullptr);
 	if (G->config.gConfigInitializationDelay < 0) {
 		G->config.gConfigInitialized = true;
 	}
 
 	// Allows to change interval between persistent vars autosaving to d3dx_user.ini (any negative number to disable it)
-	G->config.gSettingsAutoSaveInterval = GetIniInt(L"System", L"settings_auto_save_interval", 60, NULL);
+	G->config.gSettingsAutoSaveInterval = GetIniInt(L"System", L"settings_auto_save_interval", 60, nullptr);
 	if (G->config.gSettingsAutoSaveInterval < 0) {
 		G->config.gSettingsAutoSaveInterval = 2147483647;
 	}
 
 	// Controls whether saved values of persistent variables should be cleared when source mods are no longer detected (disabled or removed).
-	G->config.clear_unknown_settings = GetIniBool(L"System", L"clear_unknown_settings", true, NULL);
+	G->config.clear_unknown_settings = GetIniBool(L"System", L"clear_unknown_settings", true, nullptr);
 
 	// Allows to configure fallback screen resolution to be used as return for `window_width` and `window_height`
-	G->config.gFallbackScreenWidth = GetIniInt(L"System", L"screen_width", 1920, NULL);
+	G->config.gFallbackScreenWidth = GetIniInt(L"System", L"screen_width", 1920, nullptr);
 	if (G->config.gFallbackScreenWidth < 640 || G->config.gFallbackScreenWidth > 15360) {
 		G->config.gFallbackScreenWidth = 1920;
 	}
-	G->config.gFallbackScreenHeight = GetIniInt(L"System", L"screen_height", 1080, NULL);
+	G->config.gFallbackScreenHeight = GetIniInt(L"System", L"screen_height", 1080, nullptr);
 	if (G->config.gFallbackScreenHeight < 480 || G->config.gFallbackScreenHeight > 8640) {
 		G->config.gFallbackScreenHeight = 1080;
 	}
 
-	G->runtime.gForceDetectColorSpace = GetIniBool(L"System", L"force_detect_color_space", false, NULL);
+	G->runtime.gForceDetectColorSpace = GetIniBool(L"System", L"force_detect_color_space", false, nullptr);
 }
 
 static void LoadDeviceGlobals()
 {
 	wchar_t setting[MAX_PATH];
 
-	G->config.SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, NULL);
-	G->config.SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, NULL);
-	G->config.SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, NULL);
+	G->config.SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, nullptr);
+	G->config.SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, nullptr);
+	G->config.SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, nullptr);
 
 	if (GetIniStringAndLog(L"Device", L"filter_refresh_rate", 0, setting, MAX_PATH))
 	{
@@ -4260,9 +4260,9 @@ static void LoadDeviceGlobals()
 			G->config.FILTER_REFRESH + 8, G->config.FILTER_REFRESH + 9);
 	}
 
-	G->config.SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, NULL);
-	G->config.SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);
-	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, NULL, GetResolutionFromNames);
+	G->config.SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, nullptr);
+	G->config.SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, nullptr);
+	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, nullptr, GetResolutionFromNames);
 }
 
 // Cross-cluster loader: the one place a loader interleaves shaders, resources
@@ -4272,11 +4272,11 @@ static void LoadRenderingGlobals()
 {
 	wchar_t setting[MAX_PATH];
 
-	G->resources.shader_hash_type = GetIniEnumClass(L"Rendering", L"shader_hash", ShaderHashType::FNV, NULL, ShaderHashNames);
-	G->resources.texture_hash_version = GetIniInt(L"Rendering", L"texture_hash", 0, NULL);
+	G->resources.shader_hash_type = GetIniEnumClass(L"Rendering", L"shader_hash", ShaderHashType::FNV, nullptr, ShaderHashNames);
+	G->resources.texture_hash_version = GetIniInt(L"Rendering", L"texture_hash", 0, nullptr);
 
-	G->resources.dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, NULL);
-	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, NULL);
+	G->resources.dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, nullptr);
+	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, nullptr);
 
 	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->shaders.SHADER_PATH, MAX_PATH))
 	{
@@ -4307,19 +4307,19 @@ static void LoadRenderingGlobals()
 		CreateDirectoryEnsuringAccess(G->shaders.SHADER_CACHE_PATH);
 	}
 
-	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, NULL);
-	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, NULL);
-	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, NULL);
+	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
+	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, nullptr);
+	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, nullptr);
 
 	if (GetIniStringAndLog(L"Rendering", L"cache_resource_data", 0, setting, MAX_PATH)) {
 		if (wcscmp(setting, L"none") == 0)
 			G->resources.cache_resource_data = DataCacheBindFlags::INVALID;
 		else
 			G->resources.cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
-				(DataCacheBindFlagNames, setting, NULL);
+				(DataCacheBindFlagNames, setting, nullptr);
 	}
 
-	G->resources.track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, NULL);
+	G->resources.track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, nullptr);
 	// Force enable IB and VB data caching, since efficient region hashing requires data to be in RAM.
 	if (G->resources.track_region_hashes) {
 		G->resources.cache_resource_data |= DataCacheBindFlags::INDEX_BUFFER;
@@ -4328,28 +4328,28 @@ static void LoadRenderingGlobals()
 		G->resources.cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
 	}
 
-	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, NULL);
-	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, NULL);
-	G->shaders.assemble_signature_comments = GetIniBool(L"Rendering", L"assemble_signature_comments", false, NULL);
-	G->shaders.disassemble_undecipherable_custom_data = GetIniBool(L"Rendering", L"disassemble_undecipherable_custom_data", false, NULL);
-	G->shaders.patch_cb_offsets = GetIniBool(L"Rendering", L"patch_assembly_cb_offsets", false, NULL);
-	G->shaders.recursive_include = GetIniBoolOrInt(L"Rendering", L"recursive_include", false, NULL);
+	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, nullptr);
+	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, nullptr);
+	G->shaders.assemble_signature_comments = GetIniBool(L"Rendering", L"assemble_signature_comments", false, nullptr);
+	G->shaders.disassemble_undecipherable_custom_data = GetIniBool(L"Rendering", L"disassemble_undecipherable_custom_data", false, nullptr);
+	G->shaders.patch_cb_offsets = GetIniBool(L"Rendering", L"patch_assembly_cb_offsets", false, nullptr);
+	G->shaders.recursive_include = GetIniBoolOrInt(L"Rendering", L"recursive_include", false, nullptr);
 }
 
 static void LoadExportGlobals()
 {
-	G->shaders.EXPORT_FIXED = GetIniBool(L"Rendering", L"export_fixed", false, NULL);
-	G->shaders.EXPORT_SHADERS = GetIniBool(L"Rendering", L"export_shaders", false, NULL);
-	G->shaders.EXPORT_HLSL = GetIniInt(L"Rendering", L"export_hlsl", 0, NULL);
-	G->shaders.EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, NULL);
-	G->shaders.DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, NULL);
+	G->shaders.EXPORT_FIXED = GetIniBool(L"Rendering", L"export_fixed", false, nullptr);
+	G->shaders.EXPORT_SHADERS = GetIniBool(L"Rendering", L"export_shaders", false, nullptr);
+	G->shaders.EXPORT_HLSL = GetIniInt(L"Rendering", L"export_hlsl", 0, nullptr);
+	G->shaders.EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, nullptr);
+	G->shaders.DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, nullptr);
 }
 
 // Cross-cluster pair: the clamp of config.IniParamsReg must run before the
 // decompiler copy reads it, so both writes stay together in source order.
 static void LoadIniParamGlobals()
 {
-	G->config.IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, NULL);
+	G->config.IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, nullptr);
 	G->runtime.decompiler_settings.IniParamsReg = G->config.IniParamsReg;
 	if (G->config.IniParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
 		IniWarningW(L"Option ini_params=%i out of range\n - [%ls]\n", G->config.IniParamsReg, INI_FILENAME);
@@ -4362,8 +4362,8 @@ static void LoadDecompilerGlobals()
 {
 	wchar_t setting[MAX_PATH];
 
-	G->runtime.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, NULL);
-	G->runtime.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, NULL);
+	G->runtime.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr);
+	G->runtime.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, nullptr);
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture1", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
@@ -4561,7 +4561,7 @@ void LoadConfigFile()
 
 		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
 		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
-		GetModuleFileName(NULL, exe_path, MAX_PATH);
+		GetModuleFileName(nullptr, exe_path, MAX_PATH);
 
 		LogWarning("Game path: %S\n", exe_path);
 		LogWarning("3DMigoto path: %S\n\n", our_path);
@@ -4583,14 +4583,14 @@ void LoadConfigFile()
 
 	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
 	// to open active files.
-	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, NULL))
+	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, nullptr))
 	{
-		int unbuffered = setvbuf(LogFile, NULL, _IONBF, 0);
+		int unbuffered = setvbuf(LogFile, nullptr, _IONBF, 0);
 		LogInfo("    unbuffered return: %d\n", unbuffered);
 	}
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
-	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, NULL))
+	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, nullptr))
 	{
 		DWORD one = 0x01;
 		BOOL affinity = SetProcessAffinityMask(GetCurrentProcess(), one);
@@ -4598,7 +4598,7 @@ void LoadConfigFile()
 	}
 
 	// If specified in Logging section, wait for Attach to Debugger.
-	int debugger = GetIniInt(L"Logging", L"waitfordebugger", 0, NULL);
+	int debugger = GetIniInt(L"Logging", L"waitfordebugger", 0, nullptr);
 	if (debugger > 0)
 	{
 		do
@@ -4609,13 +4609,13 @@ void LoadConfigFile()
 			__debugbreak();
 	}
 
-	debugger = GetIniInt(L"Logging", L"crash", false, NULL);
+	debugger = GetIniInt(L"Logging", L"crash", false, nullptr);
 	if (debugger)
 		install_crash_handler(debugger);
 
 	LoadLoggingGlobals();
 
-	if (GetIniBool(L"Logging", L"debug_locks", false, NULL))
+	if (GetIniBool(L"Logging", L"debug_locks", false, nullptr))
 		enable_lock_dependency_checks();
 
 	// [Include]
@@ -4633,23 +4633,23 @@ void LoadConfigFile()
 	LogInfo("[System]\n");
 
 	// TODO: Enable this by default if wider testing goes well:
-	input_settings.check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, NULL);
+	input_settings.check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, nullptr);
 
 	// [Input]
 	LogInfo("[Input]\n");
-	RegisterIniKeyBinding(L"Input", L"toggle_input", ToggleInput, NULL, 0, NULL);
+	RegisterIniKeyBinding(L"Input", L"toggle_input", ToggleInput, nullptr, 0, nullptr);
 	bool disable_input_initialized = input_settings.disable_scope != InputDisableScope::INVALID;
-	input_settings.disable_scope = GetIniEnumClass(L"Input", L"input_disable_mode", InputDisableScope::MODS, NULL, InputDisableScopeNames);
+	input_settings.disable_scope = GetIniEnumClass(L"Input", L"input_disable_mode", InputDisableScope::MODS, nullptr, InputDisableScopeNames);
 	if (!disable_input_initialized)
-		input_settings.disable_input = !GetIniBool(L"Input", L"input", true, NULL);
+		input_settings.disable_input = !GetIniBool(L"Input", L"input", true, nullptr);
 
 	// [Device] (DXGI parameters)
 	LogInfo("[Device]\n");
 	LoadDeviceGlobals();
 
-	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, NULL, 0, NULL);
+	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, nullptr, 0, nullptr);
 
-	hide_hardware_cursor = GetIniBool(L"Device", L"hide_cursor", false, NULL);
+	hide_hardware_cursor = GetIniBool(L"Device", L"hide_cursor", false, nullptr);
 
 	// [Rendering]
 	LogInfo("[Rendering]\n");
@@ -4703,7 +4703,7 @@ void LoadConfigFile()
 
 	// Second pass for the Constants command list:
 	LoadCommandListGlobals();
-	ParseCommandList(L"Constants", &G->runtime.constants_command_list, &G->runtime.post_constants_command_list, NULL);
+	ParseCommandList(L"Constants", &G->runtime.constants_command_list, &G->runtime.post_constants_command_list, nullptr);
 
 	// Must be done after [Constants] has allocated global variables:
 	RegisterPresetKeyBindings();
@@ -4724,23 +4724,23 @@ void LoadConfigFile()
 
 	LogInfo("[Present]\n");
 	LoadPresentCommandListGlobals();
-	ParseCommandList(L"Present", &G->runtime.present_command_list, &G->runtime.post_present_command_list, NULL);
+	ParseCommandList(L"Present", &G->runtime.present_command_list, &G->runtime.post_present_command_list, nullptr);
 
 	LogInfo("[ClearRenderTargetView]\n");
 	LoadClearRtvCommandListGlobals();
-	ParseCommandList(L"ClearRenderTargetView", &G->runtime.clear_rtv_command_list, &G->runtime.post_clear_rtv_command_list, NULL);
+	ParseCommandList(L"ClearRenderTargetView", &G->runtime.clear_rtv_command_list, &G->runtime.post_clear_rtv_command_list, nullptr);
 
 	LogInfo("[ClearDepthStencilView]\n");
 	LoadClearDsvCommandListGlobals();
-	ParseCommandList(L"ClearDepthStencilView", &G->runtime.clear_dsv_command_list, &G->runtime.post_clear_dsv_command_list, NULL);
+	ParseCommandList(L"ClearDepthStencilView", &G->runtime.clear_dsv_command_list, &G->runtime.post_clear_dsv_command_list, nullptr);
 
 	LogInfo("[ClearUnorderedAccessViewUint]\n");
 	LoadClearUavUintCommandListGlobals();
-	ParseCommandList(L"ClearUnorderedAccessViewUint", &G->runtime.clear_uav_uint_command_list, &G->runtime.post_clear_uav_uint_command_list, NULL);
+	ParseCommandList(L"ClearUnorderedAccessViewUint", &G->runtime.clear_uav_uint_command_list, &G->runtime.post_clear_uav_uint_command_list, nullptr);
 
 	LogInfo("[ClearUnorderedAccessViewFloat]\n");
 	LoadClearUavFloatCommandListGlobals();
-	ParseCommandList(L"ClearUnorderedAccessViewFloat", &G->runtime.clear_uav_float_command_list, &G->runtime.post_clear_uav_float_command_list, NULL);
+	ParseCommandList(L"ClearUnorderedAccessViewFloat", &G->runtime.clear_uav_float_command_list, &G->runtime.post_clear_uav_float_command_list, nullptr);
 
 	// Every command list is parsed now, so bind flags can be resolved
 	// through chains of custom resource references:

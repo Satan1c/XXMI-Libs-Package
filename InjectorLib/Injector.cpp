@@ -136,7 +136,7 @@ DLL_EXPORT int HookLibrary(LPCWSTR module_path, HHOOK *hook, HANDLE *mutex)
 
 	//module = LoadLibraryExW(L"d3d11.dll", NULL, LOAD_LIBRARY_SEARCH_USER_DIRS | LOAD_LIBRARY_SEARCH_SYSTEM32);
 
-	*module = LoadLibraryExW(module_path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+	*module = LoadLibraryExW(module_path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
 	if (!*module) {
 		return 200;
 	}
@@ -188,7 +188,7 @@ DLL_EXPORT int UnhookLibrary(HHOOK *hook, HANDLE* mutex)
 // Launches target exe file with provided args and working directory
 DLL_EXPORT int StartProcess(LPCWSTR exe_path, LPCWSTR work_dir, LPCWSTR start_args)
 {
-	HINSTANCE result = ShellExecute(NULL, NULL, exe_path, start_args, work_dir, SW_SHOWNORMAL);
+	HINSTANCE result = ShellExecute(nullptr, nullptr, exe_path, start_args, work_dir, SW_SHOWNORMAL);
 	if ((INT_PTR)result <= 32) {
 		return (INT_PTR)result;
 	}
@@ -213,8 +213,8 @@ DLL_EXPORT int StartProcess(LPCWSTR exe_path, LPCWSTR work_dir, LPCWSTR start_ar
 //700 - Unknown error
 DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 {
-	HANDLE process, thread = NULL;
-	LPVOID memory = NULL;
+	HANDLE process, thread = nullptr;
+	LPVOID memory = nullptr;
 	DWORD thread_exit_code = 0;
 	int exit_code = EXIT_SUCCESS;
 
@@ -246,7 +246,7 @@ DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 	size_t module_path_length = (wcslen(module_path) + 1) * sizeof(wchar_t);
 
 	// Allocate memory to hold the module path
-	memory = VirtualAllocEx(process, NULL, module_path_length, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	memory = VirtualAllocEx(process, nullptr, module_path_length, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 
 	if (!memory) {
 		CloseHandle(process);
@@ -254,14 +254,14 @@ DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 	}
 
 	// Write module path to allocated memory
-	if (!WriteProcessMemory(process, memory, module_path, module_path_length, NULL)) {
+	if (!WriteProcessMemory(process, memory, module_path, module_path_length, nullptr)) {
 		VirtualFreeEx(process, memory, 0, MEM_RELEASE);
 		CloseHandle(process);
 		return 300;
 	}
 
 	// Create a thread in the process to load the module from path in memory
-	thread = CreateRemoteThreadEx(process, NULL, 0, (LPTHREAD_START_ROUTINE)load_library, memory, 0, NULL, NULL);
+	thread = CreateRemoteThreadEx(process, nullptr, 0, (LPTHREAD_START_ROUTINE)load_library, memory, 0, nullptr, nullptr);
 
 	if (!thread) {
 		VirtualFreeEx(process, memory, 0, MEM_RELEASE);

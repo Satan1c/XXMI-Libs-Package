@@ -6,9 +6,9 @@
 #include <algorithm>
 
 CustomResource::CustomResource() :
-	resource(NULL),
-	device(NULL),
-	view(NULL),
+	resource(nullptr),
+	device(nullptr),
+	view(nullptr),
 	is_null(true),
 	substantiated(false),
 	bind_flags((D3D11_BIND_FLAG)0),
@@ -38,7 +38,7 @@ CustomResource::CustomResource() :
 	override_stride(-1),
 	width_multiply(1.0f),
 	height_multiply(1.0f),
-	initial_data(NULL),
+	initial_data(nullptr),
 	initial_data_size(0)
 {}
 
@@ -182,7 +182,7 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 			case CustomResourceType::BUFFER:
 			case CustomResourceType::STRUCTURED_BUFFER:
 			case CustomResourceType::RAW_BUFFER:
-				SubstantiateBuffer(mOrigDevice1, NULL, 0);
+				SubstantiateBuffer(mOrigDevice1, nullptr, 0);
 				break;
 			case CustomResourceType::TEXTURE1D:
 				SubstantiateTexture1D(mOrigDevice1);
@@ -203,10 +203,10 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 {
 	DWORD size, read_size;
-	void *buf = NULL;
+	void *buf = nullptr;
 	HANDLE f;
 
-	f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", filename.c_str(), GetLastError());
 		return;
@@ -338,13 +338,13 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 		hr = DirectX::CreateDDSTextureFromFileEx(mOrigDevice1,
 				filename.c_str(), 0,
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-				GetDDSFlags(), &resource, NULL, NULL);
+				GetDDSFlags(), &resource, nullptr, nullptr);
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
 		hr = DirectX::CreateWICTextureFromFileEx(mOrigDevice1,
 				filename.c_str(), 0,
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-				GetWICFlags(filename), &resource, NULL);
+				GetWICFlags(filename), &resource, nullptr);
 	}
 	if (SUCCEEDED(hr)) {
 		device = mOrigDevice1;
@@ -357,7 +357,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 
 void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
 {
-	D3D11_SUBRESOURCE_DATA data = {0}, *pInitialData = NULL;
+	D3D11_SUBRESOURCE_DATA data = {0}, *pInitialData = nullptr;
 	ID3D11Buffer *buffer;
 	D3D11_BUFFER_DESC desc;
 	HRESULT hr;
@@ -436,7 +436,7 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 	desc.MiscFlags = misc_flags;
 	OverrideTexDesc(&desc);
 
-	hr = mOrigDevice1->CreateTexture1D(&desc, NULL, &tex1d);
+	hr = mOrigDevice1->CreateTexture1D(&desc, nullptr, &tex1d);
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
@@ -463,7 +463,7 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 	desc.MiscFlags = misc_flags;
 	OverrideTexDesc(&desc);
 
-	hr = mOrigDevice1->CreateTexture2D(&desc, NULL, &tex2d);
+	hr = mOrigDevice1->CreateTexture2D(&desc, nullptr, &tex2d);
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
@@ -490,7 +490,7 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 	desc.MiscFlags = misc_flags;
 	OverrideTexDesc(&desc);
 
-	hr = mOrigDevice1->CreateTexture3D(&desc, NULL, &tex3d);
+	hr = mOrigDevice1->CreateTexture3D(&desc, nullptr, &tex3d);
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, override_type), name.c_str(), desc.BindFlags);
@@ -717,11 +717,11 @@ static int is_dsv_format(DXGI_FORMAT fmt)
 //
 static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID3D11DeviceContext *dst_ctx, ID3D11Resource *src_res, wstring *name)
 {
-	ID3D11Device *src_dev = NULL;
-	ID3D11DeviceContext *src_ctx = NULL;
-	ID3D11Resource *stg_res = NULL;
-	ID3D11Resource *dtg_res = NULL;
-	ID3D11Resource *dst_res = NULL;
+	ID3D11Device *src_dev = nullptr;
+	ID3D11DeviceContext *src_ctx = nullptr;
+	ID3D11Resource *stg_res = nullptr;
+	ID3D11Resource *dtg_res = nullptr;
+	ID3D11Resource *dst_res = nullptr;
 	D3D11_RESOURCE_DIMENSION dimension;
 	D3D11_MAPPED_SUBRESOURCE src_map;
 	UINT item, level, index;
@@ -762,7 +762,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			if (buf_desc.Usage == D3D11_USAGE_IMMUTABLE)
 				buf_desc.Usage = D3D11_USAGE_DEFAULT;
 
-			dst_dev->CreateBuffer(&buf_desc, NULL, (ID3D11Buffer**)&dst_res);
+			dst_dev->CreateBuffer(&buf_desc, nullptr, (ID3D11Buffer**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Buffer\n";
 				LogResourceDesc(&buf_desc);
@@ -772,7 +772,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			buf_desc.Usage = D3D11_USAGE_STAGING;
 			buf_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 			buf_desc.BindFlags = 0;
-			src_dev->CreateBuffer(&buf_desc, NULL, (ID3D11Buffer**)&stg_res);
+			src_dev->CreateBuffer(&buf_desc, nullptr, (ID3D11Buffer**)&stg_res);
 			if (!stg_res) {
 				reason = "Error creating source staging Buffer\n";
 				LogResourceDesc(&buf_desc);
@@ -785,7 +785,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			reason = "Error mapping source staging Buffer\n";
 			if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 				goto err;
-			dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+			dst_ctx->UpdateSubresource(dst_res, index, nullptr, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
 			src_ctx->Unmap(stg_res, index);
 			break;
 		}
@@ -814,7 +814,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 						name->c_str(), TexFormatStr(tex1d_desc.Format));
 			}
 
-			dst_dev->CreateTexture1D(&tex1d_desc, NULL, (ID3D11Texture1D**)&dst_res);
+			dst_dev->CreateTexture1D(&tex1d_desc, nullptr, (ID3D11Texture1D**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Texture1D\n";
 				LogResourceDesc(&tex1d_desc);
@@ -825,7 +825,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			tex1d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 			tex1d_desc.BindFlags = 0;
 			tex1d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
-			src_dev->CreateTexture1D(&tex1d_desc, NULL, (ID3D11Texture1D**)&stg_res);
+			src_dev->CreateTexture1D(&tex1d_desc, nullptr, (ID3D11Texture1D**)&stg_res);
 			if (!stg_res) {
 				reason = "Error creating staging Texture1D\n";
 				LogResourceDesc(&tex1d_desc);
@@ -839,7 +839,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 					reason = "Error mapping source staging Texture1D\n";
 					if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 						goto err;
-					dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+					dst_ctx->UpdateSubresource(dst_res, index, nullptr, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
 					src_ctx->Unmap(stg_res, index);
 				}
 			}
@@ -878,7 +878,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 						name->c_str(), TexFormatStr(tex2d_desc.Format));
 			}
 
-			dst_dev->CreateTexture2D(&tex2d_desc, NULL, (ID3D11Texture2D**)&dst_res);
+			dst_dev->CreateTexture2D(&tex2d_desc, nullptr, (ID3D11Texture2D**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Texture2D\n";
 				LogResourceDesc(&tex2d_desc);
@@ -889,7 +889,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			tex2d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 			tex2d_desc.BindFlags = 0;
 			tex2d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
-			src_dev->CreateTexture2D(&tex2d_desc, NULL, (ID3D11Texture2D**)&stg_res);
+			src_dev->CreateTexture2D(&tex2d_desc, nullptr, (ID3D11Texture2D**)&stg_res);
 			if (!stg_res) {
 				reason = "Error creating staging Texture2D\n";
 				LogResourceDesc(&tex2d_desc);
@@ -903,7 +903,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 					reason = "Error mapping source staging Texture2D\n";
 					if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 						goto err;
-					dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+					dst_ctx->UpdateSubresource(dst_res, index, nullptr, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
 					src_ctx->Unmap(stg_res, index);
 				}
 			}
@@ -921,7 +921,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			if (tex3d_desc.Usage == D3D11_USAGE_IMMUTABLE)
 				tex3d_desc.Usage = D3D11_USAGE_DEFAULT;
 
-			dst_dev->CreateTexture3D(&tex3d_desc, NULL, (ID3D11Texture3D**)&dst_res);
+			dst_dev->CreateTexture3D(&tex3d_desc, nullptr, (ID3D11Texture3D**)&dst_res);
 			if (!dst_res) {
 				reason = "Error creating final destination Texture3D\n";
 				LogResourceDesc(&tex3d_desc);
@@ -932,7 +932,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			tex3d_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 			tex3d_desc.BindFlags = 0;
 			tex3d_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
-			src_dev->CreateTexture3D(&tex3d_desc, NULL, (ID3D11Texture3D**)&stg_res);
+			src_dev->CreateTexture3D(&tex3d_desc, nullptr, (ID3D11Texture3D**)&stg_res);
 			if (!stg_res) {
 				reason = "Error creating staging Texture3D\n";
 				LogResourceDesc(&tex3d_desc);
@@ -946,7 +946,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 				reason = "Error mapping source staging Texture3D\n";
 				if (FAILED(src_ctx->Map(stg_res, index, D3D11_MAP_READ, 0, &src_map)))
 					goto err;
-				dst_ctx->UpdateSubresource(dst_res, index, NULL, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
+				dst_ctx->UpdateSubresource(dst_res, index, nullptr, src_map.pData, src_map.RowPitch, src_map.DepthPitch);
 				src_ctx->Unmap(stg_res, index);
 			}
 			break;
@@ -970,13 +970,13 @@ err:
 	LogOverlay(LOG_DIRE, "Inter-device transfer of [%S] failed: %s\n", name->c_str(), reason);
 	if (dst_res)
 		dst_res->Release();
-	dst_res = NULL;
+	dst_res = nullptr;
 	goto out;
 }
 
 void CustomResource::expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOrigContext1)
 {
-	ID3D11Resource *new_resource = NULL;
+	ID3D11Resource *new_resource = nullptr;
 
 	if (!resource || is_null)
 		return;

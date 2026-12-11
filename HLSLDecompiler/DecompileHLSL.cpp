@@ -1893,7 +1893,7 @@ public:
 			// FIXME: Refactor this into a dedicated function
 
 			char * result = strrchr(right, '.');
-			if (result == NULL)		//if don't have swizzle info，add .xyzw
+			if (result == nullptr)		//if don't have swizzle info，add .xyzw
 			{
 				strcat_s(right, opcodeSize, ".xyzw");
 			}
@@ -1921,7 +1921,7 @@ public:
 			char buff[opcodeSize];
 			char suffix[opcodeSize];
 			char * pos = strchr(right2, '.');
-			if (pos != NULL)
+			if (pos != nullptr)
 			{
 				strncpy(buff, right2, pos - right2);
 				buff[pos - right2] = 0;
@@ -1984,7 +1984,7 @@ public:
 		{
 			//dx9
 			char * result = strrchr(right, '.');
-			if (result == NULL)		//if don't have swizzle info，add .xyzw
+			if (result == nullptr)		//if don't have swizzle info，add .xyzw
 			{
 				strcat_s(right, opcodeSize, ".xyzw");
 			}
@@ -3222,7 +3222,7 @@ public:
 				// It seems to be fine, if not exactly correct, to have it as first parameter.
 
 				while (*++pos != '\n');
-				assert(pos != NULL);
+				assert(pos != nullptr);
 
 				const char *PARAM_HEADER = "\nfloat4 injectedScreenPos : SV_Position,";
 				mOutput.insert(mOutput.begin() + (pos - mOutput.data()), PARAM_HEADER, PARAM_HEADER + strlen(PARAM_HEADER));
@@ -3451,7 +3451,7 @@ public:
 								char *posParam1 = strstr(mOutput.data(), ParamPos1);
 								char *posParam2 = strstr(mOutput.data(), ParamPos2);
 								char *posParam = posParam1 ? posParam1 : posParam2;
-								if (posParam != NULL)
+								if (posParam != nullptr)
 								{
 									while (*posParam != '\n') --posParam;
 									mOutput.insert(mOutput.begin() + (posParam - mOutput.data()), NewParam, NewParam + strlen(NewParam));
@@ -3493,8 +3493,8 @@ public:
 	// When we see a '{' or '}' we'll increase or decrease the indent.
 	void appendOutput(char* line)
 	{
-		bool open = (strchr(line, '{') != NULL);
-		bool close = (strchr(line, '}') != NULL);
+		bool open = (strchr(line, '{') != nullptr);
+		bool close = (strchr(line, '}') != nullptr);
 
 		if (close)
 			nestCount--;
@@ -3574,7 +3574,7 @@ public:
 	static const char * shadervar_offset2swiz(ShaderVarType *var, int offset)
 	{
 		if (!var)
-			return "<NULL>";
+			return "<nullptr>";
 
 		switch (var->Class) {
 			case SVC_SCALAR:
@@ -3702,7 +3702,7 @@ public:
 				if (sscanf_s(off, "%d", &swiz_offset) == 1)
 				{
 					// Static offset:
-					ConstantBuffer *bufInfo = NULL;
+					ConstantBuffer *bufInfo = nullptr;
 					GetConstantBufferFromBindingPoint(group, texture->ui32RegisterNumber, shader->sInfo, &bufInfo);
 					if (!bufInfo) {
 						sprintf(buffer, "// BUG: Cannot locate struct layout:\n");
@@ -3713,7 +3713,7 @@ public:
 
 					for (uint32_t component = 0; component < 4; component++)
 					{
-						ShaderVarType *var = NULL;
+						ShaderVarType *var = nullptr;
 						int32_t byte_offset = swiz_offsets[component] + swiz_offset;
 						uint32_t swiz = byte_offset % 16 / 4;
 						int32_t index = -1;
@@ -3950,7 +3950,7 @@ public:
 	//get component from Instruction
 	string GetComponentStrFromInstruction(Instruction * instr, int opIndex)
 	{
-		assert(instr != NULL);
+		assert(instr != nullptr);
 		const char * componentX = "x";
 		const char * componentY = "y";
 		const char * componentZ = "z";
@@ -4000,7 +4000,7 @@ public:
 	}
 
 	//0 different, 1 same, 2 same but sign different
-	int IsInstructionOperandSame(Instruction * instr1, int opIndex1, Instruction * instr2, int opIndex2, const char * instr1Op1 = NULL, const char * instr2Op1 = NULL)
+	int IsInstructionOperandSame(Instruction * instr1, int opIndex1, Instruction * instr2, int opIndex2, const char * instr1Op1 = nullptr, const char * instr2Op1 = nullptr)
 	{
 		Operand & op1 = instr1->asOperands[opIndex1];
 		Operand & op2 = instr2->asOperands[opIndex2];
@@ -4014,16 +4014,16 @@ public:
 		sprintf_s(buff2, opcodeSize, "r%d.%s", op2.ui32RegisterNumber, component2.c_str());
 
 
-		if (instr1Op1 != NULL)
+		if (instr1Op1 != nullptr)
 		{
 			char buff3[opcodeSize];
 			sprintf_s(buff3, opcodeSize, ".%s", instr1Op1);
 			applySwizzle(buff3, buff1);
 		}
 
-		if (instr2Op1 != NULL)
+		if (instr2Op1 != nullptr)
 		{
-			if (instr1Op1 == NULL)
+			if (instr1Op1 == nullptr)
 			{
 				applySwizzle(".xyz", buff1);
 			}
@@ -5323,7 +5323,7 @@ public:
 							Instruction * nextIns = &(*instructions)[iNr + 1];
 							if (nextIns->eOpcode == OPCODE_MAD &&
 								IsInstructionOperandSame(instr, 3, nextIns, 3, GetComponentStrFromInstruction(instr, 0).c_str(), GetComponentStrFromInstruction(nextIns, 0).c_str()) == 2 &&
-								IsInstructionOperandSame(instr, 0, nextIns, 2, NULL, GetComponentStrFromInstruction(nextIns, 0).c_str()) == 1)
+								IsInstructionOperandSame(instr, 0, nextIns, 2, nullptr, GetComponentStrFromInstruction(nextIns, 0).c_str()) == 1)
 							{
 								applySwizzle(op1, op2);
 								applySwizzle(op1, op3);
@@ -5457,7 +5457,7 @@ public:
 							if (nextIns[0]->eOpcode == OPCODE_ADD && nextIns[1]->eOpcode == OPCODE_MAD &&
 								IsInstructionOperandSame(instr, 0, nextIns[0], 1) == 1 && IsInstructionOperandSame(instr, 0, nextIns[0], 2) == 1 &&
 								IsInstructionOperandSame(nextIns[0], 0, nextIns[1], 2) == 2 &&
-								IsInstructionOperandSame(instr, 1, nextIns[1], 3, NULL, outputOp1.c_str()) == 1 && IsInstructionOperandSame(instr, 2, nextIns[1], 1, NULL, outputOp1.c_str()) == 1)
+								IsInstructionOperandSame(instr, 1, nextIns[1], 3, nullptr, outputOp1.c_str()) == 1 && IsInstructionOperandSame(instr, 2, nextIns[1], 1, nullptr, outputOp1.c_str()) == 1)
 							{
 								//read next instruction
 								for (int i = 0; i < lookahead; i++)

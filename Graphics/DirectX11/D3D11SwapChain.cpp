@@ -226,7 +226,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// a pre-present command list. We have a separate post-present command
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
-	RunCommandList(mDevice, mContext, &G->runtime.present_command_list, NULL, false, xxmi::GraphicsEventType::Present);
+	RunCommandList(mDevice, mContext, &G->runtime.present_command_list, nullptr, false, xxmi::GraphicsEventType::Present);
 
 	if (G->analysis.analyse_frame) {
 		// We don't allow hold to be changed mid-frame due to potential
@@ -302,7 +302,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 
 	// Update the huntTime whenever we get fresh user input.
 	if (newEvent)
-		G->hunting.huntTime = time(NULL);
+		G->hunting.huntTime = time(nullptr);
 
 	// Clear buffers after some user idle time.  This allows the buffers to be
 	// stable during a hunt, and cleared after one minute of idle time.  The idea
@@ -314,7 +314,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// The arrays will be continually filled by the SetShader sections, but should 
 	// rapidly converge upon all active shaders.
 
-	if (difftime(time(NULL), G->hunting.huntTime) > 60) {
+	if (difftime(time(nullptr), G->hunting.huntTime) > 60) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		TimeoutHuntingBuffers();
 		LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -541,7 +541,7 @@ void xxmi::d3d11::D3D11SwapChain::on_finish_present(HRESULT hr, UINT flags)
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
-		RunCommandList(mDevice, mContext, &G->runtime.post_present_command_list, NULL, true, xxmi::GraphicsEventType::Present);
+		RunCommandList(mDevice, mContext, &G->runtime.post_present_command_list, nullptr, true, xxmi::GraphicsEventType::Present);
 
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);

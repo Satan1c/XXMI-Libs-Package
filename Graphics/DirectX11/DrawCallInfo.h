@@ -12,7 +12,7 @@ struct DrawCallInfo : xxmi::DrawMetadata
 	bool skip, hunting_skip;
 
 	DrawCallInfo() :
-		indirect_buffer(NULL),
+		indirect_buffer(nullptr),
 		skip(false),
 		hunting_skip(false)
 	{}
