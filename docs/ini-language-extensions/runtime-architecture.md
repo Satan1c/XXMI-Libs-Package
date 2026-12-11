@@ -15,7 +15,7 @@ The shared script runner executes a \`ScriptProgram\` against an \`ExecutionCont
 
 \`Graphics/DirectX11\` owns INI configuration loading and the existing DX11 command compiler. Its script backend adapts draw, dispatch, clear, and present events, supplies frame-analysis tracing and profiling, and keeps the slot-cache lifetime around the original draw. The INI shader, resource, and pool operations and their expression operands remain DX11-specific.
 
-\`Graphics/DirectX12\` owns the package's DX12 device entry points and queue handoff from DXGI. The native device, command-list and queue proxies and their resource handling come from \`ThirdPartyLibs/ReShade\`. A DX12 script context can now host portable commands. Native DX12 event hookup, pipeline state tracking for scripts, and DX12 command bindings remain future work. Vulkan has a context scaffold that compiles without Vulkan SDK headers.
+\`Graphics/DirectX12\` owns the package's DX12 device entry points and queue handoff from DXGI. The native device, command-list and queue proxies and their resource handling come from \`ThirdPartyLibs/ReShade\`. Native DX12 event hookup, pipeline state tracking for scripts, and DX12 command bindings remain future work. Vulkan has a context scaffold that compiles without Vulkan SDK headers.
 
 A Lua frontend can target the same \`ScriptProgram\` and \`ExecutionContext\`. It will need its own language bindings and a backend capability for each graphics operation it exposes.
 
@@ -28,7 +28,6 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/script/ScriptRuntimeTests.cpp Core/Runtime/*.cpp Core/Variables/*.cpp \\
   Script/Commands/*.cpp Script/Expressions/*.cpp Script/Ini/IniParser.cpp \\
   Script/Ini/IniDocument.cpp Script/Ini/IniProgram.cpp Script/Host/IniHost.cpp \\
-  Graphics/DirectX12/D3D12ScriptBackend.cpp \\
   Core/Hash.cpp Core/PoolIndex.cpp Core/Commands/CopyCommandList.cpp \\
   -o /tmp/xxmi-script-runtime-tests
 /tmp/xxmi-script-runtime-tests

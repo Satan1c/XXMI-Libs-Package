@@ -7,7 +7,6 @@
 #include "../../Core/Runtime/ExecutionContext.h"
 #include "../../Core/Runtime/ScriptProgram.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
-#include "../../Graphics/DirectX12/D3D12ScriptBackend.h"
 #include "../../Graphics/Vulkan/VulkanScriptBackend.h"
 #include "tests/test_support.h"
 
@@ -327,12 +326,6 @@ void TestRuntime()
 	context.recursion = 257;
 	RunScriptProgram(destination, context, true, &observer);
 	EXPECT_TRUE(calls.size() == 1 && observer.order == "{+-}!");
-
-	d3d12::ScriptContext dx12(GraphicsEventType::Draw, &draw, nullptr, nullptr, false);
-	ScriptProgram program;
-	program.commands.push_back(std::make_shared<RecordCommand>(calls, GraphicsApi::DirectX12));
-	d3d12::RunScript(program, dx12);
-	EXPECT_TRUE(calls.size() == 2 && dx12.recursion == 0);
 }
 
 void TestExpressionLiterals()

@@ -1,5 +1,5 @@
 # Thin wrapper around the CMake presets for the portable layers (Core, Script,
-# Graphics/Common, Vulkan skeleton, DX12 script backend) and their CTest
+# Graphics/Common, Vulkan skeleton) and their CTest
 # suite. CI runs the same targets (.github/workflows), so a local build is
 # the CI build. The windows-* presets build the DLLs and only work on a
 # Windows host.

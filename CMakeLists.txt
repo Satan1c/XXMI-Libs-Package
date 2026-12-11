@@ -81,17 +81,13 @@ target_link_libraries(xxmi_vulkan INTERFACE xxmi_script)
 target_sources(xxmi_vulkan INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/Graphics/Vulkan/VulkanScriptBackend.h")
 
-add_library(xxmi_d3d12_portable STATIC
-  Graphics/DirectX12/D3D12ScriptBackend.cpp)
-target_link_libraries(xxmi_d3d12_portable PUBLIC xxmi_script)
-
 if(XXMI_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
 endif()
 
 # ---------------------------------------------------------------------------
-# Windows-native DLL mirror (d3d11.dll / d3d12.dll / 3dmloader.dll).
+# Windows-native DLL mirror (d3d11.dll / 3dmloader.dll).
 #
 # This branch duplicates the vcxproj definitions field-for-field on purpose
 # (see cmake/windows-targets.cmake). The portable targets above are untouched

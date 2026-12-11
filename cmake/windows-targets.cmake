@@ -1,5 +1,4 @@
-# Windows-native mirrors of Platform/Windows/XXMI.vcxproj (d3d11),
-# Platform/Windows/DX12/XXMID3D12.vcxproj (d3d12) and
+# Windows-native mirrors of Platform/Windows/XXMI.vcxproj (d3d11) and
 # InjectorLib/InjectorLib.vcxproj (3dmloader). This file DUPLICATES the vcxproj
 # definitions on purpose, so CMake is the build path in CI while the .sln stays
 # a manual fallback. When a TU or flag changes in a vcxproj, change it here in
@@ -267,43 +266,6 @@ set(XXMI_D3D11_SOURCES
   "Core/FuzzyMatch.cpp"
 )
 
-set(XXMI_D3D12_SOURCES
-  "D3D_Shaders/Assembler.cpp"  "D3D_Shaders/SignatureParser.cpp"  "HLSLDecompiler/DecompileHLSL.cpp"
-  "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11on12_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device_context.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_extensions.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_device.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_resource.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_command_list.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_descriptor_heap.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_device.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_device_extensions.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_list_immediate.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_swapchain.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_pipeline_library.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_pix.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_resource.cpp"  "ThirdPartyLibs/ReShade/source/dll_log.cpp"  "ThirdPartyLibs/ReShade/source/dll_main.cpp"
-  "ThirdPartyLibs/ReShade/source/dll_resources.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_adapter.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_device.cpp"
-  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_swapchain.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
-  "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"  "Graphics/DirectX11/Shaders/ByteCodeReader.cpp"
-  "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/D3D11Expressions.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/iid.cpp"
-  "Graphics/DirectX11/util.cpp"  "Platform/Windows/cursor.cpp"  "Graphics/DirectX11/d3d11.cpp"
-  "Graphics/DirectX11/d3d11on12.cpp"  "Graphics/DirectX12/D3D12Device.cpp"  "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
-  "Platform/Windows/DX12/DllMain12.cpp"  "Platform/Windows/DllMainCommon.cpp"  "Graphics/DXGI/dxgi.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp"
-  "Graphics/DirectX11/D3D11Context.cpp"  "Graphics/DirectX11/D3D11Device.cpp"  "Graphics/DirectX11/D3D11SwapChain.cpp"
-  "Graphics/DirectX11/Resources/D3D11InputLayout.cpp"  "Platform/Windows/IniFile.cpp"
-  "Platform/Windows/DX12/ReShadeRuntime12.cpp"  "Platform/Windows/ReShadeRuntimeCommon.cpp"  "Graphics/DirectX11/Diagnostics/Hunting.cpp"  "Graphics/DirectX11/IniHandler.cpp"
-  "Platform/Windows/input.cpp"  "Platform/Windows/lock.cpp"  "Graphics/DirectX11/Diagnostics/Overlay.cpp"
-  "Graphics/DirectX11/Commands/Override.cpp"  "Graphics/DirectX11/Diagnostics/profiling.cpp"  "Graphics/DirectX11/Resources/SlotCache.cpp"
-  "Graphics/DirectX11/Commands/BindHazards.cpp"  "Graphics/DirectX11/Resources/ResourceHash.cpp"  "Graphics/DirectX11/Shaders/ShaderRegex.cpp"
-  "Script/Commands/CommandRegistry.cpp"  "Core/Runtime/FlowControl.cpp"  "Script/Expressions/ExpressionParser.cpp"  "Script/Expressions/ExpressionLexer.cpp"  "Script/Expressions/ExpressionGrammar.cpp"
-  "Script/Ini/IniDocument.cpp"  "Script/Ini/IniParser.cpp"  "Core/Runtime/ScriptProgram.cpp"
-  "Core/Runtime/ScriptRuntime.cpp"  "Core/Variables/ScriptVariable.cpp"  "Core/Variables/VariableStorage.cpp"  "Core/Expressions/ExpressionNode.cpp"  "Core/Expressions/OperandNode.cpp"  "Core/Expressions/OperandRegistry.cpp"  "Core/Expressions/CoreOperands.cpp"  "Core/Expressions/Operators.cpp"  "Core/Expressions/OperatorDefinitions.cpp"
-  "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX12/D3D12CommandQueue.cpp"  "Graphics/DirectX12/D3D12ScriptBackend.cpp"
-  "Graphics/DirectX11/Commands/D3D11DrawHooks.cpp"  "Graphics/DirectX11/Commands/D3D11ScriptResources.cpp"
-  "Graphics/DirectX11/Diagnostics/D3D11ContextHunting.cpp"  "Graphics/DirectX11/Resources/D3D11ContextResources.cpp"  "Graphics/DirectX11/Resources/D3D11CustomResource.cpp"
-  "Graphics/DirectX11/Resources/D3D11CustomResourcePool.cpp"  "Graphics/DirectX11/Resources/D3D11InputLayoutCache.cpp"  "Graphics/DirectX11/Resources/D3D11ResourceCreation.cpp"
-  "Graphics/DirectX11/Shaders/D3D11CustomShader.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderBindings.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderOverrides.cpp"
-  "Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp"  "Script/Ini/IniProgram.cpp"  "Script/Host/IniHost.cpp"
-  "Core/Hash.cpp"  "Core/PoolIndex.cpp"  "Core/Commands/CopyCommandList.cpp"
-  "Core/FuzzyMatch.cpp"
-)
-
 set(XXMI_STDCPP17_SOURCES
   "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11on12_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device_context.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_extensions.cpp"
@@ -364,16 +326,6 @@ xxmi_add_windows_dll(
   STDCPP17_SOURCES ${XXMI_STDCPP17_SOURCES})
 
 target_link_libraries(xxmi_d3d11 PRIVATE xxmi_binary_decompiler)
-
-xxmi_add_windows_dll(
-  TARGET_NAME xxmi_d3d12
-  OUTPUT_NAME d3d12
-  DEF_FILE Platform/Windows/DX12/exports_d3d12.def
-  OUTPUT_SUBDIR "/d3d12"
-  SOURCES ${XXMI_D3D12_SOURCES}
-  STDCPP17_SOURCES ${XXMI_STDCPP17_SOURCES})
-
-target_link_libraries(xxmi_d3d12 PRIVATE xxmi_binary_decompiler)
 
 # 3dmloader.dll, mirroring InjectorLib/InjectorLib.vcxproj. The vcxproj uses
 # the ClangCL toolset in Zip Release only; the VS generator fixes the toolset

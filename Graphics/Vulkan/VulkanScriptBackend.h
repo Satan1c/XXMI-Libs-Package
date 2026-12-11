@@ -12,7 +12,7 @@ public:
 	{}
 };
 
-// Mirrors the DX12 3-line model: forward to the shared runtime.
+// Forward to the shared runtime.
 inline void RunScript(ScriptProgram &program, ScriptContext &context)
 {
 	RunScriptProgram(program, context);

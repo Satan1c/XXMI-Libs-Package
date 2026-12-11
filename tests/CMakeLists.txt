@@ -19,12 +19,10 @@ function(xxmi_add_test name)
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
-# Doc-gate binary: full script runtime + DX12 script backend.
-# xxmi_d3d12_portable propagates xxmi_script and xxmi_graphics_common
-# (PUBLIC), so listing all three duplicates libs on the link line.
+# Doc-gate binary: full script runtime + Vulkan context scaffold.
 xxmi_add_test(ScriptRuntimeTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ScriptRuntimeTests.cpp
-    LIBS xxmi_d3d12_portable)
+    LIBS xxmi_script)
 
 # Combined Core utilities gate (CoreTests.cpp covers Hash, FlatHashMap,
 # EnumName, ShaderRegexText, IniParam, PoolIndex).
