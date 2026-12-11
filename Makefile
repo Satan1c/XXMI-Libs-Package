@@ -13,7 +13,7 @@ JOBS ?= 8
 WIN_PRESET ?= windows-release
 WIN_FLAGS ?=
 
-.PHONY: all configure test sanitize clean windows-debug windows-release windows-zip-release windows-zip-release-injector d3d11 zip-release
+.PHONY: all configure test layers sanitize clean windows-debug windows-release windows-zip-release windows-zip-release-injector d3d11 zip-release
 
 all:
 	cmake --preset $(PRESET) -DXXMI_SANITIZERS=OFF
@@ -26,6 +26,9 @@ test:
 	cmake --preset $(PRESET)
 	cmake --build --preset $(PRESET) --parallel $(JOBS)
 	ctest --preset $(PRESET)
+
+layers:
+	python3 tools/check-layers.py
 
 sanitize: test
 

@@ -106,6 +106,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Check include layering
+        run: make layers
+
       - name: Test with clang++
         run: make test PRESET=portable-clang
 
