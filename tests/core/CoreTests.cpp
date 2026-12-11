@@ -145,6 +145,23 @@ static void TestEnumName()
 	bool miss_found = true;
 	TestFlags missing = lookup_enum_val(TestFlagNames, L"zzz", TestFlags::INVALID, &miss_found);
 	assert(!miss_found && missing == TestFlags::INVALID);
+
+	// Narrow (const char*) name tables instantiate too (folded from
+	// EnumNameTests.cpp; the char* enum path in IniHandler.cpp):
+	{
+		static const EnumName_t<const char *, TestFlags> NarrowNames[] = {
+			{ "a", TestFlags::A },
+			{ "b", TestFlags::B },
+			{ NULL, TestFlags::INVALID },
+		};
+		assert(lookup_enum_val(NarrowNames, "b", TestFlags::INVALID) == TestFlags::B);
+		assert(lookup_enum_val(NarrowNames, "B", TestFlags::INVALID) == TestFlags::B);
+		assert(lookup_enum_val(NarrowNames, "zzz", TestFlags::INVALID) == TestFlags::INVALID);
+	}
+
+	// Reverse name lookup (folded from HashTests.cpp):
+	assert(wcscmp(lookup_enum_name(TestFlagNames, TestFlags::B), L"b") == 0);
+	assert(lookup_enum_name(TestFlagNames, (TestFlags)0b1000) == nullptr);
 }
 
 static void TestIniParam()

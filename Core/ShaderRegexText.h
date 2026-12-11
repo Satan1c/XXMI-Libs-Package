@@ -4,8 +4,9 @@
 // std::string only: no pcre2, no D3D. LogInfo calls dropped.
 //
 // NOTE: find_dcl_end keeps the original behaviour, including the bug: when no
-// "\ndcl_" is found, rfind returns npos and find(npos + 1) is npos too, so
-// callers take the failure path. The npos arithmetic is preserved deliberately.
+// "\ndcl_" is found, rfind returns npos and find(npos + 1) wraps to searching
+// from index 0, so a text that still has a newline returns true at that
+// position instead of failing. The npos arithmetic is preserved deliberately.
 
 #include <cstddef>
 #include <string>
