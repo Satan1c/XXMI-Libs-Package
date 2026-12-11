@@ -10,7 +10,7 @@
 #include <forward_list>
 #include <d3d11_1.h>
 #include <DirectXMath.h>
-#include <util.h>
+#include "../util.h"
 #include <WICTextureLoader.h>
 #include <DDSTextureLoader.h>
 
