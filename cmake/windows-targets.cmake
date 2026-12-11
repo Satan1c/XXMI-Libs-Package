@@ -31,7 +31,13 @@ set(XXMI_RELEASEISH "$<OR:$<CONFIG:Release>,$<STREQUAL:$<CONFIG>,Zip Release>>")
 set(XXMI_ZIPISH     "$<STREQUAL:$<CONFIG>,Zip Release>")
 
 # Preprocessor definitions (vcxproj PreprocessorDefinitions, all configs).
+# UNICODE/_UNICODE come from <CharacterSet>Unicode</CharacterSet> in the
+# vcxproj (MSBuild adds -DUNICODE -D_UNICODE to the cl command line outside
+# PreprocessorDefinitions); CMake has no CharacterSet equivalent, so they
+# must be listed here or every Win32 call binds to its *A variant.
 set(XXMI_BASE_DEFINES
+  UNICODE
+  _UNICODE
   NOMINMAX
   CRC32C_STATIC=1
   PCRE2_STATIC
