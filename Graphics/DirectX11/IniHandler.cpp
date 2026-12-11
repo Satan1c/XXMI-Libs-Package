@@ -4263,10 +4263,14 @@ void BuildTextureOverrideDrawMaps()
 static void LoadLoggingGlobals()
 {
 	G->runtime.dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, nullptr);
+
+	if (GetIniBool(L"Logging", L"debug_locks", false, nullptr))
+		enable_lock_dependency_checks();
+
 	G->config.gShowWarnings = GetIniBool(L"Logging", L"show_warnings", true, nullptr);
 }
 
-static void LoadSystemGlobals()
+static void LoadSystemInitGlobals()
 {
 	// Allows to delay DLL initialization by given ms count
 	G->config.gDllInitializationDelay = GetIniInt(L"System", L"dll_initialization_delay", 0, nullptr);
@@ -4279,7 +4283,11 @@ static void LoadSystemGlobals()
 	if (G->config.gConfigInitializationDelay < 0) {
 		G->config.gConfigInitialized = true;
 	}
+}
 
+// Read after the includes are parsed, so they can override these settings.
+static void LoadSystemGlobals()
+{
 	// Allows to change interval between persistent vars autosaving to d3dx_user.ini (any negative number to disable it)
 	G->config.gSettingsAutoSaveInterval = GetIniInt(L"System", L"settings_auto_save_interval", 60, nullptr);
 	if (G->config.gSettingsAutoSaveInterval < 0) {
@@ -4319,6 +4327,8 @@ static void LoadDeviceGlobals()
 	}
 
 	G->config.SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, nullptr);
+	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, nullptr, 0, nullptr);
+	RegisterIniKeyBinding(L"Device", L"force_full_screen_on_key", ForceFullScreen, nullptr, 0, nullptr);
 	G->config.SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, nullptr);
 	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, nullptr, GetResolutionFromNames);
 }
@@ -4669,13 +4679,10 @@ void LoadConfigFile()
 
 	LoadLoggingGlobals();
 
-	if (GetIniBool(L"Logging", L"debug_locks", false, nullptr))
-		enable_lock_dependency_checks();
-
 	// [Include]
 	LogInfo("[Include]\n");
 
-	LoadSystemGlobals();
+	LoadSystemInitGlobals();
 
 	if (G->config.gConfigInitialized || !G->config.gSkipEarlyIncludesLoad) {
 		ParseIncludedIniFiles();
@@ -4689,6 +4696,8 @@ void LoadConfigFile()
 	// TODO: Enable this by default if wider testing goes well:
 	input_settings.check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, nullptr);
 
+	LoadSystemGlobals();
+
 	// [Input]
 	LogInfo("[Input]\n");
 	RegisterIniKeyBinding(L"Input", L"toggle_input", ToggleInput, nullptr, 0, nullptr);
@@ -4700,8 +4709,6 @@ void LoadConfigFile()
 	// [Device] (DXGI parameters)
 	LogInfo("[Device]\n");
 	LoadDeviceGlobals();
-
-	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, nullptr, 0, nullptr);
 
 	hide_hardware_cursor = GetIniBool(L"Device", L"hide_cursor", false, nullptr);
 
