@@ -74,6 +74,12 @@ cmake --build --preset windows-release
 cmake --build --preset windows-zip-release
 ```
 
+The release zip also ships `3dmloader.dll` (InjectorLib), which the
+`.vcxproj` builds with the ClangCL toolset. The toolset is fixed per configure,
+so it has its own preset: `make zip-release` builds both, or run
+`cmake --preset windows-zip-release-injector` and
+`cmake --build --preset windows-zip-release-injector` for the loader alone.
+
 Dependencies and the version header are restored/generated automatically
 before the first compile of each target (same fingerprint-cached logic as
 the Visual Studio path). To skip both (e.g. in CI after a one-time restore):

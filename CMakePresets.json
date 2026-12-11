@@ -33,6 +33,16 @@
       "displayName": "Windows Zip Release"
     },
     {
+      "name": "windows-zip-release-injector",
+      "inherits": "windows-base",
+      "displayName": "Windows Zip Release 3dmloader (ClangCL)",
+      "toolset": "ClangCL",
+      "binaryDir": "${sourceDir}/build/cmake-injector",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Zip Release"
+      }
+    },
+    {
       "name": "portable-base",
       "hidden": true,
       "displayName": "Portable base (host toolchain, tests, sanitizers)",
@@ -78,6 +88,13 @@
       "configurePreset": "windows-zip-release",
       "displayName": "Build Zip Release",
       "configuration": "Zip Release"
+    },
+    {
+      "name": "windows-zip-release-injector",
+      "configurePreset": "windows-zip-release-injector",
+      "displayName": "Build Zip Release 3dmloader",
+      "configuration": "Zip Release",
+      "targets": ["xxmi_3dmloader"]
     },
     {
       "name": "portable-gcc",

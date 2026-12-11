@@ -360,6 +360,67 @@ xxmi_add_windows_dll(
 
 target_link_libraries(xxmi_d3d12 PRIVATE xxmi_binary_decompiler)
 
+# 3dmloader.dll, mirroring InjectorLib/InjectorLib.vcxproj. The vcxproj uses
+# the ClangCL toolset in Zip Release only; the VS generator fixes the toolset
+# per configure and VS_PLATFORM_TOOLSET cannot switch compilers per target, so
+# the windows-zip-release-injector preset sets it and builds this target alone.
+add_library(xxmi_3dmloader SHARED
+  InjectorLib/Injector.cpp
+  Injector/InjectionCheck.cpp)
+
+if(NOT CMAKE_GENERATOR_TOOLSET STREQUAL "ClangCL")
+  set_target_properties(xxmi_3dmloader PROPERTIES EXCLUDE_FROM_ALL ON)
+endif()
+
+target_include_directories(xxmi_3dmloader PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+
+# UNICODE/_UNICODE come from CharacterSet=Unicode, as for the DLL targets.
+target_compile_definitions(xxmi_3dmloader PRIVATE
+  UNICODE
+  _UNICODE
+  _CONSOLE
+  "$<${XXMI_DEBUGISH}:_DEBUG>"
+  "$<${XXMI_RELEASEISH}:NDEBUG>")
+
+# The vcxproj sets no LanguageStandard: MSBuild uses the toolset default
+# (C++14), and InjectionCheck.h is written to stay C++14-compatible.
+set_target_properties(xxmi_3dmloader PROPERTIES
+  CXX_STANDARD 14
+  CXX_STANDARD_REQUIRED ON)
+
+target_compile_options(xxmi_3dmloader PRIVATE
+  "/W3"
+  "/sdl"
+  "$<${XXMI_DEBUGISH}:/Od>"
+  "$<${XXMI_RELEASEISH}:/O2>"
+  "$<${XXMI_RELEASEISH}:/Gy>"
+  "$<${XXMI_RELEASEISH}:/Oi>")
+
+# No RuntimeLibrary in the vcxproj: MSBuild defaults to the DLL runtime,
+# unlike the DLL targets above that pin the static one.
+set_target_properties(xxmi_3dmloader PROPERTIES
+  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
+  MSVC_RUNTIME_CHECKS ""
+  INTERPROCEDURAL_OPTIMIZATION "$<${XXMI_RELEASEISH}:ON>")
+
+# SubSystem is Console even though this is a DLL; there is no .def file, the
+# exports come from __declspec(dllexport). Debug keeps the default
+# incremental link.
+target_link_options(xxmi_3dmloader PRIVATE
+  "/SUBSYSTEM:CONSOLE"
+  "$<${XXMI_RELEASEISH}:/INCREMENTAL:NO>"
+  "$<${XXMI_RELEASEISH}:/OPT:REF>"
+  "$<${XXMI_RELEASEISH}:/OPT:ICF>"
+  "$<${XXMI_ZIPISH}:/DEBUG:NONE>"
+  "$<$<NOT:${XXMI_ZIPISH}>:/DEBUG>")
+target_link_libraries(xxmi_3dmloader PRIVATE version.lib)
+
+set_target_properties(xxmi_3dmloader PROPERTIES
+  OUTPUT_NAME 3dmloader
+  RUNTIME_OUTPUT_DIRECTORY "${XXMI_OUTPUT_ROOT}/$<CONFIG>"
+  LIBRARY_OUTPUT_DIRECTORY "${XXMI_OUTPUT_ROOT}/$<CONFIG>"
+  ARCHIVE_OUTPUT_DIRECTORY "${XXMI_OUTPUT_ROOT}/$<CONFIG>")
+
 # d3d11-only extras (F5): resource script. Added to the d3d11 target only.
 target_sources(xxmi_d3d11 PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Windows/DirectX11.rc")

@@ -9,7 +9,7 @@
 PRESET ?= portable-gcc
 JOBS ?= 8
 
-.PHONY: all configure test sanitize clean windows-debug windows-release windows-zip-release
+.PHONY: all configure test sanitize clean windows-debug windows-release windows-zip-release windows-zip-release-injector zip-release
 
 all:
 	cmake --preset $(PRESET) -DXXMI_SANITIZERS=OFF
@@ -39,3 +39,10 @@ windows-release:
 windows-zip-release:
 	cmake --preset windows-zip-release
 	cmake --build --preset windows-zip-release
+
+windows-zip-release-injector:
+	cmake --preset windows-zip-release-injector
+	cmake --build --preset windows-zip-release-injector
+
+# Everything the release zip ships: d3d11.dll (MSVC) and 3dmloader.dll (ClangCL).
+zip-release: windows-zip-release windows-zip-release-injector
