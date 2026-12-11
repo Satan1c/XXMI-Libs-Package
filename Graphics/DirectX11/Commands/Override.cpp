@@ -346,7 +346,8 @@ bool Override::MatchesCurrent(xxmi::d3d11::D3D11Device *device)
 		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
 			val = transition->second.target;
 		else
-			val = ini_param_value(i->first, G->config.iniParams.data());
+			val = ini_param_value(i->first,
+				reinterpret_cast<const DirectX::XMFLOAT4*>(G->config.iniParams.data()));
 
 		if (i->second != val)
 			return false;
@@ -602,7 +603,8 @@ void OverrideTransition::ScheduleTransition(xxmi::d3d11::D3D11Device *wrapper,
 
 	for (i = targets->begin(); i != targets->end(); i++) {
 		StringCchPrintfA(buf, 8, "%c%.0i", i->first.chr(), i->first.idx);
-		_ScheduleTransition(&params[i->first], buf, ini_param_value(i->first, G->config.iniParams.data()),
+		_ScheduleTransition(&params[i->first], buf, ini_param_value(i->first,
+				reinterpret_cast<const DirectX::XMFLOAT4*>(G->config.iniParams.data())),
 				i->second, now, time, transition_type);
 	}
 	for (j = var_targets->begin(); j != var_targets->end(); j++) {
@@ -754,7 +756,8 @@ void OverrideGlobalSave::Save(xxmi::d3d11::D3D11Device *wrapper, Override *prese
 		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
 			val = transition->second.target;
 		else
-			val = ini_param_value(i->first, G->config.iniParams.data());
+			val = ini_param_value(i->first,
+				reinterpret_cast<const DirectX::XMFLOAT4*>(G->config.iniParams.data()));
 
 		preset->mSavedParams[i->first] = val;
 		params[i->first].Save(val);

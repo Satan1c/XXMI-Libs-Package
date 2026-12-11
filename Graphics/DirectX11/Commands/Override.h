@@ -40,12 +40,6 @@ static EnumName_t<const char *, TransitionType> TransitionTypeNames[] = {
 // G->config.iniParams[idx].*component == ini_param_value(param, G->config.iniParams.data()).
 using OverrideParam = xxmi::core::IniParamRef;
 
-// Parses an IniParam name straight into the Core model:
-static inline bool ParseIniParamName(const wchar_t *name, OverrideParam *out)
-{
-	return xxmi::core::ParseIniParamName(name, out);
-}
-
 // Reads the param's float through the flat slot (reinterprets the
 // XMFLOAT4-contiguous storage):
 inline float ini_param_value(const OverrideParam &param, const DirectX::XMFLOAT4 *storage)

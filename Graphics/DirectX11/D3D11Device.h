@@ -19,6 +19,11 @@ DEFINE_GUID(IID_D3D11Device,
 
 namespace xxmi::d3d11 {
 
+// Forward declaration to allow circular reference between D3D11Context and
+// D3D11Device. We need this to allow each to reference the other as needed.
+
+class D3D11SwapChain;
+
 // XXMI COM wrapper for ID3D11Device1.
 
 class DECLSPEC_UUID("83FFD841-A5C9-46F4-8109-BC259558FEF4") D3D11Device : public DXGIDevice, public ID3D11Device1

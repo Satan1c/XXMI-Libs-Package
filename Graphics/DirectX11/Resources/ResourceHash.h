@@ -18,7 +18,8 @@
 
 // The cache-friendly hash table moved verbatim to Core/FlatHashMap.h; this
 // alias keeps every call site unchanged:
-using FlatHashMap = xxmi::core::FlatHashMap;
+template<typename K, typename V, typename Hasher = std::hash<K>>
+using FlatHashMap = xxmi::core::FlatHashMap<K, V, Hasher>;
 
 struct RegionHashKeyL2
 {
