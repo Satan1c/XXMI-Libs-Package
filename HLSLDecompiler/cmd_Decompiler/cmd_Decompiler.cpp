@@ -403,12 +403,16 @@ static HRESULT Decompile(const void *pShaderBytecode, size_t BytecodeLength, str
 	HRESULT hret;
 
 	hret = DisassembleMS(pShaderBytecode, BytecodeLength, &disassembly);
-	if (FAILED(hret))
+	// S_FALSE means the input was not a usable DXBC container; treat it as
+	// failure like FAILED() does, so the CLI does not proceed with an empty
+	// disassembly.
+	if (FAILED(hret) || hret == S_FALSE)
 		return E_FAIL;
 
 	LogInfo("    creating HLSL representation\n");
 
 	p.bytecode = pShaderBytecode;
+	p.bytecodeSize = BytecodeLength;
 	p.asmText = disassembly.c_str(); // XXX: Why do we call this "asmText" when it's actually disassembled?
 	p.asmTextSize = disassembly.size();
 	p.G = &d;
@@ -536,7 +540,7 @@ static int process(string const *filename)
 	if (args.disassemble_ms) {
 		LogInfo("Disassembling (MS) %s...\n", filename->c_str());
 		hret = DisassembleMS(srcData.data(), srcData.size(), &output);
-		if (FAILED(hret))
+		if (FAILED(hret) || hret == S_FALSE)
 			return EXIT_FAILURE;
 
 		if (args.validate) {

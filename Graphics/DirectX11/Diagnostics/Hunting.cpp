@@ -336,6 +336,7 @@ static string Decompile(ID3DBlob *pShaderByteCode, string *asmText)
 
 	ParseParameters p;
 	p.bytecode = pShaderByteCode->GetBufferPointer();
+	p.bytecodeSize = pShaderByteCode->GetBufferSize();
 	p.asmText = asmText->c_str();
 	p.asmTextSize = asmText->size();
 	p.ZeroOutput = false;

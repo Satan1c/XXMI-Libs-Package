@@ -1375,7 +1375,7 @@ void Decode(const uint32_t* pui32Tokens, Shader* psShader)
 	DecodeShaderPhase(pui32CurrentToken, psShader, MAIN_PHASE);
 }
 
-Shader* DecodeDXBC(uint32_t* data)
+Shader* DecodeDXBC(uint32_t* data, size_t dataSize)
 {
     Shader* psShader;
 	DXBCContainerHeader* header = (DXBCContainerHeader*)data;
@@ -1384,6 +1384,12 @@ Shader* DecodeDXBC(uint32_t* data)
 	uint32_t* chunkOffsets;
     ReflectionChunks refChunks;
     uint32_t* shaderChunk = 0;
+
+	// The header is 32 bytes; the chunk offset table follows it. Without the
+	// buffer size every chunk offset below is an unvalidated index, so a
+	// corrupt container reads (and the callers then dereference) out of bounds.
+	if (!data || dataSize < sizeof(DXBCContainerHeader))
+		return 0;
 
 	if(header->fourcc != FOURCC_DXBC)
 	{
@@ -1411,9 +1417,17 @@ Shader* DecodeDXBC(uint32_t* data)
 
 	chunkCount = header->chunkCount;
 
+	// The offset table itself must fit in the buffer.
+	if ((uint64_t)chunkCount * sizeof(uint32_t) > dataSize - sizeof(DXBCContainerHeader))
+		return 0;
+
 	for(i = 0; i < chunkCount; ++i)
 	{
-		uint32_t offset = chunkOffsets[i];
+		uint64_t offset = chunkOffsets[i];
+
+		// Every chunk header and its offset must be inside the buffer.
+		if (offset + sizeof(DXBCChunkHeader) > dataSize)
+			continue;
 
 		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)data + offset);
 

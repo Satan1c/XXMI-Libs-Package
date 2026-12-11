@@ -2828,8 +2828,13 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 			D3D_DISASM_ENABLE_DEFAULT_VALUE_PRINTS |
 			D3D_DISASM_DISABLE_DEBUG_INFO,
 			comment, &pDissassembly);
-	if (FAILED(ok))
+	if (FAILED(ok)) {
+		// D3DDisassemble may still hand back a blob on failure; release it
+		// so the error path does not leak.
+		if (pDissassembly)
+			pDissassembly->Release();
 		return ok;
+	}
 
 	asmBuffer = (char*)pDissassembly->GetBufferPointer();
 	asmSize = pDissassembly->GetBufferSize();
@@ -2837,16 +2842,20 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 	int codeChunk = 0;
 	byte_t* codeByteStart = nullptr;
 	for (DWORD i = 1; i <= numChunks; i++) {
-		codeChunk = numChunks - i;
 		const size_t off = chunkOffsets[numChunks - i];
 		if (off + 8 > buf_size)
 			continue;
-		codeByteStart = buffer->data() + off;
-		if (memcmp(codeByteStart, "SHEX", 4) == 0 || memcmp(codeByteStart, "SHDR", 4) == 0)
+		byte_t* chunk = buffer->data() + off;
+		if (memcmp(chunk, "SHEX", 4) == 0 || memcmp(chunk, "SHDR", 4) == 0) {
+			codeChunk = numChunks - i;
+			codeByteStart = chunk;
 			break;
+		}
 	}
-	if (!codeByteStart)
+	if (!codeByteStart) {
+		pDissassembly->Release();
 		return S_FALSE;
+	}
 	vector<string> lines = stringToLines(asmBuffer, asmSize);
 	DWORD* codeStart = (DWORD*)(codeByteStart + 8);
 	bool codeStarted = false;
@@ -3160,13 +3169,15 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	int codeChunk = 0;
 	byte_t* codeByteStart = nullptr;
 	for (DWORD i = 1; i <= numChunks; i++) {
-		codeChunk = numChunks - i;
 		const size_t off = chunkOffsets[numChunks - i];
 		if (off + 8 > buf_size)
 			continue;
-		codeByteStart = origBytecode.data() + off;
-		if (memcmp(codeByteStart, "SHEX", 4) == 0 || memcmp(codeByteStart, "SHDR", 4) == 0)
+		byte_t* chunk = origBytecode.data() + off;
+		if (memcmp(chunk, "SHEX", 4) == 0 || memcmp(chunk, "SHDR", 4) == 0) {
+			codeChunk = numChunks - i;
+			codeByteStart = chunk;
 			break;
+		}
 	}
 	if (!codeByteStart)
 		throw std::invalid_argument("assembler: Bad shader binary");
@@ -3229,6 +3240,10 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	codeStart = (DWORD*)(codeByteStart); // Endian bug, not that we care
 	auto it = origBytecode.begin() + chunkOffsets[codeChunk] + 8;
 	size_t codeSize = codeStart[1];
+	// codeSize comes from the (untrusted) chunk header; the erase iterator
+	// arithmetic must stay inside the buffer or this is heap overrun.
+	if (it + codeSize > origBytecode.end())
+		throw std::invalid_argument("assembler: Bad shader binary");
 	origBytecode.erase(it, it + codeSize);
 	size_t newCodeSize = 4 * o.size();
 	codeStart[1] = (DWORD)newCodeSize;
