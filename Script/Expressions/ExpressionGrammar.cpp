@@ -179,6 +179,14 @@ std::wstring_view lex_function(std::wstring_view remain)
 	return {};
 }
 
+std::wstring_view lex_operator_or_function(std::wstring_view remain)
+{
+	if (std::wstring_view op = lex_operator(remain); !op.empty())
+		return op;
+
+	return lex_function(remain);
+}
+
 struct LexedOperand {
 	ExpressionNodePtr node;
 	size_t length = 0;
@@ -362,18 +370,10 @@ void tokenise(const std::wstring &expr, SyntaxTree &tree, OperandLexer &lexer, u
 		// which the wcstof fallback in ParseFloatToken relies on.
 		std::wstring_view remain = std::wstring_view(expr).substr(pos);
 
-		if (std::wstring_view op = lex_operator(remain); !op.empty()) {
+		if (std::wstring_view op = lex_operator_or_function(remain); !op.empty()) {
 			mask |= operator_mask(op);
 			tree.tokens.push_back(std::make_shared<OperatorToken>(pos, std::wstring(op)));
 			pos += op.size();
-			last_was_operand = false;
-			continue;
-		}
-
-		if (std::wstring_view fn = lex_function(remain); !fn.empty()) {
-			mask |= level_bit(OperatorLevel::Unary);
-			tree.tokens.push_back(std::make_shared<OperatorToken>(pos, std::wstring(fn)));
-			pos += fn.size();
 			last_was_operand = false;
 			continue;
 		}

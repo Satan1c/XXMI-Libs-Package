@@ -3,7 +3,9 @@
 #include "CommandList.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
+#include <mutex>
 
 #include "../../../Script/Expressions/ExpressionLexer.h"
 #include "../../../Script/Expressions/ExpressionParser.h"
@@ -463,21 +465,32 @@ end:
 
 // Explicit rather than self-registering, so a missing call shows up as an error instead of an empty parse.
 static xxmi::OperandRegistry expression_operands;
+static std::once_flag expression_operands_once;
+
+// Set only after the fill: a throw part-way through leaves the registry unobservable.
+static std::atomic<bool> expression_operands_registered;
+
+static void fill_expression_operands()
+{
+	xxmi::OperandRegistry filled;
+
+	xxmi::RegisterCoreOperands(filled);
+	RegisterD3D11Operands(filled);
+
+	expression_operands = std::move(filled);
+	expression_operands_registered.store(true, std::memory_order_release);
+}
 
 void RegisterExpressionOperands()
 {
-	if (!expression_operands.empty())
-		return;
-
-	xxmi::RegisterCoreOperands(expression_operands);
-	RegisterD3D11Operands(expression_operands);
+	std::call_once(expression_operands_once, fill_expression_operands);
 }
 
 bool CommandListExpression::parse(const wstring *expression, const wstring *ini_namespace, CommandListScope *scope)
 {
-	if (expression_operands.empty()) {
+	if (!expression_operands_registered.load(std::memory_order_acquire)) {
 		LogOverlay(LOG_DIRE, "ERROR: CommandListExpression::parse: expression operands not registered before parsing\n");
-		assert(!expression_operands.empty());
+		assert(expression_operands_registered.load(std::memory_order_acquire));
 		return false;
 	}
 
