@@ -23,9 +23,9 @@ cd XXMI-Libs-Package
 
 The `master` branch is the recommended starting point for a standard build. Use another branch only when you specifically intend to build that branch's development state.
 
-## Build in Visual Studio (canonical path)
+## Build in Visual Studio (kept, not used by CI)
 
-> **Note:** the CMake path below is under active parity validation; both paths produce identical DLLs (CI-proven).
+> **Note:** CI builds with the CMake presets below; this solution is kept for manual use.
 
 1. Open `StereovisionHacks.sln` in Visual Studio 2022.
 2. Select the `x64` platform.
@@ -54,7 +54,7 @@ Dependencies are installed locally in `vcpkg-installed/`, while the vcpkg checko
 
 Subsequent builds check the dependency state and skip restoration when the pinned inputs and installed libraries are already up to date.
 
-## Command-Line Build (CMake)
+## Build with CMake (build path)
 
 Requires CMake 4.5+ and Visual Studio 2022 (or Build Tools) — the CMake
 Visual Studio generator selects the toolset itself; no Developer prompt
@@ -92,6 +92,8 @@ To restore dependencies without compiling:
 ```
 
 This step is optional when building through Visual Studio or the CMake presets, because dependency restoration is already integrated into the normal build process.
+
+On Linux, `make test` builds and runs the portable test suite with the `portable-gcc` preset; set `PRESET=portable-clang` to use clang++. CI runs the same presets.
 
 ## Dependencies
 
