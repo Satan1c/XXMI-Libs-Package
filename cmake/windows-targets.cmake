@@ -116,7 +116,12 @@ function(xxmi_add_windows_dll)
   # "Zip Release" is empty by default (E2), so everything is explicit here.
   target_compile_options(${ARG_TARGET_NAME} PRIVATE
     "/W3"
-    "/EHsc" # matches vcxproj ExceptionHandling=Async (D6); also CMake default
+    # vcxproj ExceptionHandling=Async maps to /EHa, not /EHsc: the
+    # decompiler's catch(...) in DecompileHLSL.cpp is documented to depend
+    # on catching system-level exceptions (access violations inside
+    # ParseCode/DecodeDXBC), which only /EHa enables. /EHsc would drop the
+    # crash guard in CMake-built binaries.
+    "/EHa"
     "$<${XXMI_DEBUGISH}:/Od>"
     "$<${XXMI_DEBUGISH}:/Zi>"
     "$<${XXMI_DEBUGISH}:/GS>"
@@ -311,7 +316,7 @@ target_include_directories(xxmi_binary_decompiler PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/include")
 
-target_compile_options(xxmi_binary_decompiler PRIVATE "/W3" "/EHsc")
+target_compile_options(xxmi_binary_decompiler PRIVATE "/W3" "/EHa") # BinaryDecompiler.vcxproj uses ExceptionHandling=Async
 target_compile_definitions(xxmi_binary_decompiler PRIVATE
   "$<${XXMI_RELEASEISH}:NDEBUG>")
 
