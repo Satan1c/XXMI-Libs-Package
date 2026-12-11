@@ -122,6 +122,10 @@ private:
 	D3D11InputLayout* mCurrentInputLayout;
 	D3D11InputLayout* mOriginalInputLayout;
 	D3D11InputLayout* mOverrideInputLayout;
+	// True while a deferred input-layout override is pending restore. The
+	// original layout can be null (the game drew with nothing bound), so a
+	// null pointer alone cannot flag "restore pending"; this does.
+	bool mInputLayoutOverridden;
 
 	InitialTexturesSnapshot mInitialTexturesSnapshot;
 
@@ -229,6 +233,12 @@ public:
 	D3D11Device* GetD3D11Device();
 	void Bind3DMigotoResources();
 	void InitIniParams();
+	// Reset the wrapper-tracked shader/layout state to match a wholesale
+	// native reset (ClearState, command-list execution without state
+	// restore, context-state swap). Without this, BeforeDraw keeps
+	// dispatching overrides for shaders no longer bound and
+	// IAGetInputLayout reports a layout the native context dropped.
+	void ResetTrackedShaderState();
 	ID3D11DeviceContext1* GetPassThroughOrigContext1();
 
 	// public to allow CommandList access

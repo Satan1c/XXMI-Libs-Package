@@ -120,6 +120,7 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 	mCurrentInputLayout = nullptr;
 	mOriginalInputLayout = nullptr;
 	mOverrideInputLayout = nullptr;
+	mInputLayoutOverridden = false;
 
 	// Initialize DHash only for immediate contexts.
 	// Synchronous GPU readback is not supported on deferred contexts.
@@ -129,6 +130,32 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 
 		if (FAILED(hr))
 			LogOverlayW(LOG_WARNING, L"Failed to initialize DHash64Gpu: 0x%08X\n", hr);
+	}
+}
+
+void xxmi::d3d11::D3D11Context::ResetTrackedShaderState()
+{
+	// The native context has just dropped everything it tracked; mirror that
+	// in the wrapper so BeforeDraw does not dispatch overrides for shaders
+	// that are no longer bound. The shader hashes are not refs, so they only
+	// need clearing; the layout wrapper is refcounted and must be released
+	// the same way IASetInputLayout does it.
+	mCurrentVertexShader = 0;
+	mCurrentVertexShaderHandle = nullptr;
+	mCurrentPixelShader = 0;
+	mCurrentPixelShaderHandle = nullptr;
+	mCurrentComputeShader = 0;
+	mCurrentComputeShaderHandle = nullptr;
+	mCurrentGeometryShader = 0;
+	mCurrentGeometryShaderHandle = nullptr;
+	mCurrentDomainShader = 0;
+	mCurrentDomainShaderHandle = nullptr;
+	mCurrentHullShader = 0;
+	mCurrentHullShaderHandle = nullptr;
+
+	if (mCurrentInputLayout) {
+		mCurrentInputLayout->Release();
+		mCurrentInputLayout = nullptr;
 	}
 }
 
@@ -635,8 +662,10 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ExecuteCommandList(THIS_
 
 	if (!RestoreContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we
-		// need to rebind the 3DMigoto resources now. See also
-		// FinishCommandList's RestoreDeferredContextState:
+		// need to reset the tracked state and rebind the 3DMigoto
+		// resources now. See also FinishCommandList's
+		// RestoreDeferredContextState:
+		ResetTrackedShaderState();
 		Bind3DMigotoResources();
 	}
 }
@@ -1134,11 +1163,16 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSGetConstantBuffers(THIS_
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearState(THIS)
 {
-	 _orig->ClearState();
+	_orig->ClearState();
 
-	 // ClearState() will unbind StereoParams and IniParams, so we need to
-	 // rebind them now:
-	 Bind3DMigotoResources();
+	// ClearState() unbinds everything the wrapper tracks as well; reset the
+	// tracked state so BeforeDraw/IAGetInputLayout do not report stale
+	// shaders or layouts, then rebind our own resources.
+	ResetTrackedShaderState();
+
+	// ClearState() will unbind StereoParams and IniParams, so we need to
+	// rebind them now:
+	Bind3DMigotoResources();
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Flush(THIS)
@@ -1165,8 +1199,10 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 
 	if (!RestoreDeferredContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we
-		// need to rebind the 3DMigoto resources now. See also
-		// ExecuteCommandList's RestoreContextState:
+		// need to reset the tracked state and rebind the 3DMigoto
+		// resources now. See also ExecuteCommandList's
+		// RestoreContextState:
+		ResetTrackedShaderState();
 		Bind3DMigotoResources();
 	}
 
@@ -1389,9 +1425,12 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::SwapDeviceContextState(
 {
 	_orig->SwapDeviceContextState(pState, ppPreviousState);
 
-	// If a game or overlay creates separate context state objects we won't
-	// have had a chance to bind the 3DMigoto resources when it was
-	// first created, so do so now:
+	// Swapping the context state replaces the native context's tracked
+	// state; the wrapper's tracked shaders/layout no longer describe what is
+	// bound, so reset them too. If a game or overlay creates separate
+	// context state objects we won't have had a chance to bind the 3DMigoto
+	// resources when it was first created, so do so now:
+	ResetTrackedShaderState();
 	Bind3DMigotoResources();
 }
 
