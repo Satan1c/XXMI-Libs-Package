@@ -3,11 +3,11 @@
 
 #include "stdafx.h"
 #include "Injector.h"
+#include "InjectionCheck.h"
 #include "Graphics/Common/util_min.h"
 
 #include <windows.h>
 #include <stdio.h>
-#include <tlhelp32.h>
 #include <set>
 
 static void wait_keypress(const char *msg)
@@ -115,120 +115,38 @@ static void check_3dmigoto_version(const char *module_path, const char *ini_sect
 	delete [] buf;
 }
 
-static bool verify_injection(PROCESSENTRY32 *pe, const wchar_t *module, bool log_name)
+// The shared scan lives in InjectionCheck.cpp; this policy keeps the console
+// loader's diagnostics, logs each target process once, and terminates on a
+// duplicate 3DMigoto copy.
+static bool log_target_process_once(DWORD process_id)
 {
-	HANDLE snapshot;
-	MODULEENTRY32 me;
-	const wchar_t *basename = wcsrchr(module, '\\');
-	bool rc = false;
-	static std::set<DWORD> pids;
-	wchar_t exe_path[MAX_PATH], mod_path[MAX_PATH];
-
-	if (basename)
-		basename++;
-	else
-		basename = module;
-
-	do {
-		snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pe->th32ProcessID);
-	} while (snapshot == INVALID_HANDLE_VALUE && GetLastError() == ERROR_BAD_LENGTH);
-	if (snapshot == INVALID_HANDLE_VALUE) {
-		printf("%S (%d): Unable to verify if 3DMigoto was successfully loaded: %d\n",
-				pe->szExeFile, pe->th32ProcessID, GetLastError());
+	static std::set<DWORD> logged_pids;
+	if (logged_pids.count(process_id))
 		return false;
-	}
-
-	me.dwSize = sizeof(MODULEENTRY32);
-	if (!Module32First(snapshot, &me)) {
-		printf("%S (%d): Unable to verify if 3DMigoto was successfully loaded: %d\n",
-				pe->szExeFile, pe->th32ProcessID, GetLastError());
-		goto out_close;
-	}
-
-	// First module is the executable, and this is how we get the full path:
-	if (log_name)
-		printf("Target process found (%i): %S\n", pe->th32ProcessID, me.szExePath);
-	wcscpy_s(exe_path, MAX_PATH, me.szExePath);
-
-	rc = false;
-	while (Module32Next(snapshot, &me)) {
-		if (_wcsicmp(me.szModule, basename))
-			continue;
-
-		if (!_wcsicmp(me.szExePath, module)) {
-			if (!pids.count(pe->th32ProcessID)) {
-				printf("%d: 3DMigoto loaded :)\n", pe->th32ProcessID);
-				pids.insert(pe->th32ProcessID);
-			}
-			rc = true;
-		} else {
-			wcscpy_s(mod_path, MAX_PATH, me.szExePath);
-			wcsrchr(exe_path, L'\\')[1] = '\0';
-			wcsrchr(mod_path, L'\\')[1] = '\0';
-			if (!_wcsicmp(exe_path, mod_path)) {
-				printf("\n\n\n"
-				       "WARNING: Found a second copy of 3DMigoto loaded from the game directory:\n"
-				       "%S\n"
-				       "This may crash - please remove the copy in the game directory and try again\n\n\n",
-				       me.szExePath);
-				wait_exit(EXIT_FAILURE);
-			}
-		}
-	}
-
-out_close:
-	CloseHandle(snapshot);
-	return rc;
+	logged_pids.insert(process_id);
+	return true;
 }
 
-static bool check_for_running_target(wchar_t *target, const wchar_t *module)
+static void on_duplicate_copy_console(const wchar_t *module_path)
 {
-	// https://docs.microsoft.com/en-us/windows/desktop/ToolHelp/taking-a-snapshot-and-viewing-processes
-	HANDLE snapshot;
-	PROCESSENTRY32 pe;
-	bool rc = false;
-	wchar_t *basename = wcsrchr(target, '\\');
-	static std::set<DWORD> pids;
-
-	if (basename)
-		basename++;
-	else
-		basename = target;
-
-	snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-	if (snapshot == INVALID_HANDLE_VALUE) {
-		printf("Unable to verify if 3DMigoto was successfully loaded: %d\n", GetLastError());
-		return false;
-	}
-
-	pe.dwSize = sizeof(PROCESSENTRY32);
-	if (!Process32First(snapshot, &pe)) {
-		printf("Unable to verify if 3DMigoto was successfully loaded: %d\n", GetLastError());
-		goto out_close;
-	}
-
-	do {
-		if (_wcsicmp(pe.szExeFile, basename))
-			continue;
-
-		rc = verify_injection(&pe, module, !pids.count(pe.th32ProcessID)) || rc;
-		pids.insert(pe.th32ProcessID);
-	} while (Process32Next(snapshot, &pe));
-
-out_close:
-	CloseHandle(snapshot);
-	return rc;
+	wait_exit(EXIT_FAILURE);
 }
 
 static void wait_for_target(const char *target_a, const wchar_t *module_path, bool wait, int delay, bool launched)
 {
 	wchar_t target_w[MAX_PATH];
+	InjectionCheckPolicy policy = {
+		log_target_process_once,
+		L"Unable to verify if 3DMigoto was successfully loaded:",
+		L"Unable to verify if 3DMigoto was successfully loaded:",
+		on_duplicate_copy_console
+	};
 
 	if (!MultiByteToWideChar(CP_UTF8, 0, target_a, -1, target_w, MAX_PATH))
 		return;
 
 	for (int seconds = 0; wait || delay == -1; seconds++) {
-		if (check_for_running_target(target_w, module_path) && delay != -1)
+		if (check_for_running_target(target_w, module_path, policy) && delay != -1)
 			break;
 		Sleep(1000);
 
@@ -242,7 +160,7 @@ static void wait_for_target(const char *target_a, const wchar_t *module_path, bo
 	for (int i = delay; i > 0; i--) {
 		printf("Shutting down loader in %i...\r", i);
 		Sleep(1000);
-		check_for_running_target(target_w, module_path);
+		check_for_running_target(target_w, module_path, policy);
 	}
 	printf("\n");
 }
