@@ -27,7 +27,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-if(XXMI_SANITIZERS)
+# Sanitizers are a clang/gcc portable-path feature; MSVC rejects these
+# flags outright. The Windows DLL mirror (below) never wants them.
+if(XXMI_SANITIZERS AND NOT MSVC)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
 endif()
@@ -78,4 +80,24 @@ target_link_libraries(xxmi_d3d12_portable PUBLIC xxmi_script xxmi_graphics_commo
 if(XXMI_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
+endif()
+
+# ---------------------------------------------------------------------------
+# Windows-native DLL mirror (d3d11.dll / d3d12.dll).
+#
+# This branch duplicates the vcxproj definitions field-for-field on purpose:
+# the CI parity job builds both ways and diffs dumpbin output to prove 1:1
+# (see cmake/windows-targets.cmake and .github/workflows/build.yml). The
+# portable targets above are untouched by this branch; on Linux/macOS the
+# file configures and builds exactly as before.
+# ---------------------------------------------------------------------------
+if(WIN32)
+  # RC language for Platform/Windows/DirectX11.rc (D24). enable_language
+  # after project() is legal; policy defaults were already activated by
+  # the project() call above, which is what CMP0091 (MSVC runtime library
+  # abstraction) requires - the mirror targets set MSVC_RUNTIME_LIBRARY
+  # explicitly and the presets pin CMAKE_MSVC_RUNTIME_LIBRARY as backup.
+  enable_language(RC)
+
+  include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/windows-targets.cmake")
 endif()
