@@ -6,6 +6,8 @@
 #include <Dbghelp.h>
 #include <shellscalingapi.h>
 #include <chrono>
+#include <cstdlib>
+#include <exception>
 
 // FIXME: Move any dependencies from these headers into common:
 #include "Graphics/DirectX11/D3D11Device.h"
@@ -668,6 +670,29 @@ unlock:
 	return ret;
 }
 
+// Unhandled C++ exceptions reach std::terminate instead of the SEH filter.
+// Log what the exception carries, then abort the same way the filter's
+// interactive path would. Installed once (set_terminate is process-global);
+// a handler that returns from terminate() is undefined behavior, hence the
+// explicit abort().
+static void xxmi_terminate_handler()
+{
+	if (auto p = std::current_exception()) {
+		try {
+			std::rethrow_exception(p);
+		} catch (const std::exception &e) {
+			LogInfo("Unhandled C++ exception: %s\n", e.what());
+		} catch (...) {
+			LogInfo("Unhandled C++ exception (non-standard)\n");
+		}
+	} else {
+		LogInfo("Unhandled C++ exception (no active exception)\n");
+	}
+
+	fflush(LogFile);
+	std::abort();
+}
+
 void install_crash_handler(int level)
 {
 	LPTOP_LEVEL_EXCEPTION_FILTER old_handler;
@@ -676,8 +701,9 @@ void install_crash_handler(int level)
 	crash_handler_level = level;
 
 	old_handler = SetUnhandledExceptionFilter(migoto_exception_filter);
-	// TODO: Call set_terminate() on every thread to catch unhandled C++
-	// exceptions as well
+
+	// set_terminate is process-global: one install covers every thread.
+	std::set_terminate(xxmi_terminate_handler);
 
 	if (old_handler == migoto_exception_filter) {
 		LogInfo("  > 3DMigoto crash handler already installed\n");
