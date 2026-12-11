@@ -25,6 +25,13 @@ public:
 		section(section)
 	{}
 
+	// Default constructor for use as a member of a wrapper command that
+	// configures the portable instance field by field at run time.
+	IfCommand() :
+		ConditionalBranches(false),
+		expression(nullptr)
+	{}
+
 	void run(ExecutionContext &context) override
 	{
 		if (expression->evaluate(context)) {

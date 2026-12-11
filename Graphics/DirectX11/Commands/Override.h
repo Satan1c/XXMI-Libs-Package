@@ -46,7 +46,7 @@ inline float ini_param_value(const OverrideParam &param, const DirectX::XMFLOAT4
 {
 	return reinterpret_cast<const float*>(storage)[param.slot()];
 }
-inline float *ini_param_value(const OverrideParam &param, DirectX::XMFLOAT4 *storage)
+inline float &ini_param_value(const OverrideParam &param, DirectX::XMFLOAT4 *storage)
 {
 	return reinterpret_cast<float*>(storage)[param.slot()];
 }

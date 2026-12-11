@@ -323,12 +323,12 @@ xxmi::d3d11::D3D11Context* xxmi::d3d11::D3D11Device::GetD3D11Context()
 	return mContext;
 }
 
-void xxmi::d3d11::D3D11Device::SetSwapChain(D3D11SwapChain *pSwapChain)
+void xxmi::d3d11::D3D11Device::SetSwapChain(xxmi::d3d11::D3D11SwapChain *pSwapChain)
 {
 	mSwapChain = pSwapChain;
 }
 
-D3D11SwapChain* xxmi::d3d11::D3D11Device::GetSwapChain()
+xxmi::d3d11::D3D11SwapChain* xxmi::d3d11::D3D11Device::GetSwapChain()
 {
 	return mSwapChain;
 }

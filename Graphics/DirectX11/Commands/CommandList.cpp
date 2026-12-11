@@ -3100,7 +3100,7 @@ void ParamOverride::run(CommandListState *state)
 	portable.analyse_frame = G->analysis.analyse_frame;
 	portable.update_params = &state->update_params;
 	portable.ini_line = ini_line;
-	portable.format_value = [](float value) { return log_float(value); };
+	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
 	portable.run(*state);
 }
 
@@ -3111,7 +3111,7 @@ void VariableAssignment::run(CommandListState *state)
 	portable.analyse_frame = G->analysis.analyse_frame;
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.ini_line = ini_line;
-	portable.format_value = [](float value) { return log_float(value); };
+	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
 	portable.run(*state);
 }
 
@@ -5526,7 +5526,7 @@ void PoolVariableOperation::run(CommandListState* state)
 	portable.ini_line = ini_line;
 	portable.analyse_frame = G->analysis.analyse_frame;
 	portable.user_config_dirty = &G->config.user_config_dirty;
-	portable.format_value = [](float value) { return log_float(value); };
+	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
 
 	if (dst.type == ResourceCopyTargetType::POOL) {
 		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::POOL;
@@ -5854,6 +5854,7 @@ void IfCommand::run(CommandListState *state)
 	portable.false_commands_pre = false_commands_pre;
 	portable.false_commands_post = false_commands_post;
 	portable.has_nested_else_if = has_nested_else_if;
+	portable.section = section;
 	portable.ini_line = ini_line;
 	portable.run(*state);
 }
