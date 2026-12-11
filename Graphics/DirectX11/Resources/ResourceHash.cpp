@@ -2542,7 +2542,7 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 // Optimized for single global "entry point" into TextureOverride's, e.g. `CheckTextureOverride = ib` from global ShaderRegEx.
 // Usually, total number of handles is 5-10 times bigger than of ones bound to some specific slot.
 // So lookup in dedicated continuous container is expected to be always faster than one in huge unordered map. 
-FlatHashMap<RegionHashKeyL3, uint32_t, RegionHashKeyHasherL3> region_hashes_global_cache(1024);
+xxmi::core::ResourceRegionCache<RegionHashKeyL3, RegionHashKeyHasherL3> region_hashes_global_cache(1024);
 
 void ClearRegionHashesGlobalCache()
 {
@@ -2550,40 +2550,16 @@ void ClearRegionHashesGlobalCache()
 }
 
 // Drops every L3 entry whose region overlaps [offset, offset + region_size)
-// of `buffer`. Pass region_size == UINT_MAX to drop all entries for the
-// buffer. L3 entries carry no version stamp, so the only way to keep a
-// same-frame write from being served a stale hash is to remove the affected
-// keys here. Caller must hold G->locks.mCriticalSection: the L3 map is
-// mutated from GetRegionHash without locking, so concurrent insert/erase
-// would corrupt its probe chains.
+// of `buffer`. Pass region_size == UINT_MAX to drop all entries for the buffer.
+// L3 entries carry no version stamp.
+// Removing the affected keys here keeps a same-frame write from being served a stale hash.
+// The cache indexes its keys per resource, so other buffers are never scanned.
+// Caller must hold G->locks.mCriticalSection:
+// the L3 map is mutated from GetRegionHash without locking,
+// so concurrent insert/erase would corrupt its probe chains.
 void InvalidateRegionHashesForDataChange(ID3D11Resource* buffer, UINT offset, UINT region_size)
 {
-	// Collect overlapping keys first: erasing inside for_each would mutate
-	// the table (backward-shift deletion) while it is being traversed.
-	std::vector<RegionHashKeyL3> stale_keys;
-
-	const uint64_t ptr = (uint64_t)buffer;
-	const bool all = region_size == UINT_MAX;
-	const uint64_t changed_end = (uint64_t)offset + region_size;
-
-	region_hashes_global_cache.for_each([&](const RegionHashKeyL3& key, const uint32_t&) {
-		if (key.ptr != ptr)
-			return;
-
-		if (all) {
-			stale_keys.push_back(key);
-			return;
-		}
-
-		const uint64_t entry_end = (uint64_t)key.offset + key.size;
-
-		// Half-open interval overlap test; region keys never have size 0.
-		if ((uint64_t)key.offset < changed_end && offset < entry_end)
-			stale_keys.push_back(key);
-		});
-
-	for (const RegionHashKeyL3& key : stale_keys)
-		region_hashes_global_cache.erase(key);
+	region_hashes_global_cache.invalidate((uint64_t)buffer, offset, region_size);
 }
 
 // Returns a CRC32 hash for a specific region of the buffer.

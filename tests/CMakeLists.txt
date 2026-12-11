@@ -145,6 +145,8 @@ xxmi_add_test(DrawRegionMathTests
             ${CMAKE_SOURCE_DIR}/Core/DrawRegionMath.cpp)
 xxmi_add_test(PageVersionedCacheTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
+xxmi_add_test(ResourceRegionCacheTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResourceRegionCacheTests.cpp)
 xxmi_add_test(FuzzyMatchTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FuzzyMatchTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp)

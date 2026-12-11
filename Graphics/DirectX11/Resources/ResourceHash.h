@@ -16,6 +16,7 @@
 #include "../../../Core/FuzzyMatch.h"
 #include "../../../Core/Hash.h"
 #include "../../../Core/PageVersionedCache.h"
+#include "../../../Core/ResourceRegionCache.h"
 #include "../../../Core/SubresourceTracking.h"
 #include "../util.h"
 #include "../DrawCallInfo.h"
