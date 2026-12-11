@@ -474,13 +474,13 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	HRESULT hr;
 
 	if (!G->shaders.EXPORT_HLSL && !G->runtime.decompiler_settings.fixSvPosition && !G->runtime.decompiler_settings.recompileVs)
-		return nullptr;
+		return false;
 
 	// Skip?
 	swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_bad.txt", G->shaders.SHADER_PATH, hash, shaderType);
 	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES) {
 		LogInfo("    skipping shader marked bad. %S\n", val);
-		return nullptr;
+		return false;
 	}
 
 	// Store HLSL export files in ShaderCache, auto-Fixed shaders in ShaderFixes
@@ -491,13 +491,13 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	// If we can open the file already, it exists, and thus we should skip doing this slow operation again.
 	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES)
-		return nullptr;
+		return false;
 
 	// Disassemble old shader for fixing.
 	asmText = BinaryToAsmText(pShaderBytecode, BytecodeLength, false);
 	if (asmText.empty()) {
 		LogInfo("    disassembly of original shader failed.\n");
-		return nullptr;
+		return false;
 	}
 
 	// Decompile code.
@@ -513,7 +513,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	if (!decompiledCode.size() || errorOccurred)
 	{
 		LogInfo("    error while decompiling.\n");
-		return nullptr;
+		return false;
 	}
 
 	if ((G->shaders.EXPORT_HLSL >= 1) || (G->shaders.EXPORT_FIXED && patched))
@@ -522,7 +522,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		if (err != 0 || !fw)
 		{
 			LogInfo("    !!! Fail to open replace.txt file: 0x%x\n", err);
-			return nullptr;
+			return false;
 		}
 
 		LogInfo("    storing patched shader to %S\n", val);

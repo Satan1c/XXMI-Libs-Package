@@ -1,5 +1,6 @@
 #include <d3d11_3.h>
 
+#include <bit>
 #include <numeric>
 
 #include "../D3D11Device.h"

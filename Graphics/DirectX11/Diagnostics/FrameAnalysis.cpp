@@ -2556,7 +2556,7 @@ void FrameAnalysisContext::DumpVBs(DrawCallInfo *call_info, ID3D11Buffer *staged
 			region_hash = GetRegionHash(this, buffers[i], region_offset, region_size);
 		}
 
-		hr = FrameAnalysisFilename(filename, MAX_PATH, false, L"vb", nullptr, i, buffers[i], region_hash);
+		hr = FrameAnalysisFilename(filename, MAX_PATH, false, L"vb", 0, i, buffers[i], region_hash);
 		if (SUCCEEDED(hr)) {
 			DumpBuffer(buffers[i], filename,
 				FrameAnalysisOptions::DUMP_VB, i,
@@ -2598,7 +2598,7 @@ void FrameAnalysisContext::DumpIB(DrawCallInfo *call_info, ID3D11Buffer **staged
 		region_hash = GetRegionHash(this, buffer, region_offset, region_size);
 	}
 
-	hr = FrameAnalysisFilename(filename, MAX_PATH, false, L"ib", nullptr, -1, buffer, region_hash);
+	hr = FrameAnalysisFilename(filename, MAX_PATH, false, L"ib", 0, -1, buffer, region_hash);
 	if (SUCCEEDED(hr)) {
 		DumpBuffer(buffer, filename,
 				FrameAnalysisOptions::DUMP_IB, -1,
@@ -2674,7 +2674,7 @@ void FrameAnalysisContext::DumpRenderTargets()
 		// have no idea how to determine which of the entries in the
 		// two D3D11_BUFFER_RTV unions will be valid.
 
-		hr = FrameAnalysisFilename(filename, MAX_PATH, false, L"o", nullptr, i, resource);
+		hr = FrameAnalysisFilename(filename, MAX_PATH, false, L"o", 0, i, resource);
 		if (SUCCEEDED(hr)) {
 			DumpResource(resource, filename,
 					FrameAnalysisOptions::DUMP_RT, i,
@@ -2706,7 +2706,7 @@ void FrameAnalysisContext::DumpDepthStencilTargets()
 
 	dsv->GetDesc(&view_desc);
 
-	hr = FrameAnalysisFilename(filename, MAX_PATH, false, L"oD", nullptr, -1, resource);
+	hr = FrameAnalysisFilename(filename, MAX_PATH, false, L"oD", 0, -1, resource);
 	if (SUCCEEDED(hr)) {
 		DumpResource(resource, filename, FrameAnalysisOptions::DUMP_DEPTH,
 				-1, view_desc.Format, 0, 0);
@@ -2745,7 +2745,7 @@ void FrameAnalysisContext::DumpUAVs(bool compute)
 		// TODO: process description to get offset & size for buffer
 		// type UAVs and pass down to dump routines.
 
-		hr = FrameAnalysisFilename(filename, MAX_PATH, compute, L"u", nullptr, i, resource);
+		hr = FrameAnalysisFilename(filename, MAX_PATH, compute, L"u", 0, i, resource);
 		if (SUCCEEDED(hr)) {
 			DumpResource(resource, filename,
 					FrameAnalysisOptions::DUMP_RT, i,
