@@ -3,6 +3,7 @@
 #include <typeinfo>
 #include <ctype.h>
 #include <wchar.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <map>
@@ -936,7 +937,7 @@ class FPSCounter
 {
 public:
 	FPSCounter(float smoothing = 0.1f, float min_fps = 1.0f) : 
-		m_smoothing((std::max)(0.0f, (std::min)(smoothing, 1.0f))), // TODO C++17: m_smoothing(std::clamp(smoothing, 0.0f, 1.0f))
+		m_smoothing(std::clamp(smoothing, 0.0f, 1.0f)),
 		m_max_delta(static_cast<uint64_t>(1'000'000.0f / (std::max)(min_fps, 0.001f)))
 	{}
 
