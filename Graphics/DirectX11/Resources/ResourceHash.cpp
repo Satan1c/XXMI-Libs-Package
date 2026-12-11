@@ -2839,7 +2839,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 }
 
 // Pure hash math moved to Core/Hash (same results, verified by
-// Core/tests/HashTests.cpp). Thin wrappers keep the backend call sites and
+// tests/core/HashTests.cpp). Thin wrappers keep the backend call sites and
 // signatures unchanged:
 float BitCastToFloat(uint32_t bits) { return xxmi::core::BitCastToFloat(bits); }
 uint32_t BitCastToUint(float bits) { return xxmi::core::BitCastToUint(bits); }
