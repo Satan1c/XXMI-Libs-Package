@@ -19,28 +19,6 @@ void unknown_kind(const char *what)
 	assert(false);
 }
 
-float read_rt_width(CommandListState &state)
-{
-	ProcessParamRTSize(&state);
-	return state.rt_width;
-}
-
-float read_rt_height(CommandListState &state)
-{
-	ProcessParamRTSize(&state);
-	return state.rt_height;
-}
-
-float read_window_width(CommandListState &state)
-{
-	return HeuristicGetWindowWidth(&state);
-}
-
-float read_window_height(CommandListState &state)
-{
-	return HeuristicGetWindowHeight(&state);
-}
-
 float read_call_info(CommandListState &state, uint32_t DrawMetadata::*member)
 {
 	if (!state.call_info)
@@ -49,102 +27,26 @@ float read_call_info(CommandListState &state, uint32_t DrawMetadata::*member)
 	return (float)(state.call_info->*member);
 }
 
-float read_draw_type(CommandListState &state)
-{
-	if (!state.call_info)
-		return 0;
+enum class CursorAxis { X, Y };
 
-	return (float)state.call_info->type;
-}
-
-float read_cursor_visible(CommandListState &state)
+// The cursor as a fraction of the window, from the window position or else the screen position.
+float read_cursor_fraction(CommandListState &state, CursorAxis axis)
 {
 	UpdateCursorInfo(&state);
-	return !!(state.cursor_info.flags & CURSOR_SHOWING);
-}
 
-float read_cursor_screen_x(CommandListState &state)
-{
-	UpdateCursorInfo(&state);
-	return (float)state.cursor_info.ptScreenPos.x;
-}
+	const bool is_x = axis == CursorAxis::X;
+	const float window_size = is_x ? HeuristicGetWindowWidth(&state) : HeuristicGetWindowHeight(&state);
+	const LONG window_position = is_x ? state.cursor_window_coords.x : state.cursor_window_coords.y;
+	const LONG screen_position = is_x ? state.cursor_info.ptScreenPos.x : state.cursor_info.ptScreenPos.y;
 
-float read_cursor_screen_y(CommandListState &state)
-{
-	UpdateCursorInfo(&state);
-	return (float)state.cursor_info.ptScreenPos.y;
-}
-
-float read_cursor_window_x(CommandListState &state)
-{
-	UpdateCursorInfo(&state);
-	return (float)state.cursor_window_coords.x;
-}
-
-float read_cursor_window_y(CommandListState &state)
-{
-	UpdateCursorInfo(&state);
-	return (float)state.cursor_window_coords.y;
-}
-
-float read_cursor_x(CommandListState &state)
-{
-	UpdateCursorInfo(&state);
-	float window_width = HeuristicGetWindowWidth(&state);
-
-	// Try to get cursor X from cursor_window_coords
-	float fret = (float)state.cursor_window_coords.x / window_width;
-	if (abs(fret) > 0.000001)
-		return fret;
-
-	// Fallback to CURSOR_SCREEN_X
-	fret = (float)state.cursor_info.ptScreenPos.x / window_width;
-	if (abs(fret) > 0.000001)
-		return fret;
+	for (LONG position : {window_position, screen_position}) {
+		float fraction = (float)position / window_size;
+		if (std::abs(fraction) > 0.000001)
+			return fraction;
+	}
 
 	// All methods failed, return zero
 	return 0;
-}
-
-float read_cursor_y(CommandListState &state)
-{
-	UpdateCursorInfo(&state);
-	float window_height = HeuristicGetWindowHeight(&state);
-
-	// Try to get cursor Y from cursor_window_coords
-	float fret = (float)state.cursor_window_coords.y / window_height;
-	if (abs(fret) > 0.000001)
-		return fret;
-
-	// Fallback to CURSOR_SCREEN_Y
-	fret = (float)state.cursor_info.ptScreenPos.y / window_height;
-	if (abs(fret) > 0.000001)
-		return fret;
-
-	// All methods failed, return zero
-	return 0;
-}
-
-float read_cursor_hotspot_x(CommandListState &state)
-{
-	UpdateCursorInfoEx(&state);
-	return (float)state.cursor_info_ex.xHotspot;
-}
-
-float read_cursor_hotspot_y(CommandListState &state)
-{
-	UpdateCursorInfoEx(&state);
-	return (float)state.cursor_info_ex.yHotspot;
-}
-
-float read_draw_number(CommandListState &state)
-{
-	return (float)state.mContext->GetDrawNumber();
-}
-
-float read_dispatch_number(CommandListState &state)
-{
-	return (float)state.mContext->GetDispatchNumber();
 }
 
 enum class ScissorSide : uint32_t { Left, Top, Right, Bottom };
@@ -236,37 +138,48 @@ public:
 		case StateKind::IndirectOffset:
 			return read_call_info(state, &DrawMetadata::args_offset);
 		case StateKind::DrawType:
-			return read_draw_type(state);
+			return state.call_info ? (float)state.call_info->type : 0;
 		case StateKind::DrawNumber:
-			return read_draw_number(state);
+			return (float)state.mContext->GetDrawNumber();
 		case StateKind::DispatchNumber:
-			return read_dispatch_number(state);
+			return (float)state.mContext->GetDispatchNumber();
+
 		case StateKind::RtWidth:
-			return read_rt_width(state);
+			ProcessParamRTSize(&state);
+			return state.rt_width;
 		case StateKind::RtHeight:
-			return read_rt_height(state);
+			ProcessParamRTSize(&state);
+			return state.rt_height;
 		case StateKind::WindowWidth:
-			return read_window_width(state);
+			return HeuristicGetWindowWidth(&state);
 		case StateKind::WindowHeight:
-			return read_window_height(state);
+			return HeuristicGetWindowHeight(&state);
+
 		case StateKind::CursorVisible:
-			return read_cursor_visible(state);
+			UpdateCursorInfo(&state);
+			return !!(state.cursor_info.flags & CURSOR_SHOWING);
 		case StateKind::CursorScreenX:
-			return read_cursor_screen_x(state);
+			UpdateCursorInfo(&state);
+			return (float)state.cursor_info.ptScreenPos.x;
 		case StateKind::CursorScreenY:
-			return read_cursor_screen_y(state);
+			UpdateCursorInfo(&state);
+			return (float)state.cursor_info.ptScreenPos.y;
 		case StateKind::CursorWindowX:
-			return read_cursor_window_x(state);
+			UpdateCursorInfo(&state);
+			return (float)state.cursor_window_coords.x;
 		case StateKind::CursorWindowY:
-			return read_cursor_window_y(state);
+			UpdateCursorInfo(&state);
+			return (float)state.cursor_window_coords.y;
 		case StateKind::CursorX:
-			return read_cursor_x(state);
+			return read_cursor_fraction(state, CursorAxis::X);
 		case StateKind::CursorY:
-			return read_cursor_y(state);
+			return read_cursor_fraction(state, CursorAxis::Y);
 		case StateKind::CursorHotspotX:
-			return read_cursor_hotspot_x(state);
+			UpdateCursorInfoEx(&state);
+			return (float)state.cursor_info_ex.xHotspot;
 		case StateKind::CursorHotspotY:
-			return read_cursor_hotspot_y(state);
+			UpdateCursorInfoEx(&state);
+			return (float)state.cursor_info_ex.yHotspot;
 		}
 
 		unknown_kind("state operand");
