@@ -237,6 +237,24 @@
     <ClCompile Include="..\..\Core\Variables\VariableStorage.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Expressions\ExpressionNode.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Expressions\OperandNode.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Expressions\OperandRegistry.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Expressions\CoreOperands.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Expressions\Operators.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Expressions\OperatorDefinitions.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
@@ -570,6 +588,18 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Variables\VariableStorage.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Expressions\ExpressionNode.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Expressions\OperandNode.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Expressions\OperandRegistry.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Expressions\Operators.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\Common\GraphicsApi.h">

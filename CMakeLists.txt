@@ -61,6 +61,12 @@ add_library(xxmi_script STATIC
   Core/Runtime/ScriptRuntime.cpp
   Core/Variables/ScriptVariable.cpp
   Core/Variables/VariableStorage.cpp
+  Core/Expressions/ExpressionNode.cpp
+  Core/Expressions/OperandNode.cpp
+  Core/Expressions/OperandRegistry.cpp
+  Core/Expressions/CoreOperands.cpp
+  Core/Expressions/Operators.cpp
+  Core/Expressions/OperatorDefinitions.cpp
   Script/Commands/CommandRegistry.cpp
   Core/Runtime/FlowControl.cpp
   Script/Expressions/ExpressionParser.cpp
