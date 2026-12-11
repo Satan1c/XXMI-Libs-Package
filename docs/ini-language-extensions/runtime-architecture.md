@@ -75,4 +75,6 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   Core/tests/ConditionalSlotCopyTests.cpp -o /tmp/t11 && /tmp/t11
 \`\`\`
 
+The `make test` target (root Makefile) is the CMake/CTest equivalent of these commands: it builds the same 19 test binaries with the same flags (C++20, -Wall -Wextra -Werror, ASan/UBSan) and runs them via ctest. The raw clang++ commands above remain the ground truth; the CMake path automates the same proof for CI and Linux validation.
+
 Use the Windows build and a DX11 application to validate the DLL entry points and graphics behavior. The portable checks exercise the script layer in isolation.
