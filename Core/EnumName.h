@@ -34,9 +34,15 @@ struct EnumName_t {
 
 namespace core {
 
-// Case-insensitive comparison matching _wcsnicmp for ASCII keywords
-// (every enum-name table in the tree is ASCII), without locale or CRT.
-inline int enum_wicmp_range(const wchar_t *a, const wchar_t *b, size_t len)
+// Case-insensitive comparison matching _wcsnicmp/_strnicmp for ASCII
+// keywords (every enum-name table in the tree is ASCII), without locale or
+// CRT. The char type follows T1 so both the wide and the narrow EnumName_t
+// tables instantiate. Reads are bounded by len; the null-terminator stop is
+// kept so a shorter string still compares equal at its length (the old code
+// read one char past the NUL of the shorter side, harmless for
+// NUL-terminated tables but not repeated here).
+template <class CharT>
+inline int enum_icmp_range(const CharT *a, const CharT *b, size_t len)
 {
 	for (size_t i = 0; i < len; i++) {
 		int ca = towlower(a[i]);
@@ -57,7 +63,7 @@ template <class T1, class T2, class T3 = const wchar_t*>
 inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, size_t len, T2 def, bool *found = nullptr)
 {
 	for (; enum_names->name; enum_names++) {
-		if (!enum_wicmp_range(name, enum_names->name, len)) {
+		if (!enum_icmp_range(name, enum_names->name, len)) {
 			if (found)
 				*found = true;
 			return enum_names->val;
@@ -81,7 +87,7 @@ inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, T2 def,
 		len++;
 
 	for (; enum_names->name; enum_names++) {
-		if (!enum_wicmp_range(name, enum_names->name, len)) {
+		if (!enum_icmp_range(name, enum_names->name, len)) {
 			if (found)
 				*found = true;
 			return enum_names->val;
