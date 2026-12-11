@@ -1635,10 +1635,9 @@ ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 //                       Fuzzy Texture Override Matching Support
 // -----------------------------------------------------------------------------------------------
 
-// The matching logic (FuzzyMatch, eval_field, matches_common) moved to
-// Core/FuzzyMatch.h/.cpp. The backend keeps the COM-coupled wrapper:
-// FuzzyMatchResourceDesc (owns TextureOverride*) and the per-dimension
-// matches() overloads, which convert D3D11_*_DESC into the core POD view.
+// The matching logic lives in Core/FuzzyMatch.h/.cpp.
+// The backend keeps the COM-coupled wrapper, FuzzyMatchResourceDesc.
+// Its per-dimension matches() overloads convert D3D11_*_DESC to the core POD view.
 
 // Convert a D3D11 resource description into the core POD the matcher reads.
 // The field set mirrors what eval_field and check_common_*_fields consume.
@@ -1712,106 +1711,10 @@ static xxmi::core::FuzzyResolution fuzzy_resolution()
 			G->runtime.mResolutionInfo.height);
 }
 
-// The portable matching core moved to Core/FuzzyMatch.h/.cpp for testing
-// and potential reuse. The backend FuzzyMatch keeps its own implementation
-// (same algorithm, ~40 lines) to avoid a copy-construction dance through
-// the core type; the two are kept in sync by convention. The conversion
-// helpers (to_fuzzy_desc, fuzzy_resolution) above are what the core would
-// consume if we ever unify them.
-
-FuzzyMatch::FuzzyMatch()
-{
-	op = FuzzyMatchOp::ALWAYS;
-	rhs_type1 = FuzzyMatchOperandType::VALUE;
-	rhs_type2 = FuzzyMatchOperandType::VALUE;
-	val = 0;
-	mask = 0xffffffff;
-	numerator = 1;
-	denominator = 1;
-}
-
-static UINT eval_field(FuzzyMatchOperandType type, UINT val,
-		const xxmi::core::FuzzyResourceDesc &desc, const xxmi::core::FuzzyResolution &resolution)
-{
-	switch (type) {
-		case FuzzyMatchOperandType::VALUE:
-			return val;
-		case FuzzyMatchOperandType::WIDTH:
-			return desc.Width;
-		case FuzzyMatchOperandType::HEIGHT:
-			return desc.Height;
-		case FuzzyMatchOperandType::DEPTH:
-			return desc.Depth;
-		case FuzzyMatchOperandType::ARRAY:
-			return desc.ArraySize;
-		case FuzzyMatchOperandType::RES_WIDTH:
-			return (UINT)resolution.width;
-		case FuzzyMatchOperandType::RES_HEIGHT:
-			return (UINT)resolution.height;
-	};
-
-	LogOverlay(LOG_DIRE, "BUG: Invalid fuzzy field %u\n", type);
-
-	return val;
-}
-
 template <typename DescType>
-bool FuzzyMatch::matches(UINT lhs, const DescType *desc) const
+static bool matches_desc(const FuzzyMatch &match, UINT lhs, const DescType *desc)
 {
-	const xxmi::core::FuzzyResourceDesc pdesc = to_fuzzy_desc(desc);
-	const xxmi::core::FuzzyResolution resolution = fuzzy_resolution();
-	UINT effective;
-
-	// Common case:
-	if (op == FuzzyMatchOp::ALWAYS)
-		return true;
-
-	effective = eval_field(rhs_type1, val, pdesc, resolution);
-
-	// Second named field, for match_byte_width = res_width * res_height in RE7
-	effective *= eval_field(rhs_type2, 1, pdesc, resolution);
-
-	return matches_common(lhs, effective);
-}
-
-bool FuzzyMatch::matches_uint(UINT lhs) const
-{
-	// Common case:
-	if (op == FuzzyMatchOp::ALWAYS)
-		return true;
-
-	if (rhs_type1 != FuzzyMatchOperandType::VALUE)
-		return false;
-
-	return matches_common(lhs, val);
-}
-
-bool FuzzyMatch::matches_common(UINT lhs, UINT effective) const
-{
-	// For now just supporting a single integer numerator and denominator,
-	// which should be sufficient to match most aspect ratios, downsampled
-	// textures and so on. TODO: Add a full expression evaluator.
-	if (!denominator)
-		return false;
-	effective = effective * numerator / denominator;
-
-	switch (op) {
-		case FuzzyMatchOp::EQUAL:
-			// Only case that the mask applies to, for flags fields
-			return ((lhs & mask) == effective);
-		case FuzzyMatchOp::LESS:
-			return (lhs < effective);
-		case FuzzyMatchOp::LESS_EQUAL:
-			return (lhs <= effective);
-		case FuzzyMatchOp::GREATER:
-			return (lhs > effective);
-		case FuzzyMatchOp::GREATER_EQUAL:
-			return (lhs >= effective);
-		case FuzzyMatchOp::NOT_EQUAL:
-			return (lhs != effective);
-	};
-
-	return false;
+	return match.matches(lhs, to_fuzzy_desc(desc), fuzzy_resolution());
 }
 
 FuzzyMatchResourceDesc::FuzzyMatchResourceDesc(std::wstring section) :
@@ -1833,13 +1736,13 @@ FuzzyMatchResourceDesc::~FuzzyMatchResourceDesc()
 template <typename DescType>
 bool FuzzyMatchResourceDesc::check_common_resource_fields(const DescType *desc) const
 {
-	if (!Usage.matches(desc->Usage, desc))
+	if (!matches_desc(Usage, desc->Usage, desc))
 		return false;
-	if (!BindFlags.matches(desc->BindFlags, desc))
+	if (!matches_desc(BindFlags, desc->BindFlags, desc))
 		return false;
-	if (!CPUAccessFlags.matches(desc->CPUAccessFlags, desc))
+	if (!matches_desc(CPUAccessFlags, desc->CPUAccessFlags, desc))
 		return false;
-	if (!MiscFlags.matches(desc->MiscFlags, desc))
+	if (!matches_desc(MiscFlags, desc->MiscFlags, desc))
 		return false;
 	return true;
 }
@@ -1847,11 +1750,11 @@ bool FuzzyMatchResourceDesc::check_common_resource_fields(const DescType *desc) 
 template <typename DescType>
 bool FuzzyMatchResourceDesc::check_common_texture_fields(const DescType *desc) const
 {
-	if (!MipLevels.matches(desc->MipLevels, desc))
+	if (!matches_desc(MipLevels, desc->MipLevels, desc))
 		return false;
-	if (!Format.matches(desc->Format, desc))
+	if (!matches_desc(Format, desc->Format, desc))
 		return false;
-	if (!Width.matches(desc->Width, desc))
+	if (!matches_desc(Width, desc->Width, desc))
 		return false;
 	return true;
 }
@@ -1864,9 +1767,9 @@ bool FuzzyMatchResourceDesc::matches(const D3D11_BUFFER_DESC *desc) const
 	if (!check_common_resource_fields(desc))
 		return false;
 
-	if (!ByteWidth.matches(desc->ByteWidth, desc))
+	if (!matches_desc(ByteWidth, desc->ByteWidth, desc))
 		return false;
-	if (!StructureByteStride.matches(desc->StructureByteStride, desc))
+	if (!matches_desc(StructureByteStride, desc->StructureByteStride, desc))
 		return false;
 	return true;
 }
@@ -1881,7 +1784,7 @@ bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE1D_DESC *desc) const
 	if (!check_common_texture_fields(desc))
 		return false;
 
-	if (!ArraySize.matches(desc->ArraySize, desc))
+	if (!matches_desc(ArraySize, desc->ArraySize, desc))
 		return false;
 	return true;
 }
@@ -1896,13 +1799,13 @@ bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE2D_DESC *desc) const
 	if (!check_common_texture_fields(desc))
 		return false;
 
-	if (!Height.matches(desc->Height, desc))
+	if (!matches_desc(Height, desc->Height, desc))
 		return false;
-	if (!ArraySize.matches(desc->ArraySize, desc))
+	if (!matches_desc(ArraySize, desc->ArraySize, desc))
 		return false;
-	if (!SampleDesc_Count.matches(desc->SampleDesc.Count, desc))
+	if (!matches_desc(SampleDesc_Count, desc->SampleDesc.Count, desc))
 		return false;
-	if (!SampleDesc_Quality.matches(desc->SampleDesc.Quality, desc))
+	if (!matches_desc(SampleDesc_Quality, desc->SampleDesc.Quality, desc))
 		return false;
 	return true;
 }
@@ -1917,9 +1820,9 @@ bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE3D_DESC *desc) const
 	if (!check_common_texture_fields(desc))
 		return false;
 
-	if (!Height.matches(desc->Height, desc))
+	if (!matches_desc(Height, desc->Height, desc))
 		return false;
-	if (!Depth.matches(desc->Depth, desc))
+	if (!matches_desc(Depth, desc->Depth, desc))
 		return false;
 	return true;
 }

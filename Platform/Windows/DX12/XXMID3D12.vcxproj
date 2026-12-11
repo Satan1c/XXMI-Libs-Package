@@ -191,6 +191,7 @@
     <ClCompile Include="..\..\..\Core\Hash.cpp" />
     <ClCompile Include="..\..\..\Core\PoolIndex.cpp" />
     <ClCompile Include="..\..\..\Core\Commands\CopyCommandList.cpp" />
+    <ClCompile Include="..\..\..\Core\FuzzyMatch.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -305,6 +306,7 @@
     <ClInclude Include="..\..\..\Core\ShaderRegexText.h" />
     <ClInclude Include="..\..\..\Core\IniParam.h" />
     <ClInclude Include="..\..\..\Core\PoolIndex.h" />
+    <ClInclude Include="..\..\..\Core\FuzzyMatch.h" />
     <ClInclude Include="..\..\..\Core\Commands\FlowCommands.h" />
     <ClInclude Include="..\..\..\Core\Commands\RunCommands.h" />
     <ClInclude Include="..\..\..\Core\Commands\IfCommand.h" />

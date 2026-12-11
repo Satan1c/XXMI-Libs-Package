@@ -302,6 +302,9 @@
     <ClCompile Include="..\..\Core\DrawRegionMath.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\FuzzyMatch.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
@@ -616,6 +619,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\PoolIndex.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\FuzzyMatch.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\BindHazardBarrier.h">

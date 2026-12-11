@@ -540,33 +540,11 @@ static constexpr EnumName_t<const wchar_t *, ResourceMiscFlags> ResourceMiscFlag
 	{nullptr, ResourceMiscFlags::INVALID} // End of list marker
 };
 
-// FuzzyMatchOp and FuzzyMatchOperandType moved to Core/FuzzyMatch.h; the
-// backend re-exports the names so existing includes keep working:
+// The matcher lives in Core/FuzzyMatch.h;
+// these using-declarations keep existing includes working:
+using xxmi::core::FuzzyMatch;
 using xxmi::core::FuzzyMatchOp;
 using xxmi::core::FuzzyMatchOperandType;
-
-class FuzzyMatch {
-	bool matches_common(UINT lhs, UINT effective) const;
-public:
-	FuzzyMatchOp op;
-	FuzzyMatchOperandType rhs_type1;
-	FuzzyMatchOperandType rhs_type2;
-
-	// TODO: Support more operand types, such as texture/resolution
-	// width/height. Maybe for advanced usage even allow an operand to be
-	// an ini param so it can be changed on the fly (might be useful for
-	// MEA to replace the mid-game profile switch, but I'd be surprised if
-	// there isn't a better way to achieve that).
-	UINT val;
-	UINT mask;
-	UINT numerator;
-	UINT denominator;
-
-	FuzzyMatch();
-	template <typename DescType>
-	bool matches(UINT lhs, const DescType *desc) const;
-	bool matches_uint(UINT lhs) const;
-};
 
 // Forward declaration to resolve circular dependency. One of these days we
 // really need to start splitting everything out of globals and making an

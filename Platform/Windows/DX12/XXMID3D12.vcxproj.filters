@@ -289,6 +289,9 @@
     <ClCompile Include="..\..\..\Core\Commands\CopyCommandList.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\Core\FuzzyMatch.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="DllMain12.cpp">
       <Filter>DX12 Bootstrap</Filter>
     </ClCompile>
@@ -612,6 +615,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Core\PoolIndex.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\Core\FuzzyMatch.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Core\Commands\FlowCommands.h">
