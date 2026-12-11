@@ -54,38 +54,32 @@ Dependencies are installed locally in `vcpkg-installed/`, while the vcpkg checko
 
 Subsequent builds check the dependency state and skip restoration when the pinned inputs and installed libraries are already up to date.
 
-## Build with CMake (build path)
+## Build with make (CMake presets)
 
-Requires CMake 3.21+ and Visual Studio 2022 (or Build Tools) — the CMake
-Visual Studio generator selects the toolset itself; no Developer prompt
+Requires CMake 3.21+, GNU make and Visual Studio 2022 (or Build Tools) — the
+CMake Visual Studio generator selects the toolset itself; no Developer prompt
 needed.
 
-Configure once:
+Build (choose one configuration; each target configures its preset first):
 
 ```powershell
-cmake --preset windows-release
-```
-
-Build (choose one configuration; the configure step is shared, multi-config):
-
-```powershell
-cmake --build --preset windows-debug
-cmake --build --preset windows-release
-cmake --build --preset windows-zip-release
+make windows-debug
+make windows-release
+make windows-zip-release
 ```
 
 The release zip also ships `3dmloader.dll` (InjectorLib), which the
 `.vcxproj` builds with the ClangCL toolset. The toolset is fixed per configure,
 so it has its own preset: `make zip-release` builds both, or run
-`cmake --preset windows-zip-release-injector` and
-`cmake --build --preset windows-zip-release-injector` for the loader alone.
+`make windows-zip-release-injector` for the loader alone.
 
 Dependencies and the version header are restored/generated automatically
 before the first compile of each target (same fingerprint-cached logic as
-the Visual Studio path). To skip both (e.g. in CI after a one-time restore):
+the Visual Studio path). To skip both (e.g. in CI after a one-time
+restore), pass the flags to the `d3d11` target:
 
 ```powershell
-cmake --preset windows-release -DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON
+make d3d11 WIN_FLAGS="-DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON"
 ```
 
 Outputs land in the same directories as the Visual Studio/MSBuild path
@@ -99,7 +93,7 @@ To restore dependencies without compiling:
 
 This step is optional when building through Visual Studio or the CMake presets, because dependency restoration is already integrated into the normal build process.
 
-On Linux, `make test` builds and runs the portable test suite with the `portable-gcc` preset; set `PRESET=portable-clang` to use clang++. CI runs the same presets.
+On Linux, `make test` builds and runs the portable test suite with the `portable-gcc` preset; set `PRESET=portable-clang` to use clang++. CI runs the same make targets.
 
 ## Dependencies
 

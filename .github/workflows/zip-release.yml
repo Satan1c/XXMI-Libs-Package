@@ -25,6 +25,10 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
+      # windows-2022 has no make on PATH (MSYS2 is installed but not added).
+      - name: Install GNU make
+        run: choco install make --version=4.4.1 -y --no-progress
+
       - name: Cache vcpkg binary packages
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
@@ -45,18 +49,14 @@ jobs:
 
       # The restore and version steps above already ran, so CMake skips
       # its own PRE_BUILD copies of them.
-      - name: Configure d3d11.dll
-        run: cmake --preset windows-zip-release -DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON
-
       - name: Build d3d11.dll
-        run: cmake --build --preset windows-zip-release --target xxmi_d3d11
+        env:
+          WIN_FLAGS: "-DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON"
+        run: make d3d11 WIN_PRESET=windows-zip-release
 
       # 3dmloader.dll needs the ClangCL toolset, which is fixed per configure.
-      - name: Configure 3dmloader.dll
-        run: cmake --preset windows-zip-release-injector
-
       - name: Build 3dmloader.dll
-        run: cmake --build --preset windows-zip-release-injector
+        run: make windows-zip-release-injector
 
       - name: Package DLLs
         shell: pwsh
