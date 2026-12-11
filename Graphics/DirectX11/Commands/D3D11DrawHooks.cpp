@@ -256,6 +256,9 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 	if (!G->shaders_d3d11.mShaderOverrideMap.empty()) {
 		ShaderOverrideMap::iterator i;
 
+		// One flush for the binds of all the runs below, before the draw:
+		PendingBindsHold hold(this);
+
 		i = lookup_shaderoverride(mCurrentVertexShader);
 		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 			data.post_commands[0] = &i->second.post_command_list;
