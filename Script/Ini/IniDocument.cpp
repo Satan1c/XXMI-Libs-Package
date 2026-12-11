@@ -22,24 +22,33 @@ int CompareInsensitive(const std::wstring &x, const std::wstring &y)
 
 }
 
-bool WStringInsensitiveLess::operator()(const std::wstring &x, const std::wstring &y) const
-{
-	return CompareInsensitive(x, y) < 0;
-}
+// Every key form (string, view, string literal) funnels through one
+// case-insensitive compare and one lowercase-then-std::hash path, so all
+// lookups produce the same result for the same key text.
+namespace {
 
-std::size_t WStringInsensitiveHash::operator()(const std::wstring &s) const
+std::size_t HashInsensitive(std::wstring_view s)
 {
-	std::wstring l;
-	std::hash<std::wstring> whash;
-
-	l.resize(s.size());
+	std::wstring l(s.size(), L'\0');
 	std::transform(s.begin(), s.end(), l.begin(), ::towlower);
-	return whash(l);
+	return std::hash<std::wstring>()(l);
 }
 
-bool WStringInsensitiveEquality::operator()(const std::wstring &x, const std::wstring &y) const
+}
+
+bool WStringInsensitiveLess::operator()(std::wstring_view x, std::wstring_view y) const
 {
-	return CompareInsensitive(x, y) == 0;
+	return CompareInsensitive(std::wstring(x), std::wstring(y)) < 0;
+}
+
+std::size_t WStringInsensitiveHash::operator()(std::wstring_view s) const
+{
+	return HashInsensitive(s);
+}
+
+bool WStringInsensitiveEquality::operator()(std::wstring_view x, std::wstring_view y) const
+{
+	return CompareInsensitive(std::wstring(x), std::wstring(y)) == 0;
 }
 
 }

@@ -2,6 +2,7 @@
 
 #include <map>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -37,16 +38,28 @@ struct IniLine {
 // functionality and dependencies between different features form:
 typedef std::vector<IniLine> IniSectionVector;
 
+// Transparent functors: the transparent member typedef plus wstring_view
+// parameters let IniSections/IniSectionMap/IniSectionSet do heterogeneous
+// lookups (C++20) without constructing a temporary std::wstring key.
+// Only the view form is declared: a parallel std::wstring overload would be
+// ambiguous for lookups made with a bare string literal (const wchar_t *),
+// where converting to either parameter type is an equally good match.
 struct WStringInsensitiveLess {
-	bool operator()(const std::wstring &x, const std::wstring &y) const;
+	using is_transparent = void;
+
+	bool operator()(std::wstring_view x, std::wstring_view y) const;
 };
 
 struct WStringInsensitiveHash {
-	std::size_t operator()(const std::wstring &value) const;
+	using is_transparent = void;
+
+	std::size_t operator()(std::wstring_view value) const;
 };
 
 struct WStringInsensitiveEquality {
-	bool operator()(const std::wstring &x, const std::wstring &y) const;
+	using is_transparent = void;
+
+	bool operator()(std::wstring_view x, std::wstring_view y) const;
 };
 
 // Unsorted maps for fast case insensitive key lookups by name
