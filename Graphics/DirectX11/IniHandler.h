@@ -1,6 +1,7 @@
 #pragma once
 
 #include "D3D11Device.h"
+#include "../../Script/Host/IniHost.h"
 #include "../../Script/Ini/IniDocument.h"
 #include "../../Platform/Windows/input.h"
 
@@ -21,29 +22,7 @@ bool SaveUnknownPersistentSettings();
 
 using xxmi::IniSectionVector;
 
-template<typename T>
-struct IniValueTypeName
-{
-	static constexpr const wchar_t* value = L"value";
-};
-
-template<>
-struct IniValueTypeName<float>
-{
-	static constexpr const wchar_t* value = L"floating-point";
-};
-
-template<>
-struct IniValueTypeName<int>
-{
-	static constexpr const wchar_t* value = L"integer";
-};
-
-template<>
-struct IniValueTypeName<bool>
-{
-	static constexpr const wchar_t* value = L"boolean";
-};
+using xxmi::IniValueTypeName;
 
 void GetIniSection(IniSectionVector **key_vals, std::wstring_view section);
 int GetIniInt(std::wstring_view section, std::wstring_view key, int def, bool *found, bool warn=true);
