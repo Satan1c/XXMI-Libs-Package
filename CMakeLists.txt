@@ -57,12 +57,12 @@ add_library(xxmi_graphics_common STATIC
 target_link_libraries(xxmi_graphics_common PUBLIC xxmi_portable)
 
 add_library(xxmi_script STATIC
-  Script/Runtime/ScriptProgram.cpp
-  Script/Runtime/ScriptRuntime.cpp
-  Script/Variables/ScriptVariable.cpp
-  Script/Variables/VariableStorage.cpp
+  Core/Runtime/ScriptProgram.cpp
+  Core/Runtime/ScriptRuntime.cpp
+  Core/Variables/ScriptVariable.cpp
+  Core/Variables/VariableStorage.cpp
   Script/Commands/CommandRegistry.cpp
-  Script/Commands/FlowControl.cpp
+  Core/Runtime/FlowControl.cpp
   Script/Expressions/ExpressionParser.cpp
   Script/Ini/IniParser.cpp
   Script/Ini/IniDocument.cpp

@@ -4,8 +4,8 @@
 // (SkipCommand:1578, AbortCommand:1586). Logging routes through the
 // ExecutionContext::ScriptLog hook (wide string) so no D3D context is required.
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
 
 #include <string>
 

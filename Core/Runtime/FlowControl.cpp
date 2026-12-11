@@ -1,7 +1,7 @@
 #include "FlowControl.h"
 
-#include "../Runtime/ExecutionContext.h"
-#include "../Runtime/ScriptProgram.h"
+#include "ExecutionContext.h"
+#include "ScriptProgram.h"
 
 namespace xxmi {
 

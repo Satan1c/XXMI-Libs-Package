@@ -5,7 +5,7 @@
 // pure-utility tests (Hash, FlatHashMap) that never touch ExecutionContext
 // do not drag it in.
 
-#include "../Script/Runtime/ExecutionContext.h"
+#include "../Core/Runtime/ExecutionContext.h"
 
 #include <vector>
 

@@ -1,6 +1,6 @@
 // Variable storage contracts: the name-validity matrix, the global find
 // guards/miss/hit, the namespace shadowing rule, and the local scope lookup.
-#include "../../Script/Variables/VariableStorage.h"
+#include "../../Core/Variables/VariableStorage.h"
 #include "tests/test_support.h"
 
 #include <string>

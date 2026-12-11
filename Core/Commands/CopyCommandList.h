@@ -4,9 +4,9 @@
 // (CopyCommandListCommand:1881). Cycle detection is pure; the cycle warning is
 // injected (the DX11 adapter routes it to LogOverlayW).
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Runtime/ScriptProgram.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
+#include "../Runtime/ScriptProgram.h"
 
 #include <functional>
 

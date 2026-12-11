@@ -5,10 +5,10 @@
 // (iniParams, user_config_dirty, analyse_frame) are injected: the command
 // writes through a float* the backend points at the right storage.
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Expressions/Expression.h"
-#include "../../Script/Variables/ScriptVariable.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
+#include "../Expressions/Expression.h"
+#include "../Variables/ScriptVariable.h"
 
 #include <functional>
 #include <string>

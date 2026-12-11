@@ -5,9 +5,9 @@
 // The ResourceCopyOperation payload (J-2) stays backend; branch conditions and
 // the per-branch run are injected.
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Expressions/Expression.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
+#include "../Expressions/Expression.h"
 
 #include <functional>
 #include <string>

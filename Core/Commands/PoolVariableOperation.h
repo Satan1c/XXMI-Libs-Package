@@ -5,10 +5,10 @@
 // SetVariableValue:5534, SetAllPoolVariables:5549). The backend resolves the
 // ResourceCopyTarget at parse time and injects a pool-variable accessor.
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Expressions/Expression.h"
-#include "../../Script/Variables/ScriptVariable.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
+#include "../Expressions/Expression.h"
+#include "../Variables/ScriptVariable.h"
 
 #include <functional>
 #include <string>

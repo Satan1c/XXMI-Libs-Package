@@ -1,6 +1,6 @@
 #include "../../Core/Commands/ConditionalSlotCopy.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Expressions/Expression.h"
+#include "../../Core/Runtime/ExecutionContext.h"
+#include "../../Core/Expressions/Expression.h"
 
 #include <cassert>
 #include <string>

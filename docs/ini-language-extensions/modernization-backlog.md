@@ -46,7 +46,7 @@ refactors; each needs its own design step.
 
 | Marker | Location | What it wants |
 |--------|----------|---------------|
-| TODO | Script/Variables/ScriptVariable.h:20 | Additional types, such as hash |
+| TODO | Core/Variables/ScriptVariable.h:20 | Additional types, such as hash |
 | FIXME/TODO/XXX | Graphics/DirectX11/util.cpp:12, 92, 109, 183, 228, 292, 404, 523, 653 | Move any dependencies from these headers into common:; LogWarning("wfopen_ensuring_access only supports ope... |
 | TODO | Graphics/DirectX11/D3D11Context.cpp:699, 703, 1408 | Record stats on unordered access view usage; Record stats; Add a command list here, but we probably actualy... |
 | FIXME | Graphics/DirectX11/iid.cpp:14, 84 | Check if any of these require a minimum 10.x SDK version; IID_IDXGIFactory6, Supposed to be in dxgi1_6.h, b... |

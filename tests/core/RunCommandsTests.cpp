@@ -1,6 +1,6 @@
 #include "../../Core/Commands/RunCommands.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Runtime/ScriptProgram.h"
+#include "../../Core/Runtime/ExecutionContext.h"
+#include "../../Core/Runtime/ScriptProgram.h"
 
 #include <cassert>
 #include <string>

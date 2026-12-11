@@ -4,7 +4,7 @@
 #include <cwctype>
 #include <iterator>
 
-#include "../Runtime/ScriptProgram.h"
+#include "../../Core/Runtime/ScriptProgram.h"
 
 namespace xxmi {
 

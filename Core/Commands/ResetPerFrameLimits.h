@@ -4,8 +4,8 @@
 // Graphics/DirectX11/Commands/CommandList.cpp (ResetPerFrameLimitsCommand:1107).
 // The backend injects pointers to the shader/resource counters.
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
 
 #include <string>
 

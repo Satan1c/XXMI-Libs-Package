@@ -6,7 +6,7 @@
 #include "D3D11Context.h"
 #include "D3D11Device.h"
 #include "Diagnostics/profiling.h"
-#include "../../Script/Runtime/ScriptRuntime.h"
+#include "../../Core/Runtime/ScriptRuntime.h"
 #include "../Common/GraphicsBackend.h"
 
 // Command lists and commands register themselves in the profiling sets the

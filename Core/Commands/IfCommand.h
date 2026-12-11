@@ -4,11 +4,11 @@
 // (IfCommand:5875). The condition is a portable xxmi::Expression; the DX11
 // adapter feeds it a CommandListExpression.
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Commands/FlowControl.h"
-#include "../../Script/Expressions/Expression.h"
-#include "../../Script/Runtime/ScriptRuntime.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
+#include "../Runtime/FlowControl.h"
+#include "../Expressions/Expression.h"
+#include "../Runtime/ScriptRuntime.h"
 
 #include <string>
 

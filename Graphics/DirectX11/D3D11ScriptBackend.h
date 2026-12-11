@@ -6,8 +6,8 @@
 #include <vector>
 #include <d3d11_1.h>
 
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Runtime/ScriptProgram.h"
+#include "../../Core/Runtime/ExecutionContext.h"
+#include "../../Core/Runtime/ScriptProgram.h"
 #include "DrawCallInfo.h"
 
 class ResourceCopyTarget;

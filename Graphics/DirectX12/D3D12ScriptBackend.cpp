@@ -1,6 +1,6 @@
 #include "D3D12ScriptBackend.h"
 
-#include "../../Script/Runtime/ScriptRuntime.h"
+#include "../../Core/Runtime/ScriptRuntime.h"
 
 #include "../Common/GraphicsBackend.h"
 

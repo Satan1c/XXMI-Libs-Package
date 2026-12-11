@@ -1,6 +1,6 @@
 #include "../../Core/Commands/AssignmentCommands.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Variables/ScriptVariable.h"
+#include "../../Core/Runtime/ExecutionContext.h"
+#include "../../Core/Variables/ScriptVariable.h"
 
 #include <cassert>
 #include <string>

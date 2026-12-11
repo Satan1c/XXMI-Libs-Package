@@ -4,7 +4,7 @@
 
 #include "CommandList.h"
 #include "CommandListLog.h"
-#include "../../../Script/Commands/FlowControl.h"
+#include "../../../Core/Runtime/FlowControl.h"
 #include "../../../Script/Expressions/ExpressionParser.h"
 
 #include <DDSTextureLoader.h>

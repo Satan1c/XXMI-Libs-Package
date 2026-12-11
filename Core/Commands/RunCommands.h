@@ -5,10 +5,10 @@
 // RunLinkedCommandList:2174). They call RunScriptProgram directly (F8/F9);
 // the D3D11 adapters keep observer instrumentation.
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Runtime/ScriptProgram.h"
-#include "../../Script/Runtime/ScriptRuntime.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
+#include "../Runtime/ScriptProgram.h"
+#include "../Runtime/ScriptRuntime.h"
 
 #include <string>
 

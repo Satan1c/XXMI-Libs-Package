@@ -4,8 +4,8 @@
 // Graphics/DirectX11/Commands/CommandList.cpp (ResourceFilterCopyOperation:3676).
 // The ResourceFilter payload stays backend; the dispatch shape is injected.
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
 
 #include "ContextAction.h"
 

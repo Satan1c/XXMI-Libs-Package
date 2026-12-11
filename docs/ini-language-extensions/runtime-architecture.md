@@ -5,10 +5,10 @@ The shared script runner executes a \`ScriptProgram\` against an \`ExecutionCont
 | Area | Responsibility |
 | --- | --- |
 | \`Script/Ini\` | Reads ordered lines and case-insensitive settings, with the host supplying the INI dialect's section and include policies. |
-| \`Script/Runtime\` | Runs programs, follows linked programs, enforces the recursion limit, and handles aborts. |
-| \`Script/Expressions\` | Defines the expression interface and parses numeric literals. |
-| \`Script/Variables\` | Defines variable values and scopes, including the storage used by INI globals and persistence. |
-| \`Script/Commands\` | Defines script commands, dispatches INI command parsers in precedence order, and selects pre/post branches. |
+| \`Core/Runtime\` | Runs programs, follows linked programs, enforces the recursion limit, and handles aborts. |
+| \`Core/Expressions\`, \`Script/Expressions\` | Core defines the expression interface; Script parses numeric literals. |
+| \`Core/Variables\` | Defines variable values and scopes, including the storage used by INI globals and persistence. |
+| \`Core/Commands\`, \`Script/Commands\` | Core defines script commands and selects pre/post branches; Script dispatches INI command parsers in precedence order. |
 | \`Graphics/Common\` | Defines API identifiers, graphics events, and draw/dispatch metadata. |
 
 ## Backend integration
@@ -25,7 +25,7 @@ Run the following from the repository root with a C++20 compiler.
 
 \`\`\`sh
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  tests/script/ScriptRuntimeTests.cpp Script/Runtime/*.cpp Script/Variables/*.cpp \\
+  tests/script/ScriptRuntimeTests.cpp Core/Runtime/*.cpp Core/Variables/*.cpp \\
   Script/Commands/*.cpp Script/Expressions/*.cpp Script/Ini/IniParser.cpp \\
   Script/Ini/IniDocument.cpp Script/Ini/IniProgram.cpp Script/Host/IniHost.cpp \\
   Graphics/Common/GraphicsBackend.cpp \\
@@ -45,23 +45,23 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/FlowCommandsTests.cpp -o /tmp/t1 && /tmp/t1
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  tests/core/RunCommandsTests.cpp Script/Runtime/ScriptProgram.cpp \\
-  Script/Runtime/ScriptRuntime.cpp -o /tmp/t2 && /tmp/t2
+  tests/core/RunCommandsTests.cpp Core/Runtime/ScriptProgram.cpp \\
+  Core/Runtime/ScriptRuntime.cpp -o /tmp/t2 && /tmp/t2
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  tests/core/IfCommandTests.cpp Script/Runtime/ScriptProgram.cpp \\
-  Script/Runtime/ScriptRuntime.cpp Script/Commands/FlowControl.cpp \\
-  Script/Variables/ScriptVariable.cpp Script/Variables/VariableStorage.cpp \\
+  tests/core/IfCommandTests.cpp Core/Runtime/ScriptProgram.cpp \\
+  Core/Runtime/ScriptRuntime.cpp Core/Runtime/FlowControl.cpp \\
+  Core/Variables/ScriptVariable.cpp Core/Variables/VariableStorage.cpp \\
   -o /tmp/t3 && /tmp/t3
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/CopyCommandListTests.cpp Core/Commands/CopyCommandList.cpp \\
-  Script/Runtime/ScriptProgram.cpp Script/Runtime/ScriptRuntime.cpp \\
-  Script/Commands/FlowControl.cpp Script/Variables/ScriptVariable.cpp \\
-  Script/Variables/VariableStorage.cpp -o /tmp/t4 && /tmp/t4
+  Core/Runtime/ScriptProgram.cpp Core/Runtime/ScriptRuntime.cpp \\
+  Core/Runtime/FlowControl.cpp Core/Variables/ScriptVariable.cpp \\
+  Core/Variables/VariableStorage.cpp -o /tmp/t4 && /tmp/t4
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  tests/core/AssignmentCommandsTests.cpp Script/Variables/ScriptVariable.cpp \\
+  tests/core/AssignmentCommandsTests.cpp Core/Variables/ScriptVariable.cpp \\
   -o /tmp/t5 && /tmp/t5
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  tests/core/PoolVariableOperationTests.cpp Script/Variables/ScriptVariable.cpp \\
+  tests/core/PoolVariableOperationTests.cpp Core/Variables/ScriptVariable.cpp \\
   -o /tmp/t6 && /tmp/t6
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/PoolCopyOperationTests.cpp -o /tmp/t7 && /tmp/t7

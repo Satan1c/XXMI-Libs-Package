@@ -37,26 +37,26 @@ xxmi_add_test(CoreTests
 xxmi_add_test(t1_FlowCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlowCommandsTests.cpp)
 xxmi_add_test(t2_RunCommands
-    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/RunCommandsTests.cpp ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptRuntime.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/RunCommandsTests.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptProgram.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp)
 xxmi_add_test(t3_IfCommand
-    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IfCommandTests.cpp ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptRuntime.cpp ${CMAKE_SOURCE_DIR}/Script/Commands/FlowControl.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IfCommandTests.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptProgram.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/FlowControl.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
 xxmi_add_test(t4_CopyCommandList
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CopyCommandListTests.cpp ${CMAKE_SOURCE_DIR}/Core/Commands/CopyCommandList.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptRuntime.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Commands/FlowControl.cpp ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptProgram.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/FlowControl.cpp ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
 xxmi_add_test(t5_AssignmentCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AssignmentCommandsTests.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp)
 xxmi_add_test(ScriptLogGateTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ScriptLogGateTests.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp)
 xxmi_add_test(t6_PoolVariableOperation
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableOperationTests.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp)
 xxmi_add_test(t7_PoolCopyOperation
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolCopyOperationTests.cpp)
 xxmi_add_test(t8_PoolRangeCopy
@@ -93,23 +93,23 @@ xxmi_add_test(IniHostTests
             ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
             ${CMAKE_SOURCE_DIR}/Script/Commands/CommandRegistry.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
 xxmi_add_test(IniParserHostileTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniParserHostileTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniParser.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp)
 xxmi_add_test(FlowControlTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FlowControlTests.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Commands/FlowControl.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptRuntime.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/FlowControl.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptProgram.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
 xxmi_add_test(VariableStorageTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/VariableStorageTests.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp
-            ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
 # GraphicsBackend.cpp is compiled INTO the test TU (local NDEBUG trick), so
 # no xxmi_graphics_common link here; the gate command lists only the test.
 xxmi_add_test(BackendRegistryTests

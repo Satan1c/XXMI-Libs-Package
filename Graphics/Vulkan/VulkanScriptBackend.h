@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../../Script/Runtime/ExecutionContext.h"
-#include "../../Script/Runtime/ScriptRuntime.h"
+#include "../../Core/Runtime/ExecutionContext.h"
+#include "../../Core/Runtime/ScriptRuntime.h"
 #include "../Common/GraphicsBackend.h"
 
 namespace xxmi::vulkan {

@@ -1,7 +1,7 @@
 // FlowControl close-order boundaries: the reverse scan, the stray-else
 // no-op, the unclosed-if collapse, and the marker-at-index-0 edge.
-#include "../../Script/Commands/FlowControl.h"
-#include "../../Script/Runtime/ScriptProgram.h"
+#include "../../Core/Runtime/FlowControl.h"
+#include "../../Core/Runtime/ScriptProgram.h"
 #include "tests/test_support.h"
 
 #include <memory>

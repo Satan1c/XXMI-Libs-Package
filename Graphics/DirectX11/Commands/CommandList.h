@@ -32,8 +32,8 @@
 #include "../../../Core/Commands/ResetPerFrameLimits.h"
 #include "../../../Core/Commands/FilterCopy.h"
 #include "../../../Core/Commands/ConditionalSlotCopy.h"
-#include "../../../Script/Expressions/Expression.h"
-#include "../../../Script/Commands/FlowControl.h"
+#include "../../../Core/Expressions/Expression.h"
+#include "../../../Core/Runtime/FlowControl.h"
 
 // Forward declarations instead of #includes to resolve circular includes (we
 // include D3D11*.h, which includes Globals.h, which includes us):

@@ -4,8 +4,8 @@
 // (PoolCopyOperation:4799, CopyPoolToPool:4750). Pool operations are injected
 // as callbacks because CustomResourcePool is a backend type (F25).
 
-#include "../../Script/Commands/ScriptCommand.h"
-#include "../../Script/Runtime/ExecutionContext.h"
+#include "ScriptCommand.h"
+#include "../Runtime/ExecutionContext.h"
 
 #include "ContextAction.h"
 
