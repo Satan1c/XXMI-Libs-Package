@@ -50,7 +50,15 @@ jobs:
 
       - name: Build Zip Release
         shell: pwsh
-        run: ./tools/build.ps1 -Configuration "Zip Release" -SkipDependencyRestore -Rebuild
+        run: |
+          $ErrorActionPreference = "Stop"
+          msbuild.exe StereovisionHacks.sln `
+            -property:Configuration="Zip Release" `
+            -property:Platform=x64 `
+            -property:SkipVcpkgRestore=true `
+            -target:Rebuild `
+            -verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE." }
 
       - name: Package DLLs
         shell: pwsh
