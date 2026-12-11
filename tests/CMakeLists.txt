@@ -80,6 +80,8 @@ xxmi_add_test(FlatHashMapTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlatHashMapTests.cpp)
 xxmi_add_test(ShaderRegexTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexTextTests.cpp)
+xxmi_add_test(CoreStateTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CoreStateTests.cpp)
 xxmi_add_test(PoolIndexTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolIndexTests.cpp
     LIBS xxmi_core)
