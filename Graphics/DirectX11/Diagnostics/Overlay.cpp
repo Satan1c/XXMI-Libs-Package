@@ -870,7 +870,7 @@ void ClearNotices()
 
 void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 {
-	bool show_overlay_message = (level == LOG_INFO) || G->gShowWarnings;
+	bool show_overlay_message = (level == LOG_INFO) || G->config.gShowWarnings;
 
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;
@@ -910,7 +910,7 @@ void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 // format string correctly and convert the result to a wide string.
 void LogOverlay(LogLevel level, const char *fmt, ...)
 {
-	bool show_overlay_message = (level == LOG_INFO) || G->gShowWarnings;
+	bool show_overlay_message = (level == LOG_INFO) || G->config.gShowWarnings;
 
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;

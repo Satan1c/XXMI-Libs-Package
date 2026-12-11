@@ -34,7 +34,7 @@ static BOOL WINAPI Hooked_SetWindowPos(
 	_In_ int cy,
 	_In_ UINT uFlags)
 {
-	if (G->SCREEN_FULLSCREEN == 2) {
+	if (G->config.SCREEN_FULLSCREEN == 2) {
 		// Do nothing - passing this call through could change the game
 		// to a borderless window. Needed for The Witness.
 		return true;
@@ -260,23 +260,23 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// The config file is not safe to reload from within the input handler
 	// since it needs to change the key bindings, so it sets this flag
 	// instead and we handle it now.
-	if (G->gReloadConfigPending)
+	if (G->config.gReloadConfigPending)
 		ReloadConfig(mDevice);
 
 	// Regular LoadConfigFile() on startup fails to properly load all resources in some edge cases 
 	// So, as bandaid solution, it has some sense to force ReloadConfig() after DLL is fully initialized
 	// This way resources will be loaded properly before modded object appear on screen and cause crash
-	if (G->gConfigInitialized) {
+	if (G->config.gConfigInitialized) {
 		// Autosave persistent variables every gSettingsAutoSaveInterval seconds
-		if (G->gTime - G->gSettingsSaveTime > G->gSettingsAutoSaveInterval) {
+		if (G->gTime - G->config.gSettingsSaveTime > G->config.gSettingsAutoSaveInterval) {
 			if (SavePersistentSettings())
 				SaveUnknownPersistentSettings();
 			//LogOverlay(LOG_INFO, "Saved Persistent Variables\n");
 		}
 	}
 	else {
-		if (G->gTime > G->gConfigInitializationDelay) {
-			G->gConfigInitialized = true;
+		if (G->gTime > G->config.gConfigInitializationDelay) {
+			G->config.gConfigInitialized = true;
 			ReloadConfig(mDevice);
 		}
 	}
@@ -563,9 +563,9 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetFullscreenState(BOOL F
 	LogInfo("  Fullscreen = %d\n", Fullscreen);
 	LogInfo("  Target = %p\n", pTarget);
 
-	if (G->SCREEN_FULLSCREEN > 0)
+	if (G->config.SCREEN_FULLSCREEN > 0)
 	{
-		if (G->SCREEN_FULLSCREEN == 2) {
+		if (G->config.SCREEN_FULLSCREEN == 2) {
 			// We install this hook on demand to avoid any possible
 			// issues with hooking the call when we don't need it.
 			// Unconfirmed, but possibly related to:

@@ -1287,7 +1287,7 @@ static void AnalysePerf(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
 	Profiling::mode = (Profiling::Mode)((int)Profiling::mode + 1);
 
-	if (Profiling::mode == Profiling::Mode::CTO_WARNING && (!G->implicit_post_checktextureoverride_used || Profiling::cto_warning.empty()))
+	if (Profiling::mode == Profiling::Mode::CTO_WARNING && (!G->config.implicit_post_checktextureoverride_used || Profiling::cto_warning.empty()))
 		Profiling::mode = (Profiling::Mode)((int)Profiling::mode + 1);
 
 	if (Profiling::mode == Profiling::Mode::INVALID)
@@ -1965,8 +1965,8 @@ void ParseHuntingSection()
 	// performance hit with hunting on, or where a broken effect is
 	// discovered while playing normally where it may not be easy/fast to
 	// find the effect again later.
-	G->config_reloadable = RegisterIniKeyBinding(L"Hunting", L"reload_config", FlagConfigReload, NULL, noRepeat, NULL);
-	G->config_reloadable = RegisterIniKeyBinding(L"Hunting", L"wipe_user_config", FlagConfigReload, NULL, noRepeat, (void*)true);
+	G->config.config_reloadable = RegisterIniKeyBinding(L"Hunting", L"reload_config", FlagConfigReload, NULL, noRepeat, NULL);
+	G->config.config_reloadable = RegisterIniKeyBinding(L"Hunting", L"wipe_user_config", FlagConfigReload, NULL, noRepeat, (void*)true);
 
 	// We're interested in performance measurements even in release mode
 	// (possibly even especially in release mode), particularly if we want

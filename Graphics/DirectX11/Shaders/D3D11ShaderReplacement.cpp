@@ -866,7 +866,7 @@ bool xxmi::d3d11::D3D11Device::NeedOriginalShader(UINT64 hash)
 	ShaderOverride *shaderOverride;
 	ShaderOverrideMap::iterator i;
 
-	if (G->hunting && (G->marking_mode == MarkingMode::ORIGINAL || G->config_reloadable || G->show_original_enabled))
+	if (G->hunting && (G->marking_mode == MarkingMode::ORIGINAL || G->config.config_reloadable || G->show_original_enabled))
 		return true;
 
 	i = lookup_shaderoverride(hash);

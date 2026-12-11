@@ -37,7 +37,7 @@ static EnumName_t<const char *, TransitionType> TransitionTypeNames[] = {
 // The param-slot model moved to Core/IniParam.h (IniParamRef); the alias and
 // the helpers below keep the Override call sites unchanged. The flat slot is
 // idx*4 + component, matching XMFLOAT4 ordering, so
-// G->iniParams[idx].*component == ini_param_value(param, G->iniParams.data()).
+// G->config.iniParams[idx].*component == ini_param_value(param, G->config.iniParams.data()).
 using OverrideParam = xxmi::core::IniParamRef;
 
 // Parses an IniParam name straight into the Core model:

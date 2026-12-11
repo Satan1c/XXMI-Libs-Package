@@ -2401,7 +2401,7 @@ void FrameAnalysisContext::_DumpTextures(char shader_type, bool compute,
 		if (!views[i])
 			continue;
 
-		if (i == G->IniParamsReg) {
+		if (i == G->config.IniParamsReg) {
 			FALogInfo(L"Skipped 3DMigoto resource in slot %Cs-t%i\n", shader_type, i);
 			continue;
 		}
@@ -2928,7 +2928,7 @@ void FrameAnalysisContext::FrameAnalysisAfterDraw(bool compute, DrawCallInfo *ca
 	if (analyse_options & FrameAnalysisOptions::DUMP_DEPTH && !compute)
 		DumpDepthStencilTargets();
 
-	setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
+	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
 	LeaveCriticalSection(&G->mCriticalSection);
 
@@ -3022,7 +3022,7 @@ void FrameAnalysisContext::FrameAnalysisDump(ID3D11Resource *resource, FrameAnal
 	if (SUCCEEDED(hr))
 		DumpResource(resource, filename, analyse_options, -1, format, stride, offset);
 
-	setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
+	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
 	LeaveCriticalSection(&G->mCriticalSection);
 

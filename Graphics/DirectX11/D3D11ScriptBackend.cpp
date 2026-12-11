@@ -386,7 +386,7 @@ void FlushD3D11ScriptState(CommandListState* state)
 			LogInfo("CommandListFlushState: Map failed\n");
 			return;
 		}
-		memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+		memcpy(mappedResource.pData, G->config.iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->config.iniParams.size());
 		state->mOrigContext1->Unmap(state->mDevice->mIniTexture, 0);
 		state->update_params = false;
 		Profiling::iniparams_updates++;

@@ -219,7 +219,7 @@ static void emit_ini_warning_tone()
 	if (!ini_warned)
 		return;
 	ini_warned = false;
-	if (G->gShowWarnings)
+	if (G->config.gShowWarnings)
 		BeepFailure();
 }
 
@@ -645,7 +645,7 @@ const std::wstring& GetIniSectionNamespace(const wchar_t* section)
 	if (it != ini_sections.end() && !it->second.ini_namespace.empty())
 		return it->second.ini_namespace;
 
-	return G->gDefaultNamespace;
+	return G->config.gDefaultNamespace;
 }
 
 const std::wstring& GetIniNamespace(const wchar_t* section, const wstring* override)
@@ -1203,9 +1203,9 @@ static void GetUserConfigPath(const wchar_t *migoto_path)
 	GetIniString(L"Include", L"user_config", L"d3dx_user.ini", &tmp);
 	rel_path = wstring(tmp.begin(), tmp.end()); // TODO: Sort out wide character mess
 	if (tmp[1] != ':' && tmp[0] != '\\')
-		G->user_config = wstring(migoto_path) + rel_path;
+		G->config.user_config = wstring(migoto_path) + rel_path;
 	else
-		G->user_config = rel_path;
+		G->config.user_config = rel_path;
 }
 
 static void ParseIncludedIniFiles()
@@ -1317,10 +1317,10 @@ static void ParseIncludedIniFiles()
 
 static void ParsePersistentSettings()
 {
-	DWORD attrib = GetFileAttributes(G->user_config.c_str());
+	DWORD attrib = GetFileAttributes(G->config.user_config.c_str());
 	if (attrib == INVALID_FILE_ATTRIBUTES)
 		return;
-	ParseNamespacedIniFile(G->user_config.c_str(), &G->user_config);
+	ParseNamespacedIniFile(G->config.user_config.c_str(), &G->config.user_config);
 }
 
 bool starts_with_any(const std::wstring& str, const std::unordered_set<std::wstring>& prefixes)
@@ -2047,7 +2047,7 @@ static void ParseCommandList(const wchar_t *id,
 	GetIniSection(&section, id);
 	BindHazardTracker pre_hazards, post_hazards;
 
-	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->user_config,
+	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->config.user_config,
 		[&](const xxmi::IniCommandLine &line) {
 			const size_t command_count = line.destination->commands.size();
 			if (!ParseCommandListLine(line.section, line.key, line.value, line.raw,
@@ -4072,11 +4072,11 @@ void FlagConfigReload(xxmi::d3d11::D3D11Device *device, void *private_data)
 	// key bindings and reassign them. Naturally this is not a safe thing
 	// to do from inside a key binding callback, so we just set a flag and
 	// do this after the input subsystem has finished dispatching calls.
-	G->gReloadConfigPending = true;
+	G->config.gReloadConfigPending = true;
 
 	// We defer wiping the user config (if requested) until the reload in
 	// case something marks the user config as dirty between now and then:
-	G->gWipeUserConfig = !!private_data;
+	G->config.gWipeUserConfig = !!private_data;
 }
 
 bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
@@ -4140,8 +4140,8 @@ static void ToggleFullScreen(xxmi::d3d11::D3D11Device *device, void *private_dat
 {
 	// SCREEN_FULLSCREEN has several options now, so to preserve the
 	// current setting when toggled off we negate it:
-	G->SCREEN_FULLSCREEN = -G->SCREEN_FULLSCREEN;
-	LogInfo("> full screen forcing toggled to %d (will not take effect until next mode switch)\n", G->SCREEN_FULLSCREEN);
+	G->config.SCREEN_FULLSCREEN = -G->config.SCREEN_FULLSCREEN;
+	LogInfo("> full screen forcing toggled to %d (will not take effect until next mode switch)\n", G->config.SCREEN_FULLSCREEN);
 }
 
 static void ForceFullScreen(xxmi::d3d11::D3D11Device *device, void *private_data)
@@ -4340,24 +4340,24 @@ void LoadConfigFile()
 	if (GetIniBool(L"Logging", L"debug_locks", false, NULL))
 		enable_lock_dependency_checks();
 
-	G->gShowWarnings = GetIniBool(L"Logging", L"show_warnings", true, NULL);
+	G->config.gShowWarnings = GetIniBool(L"Logging", L"show_warnings", true, NULL);
 
 	// [Include]
 	LogInfo("[Include]\n");
 
 	// Allows to delay DLL initialization by given ms count
-	G->gDllInitializationDelay = GetIniInt(L"System", L"dll_initialization_delay", 0, NULL);
+	G->config.gDllInitializationDelay = GetIniInt(L"System", L"dll_initialization_delay", 0, NULL);
 
 	// If enabled, prevents loading of includes during initialization
-	G->gSkipEarlyIncludesLoad = GetIniBool(L"System", L"skip_early_includes_load", true, NULL);
+	G->config.gSkipEarlyIncludesLoad = GetIniBool(L"System", L"skip_early_includes_load", true, NULL);
 
 	// Allows to delay initial config reload (any negative number disables it)
-	G->gConfigInitializationDelay = GetIniInt(L"System", L"config_initialization_delay", 0, NULL);
-	if (G->gConfigInitializationDelay < 0) {
-		G->gConfigInitialized = true;
+	G->config.gConfigInitializationDelay = GetIniInt(L"System", L"config_initialization_delay", 0, NULL);
+	if (G->config.gConfigInitializationDelay < 0) {
+		G->config.gConfigInitialized = true;
 	}
 
-	if (G->gConfigInitialized || !G->gSkipEarlyIncludesLoad) {
+	if (G->config.gConfigInitialized || !G->config.gSkipEarlyIncludesLoad) {
 		ParseIncludedIniFiles();
 		// User config is loaded very last to allow it to override all other ini files.
 		ParsePersistentSettings();
@@ -4370,22 +4370,22 @@ void LoadConfigFile()
 	input_settings.check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, NULL);
 
 	// Allows to change interval between persistent vars autosaving to d3dx_user.ini (any negative number to disable it)
-	G->gSettingsAutoSaveInterval = GetIniInt(L"System", L"settings_auto_save_interval", 60, NULL);
-	if (G->gSettingsAutoSaveInterval < 0) {
-		G->gSettingsAutoSaveInterval = 2147483647;
+	G->config.gSettingsAutoSaveInterval = GetIniInt(L"System", L"settings_auto_save_interval", 60, NULL);
+	if (G->config.gSettingsAutoSaveInterval < 0) {
+		G->config.gSettingsAutoSaveInterval = 2147483647;
 	}
 
 	// Controls whether saved values of persistent variables should be cleared when source mods are no longer detected (disabled or removed).
-	G->clear_unknown_settings = GetIniBool(L"System", L"clear_unknown_settings", true, NULL);
+	G->config.clear_unknown_settings = GetIniBool(L"System", L"clear_unknown_settings", true, NULL);
 
 	// Allows to configure fallback screen resolution to be used as return for `window_width` and `window_height`
-	G->gFallbackScreenWidth = GetIniInt(L"System", L"screen_width", 1920, NULL);
-	if (G->gFallbackScreenWidth < 640 || G->gFallbackScreenWidth > 15360) {
-		G->gFallbackScreenWidth = 1920;
+	G->config.gFallbackScreenWidth = GetIniInt(L"System", L"screen_width", 1920, NULL);
+	if (G->config.gFallbackScreenWidth < 640 || G->config.gFallbackScreenWidth > 15360) {
+		G->config.gFallbackScreenWidth = 1920;
 	}
-	G->gFallbackScreenHeight = GetIniInt(L"System", L"screen_height", 1080, NULL);
-	if (G->gFallbackScreenHeight < 480 || G->gFallbackScreenHeight > 8640) {
-		G->gFallbackScreenHeight = 1080;
+	G->config.gFallbackScreenHeight = GetIniInt(L"System", L"screen_height", 1080, NULL);
+	if (G->config.gFallbackScreenHeight < 480 || G->config.gFallbackScreenHeight > 8640) {
+		G->config.gFallbackScreenHeight = 1080;
 	}
 
 	G->gForceDetectColorSpace = GetIniBool(L"System", L"force_detect_color_space", false, NULL);
@@ -4400,22 +4400,22 @@ void LoadConfigFile()
 
 	// [Device] (DXGI parameters)
 	LogInfo("[Device]\n");
-	G->SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, NULL);
-	G->SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, NULL);
-	G->SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, NULL);
+	G->config.SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, NULL);
+	G->config.SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, NULL);
+	G->config.SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, NULL);
 
 	if (GetIniStringAndLog(L"Device", L"filter_refresh_rate", 0, setting, MAX_PATH))
 	{
 		swscanf_s(setting, L"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-			G->FILTER_REFRESH + 0, G->FILTER_REFRESH + 1, G->FILTER_REFRESH + 2, G->FILTER_REFRESH + 3, 
-			G->FILTER_REFRESH + 4, G->FILTER_REFRESH + 5, G->FILTER_REFRESH + 6, G->FILTER_REFRESH + 7, 
-			G->FILTER_REFRESH + 8, G->FILTER_REFRESH + 9);
+			G->config.FILTER_REFRESH + 0, G->config.FILTER_REFRESH + 1, G->config.FILTER_REFRESH + 2, G->config.FILTER_REFRESH + 3, 
+			G->config.FILTER_REFRESH + 4, G->config.FILTER_REFRESH + 5, G->config.FILTER_REFRESH + 6, G->config.FILTER_REFRESH + 7, 
+			G->config.FILTER_REFRESH + 8, G->config.FILTER_REFRESH + 9);
 	}
 
-	G->SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, NULL);
+	G->config.SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, NULL);
 	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, NULL, 0, NULL);
 	RegisterIniKeyBinding(L"Device", L"force_full_screen_on_key", ForceFullScreen, NULL, 0, NULL);
-	G->SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);
+	G->config.SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);
 
 	G->mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, NULL, GetResolutionFromNames);
 
@@ -4493,11 +4493,11 @@ void LoadConfigFile()
 	G->EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, NULL);
 	G->DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, NULL);
 
-	G->IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, NULL);
-	G->decompiler_settings.IniParamsReg = G->IniParamsReg;
-	if (G->IniParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
-		IniWarningW(L"Option ini_params=%i out of range\n - [%ls]\n", G->IniParamsReg, INI_FILENAME);
-		G->IniParamsReg = -1;
+	G->config.IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, NULL);
+	G->decompiler_settings.IniParamsReg = G->config.IniParamsReg;
+	if (G->config.IniParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
+		IniWarningW(L"Option ini_params=%i out of range\n - [%ls]\n", G->config.IniParamsReg, INI_FILENAME);
+		G->config.IniParamsReg = -1;
 	}
 
 	// Automatic section
@@ -4598,7 +4598,7 @@ void LoadConfigFile()
 	// Must be done prior to parsing any command list sections, as every
 	// section registered in this set will be a candidate for optimisation:
 	registered_command_lists.clear();
-	G->implicit_post_checktextureoverride_used = false;
+	G->config.implicit_post_checktextureoverride_used = false;
 
 	// Splitting the enumeration of these sections out from parsing them as
 	// they can be referenced from other command list sections, keys and
@@ -4683,7 +4683,7 @@ void LoadConfigFile()
 	if (hide_hardware_cursor)
 		InstallMouseHooks(hide_hardware_cursor);
 
-	setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
+	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
 	emit_ini_warning_tone();
 }
@@ -4691,8 +4691,8 @@ void LoadConfigFile()
 static void ResetUnknownSettingsCache()
 {
 	unknown_variables.clear();
-	G->last_unknown_settings_hash = G->current_unknown_settings_hash;
-	G->current_unknown_settings_hash = 0;
+	G->config.last_unknown_settings_hash = G->config.current_unknown_settings_hash;
+	G->config.current_unknown_settings_hash = 0;
 }
 
 void RegisterUnknownSetting(const wchar_t* name, const float value)
@@ -4721,7 +4721,7 @@ static void ShowUnknownSettingsNotification()
 
 	const auto it = unknown_variables.begin();
 
-	const wchar_t* cleanup_message = G->clear_unknown_settings
+	const wchar_t* cleanup_message = G->config.clear_unknown_settings
 		? L" Unknown settings clean-up will remove them from d3dx_user.ini on next config reload\n"
 		L" To disable unknown settings clean-up, set \"clear_unknown_settings = 0\" inside d3dx.ini and restart the game\n"
 		: L" Unknown settings clean-up is disabled, so they will stay in d3dx_user.ini\n"
@@ -4750,27 +4750,27 @@ static void ShowUnknownSettingsNotification()
 // appended back to the file separately.
 bool SavePersistentSettings(bool force)
 {
-	G->gSettingsSaveTime = G->gTime;
+	G->config.gSettingsSaveTime = G->gTime;
 
-	if (!G->user_config_dirty && !force)
+	if (!G->config.user_config_dirty && !force)
 		return false;
 
 	setlocale(LC_CTYPE, "en_US.UTF-8");
 
 	// TODO: Ability to update existing file rather than overwriting:
-	//wfopen_ensuring_access(&f, G->user_config.c_str(), L"r+");
+	//wfopen_ensuring_access(&f, G->config.user_config.c_str(), L"r+");
 	//if (!f)
 
 	FILE* f;
-	wfopen_ensuring_access(&f, G->user_config.c_str(), L"w");
+	wfopen_ensuring_access(&f, G->config.user_config.c_str(), L"w");
 	if (!f)
 	{
-		LogWarning("Unable to save settings in %S\n", G->user_config.c_str());
-		setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
+		LogWarning("Unable to save settings in %S\n", G->config.user_config.c_str());
+		setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 		return false;
 	}
 
-	LogInfo("Saving user settings to %S\n", G->user_config.c_str());
+	LogInfo("Saving user settings to %S\n", G->config.user_config.c_str());
 
 	fputs("; AUTOMATICALLY GENERATED FILE - DO NOT EDIT\n"
 	      ";\n"
@@ -4784,11 +4784,11 @@ bool SavePersistentSettings(bool force)
 	for (auto global : persistent_variables)
 		fprintf_s(f, "%ls = %.9g\n", global->name.c_str(), global->fval);
 
-	G->user_config_dirty = false;
+	G->config.user_config_dirty = false;
 
 	fclose(f);
 
-	setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
+	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
 	return true;
 }
@@ -4805,22 +4805,22 @@ bool SaveUnknownPersistentSettings()
 	setlocale(LC_CTYPE, "en_US.UTF-8");
 
 	FILE* f;
-	wfopen_ensuring_access(&f, G->user_config.c_str(), L"a");
+	wfopen_ensuring_access(&f, G->config.user_config.c_str(), L"a");
 	if (!f)
 	{
-		LogWarning("Unable to save unknown settings in %S\n", G->user_config.c_str());
-		setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
+		LogWarning("Unable to save unknown settings in %S\n", G->config.user_config.c_str());
+		setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 		return false;
 	}
 
-	LogInfo("Saving unknown user settings to %S\n", G->user_config.c_str());
+	LogInfo("Saving unknown user settings to %S\n", G->config.user_config.c_str());
 
 	for (auto& entry : unknown_variables)
 		fprintf_s(f, "%ls = %.9g\n", entry.first.c_str(), entry.second);
 
 	fclose(f);
 
-	setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
+	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
 	return true;
 }
@@ -4839,12 +4839,12 @@ static void HandleUnknownPersistentSettings()
 	if (unknown_variables.empty())
 		return;
 
-	if (!G->clear_unknown_settings)
+	if (!G->config.clear_unknown_settings)
 	{
 		// Cleanup is disabled: keep unknown settings permanently.
 
 		// Write d3dx_user.ini only if unknown settings changed since last config reload.
-		if (G->current_unknown_settings_hash != G->last_unknown_settings_hash)
+		if (G->config.current_unknown_settings_hash != G->config.last_unknown_settings_hash)
 		{
 			// Write current persistent variables to d3dx_user.ini (purge all unknowns).
 			SavePersistentSettings(true);
@@ -4857,7 +4857,7 @@ static void HandleUnknownPersistentSettings()
 
 	// If the unknown settings have remained unchanged across a reload,
 	// consider them stale and remove them.
-	if (G->current_unknown_settings_hash == G->last_unknown_settings_hash)
+	if (G->config.current_unknown_settings_hash == G->config.last_unknown_settings_hash)
 	{
 		LogOverlayW(LOG_WARNING, L"> Cleared %d unknown user settings from d3dx_user.ini\n", unknown_variables.size());
 		unknown_variables.clear();
@@ -4878,14 +4878,14 @@ static void HandleUnknownPersistentSettings()
 // retained from previous config loads.
 static void WipeUserConfig()
 {
-	G->gWipeUserConfig = false;
-	G->user_config_dirty = false;
+	G->config.gWipeUserConfig = false;
+	G->config.user_config_dirty = false;
 
 	unknown_variables.clear();
-	G->current_unknown_settings_hash = 0;
-	G->last_unknown_settings_hash = 0;
+	G->config.current_unknown_settings_hash = 0;
+	G->config.last_unknown_settings_hash = 0;
 
-	DeleteFile(G->user_config.c_str());
+	DeleteFile(G->config.user_config.c_str());
 
 	LogOverlayW(LOG_INFO, L"> Wiped user config file d3dx_user.ini\n");
 }
@@ -4943,11 +4943,11 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 			L"------------------------------------------------------------------------------------------------------\n"
 		);
 
-		if (G->gWipeUserConfig)
+		if (G->config.gWipeUserConfig)
 			WipeUserConfig();
 
-		G->gReloadConfigPending = false;
-		G->iniParamsReserved = 0;
+		G->config.gReloadConfigPending = false;
+		G->config.iniParamsReserved = 0;
 
 		// Clear active command lists set, as the pointers in this set will
 		// become invalid as the config is reloaded:
@@ -4967,7 +4967,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		// Parse d3dx.ini and all includes.
 		LoadConfigFile();
 
-		G->current_unknown_settings_hash = HashUnknownSettings();
+		G->config.current_unknown_settings_hash = HashUnknownSettings();
 
 		setlocale(LC_CTYPE, "en_US.UTF-8");
 
@@ -4980,8 +4980,8 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	// initialise iniParams and perform any other custom initialisation the
 	// user may have defined:
 	if (context) {
-		if (G->iniParams.size() != G->iniParamsReserved) {
-			LogInfo("  Resizing IniParams from %Ii to %d\n", G->iniParams.size(), G->iniParamsReserved);
+		if (G->config.iniParams.size() != G->config.iniParamsReserved) {
+			LogInfo("  Resizing IniParams from %Ii to %d\n", G->config.iniParams.size(), G->config.iniParamsReserved);
 			device->CreateIniParamResources();
 			context->Bind3DMigotoResources();
 		}
@@ -5007,7 +5007,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		HandleUnknownPersistentSettings();
 	}
 
-	setlocale(LC_CTYPE, G->gDefaultLocale.c_str());
+	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
 	auto stop = std::chrono::high_resolution_clock::now();
 	std::chrono::duration<float> duration = stop - start;

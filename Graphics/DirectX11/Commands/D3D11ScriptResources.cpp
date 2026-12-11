@@ -28,13 +28,13 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 		LogInfo("  releasing iniparams texture, refcount = %d\n", refcount);
 	}
 
-	if (G->iniParamsReserved > INI_PARAMS_SIZE_WARNING) {
+	if (G->config.iniParamsReserved > INI_PARAMS_SIZE_WARNING) {
 		LogOverlay(LOG_NOTICE, "NOTICE: %d requested IniParams exceeds the recommended %d\n",
-				G->iniParamsReserved, INI_PARAMS_SIZE_WARNING);
+				G->config.iniParamsReserved, INI_PARAMS_SIZE_WARNING);
 	}
 
-	G->iniParams.resize(G->iniParamsReserved);
-	if (G->iniParams.empty()) {
+	G->config.iniParams.resize(G->config.iniParamsReserved);
+	if (G->config.iniParams.empty()) {
 		LogInfo("  No IniParams used, skipping texture creation.\n");
 		return S_OK;
 	}
@@ -43,10 +43,10 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 
 	// Stuff the constants read from the .ini file into the subresource data structure, so
 	// we can init the texture with them.
-	initialData.pSysMem = G->iniParams.data();
-	initialData.SysMemPitch = sizeof(DirectX::XMFLOAT4) * (UINT)G->iniParams.size(); // Ignored for Texture1D, but still recommended for debugging
+	initialData.pSysMem = G->config.iniParams.data();
+	initialData.SysMemPitch = sizeof(DirectX::XMFLOAT4) * (UINT)G->config.iniParams.size(); // Ignored for Texture1D, but still recommended for debugging
 
-	desc.Width = (UINT)G->iniParams.size();					// n texels, .rgba as a float4
+	desc.Width = (UINT)G->config.iniParams.size();					// n texels, .rgba as a float4
 	desc.MipLevels = 1;
 	desc.ArraySize = 1;
 	desc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;				// float4
@@ -83,7 +83,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 {
 	// Only create special pink mode PixelShader when requested.
-	if (G->hunting && (G->marking_mode == MarkingMode::PINK || G->config_reloadable))
+	if (G->hunting && (G->marking_mode == MarkingMode::PINK || G->config.config_reloadable))
 	{
 		const char* hlsl =
 			"float4 pshader() : SV_Target0"

@@ -316,7 +316,7 @@ static bool ParseCheckTextureOverride(const wchar_t *section,
 		if (explicit_command_list)
 			operation->run_pre_and_post_together = true;
 		else if (post_command_list)
-			G->implicit_post_checktextureoverride_used = true;
+			G->config.implicit_post_checktextureoverride_used = true;
 
 		return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
 	}
@@ -2746,7 +2746,7 @@ static float HeuristicGetWindowWidth(CommandListState* state)
 
 	}
 	// All methods failed, return fallback width
-	return (float)G->gFallbackScreenWidth;
+	return (float)G->config.gFallbackScreenWidth;
 }
 
 static float HeuristicGetWindowHeight(CommandListState* state)
@@ -2770,7 +2770,7 @@ static float HeuristicGetWindowHeight(CommandListState* state)
 		return fret;
 	}
 	// All methods failed, return fallback height
-	return (float)G->gFallbackScreenHeight;
+	return (float)G->config.gFallbackScreenHeight;
 }
 
 #pragma endregion WindowCursorHelpers
@@ -2796,7 +2796,7 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 		case ParamOverrideType::VALUE:
 			return val;
 		case ParamOverrideType::INI_PARAM:
-			return reinterpret_cast<const float*>(G->iniParams.data())[param.slot()];
+			return reinterpret_cast<const float*>(G->config.iniParams.data())[param.slot()];
 		case ParamOverrideType::VARIABLE:
 			return *var_ftarget;
 		case ParamOverrideType::RES_WIDTH:
@@ -3096,7 +3096,7 @@ void ParamOverride::run(CommandListState *state)
 	// original dereferenced the member pointer every run too). analyse_frame
 	// stays a run-time read of G->analyse_frame through the injected pointer:
 	portable.expression = &expression;
-	portable.dest = &reinterpret_cast<float*>(G->iniParams.data())[param.slot()];
+	portable.dest = &reinterpret_cast<float*>(G->config.iniParams.data())[param.slot()];
 	portable.analyse_frame = G->analyse_frame;
 	portable.update_params = &state->update_params;
 	portable.ini_line = ini_line;
@@ -3109,7 +3109,7 @@ void VariableAssignment::run(CommandListState *state)
 	portable.expression = &expression;
 	portable.var = var;
 	portable.analyse_frame = G->analyse_frame;
-	portable.user_config_dirty = &G->user_config_dirty;
+	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.ini_line = ini_line;
 	portable.format_value = [](float value) { return log_float(value); };
 	portable.run(*state);
@@ -3160,7 +3160,7 @@ bool CommandListOperand::parse_ini_param(const wstring* operand, const wstring* 
 	if (xxmi::core::ParseIniParamName(operand->c_str(), &param)) {
 		type = ParamOverrideType::INI_PARAM;
 		// Reserve space in IniParams for this variable:
-		G->iniParamsReserved = std::max(G->iniParamsReserved, param.idx + 1);
+		G->config.iniParamsReserved = std::max(G->config.iniParamsReserved, param.idx + 1);
 		return operand_allowed_in_context(type, scope);
 	}
 	return false;
@@ -3294,7 +3294,7 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 		goto bail;
 
 	// Reserve space in IniParams for this variable:
-	G->iniParamsReserved = std::max(G->iniParamsReserved, param->param.idx + 1);
+	G->config.iniParamsReserved = std::max(G->config.iniParamsReserved, param->param.idx + 1);
 
 	param->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
 	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(param));
@@ -3355,7 +3355,7 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 
 	CommandListVariable* var = nullptr;
 
-	bool loading_user_config = *ini_namespace == G->user_config;
+	bool loading_user_config = *ini_namespace == G->config.user_config;
 
 	// Persistent user config may only assign variables that are still persistent.
 	// Treat variables that lost the "persist" flag since the previous config load
@@ -5480,7 +5480,7 @@ CommandListCommand* parse_pool_variable_operation(
 	//LogInfoW(L"parse_pool_variable_operation dst_type=%ls, dst_mode=%ls, val=%ls\n",
 	//	lookup_enum_name(ResourceCopyTargetTypeNames, dst.type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, dst.evaluation_mode), val->c_str());
 
-	bool loading_user_config = *ini_namespace == G->user_config;
+	bool loading_user_config = *ini_namespace == G->config.user_config;
 
 	// Persistent user config may only assign pool variables if pool still has persistent variables enabled.
 	// Treat variables of pool that lost "pool_persist_variables" option since the previous config load
@@ -5525,7 +5525,7 @@ void PoolVariableOperation::run(CommandListState* state)
 	portable.expression = &expression;
 	portable.ini_line = ini_line;
 	portable.analyse_frame = G->analyse_frame;
-	portable.user_config_dirty = &G->user_config_dirty;
+	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.format_value = [](float value) { return log_float(value); };
 
 	if (dst.type == ResourceCopyTargetType::POOL) {

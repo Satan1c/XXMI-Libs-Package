@@ -238,30 +238,30 @@ bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 	// UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
 	// Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
 	bool modified = false;
-	if (G->SCREEN_REFRESH >= 0)
+	if (G->config.SCREEN_REFRESH >= 0)
 	{
 		// FIXME: This may disable flipping (and use blitting instead)
 		// if the forced numerator and denominator does not exactly
 		// match a mode enumerated on the output. e.g. We would force
 		// 60Hz as 60/1, but the display might actually use 60000/1001
 		// for 60Hz and we would lose flipping and degrade performance.
-		modified |= (BufferDesc->RefreshRate.Numerator != G->SCREEN_REFRESH)
+		modified |= (BufferDesc->RefreshRate.Numerator != G->config.SCREEN_REFRESH)
 			|| (BufferDesc->RefreshRate.Denominator != 1);
-		BufferDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
+		BufferDesc->RefreshRate.Numerator = G->config.SCREEN_REFRESH;
 		BufferDesc->RefreshRate.Denominator = 1;
 		LogInfo("->Forcing refresh rate to = %f\n",
 			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
 	}
-	if (G->SCREEN_WIDTH >= 0)
+	if (G->config.SCREEN_WIDTH >= 0)
 	{
-		modified |= BufferDesc->Width != G->SCREEN_WIDTH;
-		BufferDesc->Width = G->SCREEN_WIDTH;
+		modified |= BufferDesc->Width != G->config.SCREEN_WIDTH;
+		BufferDesc->Width = G->config.SCREEN_WIDTH;
 		LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
 	}
-	if (G->SCREEN_HEIGHT >= 0)
+	if (G->config.SCREEN_HEIGHT >= 0)
 	{
-		modified |= BufferDesc->Height != G->SCREEN_HEIGHT;
-		BufferDesc->Height = G->SCREEN_HEIGHT;
+		modified |= BufferDesc->Height != G->config.SCREEN_HEIGHT;
+		BufferDesc->Height = G->config.SCREEN_HEIGHT;
 		LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
 	}
 	return modified;
@@ -289,14 +289,14 @@ static bool ForceDisplayParams(DXGI_SWAP_CHAIN_DESC* pDesc)
 
 	bool modified = false;
 
-	if (G->SCREEN_FULLSCREEN > 0)
+	if (G->config.SCREEN_FULLSCREEN > 0)
 	{
 		modified |= pDesc->Windowed != false;
 		pDesc->Windowed = false;
 		LogInfo("->Forcing Windowed to = %d\n", pDesc->Windowed);
 	}
 
-	if (G->SCREEN_FULLSCREEN == 2)
+	if (G->config.SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
@@ -324,14 +324,14 @@ static bool ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     Refresh rate = %f\n",
 			(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
 
-		if (G->SCREEN_FULLSCREEN > 0)
+		if (G->config.SCREEN_FULLSCREEN > 0)
 		{
 			modified |= pFullscreenDesc->Windowed != false;
 			pFullscreenDesc->Windowed = false;
 			LogInfo("->Forcing Windowed to = %d\n", pFullscreenDesc->Windowed);
 		}
 
-		if (G->SCREEN_REFRESH >= 0)
+		if (G->config.SCREEN_REFRESH >= 0)
 		{
 			// Historically we have only forced the refresh rate when full-screen.
 			// I don't know if we ever had a good reason for that, but it
@@ -341,16 +341,16 @@ static bool ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FU
 			//
 			// UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
 			// Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
-			modified |= (pFullscreenDesc->RefreshRate.Numerator != G->SCREEN_REFRESH)
+			modified |= (pFullscreenDesc->RefreshRate.Numerator != G->config.SCREEN_REFRESH)
 				|| (pFullscreenDesc->RefreshRate.Denominator != 1);
-			pFullscreenDesc->RefreshRate.Numerator = G->SCREEN_REFRESH;
+			pFullscreenDesc->RefreshRate.Numerator = G->config.SCREEN_REFRESH;
 			pFullscreenDesc->RefreshRate.Denominator = 1;
 			LogInfo("->Forcing refresh rate to = %f\n",
 				(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
 		}
 	}
 
-	if (G->SCREEN_FULLSCREEN == 2)
+	if (G->config.SCREEN_FULLSCREEN == 2)
 	{
 		// We install this hook on demand to avoid any possible
 		// issues with hooking the call when we don't need it:
@@ -367,10 +367,10 @@ static bool ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FU
 		LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 
-		if (G->SCREEN_WIDTH >= 0)
+		if (G->config.SCREEN_WIDTH >= 0)
 			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen width in CreateSwapChainForHwnd\n");
 		
-		if (G->SCREEN_HEIGHT >= 0)
+		if (G->config.SCREEN_HEIGHT >= 0)
 			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen height in CreateSwapChainForHwnd\n");
 	}
 

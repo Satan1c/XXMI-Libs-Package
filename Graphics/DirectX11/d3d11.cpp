@@ -88,7 +88,7 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 
 	InitializeDLL();
 
-	if (!G->bIntendedTargetExe) {
+	if (!G->config.bIntendedTargetExe) {
 		reshade::log::message(reshade::log::level::info, "Not intended target exe, passing through to real DX");
 		LogInfo("   Not intended target exe, passing through to real DX\n");
 		return trampoline(pAdapter, DriverType, Software, Flags, pFeatureLevels, FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel, ppImmediateContext);

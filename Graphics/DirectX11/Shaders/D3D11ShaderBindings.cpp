@@ -123,10 +123,10 @@ void xxmi::d3d11::D3D11Context::BindResources()
 	}
 
 	// Set constants from ini file if they exist
-	if (mDevice->mIniResourceView && G->IniParamsReg >= 0) {
-		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->IniParamsReg);
+	if (mDevice->mIniResourceView && G->config.IniParamsReg >= 0) {
+		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->config.IniParamsReg);
 
-		(_orig->*OrigSetShaderResources)(G->IniParamsReg, 1, &mDevice->mIniResourceView);
+		(_orig->*OrigSetShaderResources)(G->config.IniParamsReg, 1, &mDevice->mIniResourceView);
 	}
 }
 
@@ -173,7 +173,7 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 
 	// The command list only changes ini params that are defined, but for
 	// consistency we want all other ini params to be initialised as well:
-	memset(G->iniParams.data(), 0, sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+	memset(G->config.iniParams.data(), 0, sizeof(DirectX::XMFLOAT4) * G->config.iniParams.size());
 
 	// Update the IniParams resource on the GPU before executing the
 	// [Constants] command list. This ensures that it does get updated,
@@ -189,7 +189,7 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	if (mDevice->mIniTexture) {
 		hr = _orig->Map(mDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 		if (SUCCEEDED(hr)) {
-			memcpy(mappedResource.pData, G->iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
+			memcpy(mappedResource.pData, G->config.iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->config.iniParams.size());
 			_orig->Unmap(mDevice->mIniTexture, 0);
 			Profiling::iniparams_updates++;
 		} else {
@@ -202,7 +202,7 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	// We don't consider persistent globals set in the [Constants] pre
 	// command list as making the user config file dirty, because this
 	// command list includes the user config file's [Constants] itself.
-	G->user_config_dirty = false;
+	G->config.user_config_dirty = false;
 	RunCommandList(mDevice, this, &G->post_constants_command_list, NULL, true);
 
 	// Only want to run [Constants] on initial load and config reload. In
@@ -239,14 +239,14 @@ void xxmi::d3d11::D3D11Context::SetShaderResources(UINT StartSlot, UINT NumViews
 	if (!mDevice)
 		return;
 
-	if (mDevice->mIniResourceView && G->IniParamsReg >= 0) {
-		if (NumViews > G->IniParamsReg - StartSlot) {
-			LogDebug("  Game attempted to unbind IniParams, pinning in slot %i\n", G->IniParamsReg);
+	if (mDevice->mIniResourceView && G->config.IniParamsReg >= 0) {
+		if (NumViews > G->config.IniParamsReg - StartSlot) {
+			LogDebug("  Game attempted to unbind IniParams, pinning in slot %i\n", G->config.IniParamsReg);
 			if (!override_srvs) {
 				override_srvs = new ID3D11ShaderResourceView*[NumViews];
 				memcpy(override_srvs, ppShaderResourceViews, sizeof(ID3D11ShaderResourceView*) * NumViews);
 			}
-			override_srvs[G->IniParamsReg - StartSlot] = mDevice->mIniResourceView;
+			override_srvs[G->config.IniParamsReg - StartSlot] = mDevice->mIniResourceView;
 		}
 	}
 

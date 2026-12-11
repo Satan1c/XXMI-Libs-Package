@@ -1887,7 +1887,7 @@ public:
 class ParamOverride : public AssignmentCommand {
 public:
 	// Delegates to the portable Core command; the param slot resolves to
-	// &G->iniParams[idx][component] through the flat IniParamRef slot:
+	// &G->config.iniParams[idx][component] through the flat IniParamRef slot:
 	xxmi::core::IniParamRef param;
 
 	ParamOverride() :

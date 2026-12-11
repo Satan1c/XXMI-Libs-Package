@@ -154,19 +154,19 @@ void InitializeDLL()
 		InitializeCriticalSectionPretty(&G->mShaderBindingsLock);
 
 		const char* default_locale = setlocale(LC_CTYPE, nullptr);
-		G->gDefaultLocale = default_locale ? default_locale : "";
+		G->config.gDefaultLocale = default_locale ? default_locale : "";
 
 		LoadConfigFile();
 
-		G->bIntendedTargetExe = verify_intended_target_late();
-		if (!G->bIntendedTargetExe) {
+		G->config.bIntendedTargetExe = verify_intended_target_late();
+		if (!G->config.bIntendedTargetExe) {
 			LogInfo("Executable does not match [Loader]Target setting, disabling core functionality\n");
 			return false;
 		}
 
-		if (G->gDllInitializationDelay > 0) {
-			LogInfo("Delaying DLL initialization by %dms...\n", G->gDllInitializationDelay);
-			this_thread::sleep_for(chrono::milliseconds(G->gDllInitializationDelay));
+		if (G->config.gDllInitializationDelay > 0) {
+			LogInfo("Delaying DLL initialization by %dms...\n", G->config.gDllInitializationDelay);
+			this_thread::sleep_for(chrono::milliseconds(G->config.gDllInitializationDelay));
 		}
 
 		LogInfo("\n***  D3D12 DLL successfully initialized.  ***\n\n");
