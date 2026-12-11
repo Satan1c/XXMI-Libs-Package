@@ -52,21 +52,22 @@ jobs:
           VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-binary-cache,readwrite"
         run: ./tools/restore-deps.ps1
 
-      # Compile gate for the portable/refactor work: builds the d3d11 DLL
-      # project only. The dormant d3d12 project and InjectorLib are not yet
-      # CI-clean (pre-existing include-path debt) and are deliberately left
-      # out of this gate until that debt is repaid.
+      # Compile gate for the portable/refactor work: builds the d3d11 DLL and
+      # its two dependency projects (BinaryDecompiler, D3D_Shaders) through the
+      # solution, which is what sets $(SolutionDir) so the relocated
+      # Graphics/Common headers resolve. The dormant d3d12 project and the
+      # Injector pair are not yet CI-clean and are deliberately left out.
       - name: Build Debug
         shell: pwsh
-        run: msbuild Platform/Windows/XXMI.vcxproj -property:Configuration=Debug -property:Platform=x64 -property:SkipVcpkgRestore=true -target:Rebuild -verbosity:minimal
+        run: msbuild StereovisionHacks.sln -property:Configuration=Debug -property:Platform=x64 -property:SkipVcpkgRestore=true -target:DirectX11 -verbosity:minimal
 
       - name: Build Release
         shell: pwsh
-        run: msbuild Platform/Windows/XXMI.vcxproj -property:Configuration=Release -property:Platform=x64 -property:SkipVcpkgRestore=true -target:Rebuild -verbosity:minimal
+        run: msbuild StereovisionHacks.sln -property:Configuration=Release -property:Platform=x64 -property:SkipVcpkgRestore=true -target:DirectX11 -verbosity:minimal
 
       - name: Build Zip Release
         shell: pwsh
-        run: msbuild Platform/Windows/XXMI.vcxproj -property:Configuration="Zip Release" -property:Platform=x64 -property:SkipVcpkgRestore=true -target:Rebuild -verbosity:minimal
+        run: msbuild StereovisionHacks.sln -property:Configuration="Zip Release" -property:Platform=x64 -property:SkipVcpkgRestore=true -target:DirectX11 -verbosity:minimal
 
   portable-tests:
     runs-on: ubuntu-latest
