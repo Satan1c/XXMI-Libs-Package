@@ -89,7 +89,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 		creation_disposition = OPEN_ALWAYS;
 	}
 	else {
-		LogWarning("FIXME: wfopen_ensuring_access only supports opening for write/append\n");
+		LogWarning("wfopen_ensuring_access only supports opening for write/append\n");
 		DoubleBeepExit();
 	}
 

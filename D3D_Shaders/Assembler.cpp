@@ -313,6 +313,7 @@ static const struct special_purpose_register special_purpose_registers[] = {
 	{ 0x0F, 1, "oMask" },
 	{ 0x16, 1, "vOutputControlPointID" },
 	{ 0x17, 1, "vForkInstanceID" },
+	{ 0x18, 1, "vJoinInstanceID" },
 	{ 0x1C, 2, "vDomain" },
 	{ 0x20, 2, "vThreadID" },
 	{ 0x21, 2, "vThreadGroupID" },
@@ -322,9 +323,6 @@ static const struct special_purpose_register special_purpose_registers[] = {
 	{ 0x25, 1, "vGSInstanceID" }, // instanceCount parameter? See below
 	{ 0x26, 1, "oDepthGE" },
 	{ 0x27, 1, "oDepthLE" },
-
-	// FIXME: Missing vJoinInstanceID
-	// https://msdn.microsoft.com/en-us/library/windows/desktop/hh446905(v=vs.85).aspx
 
 	// XXX * MSDN refers to an 2nd instanceCount parameter to dcl_input vGSInstanceID,
 	// but this didn't show up in my test case. My guess is that this is actually
@@ -1181,8 +1179,8 @@ static void assembleResourceDeclarationType(string *type, vector<DWORD> *v)
 		v->push_back(0x8787);
 	if (*type == "(mixed,mixed,mixed,mixed)") // TestShaders/GameExamples/DR3/cc5538d28f8fd45e-vs
 		v->push_back(0x6666);
-	// FIXME: Fail gracefully if we don't recognise the type, since doing
-	// nothing here will cause a hang!
+	else
+		throw AssemblerParseError(*type, "Unrecognised resource declaration type");
 }
 
 static void assembleSystemValue(string *sv, vector<DWORD> *os)
@@ -1237,9 +1235,8 @@ static void assembleSystemValue(string *sv, vector<DWORD> *os)
 		os->push_back(21);
 	else if (*sv == "finalLineDensityTessFactor")
 		os->push_back(22);
-
-	// FIXME: Fail gracefully if we don't recognise the system value,
-	// otherwise we might generate a corrupt shader and crash DirectX.
+	else
+		throw AssemblerParseError(*sv, "Unrecognised system value");
 }
 
 static int interpolationMode(vector<string> &w, int def)

@@ -98,16 +98,38 @@ static const Section AllowLinesWithoutEquals[] = {
 	{L"Profile", false},
 };
 
+// Sections whose duplicate keys are allowed. A prefix entry matches any
+// section whose name starts with the prefix (the original if-chain matched
+// any section starting with "key", which also covered namespaced forms);
+// an exact entry matches the whole section name. Keys are compared
+// case-insensitively; a NULL key list allows any duplicate key.
+struct DuplicateKeyWhitelist {
+	const wchar_t *section;
+	bool exact;
+	const wchar_t *keys[4]; // NULL-terminated
+};
+
+static const DuplicateKeyWhitelist duplicate_key_whitelist[] = {
+	{ L"key", false, { L"key", L"back", nullptr } },
+	{ L"include", true, { nullptr } },
+};
+
 static bool whitelisted_duplicate_key(const wchar_t *section, const wchar_t *key)
 {
-	// FIXME: Make this declarative
-	if (!_wcsnicmp(section, L"key", 3)) {
-		if (!_wcsicmp(key, L"key") || !_wcsicmp(key, L"back"))
-			return true;
-	}
+	for (const auto &entry : duplicate_key_whitelist) {
+		const bool section_matches = entry.exact
+			? !_wcsicmp(section, entry.section)
+			: !_wcsnicmp(section, entry.section, wcslen(entry.section));
+		if (!section_matches)
+			continue;
 
-	if (!_wcsicmp(section, L"include"))
-		return true;
+		if (!entry.keys[0])
+			return true;
+		for (int i = 0; entry.keys[i]; i++) {
+			if (!_wcsicmp(key, entry.keys[i]))
+				return true;
+		}
+	}
 
 	return false;
 }
@@ -2462,7 +2484,15 @@ static bool parse_shader_regex_section_pattern(const std::wstring *section_id, c
 	// TODO: Also check for overlapping named capture groups between
 	// patterns in a single regex group.
 
-	// TODO: Log the final computed value of PCRE2_INFO_ALLOPTIONS
+	// PCRE2_INFO_ALLOPTIONS reports the final compiled option set. Log it
+	// after compilation so users can see what pcre2 actually settled on
+	// (caseless, multiline, etc.) rather than what we requested.
+	{
+		uint32_t all_options = 0;
+		if (regex_pattern->regex &&
+				pcre2_pattern_info(regex_pattern->regex, PCRE2_INFO_ALLOPTIONS, &all_options) == 0)
+			LogInfoW(L"  final PCRE2 options for [%ls]: 0x%08x\n", section_id->c_str(), all_options);
+	}
 
 	return true;
 }

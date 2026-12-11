@@ -349,8 +349,16 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	if (SUCCEEDED(hr)) {
 		device = mOrigDevice1;
 		is_null = false;
-		// TODO:
-		// format = ...
+
+		// Record the format of the created texture so format-dependent
+		// logic (inter-device transfers, dsv checks) can trust it:
+		ID3D11Texture2D *tex2d = nullptr;
+		if (resource && SUCCEEDED(resource->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&tex2d))) {
+			D3D11_TEXTURE2D_DESC desc2d;
+			tex2d->GetDesc(&desc2d);
+			format = desc2d.Format;
+			tex2d->Release();
+		}
 	} else
 		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", filename.c_str(), hr);
 }

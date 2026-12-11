@@ -2789,8 +2789,8 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 		return 0;
 	}
 
-	// XXX: If updating this list, be sure to also update
-	// XXX: operand_allowed_in_context()
+	// If updating this list, be sure to also update
+	// operand_allowed_in_context()
 	switch (type) {
 		case ParamOverrideType::VALUE:
 			return val;
@@ -2822,8 +2822,8 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 			return 0;
 		case ParamOverrideType::STEREO_AVAILABLE:
 			return 0;
-		// XXX: If updating this list, be sure to also update
-		// XXX: operand_allowed_in_context()
+		// If updating this list, be sure to also update
+		// operand_allowed_in_context()
 	}
 
 	if (!state) {

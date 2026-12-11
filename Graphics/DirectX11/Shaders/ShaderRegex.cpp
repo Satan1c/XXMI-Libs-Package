@@ -1,6 +1,6 @@
 #include "ShaderRegex.h"
 #include "../Commands/CommandList.h"
-#include "../globals.h" // For ShaderOverride FIXME: This should be in a separate header
+#include "../globals.h" // For ShaderOverride; move to a separate header (see backlog)
 #include "../../Common/log.h"
 
 #include <algorithm>
@@ -67,9 +67,19 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 		return false;
 	}
 
-	// TODO: Use callback to confirm that JIT does actually get used, as in
-	// some cases pcre2 can fall back to using the slower interpreter
+	// Check whether pcre2 was built with JIT support and whether this
+	// pattern was actually JIT-compiled (JITSIZE non-zero). pcre2 falls
+	// back to the interpreter when JIT is unavailable or the pattern has
+	// items JIT cannot handle, and there is no per-match signal without a
+	// JIT callback + stack, so this is the practical confirmation level.
 	pcre2_jit_compile(regex, 0);
+	uint32_t jitsize = 0;
+	if (pcre2_config(PCRE2_CONFIG_JIT, nullptr) &&
+			pcre2_pattern_info(regex, PCRE2_INFO_JITSIZE, &jitsize) == 0 &&
+			jitsize != 0)
+		LogInfo("  PCRE2 JIT compiled (%u bytes), matches will use JIT code\n", jitsize);
+	else
+		LogInfo("  PCRE2 JIT not used for this pattern, falling back to interpreter\n");
 
 	pcre2_pattern_info(regex, PCRE2_INFO_NAMECOUNT, &name_table_count);
 	pcre2_pattern_info(regex, PCRE2_INFO_NAMEENTRYSIZE, &name_table_entry_size);

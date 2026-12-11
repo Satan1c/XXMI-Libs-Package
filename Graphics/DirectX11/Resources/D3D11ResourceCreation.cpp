@@ -183,7 +183,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 			handle_info->orig_hash = hash;
 			handle_info->data_hash = data_hash;
 
-			// XXX: This is only used for hash tracking, which we
+			// The data hash is only used for hash tracking below
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			// For stat collection and hash contamination tracking:

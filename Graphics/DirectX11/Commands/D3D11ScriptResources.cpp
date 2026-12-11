@@ -113,11 +113,11 @@ void xxmi::d3d11::D3D11Device::Create3DMigotoResources()
 {
 	LogInfo("D3D11Device::Create3DMigotoResources(%s@%p) called.\n", type_name(this), this);
 
-	// XXX: Ignoring the return values for now because so do our callers.
-
 	LockResourceCreationMode();
 
-	CreateIniParamResources();
+	HRESULT hr_ini = CreateIniParamResources();
+	if (FAILED(hr_ini))
+		LogOverlay(LOG_WARNING, "WARNING: CreateIniParamResources failed: 0x%x\n", hr_ini);
 	CreatePinkHuntingResources();
 
 	UnlockResourceCreationMode();
