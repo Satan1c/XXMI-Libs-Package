@@ -328,7 +328,6 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	state.mContext = context;
 	state.mOrigDevice1 = device->GetPassThroughOrigDevice1();
 	state.mOrigContext1 = context->GetPassThroughOrigContext1();
-	state.slot_cache = &context->mSlotCache;
 
 	state.call_info = call_info;
 	state.resource = resource;
@@ -349,23 +348,6 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		UpdateInputLayout(command_list->ini_section.c_str(), &state);
 
 	FlushD3D11ScriptState(&state);
-}
-
-// No run is live at a scope boundary, so there are no resolves to invalidate.
-struct NoopDropListener : SlotCache::DropListener {
-	void OnSlotDropped(wchar_t shader_type, unsigned slot) override {}
-};
-static NoopDropListener scope_drop_listener;
-
-void FlushSlotCache(xxmi::d3d11::D3D11Context *context)
-{
-	context->mSlotCache.Flush(context->GetPassThroughOrigContext1(), scope_drop_listener);
-}
-
-void EndSlotCacheScope(xxmi::d3d11::D3D11Context *context)
-{
-	FlushSlotCache(context);
-	context->mSlotCache.Reset();
 }
 
 void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
@@ -399,8 +381,6 @@ void RunCommandList(xxmi::d3d11::D3D11Device *device,
 		RunCommandListInScope(device, context, command_list, call_info, post);
 	else
 		RunCommandListComplete(device, context, command_list, nullptr, nullptr, nullptr, post, event_type);
-
-	EndSlotCacheScope(context);
 }
 
 void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
@@ -411,7 +391,6 @@ void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
 {
 	RunCommandListComplete(device, context, command_list,
 			nullptr, resource, nullptr, post, xxmi::GraphicsEventType::Resource);
-	EndSlotCacheScope(context);
 }
 
 void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
@@ -427,7 +406,6 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 
 	RunCommandListComplete(device, context, command_list,
 			nullptr, &res, view, post, xxmi::GraphicsEventType::ClearView);
-	EndSlotCacheScope(context);
 
 	if (res)
 		res->Release();
@@ -439,7 +417,6 @@ CommandListState::CommandListState(xxmi::GraphicsEvent event) :
 	mContext(nullptr),
 	mOrigDevice1(nullptr),
 	mOrigContext1(nullptr),
-	slot_cache(nullptr),
 	rt_width(-1),
 	rt_height(-1),
 	call_info(nullptr),

@@ -250,7 +250,7 @@ set(XXMI_D3D11_SOURCES
   "Graphics/DirectX11/Resources/D3D11InputLayout.cpp"  "Platform/Windows/IniFile.cpp"
   "Platform/Windows/ReShadeRuntime.cpp"  "Platform/Windows/ReShadeRuntimeCommon.cpp"  "Graphics/DirectX11/Diagnostics/Hunting.cpp"  "Graphics/DirectX11/IniHandler.cpp"
   "Platform/Windows/input.cpp"  "Platform/Windows/lock.cpp"  "Graphics/DirectX11/Diagnostics/Overlay.cpp"
-  "Graphics/DirectX11/Commands/Override.cpp"  "Graphics/DirectX11/Diagnostics/profiling.cpp"  "Graphics/DirectX11/Resources/SlotCache.cpp"
+  "Graphics/DirectX11/Commands/Override.cpp"  "Graphics/DirectX11/Diagnostics/profiling.cpp"
   "Graphics/DirectX11/Commands/BindHazards.cpp"  "Graphics/DirectX11/Resources/ResourceHash.cpp"  "Graphics/DirectX11/Shaders/ShaderRegex.cpp"
   "Script/Commands/CommandRegistry.cpp"  "Core/Runtime/FlowControl.cpp"  "Script/Expressions/ExpressionParser.cpp"  "Script/Expressions/ExpressionLexer.cpp"  "Script/Expressions/ExpressionGrammar.cpp"
   "Script/Ini/IniDocument.cpp"  "Script/Ini/IniParser.cpp"  "Core/Runtime/ScriptProgram.cpp"

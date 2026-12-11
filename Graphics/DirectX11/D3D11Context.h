@@ -13,7 +13,6 @@
 #include "D3D11Device.h"
 #include "globals.h"
 #include "Resources/DHash64Gpu.h"
-#include "Resources/SlotCache.h"
 
 // {A3046B1E-336B-4D90-9FD6-234BC09B8687}
 DEFINE_GUID(IID_D3D11Context,
@@ -259,9 +258,6 @@ public:
 	void RestoreInputLayout();
 
 	InitialTexturesSnapshot& GetInitialTexturesSnapshot() { return mInitialTexturesSnapshot; }
-
-	// Public to allow CommandList access:
-	SlotCache mSlotCache;
 
 	HRESULT ComputeDHash(ID3D11Texture2D* texture, UINT mipLevel, DXGI_FORMAT srvFormat, uint64_t& outHash);
 

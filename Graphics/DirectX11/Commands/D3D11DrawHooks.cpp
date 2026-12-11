@@ -296,8 +296,6 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 	}
 
 out_profile:
-	FlushSlotCache(this);
-
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::draw_overhead);
 }
@@ -337,8 +335,6 @@ void xxmi::d3d11::D3D11Context::AfterDraw(DrawContext &data)
 	if (mInputLayoutOverridden) {
 		RestoreInputLayout();
 	}
-
-	EndSlotCacheScope(this);
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::draw_overhead);
@@ -493,7 +489,6 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 			// compute shaders. The main thing we care
 			// about is the command list, so just run that:
 			RunCommandListInScope(mDevice, this, &i->second.command_list, &context->call_info, false);
-			FlushSlotCache(this);
 			return !context->call_info.skip;
 		}
 	}
@@ -505,8 +500,6 @@ void xxmi::d3d11::D3D11Context::AfterDispatch(DispatchContext *context)
 {
 	if (context->post_commands)
 		RunCommandListInScope(mDevice, this, context->post_commands, &context->call_info, true);
-
-	EndSlotCacheScope(this);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Dispatch(THIS_

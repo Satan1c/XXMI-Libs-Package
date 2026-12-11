@@ -160,7 +160,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\Override.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Resources\SlotCache.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindHazards.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp" />
@@ -285,7 +284,6 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h" />
-    <ClInclude Include="..\..\Graphics\DirectX11\Resources\SlotCache.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindHazards.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
@@ -337,7 +335,6 @@
     <ClInclude Include="..\..\Core\DrawRegionMath.h" />
     <ClInclude Include="..\..\Core\PageVersionedCache.h" />
     <ClInclude Include="..\..\Core\SubresourceTracking.h" />
-    <ClInclude Include="..\..\Core\SlotCacheState.h" />
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h" />
     <ClInclude Include="..\..\Core\Commands\RunCommands.h" />
     <ClInclude Include="..\..\Core\Commands\IfCommand.h" />
