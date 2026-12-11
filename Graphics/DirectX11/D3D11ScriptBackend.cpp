@@ -22,6 +22,16 @@ void clear_command_list_profiling()
 	profiling_generation++;
 }
 
+void D3D11ScriptCommand::run(xxmi::ExecutionContext &context)
+{
+	CommandListState *state = &as_d3d11_state(context);
+
+	if (!state->mContext->mPendingBinds.Empty() && !keeps_pending_binds())
+		FlushD3D11ScriptSlots(state);
+
+	run(state);
+}
+
 namespace {
 
 class D3D11ScriptObserver final : public xxmi::ScriptRunObserver {
@@ -334,6 +344,8 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	state.view = view;
 	state.post = post;
 
+	PendingBindsRun run(context->mPendingBinds);
+
 	// Every resource this run reads is resolved once,
 	// however many conditions and properties ask for it, until something binds:
 	ResolvedResourceScope resolved(&state);
@@ -343,6 +355,11 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	// was always empty and this never fired; queued overrides are applied by
 	// DrawCommand::run just before the injected draw instead.
 	RunD3D11Script(command_list, &state);
+
+	// An aborted list and the recursion limit leave binds pending as well:
+	// nothing outside a run may find one, other than a draw that holds them for its next run.
+	if (!context->mPendingBinds.KeptAtRunEnd())
+		FlushD3D11ScriptSlots(&state);
 
 	if (!post && !state.input_layout_overrides.empty())
 		UpdateInputLayout(command_list->ini_section.c_str(), &state);

@@ -8,6 +8,7 @@
 #include "DrawCallInfo.h"
 
 #include "Commands/CommandList.h"
+#include "Commands/PendingBinds.h"
 
 #include "Resources/D3D11InputLayout.h"
 #include "D3D11Device.h"
@@ -258,6 +259,9 @@ public:
 	void RestoreInputLayout();
 
 	InitialTexturesSnapshot& GetInitialTexturesSnapshot() { return mInitialTexturesSnapshot; }
+
+	// Public to allow CommandList access:
+	PendingBinds mPendingBinds;
 
 	HRESULT ComputeDHash(ID3D11Texture2D* texture, UINT mipLevel, DXGI_FORMAT srvFormat, uint64_t& outHash);
 

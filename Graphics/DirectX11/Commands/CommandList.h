@@ -98,6 +98,8 @@ public:
 	{}
 
 	void run(CommandListState*) override;
+	// Only triggers an override that is applied later, on present:
+	bool keeps_pending_binds() override { return true; }
 };
 
 // One explicit command list section, as stored in explicitCommandListSections.
@@ -122,6 +124,7 @@ public:
 	void finalise() override;
 	void run(CommandListState*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+	bool keeps_pending_binds() override { return true; }
 };
 
 // XXX: If this is ever used for a purpose other than ShaderRegex in the future
@@ -277,6 +280,7 @@ public:
 	{}
 
 	void run(CommandListState*) override;
+	bool keeps_pending_binds() override { return true; }
 };
 
 // Handling=abort aborts the current command list, and any command lists that
@@ -291,6 +295,7 @@ public:
 	{}
 
 	void run(CommandListState*) override;
+	bool keeps_pending_binds() override { return true; }
 };
 
 
@@ -1320,6 +1325,9 @@ public:
 	void CopyResolvedSource(CommandListState* state, const ResourceCopyInfo& src_info);
 
 	void run(CommandListState*) override;
+	// Any option that affects pipeline state makes this false.
+	// So does a destination other than a shader resource, a constant buffer, a custom resource or an input assembler slot:
+	bool keeps_pending_binds() override;
 
 private:
 	// src_info by value: each destination refines its own copy of it.
@@ -1424,6 +1432,7 @@ public:
 	RestoreInitialTexturesOperation();
 
 	void run(CommandListState* state) override;
+	bool keeps_pending_binds() override { return false; }
 };
 
 class SlotFilterOperation : public ResourceCopyOperation
@@ -1436,6 +1445,7 @@ public:
 	void OverrideMatchingTextures(CommandListState* state);
 
 	void run(CommandListState*) override;
+	bool keeps_pending_binds() override { return false; }
 };
 
 class LayoutElementOperation : public D3D11ScriptCommand {
@@ -1510,6 +1520,7 @@ public:
 
 	void finalise() override;
 	void run(CommandListState*) override;
+	bool keeps_pending_binds() override { return true; }
 
 private:
 	xxmi::ParamOverride portable;
@@ -1525,6 +1536,7 @@ public:
 
 	void finalise() override;
 	void run(CommandListState*) override;
+	bool keeps_pending_binds() override { return true; }
 
 private:
 	xxmi::VariableAssignment portable;
@@ -1558,12 +1570,14 @@ public:
 	void run(CommandListState*) override;
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+	bool keeps_pending_binds() override { return true; }
 };
 
 class CommandPlaceholder : public D3D11ScriptCommand {
 public:
 	void run(CommandListState*) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
+	bool keeps_pending_binds() override { return true; }
 };
 class ElsePlaceholder : public CommandPlaceholder, public xxmi::ElseMarker {
 };

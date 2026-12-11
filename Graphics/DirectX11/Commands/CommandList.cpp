@@ -76,6 +76,50 @@ struct InvalidateResolvedAround {
 #pragma endregion ResolvedResourceInvalidation
 
 
+#pragma region PendingBindsFlush
+
+static void SetShaderResourcesBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count, ID3D11ShaderResourceView *const *views);
+static void SetConstantBuffersBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count, ID3D11Buffer *const *buffers);
+static void SetConstantBufferRegionsBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer *const *buffers, const UINT *cb_first, const UINT *cb_counts);
+
+void FlushPendingBinds(xxmi::d3d11::D3D11Context *context)
+{
+	if (context->mPendingBinds.Empty())
+		return;
+
+	context->mPendingBinds.Flush(context->GetPassThroughOrigContext1(), SetShaderResourcesBatch, SetConstantBuffersBatch, SetConstantBufferRegionsBatch);
+}
+
+PendingBindsHold::PendingBindsHold(xxmi::d3d11::D3D11Context *context) :
+	context(context)
+{
+	context->mPendingBinds.Hold();
+}
+
+// Released before the flush, so that nothing the flush does can find it held.
+PendingBindsHold::~PendingBindsHold()
+{
+	context->mPendingBinds.Unhold();
+	FlushPendingBinds(context);
+}
+
+// Makes the shader resource and constant buffer binds this run has recorded but not yet sent.
+// Called before anything that reads or writes a t or cb slot of the real pipeline,
+// and drops the resolves like any other bind does:
+// D3D11 unbinds the view of a resource that is also bound as an output.
+void FlushD3D11ScriptSlots(CommandListState *state)
+{
+	if (state->mContext->mPendingBinds.Empty())
+		return;
+
+	FlushPendingBinds(state->mContext);
+	invalidate_resolved_resources(state);
+}
+
+#pragma endregion PendingBindsFlush
+
+
 #pragma region CommandListOptimisation
 
 void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
@@ -2002,6 +2046,9 @@ void RunCustomShaderCommand::run(CommandListState *state)
 	state->post = true;
 	RunD3D11Script(&custom_shader->post_command_list, state);
 	state->post = saved_post;
+
+	// Binds recorded by the lists go out while the custom shader is still bound, as they would have been made:
+	FlushD3D11ScriptSlots(state);
 
 	// Finally restore the original shaders
 	if (custom_shader->vs_override)
@@ -4503,6 +4550,9 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 
 		const UINT count = slot - first;
 
+		// The snapshot is of what is really bound:
+		FlushD3D11ScriptSlots(state);
+
 		// PSGetShaderResources AddRefs each returned non-null view.
 		// These references are retained by the cache until next SnapshotInitialTextures or Clear.
 		state->mOrigContext1->PSGetShaderResources(first, count, initial_textures.data() + first);
@@ -4598,6 +4648,9 @@ void RestoreInitialTexturesOperation::run(CommandListState* state)
 // Returns the smallest valid distance, or 65 if no comparison succeeds.
 unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter* slot_filter, std::array<uint8_t, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT>& distances)
 {
+	// GetDhash hashes through cs-t0:
+	FlushD3D11ScriptSlots(state);
+
 	// Initialize every slot as having no valid comparison.
 	// This also excludes undeclared slots and slots without initial SRVs.
 	distances.fill(65);
@@ -5774,6 +5827,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		info->offset = 0;
 		info->size = 0;
 
+		FlushD3D11ScriptSlots(state);
 		GetConstantBuffersBatch(mOrigContext1, shader_type, slot, 1, &buf, &info->offset, &info->size);
 
 		// Derive data offset in bytes from FirstConstant, where each constant is 16 bytes long (4 * 32-bit components).
@@ -5786,6 +5840,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		return buf;
 	}
 	case ResourceCopyTargetType::SHADER_RESOURCE:
+		FlushD3D11ScriptSlots(state);
 		GetShaderResourcesBatch(mOrigContext1, shader_type, slot, 1, &resource_view);
 		return resource_from_view(resource_view, info);
 
@@ -6051,6 +6106,9 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		if (!binding.size) {
 			if (binding.offset > 0)
 				LogOverlayW(LOG_DIRE, L"BUG: SetResource called with offset=%d but buf_size=0 for CONSTANT_BUFFER, falling back to plugging the entire buffer\n", binding.offset);
+			if (state->mContext->mPendingBinds.RecordConstantBuffer(shader_type, slot, buf, false, 0, 0))
+				return;
+			FlushD3D11ScriptSlots(state);
 			SetConstantBuffersBatch(mOrigContext1, shader_type, slot, 1, &buf);
 			return;
 		}
@@ -6062,11 +6120,17 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		// NumConstants define length of CB region in constants that is currently visible to shaders (bound via VSSetConstantBuffers1).
 		cb_count = binding.size / 16;
 
+		if (state->mContext->mPendingBinds.RecordConstantBuffer(shader_type, slot, buf, true, cb_first, cb_count))
+			return;
+		FlushD3D11ScriptSlots(state);
 		SetConstantBufferRegionsBatch(mOrigContext1, shader_type, slot, 1, &buf, &cb_first, &cb_count);
 		return;
 
 	case ResourceCopyTargetType::SHADER_RESOURCE:
 		resource_view = (ID3D11ShaderResourceView*)binding.view;
+		if (state->mContext->mPendingBinds.RecordShaderResource(shader_type, slot, resource_view))
+			break;
+		FlushD3D11ScriptSlots(state);
 		SetShaderResourcesBatch(mOrigContext1, shader_type, slot, 1, &resource_view);
 		break;
 
@@ -6085,20 +6149,25 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		mOrigContext1->IASetIndexBuffer(buf, binding.format, binding.offset);
 		break;
 
+	// D3D11 unbinds the views of a resource that becomes an output, so the recorded ones have to be bound first:
 	case ResourceCopyTargetType::STREAM_OUTPUT:
+		FlushD3D11ScriptSlots(state);
 		set_stream_output_slot(mOrigContext1, slot, (ID3D11Buffer*)binding.resource, binding.offset);
 		break;
 
 	case ResourceCopyTargetType::RENDER_TARGET:
+		FlushD3D11ScriptSlots(state);
 		set_render_target_slot(mOrigContext1, slot, (ID3D11RenderTargetView*)binding.view);
 		break;
 
 	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
+		FlushD3D11ScriptSlots(state);
 		set_depth_target(mOrigContext1, (ID3D11DepthStencilView*)binding.view);
 		break;
 
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
 		// XXX: HERE BE UNTESTED CODE PATHS!
+		FlushD3D11ScriptSlots(state);
 		unordered_view = (ID3D11UnorderedAccessView*)binding.view;
 		// XXX: Not clear if this will unbind other UAVs or not?
 		// TODO: Allow pUAVInitialCounts to optionally be set
@@ -6514,6 +6583,20 @@ ResolvedResourceScope::~ResolvedResourceScope()
 	owner->resolved_count = 0;
 }
 
+// Whether resolving the target, or reading a property off it, can flush the pending binds:
+// a t or cb slot is read from the pipeline, and an argument such as the offset of HashRegion is an expression that may read one.
+static bool resolve_may_flush(const ResourceCopyTarget &target)
+{
+	switch (target.type) {
+		case ResourceCopyTargetType::SHADER_RESOURCE:
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+		case ResourceCopyTargetType::THIS_RESOURCE:
+			return true;
+	}
+
+	return target.member_args[0].type != MemberArg::Type::None;
+}
+
 // Resolves the target for a property read or a filter index comparison.
 // A resolve of the same resource made earlier in this run is handed back instead,
 // and a new one is kept for the rest of the run.
@@ -6522,6 +6605,12 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 {
 	ResolvedResource *entry = local;
 	bool custom = type == ResourceCopyTargetType::CUSTOM_RESOURCE;
+
+	// Before the entry below is taken, never inside GetResource() or while it is in use:
+	// a flush empties the cache, which would release the entry under whoever holds it.
+	// The pipeline cannot be bound to again until this read is over, since expressions do not bind:
+	if (state && resolve_may_flush(*this))
+		FlushD3D11ScriptSlots(state);
 
 	// Resolved here rather than inside GetResource(),
 	// so that a dynamic pool index is evaluated once and its element can go in the key:
@@ -6759,6 +6848,10 @@ float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
 
 	uint64_t resource_dhash = 0;
 	bool has_resource_dhash = false;
+
+	// GetDhash() binds cs-t0.
+	// Flushed before the resolve, as a flush drops cached resolves:
+	FlushD3D11ScriptSlots(state);
 
 	ResourceCopyInfo info;
 	ID3D11Resource* resource = GetResource(state, &info);
@@ -8659,6 +8752,25 @@ void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, Resource
 	deferred->assigned = true;
 }
 
+// Only the destinations that merely record a binding or fill a resource can leave the binds pending.
+// Any other one may bind an output over a resource a pending view reads, or change the viewport.
+bool ResourceCopyOperation::keeps_pending_binds()
+{
+	if (options & ResourceCopyOptions::SET_VIEWPORT)
+		return false;
+
+	switch (dst.type) {
+		case ResourceCopyTargetType::SHADER_RESOURCE:
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+		case ResourceCopyTargetType::CUSTOM_RESOURCE:
+		case ResourceCopyTargetType::VERTEX_BUFFER:
+		case ResourceCopyTargetType::INDEX_BUFFER:
+			return true;
+	}
+
+	return false;
+}
+
 void ResourceCopyOperation::run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
@@ -8789,12 +8901,14 @@ static void GetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 
 	switch (target.type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
+		FlushD3D11ScriptSlots(state);
 		GetShaderResourcesBatch(context, target.shader_type, first, count, (ID3D11ShaderResourceView**)bindings.views);
 		break;
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
 		GetUnorderedAccessViewsBatch(context, target.shader_type, first, count, (ID3D11UnorderedAccessView**)bindings.views);
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
+		FlushD3D11ScriptSlots(state);
 		GetConstantBuffersBatch(context, target.shader_type, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
 		// Same unit conversion as GetResource(): constants -> bytes
 		for (unsigned i = 0; i < count; i++) {
@@ -8808,6 +8922,9 @@ static void GetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 static void SetSlotRange(CommandListState *state, ResourceCopyTarget &target, unsigned first, unsigned count, const SlotRangeBindings &bindings)
 {
 	ID3D11DeviceContext1 *context = state->mOrigContext1;
+
+	// An older pending bind must not be made after this one, over what it binds:
+	FlushD3D11ScriptSlots(state);
 
 	// As in SetResource(): a resolve describes what was bound before this.
 	invalidate_resolved_resources(state);

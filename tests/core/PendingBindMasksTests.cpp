@@ -1,0 +1,48 @@
+#include "../../Core/PendingBindMasks.h"
+#include "tests/test_support.h"
+
+using namespace xxmi;
+
+int main()
+{
+	// A window needs both ends on 16 constants, a count, and room under the cap:
+	EXPECT_TRUE(ValidConstantBufferWindow(0, 16, 4096));
+	EXPECT_TRUE(ValidConstantBufferWindow(32, 4096, 4096));
+	EXPECT_FALSE(ValidConstantBufferWindow(8, 16, 4096));
+	EXPECT_FALSE(ValidConstantBufferWindow(0, 8, 4096));
+	EXPECT_FALSE(ValidConstantBufferWindow(0, 0, 4096));
+	EXPECT_FALSE(ValidConstantBufferWindow(0, 4112, 4096));
+
+	// Nothing dirty means no run:
+	{
+		const uint64_t dirty[2] = { 0, 0 };
+		EXPECT_EQ(NextDirtySlot(dirty, 128, 0, true), 128u);
+		EXPECT_EQ(NextDirtySlot(dirty, 128, 0, false), 0u);
+	}
+
+	// A run is the dirty slots up to the next clean one, across a word boundary:
+	{
+		const uint64_t dirty[2] = { 0xF0ull | (3ull << 62), 0x1ull | 0x4ull };
+		unsigned first = NextDirtySlot(dirty, 128, 0, true);
+		EXPECT_EQ(first, 4u);
+		EXPECT_EQ(NextDirtySlot(dirty, 128, first, false), 8u);
+
+		first = NextDirtySlot(dirty, 128, 8, true);
+		EXPECT_EQ(first, 62u);
+		EXPECT_EQ(NextDirtySlot(dirty, 128, first, false), 65u);
+
+		first = NextDirtySlot(dirty, 128, 65, true);
+		EXPECT_EQ(first, 66u);
+		EXPECT_EQ(NextDirtySlot(dirty, 128, first, false), 67u);
+		EXPECT_EQ(NextDirtySlot(dirty, 128, 67, true), 128u);
+	}
+
+	// A single word mask, as the constant buffers use, ends at its slot count:
+	{
+		const uint64_t dirty = 0x3FFFull;
+		EXPECT_EQ(NextDirtySlot(&dirty, 14, 0, true), 0u);
+		EXPECT_EQ(NextDirtySlot(&dirty, 14, 0, false), 14u);
+	}
+
+	return 0;
+}
