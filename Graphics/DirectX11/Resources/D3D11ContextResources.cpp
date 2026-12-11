@@ -259,6 +259,12 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 	//LogInfo("UpdateResourceDataCacheFromMap size=%d, pResource=%p\n", size, pResource);
 	info->SetDataCache(data, size);
 
+	// The snapshot now describes different bytes, so any L3 entry computed
+	// from the previous contents of this buffer is stale. SetDataCache
+	// rebuilt the L2 cache, but L3 is per (pointer, offset, size) and
+	// survives until Present.
+	InvalidateRegionHashesForDataChange(pResource, 0, (UINT)size);
+
 	if (deallocate_diverted_memory)
 		*deallocate_diverted_memory = false;
 
@@ -445,6 +451,9 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 		if (!src_info->cached_data_size || src_offset + region_size > src_info->cached_data_size) {
 			// Copy is happening from uncached data -> reset dst cache and leave it to slow fallback path.
 			dst_info->ClearDataCache();
+			// The dst contents changed but the copy range is unknown, so
+			// every L3 entry for the dst buffer may be stale.
+			InvalidateRegionHashesForDataChange(pDstResource, 0, UINT_MAX);
 			return;
 		}
 
@@ -457,6 +466,9 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 			dst_info->InitializeDataCache(dst_desc.ByteWidth);
 
 		dst_info->SetDataCacheRegion(src_info->GetCachedData() + src_offset, region_size, DstX);
+
+		// The dst snapshot just changed in [DstX, DstX + region_size).
+		InvalidateRegionHashesForDataChange(pDstResource, DstX, region_size);
 
 	}
 

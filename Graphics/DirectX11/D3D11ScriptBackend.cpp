@@ -163,9 +163,11 @@ static void RealignInputLayoutOffsets(
 		if (element.AlignedByteOffset == D3D11_APPEND_ALIGNED_ELEMENT)
 			continue;
 
-		UINT boundary = original_format + dxgi_format_size(original_format);
-
-		if (element.AlignedByteOffset >= boundary) {
+		// Elements at or after the modified element's original byte offset
+		// shift by the size delta. original_offset is already a byte offset;
+		// adding the format enum to it (as this used to do) produced a
+		// meaningless boundary that moved unrelated elements.
+		if (element.AlignedByteOffset >= original_offset) {
 			element.AlignedByteOffset = static_cast<UINT>(static_cast<INT>(element.AlignedByteOffset) + size_delta);
 		}
 	}
@@ -343,10 +345,15 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	// however many conditions and properties ask for it, until something binds:
 	ResolvedResourceScope resolved(&state);
 
+	// Commit any input-layout overrides the script queued. The check used to
+	// run before RunD3D11Script on a fresh state, so input_layout_overrides
+	// was always empty and this never fired; queued overrides are applied by
+	// DrawCommand::run just before the injected draw instead.
+	RunD3D11Script(command_list, &state);
+
 	if (!post && !state.input_layout_overrides.empty())
 		UpdateInputLayout(command_list->ini_section.c_str(), &state);
 
-	RunD3D11Script(command_list, &state);
 	FlushD3D11ScriptState(&state);
 }
 

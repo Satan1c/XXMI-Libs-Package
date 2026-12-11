@@ -1382,6 +1382,18 @@ void StoreCommand::run(CommandListState* state)
 		return;
 	}
 
+	// The store parser accepts a general resource target, but readback here
+	// needs the buffer descriptor API. A texture or non-buffer view resolved
+	// through GetResource must not be cast and queried as a buffer.
+	D3D11_RESOURCE_DIMENSION src_dim = D3D11_RESOURCE_DIMENSION_UNKNOWN;
+	src_resource->GetType(&src_dim);
+	if (src_dim != D3D11_RESOURCE_DIMENSION_BUFFER) {
+		LogInfo("StoreCommand: source resource is not a buffer (dimension %u)\n", (UINT)src_dim);
+		SetOutputValue(state, 0.0f);
+		src_resource->Release();
+		return;
+	}
+
 	D3D11_BUFFER_DESC src_desc = {};
 	static_cast<ID3D11Buffer*>(src_resource)->GetDesc(&src_desc);
 

@@ -1,6 +1,7 @@
 #include "ResourceHash.h"
 
 #include <INITGUID.h>
+#include <wrl/client.h>
 #include "../../../Core/DrawRegionMath.h"
 #include "../../../Core/Hash.h"
 #include "../../Common/log.h"
@@ -2456,6 +2457,11 @@ void ClearResourceRegionHashCache(ID3D11Resource* resource)
 	if (!info)
 		return;
 	info->ClearDataCache();
+
+	// The per-resource cache is gone, but the global L3 cache is keyed by
+	// (pointer, offset, size) and survives until Present. Purge its entries
+	// for this resource so a stale hash cannot be served after the write.
+	InvalidateRegionHashesForDataChange(resource, 0, UINT_MAX);
 }
 
 // Creates a CPU-readable snapshot of the buffer contents and stores it
@@ -2543,6 +2549,43 @@ void ClearRegionHashesGlobalCache()
 	region_hashes_global_cache.clear();
 }
 
+// Drops every L3 entry whose region overlaps [offset, offset + region_size)
+// of `buffer`. Pass region_size == UINT_MAX to drop all entries for the
+// buffer. L3 entries carry no version stamp, so the only way to keep a
+// same-frame write from being served a stale hash is to remove the affected
+// keys here. Caller must hold G->locks.mCriticalSection: the L3 map is
+// mutated from GetRegionHash without locking, so concurrent insert/erase
+// would corrupt its probe chains.
+void InvalidateRegionHashesForDataChange(ID3D11Resource* buffer, UINT offset, UINT region_size)
+{
+	// Collect overlapping keys first: erasing inside for_each would mutate
+	// the table (backward-shift deletion) while it is being traversed.
+	std::vector<RegionHashKeyL3> stale_keys;
+
+	const uint64_t ptr = (uint64_t)buffer;
+	const bool all = region_size == UINT_MAX;
+	const uint64_t changed_end = (uint64_t)offset + region_size;
+
+	region_hashes_global_cache.for_each([&](const RegionHashKeyL3& key, const uint32_t&) {
+		if (key.ptr != ptr)
+			return;
+
+		if (all) {
+			stale_keys.push_back(key);
+			return;
+		}
+
+		const uint64_t entry_end = (uint64_t)key.offset + key.size;
+
+		// Half-open interval overlap test; region keys never have size 0.
+		if ((uint64_t)key.offset < changed_end && offset < entry_end)
+			stale_keys.push_back(key);
+		});
+
+	for (const RegionHashKeyL3& key : stale_keys)
+		region_hashes_global_cache.erase(key);
+}
+
 // Returns a CRC32 hash for a specific region of the buffer.
 // The hash is cached per offset to avoid recomputing it for repeated draw calls.
 // When `custom_resource` is supplied, it's used instead of a `buffer` as input.
@@ -2572,7 +2615,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	uint32_t hash;
 
 	// Lookup offset in L2 cache. This one is slower and requires `handle_info` lookup.
-	RegionHashKeyL2 level_2_cache_key{ (uint64_t)offset, size };
+	RegionHashKeyL2 level_2_cache_key{ offset, size };
 	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
 	if (hash) {
 		region_hashes_global_cache.insert(level_3_cache_key, hash);
@@ -2607,6 +2650,13 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	UINT max_region_size = (UINT)(handle_info->cached_data_size - offset);
 	if (size > max_region_size) {
 		size = max_region_size;
+
+		// The clamp shrank the region the hash actually covers, so the keys
+		// must describe the clamped region too: storing a hash computed over
+		// fewer bytes under the requested-size key would make every later
+		// query for that size return the wrong hash.
+		level_2_cache_key.size = size;
+		level_3_cache_key.size = size;
 	}
 
 	// Make pointer for given offset in L1 cache (raw data).
@@ -2640,14 +2690,19 @@ unsigned HammingDistance(uint64_t a, uint64_t b) { return xxmi::core::HammingDis
 // Returns the packed 4096x256x4096 cell grid coordinates corresponding to the world position.
 // The packed value can be compared directly for cell equality and stored in single 32-bit container.
 // When `custom_resource` is supplied, it's used instead of a `buffer` as input.
+//
+// The result is computed directly from the CPU snapshot on every call and is
+// deliberately not cached: the value depends on the float contents at all
+// three offsets plus cell_size, while the region cache is keyed by a single
+// index with byte-granular invalidation, so cached entries could not express
+// the real dependencies (same-X queries with different Y/Z cross-contaminated
+// and writes to Y/Z pages were never invalidated). Three array reads and a
+// pack is cheaper than the cache bookkeeping.
 uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset_x, UINT offset_y, UINT offset_z, float cell_size, CustomResource* custom_resource)
 {
 	if (!context || !buffer) {
 		return 0;
 	}
-
-	// Use zero size to share the cache with region hashes, which are always non-zero.
-	uint32_t size = 0;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
@@ -2656,17 +2711,6 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 	if (!handle_info) {
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return 0;
-	}
-
-	uint32_t hash;
-
-	// Lookup offset in L2 cache. This one is slower and requires `handle_info` lookup.
-	RegionHashKeyL2 level_2_cache_key{ (uint64_t)offset_x, size };
-	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
-	if (hash) {
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		//LogInfo("GetSpatialHash: From L2 cache: hash=%08lx, full_hash=%08lx, pResource=0x%p, cache_size=%d \n", hash, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
-		return hash;
 	}
 
 	// Check if cached buffer snapshot exists in RAM
@@ -2687,10 +2731,10 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 	}
 
 	// Calculate the minimal buffer size required to fit requested X Y Z offsets.
-	UINT min_buffer_size = std::max({offset_x, offset_y, offset_z}) * 4 + 4;
-
-	// Ensure upper bound does not exceed buffer size.
-	if (min_buffer_size >= handle_info->cached_data_size) {
+	// Each offset indexes a float, so the last byte read is
+	// max_offset * 4 + 3; require the buffer to hold at least that.
+	const UINT max_offset = (std::max)({offset_x, offset_y, offset_z});
+	if ((uint64_t)max_offset * 4 + 4 > handle_info->cached_data_size) {
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return 0;
 	}
@@ -2701,13 +2745,10 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 	const float* data = reinterpret_cast<const float*>(ptr);
 
 	// Compute spatial hash for the 3D coordinates.
-	hash = xxmi::core::PackCellCoords(data[offset_x], data[offset_y], data[offset_z], cell_size);
-
-	// Store computed region hash in the L2 cache (local per ResourceHandleInfo).
-	handle_info->CacheRegionHash(level_2_cache_key, hash);
+	uint32_t hash = xxmi::core::PackCellCoords(data[offset_x], data[offset_y], data[offset_z], cell_size);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
-	//LogInfo("GetSpatialHash: New hash: frame=%d, hash=%08lx, x=%.3f, y=%.3f, z=%.3f, full_hash=%08lx, pResource=0x%p, cache_size=%d\n", G->timing.frame_no, hash, data[offset_x], data[offset_y], data[offset_z], handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
+	//LogInfo("GetSpatialHash: frame=%d, hash=%08lx, x=%.3f, y=%.3f, z=%.3f, full_hash=%08lx, pResource=0x%p\n", G->timing.frame_no, hash, data[offset_x], data[offset_y], data[offset_z], handle_info->hash, buffer);
 
 	return hash;
 }
@@ -2716,7 +2757,10 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 // The hash is cached per resource and generation to avoid redundant GPU computations.
 // Selects an appropriate mip level based on the preferred size and available texture data.
 // - When `rehash_updated_mip` is enabled, the hash is recalculated using the latest updated mip.
-// - When `view` is supplied, its format is used for shader resource sampling.
+// - When `view` is supplied and it is an SRV, its format is used for shader resource
+//   sampling. Other view types (RTV/DSV/UAV, e.g. from capture-mode clear logging)
+//   fall back to the texture's own format.
+// Returns true only when a valid hash was produced; out_hash is left at 0 otherwise.
 bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT prefer_mip_size, bool rehash_updated_mip, uint64_t& out_hash, ID3D11View* view)
 {
 	out_hash = 0;
@@ -2737,12 +2781,21 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT
 
 	DXGI_FORMAT format = desc.Format;
 
-	// Prefer the format of the actual SRV (may be required for typeless resources and sRGB views).
+	// Prefer the format of the actual SRV (may be required for typeless
+	// resources and sRGB views). ID3D11View has no generic GetDesc, and
+	// capture mode also logs RTV/DSV/UAV views here, so casting those to
+	// SRV and calling GetDesc is an invalid COM call. Ask for the SRV
+	// interface instead: non-SRV views fail the query and fall back to the
+	// texture's own format.
 	if (view)
 	{
-		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
-		static_cast<ID3D11ShaderResourceView*>(view)->GetDesc(&srvDesc);
-		format = srvDesc.Format;
+		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
+		if (SUCCEEDED(view->QueryInterface(IID_PPV_ARGS(&srv))) && srv)
+		{
+			D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
+			srv->GetDesc(&srvDesc);
+			format = srvDesc.Format;
+		}
 	}
 
 	UINT mip_level = UINT_MAX;
@@ -2781,15 +2834,29 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT
 				}
 
 				if (!compute_dhash)
-					handle_info->dhash_generation = handle_info->subresource_tracking.resource_generation;
+				{
+					// A cached hash exists but is stale and rehashing is
+					// disabled: the resource changed since it was computed.
+					// Do not advance the generation here, that would turn the
+					// next call into a cache hit serving the stale value; the
+					// caller gets "no hash available" and keeps the old
+					// generation so a later rehash-enabled call still
+					// recomputes.
+					return false;
+				}
 				else
 					mip_level = handle_info->FindOptimalMip(desc, prefer_mip_size, min_mip_generation);
 			}
 		}
 	}
 
+	// No handle info, or no mip with usable data: report the absence instead
+	// of claiming success with a zeroed out_hash.
+	if (!has_resource_dhash && (!handle_info || mip_level == UINT_MAX))
+		return false;
+
 	// Compute outside the global critical section.
-	if (!has_resource_dhash && handle_info && mip_level != UINT_MAX)
+	if (!has_resource_dhash)
 	{
 		HRESULT hr = context->ComputeDHash(texture, mip_level, format, out_hash);
 

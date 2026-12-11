@@ -40,7 +40,13 @@ struct RegionHashKeyHasherL2
 {
 	size_t operator()(const RegionHashKeyL2& k) const
 	{
-		return (static_cast<uint64_t>(k.offset) << 32) | k.size;
+		// FlatHashMap probes with the low bits of the hash, so the entropy
+		// must land there: mixing both fields through a 64-bit multiply-high
+		// spreads same-offset/same-size-range keys across buckets instead of
+		// clustering them (a plain shift-or leaves the offset in the upper
+		// half and gives every key with equal size the same probe start).
+		const uint64_t v = (static_cast<uint64_t>(k.offset) << 32) | k.size;
+		return static_cast<size_t>((v * 0x9E3779B97F4A7C15ull) >> 32);
 	}
 };
 
@@ -646,3 +652,9 @@ void find_fuzzy_texture_overrides_for_resource(ID3D11Resource* resource, Texture
 void InvalidateTextureOverrideCandidates();
 
 void ClearRegionHashesGlobalCache();
+
+// Drops L3 region-hash cache entries for `buffer` that overlap
+// [offset, offset + region_size); region_size == UINT_MAX drops all of them.
+// Must be called with G->locks.mCriticalSection held whenever cached buffer
+// contents change.
+void InvalidateRegionHashesForDataChange(ID3D11Resource* buffer, UINT offset, UINT region_size);
