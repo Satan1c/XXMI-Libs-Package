@@ -3680,7 +3680,7 @@ void ResourceFilterCopyOperation::finalise()
 		: xxmi::ResourceFilterCopyOperation::SourceKind::EMPTY;
 
 	portable.copy_filter_fields = [this](xxmi::ExecutionContext &context) {
-		CommandListState *state = &dynamic_cast<CommandListState&>(context);
+		CommandListState *state = &as_d3d11_state(context);
 
 		// Operation enters "failed" state when recursively resolved SRC root is DST.
 		// It allows to bail on cyclic reference to avoid runtime overhead from warnings spam.
@@ -4797,10 +4797,10 @@ void PoolCopyOperation::finalise()
 	// dispatches on the source kind. The bodies are the original ones:
 	portable.ini_line = ini_line;
 	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
-		invalidate_resolved_resources(&dynamic_cast<CommandListState&>(context));
+		invalidate_resolved_resources(&as_d3d11_state(context));
 	};
 	portable.copy_pool_to_pool = [this](xxmi::ExecutionContext &context) {
-		CopyPoolToPool(&dynamic_cast<CommandListState&>(context));
+		CopyPoolToPool(&as_d3d11_state(context));
 	};
 
 	switch (src.type)
@@ -9296,7 +9296,7 @@ void ConditionalSlotCopyOperation::finalise()
 			// and let its operation run with its own dst/src/options,
 			// exactly as if it had run standalone:
 			op->deferred = deferred;
-			op->run(&dynamic_cast<CommandListState&>(context));
+			op->run(&as_d3d11_state(context));
 			op->deferred = nullptr;
 		};
 		portable.branches.push_back(std::move(portable_branch));

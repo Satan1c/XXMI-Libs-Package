@@ -131,11 +131,6 @@ void D3D11ScriptObserver::EndCommand(CommandListCommand &command, const xxmi::Ex
 
 }
 
-void D3D11ScriptCommand::run(xxmi::ExecutionContext &context)
-{
-	run(&dynamic_cast<CommandListState&>(context));
-}
-
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive)
 {
 	static D3D11ScriptObserver observer;

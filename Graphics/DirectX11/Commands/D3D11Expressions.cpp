@@ -1610,7 +1610,7 @@ bool CommandListExpression::parse(const wstring *expression, const wstring *ini_
 
 float CommandListExpression::evaluate(xxmi::ExecutionContext &context)
 {
-	return evaluate(&dynamic_cast<CommandListState&>(context));
+	return evaluate(&as_d3d11_state(context));
 }
 
 float CommandListExpression::evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device)
