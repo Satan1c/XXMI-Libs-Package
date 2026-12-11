@@ -408,340 +408,272 @@ static EnumName_t<const wchar_t*, InputDisableScope> InputDisableScopeNames[] = 
 
 struct Globals
 {
-	std::string gDefaultLocale;
-	bool bIntendedTargetExe;
-	bool gReloadConfigPending;
-	bool gConfigInitialized;
-	bool gWipeUserConfig;
-	bool gShowWarnings;
-	bool dump_all_profiles;
+	struct Config
+	{
+		std::string gDefaultLocale;
+		bool bIntendedTargetExe;
+		bool gReloadConfigPending;
+		bool gConfigInitialized;
+		bool gWipeUserConfig;
+		bool gShowWarnings;
+		bool clear_unknown_settings = true;
+		uint32_t current_unknown_settings_hash = 0;
+		uint32_t last_unknown_settings_hash = 0;
+		float gSettingsSaveTime;
+		const std::wstring gDefaultNamespace = L"d3dx.ini";
+		std::wstring user_config;
+		bool user_config_dirty;
 
-	bool clear_unknown_settings = true;
-	uint32_t current_unknown_settings_hash = 0;
-	uint32_t last_unknown_settings_hash = 0;
+		int SCREEN_WIDTH;
+		int SCREEN_HEIGHT;
+		int SCREEN_REFRESH;
+		int SCREEN_FULLSCREEN;
+		int FILTER_REFRESH[11];
+		bool SCREEN_ALLOW_COMMANDS;
+		bool implicit_post_checktextureoverride_used;
+		bool config_reloadable;
+		std::vector<DirectX::XMFLOAT4> iniParams;
+		int iniParamsReserved;
+		int IniParamsReg;
+		int gDllInitializationDelay;
+		int gSettingsAutoSaveInterval;
+		int gConfigInitializationDelay;
+		bool gSkipEarlyIncludesLoad;
+		int gFallbackScreenWidth;
+		int gFallbackScreenHeight;
+	} config;
 
-	uint64_t ticks_at_launch;
-	uint64_t gSystemTickCount;
-	float gTime;
-	float gFrameTime;
-	float gSettingsSaveTime;
+	struct Timing
+	{
+		uint64_t ticks_at_launch;
+		uint64_t gSystemTickCount;
+		float gTime;
+		float gFrameTime;
+		FPSCounter gFPSCounter{ 0.1f, 1.0f };
+		unsigned frame_no;
+	} timing;
 
-	FPSCounter gFPSCounter{ 0.1f, 1.0f };
+	struct Locks
+	{
+		// Statistics
+		///////////////////////////////////////////////////////////////////////
+		//                                                                   //
+		//                  <==============================>                 //
+		//                  < AB-BA TYPE DEADLOCK WARNING! >                 //
+		//                  <==============================>                 //
+		//                                                                   //
+		// mResources is now protected by its own lock.                      //
+		//                                                                   //
+		// Never call into DirectX while holding g->mResourcesLock. DirectX  //
+		// can take a lock of it's own, introducing a locking dependency. At //
+		// other times DirectX can call into our resource release tracker    //
+		// with their lock held, and we take the G->locks.mResourcesLock, which    //
+		// is another locking order dependency in the other direction,       //
+		// leading to an AB-BA type deadlock.                                //
+		//                                                                   //
+		// If you ever need to obtain both mCriticalSection and              //
+		// mResourcesLock simultaneously, be sure to take mCriticalSection   //
+		// first so as not to introduce a three way AB-BC-CA deadlock.       //
+		//                                                                   //
+		// It's recommended to enable debug_locks=1 when working on any code //
+		// dealing with these locks to detect ordering violations that have  //
+		// the potential to lead to a deadlock if the timing is unfortunate. //
+		//                                                                   //
+		///////////////////////////////////////////////////////////////////////
+		CRITICAL_SECTION mCriticalSection;
+		CRITICAL_SECTION mShaderBindingsLock;
+		CRITICAL_SECTION mResourcesLock;
+	} locks;
 
-	const std::wstring gDefaultNamespace = L"d3dx.ini";
+	struct Hunting
+	{
+		MarkingMode marking_mode;
+		MarkingAction marking_actions;
 
-	wchar_t SHADER_PATH[MAX_PATH];
-	wchar_t SHADER_CACHE_PATH[MAX_PATH];
+		UINT hunting;
+		int overlay_buffer_hash_lifetime;
+		bool fix_enabled;
+		bool show_original_enabled;
+		time_t huntTime;
+		bool verbose_overlay;
+		bool suppress_overlay;
+		std::set<uint32_t> gVisitedVertexBufferSlotIds;
+		INT gSelectedVertexBufferSlotId;
+		bool gResetSelectedVertexBufferSlotId;
+		DrawCallInfo gSelectedIndexBufferDrawInfo;
+		DrawCallInfo gSelectedVertexBufferDrawInfo;
+		std::unordered_map<uint32_t, unsigned> mVisitedIndexBuffersLastSeenFrame;
+		std::unordered_map<uint32_t, unsigned> mVisitedVertexBuffersLastSeenFrame;
 
-	std::wstring user_config;
-	bool user_config_dirty;
+		std::set<uint32_t> mVisitedIndexBuffers;		        // std::set is sorted for consistent order while hunting
+		uint32_t mSelectedIndexBuffer;
+		int mSelectedIndexBufferPos;
+		std::set<UINT64> mSelectedIndexBuffer_VertexShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
+		std::set<UINT64> mSelectedIndexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
 
-	int SCREEN_WIDTH;
-	int SCREEN_HEIGHT;
-	int SCREEN_REFRESH;
-	int SCREEN_FULLSCREEN;
-	int FILTER_REFRESH[11];
-	bool SCREEN_ALLOW_COMMANDS;
-	bool implicit_post_checktextureoverride_used;
+		std::set<uint32_t> mVisitedVertexBuffers;		        // std::set is sorted for consistent order while hunting
+		uint32_t mSelectedVertexBuffer;
+		int mSelectedVertexBufferPos;
+		std::set<UINT64> mSelectedVertexBuffer_VertexShader;	// std::set so that shaders used with an index buffer will be sorted in log when marked
+		std::set<UINT64> mSelectedVertexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
 
-	MarkingMode marking_mode;
-	MarkingAction marking_actions;
+		std::set<UINT64> mVisitedVertexShaders;					// Only shaders seen since last hunting timeout; std::set for consistent order while hunting
+		UINT64 mSelectedVertexShader;				 			// Hash.  -1 now for unselected state. The shader selected using Input object.
+		int mSelectedVertexShaderPos;							// -1 for unselected state.
+		std::set<uint32_t> mSelectedVertexShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
+		std::set<uint32_t> mSelectedVertexShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 
-	UINT hunting;
-	int overlay_buffer_hash_lifetime;
-	bool fix_enabled;
-	bool config_reloadable;
-	bool show_original_enabled;
-	time_t huntTime;
-	bool verbose_overlay;
-	bool suppress_overlay;
+		std::set<UINT64> mVisitedPixelShaders;					// std::set is sorted for consistent order while hunting
+		UINT64 mSelectedPixelShader;							// Hash.  -1 now for unselected state.
+		int mSelectedPixelShaderPos;							// -1 for unselected state.
+		std::set<uint32_t> mSelectedPixelShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
+		std::set<uint32_t> mSelectedPixelShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
+		ID3D11PixelShader* mPinkingShader;						// Special pixels shader to mark a selection with hot pink.
+		std::set<UINT64> mVisitedComputeShaders;
+		UINT64 mSelectedComputeShader;
+		int mSelectedComputeShaderPos;
 
-	bool deferred_contexts_enabled;
+		std::set<UINT64> mVisitedGeometryShaders;
+		UINT64 mSelectedGeometryShader;
+		int mSelectedGeometryShaderPos;
 
-	bool frame_analysis_registered;
-	bool analyse_frame;
-	unsigned analyse_frame_no;
-	wchar_t ANALYSIS_PATH[MAX_PATH];
-	FrameAnalysisOptions def_analyse_options, cur_analyse_options;
-	std::unordered_set<void*> frame_analysis_seen_rts;
-	bool dump_mips = true;
+		std::set<UINT64> mVisitedDomainShaders;
+		UINT64 mSelectedDomainShader;
+		int mSelectedDomainShaderPos;
 
-	ShaderHashType shader_hash_type;
-	bool track_region_hashes;
-	DataCacheBindFlags cache_resource_data = (DataCacheBindFlags)0;
-	bool track_implicit_index_buffers;
-	bool allow_buffer_resize;
-	int texture_hash_version;
-	int dhash_mip_size = 0;
-	bool dhash_allow_rehash = false;
-	int EXPORT_HLSL;		// 0=off, 1=HLSL only, 2=HLSL+OriginalASM, 3= HLSL+OriginalASM+recompiledASM
-	bool EXPORT_SHADERS, EXPORT_FIXED, EXPORT_BINARY, CACHE_SHADERS, SCISSOR_DISABLE;
-	int track_texture_updates;
-	bool assemble_signature_comments;
-	bool disassemble_undecipherable_custom_data;
-	bool patch_cb_offsets;
-	int recursive_include;
-	uint32_t ZBufferHashToInject;
-	DecompilerSettings decompiler_settings;
-	bool DumpUsage;
-	bool ENABLE_TUNE;
-	float gTuneValue[4], gTuneStep;
+		std::set<UINT64> mVisitedHullShaders;
+		UINT64 mSelectedHullShader;
+		int mSelectedHullShaderPos;
+		std::set<ID3D11Resource *> mVisitedRenderTargets;						// std::set is sorted for consistent order while hunting
+		ID3D11Resource *mSelectedRenderTarget;
+		int mSelectedRenderTargetPos;
+		// Snapshot of all targets for selection.
+		ID3D11Resource *mSelectedRenderTargetSnapshot;
+		std::set<ID3D11Resource *> mSelectedRenderTargetSnapshotList;			// std::set so that render targets will be sorted in log when marked
+	} hunting;
 
-	std::vector<DirectX::XMFLOAT4> iniParams;
-	int iniParamsReserved;
-	int IniParamsReg;
+	struct Resources
+	{
+		bool deferred_contexts_enabled;
+		bool dump_mips = true;
 
-	ResolutionInfo mResolutionInfo;
-	CommandList present_command_list;
-	CommandList post_present_command_list;
-	CommandList clear_rtv_command_list;
-	CommandList post_clear_rtv_command_list;
-	CommandList clear_dsv_command_list;
-	CommandList post_clear_dsv_command_list;
-	CommandList clear_uav_float_command_list;
-	CommandList post_clear_uav_float_command_list;
-	CommandList clear_uav_uint_command_list;
-	CommandList post_clear_uav_uint_command_list;
-	CommandList constants_command_list;
-	CommandList post_constants_command_list;
-	bool constants_run;
-	unsigned frame_no;
-	HWND hWnd; // To translate mouse coordinates to the window
-	int gDllInitializationDelay;
-	int gSettingsAutoSaveInterval;
-	int gConfigInitializationDelay;
-	bool gSkipEarlyIncludesLoad;
-	int gFallbackScreenWidth;
-	int gFallbackScreenHeight;
-	bool gForceDetectColorSpace;
+		ShaderHashType shader_hash_type;
+		bool track_region_hashes;
+		DataCacheBindFlags cache_resource_data = (DataCacheBindFlags)0;
+		bool track_implicit_index_buffers;
+		bool allow_buffer_resize;
+		int texture_hash_version;
+		int dhash_mip_size = 0;
+		bool dhash_allow_rehash = false;
+		int track_texture_updates;
+		uint32_t ZBufferHashToInject;
+		ResourceMap mResources;
 
-	CRITICAL_SECTION mCriticalSection;
+		std::unordered_map<ID3D11Asynchronous*, AsyncQueryType> mQueryTypes;
+		// These five items work with the *original* resource hash:
+		ResourceInfoMap mResourceInfo;
+		std::set<uint32_t> mRenderTargetInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::set<uint32_t> mUnorderedAccessInfo;				// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::set<uint32_t> mDepthTargetInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::set<uint32_t> mShaderResourceInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::set<uint32_t> mCopiedResourceInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
+	} resources;
 
-	std::set<uint32_t> gVisitedVertexBufferSlotIds;
-	INT gSelectedVertexBufferSlotId;
-	bool gResetSelectedVertexBufferSlotId;
-	DrawCallInfo gSelectedIndexBufferDrawInfo;
-	DrawCallInfo gSelectedVertexBufferDrawInfo;
+	struct Shaders
+	{
+		wchar_t SHADER_PATH[MAX_PATH];
+		wchar_t SHADER_CACHE_PATH[MAX_PATH];
+		int EXPORT_HLSL;		// 0=off, 1=HLSL only, 2=HLSL+OriginalASM, 3= HLSL+OriginalASM+recompiledASM
+	bool EXPORT_SHADERS;
+	bool EXPORT_FIXED;
+	bool EXPORT_BINARY;
+	bool CACHE_SHADERS;
+		bool DumpUsage;
+		bool assemble_signature_comments;
+		bool disassemble_undecipherable_custom_data;
+		bool patch_cb_offsets;
+		int recursive_include;
+		ShaderMap mShaders;										// All shaders ever registered with CreateXXXShader
+		ShaderReloadMap mReloadedShaders;						// Shaders that were reloaded live from ShaderFixes
+		ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
+		ShaderOverrideMap mShaderOverrideMap;
+		TextureOverrideMap mTextureOverrideMap;
+		FuzzyTextureOverrides mFuzzyTextureOverrides;
 
-	float mVisitedBuffersLastPurgeTime;
-	std::unordered_map<uint32_t, unsigned> mVisitedIndexBuffersLastSeenFrame;
-	std::unordered_map<uint32_t, unsigned> mVisitedVertexBuffersLastSeenFrame;
+		std::unordered_map<UINT64, ShaderModelCacheEntry> mShaderModelCache;
+		std::unordered_map<UINT64, ShaderBindings> mShaderBindingsCache;
 
-	std::set<uint32_t> mVisitedIndexBuffers;		        // std::set is sorted for consistent order while hunting
-	uint32_t mSelectedIndexBuffer;
-	int mSelectedIndexBufferPos;
-	std::set<UINT64> mSelectedIndexBuffer_VertexShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
-	std::set<UINT64> mSelectedIndexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
+		unordered_map<uint32_t, TextureOverrideFuzzyMatches> mTextureOverrideDrawIndexMap;  // Contains hash+TextureOverrides pairs indexed by match_index_count
+		unordered_map<uint32_t, TextureOverrideFuzzyMatches> mTextureOverrideDrawVertexMap; // Contains hash+TextureOverrides pairs indexed by match_vertex_count
+		// Relations
+		std::map<UINT64, ShaderInfoData> mVertexShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mHullShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mDomainShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mGeometryShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mPixelShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mComputeShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+	} shaders;
 
-	std::set<uint32_t> mVisitedVertexBuffers;		        // std::set is sorted for consistent order while hunting
-	uint32_t mSelectedVertexBuffer;
-	int mSelectedVertexBufferPos;
-	std::set<UINT64> mSelectedVertexBuffer_VertexShader;	// std::set so that shaders used with an index buffer will be sorted in log when marked
-	std::set<UINT64> mSelectedVertexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
+	struct Analysis
+	{
+		bool frame_analysis_registered;
+		bool analyse_frame;
+		unsigned analyse_frame_no;
+		wchar_t ANALYSIS_PATH[MAX_PATH];
+	FrameAnalysisOptions def_analyse_options;
+	FrameAnalysisOptions cur_analyse_options;
+		std::unordered_set<void*> frame_analysis_seen_rts;
+	} analysis;
 
-	std::set<UINT64> mVisitedVertexShaders;					// Only shaders seen since last hunting timeout; std::set for consistent order while hunting
-	UINT64 mSelectedVertexShader;				 			// Hash.  -1 now for unselected state. The shader selected using Input object.
-	int mSelectedVertexShaderPos;							// -1 for unselected state.
-	std::set<uint32_t> mSelectedVertexShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-	std::set<uint32_t> mSelectedVertexShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-
-	std::set<UINT64> mVisitedPixelShaders;					// std::set is sorted for consistent order while hunting
-	UINT64 mSelectedPixelShader;							// Hash.  -1 now for unselected state.
-	int mSelectedPixelShaderPos;							// -1 for unselected state.
-	std::set<uint32_t> mSelectedPixelShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-	std::set<uint32_t> mSelectedPixelShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-	ID3D11PixelShader* mPinkingShader;						// Special pixels shader to mark a selection with hot pink.
-
-	ShaderMap mShaders;										// All shaders ever registered with CreateXXXShader
-	ShaderReloadMap mReloadedShaders;						// Shaders that were reloaded live from ShaderFixes
-	ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
-
-	std::set<UINT64> mVisitedComputeShaders;
-	UINT64 mSelectedComputeShader;
-	int mSelectedComputeShaderPos;
-
-	std::set<UINT64> mVisitedGeometryShaders;
-	UINT64 mSelectedGeometryShader;
-	int mSelectedGeometryShaderPos;
-
-	std::set<UINT64> mVisitedDomainShaders;
-	UINT64 mSelectedDomainShader;
-	int mSelectedDomainShaderPos;
-
-	std::set<UINT64> mVisitedHullShaders;
-	UINT64 mSelectedHullShader;
-	int mSelectedHullShaderPos;
-
-	ShaderOverrideMap mShaderOverrideMap;
-	TextureOverrideMap mTextureOverrideMap;
-	FuzzyTextureOverrides mFuzzyTextureOverrides;
-
-	std::unordered_map<UINT64, ShaderModelCacheEntry> mShaderModelCache;
-
-	CRITICAL_SECTION mShaderBindingsLock;
-	std::unordered_map<UINT64, ShaderBindings> mShaderBindingsCache;
-
-	unordered_map<uint32_t, TextureOverrideFuzzyMatches> mTextureOverrideDrawIndexMap;  // Contains hash+TextureOverrides pairs indexed by match_index_count
-	unordered_map<uint32_t, TextureOverrideFuzzyMatches> mTextureOverrideDrawVertexMap; // Contains hash+TextureOverrides pairs indexed by match_vertex_count
-
-	// Statistics
-	///////////////////////////////////////////////////////////////////////
-	//                                                                   //
-	//                  <==============================>                 //
-	//                  < AB-BA TYPE DEADLOCK WARNING! >                 //
-	//                  <==============================>                 //
-	//                                                                   //
-	// mResources is now protected by its own lock.                      //
-	//                                                                   //
-	// Never call into DirectX while holding g->mResourcesLock. DirectX  //
-	// can take a lock of it's own, introducing a locking dependency. At //
-	// other times DirectX can call into our resource release tracker    //
-	// with their lock held, and we take the G->mResourcesLock, which    //
-	// is another locking order dependency in the other direction,       //
-	// leading to an AB-BA type deadlock.                                //
-	//                                                                   //
-	// If you ever need to obtain both mCriticalSection and              //
-	// mResourcesLock simultaneously, be sure to take mCriticalSection   //
-	// first so as not to introduce a three way AB-BC-CA deadlock.       //
-	//                                                                   //
-	// It's recommended to enable debug_locks=1 when working on any code //
-	// dealing with these locks to detect ordering violations that have  //
-	// the potential to lead to a deadlock if the timing is unfortunate. //
-	//                                                                   //
-	///////////////////////////////////////////////////////////////////////
-	CRITICAL_SECTION mResourcesLock;
-	ResourceMap mResources;
-
-	std::unordered_map<ID3D11Asynchronous*, AsyncQueryType> mQueryTypes;
-
-	// These five items work with the *original* resource hash:
-	ResourceInfoMap mResourceInfo;
-	std::set<uint32_t> mRenderTargetInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::set<uint32_t> mUnorderedAccessInfo;				// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::set<uint32_t> mDepthTargetInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::set<uint32_t> mShaderResourceInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::set<uint32_t> mCopiedResourceInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-
-	std::set<ID3D11Resource *> mVisitedRenderTargets;						// std::set is sorted for consistent order while hunting
-	ID3D11Resource *mSelectedRenderTarget;
-	int mSelectedRenderTargetPos;
-	// Snapshot of all targets for selection.
-	ID3D11Resource *mSelectedRenderTargetSnapshot;
-	std::set<ID3D11Resource *> mSelectedRenderTargetSnapshotList;			// std::set so that render targets will be sorted in log when marked
-	// Relations
-	std::map<UINT64, ShaderInfoData> mVertexShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mHullShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mDomainShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mGeometryShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mPixelShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mComputeShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-
+	struct Runtime
+	{
+		bool dump_all_profiles;
+	bool SCISSOR_DISABLE;
+		bool ENABLE_TUNE;
+	float gTuneValue[4];
+	float gTuneStep;
+		DecompilerSettings decompiler_settings;
+		ResolutionInfo mResolutionInfo;
+		CommandList present_command_list;
+		CommandList post_present_command_list;
+		CommandList clear_rtv_command_list;
+		CommandList post_clear_rtv_command_list;
+		CommandList clear_dsv_command_list;
+		CommandList post_clear_dsv_command_list;
+		CommandList clear_uav_float_command_list;
+		CommandList post_clear_uav_float_command_list;
+		CommandList clear_uav_uint_command_list;
+		CommandList post_clear_uav_uint_command_list;
+		CommandList constants_command_list;
+		CommandList post_constants_command_list;
+		bool constants_run;
+		HWND hWnd; // To translate mouse coordinates to the window
+		bool gForceDetectColorSpace;
+	} runtime;
 	Globals() :
-
-		mSelectedRenderTargetSnapshot(0),
-		mSelectedRenderTargetPos(-1),
-		mSelectedRenderTarget((ID3D11Resource *)-1),
-		mSelectedPixelShader(-1),
-		mSelectedPixelShaderPos(-1),
-		mSelectedVertexShader(-1),
-		mSelectedVertexShaderPos(-1),
-		mSelectedIndexBuffer(-1),
-		mSelectedIndexBufferPos(-1),
-		mSelectedVertexBuffer(-1),
-		mSelectedVertexBufferPos(-1),
-		mSelectedComputeShader(-1),
-		mSelectedComputeShaderPos(-1),
-		mSelectedGeometryShader(-1),
-		mSelectedGeometryShaderPos(-1),
-		mSelectedDomainShader(-1),
-		mSelectedDomainShaderPos(-1),
-		mSelectedHullShader(-1),
-		mSelectedHullShaderPos(-1),
-		mPinkingShader(0),
-
-		hunting(HUNTING_MODE_DISABLED),
-		overlay_buffer_hash_lifetime(-1),
-		fix_enabled(true),
-		config_reloadable(false),
-		show_original_enabled(false),
-		huntTime(0),
-		verbose_overlay(false),
-		suppress_overlay(false),
-		gSelectedVertexBufferSlotId(-1),
-		gResetSelectedVertexBufferSlotId(false),
-
-		deferred_contexts_enabled(true),
-
-		frame_analysis_registered(false),
-		analyse_frame(false),
-		analyse_frame_no(0),
-		def_analyse_options(FrameAnalysisOptions::INVALID),
-		cur_analyse_options(FrameAnalysisOptions::INVALID),
-
-		shader_hash_type(ShaderHashType::FNV),
-		track_region_hashes(false),
-		track_implicit_index_buffers(false),
-		allow_buffer_resize(true),
-		texture_hash_version(0),
-		EXPORT_SHADERS(false),
-		EXPORT_HLSL(0),
-		EXPORT_FIXED(false),
-		EXPORT_BINARY(false),
-		CACHE_SHADERS(false),
-		DumpUsage(false),
-		ENABLE_TUNE(false),
-		gTuneStep(0.001f),
-
-		iniParamsReserved(0),
-
-		constants_run(false),
-		frame_no(0),
-		hWnd(NULL),
-
-		SCREEN_WIDTH(-1),
-		SCREEN_HEIGHT(-1),
-		SCREEN_REFRESH(-1),
-		SCREEN_FULLSCREEN(0),
-		SCREEN_ALLOW_COMMANDS(false),
-		implicit_post_checktextureoverride_used(false),
-
-		marking_mode(MarkingMode::INVALID),
-		marking_actions(MarkingAction::INVALID),
-		ZBufferHashToInject(0),
-		SCISSOR_DISABLE(0),
-
-		bIntendedTargetExe(false),
-		gReloadConfigPending(false),
-		gConfigInitialized(false),
-		gWipeUserConfig(false),
-		user_config_dirty(false),
-		gShowWarnings(true),
-		gDllInitializationDelay(0),
-		gSettingsAutoSaveInterval(0),
-		gConfigInitializationDelay(0),
-		gSkipEarlyIncludesLoad(true),
-		gFallbackScreenWidth(0),
-		gFallbackScreenHeight(0),
-		gForceDetectColorSpace(false),
-		dump_all_profiles(false),
-		gSystemTickCount(0),
-		gTime(0),
-		gFrameTime(0)
+		config{ { }, false, false, false, false, true, { }, { }, { }, { }, { }, { }, false, -1, -1, -1, 0, { }, false, false, false, { }, 0, { }, 0, 0, 0, true, 0, 0 },
+		timing{ { }, 0, 0, 0, { }, 0 },
+		locks{ { }, { }, { } },
+		hunting{ MarkingMode::INVALID, MarkingAction::INVALID, HUNTING_MODE_DISABLED, -1, true, false, 0, false, false, { }, -1, false, { }, { }, { }, { }, { }, (uint32_t)-1, -1, { }, { }, { }, (uint32_t)-1, -1, { }, { }, { }, (UINT64)-1, -1, { }, { }, { }, (UINT64)-1, -1, { }, { }, 0, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (UINT64)-1, -1, { }, (ID3D11Resource *)-1, -1, 0, { } },
+		resources{ true, { }, ShaderHashType::FNV, false, { }, false, true, 0, { }, { }, { }, 0, { }, { }, { }, { }, { }, { }, { }, { } },
+		shaders{ { }, { }, 0, false, false, false, false, false, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { } },
+		analysis{ false, false, 0, { }, FrameAnalysisOptions::INVALID, FrameAnalysisOptions::INVALID, { } },
+		runtime{ false, 0, false, { }, 0.001f, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, { }, false, NULL, false }
 	{
 		int i;
 
-		SHADER_PATH[0] = 0;
-		SHADER_CACHE_PATH[0] = 0;
+		shaders.SHADER_PATH[0] = 0;
+		shaders.SHADER_CACHE_PATH[0] = 0;
 
-		ANALYSIS_PATH[0] = 0;
+		analysis.ANALYSIS_PATH[0] = 0;
 
 		for (i = 0; i < 4; i++)
-			gTuneValue[i] = 1.0f;
+			runtime.gTuneValue[i] = 1.0f;
 
 		for (i = 0; i < 11; i++)
-			FILTER_REFRESH[i] = 0;
+			config.FILTER_REFRESH[i] = 0;
 
-		ticks_at_launch = GetSystemTicks();
+		timing.ticks_at_launch = GetSystemTicks();
 	}
 };
 
@@ -775,30 +707,30 @@ extern Globals *G;
 
 static inline ShaderMap::iterator lookup_shader_hash(ID3D11DeviceChild *shader)
 {
-	return Profiling::lookup_map(G->mShaders, shader, &Profiling::shader_hash_lookup_overhead);
+	return Profiling::lookup_map(G->shaders.mShaders, shader, &Profiling::shader_hash_lookup_overhead);
 }
 
 static inline ShaderReloadMap::iterator lookup_reloaded_shader(ID3D11DeviceChild *shader)
 {
-	return Profiling::lookup_map(G->mReloadedShaders, shader, &Profiling::shader_reload_lookup_overhead);
+	return Profiling::lookup_map(G->shaders.mReloadedShaders, shader, &Profiling::shader_reload_lookup_overhead);
 }
 
 static inline ShaderReplacementMap::iterator lookup_original_shader(ID3D11DeviceChild *shader)
 {
-	return Profiling::lookup_map(G->mOriginalShaders, shader, &Profiling::shader_original_lookup_overhead);
+	return Profiling::lookup_map(G->shaders.mOriginalShaders, shader, &Profiling::shader_original_lookup_overhead);
 }
 
 static inline ShaderOverrideMap::iterator lookup_shaderoverride(UINT64 hash)
 {
-	return Profiling::lookup_map(G->mShaderOverrideMap, hash, &Profiling::shaderoverride_lookup_overhead);
+	return Profiling::lookup_map(G->shaders.mShaderOverrideMap, hash, &Profiling::shaderoverride_lookup_overhead);
 }
 
 static inline ResourceMap::iterator lookup_resource_handle_info(ID3D11Resource *resource)
 {
-	return Profiling::lookup_map(G->mResources, resource, &Profiling::texture_handle_info_lookup_overhead);
+	return Profiling::lookup_map(G->resources.mResources, resource, &Profiling::texture_handle_info_lookup_overhead);
 }
 
 static inline TextureOverrideMap::iterator lookup_textureoverride(uint32_t hash)
 {
-	return Profiling::lookup_map(G->mTextureOverrideMap, hash, &Profiling::textureoverride_lookup_overhead);
+	return Profiling::lookup_map(G->shaders.mTextureOverrideMap, hash, &Profiling::textureoverride_lookup_overhead);
 }
