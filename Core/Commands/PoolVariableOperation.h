@@ -76,11 +76,11 @@ private:
 		const float orig = dst->fval;
 
 		// The original logged "%S\n" (CommandList.cpp:5547):
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		dst->fval = value;
 
-		if (analyse)
+		if (analyse && context.ScriptLogEnabled())
 			context.ScriptLog((L"  = " + format_value(dst->fval) + L"\n").c_str());
 
 		if ((dst->flags & VariableFlags::PERSIST) && dst->fval != orig && user_config_dirty)

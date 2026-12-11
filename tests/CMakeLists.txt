@@ -51,6 +51,9 @@ xxmi_add_test(t4_CopyCommandList
 xxmi_add_test(t5_AssignmentCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AssignmentCommandsTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp)
+xxmi_add_test(ScriptLogGateTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ScriptLogGateTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp)
 xxmi_add_test(t6_PoolVariableOperation
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableOperationTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp)

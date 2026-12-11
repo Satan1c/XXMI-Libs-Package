@@ -97,6 +97,7 @@ public:
 	~CommandListState() override;
 	bool SkipDraw() override;
 	void ScriptLog(const wchar_t *msg) override;
+	bool ScriptLogEnabled() const override;
 };
 
 // The DX11 backend creates every context its commands and expressions run on,

@@ -30,7 +30,7 @@ public:
 	void run(ExecutionContext &context) override
 	{
 		// The original logged "%S\n" (CommandList.cpp:3714):
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		switch (src_kind)
 		{

@@ -37,7 +37,7 @@ public:
 
 		// The original logged "%S\n" (CommandList.cpp:2138); ScriptLog carries
 		// the whole line, so the newline belongs to the string:
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		if (run_pre_and_post_together) {
 			saved_post = context.post;

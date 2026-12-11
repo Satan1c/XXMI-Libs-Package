@@ -21,9 +21,10 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		context.ScriptLog((L"[" + ini_section + L"] handling = skip\n").c_str());
+		if (context.ScriptLogEnabled())
+			context.ScriptLog((L"[" + ini_section + L"] handling = skip\n").c_str());
 
-		if (!context.SkipDraw())
+		if (!context.SkipDraw() && context.ScriptLogEnabled())
 			context.ScriptLog(L"  No active draw call to skip\n");
 	}
 };
@@ -38,7 +39,8 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		context.ScriptLog((L"[" + ini_section + L"] handling = abort\n").c_str());
+		if (context.ScriptLogEnabled())
+			context.ScriptLog((L"[" + ini_section + L"] handling = abort\n").c_str());
 
 		context.aborted = true;
 	}

@@ -48,11 +48,11 @@ public:
 
 		// The original logged "%S\n" (CommandList.cpp:3135); ScriptLog carries
 		// the whole line, so the newline belongs to the string:
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		*slot = expression->evaluate(context);
 
-		if (analyse)
+		if (analyse && context.ScriptLogEnabled())
 			context.ScriptLog((L"  ini param override = " + format_value(*slot) + L"\n").c_str());
 
 		if (update)
@@ -87,11 +87,11 @@ public:
 		const float orig = var->fval;
 
 		// The original logged "%S\n" (CommandList.cpp:3150):
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		var->fval = expression->evaluate(context);
 
-		if (analyse)
+		if (analyse && context.ScriptLogEnabled())
 			context.ScriptLog((L"  = " + format_value(var->fval) + L"\n").c_str());
 
 		if ((var->flags & VariableFlags::PERSIST) && var->fval != orig && user_config_dirty)

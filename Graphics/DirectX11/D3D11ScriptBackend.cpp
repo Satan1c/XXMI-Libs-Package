@@ -494,6 +494,12 @@ void CommandListState::ScriptLog(const wchar_t *msg)
 	mContext->FrameAnalysisLog("3DMigoto%*s %S", recursion + extra_indent, "", msg);
 }
 
+bool CommandListState::ScriptLogEnabled() const
+{
+	// FrameAnalysisLog only writes in these two cases, so anything else would be dropped:
+	return G->analysis.analyse_frame || gLogVerbosity >= LogVerbosity::DEBUG;
+}
+
 namespace {
 
 class D3D11Backend final : public xxmi::GraphicsBackend {

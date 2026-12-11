@@ -20,16 +20,21 @@ namespace xxmi {
 inline void RunIf(ExecutionContext &context, Expression &expression, const ConditionalBranches &branches,
 		const std::wstring &section, const std::wstring &ini_line)
 {
+	const bool logging = context.ScriptLogEnabled();
+
 	if (expression.evaluate(context)) {
-		context.ScriptLog((ini_line + L": true {\n").c_str());
+		if (logging)
+			context.ScriptLog((ini_line + L": true {\n").c_str());
 		context.extra_indent++;
 		RunScriptProgram(BranchForPhase(context, *branches.true_commands_pre, *branches.true_commands_post), context, false);
 		context.extra_indent--;
 		context.ScriptLog(L"} endif\n");
 	} else {
-		context.ScriptLog((ini_line + L": false\n").c_str());
+		if (logging)
+			context.ScriptLog((ini_line + L": false\n").c_str());
 		if (!branches.has_nested_else_if) {
-			context.ScriptLog((L"[" + section + L"] else {\n").c_str());
+			if (logging)
+				context.ScriptLog((L"[" + section + L"] else {\n").c_str());
 			context.extra_indent++;
 		}
 		RunScriptProgram(BranchForPhase(context, *branches.false_commands_pre, *branches.false_commands_post), context, false);
