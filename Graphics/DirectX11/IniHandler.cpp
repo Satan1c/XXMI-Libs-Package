@@ -4209,6 +4209,295 @@ void BuildTextureOverrideDrawMaps()
 	}
 }
 
+// Loaders below are called from LoadConfigFile() exactly where their block
+// sits in the original loading order; non-global statements (logging, INI
+// parsing, key bindings, orchestration) stay in LoadConfigFile.
+
+static void LoadLoggingGlobals()
+{
+	G->runtime.dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, NULL);
+	G->config.gShowWarnings = GetIniBool(L"Logging", L"show_warnings", true, NULL);
+}
+
+static void LoadSystemGlobals()
+{
+	// Allows to delay DLL initialization by given ms count
+	G->config.gDllInitializationDelay = GetIniInt(L"System", L"dll_initialization_delay", 0, NULL);
+
+	// If enabled, prevents loading of includes during initialization
+	G->config.gSkipEarlyIncludesLoad = GetIniBool(L"System", L"skip_early_includes_load", true, NULL);
+
+	// Allows to delay initial config reload (any negative number disables it)
+	G->config.gConfigInitializationDelay = GetIniInt(L"System", L"config_initialization_delay", 0, NULL);
+	if (G->config.gConfigInitializationDelay < 0) {
+		G->config.gConfigInitialized = true;
+	}
+
+	// Allows to change interval between persistent vars autosaving to d3dx_user.ini (any negative number to disable it)
+	G->config.gSettingsAutoSaveInterval = GetIniInt(L"System", L"settings_auto_save_interval", 60, NULL);
+	if (G->config.gSettingsAutoSaveInterval < 0) {
+		G->config.gSettingsAutoSaveInterval = 2147483647;
+	}
+
+	// Controls whether saved values of persistent variables should be cleared when source mods are no longer detected (disabled or removed).
+	G->config.clear_unknown_settings = GetIniBool(L"System", L"clear_unknown_settings", true, NULL);
+
+	// Allows to configure fallback screen resolution to be used as return for `window_width` and `window_height`
+	G->config.gFallbackScreenWidth = GetIniInt(L"System", L"screen_width", 1920, NULL);
+	if (G->config.gFallbackScreenWidth < 640 || G->config.gFallbackScreenWidth > 15360) {
+		G->config.gFallbackScreenWidth = 1920;
+	}
+	G->config.gFallbackScreenHeight = GetIniInt(L"System", L"screen_height", 1080, NULL);
+	if (G->config.gFallbackScreenHeight < 480 || G->config.gFallbackScreenHeight > 8640) {
+		G->config.gFallbackScreenHeight = 1080;
+	}
+
+	G->runtime.gForceDetectColorSpace = GetIniBool(L"System", L"force_detect_color_space", false, NULL);
+}
+
+static void LoadDeviceGlobals()
+{
+	wchar_t setting[MAX_PATH];
+
+	G->config.SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, NULL);
+	G->config.SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, NULL);
+	G->config.SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, NULL);
+
+	if (GetIniStringAndLog(L"Device", L"filter_refresh_rate", 0, setting, MAX_PATH))
+	{
+		swscanf_s(setting, L"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+			G->config.FILTER_REFRESH + 0, G->config.FILTER_REFRESH + 1, G->config.FILTER_REFRESH + 2, G->config.FILTER_REFRESH + 3, 
+			G->config.FILTER_REFRESH + 4, G->config.FILTER_REFRESH + 5, G->config.FILTER_REFRESH + 6, G->config.FILTER_REFRESH + 7, 
+			G->config.FILTER_REFRESH + 8, G->config.FILTER_REFRESH + 9);
+	}
+
+	G->config.SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, NULL);
+	G->config.SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);
+	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, NULL, GetResolutionFromNames);
+}
+
+// Cross-cluster loader: the one place a loader interleaves shaders, resources
+// and runtime writes. Source order is preserved on purpose, so the writes keep
+// their original positions among each other rather than grouping per cluster.
+static void LoadRenderingGlobals()
+{
+	wchar_t setting[MAX_PATH];
+
+	G->resources.shader_hash_type = GetIniEnumClass(L"Rendering", L"shader_hash", ShaderHashType::FNV, NULL, ShaderHashNames);
+	G->resources.texture_hash_version = GetIniInt(L"Rendering", L"texture_hash", 0, NULL);
+
+	G->resources.dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, NULL);
+	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, NULL);
+
+	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->shaders.SHADER_PATH, MAX_PATH))
+	{
+		while (G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] == L' ')
+			G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] = 0;
+		if (G->shaders.SHADER_PATH[1] != ':' && G->shaders.SHADER_PATH[0] != '\\')
+		{
+			GetModuleFileName(migoto_handle, setting, MAX_PATH);
+			wcsrchr(setting, L'\\')[1] = 0;
+			wcscat(setting, G->shaders.SHADER_PATH);
+			wcscpy(G->shaders.SHADER_PATH, setting);
+		}
+		// Create directory?
+		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
+	}
+	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
+	{
+		while (G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] == L' ')
+			G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] = 0;
+		if (G->shaders.SHADER_CACHE_PATH[1] != ':' && G->shaders.SHADER_CACHE_PATH[0] != '\\')
+		{
+			GetModuleFileName(migoto_handle, setting, MAX_PATH);
+			wcsrchr(setting, L'\\')[1] = 0;
+			wcscat(setting, G->shaders.SHADER_CACHE_PATH);
+			wcscpy(G->shaders.SHADER_CACHE_PATH, setting);
+		}
+		// Create directory?
+		CreateDirectoryEnsuringAccess(G->shaders.SHADER_CACHE_PATH);
+	}
+
+	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, NULL);
+	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, NULL);
+	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, NULL);
+
+	if (GetIniStringAndLog(L"Rendering", L"cache_resource_data", 0, setting, MAX_PATH)) {
+		if (wcscmp(setting, L"none") == 0)
+			G->resources.cache_resource_data = DataCacheBindFlags::INVALID;
+		else
+			G->resources.cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
+				(DataCacheBindFlagNames, setting, NULL);
+	}
+
+	G->resources.track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, NULL);
+	// Force enable IB and VB data caching, since efficient region hashing requires data to be in RAM.
+	if (G->resources.track_region_hashes) {
+		G->resources.cache_resource_data |= DataCacheBindFlags::INDEX_BUFFER;
+		G->resources.cache_resource_data |= DataCacheBindFlags::VERTEX_BUFFER;
+		// CB caching is not really required, but lets keep it there until everyone gets updated EFMI and XXMI Launcher.
+		G->resources.cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
+	}
+
+	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, NULL);
+	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, NULL);
+	G->shaders.assemble_signature_comments = GetIniBool(L"Rendering", L"assemble_signature_comments", false, NULL);
+	G->shaders.disassemble_undecipherable_custom_data = GetIniBool(L"Rendering", L"disassemble_undecipherable_custom_data", false, NULL);
+	G->shaders.patch_cb_offsets = GetIniBool(L"Rendering", L"patch_assembly_cb_offsets", false, NULL);
+	G->shaders.recursive_include = GetIniBoolOrInt(L"Rendering", L"recursive_include", false, NULL);
+}
+
+static void LoadExportGlobals()
+{
+	G->shaders.EXPORT_FIXED = GetIniBool(L"Rendering", L"export_fixed", false, NULL);
+	G->shaders.EXPORT_SHADERS = GetIniBool(L"Rendering", L"export_shaders", false, NULL);
+	G->shaders.EXPORT_HLSL = GetIniInt(L"Rendering", L"export_hlsl", 0, NULL);
+	G->shaders.EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, NULL);
+	G->shaders.DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, NULL);
+}
+
+// Cross-cluster pair: the clamp of config.IniParamsReg must run before the
+// decompiler copy reads it, so both writes stay together in source order.
+static void LoadIniParamGlobals()
+{
+	G->config.IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, NULL);
+	G->runtime.decompiler_settings.IniParamsReg = G->config.IniParamsReg;
+	if (G->config.IniParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
+		IniWarningW(L"Option ini_params=%i out of range\n - [%ls]\n", G->config.IniParamsReg, INI_FILENAME);
+		G->config.IniParamsReg = -1;
+	}
+}
+
+// Automatic section
+static void LoadDecompilerGlobals()
+{
+	wchar_t setting[MAX_PATH];
+
+	G->runtime.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, NULL);
+	G->runtime.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, NULL);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture1", 0, setting, MAX_PATH))
+	{
+		char buf[MAX_PATH];
+		wcstombs(buf, setting, MAX_PATH);
+		char *end = RightStripA(buf);
+		G->runtime.decompiler_settings.ZRepair_DepthTextureReg1 = *end; *(end - 1) = 0;
+		char *start = buf; while (isspace(*start)) start++;
+		G->runtime.decompiler_settings.ZRepair_DepthTexture1 = start;
+	}
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture2", 0, setting, MAX_PATH))
+	{
+		char buf[MAX_PATH];
+		wcstombs(buf, setting, MAX_PATH);
+		char *end = RightStripA(buf);
+		G->runtime.decompiler_settings.ZRepair_DepthTextureReg2 = *end; *(end - 1) = 0;
+		char *start = buf; while (isspace(*start)) start++;
+		G->runtime.decompiler_settings.ZRepair_DepthTexture2 = start;
+	}
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc1", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.ZRepair_ZPosCalc1 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc2", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.ZRepair_ZPosCalc2 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionTexture", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.ZRepair_PositionTexture = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionCalc", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.ZRepair_WorldPosCalc = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies1", 0, setting, MAX_PATH))
+	{
+		char buf[MAX_PATH];
+		wcstombs(buf, setting, MAX_PATH);
+		char *start = buf; while (isspace(*start)) ++start;
+		while (*start)
+		{
+			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+			G->runtime.decompiler_settings.ZRepair_Dependencies1.push_back(string(start, end));
+			start = end; if (*start == ',') ++start;
+		}
+	}
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies2", 0, setting, MAX_PATH))
+	{
+		char buf[MAX_PATH];
+		wcstombs(buf, setting, MAX_PATH);
+		char *start = buf; while (isspace(*start)) ++start;
+		while (*start)
+		{
+			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+			G->runtime.decompiler_settings.ZRepair_Dependencies2.push_back(string(start, end));
+			start = end; if (*start == ',') ++start;
+		}
+	}
+	if (GetIniStringAndLog(L"Rendering", L"fix_InvTransform", 0, setting, MAX_PATH))
+	{
+		char buf[MAX_PATH];
+		wcstombs(buf, setting, MAX_PATH);
+		char *start = buf; while (isspace(*start)) ++start;
+		while (*start)
+		{
+			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+			G->runtime.decompiler_settings.InvTransforms.push_back(string(start, end));
+			start = end; if (*start == ',') ++start;
+		}
+	}
+	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTextureHash", 0, setting, MAX_PATH))
+	{
+		uint32_t hash;
+		swscanf_s(setting, L"%08lx", &hash);
+		G->resources.ZBufferHashToInject = hash;
+		G->runtime.decompiler_settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
+	}
+	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform1", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.BackProject_Vector1 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform2", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.BackProject_Vector2 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.ObjectPos_ID1 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.ObjectPos_ID2 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1Multiplier", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.ObjectPos_MUL1 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2Multiplier", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.ObjectPos_MUL2 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.MatrixPos_ID1 = readStringParameter(setting);
+	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
+		G->runtime.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
+}
+
+static void LoadCommandListGlobals()
+{
+	G->runtime.constants_command_list.clear();
+	G->runtime.post_constants_command_list.clear();
+}
+
+static void LoadPresentCommandListGlobals()
+{
+	G->runtime.present_command_list.clear();
+	G->runtime.post_present_command_list.clear();
+}
+
+static void LoadClearRtvCommandListGlobals()
+{
+	G->runtime.clear_rtv_command_list.clear();
+	G->runtime.post_clear_rtv_command_list.clear();
+}
+
+static void LoadClearDsvCommandListGlobals()
+{
+	G->runtime.clear_dsv_command_list.clear();
+	G->runtime.post_clear_dsv_command_list.clear();
+}
+
+static void LoadClearUavUintCommandListGlobals()
+{
+	G->runtime.clear_uav_uint_command_list.clear();
+	G->runtime.post_clear_uav_uint_command_list.clear();
+}
+
+static void LoadClearUavFloatCommandListGlobals()
+{
+	G->runtime.clear_uav_float_command_list.clear();
+	G->runtime.post_clear_uav_float_command_list.clear();
+}
+
 void LoadConfigFile()
 {
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
@@ -4335,27 +4624,15 @@ void LoadConfigFile()
 	if (debugger)
 		install_crash_handler(debugger);
 
-	G->runtime.dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, NULL);
+	LoadLoggingGlobals();
 
 	if (GetIniBool(L"Logging", L"debug_locks", false, NULL))
 		enable_lock_dependency_checks();
 
-	G->config.gShowWarnings = GetIniBool(L"Logging", L"show_warnings", true, NULL);
-
 	// [Include]
 	LogInfo("[Include]\n");
 
-	// Allows to delay DLL initialization by given ms count
-	G->config.gDllInitializationDelay = GetIniInt(L"System", L"dll_initialization_delay", 0, NULL);
-
-	// If enabled, prevents loading of includes during initialization
-	G->config.gSkipEarlyIncludesLoad = GetIniBool(L"System", L"skip_early_includes_load", true, NULL);
-
-	// Allows to delay initial config reload (any negative number disables it)
-	G->config.gConfigInitializationDelay = GetIniInt(L"System", L"config_initialization_delay", 0, NULL);
-	if (G->config.gConfigInitializationDelay < 0) {
-		G->config.gConfigInitialized = true;
-	}
+	LoadSystemGlobals();
 
 	if (G->config.gConfigInitialized || !G->config.gSkipEarlyIncludesLoad) {
 		ParseIncludedIniFiles();
@@ -4369,27 +4646,6 @@ void LoadConfigFile()
 	// TODO: Enable this by default if wider testing goes well:
 	input_settings.check_foreground_window = GetIniBool(L"System", L"check_foreground_window", false, NULL);
 
-	// Allows to change interval between persistent vars autosaving to d3dx_user.ini (any negative number to disable it)
-	G->config.gSettingsAutoSaveInterval = GetIniInt(L"System", L"settings_auto_save_interval", 60, NULL);
-	if (G->config.gSettingsAutoSaveInterval < 0) {
-		G->config.gSettingsAutoSaveInterval = 2147483647;
-	}
-
-	// Controls whether saved values of persistent variables should be cleared when source mods are no longer detected (disabled or removed).
-	G->config.clear_unknown_settings = GetIniBool(L"System", L"clear_unknown_settings", true, NULL);
-
-	// Allows to configure fallback screen resolution to be used as return for `window_width` and `window_height`
-	G->config.gFallbackScreenWidth = GetIniInt(L"System", L"screen_width", 1920, NULL);
-	if (G->config.gFallbackScreenWidth < 640 || G->config.gFallbackScreenWidth > 15360) {
-		G->config.gFallbackScreenWidth = 1920;
-	}
-	G->config.gFallbackScreenHeight = GetIniInt(L"System", L"screen_height", 1080, NULL);
-	if (G->config.gFallbackScreenHeight < 480 || G->config.gFallbackScreenHeight > 8640) {
-		G->config.gFallbackScreenHeight = 1080;
-	}
-
-	G->runtime.gForceDetectColorSpace = GetIniBool(L"System", L"force_detect_color_space", false, NULL);
-
 	// [Input]
 	LogInfo("[Input]\n");
 	RegisterIniKeyBinding(L"Input", L"toggle_input", ToggleInput, NULL, 0, NULL);
@@ -4400,194 +4656,23 @@ void LoadConfigFile()
 
 	// [Device] (DXGI parameters)
 	LogInfo("[Device]\n");
-	G->config.SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, NULL);
-	G->config.SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, NULL);
-	G->config.SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, NULL);
+	LoadDeviceGlobals();
 
-	if (GetIniStringAndLog(L"Device", L"filter_refresh_rate", 0, setting, MAX_PATH))
-	{
-		swscanf_s(setting, L"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-			G->config.FILTER_REFRESH + 0, G->config.FILTER_REFRESH + 1, G->config.FILTER_REFRESH + 2, G->config.FILTER_REFRESH + 3, 
-			G->config.FILTER_REFRESH + 4, G->config.FILTER_REFRESH + 5, G->config.FILTER_REFRESH + 6, G->config.FILTER_REFRESH + 7, 
-			G->config.FILTER_REFRESH + 8, G->config.FILTER_REFRESH + 9);
-	}
-
-	G->config.SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, NULL);
 	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, NULL, 0, NULL);
-	RegisterIniKeyBinding(L"Device", L"force_full_screen_on_key", ForceFullScreen, NULL, 0, NULL);
-	G->config.SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, NULL);
-
-	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, NULL, GetResolutionFromNames);
 
 	hide_hardware_cursor = GetIniBool(L"Device", L"hide_cursor", false, NULL);
 
 	// [Rendering]
 	LogInfo("[Rendering]\n");
 
-	G->resources.shader_hash_type = GetIniEnumClass(L"Rendering", L"shader_hash", ShaderHashType::FNV, NULL, ShaderHashNames);
-	G->resources.texture_hash_version = GetIniInt(L"Rendering", L"texture_hash", 0, NULL);
+	LoadRenderingGlobals();
 
-	G->resources.dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, NULL);
-	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, NULL);
+	LoadExportGlobals();
 
-	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->shaders.SHADER_PATH, MAX_PATH))
-	{
-		while (G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] == L' ')
-			G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] = 0;
-		if (G->shaders.SHADER_PATH[1] != ':' && G->shaders.SHADER_PATH[0] != '\\')
-		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
-			wcscat(setting, G->shaders.SHADER_PATH);
-			wcscpy(G->shaders.SHADER_PATH, setting);
-		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
-	}
-	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
-	{
-		while (G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] == L' ')
-			G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] = 0;
-		if (G->shaders.SHADER_CACHE_PATH[1] != ':' && G->shaders.SHADER_CACHE_PATH[0] != '\\')
-		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
-			wcscat(setting, G->shaders.SHADER_CACHE_PATH);
-			wcscpy(G->shaders.SHADER_CACHE_PATH, setting);
-		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->shaders.SHADER_CACHE_PATH);
-	}
-
-	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, NULL);
-	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, NULL);
-	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, NULL);
-
-	if (GetIniStringAndLog(L"Rendering", L"cache_resource_data", 0, setting, MAX_PATH)) {
-		if (wcscmp(setting, L"none") == 0)
-			G->resources.cache_resource_data = DataCacheBindFlags::INVALID;
-		else
-			G->resources.cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
-				(DataCacheBindFlagNames, setting, NULL);
-	}
-
-	G->resources.track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, NULL);
-	// Force enable IB and VB data caching, since efficient region hashing requires data to be in RAM.
-	if (G->resources.track_region_hashes) {
-		G->resources.cache_resource_data |= DataCacheBindFlags::INDEX_BUFFER;
-		G->resources.cache_resource_data |= DataCacheBindFlags::VERTEX_BUFFER;
-		// CB caching is not really required, but lets keep it there until everyone gets updated EFMI and XXMI Launcher.
-		G->resources.cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
-	}
-
-	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, NULL);
-	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, NULL);
-	G->shaders.assemble_signature_comments = GetIniBool(L"Rendering", L"assemble_signature_comments", false, NULL);
-	G->shaders.disassemble_undecipherable_custom_data = GetIniBool(L"Rendering", L"disassemble_undecipherable_custom_data", false, NULL);
-	G->shaders.patch_cb_offsets = GetIniBool(L"Rendering", L"patch_assembly_cb_offsets", false, NULL);
-	G->shaders.recursive_include = GetIniBoolOrInt(L"Rendering", L"recursive_include", false, NULL);
-
-	G->shaders.EXPORT_FIXED = GetIniBool(L"Rendering", L"export_fixed", false, NULL);
-	G->shaders.EXPORT_SHADERS = GetIniBool(L"Rendering", L"export_shaders", false, NULL);
-	G->shaders.EXPORT_HLSL = GetIniInt(L"Rendering", L"export_hlsl", 0, NULL);
-	G->shaders.EXPORT_BINARY = GetIniBool(L"Rendering", L"export_binary", false, NULL);
-	G->shaders.DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, NULL);
-
-	G->config.IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, NULL);
-	G->runtime.decompiler_settings.IniParamsReg = G->config.IniParamsReg;
-	if (G->config.IniParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
-		IniWarningW(L"Option ini_params=%i out of range\n - [%ls]\n", G->config.IniParamsReg, INI_FILENAME);
-		G->config.IniParamsReg = -1;
-	}
+	LoadIniParamGlobals();
 
 	// Automatic section
-	G->runtime.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, NULL);
-	G->runtime.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, NULL);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture1", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-		char *end = RightStripA(buf);
-		G->runtime.decompiler_settings.ZRepair_DepthTextureReg1 = *end; *(end - 1) = 0;
-		char *start = buf; while (isspace(*start)) start++;
-		G->runtime.decompiler_settings.ZRepair_DepthTexture1 = start;
-	}
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture2", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-		char *end = RightStripA(buf);
-		G->runtime.decompiler_settings.ZRepair_DepthTextureReg2 = *end; *(end - 1) = 0;
-		char *start = buf; while (isspace(*start)) start++;
-		G->runtime.decompiler_settings.ZRepair_DepthTexture2 = start;
-	}
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc1", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ZRepair_ZPosCalc1 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc2", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ZRepair_ZPosCalc2 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionTexture", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ZRepair_PositionTexture = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionCalc", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ZRepair_WorldPosCalc = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies1", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-		char *start = buf; while (isspace(*start)) ++start;
-		while (*start)
-		{
-			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-			G->runtime.decompiler_settings.ZRepair_Dependencies1.push_back(string(start, end));
-			start = end; if (*start == ',') ++start;
-		}
-	}
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies2", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-		char *start = buf; while (isspace(*start)) ++start;
-		while (*start)
-		{
-			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-			G->runtime.decompiler_settings.ZRepair_Dependencies2.push_back(string(start, end));
-			start = end; if (*start == ',') ++start;
-		}
-	}
-	if (GetIniStringAndLog(L"Rendering", L"fix_InvTransform", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-		char *start = buf; while (isspace(*start)) ++start;
-		while (*start)
-		{
-			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-			G->runtime.decompiler_settings.InvTransforms.push_back(string(start, end));
-			start = end; if (*start == ',') ++start;
-		}
-	}
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTextureHash", 0, setting, MAX_PATH))
-	{
-		uint32_t hash;
-		swscanf_s(setting, L"%08lx", &hash);
-		G->resources.ZBufferHashToInject = hash;
-		G->runtime.decompiler_settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
-	}
-	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform1", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.BackProject_Vector1 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform2", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.BackProject_Vector2 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ObjectPos_ID1 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ObjectPos_ID2 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1Multiplier", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ObjectPos_MUL1 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2Multiplier", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.ObjectPos_MUL2 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.MatrixPos_ID1 = readStringParameter(setting);
-	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
-		G->runtime.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
+	LoadDecompilerGlobals();
 
 	if (GetIniString(L"System", L"additional_foreground_window", nullptr, setting, MAX_PATH))
 		input_settings.additional_foreground_window_title = setting;
@@ -4628,8 +4713,7 @@ void LoadConfigFile()
 	ParseResourceSections();
 
 	// Second pass for the Constants command list:
-	G->runtime.constants_command_list.clear();
-	G->runtime.post_constants_command_list.clear();
+	LoadCommandListGlobals();
 	ParseCommandList(L"Constants", &G->runtime.constants_command_list, &G->runtime.post_constants_command_list, NULL);
 
 	// Must be done after [Constants] has allocated global variables:
@@ -4650,28 +4734,23 @@ void LoadConfigFile()
 		BuildTextureOverrideDrawMaps();
 
 	LogInfo("[Present]\n");
-	G->runtime.present_command_list.clear();
-	G->runtime.post_present_command_list.clear();
+	LoadPresentCommandListGlobals();
 	ParseCommandList(L"Present", &G->runtime.present_command_list, &G->runtime.post_present_command_list, NULL);
 
 	LogInfo("[ClearRenderTargetView]\n");
-	G->runtime.clear_rtv_command_list.clear();
-	G->runtime.post_clear_rtv_command_list.clear();
+	LoadClearRtvCommandListGlobals();
 	ParseCommandList(L"ClearRenderTargetView", &G->runtime.clear_rtv_command_list, &G->runtime.post_clear_rtv_command_list, NULL);
 
 	LogInfo("[ClearDepthStencilView]\n");
-	G->runtime.clear_dsv_command_list.clear();
-	G->runtime.post_clear_dsv_command_list.clear();
+	LoadClearDsvCommandListGlobals();
 	ParseCommandList(L"ClearDepthStencilView", &G->runtime.clear_dsv_command_list, &G->runtime.post_clear_dsv_command_list, NULL);
 
 	LogInfo("[ClearUnorderedAccessViewUint]\n");
-	G->runtime.clear_uav_uint_command_list.clear();
-	G->runtime.post_clear_uav_uint_command_list.clear();
+	LoadClearUavUintCommandListGlobals();
 	ParseCommandList(L"ClearUnorderedAccessViewUint", &G->runtime.clear_uav_uint_command_list, &G->runtime.post_clear_uav_uint_command_list, NULL);
 
 	LogInfo("[ClearUnorderedAccessViewFloat]\n");
-	G->runtime.clear_uav_float_command_list.clear();
-	G->runtime.post_clear_uav_float_command_list.clear();
+	LoadClearUavFloatCommandListGlobals();
 	ParseCommandList(L"ClearUnorderedAccessViewFloat", &G->runtime.clear_uav_float_command_list, &G->runtime.post_clear_uav_float_command_list, NULL);
 
 	// Every command list is parsed now, so bind flags can be resolved
