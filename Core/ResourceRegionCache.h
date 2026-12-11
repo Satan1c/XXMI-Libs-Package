@@ -3,8 +3,9 @@
 // Region-hash cache keyed by (resource, offset, size).
 // Dropping one resource's entries never scans the whole table.
 // Lookups stay a single FlatHashMap probe.
-// Inserts and invalidations are the writers, so the caller serialises them
-// (the backend holds G->locks.mCriticalSection).
+// Inserts, invalidations and clear() are the writers and take an internal lock,
+// because they all touch keys_by_resource.
+// find_ptr stays lock-free, so a caller must not look up while a writer runs.
 //
 // Key needs ptr, offset and size members, and a region never has size 0.
 
@@ -12,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -35,6 +37,8 @@ public:
 
 	void insert(const Key &key, uint32_t hash)
 	{
+		std::lock_guard<std::mutex> guard(writers);
+
 		if (uint32_t *existing = entries.find_ptr(key)) {
 			*existing = hash;
 			return;
@@ -48,6 +52,8 @@ public:
 	// a stale hash must never outlive a write to those bytes.
 	void invalidate(uint64_t ptr, uint32_t offset, uint32_t size)
 	{
+		std::lock_guard<std::mutex> guard(writers);
+
 		auto it = keys_by_resource.find(ptr);
 		if (it == keys_by_resource.end())
 			return;
@@ -71,11 +77,14 @@ public:
 
 	void clear()
 	{
+		std::lock_guard<std::mutex> guard(writers);
+
 		entries.clear();
 		keys_by_resource.clear();
 	}
 
 private:
+	std::mutex writers;
 	FlatHashMap<Key, uint32_t, Hasher> entries;
 	std::unordered_map<uint64_t, std::vector<Key>> keys_by_resource;
 };

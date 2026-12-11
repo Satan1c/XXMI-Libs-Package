@@ -72,5 +72,19 @@ int main()
 		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) == nullptr);
 	}
 
+	// clear() also drops the per-resource index, so a stale key cannot erase a re-inserted entry:
+	{
+		Cache cache(16);
+		cache.insert({ 1, 0, 64 }, 1);
+		cache.clear();
+
+		cache.insert({ 1, 0, 64 }, 2);
+		cache.invalidate(1, 128, 16);
+		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), (uint32_t)2);
+
+		cache.invalidate(1, 0, Cache::ALL_REGIONS);
+		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) == nullptr);
+	}
+
 	return 0;
 }

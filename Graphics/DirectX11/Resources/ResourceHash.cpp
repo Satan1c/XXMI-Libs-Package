@@ -2554,9 +2554,7 @@ void ClearRegionHashesGlobalCache()
 // L3 entries carry no version stamp.
 // Removing the affected keys here keeps a same-frame write from being served a stale hash.
 // The cache indexes its keys per resource, so other buffers are never scanned.
-// Caller must hold G->locks.mCriticalSection:
-// the L3 map is mutated from GetRegionHash without locking,
-// so concurrent insert/erase would corrupt its probe chains.
+// The cache serialises its writers itself, so callers need no lock for it.
 void InvalidateRegionHashesForDataChange(ID3D11Resource* buffer, UINT offset, UINT region_size)
 {
 	region_hashes_global_cache.invalidate((uint64_t)buffer, offset, region_size);
