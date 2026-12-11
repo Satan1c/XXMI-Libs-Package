@@ -4,8 +4,7 @@
 #include <cmath>
 #include <climits>
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 void PoolIndex::Initialize(size_t pool_size)
 {
@@ -318,5 +317,4 @@ void PoolIndex::AssignSlot(size_t slot, uint32_t key, bool is_assignment, const 
 		PostponeExpiration(pool_slot, is_assignment, env);
 }
 
-}
 }

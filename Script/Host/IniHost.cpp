@@ -8,8 +8,7 @@
 #include <string>
 #include <string_view>
 
-namespace xxmi {
-namespace host {
+namespace xxmi::host {
 
 bool ParseCommandListLine(const IniCommandLine &line, std::span<const CommandParser> parsers)
 {
@@ -359,5 +358,4 @@ float GetIniFloat(IniSections &sections, std::wstring_view section,
 	return result;
 }
 
-}
 }

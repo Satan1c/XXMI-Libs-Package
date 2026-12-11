@@ -9,8 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 template<typename K, typename V, typename Hasher = std::hash<K>>
 class FlatHashMap
@@ -301,5 +300,4 @@ private:
 };
 
 
-}
 }

@@ -1,8 +1,7 @@
 // Core/FuzzyMatch.cpp
 #include "FuzzyMatch.h"
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 FuzzyMatch::FuzzyMatch()
 {
@@ -97,5 +96,4 @@ bool FuzzyMatch::matches_common(uint32_t lhs, uint32_t effective) const
 	return false;
 }
 
-} // namespace core
 } // namespace xxmi

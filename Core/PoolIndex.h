@@ -19,8 +19,7 @@
 #include "Hash.h"
 #include "EnumName.h"
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 enum class PoolIndexType : uint8_t {
 	INVALID          = 0b00000000,
@@ -95,5 +94,4 @@ private:
 	void AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
 };
 
-}
 }

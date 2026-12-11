@@ -4,8 +4,7 @@
 #include <array>
 #include <cmath>
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 float EncodeFloat30(uint32_t hash)
 {
@@ -204,5 +203,4 @@ unsigned HammingDistance(uint64_t a, uint64_t b)
 	return count;
 }
 
-}
 }

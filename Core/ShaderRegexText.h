@@ -12,8 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 typedef std::vector<std::string> ShaderRegexDeclarations;
 
@@ -110,5 +109,4 @@ inline bool update_dcl_temps(std::string *asm_text, size_t new_val)
 	return true;
 }
 
-}
 }

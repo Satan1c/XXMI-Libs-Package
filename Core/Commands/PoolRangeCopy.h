@@ -7,8 +7,7 @@
 
 #include <cstddef>
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 enum class PoolRangeCopyOrder { FORWARD, BACKWARD, NONE, INVALID };
 
@@ -48,5 +47,4 @@ inline PoolRangeCopyOrder PoolRangeCopyOrderFor(
 	return PoolRangeCopyOrder::BACKWARD;
 }
 
-}
 }

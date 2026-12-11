@@ -4,8 +4,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 // Pure hash math moved from Graphics/DirectX11/Resources/ResourceHash.cpp and
 // Graphics/DirectX11/util.h. Same results as the originals, std only.
@@ -53,5 +52,4 @@ uint32_t SpatialDistanceChebyshev(const GridPos &a, const GridPos &b);
 // std::popcount instead of the MSVC-only __popcnt64.
 unsigned HammingDistance(uint64_t a, uint64_t b);
 
-}
 }

@@ -22,8 +22,7 @@
 
 #include <cstdint>
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 enum class FuzzyMatchOp : uint32_t {
 	ALWAYS,
@@ -97,5 +96,4 @@ public:
 	bool matches_uint(uint32_t lhs) const;
 };
 
-} // namespace core
 } // namespace xxmi

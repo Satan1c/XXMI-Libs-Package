@@ -10,8 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace xxmi {
-namespace core {
+namespace xxmi::core {
 
 struct IniParamComponent {
 	enum class Type { INVALID = -1, X, Y, Z, W };
@@ -106,5 +105,4 @@ inline bool ParseIniParamName(const wchar_t *name, IniParamRef *out)
 	return true;
 }
 
-}
 }
