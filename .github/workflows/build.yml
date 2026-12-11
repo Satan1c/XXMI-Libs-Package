@@ -262,13 +262,6 @@ jobs:
   portable-tests:
     runs-on: ubuntu-latest
 
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - compiler: clang++
-          - compiler: g++
-
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -283,6 +276,10 @@ jobs:
           "$RUNNER_TEMP/cmake-4.5.1-linux-x86_64/bin/cmake" --version | head -1
 
       - name: Configure, build and test
-        # Same entry point developers use (make test); CI only pins the
-        # compiler for the matrix and scales jobs to the runner.
-        run: make test JOBS=$(nproc) COMPILER=${{ matrix.compiler }}
+        # Same presets as the Makefile test target, one build dir per compiler.
+        run: |
+          for preset in portable-clang portable-gcc; do
+            cmake --preset "$preset"
+            cmake --build --preset "$preset" --parallel "$(nproc)"
+            ctest --preset "$preset"
+          done
