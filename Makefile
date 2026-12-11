@@ -1,7 +1,6 @@
 # Thin wrapper around CMake for the portable layers (Core, Script,
 # Graphics/Common, Vulkan skeleton, DX12 script backend) and their CTest
-# suite. Mirrors tools/build.ps1's role for the MSBuild path; the two
-# systems share no state.
+# suite. Mirrors the MSBuild path's role; the two systems share no state.
 #
 # Build dir build/portable is gitignored (.gitignore:26 "build/").
 
