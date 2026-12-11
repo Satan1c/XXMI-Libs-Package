@@ -298,6 +298,12 @@
     <ClCompile Include="ReShadeRuntime12.cpp">
       <Filter>DX12 Bootstrap</Filter>
     </ClCompile>
+    <ClCompile Include="..\DllMainCommon.cpp">
+      <Filter>DX12 Bootstrap</Filter>
+    </ClCompile>
+    <ClCompile Include="..\ReShadeRuntimeCommon.cpp">
+      <Filter>DX12 Bootstrap</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Graphics\DirectX11\globals.h" />
@@ -392,6 +398,7 @@
       <Filter>Configuration</Filter>
     </ClInclude>
     <ClInclude Include="..\DllMain.h" />
+    <ClInclude Include="..\DllMainCommon.h" />
     <ClInclude Include="..\..\..\Graphics\DirectX11\Resources\ResourceHash.h">
       <Filter>Resource Handling</Filter>
     </ClInclude>

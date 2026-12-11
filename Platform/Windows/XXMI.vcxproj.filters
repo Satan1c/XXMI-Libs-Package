@@ -89,6 +89,7 @@
       <Filter>Configuration</Filter>
     </ClCompile>
     <ClCompile Include="DllMain.cpp" />
+    <ClCompile Include="DllMainCommon.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
@@ -102,6 +103,9 @@
       <Filter>Hooking</Filter>
     </ClCompile>
     <ClCompile Include="ReShadeRuntime.cpp">
+      <Filter>Hooking</Filter>
+    </ClCompile>
+    <ClCompile Include="ReShadeRuntimeCommon.cpp">
       <Filter>Hooking</Filter>
     </ClCompile>
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_impl_device.cpp">
@@ -396,6 +400,7 @@
       <Filter>Configuration</Filter>
     </ClInclude>
     <ClInclude Include="DllMain.h" />
+    <ClInclude Include="DllMainCommon.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h">
       <Filter>Resource Handling</Filter>
     </ClInclude>

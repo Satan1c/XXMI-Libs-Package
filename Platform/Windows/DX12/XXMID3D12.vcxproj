@@ -142,6 +142,7 @@
     <ClCompile Include="..\..\..\Graphics\DirectX12\D3D12Device.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX11\Resources\DHash64Gpu.cpp" />
     <ClCompile Include="DllMain12.cpp" />
+    <ClCompile Include="..\DllMainCommon.cpp" />
     <ClCompile Include="..\..\..\Graphics\DXGI\dxgi.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX11\D3D11Context.cpp" />
@@ -151,6 +152,7 @@
     <ClCompile Include="..\..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp" />
     <ClCompile Include="..\IniFile.cpp" />
     <ClCompile Include="ReShadeRuntime12.cpp" />
+    <ClCompile Include="..\ReShadeRuntimeCommon.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX11\IniHandler.cpp" />
     <ClCompile Include="..\input.cpp" />
@@ -254,6 +256,7 @@
     <ClInclude Include="..\cursor.h" />
     <ClInclude Include="..\..\..\Graphics\DirectX11\Resources\DHash64Gpu.h" />
     <ClInclude Include="..\DllMain.h" />
+    <ClInclude Include="..\DllMainCommon.h" />
     <ClInclude Include="..\..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.h" />
     <ClInclude Include="..\..\..\Graphics\DirectX11\globals.h" />
     <ClInclude Include="..\..\..\Graphics\DirectX11\D3D11Context.h" />
