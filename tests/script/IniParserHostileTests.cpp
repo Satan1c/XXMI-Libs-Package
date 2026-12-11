@@ -97,5 +97,36 @@ int main()
 	EXPECT_EQ(eqkv.begin()->first, std::wstring(L"=value"));
 	EXPECT_EQ(eqkv.begin()->second, std::wstring(L"value"));
 
+	// A bare "[" with no closing bracket previously threw std::out_of_range
+	// from substr(npos, ...) (first == npos, last < first). It must now be
+	// diagnosed like any other malformed line, not abort the parse. Pin the
+	// warning text and that a following valid section still parses:
+	warnings.clear();
+	IniSections bare;
+	std::wistringstream bs(L"[\nkey = v\n[Settings]\nkey = v\n");
+	ParseIniStream(bare, bs, nullptr, policy);
+	EXPECT_EQ(warnings.size(), (size_t)2);
+	EXPECT_EQ(warnings[0], std::wstring(L"Empty section name: \"[\"\n"));
+	EXPECT_EQ(warnings[1], std::wstring(L"Entry outside of section: key = v\n - []\n"));
+
+	warnings.clear();
+	IniSections bare2;
+	std::wistringstream bs2(L"[   \n[Settings]\nkey = v\n");
+	ParseIniStream(bare2, bs2, nullptr, policy);
+	EXPECT_EQ(warnings.size(), (size_t)1);
+	// The stream-level trim removes the trailing spaces, so the reported
+	// line is "[" either way:
+	EXPECT_EQ(warnings[0], std::wstring(L"Empty section name: \"[\"\n"));
+
+	// "[]" also lands in the empty-name branch: the name is genuinely empty,
+	// and creating a section called "" would be worse than diagnosing it:
+	warnings.clear();
+	IniSections empty_name;
+	std::wistringstream es2(L"[]\n");
+	ParseIniStream(empty_name, es2, nullptr, policy);
+	EXPECT_EQ(warnings.size(), (size_t)1);
+	EXPECT_EQ(warnings[0], std::wstring(L"Empty section name: \"[]\"\n"));
+	EXPECT_TRUE(empty_name.empty());
+
 	return 0;
 }
