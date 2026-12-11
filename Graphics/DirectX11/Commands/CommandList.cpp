@@ -850,8 +850,7 @@ bool ParseStoreCommand(const wchar_t* section,
 	if (!args.PeekToken(&dst_var_token, CommandArgumentReader::PeekMode::Argument))
 		return args.Fail();
 
-	// TODO C++20: if (dst_var_token.ends_with(L']') && dst_var_token.starts_with(L"$pool")) 
-	if (dst_var_token.back() == L']' && dst_var_token.compare(0, 5, L"$pool") == 0)
+	if (dst_var_token.ends_with(L']') && dst_var_token.starts_with(L"$pool"))
 	{
 		// DST var is pool variable, e.g. `$PoolFoo[$index]`.
 		if (!args.GetTarget(&operation->pool_var, true))
