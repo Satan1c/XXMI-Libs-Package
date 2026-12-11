@@ -20,7 +20,7 @@ ID3D11Resource* xxmi::d3d11::D3D11Context::RecordResourceViewStats(ID3D11View *v
 	if (!resource)
 		return NULL;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		// We are using the original resource hash for stat collection - things
 		// get tricky otherwise
@@ -31,7 +31,7 @@ ID3D11Resource* xxmi::d3d11::D3D11Context::RecordResourceViewStats(ID3D11View *v
 		if (orig_hash)
 			resource_info->insert(orig_hash);
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	return resource;
 }
@@ -94,13 +94,13 @@ void xxmi::d3d11::D3D11Context::RecordShaderResourceUsage(std::map<UINT64, Shade
 
 	(_orig->*GetShaderResources)(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, views);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		info = &ShaderInfo[currentShader];
 		_RecordShaderResourceUsage(info, views);
 		RecordPeerShaders(&info->PeerShaders, currentShader);
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
@@ -143,7 +143,7 @@ void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
 		RecordShaderResourceUsage<&ID3D11DeviceContext::PSGetShaderResources>
 			(G->mPixelShaderInfo, mCurrentPixelShader);
 
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			info = &G->mPixelShaderInfo[mCurrentPixelShader];
 
 			for (selectedRenderTargetPos = 0; selectedRenderTargetPos < mCurrentRenderTargets.size(); ++selectedRenderTargetPos) {
@@ -167,7 +167,7 @@ void xxmi::d3d11::D3D11Context::RecordGraphicsShaderStats()
 					}
 				}
 			}
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -191,7 +191,7 @@ void xxmi::d3d11::D3D11Context::RecordComputeShaderStats()
 	_orig->CSGetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, srvs);
 	_orig->CSGetUnorderedAccessViews(0, num_uavs, uavs);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		info = &G->mComputeShaderInfo[mCurrentComputeShader];
 		_RecordShaderResourceUsage(info, srvs);
@@ -209,7 +209,7 @@ void xxmi::d3d11::D3D11Context::RecordComputeShaderStats()
 		if (Profiling::mode == Profiling::Mode::SUMMARY)
 			Profiling::end(&profiling_state, &Profiling::stat_overhead);
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *target, UINT view_num)
@@ -227,7 +227,7 @@ void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *t
 	if (!resource)
 		return;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		// We are using the original resource hash for stat collection - things
 		// get tricky otherwise
@@ -243,7 +243,7 @@ void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *t
 		G->mRenderTargetInfo.insert(orig_hash);
 
 out_unlock:
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 void xxmi::d3d11::D3D11Context::RecordDepthStencil(ID3D11DepthStencilView *target)
@@ -261,7 +261,7 @@ void xxmi::d3d11::D3D11Context::RecordDepthStencil(ID3D11DepthStencilView *targe
 
 	target->GetDesc(&desc);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		// We are using the original resource hash for stat collection - things
 		// get tricky otherwise
@@ -272,7 +272,7 @@ void xxmi::d3d11::D3D11Context::RecordDepthStencil(ID3D11DepthStencilView *targe
 		mCurrentDepthTarget = resource;
 		G->mDepthTargetInfo.insert(orig_hash);
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
@@ -291,7 +291,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
 
 	 // Register hashes of vertex buffers for browsing in Shader Hunting Mode.
 	 if (G->hunting == HUNTING_MODE_ENABLED) {
-		 EnterCriticalSectionPretty(&G->mCriticalSection);
+		 EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		 for (UINT i = StartSlot; (i < StartSlot + NumBuffers) && (i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT); i++) {
 			 UINT idx = i - StartSlot;
 			 if (ppVertexBuffers && ppVertexBuffers[idx]) {
@@ -302,7 +302,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
 				 mCurrentVertexBuffers[i] = 0;
 			 }
 		 }
-		 LeaveCriticalSection(&G->mCriticalSection);
+		 LeaveCriticalSection(&G->locks.mCriticalSection);
 	 }
 
 	 // Store raw binding for current vertex buffers. Usage:
@@ -362,11 +362,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargets(THIS_
 	Profiling::State profiling_state;
 
 	if (G->hunting == HUNTING_MODE_ENABLED) {
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			mCurrentRenderTargets.clear();
 			mCurrentDepthTarget = NULL;
 			mCurrentPSNumUAVs = 0;
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 
 		if (G->DumpUsage) {
 			if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -409,7 +409,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargetsAndUnorderedAcc
 	Profiling::State profiling_state;
 
 	if (G->hunting == HUNTING_MODE_ENABLED) {
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		if (NumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL) {
 			mCurrentRenderTargets.clear();
@@ -437,7 +437,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargetsAndUnorderedAcc
 			// TODO: Record UAV stats
 		}
 
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
 	_orig->OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs, ppRenderTargetViews, pDepthStencilView,

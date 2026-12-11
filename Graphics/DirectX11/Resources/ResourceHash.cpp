@@ -822,13 +822,13 @@ ResourceHandleInfo* GetResourceHandleInfo(ID3D11Resource *resource)
 	std::unordered_map<ID3D11Resource *, ResourceHandleInfo>::iterator j;
 	ResourceHandleInfo* ret = NULL;
 
-	EnterCriticalSectionPretty(&G->mResourcesLock);
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
 	j = lookup_resource_handle_info(resource);
 	if (j != G->mResources.end())
 		ret = &j->second;
 
-	LeaveCriticalSection(&G->mResourcesLock);
+	LeaveCriticalSection(&G->locks.mResourcesLock);
 
 	return ret;
 }
@@ -889,7 +889,7 @@ void UpdateTextureSubresourceState(ID3D11Resource* resource, UINT subresource, b
         return;
 
 	{
-		CriticalSectionGuard(&G->mResourcesLock);
+		CriticalSectionGuard(&G->locks.mResourcesLock);
 
 		ResourceHandleInfo* info = FindTrackedTexture2DNoLock(resource);
 
@@ -906,7 +906,7 @@ void UpdateTextureResourceStateFromCopy(ID3D11Resource* dstResource, ID3D11Resou
 		return;
 
 	{
-		CriticalSectionGuard(&G->mResourcesLock);
+		CriticalSectionGuard(&G->locks.mResourcesLock);
 
 		ResourceHandleInfo* dstInfo = FindTrackedTexture2DNoLock(dstResource);
 
@@ -999,7 +999,7 @@ void UpdateTextureGenerateMipsState(ID3D11ShaderResourceView* pShaderResourceVie
 		return;
 
 	{
-		CriticalSectionGuard(&G->mResourcesLock);
+		CriticalSectionGuard(&G->locks.mResourcesLock);
 
 		ResourceHandleInfo* info = FindTrackedTexture2DNoLock(resource);
 
@@ -1018,7 +1018,7 @@ void UpdateTextureSubresourceStateFromResolve(ID3D11Resource* pDstResource, UINT
 		return;
 
 	{
-		CriticalSectionGuard(&G->mResourcesLock);
+		CriticalSectionGuard(&G->locks.mResourcesLock);
 
 		ResourceHandleInfo* dstInfo = FindTrackedTexture2DNoLock(pDstResource);
 
@@ -1116,7 +1116,7 @@ void UpdateTextureSubresourceStateFromCopy(
 	const bool discard = (CopyFlags & D3D11_COPY_DISCARD) != 0;
 
 	{
-		CriticalSectionGuard(&G->mResourcesLock);
+		CriticalSectionGuard(&G->locks.mResourcesLock);
 
 		ResourceHandleInfo* dstInfo = FindTrackedTexture2DNoLock(pDstResource);
 
@@ -1276,7 +1276,7 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 	if (dim != D3D11_RESOURCE_DIMENSION_TEXTURE2D && dim != D3D11_RESOURCE_DIMENSION_TEXTURE3D)
 		goto out_profile;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	dst_handle_info = GetResourceHandleInfo(dest);
 	if (!dst_handle_info)
@@ -1379,7 +1379,7 @@ void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 	}
 
 out_unlock:
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 out_profile:
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -1405,7 +1405,7 @@ void UpdateResourceHashFromCPU(ID3D11Resource *resource,
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	info = GetResourceHandleInfo(resource);
 	if (!info)
@@ -1460,7 +1460,7 @@ void UpdateResourceHashFromCPU(ID3D11Resource *resource,
 	LogDebug("  old hash: %08x new hash: %08x\n", old_hash, info->hash);
 
 out_unlock:
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::hash_tracking_overhead);
@@ -1478,7 +1478,7 @@ void PropagateResourceHash(ID3D11Resource *dst, ID3D11Resource *src)
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	dst_info = GetResourceHandleInfo(dst);
 	if (!dst_info)
@@ -1533,7 +1533,7 @@ void PropagateResourceHash(ID3D11Resource *dst, ID3D11Resource *src)
 	LogDebug("  old hash: %08x new hash: %08x\n", old_hash, dst_info->hash);
 
 out_unlock:
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::hash_tracking_overhead);
@@ -1621,9 +1621,9 @@ ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 		// lock held to protect it's notices data structure.      //
 		//                                                        //
 		////////////////////////////////////////////////////////////
-		EnterCriticalSectionPretty(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 		G->mResources.erase(resource);
-		LeaveCriticalSection(&G->mResourcesLock);
+		LeaveCriticalSection(&G->locks.mResourcesLock);
 		delete this;
 	}
 	return ret;
@@ -1952,9 +1952,9 @@ static uint32_t get_hash_for_resource(ID3D11Resource* resource)
 	if (!resource)
 		return 0;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	uint32_t hash = GetResourceHash(resource);
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	return hash;
 }
@@ -2056,7 +2056,7 @@ static void collect_fuzzy_texture_overrides_for_resource(ID3D11Resource *resourc
 
 void InvalidateTextureOverrideCandidates()
 {
-	EnterCriticalSectionPretty(&G->mResourcesLock);
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
 	for (auto &entry : G->mResources) {
 		entry.second.texture_override_candidates_valid = false;
@@ -2064,10 +2064,10 @@ void InvalidateTextureOverrideCandidates()
 		entry.second.texture_override_candidates.fuzzy_matches.clear();
 	}
 
-	LeaveCriticalSection(&G->mResourcesLock);
+	LeaveCriticalSection(&G->locks.mResourcesLock);
 }
 
-// Must be called with G->mCriticalSection held, and the returned candidates
+// Must be called with G->locks.mCriticalSection held, and the returned candidates
 // read before releasing it: they are built and stored in ResourceHandleInfo
 // here, so concurrent draws on deferred contexts must not race on them.
 //
@@ -2124,7 +2124,7 @@ void find_fuzzy_texture_overrides_for_resource(ID3D11Resource *resource, Texture
 		Profiling::start(&profiling_state);
 	}
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
 	if (candidates) {
 		for (TextureOverride *to : candidates->fuzzy_matches) {
@@ -2132,7 +2132,7 @@ void find_fuzzy_texture_overrides_for_resource(ID3D11Resource *resource, Texture
 				matches->push_back(to);
 		}
 	}
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY) {
 		Profiling::end(&profiling_state, &Profiling::texture_override_candidates_lookup_overhead);
@@ -2201,7 +2201,7 @@ void find_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverri
 	// Hash matches first, then fuzzy matches, as the uncached lookup did.
 	// Resources without handle info (custom resources, back buffer, shared
 	// resources) have no candidates and match nothing:
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
 	if (candidates) {
 		if (candidates->hash_matches) {
@@ -2215,7 +2215,7 @@ void find_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverri
 				matches->push_back(to);
 		}
 	}
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY) {
 		Profiling::end(&profiling_state, &Profiling::texture_override_candidates_lookup_overhead);
@@ -2628,7 +2628,7 @@ UINT ResourceHandleInfo::FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT m
 // Used when the underlying resource contents may have changed.
 void ClearResourceRegionHashCache(ID3D11Resource* resource)
 {
-	CriticalSectionGuard(&G->mCriticalSection);
+	CriticalSectionGuard(&G->locks.mCriticalSection);
 	ResourceHandleInfo* info = GetResourceHandleInfo(resource);
 	if (!info)
 		return;
@@ -2699,9 +2699,9 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 
 	// Store a CPU copy of the entire buffer so region hashes can be
 	// computed without re-mapping the resource multiple times.
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	handle_info->SetDataCache(copy, desc.ByteWidth);
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	//handle_info->cached_data_hash = crc32c_hw(0, handle_info->cached_data, handle_info->cached_data_size);
 	//LogInfo("Fallback CacheBufferData size=%d, hash=%08lx, data_hash=%08lx, pResource=0x%p\n", desc.ByteWidth, handle_info->hash, handle_info->cached_data_hash, buffer);
@@ -2771,12 +2771,12 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 		return *h;
 	}
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	// Acquire HandleInfo. For dozens of thousands of handles in unordered_map, usually it's more expensive than L3 cache lookup. 
 	ResourceHandleInfo* handle_info = (custom_resource == nullptr) ? GetResourceHandleInfo(buffer) : custom_resource->GetHandleInfo();
 	if (!handle_info) {
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return 0;
 	}
 
@@ -2787,14 +2787,14 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
 	if (hash) {
 		region_hashes_global_cache.insert(level_3_cache_key, hash);
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		//LogInfo("GetRegionHash: From L2 cache: hash=%08lx, offset=%d, size=%d, full_hash=%08lx, pResource=0x%p, cache_size=%d \n", hash, offset, size, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
 		return hash;
 	}
 
 	// Check if cached buffer snapshot exists in RAM
 	if (!handle_info->cached_data_size) {
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
 			if (!CacheBufferData(context, buffer, handle_info)) {
@@ -2805,12 +2805,12 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 			// Avoid stalling GPU for custom resources if data is not available.
 			return 0;
 		}
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	}
 
 	// Pointer to the start of the requested region within the cached buffer cannot be outside of upper bound.
 	if (offset >= handle_info->cached_data_size) {
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return 0;
 	}
 
@@ -2831,7 +2831,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	// Store computed region hash in the L3 cache (global per-frame).
 	region_hashes_global_cache.insert(level_3_cache_key, hash);
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	//LogInfo("GetRegionHash: New hash: frame=%d, hash=%08lx, offset=%d, size=%d, full_hash=%08lx, pResource=0x%p, cache_size=%d, data_hash=%08lx \n", G->timing.frame_no, hash, offset, size, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize(), handle_info->cached_data_hash);
 
@@ -2868,12 +2868,12 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 	//	return *h;
 	//}
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	// Acquire HandleInfo. For dozens of thousands of handles in unordered_map, usually it's more expensive than L3 cache lookup. 
 	ResourceHandleInfo* handle_info = (custom_resource == nullptr) ? GetResourceHandleInfo(buffer) : custom_resource->GetHandleInfo();
 	if (!handle_info) {
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return 0;
 	}
 
@@ -2884,14 +2884,14 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
 	if (hash) {
 		//region_hashes_global_cache.insert(level_3_cache_key, hash);
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		//LogInfo("GetSpatialHash: From L2 cache: hash=%08lx, full_hash=%08lx, pResource=0x%p, cache_size=%d \n", hash, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
 		return hash;
 	}
 
 	// Check if cached buffer snapshot exists in RAM
 	if (!handle_info->cached_data_size) {
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
 			if (!CacheBufferData(context, buffer, handle_info)) {
@@ -2903,7 +2903,7 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 			// Avoid stalling GPU for custom resources if data is not available.
 			return 0;
 		}
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	}
 
 	// Calculate the minimal buffer size required to fit requested X Y Z offsets.
@@ -2911,7 +2911,7 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 
 	// Ensure upper bound does not exceed buffer size.
 	if (min_buffer_size >= handle_info->cached_data_size) {
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return 0;
 	}
 
@@ -2928,7 +2928,7 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 	// Store computed region hash in the L3 cache (global per-frame).
 	//region_hashes_global_cache.insert(level_3_cache_key, hash);
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	//LogInfo("GetSpatialHash: New hash: frame=%d, hash=%08lx, x=%.3f, y=%.3f, z=%.3f, full_hash=%08lx, pResource=0x%p, cache_size=%d\n", G->timing.frame_no, hash, data[offset_x], data[offset_y], data[offset_z], handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
 
@@ -2976,7 +2976,7 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT
 
 	// Check the cache and select a mip while holding the global lock.
 	{
-		CriticalSectionGuard(&G->mCriticalSection);
+		CriticalSectionGuard(&G->locks.mCriticalSection);
 
 		handle_info = GetResourceHandleInfo(resource);
 
@@ -3027,7 +3027,7 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT
 
 		// Store the computed hash.
 		{
-			CriticalSectionGuard(&G->mCriticalSection);
+			CriticalSectionGuard(&G->locks.mCriticalSection);
 
 			handle_info = GetResourceHandleInfo(resource);
 

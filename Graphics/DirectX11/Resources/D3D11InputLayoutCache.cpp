@@ -5,19 +5,19 @@
 
 xxmi::d3d11::D3D11InputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(uint64_t hash)
 {
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	auto it = mInputLayoutCache.find(hash);
 
 	if (it == mInputLayoutCache.end()) {
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return nullptr;
 	}
 
 	xxmi::d3d11::D3D11InputLayout* layout = it->second;
 	layout->AddRef();
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	return layout;
 }
@@ -27,23 +27,23 @@ void xxmi::d3d11::D3D11Device::CacheInputLayout(uint64_t hash, D3D11InputLayout*
 	if (!layout)
 		return;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	auto result = mInputLayoutCache.emplace(hash, layout);
 
 	if (result.second)
 		layout->AddRef();
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 void xxmi::d3d11::D3D11Device::ClearInputLayoutCache()
 {
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	auto cache = std::move(mInputLayoutCache);
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	for (auto& entry : cache)
 	{

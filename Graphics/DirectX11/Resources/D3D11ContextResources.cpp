@@ -89,9 +89,9 @@ bool xxmi::d3d11::D3D11Context::MapDenyCPURead(
 	if (G->mTextureOverrideMap.empty())
 		return false;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		hash = GetResourceHash(pResource);
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	i = lookup_textureoverride(hash);
 	if (i == G->mTextureOverrideMap.end())
@@ -253,12 +253,12 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 	if (!data || !size)
 		return;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	ResourceHandleInfo* info = GetResourceHandleInfo(pResource);
 
 	if (!info) {
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return;
 	}
 
@@ -268,7 +268,7 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 	if (deallocate_diverted_memory)
 		*deallocate_diverted_memory = false;
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	//LogInfo("Unmap CacheBufferData size=%d, hash=%08lx, data_hash=%08lx, pResource=0x%p\n", size, info->hash, info->cached_data_hash, pResource);
 }
@@ -388,10 +388,10 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, U
 
 	srcTex->GetDesc(&srcDesc);
 	dstTex->GetDesc(&dstDesc);
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		srcHash = GetResourceHash(srcTex);
 		dstHash = GetResourceHash(dstTex);
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	LogDebug("CopySubresourceRegion %08lx (%u:%u x %u:%u / %u x %u) -> %08lx (%u x %u / %u x %u)\n",
 			srcHash, pSrcBox->left, pSrcBox->right, pSrcBox->top, pSrcBox->bottom, srcDesc.Width, srcDesc.Height,
@@ -439,7 +439,7 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 	}
 
 	{
-		CriticalSectionGuard(&G->mCriticalSection);
+		CriticalSectionGuard(&G->locks.mCriticalSection);
 
 		ResourceHandleInfo* src_info = GetResourceHandleInfo(pSrcResource);
 		ResourceHandleInfo* dst_info = GetResourceHandleInfo(pDstResource);

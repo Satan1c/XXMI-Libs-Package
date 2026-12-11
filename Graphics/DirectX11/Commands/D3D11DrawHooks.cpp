@@ -122,11 +122,11 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 					}
 				}
 				// Register Vertex Buffers hashes under the same lock.
-				EnterCriticalSectionPretty(&G->mCriticalSection);
+				EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 				for (UINT i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
 					RegisterVisitedVertexBufferNoLock(mCurrentVertexBuffers[i], i);
 				}
-				LeaveCriticalSection(&G->mCriticalSection);
+				LeaveCriticalSection(&G->locks.mCriticalSection);
 			}
 		}
 
@@ -140,7 +140,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		if (G->DumpUsage)
 			RecordGraphicsShaderStats();
 
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		{
 			// Selection
 			if (G->mSelectedVertexBuffer != 0 && G->mSelectedVertexBuffer != UINT32_MAX) {
@@ -232,7 +232,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 				}
 			}
 		}
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
 	if (!G->fix_enabled)

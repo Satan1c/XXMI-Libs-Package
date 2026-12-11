@@ -175,7 +175,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 
 	if (hr == S_OK && ppBuffer && *ppBuffer)
 	{
-		EnterCriticalSectionPretty(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 			ResourceHandleInfo *handle_info = &G->mResources[*ppBuffer];
 			new ResourceReleaseTracker(*ppBuffer);
 			handle_info->type = D3D11_RESOURCE_DIMENSION_BUFFER;
@@ -188,14 +188,14 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 			// if (pDesc)
 			//	memcpy(&handle_info->descBuf, pDesc, sizeof(D3D11_BUFFER_DESC));
 
-		LeaveCriticalSection(&G->mResourcesLock);
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			// For stat collection and hash contamination tracking:
 			if (G->hunting && pDesc) {
 				G->mResourceInfo[hash] = *pDesc;
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 	return hr;
 }
@@ -224,7 +224,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_
 
 	if (hr == S_OK && ppTexture1D && *ppTexture1D)
 	{
-		EnterCriticalSectionPretty(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 			ResourceHandleInfo *handle_info = &G->mResources[*ppTexture1D];
 			new ResourceReleaseTracker(*ppTexture1D);
 			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE1D;
@@ -235,15 +235,15 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_
 			// TODO: For hash tracking if we ever need it for Texture1Ds:
 			// if (pDesc)
 			// 	memcpy(&handle_info->desc1D, pDesc, sizeof(D3D11_TEXTURE1D_DESC));
-		LeaveCriticalSection(&G->mResourcesLock);
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 			// For stat collection and hash contamination tracking:
 			if (G->hunting && pDesc) {
 				G->mResourceInfo[hash] = *pDesc;
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 	return hr;
 }
@@ -337,7 +337,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 		D3D11_TEXTURE2D_DESC actualDesc = {};
 		(*ppTexture2D)->GetDesc(&actualDesc);
 
-		EnterCriticalSectionPretty(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 			ResourceHandleInfo *handle_info = &G->mResources[*ppTexture2D];
 			new ResourceReleaseTracker(*ppTexture2D);
 			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE2D;
@@ -347,14 +347,14 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 			handle_info->InitializeSubresourceTracking(actualDesc.MipLevels, actualDesc.ArraySize, pInitialData != nullptr);
 			if (pDesc)
 				memcpy(&handle_info->desc2D, pDesc, sizeof(D3D11_TEXTURE2D_DESC));
-		LeaveCriticalSection(&G->mResourcesLock);
+		LeaveCriticalSection(&G->locks.mResourcesLock);
 
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			if (G->hunting && pDesc) {
 				G->mResourceInfo[hash] = *pDesc;
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
 	return hr;
@@ -402,7 +402,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 	// Register texture.
 	if (hr == S_OK && ppTexture3D)
 	{
-		EnterCriticalSectionPretty(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 			ResourceHandleInfo *handle_info = &G->mResources[*ppTexture3D];
 			new ResourceReleaseTracker(*ppTexture3D);
 			handle_info->type = D3D11_RESOURCE_DIMENSION_TEXTURE3D;
@@ -411,13 +411,13 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 			handle_info->data_hash = data_hash;
 			if (pDesc)
 				memcpy(&handle_info->desc3D, pDesc, sizeof(D3D11_TEXTURE3D_DESC));
-		LeaveCriticalSection(&G->mResourcesLock);
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			if (G->hunting && pDesc) {
 				G->mResourceInfo[hash] = *pDesc;
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
 	LogInfo("  returns result = %x\n", hr);
@@ -434,7 +434,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShaderResourceView(ID3
 	// Check for depth buffer view.
 	if (hr == S_OK && G->ZBufferHashToInject && ppSRView)
 	{
-		EnterCriticalSectionPretty(&G->mResourcesLock);
+		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 		unordered_map<ID3D11Resource *, ResourceHandleInfo>::iterator i = lookup_resource_handle_info(pResource);
 		if (i != G->mResources.end() && i->second.hash == G->ZBufferHashToInject)
 		{
@@ -442,7 +442,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShaderResourceView(ID3
 
 			mZBufferResourceView = *ppSRView;
 		}
-		LeaveCriticalSection(&G->mResourcesLock);
+		LeaveCriticalSection(&G->locks.mResourcesLock);
 	}
 
 	LogDebug("  returns result = %x\n", hr);

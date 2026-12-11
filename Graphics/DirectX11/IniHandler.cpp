@@ -2299,7 +2299,7 @@ static void ParseShaderOverrideSections()
 	// Lock entire routine. This can be re-inited live.  These shaderoverrides
 	// are unlikely to be changing much, but for consistency.
 	//  We actually already lock the entire config reload, so this is redundant -DSS
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	G->mShaderOverrideMap.clear();
 
@@ -2352,7 +2352,7 @@ static void ParseShaderOverrideSections()
 
 		warn_deprecated_shaderoverride_options(id, override);
 	}
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 // Oh C++, do you really not have a .split() in your standard library?
@@ -3223,7 +3223,7 @@ static void ParseTextureOverrideSections()
 	// Lock entire routine, this can be re-inited.  These shaderoverrides
 	// are unlikely to be changing much, but for consistency.
 	//  We actually already lock the entire config reload, so this is redundant -DSS
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	G->mTextureOverrideMap.clear();
 	G->mFuzzyTextureOverrides.clear();
@@ -3298,7 +3298,7 @@ static void ParseTextureOverrideSections()
 			registered_command_lists.push_back(&to.post_command_list);
 		}
 	}
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 // https://msdn.microsoft.com/en-us/library/windows/desktop/ff476088(v=vs.85).aspx
@@ -4919,7 +4919,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		// Serialize config reload against other threads that may access the global
 		// configuration state. ReloadConfig() replaces/clears many global structures,
 		// so they must not be observed in a partially reloaded state.
-		CriticalSectionGuard(&G->mCriticalSection);
+		CriticalSectionGuard(&G->locks.mCriticalSection);
 
 		// Clears any notices currently displayed on the overlay. This ensures
 		// that any notices that haven't timed out yet (e.g. from a previous
@@ -5003,7 +5003,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	// has fully established which variables are recognised before deciding
 	// whether unknown variables should be retained or removed.
 	{
-		CriticalSectionGuard(&G->mCriticalSection);
+		CriticalSectionGuard(&G->locks.mCriticalSection);
 		HandleUnknownPersistentSettings();
 	}
 

@@ -148,10 +148,10 @@ void InitializeDLL()
 
 	std::call_once(init_flag, []()
 	{
-		InitializeCriticalSectionPretty(&G->mCriticalSection);
-		InitializeCriticalSectionPretty(&G->mResourcesLock);
+		InitializeCriticalSectionPretty(&G->locks.mCriticalSection);
+		InitializeCriticalSectionPretty(&G->locks.mResourcesLock);
 		InitializeCriticalSectionPretty(&resource_creation_mode_lock);
-		InitializeCriticalSectionPretty(&G->mShaderBindingsLock);
+		InitializeCriticalSectionPretty(&G->locks.mShaderBindingsLock);
 
 		const char* default_locale = setlocale(LC_CTYPE, nullptr);
 		G->config.gDefaultLocale = default_locale ? default_locale : "";

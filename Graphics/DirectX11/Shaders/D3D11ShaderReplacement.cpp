@@ -782,9 +782,9 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(UINT64 hash,
 			// because we will use this in CopyToFixes and ShaderRegex in the
 			// event that the shader is deleted.
 			memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
-			EnterCriticalSectionPretty(&G->mCriticalSection);
+			EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			RegisterForReload(*ppShader, hash, shaderType, shaderModel, pClassLinkage, blob, ftWrite, headerLine, false);
-			LeaveCriticalSection(&G->mCriticalSection);
+			LeaveCriticalSection(&G->locks.mCriticalSection);
 		}
 	}
 
@@ -835,7 +835,7 @@ HRESULT xxmi::d3d11::D3D11Device::ProcessShaderNotFoundInShaderFixes(UINT64 hash
 	// state analysis we always need to keep a copy of the original bytecode for later analysis. For now the shader
 	// regex engine counts as deferred, though that may change with optimisations in the future.
 	if (G->hunting || !shader_regex_groups.empty()) {
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			ID3DBlob* blob;
 			hr = D3DCreateBlob(BytecodeLength, &blob);
 			if (SUCCEEDED(hr)) {
@@ -855,7 +855,7 @@ HRESULT xxmi::d3d11::D3D11Device::ProcessShaderNotFoundInShaderFixes(UINT64 hash
 					G->mOriginalShaders[*ppShader] = *ppShader;
 				}
 			}
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
 	return hr;
@@ -903,7 +903,7 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 	if (!handle)
 		return;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	{
 		ShaderMap::iterator i = lookup_shader_hash(handle);
@@ -936,7 +936,7 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 		}
 	}
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 // Keep the original shader around if it may be needed by a filter in a
@@ -963,7 +963,7 @@ void xxmi::d3d11::D3D11Device::KeepOriginalShader(UINT64 hash, const wchar_t *sh
 
 	LogInfoW(L"    keeping original shader for filtering: %016llx-%ls\n", hash, shaderType);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		hr = (_orig->*OrigCreateShader)(pShaderBytecode, BytecodeLength, pClassLinkage, &originalShader);
 		CleanupShaderMaps(originalShader);
@@ -975,7 +975,7 @@ void xxmi::d3d11::D3D11Device::KeepOriginalShader(UINT64 hash, const wchar_t *sh
 		// the originalShader here since we are *only* storing it, not
 		// also returning it to the game.
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 // Whitelist bytecode sections for the bytecode hash. This should include any
@@ -1072,7 +1072,7 @@ fnv:
 static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE_T BytecodeLength)
 {
 	{
-		CriticalSectionGuard(&G->mShaderBindingsLock);
+		CriticalSectionGuard(&G->locks.mShaderBindingsLock);
 
 		if (G->mShaderBindingsCache.find(hash) != G->mShaderBindingsCache.end())
 		{
@@ -1086,7 +1086,7 @@ static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE
 	const bool parsed = get_shader_bindings_from_bytecode( pShaderBytecode, BytecodeLength, &bindings);
 
 	{
-		CriticalSectionGuard(&G->mShaderBindingsLock);
+		CriticalSectionGuard(&G->locks.mShaderBindingsLock);
 
 		// Another thread may have inserted it while we were parsing.
 		std::pair<std::unordered_map<uint64_t, ShaderBindings>::iterator, bool > result = G->mShaderBindingsCache.emplace(hash, std::move(bindings));
@@ -1153,10 +1153,10 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShader(const void *pSh
 	}
 
 	if (hr == S_OK) {
-		EnterCriticalSectionPretty(&G->mCriticalSection);
+		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			G->mShaders[*ppShader] = hash;
 			LogDebugW(L"    %ls: handle = %p, hash = %016I64x\n", shaderType, *ppShader, hash);
-		LeaveCriticalSection(&G->mCriticalSection);
+		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
 	LogInfo("  returns result = %x, handle = %p\n", hr, *ppShader);

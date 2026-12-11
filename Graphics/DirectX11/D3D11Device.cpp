@@ -89,7 +89,7 @@ bool xxmi::d3d11::D3D11Device::check_and_upgrade_interface(REFIID riid)
 
 bool xxmi::d3d11::D3D11Device::TryAddRef(ULONG* ref_after, ULONG* ref_orig_after)
 {
-	// Caller must hold G->mCriticalSection.
+	// Caller must hold G->locks.mCriticalSection.
 	if (_ref <= 0)
 		return false;
 
@@ -125,7 +125,7 @@ xxmi::d3d11::D3D11Device* xxmi::d3d11::D3D11Device::Lookup(IUnknown* device)
 	// GetPrivateData returns a raw pointer, not a COM reference.
 	// Hold the lock until TryAddRef has safely acquired a live ref.
 	{
-		CriticalSectionGuard(&G->mCriticalSection);
+		CriticalSectionGuard(&G->locks.mCriticalSection);
 
 		UINT size = sizeof(device_proxy);
 		const HRESULT hr = device11->GetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), &size, &device_proxy);
@@ -212,7 +212,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateOrGet(IUnknown* device, xxmi::d3d11::D3D
 	// Publish only after device resources and the immediate context have been initialized.
 	// If another thread won the race, return that wrapper and discard this unpublished candidate.
 	{
-		CriticalSectionGuard(&G->mCriticalSection);
+		CriticalSectionGuard(&G->locks.mCriticalSection);
 
 		const HRESULT lookup_hr = candidate->_orig->GetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), &size, &existing);
 
@@ -266,7 +266,7 @@ HRESULT xxmi::d3d11::D3D11Device::EnsureImmediateContext()
 {
 	// A per-function static lock serializes lazy creation.
 	// The common path (where the factory already initialized the context) exits immediately.
-	CriticalSectionGuard(&G->mCriticalSection);
+	CriticalSectionGuard(&G->locks.mCriticalSection);
 
 	if (mContext != nullptr)
 		return S_OK;
@@ -353,7 +353,7 @@ ID3D11DeviceContext1* xxmi::d3d11::D3D11Device::GetPassThroughOrigContext1()
 
 ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::AddRef()
 {
-	CriticalSectionGuard(&G->mCriticalSection);
+	CriticalSectionGuard(&G->locks.mCriticalSection);
 
 	const ULONG ref_orig = _orig->AddRef();
 	const ULONG ref = InterlockedIncrement(&_ref);
@@ -371,7 +371,7 @@ ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::Release()
 	bool unregister_attempted = false;
 
 	{
-		CriticalSectionGuard(&G->mCriticalSection);
+		CriticalSectionGuard(&G->locks.mCriticalSection);
 
 		ref = InterlockedDecrement(&_ref);
 

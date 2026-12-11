@@ -207,13 +207,13 @@ void FrameAnalysisContext::FrameAnalysisLogShaderHash(ID3D11Shader *shader)
 		return;
 	}
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	hash = lookup_shader_hash(shader);
 	if (hash != end(G->mShaders))
 		fprintf(frame_analysis_log, " hash=%016llx", hash->second);
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	fprintf(frame_analysis_log, "\n");
 }
@@ -227,8 +227,8 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 	if (!G->analyse_frame || !frame_analysis_log || !resource)
 		return;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
-	EnterCriticalSectionPretty(&G->mResourcesLock);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 
 	try {
 		handle = &G->mResources.at(resource);
@@ -260,8 +260,8 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 	} catch (std::out_of_range) {
 	}
 
-	LeaveCriticalSection(&G->mResourcesLock);
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mResourcesLock);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 void FrameAnalysisContext::FrameAnalysisLogResourceHash(ID3D11Resource* resource, ID3D11View* view)
@@ -1618,7 +1618,7 @@ void FrameAnalysisContext::dump_deferred_resources(ID3D11CommandList *command_li
 	if (frame_analysis_deferred_buffer_lists.empty() && frame_analysis_deferred_tex2d_lists.empty())
 		return;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	try {
 		deferred_buffers = std::move(frame_analysis_deferred_buffer_lists.at(command_list));
@@ -1656,7 +1656,7 @@ void FrameAnalysisContext::dump_deferred_resources(ID3D11CommandList *command_li
 		}
 	}
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 void FrameAnalysisContext::finish_deferred_resources(ID3D11CommandList *command_list)
@@ -1664,7 +1664,7 @@ void FrameAnalysisContext::finish_deferred_resources(ID3D11CommandList *command_
 	if (!command_list || (!deferred_buffers && !deferred_tex2d))
 		return;
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	if (deferred_buffers) {
 		FALogInfo(L"Finishing deferred staging Buffer list %p on context %p\n", deferred_buffers.get(), this);
@@ -1678,7 +1678,7 @@ void FrameAnalysisContext::finish_deferred_resources(ID3D11CommandList *command_
 		frame_analysis_deferred_tex2d_lists.emplace(command_list, std::move(deferred_tex2d));
 	}
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 void FrameAnalysisContext::determine_vb_count(UINT *count, ID3D11Buffer *staged_ib_for_vb,
@@ -1997,7 +1997,7 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 		StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%06i", draw_call);
 	}
 
-	EnterCriticalSectionPretty(&G->mResourcesLock);
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 	try {
 		// If override_hash is provided (e.g. region hash for VB/IB,
 		// use it as the display hash so the dumped filename
@@ -2015,7 +2015,7 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilename(wchar_t *filename, size_t si
 	} catch (std::out_of_range) {
 		hash = orig_hash = 0;
 	}
-	LeaveCriticalSection(&G->mResourcesLock);
+	LeaveCriticalSection(&G->locks.mResourcesLock);
 
 	if (hash) {
 		try {
@@ -2090,14 +2090,14 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 
 	StringCchPrintfExW(pos, rem, &pos, &rem, NULL, L"%s", type);
 
-	EnterCriticalSectionPretty(&G->mResourcesLock);
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
 	try {
 		hash = G->mResources.at(handle).hash;
 		orig_hash = G->mResources.at(handle).orig_hash;
 	} catch (std::out_of_range) {
 		hash = orig_hash = 0;
 	}
-	LeaveCriticalSection(&G->mResourcesLock);
+	LeaveCriticalSection(&G->locks.mResourcesLock);
 
 	if (hash) {
 		try {
@@ -2904,7 +2904,7 @@ void FrameAnalysisContext::FrameAnalysisAfterDraw(bool compute, DrawCallInfo *ca
 
 	// Grab the critical section now as we may need it several times during
 	// dumping for mResources
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	setlocale(LC_CTYPE, "en_US.UTF-8");
 
@@ -2930,7 +2930,7 @@ void FrameAnalysisContext::FrameAnalysisAfterDraw(bool compute, DrawCallInfo *ca
 
 	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	draw_call++;
 }
@@ -2959,7 +2959,7 @@ void FrameAnalysisContext::_FrameAnalysisAfterUpdate(ID3D11Resource *resource,
 
 	set_default_dump_formats(false);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	// We don't have a view at this point to get a fully typed format, so
 	// we leave format as DXGI_FORMAT_UNKNOWN, which will use the format
@@ -2970,7 +2970,7 @@ void FrameAnalysisContext::_FrameAnalysisAfterUpdate(ID3D11Resource *resource,
 		DumpResource(resource, filename, analyse_options, -1, DXGI_FORMAT_UNKNOWN, 0, 0);
 	}
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	non_draw_call_dump_counter++;
 }
@@ -3009,7 +3009,7 @@ void FrameAnalysisContext::FrameAnalysisDump(ID3D11Resource *resource, FrameAnal
 
 	set_default_dump_formats(false);
 
-	EnterCriticalSectionPretty(&G->mCriticalSection);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	setlocale(LC_CTYPE, "en_US.UTF-8");
 
@@ -3024,7 +3024,7 @@ void FrameAnalysisContext::FrameAnalysisDump(ID3D11Resource *resource, FrameAnal
 
 	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
-	LeaveCriticalSection(&G->mCriticalSection);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	non_draw_call_dump_counter++;
 }

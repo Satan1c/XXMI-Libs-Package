@@ -109,7 +109,7 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 		return;
 
 	{
-		CriticalSectionGuard(&G->mCriticalSection);
+		CriticalSectionGuard(&G->locks.mCriticalSection);
 
 		ResourceHandleInfo* src_handle_info = GetResourceHandleInfo(source);
 

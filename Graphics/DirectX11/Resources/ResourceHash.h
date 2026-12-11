@@ -156,7 +156,7 @@ struct ResourceHandleInfo
 	UINT mip_levels = 0;
 	UINT array_size = 0;
 	uint64_t resource_generation = 0;
-	// One entry per subresource. Access only while G->mResourcesLock is held.
+	// One entry per subresource. Access only while G->locks.mResourcesLock is held.
 	std::vector<uint64_t> subresource_generations;
 
 	void InitializeDataCache(size_t size, size_t offset = 0);

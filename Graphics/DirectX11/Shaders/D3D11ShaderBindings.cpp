@@ -46,9 +46,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 				LogDebug("  shader found: handle = %p, hash = %016I64x\n", *currentShaderHandle, *currentShaderHash);
 
 				if ((G->hunting == HUNTING_MODE_ENABLED) && visitedShaders) {
-					EnterCriticalSectionPretty(&G->mCriticalSection);
+					EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 					visitedShaders->insert(i->second);
-					LeaveCriticalSection(&G->mCriticalSection);
+					LeaveCriticalSection(&G->locks.mCriticalSection);
 				}
 			}
 			else

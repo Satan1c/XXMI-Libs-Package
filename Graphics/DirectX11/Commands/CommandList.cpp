@@ -1549,7 +1549,7 @@ bool StoreCommand::ReadValueFromGPU(
 // Returns false when the resource has no cached snapshot or the requested range is not fully covered by it.
 bool StoreCommand::TryReadValueFromCache(ID3D11Resource* resource, UINT64 byte_offset, float& value)
 {
-	CriticalSectionGuard(&G->mCriticalSection);
+	CriticalSectionGuard(&G->locks.mCriticalSection);
 
 	ResourceHandleInfo* handle_info = GetResourceHandleInfo(resource);
 
