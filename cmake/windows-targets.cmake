@@ -18,6 +18,10 @@
 option(XXMI_SKIP_DEPS_RESTORE "Skip the pinned dependency restore custom command" OFF)
 option(XXMI_SKIP_VERSION_GEN  "Skip the version header generation custom command" OFF)
 
+# CMake before 4.0 ignores MSVC_RUNTIME_CHECKS and keeps /RTC1 in the Debug
+# flags; the vcxproj has no runtime checks, so strip it there.
+string(REGEX REPLACE "/RTC[1csu]+" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+
 # Output root for the mirrored DLLs. Defaults to <repo>/x64 so developer
 # builds land exactly where the vcxproj puts them (F9; zip-release.yml and
 # docs depend on it). The CI parity job overrides it to a separate tree so
@@ -142,7 +146,8 @@ function(xxmi_add_windows_dll)
     MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
   # No runtime checks in any config (vcxproj has no BasicRuntimeChecks;
-  # CMake would otherwise add /RTCs /RTCu in Debug) (E4).
+  # CMake would otherwise add /RTCs /RTCu in Debug) (E4). The property
+  # needs CMake 4.0; older versions are handled at the top of this file.
   set_target_properties(${ARG_TARGET_NAME} PROPERTIES
     MSVC_RUNTIME_CHECKS "")
 

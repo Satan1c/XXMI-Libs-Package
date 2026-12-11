@@ -56,7 +56,7 @@ Subsequent builds check the dependency state and skip restoration when the pinne
 
 ## Build with CMake (build path)
 
-Requires CMake 4.5+ and Visual Studio 2022 (or Build Tools) — the CMake
+Requires CMake 3.21+ and Visual Studio 2022 (or Build Tools) — the CMake
 Visual Studio generator selects the toolset itself; no Developer prompt
 needed.
 
