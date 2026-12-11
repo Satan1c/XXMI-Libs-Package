@@ -50,7 +50,7 @@ struct Section {
 	const wchar_t *section;
 	bool prefix;
 };
-static Section CommandListSections[] = {
+static const Section CommandListSections[] = {
 	{L"TextureOverride", true},
 	{L"CommandList", true},
 	{L"Constants", false},
@@ -71,7 +71,7 @@ static Section CommandListSections[] = {
 // indicates that this is a prefix, false if it is an exact match. No need to
 // list a section in both lists - put it above if it is a command list section,
 // and in this list if it is not:
-static Section RegularSections[] = {
+static const Section RegularSections[] = {
 	{L"Pool", true},
 	{L"Resource", true},
 	{L"Filter", true},
@@ -93,7 +93,7 @@ static Section RegularSections[] = {
 // List of sections that will not trigger a warning if they contain a line
 // without an equals sign. All command lists are also permitted this privilege
 // to allow for cleaner flow control syntax (if/else/endif)
-static Section AllowLinesWithoutEquals[] = {
+static const Section AllowLinesWithoutEquals[] = {
 	{L"ShaderRegex", true},
 	{L"Profile", false},
 };
@@ -112,7 +112,7 @@ static bool whitelisted_duplicate_key(const wchar_t *section, const wchar_t *key
 	return false;
 }
 
-static bool SectionInList(const wchar_t *section, Section section_list[], int list_size)
+static bool SectionInList(const wchar_t *section, const Section section_list[], int list_size)
 {
 	size_t len;
 	int i;
@@ -147,7 +147,7 @@ static bool DoesSectionAllowLinesWithoutEquals(const wchar_t *section)
 		|| IsCommandListSection(section);
 }
 
-static const wchar_t* SectionPrefixFromList(const wchar_t *section, Section section_list[], int list_size)
+static const wchar_t* SectionPrefixFromList(const wchar_t *section, const Section section_list[], int list_size)
 {
 	size_t len;
 	int i;
@@ -3743,7 +3743,7 @@ struct PrimitiveTopology {
 	int val;
 };
 
-static struct PrimitiveTopology PrimitiveTopologies[] = {
+static const struct PrimitiveTopology PrimitiveTopologies[] = {
 	{ L"UNDEFINED", 0},
 	{ L"POINT_LIST", 1},
 	{ L"LINE_LIST", 2},

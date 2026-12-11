@@ -1249,7 +1249,7 @@ DEFINE_OPERATOR(or_operator,            "||", (lhs || rhs));
 
 // TODO: Ternary if operator
 
-static CommandListOperatorFactoryBase *unary_operators[] = {
+static CommandListOperatorFactoryBase *const unary_operators[] = {
 	&unary_not_operator,
 	&bitwise_not_operator,
 	&unary_negate_operator,
@@ -1284,55 +1284,55 @@ static CommandListOperatorFactoryBase *unary_operators[] = {
 
 	&random_operator,
 };
-static CommandListOperatorFactoryBase *exponent_operators[] = {
+static CommandListOperatorFactoryBase *const exponent_operators[] = {
 	&exponent_operator,
 };
-static CommandListOperatorFactoryBase *multi_division_operators[] = {
+static CommandListOperatorFactoryBase *const multi_division_operators[] = {
 	&multiplication_operator,
 	&division_operator,
 	&floor_division_operator,
 	&modulus_operator,
 };
-static CommandListOperatorFactoryBase *add_subtract_operators[] = {
+static CommandListOperatorFactoryBase *const add_subtract_operators[] = {
 	&addition_operator,
 	&subtraction_operator,
 };
-static CommandListOperatorFactoryBase* shift_operators[] = {
+static CommandListOperatorFactoryBase *const shift_operators[] = {
 	&left_shift_operator,
 	&right_shift_operator,
 };
-static CommandListOperatorFactoryBase *relational_operators[] = {
+static CommandListOperatorFactoryBase *const relational_operators[] = {
 	&less_operator,
 	&less_equal_operator,
 	&greater_operator,
 	&greater_equal_operator,
 };
-static CommandListOperatorFactoryBase *equality_operators[] = {
+static CommandListOperatorFactoryBase *const equality_operators[] = {
 	&equality_operator,
 	&inequality_operator,
 	&identical_operator,
 	&not_identical_operator,
 };
-static CommandListOperatorFactoryBase* bitwise_and_operators[] = {
+static CommandListOperatorFactoryBase *const bitwise_and_operators[] = {
 	&bitwise_and_operator,
 };
-static CommandListOperatorFactoryBase* bitwise_xor_operators[] = {
+static CommandListOperatorFactoryBase *const bitwise_xor_operators[] = {
 	&bitwise_xor_operator,
 };
-static CommandListOperatorFactoryBase* bitwise_or_operators[] = {
+static CommandListOperatorFactoryBase *const bitwise_or_operators[] = {
 	&bitwise_or_operator,
 };
-static CommandListOperatorFactoryBase *and_operators[] = {
+static CommandListOperatorFactoryBase *const and_operators[] = {
 	&and_operator,
 };
-static CommandListOperatorFactoryBase *or_operators[] = {
+static CommandListOperatorFactoryBase *const or_operators[] = {
 	&or_operator,
 };
 
 static CommandListSyntaxTree::Tokens::iterator transform_operators_token(
 		CommandListSyntaxTree *tree,
 		CommandListSyntaxTree::Tokens::iterator i,
-		CommandListOperatorFactoryBase *factories[], int num_factories,
+		CommandListOperatorFactoryBase *const *factories, int num_factories,
 		bool unary)
 {
 	std::shared_ptr<CommandListOperatorToken> token;
@@ -1381,7 +1381,7 @@ static CommandListSyntaxTree::Tokens::iterator transform_operators_token(
 
 // Transforms operator tokens in the syntax tree into actual operators
 static void transform_operators_visit(CommandListSyntaxTree *tree,
-		CommandListOperatorFactoryBase *factories[], int num_factories,
+		CommandListOperatorFactoryBase *const *factories, int num_factories,
 		bool right_associative, bool unary)
 {
 	CommandListSyntaxTree::Tokens::iterator i;
@@ -1422,7 +1422,7 @@ static void transform_operators_visit(CommandListSyntaxTree *tree,
 }
 
 static void transform_operators_recursive(CommandListWalkable *tree,
-		CommandListOperatorFactoryBase *factories[], int num_factories,
+		CommandListOperatorFactoryBase *const *factories, int num_factories,
 		bool right_associative, bool unary)
 {
 	if (!tree)
