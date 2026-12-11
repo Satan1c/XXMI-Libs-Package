@@ -80,3 +80,69 @@ xxmi_add_test(ShaderRegexTextTests
 xxmi_add_test(PoolIndexTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolIndexTests.cpp
     LIBS xxmi_core)
+
+# Batch 2: hostile + guard Script/Ini binaries (gate link sets verbatim).
+xxmi_add_test(IniHostTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniHostTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Host/IniHost.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Commands/CommandRegistry.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
+xxmi_add_test(IniParserHostileTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniParserHostileTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Ini/IniParser.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp)
+xxmi_add_test(FlowControlTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FlowControlTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Commands/FlowControl.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptRuntime.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
+xxmi_add_test(VariableStorageTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/VariableStorageTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
+# GraphicsBackend.cpp is compiled INTO the test TU (local NDEBUG trick), so
+# no xxmi_graphics_common link here; the gate command lists only the test.
+xxmi_add_test(BackendRegistryTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/BackendRegistryTests.cpp)
+xxmi_add_test(ExpressionParserTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ExpressionParserTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Commands/CommandRegistry.cpp)
+
+# Batch 3: quirk-pinning Core binaries (gate link sets verbatim).
+xxmi_add_test(HashKatTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/HashKatTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Hash.cpp)
+xxmi_add_test(FlatHashMapBoundaryTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlatHashMapBoundaryTests.cpp)
+xxmi_add_test(IniParamQuirkTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IniParamQuirkTests.cpp)
+xxmi_add_test(EnumNameEdgeTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/EnumNameEdgeTests.cpp)
+xxmi_add_test(PoolIndexBoundaryTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolIndexBoundaryTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/PoolIndex.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Hash.cpp)
+
+# Batch 4: Core seam-extraction binaries (gate link sets verbatim).
+xxmi_add_test(BindHazardBarrierTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BindHazardBarrierTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/BindHazardBarrier.cpp)
+xxmi_add_test(InputLayoutHashTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/InputLayoutHashTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/InputLayoutHash.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Hash.cpp)
+xxmi_add_test(DrawRegionMathTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/DrawRegionMathTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/DrawRegionMath.cpp)
+xxmi_add_test(PageVersionedCacheTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
+xxmi_add_test(SubresourceTrackingTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
+xxmi_add_test(SlotCacheStateTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SlotCacheStateTests.cpp)

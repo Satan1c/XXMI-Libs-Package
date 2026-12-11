@@ -44,7 +44,10 @@ target_compile_features(xxmi_portable INTERFACE cxx_std_20)
 add_library(xxmi_core STATIC
   Core/Hash.cpp
   Core/PoolIndex.cpp
-  Core/Commands/CopyCommandList.cpp)
+  Core/Commands/CopyCommandList.cpp
+  Core/BindHazardBarrier.cpp
+  Core/InputLayoutHash.cpp
+  Core/DrawRegionMath.cpp)
 target_link_libraries(xxmi_core PUBLIC xxmi_portable)
 
 add_library(xxmi_graphics_common STATIC

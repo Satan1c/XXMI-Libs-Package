@@ -192,6 +192,9 @@
     <ClCompile Include="..\..\Core\Hash.cpp" />
     <ClCompile Include="..\..\Core\PoolIndex.cpp" />
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp" />
+    <ClCompile Include="..\..\Core\BindHazardBarrier.cpp" />
+    <ClCompile Include="..\..\Core\InputLayoutHash.cpp" />
+    <ClCompile Include="..\..\Core\DrawRegionMath.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -306,6 +309,12 @@
     <ClInclude Include="..\..\Core\ShaderRegexText.h" />
     <ClInclude Include="..\..\Core\IniParam.h" />
     <ClInclude Include="..\..\Core\PoolIndex.h" />
+    <ClInclude Include="..\..\Core\BindHazardBarrier.h" />
+    <ClInclude Include="..\..\Core\InputLayoutHash.h" />
+    <ClInclude Include="..\..\Core\DrawRegionMath.h" />
+    <ClInclude Include="..\..\Core\PageVersionedCache.h" />
+    <ClInclude Include="..\..\Core\SubresourceTracking.h" />
+    <ClInclude Include="..\..\Core\SlotCacheState.h" />
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h" />
     <ClInclude Include="..\..\Core\Commands\RunCommands.h" />
     <ClInclude Include="..\..\Core\Commands\IfCommand.h" />
