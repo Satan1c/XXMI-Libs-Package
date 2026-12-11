@@ -9,10 +9,11 @@
 // The key and its hasher are template parameters so the backend keeps its
 // RegionHashKeyL2/RegionHashKeyHasherL2 and tests can use a trivial key.
 //
-// CONSTRAINT (latent bug, flagged not fixed): Add sizes the cache as
-// pages / (PAGE_SIZE / 2). Buffers under 64KB (< 128 pages) give a size-0/1
-// table whose find() loops forever on a miss. Production buffers are >=64KB;
-// tests must use >=64KB. A minimum-capacity fix is a separate change.
+// Add sizes the cache as pages / (PAGE_SIZE / 2), floored at 2. Without the
+// floor, buffers of 32.25KB-65,280 bytes (1-255 pages) give a size-0/1 table
+// whose find_ptr() loops forever on a miss (no empty slot to terminate the
+// probe); the floor keeps one probe slot free at load factor 0.5. Production
+// buffers are >=64KB, so the floor only affects the previously-hanging range.
 
 #include "FlatHashMap.h"
 
@@ -54,7 +55,8 @@ public:
 	void Add(const Key &key, uint32_t hash)
 	{
 		if (!cache)
-			cache = std::make_unique<core::FlatHashMap<Key, Entry, Hasher>>(page_versions.size() / (PAGE_SIZE / 2));
+			cache = std::make_unique<core::FlatHashMap<Key, Entry, Hasher>>(
+				std::max<size_t>(page_versions.size() / (PAGE_SIZE / 2), 2));
 
 		const uint32_t page = key.offset / PAGE_SIZE;
 		if (page >= page_versions.size())

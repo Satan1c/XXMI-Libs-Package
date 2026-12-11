@@ -19,7 +19,19 @@ struct TestKeyHasher {
 
 int main()
 {
-	// Buffer sizes must be >= 64KB (see the CONSTRAINT comment in the header):
+	// Sub-64KB buffers (1-255 pages) previously sized the cache to 0/1,
+	// making find_ptr() loop forever on a miss. The capacity floor of 2
+	// keeps one probe slot free; regression for the previously-hanging range:
+	{
+		PageVersionedCache<TestKey, TestKeyHasher> small_cache;
+		small_cache.Initialize(32768); // 128 pages -> raw capacity 1, floored to 2
+		small_cache.Add({ 0, 64 }, 0xDDDD);
+		EXPECT_EQ(small_cache.Get({ 0, 64 }), (uint32_t)0xDDDD);
+		EXPECT_EQ(small_cache.Get({ 64, 64 }), (uint32_t)0); // miss must terminate
+		small_cache.Add({ 1000, 64 }, 0xEEEE);
+		EXPECT_EQ(small_cache.Get({ 1000, 64 }), (uint32_t)0xEEEE);
+	}
+
 	PageVersionedCache<TestKey, TestKeyHasher> cache;
 	cache.Initialize(65536); // 256 pages -> cache capacity 2
 
