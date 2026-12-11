@@ -66,7 +66,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetInputLayout(THIS_
 	if (mCurrentInputLayout)
 		mCurrentInputLayout->AddRef();
 
-	_orig->IASetInputLayout(mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr);
+	ID3D11InputLayout *orig_layout = mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr;
+	_orig->IASetInputLayout(orig_layout);
+	mTracker.RecordInputLayout(orig_layout);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IAGetInputLayout(THIS_
@@ -98,6 +100,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		IndexBufferBinding& b = mCurrentIndexBufferBinding;
 		if (!b.is_explicit && b.buffer && data.call_info.IndexCount) {
 			_orig->IASetIndexBuffer(b.buffer, b.format, b.offset);
+			mTracker.RecordIndexBuffer(b.buffer, b.format, b.offset);
 		}
 		b.is_explicit = false;
 	}

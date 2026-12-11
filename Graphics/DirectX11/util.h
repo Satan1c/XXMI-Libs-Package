@@ -921,6 +921,8 @@ void WarnIfConflictingShaderExists(wchar_t *orig_path, const char *message = "")
 static const char *end_user_conflicting_shader_msg =
 	"Conflicting shaders present - please use uninstall.bat and reinstall the fix.\n";
 
+namespace xxmi::d3d11 { class D3D11StateTracker; }
+
 struct OMState {
 	UINT NumRTVs;
 	ID3D11RenderTargetView *rtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
@@ -932,6 +934,9 @@ struct OMState {
 
 void save_om_state(ID3D11DeviceContext *context, struct OMState *state);
 void restore_om_state(ID3D11DeviceContext *context, struct OMState *state);
+// Through the tracker of the context, which keeps it told of what the restore binds:
+void save_om_state(xxmi::d3d11::D3D11StateTracker &tracker, struct OMState *state);
+void restore_om_state(xxmi::d3d11::D3D11StateTracker &tracker, struct OMState *state);
 
 // -----------------------------------------------------------------------------------------------
 extern IDXGISwapChain *last_fullscreen_swap_chain;

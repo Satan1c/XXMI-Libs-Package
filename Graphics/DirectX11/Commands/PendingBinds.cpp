@@ -115,14 +115,14 @@ bool PendingBinds::RecordConstantBuffer(wchar_t shader_type, unsigned slot, ID3D
 	return true;
 }
 
-bool PendingBinds::Flush(ID3D11DeviceContext1 *context, Setter setter, ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter)
+bool PendingBinds::Flush(xxmi::d3d11::D3D11StateTracker &tracker, Setter setter, ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter)
 {
 	bool bound = false;
 
 	for (unsigned i = 0; i < STAGE_COUNT; i++) {
-		if (FlushStage(stages[i], STAGE_LETTERS[i], context, setter))
+		if (FlushStage(stages[i], STAGE_LETTERS[i], tracker, setter))
 			bound = true;
-		if (FlushConstantBuffers(stages[i], STAGE_LETTERS[i], context, cb_setter, cb_region_setter))
+		if (FlushConstantBuffers(stages[i], STAGE_LETTERS[i], tracker, cb_setter, cb_region_setter))
 			bound = true;
 		ReleaseStage(stages[i]);
 	}
@@ -135,7 +135,7 @@ bool PendingBinds::Flush(ID3D11DeviceContext1 *context, Setter setter, ConstantB
 // One call per contiguous run of dirty slots.
 // Gaps are never filled in: that would need the slot's current binding,
 // and a slot nobody recorded (IniParams at t120 by default) must stay as it is.
-bool PendingBinds::FlushStage(Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context, Setter setter)
+bool PendingBinds::FlushStage(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker, Setter setter)
 {
 	bool bound = false;
 	unsigned first = xxmi::NextDirtySlot(stage.dirty, SLOT_COUNT, 0, true);
@@ -143,7 +143,7 @@ bool PendingBinds::FlushStage(Stage &stage, wchar_t shader_type, ID3D11DeviceCon
 	while (first < SLOT_COUNT) {
 		unsigned end = xxmi::NextDirtySlot(stage.dirty, SLOT_COUNT, first, false);
 
-		setter(context, shader_type, first, end - first, &stage.views[first]);
+		setter(tracker, shader_type, first, end - first, &stage.views[first]);
 		bound = true;
 
 		first = xxmi::NextDirtySlot(stage.dirty, SLOT_COUNT, end, true);
@@ -153,7 +153,7 @@ bool PendingBinds::FlushStage(Stage &stage, wchar_t shader_type, ID3D11DeviceCon
 }
 
 // One call per contiguous run of dirty slots that bind alike.
-bool PendingBinds::FlushConstantBuffers(Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context,
+bool PendingBinds::FlushConstantBuffers(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker,
 		ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter)
 {
 	bool bound = false;
@@ -162,7 +162,7 @@ bool PendingBinds::FlushConstantBuffers(Stage &stage, wchar_t shader_type, ID3D1
 	while (first < CB_SLOT_COUNT) {
 		unsigned end = ConstantBufferRunEnd(stage, first);
 
-		BindConstantBufferRun(stage, shader_type, context, first, end, cb_setter, cb_region_setter);
+		BindConstantBufferRun(stage, shader_type, tracker, first, end, cb_setter, cb_region_setter);
 		bound = true;
 
 		first = xxmi::NextDirtySlot(&stage.cb_dirty, CB_SLOT_COUNT, end, true);
@@ -182,7 +182,7 @@ unsigned PendingBinds::ConstantBufferRunEnd(const Stage &stage, unsigned first)
 	return end;
 }
 
-void PendingBinds::BindConstantBufferRun(const Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context, unsigned first, unsigned end,
+void PendingBinds::BindConstantBufferRun(const Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker, unsigned first, unsigned end,
 		ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter)
 {
 	ID3D11Buffer *buffers[CB_SLOT_COUNT];
@@ -196,9 +196,9 @@ void PendingBinds::BindConstantBufferRun(const Stage &stage, wchar_t shader_type
 	}
 
 	if (stage.cbs[first].region)
-		cb_region_setter(context, shader_type, first, end - first, buffers, cb_first, cb_counts);
+		cb_region_setter(tracker, shader_type, first, end - first, buffers, cb_first, cb_counts);
 	else
-		cb_setter(context, shader_type, first, end - first, buffers);
+		cb_setter(tracker, shader_type, first, end - first, buffers);
 }
 
 // The masks are cleared before the references go,

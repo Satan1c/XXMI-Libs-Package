@@ -9,6 +9,7 @@
 
 #include "Commands/CommandList.h"
 #include "Commands/PendingBinds.h"
+#include "State/D3D11StateTracker.h"
 
 #include "Resources/D3D11InputLayout.h"
 #include "D3D11Device.h"
@@ -201,12 +202,12 @@ private:
 			UINT StartSlot,
 			UINT NumViews,
 			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-	void BindResources();
+	void BindResources(Stage stage);
 	template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 			UINT StartSlot,
 			UINT NumViews,
 			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-	void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
+	void SetShaderResources(Stage stage, UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
 
 protected:
 	// Allow FrameAnalysisContext access to these as an interim measure
@@ -262,6 +263,9 @@ public:
 
 	// Public to allow CommandList access:
 	PendingBinds mPendingBinds;
+
+	// What the game and the scripts have bound, so reading it back costs no Get call:
+	D3D11StateTracker mTracker;
 
 	HRESULT ComputeDHash(ID3D11Texture2D* texture, UINT mipLevel, DXGI_FORMAT srvFormat, uint64_t& outHash);
 

@@ -3,6 +3,8 @@
 #include <d3d11_1.h>
 #include <stdint.h>
 
+#include "../State/D3D11StateTracker.h"
+
 // Shader resource and constant buffer binds a command list run has made but not yet sent to D3D,
 // so that consecutive ones can go out as few multi-slot calls.
 // Only the bind is postponed, never the evaluation of what to bind:
@@ -13,12 +15,12 @@
 class PendingBinds {
 public:
 	// Binds slots [first, first + count) of one stage with one call:
-	typedef void (*Setter)(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+	typedef void (*Setter)(xxmi::d3d11::D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 			ID3D11ShaderResourceView *const *views);
-	typedef void (*ConstantBufferSetter)(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+	typedef void (*ConstantBufferSetter)(xxmi::d3d11::D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 			ID3D11Buffer *const *buffers);
 	// Windows are given in constants of 16 bytes, as XXSetConstantBuffers1 takes them:
-	typedef void (*ConstantBufferRegionSetter)(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+	typedef void (*ConstantBufferRegionSetter)(xxmi::d3d11::D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 			ID3D11Buffer *const *buffers, const UINT *cb_first, const UINT *cb_counts);
 
 	PendingBinds();
@@ -49,7 +51,7 @@ public:
 	bool KeptAtRunEnd() const { return held && run_depth == 1; }
 
 	// Returns whether anything was bound:
-	bool Flush(ID3D11DeviceContext1 *context, Setter setter, ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter);
+	bool Flush(xxmi::d3d11::D3D11StateTracker &tracker, Setter setter, ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter);
 
 private:
 	static const unsigned STAGE_COUNT = 6;
@@ -78,11 +80,11 @@ private:
 	unsigned held;
 	unsigned run_depth;
 
-	bool FlushStage(Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context, Setter setter);
-	bool FlushConstantBuffers(Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context,
+	bool FlushStage(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker, Setter setter);
+	bool FlushConstantBuffers(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker,
 			ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter);
 	static unsigned ConstantBufferRunEnd(const Stage &stage, unsigned first);
-	static void BindConstantBufferRun(const Stage &stage, wchar_t shader_type, ID3D11DeviceContext1 *context, unsigned first, unsigned end,
+	static void BindConstantBufferRun(const Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker, unsigned first, unsigned end,
 			ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter);
 	static void ReleaseStage(Stage &stage);
 };

@@ -298,6 +298,9 @@ void Overlay::RestoreState()
 	mOrigContext->PSSetShaderResources(0, 1, state.pShaderResourceViews);
 	if (state.pShaderResourceViews[0])
 		state.pShaderResourceViews[0]->Release();
+
+	// The overlay draws on the original context, so the mirror saw none of it:
+	mContext->mTracker.MarkAllUnknown();
 }
 
 #ifdef NTDDI_WIN10

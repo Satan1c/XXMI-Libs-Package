@@ -127,7 +127,7 @@ void FlushD3D11ScriptSlots(CommandListState *state);
 void FlushD3D11ScriptState(CommandListState *state);
 void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
 
-// Makes the binds that command list runs recorded but did not flush at their end:
+// Makes the binds that command list runs left pending instead of flushing them at their end:
 void FlushPendingBinds(xxmi::d3d11::D3D11Context *context);
 
 // Keeps the binds of the top level runs made while it lives pending, and makes them on the way out.

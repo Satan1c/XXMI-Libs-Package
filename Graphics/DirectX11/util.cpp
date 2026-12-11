@@ -451,16 +451,30 @@ float get_effective_dpi()
 	return fret;
 }
 
-void save_om_state(ID3D11DeviceContext *context, struct OMState *state)
+// The views are held by the context, and a state saved is one the caller owns:
+static void add_ref_om_state(struct OMState *state)
+{
+	UINT i;
+
+	for (i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT; i++) {
+		if (state->rtvs[i])
+			state->rtvs[i]->AddRef();
+	}
+
+	if (state->dsv)
+		state->dsv->AddRef();
+
+	for (i = 0; i < state->NumUAVs; i++) {
+		if (state->uavs[i])
+			state->uavs[i]->AddRef();
+	}
+}
+
+// Where the UAVs go is set by how many render targets there are,
+// which is the part of the state that is not asked for but worked out:
+static void find_om_uav_range(struct OMState *state)
 {
 	int i;
-
-	// OMGetRenderTargetAndUnorderedAccessViews is a poorly designed API as
-	// to use it properly to get all RTVs and UAVs we need to pass it some
-	// information that we don't know. So, we have to do a few extra steps
-	// to find that info.
-
-	context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, state->rtvs, &state->dsv);
 
 	state->NumRTVs = 0;
 	for (i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT; i++) {
@@ -473,19 +487,11 @@ void save_om_state(ID3D11DeviceContext *context, struct OMState *state)
 	// when rebinding them we will unbind any others that the command list
 	// bound in the meantime
 	state->NumUAVs = D3D11_PS_CS_UAV_REGISTER_COUNT - state->UAVStartSlot;
-
-	// Finally get all the UAVs. Since we already retrieved the RTVs and
-	// DSV we can skip getting them:
-	context->OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, state->UAVStartSlot, state->NumUAVs, state->uavs);
 }
 
-void restore_om_state(ID3D11DeviceContext *context, struct OMState *state)
+static void release_om_state(struct OMState *state)
 {
-	static const UINT uav_counts[D3D11_PS_CS_UAV_REGISTER_COUNT] = {(UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1};
 	UINT i;
-
-	context->OMSetRenderTargetsAndUnorderedAccessViews(state->NumRTVs, state->rtvs, state->dsv,
-			state->UAVStartSlot, state->NumUAVs, state->uavs, uav_counts);
 
 	for (i = 0; i < state->NumRTVs; i++) {
 		if (state->rtvs[i])
@@ -499,6 +505,52 @@ void restore_om_state(ID3D11DeviceContext *context, struct OMState *state)
 		if (state->uavs[i])
 			state->uavs[i]->Release();
 	}
+}
+
+void save_om_state(ID3D11DeviceContext *context, struct OMState *state)
+{
+	// OMGetRenderTargetAndUnorderedAccessViews is a poorly designed API:
+	// to use it properly to get all RTVs and UAVs we need to pass it some information that we don't know.
+	// So, we have to do a few extra steps to find that info.
+
+	context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, state->rtvs, &state->dsv);
+
+	find_om_uav_range(state);
+
+	// Finally get all the UAVs.
+	// Since we already retrieved the RTVs and DSV we can skip getting them:
+	context->OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, state->UAVStartSlot, state->NumUAVs, state->uavs);
+}
+
+void save_om_state(xxmi::d3d11::D3D11StateTracker &tracker, struct OMState *state)
+{
+	tracker.RenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, state->rtvs);
+	state->dsv = tracker.DepthStencil();
+
+	find_om_uav_range(state);
+	tracker.OutputMergerUavs(state->UAVStartSlot, state->NumUAVs, state->uavs);
+
+	add_ref_om_state(state);
+}
+
+static const UINT om_uav_counts[D3D11_PS_CS_UAV_REGISTER_COUNT] = {(UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1, (UINT)-1};
+
+void restore_om_state(ID3D11DeviceContext *context, struct OMState *state)
+{
+	context->OMSetRenderTargetsAndUnorderedAccessViews(state->NumRTVs, state->rtvs, state->dsv,
+			state->UAVStartSlot, state->NumUAVs, state->uavs, om_uav_counts);
+
+	release_om_state(state);
+}
+
+void restore_om_state(xxmi::d3d11::D3D11StateTracker &tracker, struct OMState *state)
+{
+	tracker.Context()->OMSetRenderTargetsAndUnorderedAccessViews(state->NumRTVs, state->rtvs, state->dsv,
+			state->UAVStartSlot, state->NumUAVs, state->uavs, om_uav_counts);
+	tracker.RecordRenderTargetsAndUavs(state->NumRTVs, state->rtvs, state->dsv,
+			state->UAVStartSlot, state->NumUAVs, state->uavs);
+
+	release_om_state(state);
 }
 
 IDXGISwapChain *last_fullscreen_swap_chain;

@@ -16,6 +16,7 @@ ID3D11VertexShader* xxmi::d3d11::D3D11Context::SwitchVSShader(ID3D11VertexShader
 	// We can possibly save the need to get the current shader by saving the ClassInstances
 	_orig->VSGetShader(&pVertexShader, &pClassInstances, &NumClassInstances);
 	_orig->VSSetShader(shader, &pClassInstances, NumClassInstances);
+	mTracker.RecordShader(Stage::VS, shader, NumClassInstances);
 
 	for (i = 0; i < NumClassInstances; i++)
 		pClassInstances[i].Release();
@@ -33,6 +34,7 @@ ID3D11PixelShader* xxmi::d3d11::D3D11Context::SwitchPSShader(ID3D11PixelShader *
 	// We can possibly save the need to get the current shader by saving the ClassInstances
 	_orig->PSGetShader(&pPixelShader, &pClassInstances, &NumClassInstances);
 	_orig->PSSetShader(shader, &pClassInstances, NumClassInstances);
+	mTracker.RecordShader(Stage::PS, shader, NumClassInstances);
 
 	for (i = 0; i < NumClassInstances; i++)
 		pClassInstances[i].Release();
@@ -58,7 +60,7 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		if (shaderOverride->depth_filter != DepthBufferFilter::NONE) {
 			ID3D11DepthStencilView *pDepthStencilView = nullptr;
 
-			_orig->OMGetRenderTargets(0, nullptr, &pDepthStencilView);
+			pDepthStencilView = mTracker.DepthStencil();
 
 			// Remember - we are NOT switching to the original shader when the condition is true
 			if (shaderOverride->depth_filter == DepthBufferFilter::DEPTH_ACTIVE && !pDepthStencilView) {
@@ -67,9 +69,6 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 			else if (shaderOverride->depth_filter == DepthBufferFilter::DEPTH_INACTIVE && pDepthStencilView) {
 				use_orig = true;
 			}
-
-			if (pDepthStencilView)
-				pDepthStencilView->Release();
 
 			// TODO: Add alternate filter type where the depth
 			// buffer state is passed as an input to the shader
@@ -275,6 +274,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	// toolchain does not suffer from this bug.
 	(_orig->*GetShaderVS2013BUGWORKAROUND)(&orig_shader, class_instances, &num_instances);
 	(_orig->*SetShaderVS2013BUGWORKAROUND)(patched_shader, class_instances, num_instances);
+	mTracker.RecordShader(ShaderStage<ID3D11Shader>(), patched_shader, num_instances);
 	if (orig_shader)
 		orig_shader->Release();
 	for (i = 0; i < num_instances; i++) {
