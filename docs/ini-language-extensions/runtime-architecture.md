@@ -24,8 +24,8 @@ A Lua frontend can target the same \`ScriptProgram\` and \`ExecutionContext\`. I
 Run the following from the repository root with a C++20 compiler.
 
 \`\`\`sh
-clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined \\
-  Script/tests/ScriptRuntimeTests.cpp Script/Runtime/*.cpp Script/Variables/*.cpp \\
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  tests/script/ScriptRuntimeTests.cpp Script/Runtime/*.cpp Script/Variables/*.cpp \\
   Script/Commands/*.cpp Script/Expressions/*.cpp Script/Ini/IniParser.cpp \\
   Script/Ini/IniDocument.cpp Script/Ini/IniProgram.cpp Script/Host/IniHost.cpp \\
   Graphics/Common/GraphicsBackend.cpp \\
@@ -40,39 +40,39 @@ The gate links the Core translation units as plain objects. The Core tests defin
 \`\`\`sh
 # Core utilities (Hash, FlatHashMap, EnumName, ShaderRegexText, IniParam, PoolIndex) via the combined CoreTests.cpp:
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  CoreTests.cpp Core/Hash.cpp Core/PoolIndex.cpp -o /tmp/core-tests && /tmp/core-tests
+  tests/core/CoreTests.cpp Core/Hash.cpp Core/PoolIndex.cpp -o /tmp/core-tests && /tmp/core-tests
 # Command families (one binary each, plus the Script TUs the test links):
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/FlowCommandsTests.cpp -o /tmp/t1 && /tmp/t1
+  tests/core/FlowCommandsTests.cpp -o /tmp/t1 && /tmp/t1
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/RunCommandsTests.cpp Script/Runtime/ScriptProgram.cpp \\
+  tests/core/RunCommandsTests.cpp Script/Runtime/ScriptProgram.cpp \\
   Script/Runtime/ScriptRuntime.cpp -o /tmp/t2 && /tmp/t2
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/IfCommandTests.cpp Script/Runtime/ScriptProgram.cpp \\
+  tests/core/IfCommandTests.cpp Script/Runtime/ScriptProgram.cpp \\
   Script/Runtime/ScriptRuntime.cpp Script/Commands/FlowControl.cpp \\
   Script/Variables/ScriptVariable.cpp Script/Variables/VariableStorage.cpp \\
   -o /tmp/t3 && /tmp/t3
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/CopyCommandListTests.cpp Core/Commands/CopyCommandList.cpp \\
+  tests/core/CopyCommandListTests.cpp Core/Commands/CopyCommandList.cpp \\
   Script/Runtime/ScriptProgram.cpp Script/Runtime/ScriptRuntime.cpp \\
   Script/Commands/FlowControl.cpp Script/Variables/ScriptVariable.cpp \\
   Script/Variables/VariableStorage.cpp -o /tmp/t4 && /tmp/t4
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/AssignmentCommandsTests.cpp Script/Variables/ScriptVariable.cpp \\
+  tests/core/AssignmentCommandsTests.cpp Script/Variables/ScriptVariable.cpp \\
   -o /tmp/t5 && /tmp/t5
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/PoolVariableOperationTests.cpp Script/Variables/ScriptVariable.cpp \\
+  tests/core/PoolVariableOperationTests.cpp Script/Variables/ScriptVariable.cpp \\
   -o /tmp/t6 && /tmp/t6
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/PoolCopyOperationTests.cpp -o /tmp/t7 && /tmp/t7
+  tests/core/PoolCopyOperationTests.cpp -o /tmp/t7 && /tmp/t7
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/PoolRangeCopyTests.cpp -o /tmp/t8 && /tmp/t8
+  tests/core/PoolRangeCopyTests.cpp -o /tmp/t8 && /tmp/t8
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/ResetPerFrameLimitsTests.cpp -o /tmp/t9 && /tmp/t9
+  tests/core/ResetPerFrameLimitsTests.cpp -o /tmp/t9 && /tmp/t9
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/FilterCopyTests.cpp -o /tmp/t10 && /tmp/t10
+  tests/core/FilterCopyTests.cpp -o /tmp/t10 && /tmp/t10
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
-  Core/tests/ConditionalSlotCopyTests.cpp -o /tmp/t11 && /tmp/t11
+  tests/core/ConditionalSlotCopyTests.cpp -o /tmp/t11 && /tmp/t11
 \`\`\`
 
 The `make test` target (root Makefile) is the CMake/CTest equivalent of these commands: it builds the same 19 test binaries with the same flags (C++20, -Wall -Wextra -Werror, ASan/UBSan) and runs them via ctest. The raw clang++ commands above remain the ground truth; the CMake path automates the same proof for CI and Linux validation.
