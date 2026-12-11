@@ -33,11 +33,6 @@ jobs:
           restore-keys: |
             vcpkg-win2022-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-overlays/triplets/**') }}-
 
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
-        with:
-          vs-version: '17.0'
-
       - name: Restore dependencies
         shell: pwsh
         env:
@@ -48,17 +43,20 @@ jobs:
         shell: pwsh
         run: ./tools/generate-version.ps1 -VersionFile ./Graphics/Common/version.h -OutputFile ./Graphics/Common/version.generated.h -Tag "${{ github.ref_name }}"
 
-      - name: Build Zip Release
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          msbuild.exe StereovisionHacks.sln `
-            -property:Configuration="Zip Release" `
-            -property:Platform=x64 `
-            -property:SkipVcpkgRestore=true `
-            -target:Rebuild `
-            -verbosity:minimal
-          if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE." }
+      # The restore and version steps above already ran, so CMake skips
+      # its own PRE_BUILD copies of them.
+      - name: Configure d3d11.dll
+        run: cmake --preset windows-zip-release -DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON
+
+      - name: Build d3d11.dll
+        run: cmake --build --preset windows-zip-release --target xxmi_d3d11
+
+      # 3dmloader.dll needs the ClangCL toolset, which is fixed per configure.
+      - name: Configure 3dmloader.dll
+        run: cmake --preset windows-zip-release-injector
+
+      - name: Build 3dmloader.dll
+        run: cmake --build --preset windows-zip-release-injector
 
       - name: Package DLLs
         shell: pwsh
