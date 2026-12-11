@@ -1008,7 +1008,7 @@ static void RequireIniHostPolicy(const char *func)
 	if (ini_host_policy_registered)
 		return;
 
-	LogWarning("ERROR: %s: INI host policy not registered before reading settings\n", func);
+	LogOverlay(LOG_DIRE, "ERROR: %s: INI host policy not registered before reading settings\n", func);
 	assert(ini_host_policy_registered);
 }
 
