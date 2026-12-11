@@ -1326,7 +1326,7 @@ public:
 	void CopyResolvedSource(CommandListState* state, const ResourceCopyInfo& src_info);
 
 	void run(CommandListState*) override;
-	// Any option that affects pipeline state makes this false.
+	// SET_VIEWPORT makes this false.
 	// So does a destination other than a shader resource, a constant buffer, a custom resource or an input assembler slot:
 	bool keeps_pending_binds() override;
 

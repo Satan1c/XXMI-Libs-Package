@@ -121,10 +121,14 @@ public:
 	virtual bool keeps_pending_binds() { return false; }
 };
 
-// Makes the binds that command list runs recorded but did not flush at their end:
-void FlushPendingBinds(xxmi::d3d11::D3D11Context *context);
+void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive = true);
 // Flushes for a run, and drops the resolves the bind order would make stale:
 void FlushD3D11ScriptSlots(CommandListState *state);
+void FlushD3D11ScriptState(CommandListState *state);
+void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
+
+// Makes the binds that command list runs recorded but did not flush at their end:
+void FlushPendingBinds(xxmi::d3d11::D3D11Context *context);
 
 // Keeps the binds of the top level runs made while it lives pending, and makes them on the way out.
 class PendingBindsHold {
@@ -137,10 +141,6 @@ public:
 private:
 	xxmi::d3d11::D3D11Context *context;
 };
-
-void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive = true);
-void FlushD3D11ScriptState(CommandListState *state);
-void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
 
 void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,

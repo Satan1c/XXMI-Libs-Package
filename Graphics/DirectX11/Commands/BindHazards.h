@@ -9,7 +9,7 @@ class ResourceCopyOperation;
 class ResourceCopyTarget;
 
 // A resource bound as an input and as an output at once.
-// D3D11 keeps the output and unbinds the input, which the slot cache cannot see.
+// D3D11 keeps the output and unbinds the input, which no bind command records.
 struct BindConflict {
 	std::wstring resource;
 	std::wstring input_slot;

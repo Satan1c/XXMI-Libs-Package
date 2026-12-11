@@ -39,7 +39,6 @@ private:
 };
 
 // A texture slot, resource or pool variable read.
-// Declared here because the batching pass recognises it by type.
 class TextureOperand final : public D3D11StateOperand<TextureOperand> {
 public:
 	ResourceCopyTarget target;

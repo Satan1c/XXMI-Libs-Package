@@ -8444,7 +8444,7 @@ static ID3D11View* UsableRefView(ResourceCopyTarget *dst, CommandListState *stat
 // The source's is held by whoever resolved it;
 // the cache's by this operation, or by the custom resource being copied to.
 // Nothing in between takes one of its own:
-// SetResource() and the batches AddRef() what they are handed.
+// SetResource() and the pending binds AddRef() what they are handed.
 void ResourceCopyOperation::CopyResourceToResource(CommandListState* state, const ResourceCopyInfo& src_info)
 {
 	CopyResourceToTarget(state, dst, src_info);
@@ -8936,10 +8936,9 @@ static void SetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 	std::fill_n(uav_counters, D3D11_1_UAV_SLOT_COUNT, (UINT)-1);
 
 	if (target.type == ResourceCopyTargetType::CONSTANT_BUFFER) {
-		// Same split as SetResource():
-		// a region of a buffer needs XXSetConstantBuffers1,
-		// and the windows it takes are per slot, so one region in the range sends every slot through it.
-		// Without one the plain call stays, which a driver lacking constant buffer offsetting support cannot drop.
+		// Same split as SetResource(): a region of a buffer needs XXSetConstantBuffers1,
+		// and its windows are per slot, so one region sends every slot through it.
+		// Without one the plain call stays, since a driver may refuse constant buffer offsetting.
 		for (unsigned i = 0; i < count; i++) {
 			if (bindings.cb_sizes[i]) {
 				// Bytes -> constants of 16 bytes each, as in SetResource():
