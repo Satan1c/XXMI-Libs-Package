@@ -1,0 +1,58 @@
+// tests/core/PageVersionedCacheTests.cpp
+#include "../../Core/PageVersionedCache.h"
+#include "tests/test_support.h"
+
+#include <cstdint>
+
+using namespace xxmi;
+
+namespace {
+struct TestKey {
+	uint32_t offset;
+	uint32_t size;
+	bool operator==(const TestKey &o) const { return offset == o.offset && size == o.size; }
+};
+struct TestKeyHasher {
+	size_t operator()(const TestKey &k) const { return (static_cast<uint64_t>(k.offset) << 32) | k.size; }
+};
+}
+
+int main()
+{
+	// Buffer sizes must be >= 64KB (see the CONSTRAINT comment in the header):
+	PageVersionedCache<TestKey, TestKeyHasher> cache;
+	cache.Initialize(65536); // 256 pages -> cache capacity 2
+
+	// Add + Get round-trip:
+	cache.Add({ 0, 64 }, 0xAAAA);
+	EXPECT_EQ(cache.Get({ 0, 64 }), (uint32_t)0xAAAA);
+	EXPECT_EQ(cache.Get({ 64, 64 }), (uint32_t)0); // different key
+
+	// Out-of-range page is ignored:
+	cache.Add({ 100000, 64 }, 0xBBBB);
+	EXPECT_EQ(cache.Get({ 100000, 64 }), (uint32_t)0);
+
+	// Invalidate a page bumps its version -> that page's entries go stale:
+	cache.Invalidate(0, 256);
+	EXPECT_EQ(cache.Get({ 0, 64 }), (uint32_t)0); // page 0 invalidated
+
+	// Entries in OTHER pages survive:
+	cache.Add({ 300, 64 }, 0xCCCC); // page 1
+	cache.Invalidate(0, 256);       // page 0 only
+	EXPECT_EQ(cache.Get({ 300, 64 }), (uint32_t)0xCCCC); // page 1 untouched
+
+	// Clear resets everything:
+	cache.Clear();
+	EXPECT_EQ(cache.GetSize(), (size_t)0);
+	EXPECT_EQ(cache.Get({ 300, 64 }), (uint32_t)0);
+
+	// Re-Initialize with the same size clears; with a new size re-pages:
+	cache.Initialize(65536);
+	cache.Add({ 0, 64 }, 0x1111);
+	cache.Initialize(131072); // new size -> re-page, cache cleared
+	EXPECT_EQ(cache.GetSize(), (size_t)0);
+	cache.Add({ 1500, 64 }, 0x2222); // page 5 now exists
+	EXPECT_EQ(cache.Get({ 1500, 64 }), (uint32_t)0x2222);
+
+	return 0;
+}
