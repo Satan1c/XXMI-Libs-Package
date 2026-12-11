@@ -62,12 +62,6 @@ bool AnyNonNull(T *const *items, UINT num)
 	return false;
 }
 
-// The part of [first, first + num) that lies inside a table of n slots:
-UINT ClampedNum(UINT first, UINT num, UINT n)
-{
-	return first >= n ? 0 : std::min(num, n - first);
-}
-
 void ReportMismatch(const char *what, int stage, UINT slot)
 {
 	LogOverlay(LOG_DIRE, "BUG: state tracker mismatch: %s%s%s slot %u\n",
@@ -103,20 +97,21 @@ void VerifyRange([[maybe_unused]] const char *what, [[maybe_unused]] int stage, 
 // A read of anything unknown asks the context for the whole range at once, and keeps what it says.
 // fetch(first, num, out) fills out with what the context has bound, without owning it.
 template <typename T, unsigned N, typename Fetch>
-void ReadRange(xxmi::BoundSlots<T, N> &table, const char *what, int stage, UINT first, UINT num, T *out, Fetch &&fetch)
+// Returns false with out untouched for a range D3D11 would reject, as a Get call leaves it.
+template <typename T, unsigned N, typename Fetch>
+bool ReadRange(xxmi::BoundSlots<T, N> &table, const char *what, int stage, UINT first, UINT num, T *out, Fetch &&fetch)
 {
-	if (first + num > N) {
-		fetch(first, num, out);
-		return;
-	}
+	if (!xxmi::RangeFits(first, num, N))
+		return false;
 
 	if (table.CopyIfKnown(first, num, out)) {
 		VerifyRange(what, stage, first, num, out, fetch);
-		return;
+		return true;
 	}
 
 	fetch(first, num, out);
 	table.SetRange(first, num, out);
+	return true;
 }
 
 // A bind of an input that shares its resource with an output comes out unbound,
@@ -124,7 +119,6 @@ void ReadRange(xxmi::BoundSlots<T, N> &table, const char *what, int stage, UINT 
 template <typename T, unsigned N>
 void MarkNonNullUnknown(xxmi::BoundSlots<T, N> &table, UINT first, UINT num, const T *items)
 {
-	num = ClampedNum(first, num, N);
 	for (UINT i = 0; items && i < num; i++) {
 		if (items[i])
 			table.MarkUnknown(first + i, 1);
@@ -368,18 +362,20 @@ void D3D11StateTracker::RecordShader(Stage stage, ID3D11DeviceChild *shader, UIN
 void D3D11StateTracker::RecordConstantBuffers(Stage stage, UINT first, UINT num, ID3D11Buffer *const *buffers,
 		const UINT *cb_first, const UINT *cb_num)
 {
+	if (!xxmi::RangeFits(first, num, kCbSlots))
+		return;
+
 	auto &table = mStages[(unsigned)stage].cbs;
 	ConstantBufferBinding bindings[kCbSlots];
-	UINT count = ClampedNum(first, num, kCbSlots);
 
-	for (UINT i = 0; i < count; i++) {
+	for (UINT i = 0; i < num; i++) {
 		bindings[i].buffer = buffers ? buffers[i] : nullptr;
 		bindings[i].first = cb_first ? cb_first[i] : 0;
 		bindings[i].num = cb_num ? cb_num[i] : 0;
 	}
-	table.SetRange(first, count, bindings);
+	table.SetRange(first, num, bindings);
 
-	for (UINT i = 0; i < count; i++) {
+	for (UINT i = 0; i < num; i++) {
 		if (!bindings[i].buffer)
 			continue;
 
@@ -391,6 +387,9 @@ void D3D11StateTracker::RecordConstantBuffers(Stage stage, UINT first, UINT num,
 
 void D3D11StateTracker::RecordShaderResources(Stage stage, UINT first, UINT num, ID3D11ShaderResourceView *const *views)
 {
+	if (!xxmi::RangeFits(first, num, kSrvSlots))
+		return;
+
 	auto &table = mStages[(unsigned)stage].srvs;
 	table.SetRange(first, num, views);
 
@@ -400,11 +399,17 @@ void D3D11StateTracker::RecordShaderResources(Stage stage, UINT first, UINT num,
 
 void D3D11StateTracker::RecordSamplers(Stage stage, UINT first, UINT num, ID3D11SamplerState *const *samplers)
 {
+	if (!xxmi::RangeFits(first, num, kSamplerSlots))
+		return;
+
 	mStages[(unsigned)stage].samplers.SetRange(first, num, samplers);
 }
 
 void D3D11StateTracker::RecordComputeUavs(UINT first, UINT num, ID3D11UnorderedAccessView *const *uavs)
 {
+	if (!xxmi::RangeFits(first, num, kUavSlots))
+		return;
+
 	mComputeUavs.SetRange(first, num, uavs);
 
 	bool bound = AnyNonNull(uavs, num);
@@ -413,6 +418,9 @@ void D3D11StateTracker::RecordComputeUavs(UINT first, UINT num, ID3D11UnorderedA
 
 void D3D11StateTracker::RecordRenderTargets(UINT num, ID3D11RenderTargetView *const *rtvs, ID3D11DepthStencilView *dsv)
 {
+	if (!xxmi::RangeFits(0, num, kRtvSlots))
+		return;
+
 	xxmi::ApplyRenderTargets(mRenderTargets, mDepthStencil, num, rtvs, dsv);
 
 	// Whether this unbinds the UAVs is not something the docs settle:
@@ -424,6 +432,11 @@ void D3D11StateTracker::RecordRenderTargets(UINT num, ID3D11RenderTargetView *co
 void D3D11StateTracker::RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTargetView *const *rtvs,
 		ID3D11DepthStencilView *dsv, UINT uav_start, UINT num_uavs, ID3D11UnorderedAccessView *const *uavs)
 {
+	if (num_rtvs != xxmi::kKeepBinding && !xxmi::RangeFits(0, num_rtvs, kRtvSlots))
+		return;
+	if (num_uavs != xxmi::kKeepBinding && !xxmi::RangeFits(uav_start, num_uavs, kUavSlots))
+		return;
+
 	xxmi::ApplyRenderTargets(mRenderTargets, mDepthStencil, num_rtvs, rtvs, dsv);
 
 	// The render targets and the UAVs share the output slots.
@@ -442,6 +455,9 @@ void D3D11StateTracker::RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTa
 
 void D3D11StateTracker::RecordStreamOutputTargets(UINT num, ID3D11Buffer *const *buffers)
 {
+	if (!xxmi::RangeFits(0, num, kSoSlots))
+		return;
+
 	mStreamOutputTargets.SetRange(0, num, buffers);
 	mStreamOutputTargets.NullFrom(num);
 
@@ -452,20 +468,22 @@ void D3D11StateTracker::RecordStreamOutputTargets(UINT num, ID3D11Buffer *const 
 void D3D11StateTracker::RecordVertexBuffers(UINT first, UINT num, ID3D11Buffer *const *buffers,
 		const UINT *strides, const UINT *offsets)
 {
-	VertexBufferBinding bindings[kVbSlots];
-	UINT count = ClampedNum(first, num, kVbSlots);
+	if (!xxmi::RangeFits(first, num, kVbSlots))
+		return;
 
-	for (UINT i = 0; i < count; i++) {
+	VertexBufferBinding bindings[kVbSlots];
+
+	for (UINT i = 0; i < num; i++) {
 		bindings[i].buffer = buffers ? buffers[i] : nullptr;
 		bindings[i].stride = strides ? strides[i] : 0;
 		bindings[i].offset = offsets ? offsets[i] : 0;
 	}
-	mVertexBuffers.SetRange(first, count, bindings);
+	mVertexBuffers.SetRange(first, num, bindings);
 
 	if (!mBufferOutputsMayBeBound)
 		return;
 
-	for (UINT i = 0; i < count; i++) {
+	for (UINT i = 0; i < num; i++) {
 		if (bindings[i].buffer)
 			mVertexBuffers.MarkUnknown(first + i, 1);
 	}
@@ -496,8 +514,11 @@ void D3D11StateTracker::RecordInputLayout(ID3D11InputLayout *layout)
 
 void D3D11StateTracker::RecordViewports(UINT num, const D3D11_VIEWPORT *viewports)
 {
+	if (!xxmi::RangeFits(0, num, kViewportSlots))
+		return;
+
 	ViewportSet set;
-	set.num = ClampedNum(0, num, kViewportSlots);
+	set.num = num;
 
 	if (viewports)
 		std::copy_n(viewports, set.num, set.viewports);
@@ -506,8 +527,11 @@ void D3D11StateTracker::RecordViewports(UINT num, const D3D11_VIEWPORT *viewport
 
 void D3D11StateTracker::RecordScissorRects(UINT num, const D3D11_RECT *rects)
 {
+	if (!xxmi::RangeFits(0, num, kViewportSlots))
+		return;
+
 	ScissorSet set;
-	set.num = ClampedNum(0, num, kViewportSlots);
+	set.num = num;
 
 	if (rects)
 		std::copy_n(rects, set.num, set.rects);
@@ -634,7 +658,8 @@ void D3D11StateTracker::ConstantBuffers(Stage stage, UINT first, UINT num, ID3D1
 		FetchConstantBuffers(mContext, stage, from, count, out);
 	};
 
-	ReadRange(mStages[(unsigned)stage].cbs, "cb", (int)stage, first, num, bindings, fetch);
+	if (!ReadRange(mStages[(unsigned)stage].cbs, "cb", (int)stage, first, num, bindings, fetch))
+		return;
 
 	for (UINT i = 0; i < num; i++) {
 		buffers[i] = bindings[i].buffer;
@@ -693,7 +718,8 @@ void D3D11StateTracker::VertexBuffers(UINT first, UINT num, ID3D11Buffer **buffe
 	VertexBufferBinding bindings[kVbSlots];
 	auto fetch = [&](UINT from, UINT count, VertexBufferBinding *out) { FetchVertexBuffers(mContext, from, count, out); };
 
-	ReadRange(mVertexBuffers, "vb", kNoStage, first, num, bindings, fetch);
+	if (!ReadRange(mVertexBuffers, "vb", kNoStage, first, num, bindings, fetch))
+		return;
 
 	for (UINT i = 0; i < num; i++) {
 		buffers[i] = bindings[i].buffer;

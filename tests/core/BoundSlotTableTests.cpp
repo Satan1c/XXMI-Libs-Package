@@ -171,6 +171,16 @@ int main()
 		EXPECT_EQ(fetches, 2);
 	}
 
+	// A range that runs past the table fits no slot, whatever the sum does when it wraps:
+	{
+		EXPECT_TRUE(RangeFits(0, 8, 8));
+		EXPECT_TRUE(RangeFits(8, 0, 8));
+		EXPECT_FALSE(RangeFits(1, 8, 8));
+		EXPECT_FALSE(RangeFits(9, 0, 8));
+		EXPECT_FALSE(RangeFits(2, 0xffffffffu, 8));
+		EXPECT_FALSE(RangeFits(0xfffffff0u, 0x20, 8));
+	}
+
 	// A reset binds nothing and trusts all of it:
 	{
 		BoundSlots<const Fake *, 8> slots;

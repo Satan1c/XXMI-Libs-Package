@@ -7,6 +7,12 @@ namespace xxmi {
 // The count that OMSetRenderTargets* passes to leave the render targets and depth view, or the UAVs, as they are.
 constexpr uint32_t kKeepBinding = 0xffffffffu;
 
+// D3D11 drops a call whose slot range runs past the table (and the debug layer reports it), so the context keeps its bindings.
+constexpr bool RangeFits(uint32_t first, uint32_t num, uint32_t slots)
+{
+	return first <= slots && num <= slots - first;
+}
+
 // A mirror of the slots one Set* family fills.
 // A bit per slot says whether the mirror is trusted; an unknown slot is fetched from the real context on its first read.
 template <typename T, unsigned N>
