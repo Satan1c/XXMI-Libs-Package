@@ -89,6 +89,23 @@ set(XXMI_LINK_LIBS_RELEASE_ONLY minhook.x64.lib pcre2-8.lib)
 set(XXMI_LINK_LIBS_DEBUG_ONLY   minhook.x64d.lib pcre2-8d.lib)
 # d3d12.lib is NEVER linked (F8).
 
+# MaxSpeed, IntrinsicFunctions and WholeProgramOptimization for Release and
+# Zip Release (D3/E6). The genex in INTERPROCEDURAL_OPTIMIZATION is never
+# evaluated, so IPO is set through explicit /GL and /LTCG instead. Static
+# libraries get only /GL: the consuming DLL does the LTCG link.
+function(xxmi_apply_release_optimisation TARGET_NAME)
+  target_compile_options(${TARGET_NAME} PRIVATE
+    "$<${XXMI_RELEASEISH}:/O2>"
+    "$<${XXMI_RELEASEISH}:/Oi>"
+    "$<${XXMI_RELEASEISH}:/GL>")
+
+  get_target_property(_target_type ${TARGET_NAME} TYPE)
+  if(NOT _target_type STREQUAL "STATIC_LIBRARY")
+    target_link_options(${TARGET_NAME} PRIVATE
+      "$<${XXMI_RELEASEISH}:/LTCG:INCREMENTAL>")
+  endif()
+endfunction()
+
 function(xxmi_add_windows_dll)
   cmake_parse_arguments(ARG "" "TARGET_NAME;OUTPUT_NAME;DEF_FILE"
                         "SOURCES;STDCPP17_SOURCES;OUTPUT_SUBDIR" ${ARGN})
@@ -127,17 +144,12 @@ function(xxmi_add_windows_dll)
     "$<${XXMI_DEBUGISH}:/Od>"
     "$<${XXMI_DEBUGISH}:/Zi>"
     "$<${XXMI_DEBUGISH}:/GS>"
-    "$<${XXMI_RELEASEISH}:/O2>"
     "$<${XXMI_RELEASEISH}:/Ot>"
     "$<${XXMI_RELEASEISH}:/Gy>"
-    "$<${XXMI_RELEASEISH}:/Oi>"
     "$<${XXMI_RELEASEISH}:/GS->"
     "$<${XXMI_RELEASEISH}:/MP>")
 
-  # WholeProgramOptimization=true on Release/Zip Release (D3/E6):
-  # /GL + /LTCG + /INCREMENTAL:NO.
-  set_target_properties(${ARG_TARGET_NAME} PROPERTIES
-    INTERPROCEDURAL_OPTIMIZATION "$<${XXMI_RELEASEISH}:ON>")
+  xxmi_apply_release_optimisation(${ARG_TARGET_NAME})
 
   # Static CRT, matching RuntimeLibrary exactly (D7/E3).
   set_target_properties(${ARG_TARGET_NAME} PROPERTIES
@@ -338,8 +350,9 @@ set_target_properties(xxmi_binary_decompiler PROPERTIES
   CXX_STANDARD_REQUIRED ON)
 
 set_target_properties(xxmi_binary_decompiler PROPERTIES
-  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
-  INTERPROCEDURAL_OPTIMIZATION "$<${XXMI_RELEASEISH}:ON>")
+  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+xxmi_apply_release_optimisation(xxmi_binary_decompiler)
 
 xxmi_add_windows_dll(
   TARGET_NAME xxmi_d3d11
@@ -392,16 +405,15 @@ target_compile_options(xxmi_3dmloader PRIVATE
   "/W3"
   "/sdl"
   "$<${XXMI_DEBUGISH}:/Od>"
-  "$<${XXMI_RELEASEISH}:/O2>"
-  "$<${XXMI_RELEASEISH}:/Gy>"
-  "$<${XXMI_RELEASEISH}:/Oi>")
+  "$<${XXMI_RELEASEISH}:/Gy>")
 
 # No RuntimeLibrary in the vcxproj: MSBuild defaults to the DLL runtime,
 # unlike the DLL targets above that pin the static one.
 set_target_properties(xxmi_3dmloader PROPERTIES
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
-  MSVC_RUNTIME_CHECKS ""
-  INTERPROCEDURAL_OPTIMIZATION "$<${XXMI_RELEASEISH}:ON>")
+  MSVC_RUNTIME_CHECKS "")
+
+xxmi_apply_release_optimisation(xxmi_3dmloader)
 
 # SubSystem is Console even though this is a DLL; there is no .def file, the
 # exports come from __declspec(dllexport). Debug keeps the default
