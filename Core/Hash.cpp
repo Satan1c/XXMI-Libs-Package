@@ -1,6 +1,7 @@
 #include "Hash.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace xxmi {
@@ -37,7 +38,7 @@ float EncodeFloat30(uint32_t hash)
 	// Construct the final IEEE-754 bit pattern.
 	uint32_t float_bits = (exponent << 23) | mantissa;
 
-	// C++17-safe reinterpreting memcpy (MSVC builds this TU as stdcpp17):
+	// C++17-safe reinterpreting memcpy:
 	float result;
 	memcpy(&result, &float_bits, sizeof(float));
 	return result;
@@ -63,27 +64,33 @@ uint32_t HashUnsigned32(uint32_t u)
 	return u;
 }
 
-uint32_t crc32c(uint32_t seed, const void *buffer, size_t length)
+// Reflected Castagnoli polynomial 0x82F63B78. The build loop is integer-only
+// and constexpr-evaluable, so the table is computed at compile time and
+// initialized before dynamic initialization (constinit): no lazy-build race,
+// no runtime branch on the hash path.
+constexpr std::array<uint32_t, 256> BuildCrc32cTable()
 {
-	// Reflected Castagnoli polynomial 0x82F63B78, table built on first use.
-	static uint32_t table[256];
-	static bool table_ready = false;
+	std::array<uint32_t, 256> table{};
 
-	if (!table_ready) {
-		for (uint32_t i = 0; i < 256; i++) {
-			uint32_t c = i;
-			for (int k = 0; k < 8; k++)
-				c = (c & 1) ? (0x82F63B78u ^ (c >> 1)) : (c >> 1);
-			table[i] = c;
-		}
-		table_ready = true;
+	for (uint32_t i = 0; i < 256; i++) {
+		uint32_t c = i;
+		for (int k = 0; k < 8; k++)
+			c = (c & 1) ? (0x82F63B78u ^ (c >> 1)) : (c >> 1);
+		table[i] = c;
 	}
 
+	return table;
+}
+
+constinit std::array<uint32_t, 256> kCrc32cTable = BuildCrc32cTable();
+
+uint32_t crc32c(uint32_t seed, const void *buffer, size_t length)
+{
 	const uint8_t *data = static_cast<const uint8_t*>(buffer);
 
 	seed = ~seed;
 	for (size_t i = 0; i < length; i++)
-		seed = table[(seed ^ data[i]) & 0xFF] ^ (seed >> 8);
+		seed = kCrc32cTable[(seed ^ data[i]) & 0xFF] ^ (seed >> 8);
 
 	return ~seed;
 }
@@ -187,7 +194,7 @@ unsigned HammingDistance(uint64_t a, uint64_t b)
 	if ((a == 0) != (b == 0))
 		return 64;
 
-	// C++17-safe popcount (MSVC builds this TU as stdcpp17):
+	// C++17-safe popcount:
 	uint64_t x = a ^ b;
 	unsigned count = 0;
 	while (x) {
