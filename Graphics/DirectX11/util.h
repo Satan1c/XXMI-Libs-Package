@@ -829,13 +829,16 @@ static HRESULT CreateTextFile(wchar_t *fullPath, string *asmText, bool overwrite
 static HRESULT CreateAsmTextFile(wchar_t* fileDirectory, UINT64 hash, const wchar_t* shaderType, 
 	const void *pShaderBytecode, size_t bytecodeLength, bool patch_cb_offsets)
 {
-	// TODO: Poorly added try catch. Must replace for a more robust solution in line with the rest of the codebase
-	// Specifically added to avoid crashes when the following error displays in the log:
-	// error exporting original shader: invalid string position
+	// BinaryToAsmText throws on decompiler-internal errors (the known
+	// "invalid string position" case is a std::length_error from the
+	// disassembler path). There is no HRESULT-returning variant to convert
+	// to, so the catch stays: it is the codebase's standard handling for
+	// this call, logged and mapped to E_FAIL like any other failure here.
 	try {
 		string asmText = BinaryToAsmText(pShaderBytecode, bytecodeLength, patch_cb_offsets);
 		if (asmText.empty())
 		{
+			LogInfoW(L"    error: disassembly of shader came back empty\n");
 			return E_OUTOFMEMORY;
 		}
 
