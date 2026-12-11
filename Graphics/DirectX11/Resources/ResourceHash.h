@@ -13,6 +13,7 @@
 
 #include "../../../Core/DrawRegionMath.h"
 #include "../../../Core/FlatHashMap.h"
+#include "../../../Core/FuzzyMatch.h"
 #include "../../../Core/Hash.h"
 #include "../../../Core/PageVersionedCache.h"
 #include "../../../Core/SubresourceTracking.h"
@@ -532,25 +533,10 @@ static EnumName_t<const wchar_t *, ResourceMiscFlags> ResourceMiscFlagNames[] = 
 	{nullptr, ResourceMiscFlags::INVALID} // End of list marker
 };
 
-enum class FuzzyMatchOp {
-	ALWAYS,
-	EQUAL,
-	LESS,
-	LESS_EQUAL,
-	GREATER,
-	GREATER_EQUAL,
-	NOT_EQUAL,
-};
-
-enum class FuzzyMatchOperandType {
-	VALUE,
-	WIDTH,      // Width, Height & Depth useful for checking
-	HEIGHT,     // for square/cube/rectangular textures.
-	DEPTH,
-	ARRAY,      // Probably not useful, but similar to depth
-	RES_WIDTH,  // Useful for detecting full screen buffers
-	RES_HEIGHT, // including arbitrary multiples of the resolution
-};
+// FuzzyMatchOp and FuzzyMatchOperandType moved to Core/FuzzyMatch.h; the
+// backend re-exports the names so existing includes keep working:
+using xxmi::core::FuzzyMatchOp;
+using xxmi::core::FuzzyMatchOperandType;
 
 class FuzzyMatch {
 	bool matches_common(UINT lhs, UINT effective) const;

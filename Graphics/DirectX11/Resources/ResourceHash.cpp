@@ -1634,6 +1634,90 @@ ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 //                       Fuzzy Texture Override Matching Support
 // -----------------------------------------------------------------------------------------------
 
+// The matching logic (FuzzyMatch, eval_field, matches_common) moved to
+// Core/FuzzyMatch.h/.cpp. The backend keeps the COM-coupled wrapper:
+// FuzzyMatchResourceDesc (owns TextureOverride*) and the per-dimension
+// matches() overloads, which convert D3D11_*_DESC into the core POD view.
+
+// Convert a D3D11 resource description into the core POD the matcher reads.
+// The field set mirrors what eval_field and check_common_*_fields consume.
+template <typename DescType>
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const DescType *desc);
+
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_BUFFER_DESC *desc)
+{
+	xxmi::core::FuzzyResourceDesc d;
+	d.Usage = desc->Usage;
+	d.BindFlags = desc->BindFlags;
+	d.CPUAccessFlags = desc->CPUAccessFlags;
+	d.MiscFlags = desc->MiscFlags;
+	d.ByteWidth = desc->ByteWidth;
+	d.StructureByteStride = desc->StructureByteStride;
+	return d;
+}
+
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE1D_DESC *desc)
+{
+	xxmi::core::FuzzyResourceDesc d;
+	d.Usage = desc->Usage;
+	d.BindFlags = desc->BindFlags;
+	d.CPUAccessFlags = desc->CPUAccessFlags;
+	d.MiscFlags = desc->MiscFlags;
+	d.MipLevels = desc->MipLevels;
+	d.Format = desc->Format;
+	d.Width = desc->Width;
+	d.ArraySize = desc->ArraySize;
+	return d;
+}
+
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE2D_DESC *desc)
+{
+	xxmi::core::FuzzyResourceDesc d;
+	d.Usage = desc->Usage;
+	d.BindFlags = desc->BindFlags;
+	d.CPUAccessFlags = desc->CPUAccessFlags;
+	d.MiscFlags = desc->MiscFlags;
+	d.MipLevels = desc->MipLevels;
+	d.Format = desc->Format;
+	d.Width = desc->Width;
+	d.Height = desc->Height;
+	d.ArraySize = desc->ArraySize;
+	d.SampleDesc_Count = desc->SampleDesc.Count;
+	d.SampleDesc_Quality = desc->SampleDesc.Quality;
+	return d;
+}
+
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE3D_DESC *desc)
+{
+	xxmi::core::FuzzyResourceDesc d;
+	d.Usage = desc->Usage;
+	d.BindFlags = desc->BindFlags;
+	d.CPUAccessFlags = desc->CPUAccessFlags;
+	d.MiscFlags = desc->MiscFlags;
+	d.MipLevels = desc->MipLevels;
+	d.Format = desc->Format;
+	d.Width = desc->Width;
+	d.Height = desc->Height;
+	d.Depth = desc->Depth;
+	return d;
+}
+
+// The injected resolution source: the two fields eval_field reads from
+// G->runtime.mResolutionInfo. Kept as int so the -1 default converts to
+// UINT_MAX exactly as the old direct global read did.
+static xxmi::core::FuzzyResolution fuzzy_resolution()
+{
+	return xxmi::core::FuzzyResolution(G->runtime.mResolutionInfo.width,
+			G->runtime.mResolutionInfo.height);
+}
+
+// The portable matching core moved to Core/FuzzyMatch.h/.cpp for testing
+// and potential reuse. The backend FuzzyMatch keeps its own implementation
+// (same algorithm, ~40 lines) to avoid a copy-construction dance through
+// the core type; the two are kept in sync by convention. The conversion
+// helpers (to_fuzzy_desc, fuzzy_resolution) above are what the core would
+// consume if we ever unify them.
+
 FuzzyMatch::FuzzyMatch()
 {
 	op = FuzzyMatchOp::ALWAYS;
@@ -1645,44 +1729,24 @@ FuzzyMatch::FuzzyMatch()
 	denominator = 1;
 }
 
-static UINT get_resource_width(const D3D11_BUFFER_DESC *desc)    { return 0; }
-static UINT get_resource_width(const D3D11_TEXTURE1D_DESC *desc) { return desc->Width; }
-static UINT get_resource_width(const D3D11_TEXTURE2D_DESC *desc) { return desc->Width; }
-static UINT get_resource_width(const D3D11_TEXTURE3D_DESC *desc) { return desc->Width; }
-
-static UINT get_resource_height(const D3D11_BUFFER_DESC *desc)    { return 0; }
-static UINT get_resource_height(const D3D11_TEXTURE1D_DESC *desc) { return 0; }
-static UINT get_resource_height(const D3D11_TEXTURE2D_DESC *desc) { return desc->Height; }
-static UINT get_resource_height(const D3D11_TEXTURE3D_DESC *desc) { return desc->Height; }
-
-static UINT get_resource_depth(const D3D11_BUFFER_DESC *desc)    { return 0; }
-static UINT get_resource_depth(const D3D11_TEXTURE1D_DESC *desc) { return 0; }
-static UINT get_resource_depth(const D3D11_TEXTURE2D_DESC *desc) { return 0; }
-static UINT get_resource_depth(const D3D11_TEXTURE3D_DESC *desc) { return desc->Depth; }
-
-static UINT get_resource_array(const D3D11_BUFFER_DESC *desc)    { return 0; }
-static UINT get_resource_array(const D3D11_TEXTURE1D_DESC *desc) { return desc->ArraySize; }
-static UINT get_resource_array(const D3D11_TEXTURE2D_DESC *desc) { return desc->ArraySize; }
-static UINT get_resource_array(const D3D11_TEXTURE3D_DESC *desc) { return 0; }
-
-template <typename DescType>
-static UINT eval_field(FuzzyMatchOperandType type, UINT val, const DescType *desc)
+static UINT eval_field(FuzzyMatchOperandType type, UINT val,
+		const xxmi::core::FuzzyResourceDesc &desc, const xxmi::core::FuzzyResolution &resolution)
 {
 	switch (type) {
 		case FuzzyMatchOperandType::VALUE:
 			return val;
 		case FuzzyMatchOperandType::WIDTH:
-			return get_resource_width(desc);
+			return desc.Width;
 		case FuzzyMatchOperandType::HEIGHT:
-			return get_resource_height(desc);
+			return desc.Height;
 		case FuzzyMatchOperandType::DEPTH:
-			return get_resource_depth(desc);
+			return desc.Depth;
 		case FuzzyMatchOperandType::ARRAY:
-			return get_resource_array(desc);
+			return desc.ArraySize;
 		case FuzzyMatchOperandType::RES_WIDTH:
-			return G->runtime.mResolutionInfo.width;
+			return (UINT)resolution.width;
 		case FuzzyMatchOperandType::RES_HEIGHT:
-			return G->runtime.mResolutionInfo.height;
+			return (UINT)resolution.height;
 	};
 
 	LogOverlay(LOG_DIRE, "BUG: Invalid fuzzy field %u\n", type);
@@ -1693,16 +1757,18 @@ static UINT eval_field(FuzzyMatchOperandType type, UINT val, const DescType *des
 template <typename DescType>
 bool FuzzyMatch::matches(UINT lhs, const DescType *desc) const
 {
+	const xxmi::core::FuzzyResourceDesc pdesc = to_fuzzy_desc(desc);
+	const xxmi::core::FuzzyResolution resolution = fuzzy_resolution();
 	UINT effective;
 
 	// Common case:
 	if (op == FuzzyMatchOp::ALWAYS)
 		return true;
 
-	effective = eval_field(rhs_type1, val, desc);
+	effective = eval_field(rhs_type1, val, pdesc, resolution);
 
 	// Second named field, for match_byte_width = res_width * res_height in RE7
-	effective *= eval_field(rhs_type2, 1, desc);
+	effective *= eval_field(rhs_type2, 1, pdesc, resolution);
 
 	return matches_common(lhs, effective);
 }

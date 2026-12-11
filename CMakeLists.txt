@@ -47,7 +47,8 @@ add_library(xxmi_core STATIC
   Core/Commands/CopyCommandList.cpp
   Core/BindHazardBarrier.cpp
   Core/InputLayoutHash.cpp
-  Core/DrawRegionMath.cpp)
+  Core/DrawRegionMath.cpp
+  Core/FuzzyMatch.cpp)
 target_link_libraries(xxmi_core PUBLIC xxmi_portable)
 
 add_library(xxmi_graphics_common STATIC
