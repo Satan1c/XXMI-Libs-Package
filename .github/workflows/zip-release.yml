@@ -66,7 +66,9 @@ jobs:
           PACKAGE_NAME: XXMI-PACKAGE-${{ github.ref_name }}.zip
         run: |
           $ErrorActionPreference = "Stop"
-          $dll_files = Get-ChildItem -Path './x64/Zip Release' -Filter '*.dll' -File
+          # -Recurse: d3d12 builds into the x64\Zip Release\d3d12\ subdirectory
+          # (XXMID3D12.vcxproj OutDir), so a non-recursive glob misses it.
+          $dll_files = Get-ChildItem -Path './x64/Zip Release' -Filter '*.dll' -File -Recurse
           if (!$dll_files) { throw "No DLLs were produced." }
           Compress-Archive -Path $dll_files.FullName -DestinationPath $env:PACKAGE_NAME -Force
           if (!(Test-Path -LiteralPath $env:PACKAGE_NAME)) {
