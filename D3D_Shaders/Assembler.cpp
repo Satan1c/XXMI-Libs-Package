@@ -305,7 +305,7 @@ struct special_purpose_register
 	const char *name;
 };
 
-static struct special_purpose_register special_purpose_registers[] = {
+static const struct special_purpose_register special_purpose_registers[] = {
 	{ 0x0B, 1, "vPrim" },
 	{ 0x0C, 1, "oDepth" },
 	{ 0x0D, 0, "null" },
@@ -2642,7 +2642,7 @@ static inline void patch_d3dcompiler_47_rdef(string *line, int *rdef_state)
 	}
 }
 
-static char txt_swiz[] = {
+static const char txt_swiz[] = {
 	'x', 'y', 'z', 'w'
 };
 

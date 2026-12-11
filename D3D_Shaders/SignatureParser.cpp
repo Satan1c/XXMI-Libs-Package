@@ -46,7 +46,7 @@ struct format_type {
 	const char *name;
 };
 
-static struct format_type format_names[] = {
+static const struct format_type format_names[] = {
 	{0, 0, "unknown" },
 	{1, 0, "uint"    },
 	{1, 5, "min16u"  }, // min16uint
@@ -77,7 +77,7 @@ struct svt {
 	const char *short_name;
 };
 
-static struct svt system_value_abbreviations[] = {
+static const struct svt system_value_abbreviations[] = {
 	{  0, "NONE",      }, // TEXCOORDs, input position to VS
 	{  0, "TARGET",    }, // SV_Target
 
@@ -448,7 +448,7 @@ struct gf_sfi {
 	const char *gf;
 };
 
-static struct gf_sfi global_flag_sfi_map[] = {
+static const struct gf_sfi global_flag_sfi_map[] = {
 	{ 1LL<<0, 29, "enableDoublePrecisionFloatOps" },
 	{ SFI_RAW_STRUCT_BUF, 29, "enableRawAndStructuredBuffers" }, // Confirmed
 	{ SFI_MIN_PRECISION, 22, "enableMinimumPrecision" },
