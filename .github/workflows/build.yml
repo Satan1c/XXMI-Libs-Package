@@ -39,10 +39,10 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      # The repo requires CMake 4.5 (cmakeMinimumRequired in the presets);
-      # the windows-2022 image ships 3.31.6 and ubuntu-latest 4.4.5, so both
-      # jobs install the pinned official release instead of relying on the
-      # image. Checksums from Kitware/CMake v4.5.1 SHA-256.txt.
+      # CMakeLists.txt requires CMake 4.5 (cmake_minimum_required); the
+      # windows-2022 image ships 3.31.6 and ubuntu-latest 4.4.5, so both jobs
+      # install the pinned official release instead of relying on the image.
+      # Checksums from Kitware/CMake v4.5.1 SHA-256.txt.
       - name: Install CMake 4.5.1
         shell: pwsh
         run: |
