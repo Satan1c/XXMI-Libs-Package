@@ -1,5 +1,7 @@
 #include <algorithm>
 
+#include "../../../Core/InputLayoutHash.h"
+
 #include "../util.h"
 
 #include "D3D11InputLayout.h"
@@ -8,35 +10,10 @@ namespace xxmi::d3d11 {
 
 uint64_t CalculateInputLayoutHash(const D3D11_INPUT_ELEMENT_DESC* pElements, UINT numElements, const void* shaderSignature, SIZE_T signatureSize)
 {
-	uint32_t layoutHash = crc32c_hw(0, &numElements, sizeof(numElements));
-
-	for (UINT i = 0; i < numElements; ++i)
-	{
-		const D3D11_INPUT_ELEMENT_DESC& element = pElements[i];
-
-		if (element.SemanticName)
-		{
-			// Normalize semantic name the same way D3D11InputLayout does (case-insensitive comparison)
-			for (const char* p = element.SemanticName; *p; ++p)
-			{
-				char c = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
-				layoutHash = crc32c_hw(layoutHash, &c, sizeof(c));
-			}
-		}
-
-		layoutHash = crc32c_hw(layoutHash, &element.SemanticIndex, sizeof(element.SemanticIndex));
-		layoutHash = crc32c_hw(layoutHash, &element.Format, sizeof(element.Format));
-		layoutHash = crc32c_hw(layoutHash, &element.InputSlot, sizeof(element.InputSlot));
-		layoutHash = crc32c_hw(layoutHash, &element.AlignedByteOffset, sizeof(element.AlignedByteOffset));
-		layoutHash = crc32c_hw(layoutHash, &element.InputSlotClass, sizeof(element.InputSlotClass));
-		layoutHash = crc32c_hw(layoutHash, &element.InstanceDataStepRate, sizeof(element.InstanceDataStepRate));
-	}
-
-	uint32_t signatureHash = 0;
-	if (shaderSignature && signatureSize)
-		signatureHash = crc32c_hw(0, shaderSignature, signatureSize);
-
-	return (static_cast<uint64_t>(signatureHash) << 32) | static_cast<uint64_t>(layoutHash);
+	// D3D11_INPUT_ELEMENT_DESC and xxmi::InputElementDesc are binary-identical
+	// PODs (same field order and types), so the cast is safe:
+	return xxmi::CalculateInputLayoutHash(
+		reinterpret_cast<const xxmi::InputElementDesc*>(pElements), numElements, shaderSignature, signatureSize);
 }
 
 D3D11InputLayout::D3D11InputLayout(
