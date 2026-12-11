@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <span>
 
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
@@ -164,13 +165,13 @@ static std::wstring utf8_to_wstring(const std::string &str)
 
 // Shader buffers are not null-terminated:
 // bound the search for the end of the first line by their size.
-static std::wstring utf8_first_line_to_wstring(const char *data, size_t size)
+static std::wstring utf8_first_line_to_wstring(std::span<const char> data)
 {
-	if (!data || !size)
+	if (data.empty())
 		return std::wstring();
 
-	const char *newline = (const char *)memchr(data, '\n', size);
-	return utf8_to_wstring(data, newline ? newline : data + size);
+	const char *newline = (const char *)memchr(data.data(), '\n', data.size());
+	return utf8_to_wstring(data.data(), newline ? newline : data.data() + data.size());
 }
 
 static void BeepSuccess() 
