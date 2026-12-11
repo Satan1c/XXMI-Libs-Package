@@ -73,6 +73,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Expressions.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\SlotCache.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -400,6 +403,9 @@
       <Filter>Input</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h">

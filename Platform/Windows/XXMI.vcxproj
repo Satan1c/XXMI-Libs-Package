@@ -134,6 +134,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Expressions.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp" />
     <ClCompile Include="cursor.cpp" />
@@ -281,6 +282,7 @@
     <ClInclude Include="lock.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h" />

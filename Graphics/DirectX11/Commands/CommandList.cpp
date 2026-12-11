@@ -5,7 +5,9 @@
 #include "CommandList.h"
 #include "CommandListLog.h"
 #include "../../../Core/Runtime/FlowControl.h"
+#include "../../../Core/Expressions/Operators.h"
 #include "../../../Script/Expressions/ExpressionParser.h"
+#include "D3D11Operands.h"
 
 #include <DDSTextureLoader.h>
 #include <algorithm>
@@ -2175,7 +2177,7 @@ bool RunLinkedCommandList::noop(bool post, bool ignore_cto_pre, bool ignore_cto_
 	return portable.link->noop();
 }
 
-static void ProcessParamRTSize(CommandListState *state)
+void ProcessParamRTSize(CommandListState *state)
 {
 	D3D11_RENDER_TARGET_VIEW_DESC view_desc;
 	D3D11_TEXTURE2D_DESC res_desc;
@@ -2211,7 +2213,7 @@ out_release_view:
 	view->Release();
 }
 
-static void UpdateScissorInfo(CommandListState *state)
+void UpdateScissorInfo(CommandListState *state)
 {
 	UINT num = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
 
@@ -2223,7 +2225,7 @@ static void UpdateScissorInfo(CommandListState *state)
 	state->scissor_valid = true;
 }
 
-float CommandListOperand::process_texture_filter(CommandListState *state)
+float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_filter_target)
 {
 	switch (texture_filter_target.evaluation_mode)
 	{
@@ -2313,7 +2315,7 @@ float CommandListOperand::process_texture_filter(CommandListState *state)
 	}
 }
 
-float CommandListOperand::process_shader_filter(CommandListState *state)
+float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 {
 	xxmi::d3d11::D3D11Context *mContext = state->mContext;
 	ID3D11DeviceChild *shader = nullptr;
@@ -2447,7 +2449,7 @@ float CommandListOperand::process_shader_filter(CommandListState *state)
 	return 0.0;
 }
 
-float CommandListOperand::process_resource_filter(CommandListState* state)
+float ProcessResourceFilter(CommandListState* state, ResourceFilterTarget &filter_target)
 {
 	const ResourceFilter* resource_filter = filter_target.GetFilter();
 
@@ -2485,7 +2487,7 @@ static void UpdateWindowInfo(CommandListState *state)
 		LogDebug("UpdateWindowInfo: No hWnd\n");
 }
 
-static void UpdateCursorInfo(CommandListState *state)
+void UpdateCursorInfo(CommandListState *state)
 {
 	if (state->cursor_info.cbSize)
 		return;
@@ -2500,7 +2502,7 @@ static void UpdateCursorInfo(CommandListState *state)
 		LogDebug("UpdateCursorInfo: No hWnd\n");
 }
 
-static void UpdateCursorInfoEx(CommandListState *state)
+void UpdateCursorInfoEx(CommandListState *state)
 {
 	if (state->cursor_info_ex.hbmMask)
 		return;
@@ -2755,7 +2757,7 @@ static void UpdateCursorResources(CommandListState *state)
 		Profiling::end(&profiling_state, &Profiling::cursor_overhead);
 }
 
-static float HeuristicGetWindowWidth(CommandListState* state)
+float HeuristicGetWindowWidth(CommandListState* state)
 {
 	float fret;
 	// Try to get width from window_rect
@@ -2780,7 +2782,7 @@ static float HeuristicGetWindowWidth(CommandListState* state)
 	return (float)G->config.gFallbackScreenWidth;
 }
 
-static float HeuristicGetWindowHeight(CommandListState* state)
+float HeuristicGetWindowHeight(CommandListState* state)
 {
 	float fret;
 	// Try to get height from window_rect
@@ -2805,267 +2807,6 @@ static float HeuristicGetWindowHeight(CommandListState* state)
 }
 
 #pragma endregion WindowCursorHelpers
-
-
-#pragma region CommandListRuntimePart3
-
-float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device)
-{
-	float ftemp;
-	float fret;
-
-	if (state)
-		device = state->mDevice;
-	else if (!device) {
-		LogOverlay(LOG_DIRE, "BUG: CommandListOperand::evaluate called with neither state nor device\n");
-		return 0;
-	}
-
-	// If updating this list, be sure to also update
-	// operand_allowed_in_context()
-	switch (type) {
-		case ParamOverrideType::VALUE:
-			return val;
-		case ParamOverrideType::INI_PARAM:
-			return reinterpret_cast<const float*>(G->config_d3d11.iniParams.data())[param.slot()];
-		case ParamOverrideType::VARIABLE:
-			return *var_ftarget;
-		case ParamOverrideType::RES_WIDTH:
-			return (float)G->runtime.mResolutionInfo.width;
-		case ParamOverrideType::RES_HEIGHT:
-			return (float)G->runtime.mResolutionInfo.height;
-		case ParamOverrideType::TIME:
-			return G->timing.gTime;
-		case ParamOverrideType::FRAME_TIME:
-			return G->timing.gFrameTime;
-		case ParamOverrideType::FPS:
-			return G->timing.gFPSCounter.GetFPS();
-		case ParamOverrideType::FRAME_NUMBER:
-			return (float)G->timing.frame_no;
-		case ParamOverrideType::HUNTING:
-			return (float)G->hunting.hunting;
-		case ParamOverrideType::FRAME_ANALYSIS:
-			return G->analysis.analyse_frame;
-		case ParamOverrideType::EFFECTIVE_DPI:
-			return get_effective_dpi();
-		case ParamOverrideType::SLI:
-			return 0;
-		case ParamOverrideType::STEREO_ACTIVE:
-			return 0;
-		case ParamOverrideType::STEREO_AVAILABLE:
-			return 0;
-		// If updating this list, be sure to also update
-		// operand_allowed_in_context()
-	}
-
-	if (!state) {
-		// FIXME: Some of these only use the state object for cache,
-		// and could still be evaluated if we forgo the cache
-		LogOverlay(LOG_WARNING, "BUG: Operand type %i cannot be evaluated outside of a command list\n", type);
-		return 0;
-	}
-
-	switch (type) {
-		case ParamOverrideType::RT_WIDTH:
-			ProcessParamRTSize(state);
-			return state->rt_width;
-		case ParamOverrideType::RT_HEIGHT:
-			ProcessParamRTSize(state);
-			return state->rt_height;
-		case ParamOverrideType::WINDOW_WIDTH:
-			return HeuristicGetWindowWidth(state);
-		case ParamOverrideType::WINDOW_HEIGHT:
-			return HeuristicGetWindowHeight(state);
-		case ParamOverrideType::TEXTURE:
-			return process_texture_filter(state);
-		case ParamOverrideType::SHADER:
-			return process_shader_filter(state);
-		case ParamOverrideType::RESOURCE_FILTER:
-			return process_resource_filter(state);
-		case ParamOverrideType::VERTEX_COUNT:
-			if (state->call_info)
-				return (float)state->call_info->VertexCount;
-			return 0;
-		case ParamOverrideType::INDEX_COUNT:
-			if (state->call_info)
-				return (float)state->call_info->IndexCount;
-			return 0;
-		case ParamOverrideType::INSTANCE_COUNT:
-			if (state->call_info)
-				return (float)state->call_info->InstanceCount;
-			return 0;
-		case ParamOverrideType::FIRST_VERTEX:
-			if (state->call_info)
-				return (float)state->call_info->FirstVertex;
-			return 0;
-		case ParamOverrideType::FIRST_INDEX:
-			if (state->call_info)
-				return (float)state->call_info->FirstIndex;
-			return 0;
-		case ParamOverrideType::FIRST_INSTANCE:
-			if (state->call_info)
-				return (float)state->call_info->FirstInstance;
-			return 0;
-		case ParamOverrideType::THREAD_GROUP_COUNT_X:
-			if (state->call_info)
-				return (float)state->call_info->ThreadGroupCountX;
-			return 0;
-		case ParamOverrideType::THREAD_GROUP_COUNT_Y:
-			if (state->call_info)
-				return (float)state->call_info->ThreadGroupCountY;
-			return 0;
-		case ParamOverrideType::THREAD_GROUP_COUNT_Z:
-			if (state->call_info)
-				return (float)state->call_info->ThreadGroupCountZ;
-			return 0;
-		case ParamOverrideType::INDIRECT_OFFSET:
-			if (state->call_info)
-				return (float)state->call_info->args_offset;
-			return 0;
-		case ParamOverrideType::DRAW_TYPE:
-			if (state->call_info)
-				return (float)state->call_info->type;
-			return 0;
-		case ParamOverrideType::CURSOR_VISIBLE:
-			UpdateCursorInfo(state);
-			return !!(state->cursor_info.flags & CURSOR_SHOWING);
-		case ParamOverrideType::CURSOR_SCREEN_X:
-			UpdateCursorInfo(state);
-			return (float)state->cursor_info.ptScreenPos.x;
-		case ParamOverrideType::CURSOR_SCREEN_Y:
-			UpdateCursorInfo(state);
-			return (float)state->cursor_info.ptScreenPos.y;
-		case ParamOverrideType::CURSOR_WINDOW_X:
-			UpdateCursorInfo(state);
-			return (float)state->cursor_window_coords.x;
-		case ParamOverrideType::CURSOR_WINDOW_Y:
-			UpdateCursorInfo(state);
-			return (float)state->cursor_window_coords.y;
-		case ParamOverrideType::CURSOR_X:
-			UpdateCursorInfo(state);
-			ftemp = HeuristicGetWindowWidth(state);
-			// Try to get cursor X from cursor_window_coords
-			fret = (float)state->cursor_window_coords.x / ftemp;
-			if (abs(fret) > 0.000001) {
-				return fret;
-			}
-			// Fallback to CURSOR_SCREEN_X
-			fret = (float)state->cursor_info.ptScreenPos.x / ftemp;
-			if (abs(fret) > 0.000001) {
-				return fret;
-			}
-			// All methods failed, return zero
-			return 0;
-		case ParamOverrideType::CURSOR_Y:
-			UpdateCursorInfo(state);
-			ftemp = HeuristicGetWindowHeight(state);
-			// Try to get cursor Y from cursor_window_coords
-			fret = (float)state->cursor_window_coords.y / ftemp;
-			if (abs(fret) > 0.000001) {
-				return fret;
-			}
-			// Fallback to CURSOR_SCREEN_Y
-			fret = (float)state->cursor_info.ptScreenPos.y / ftemp;
-			if (abs(fret) > 0.000001) {
-				return fret;
-			}
-			// All methods failed, return zero
-			return 0;
-		case ParamOverrideType::CURSOR_HOTSPOT_X:
-			UpdateCursorInfoEx(state);
-			return (float)state->cursor_info_ex.xHotspot;
-		case ParamOverrideType::CURSOR_HOTSPOT_Y:
-			UpdateCursorInfoEx(state);
-			return (float)state->cursor_info_ex.yHotspot;
-		case ParamOverrideType::SCISSOR_LEFT:
-			UpdateScissorInfo(state);
-			return (float)state->scissor_rects[scissor].left;
-		case ParamOverrideType::SCISSOR_TOP:
-			UpdateScissorInfo(state);
-			return (float)state->scissor_rects[scissor].top;
-		case ParamOverrideType::SCISSOR_RIGHT:
-			UpdateScissorInfo(state);
-			return (float)state->scissor_rects[scissor].right;
-		case ParamOverrideType::SCISSOR_BOTTOM:
-			UpdateScissorInfo(state);
-			return (float)state->scissor_rects[scissor].bottom;
-		case ParamOverrideType::DRAW_NUMBER:
-			return (float)state->mContext->GetDrawNumber();
-		case ParamOverrideType::DISPATCH_NUMBER:
-			return (float)state->mContext->GetDispatchNumber();
-	}
-
-	LogOverlay(LOG_DIRE, "BUG: Unhandled operand type %i\n", type);
-	return 0;
-}
-
-bool CommandListOperand::static_evaluate(float *ret, xxmi::d3d11::D3D11Device *device, bool evaluate_variables)
-{
-	switch (type) {
-		case ParamOverrideType::VALUE:
-			*ret = val;
-			return true;
-		case ParamOverrideType::VARIABLE:
-			if (evaluate_variables) {
-				*ret = *var_ftarget;
-				return true;
-			}
-			return false;
-		case ParamOverrideType::TIME:
-			if (evaluate_variables) {
-				*ret = G->timing.gTime;
-				return true;
-			}
-			return false;
-		case ParamOverrideType::FRAME_TIME:
-			if (evaluate_variables) {
-				*ret = G->timing.gFrameTime;
-				return true;
-			}
-			return false;
-		case ParamOverrideType::FRAME_NUMBER:
-			if (evaluate_variables) {
-				*ret = (float)G->timing.frame_no;
-				return true;
-			}
-			return false;
-		case ParamOverrideType::HUNTING:
-		case ParamOverrideType::FRAME_ANALYSIS:
-			if (G->hunting.hunting == HUNTING_MODE_DISABLED) {
-				*ret = 0;
-				return true;
-			}
-			break;
-		case ParamOverrideType::SLI:
-			*ret = 0.0;
-			return true;
-		case ParamOverrideType::STEREO_ACTIVE:
-			*ret = 0.0;
-			return true;
-		case ParamOverrideType::STEREO_AVAILABLE:
-			*ret = 0.0;
-			return true;
-	}
-
-	return false;
-}
-
-bool CommandListOperand::optimise(xxmi::d3d11::D3D11Device *device, std::shared_ptr<CommandListEvaluatable> *replacement)
-{
-	if (type == ParamOverrideType::VALUE)
-		return false;
-
-	if (!static_evaluate(&val, device))
-		return false;
-
-	LogInfo("Statically evaluated %S as %f\n",
-		lookup_enum_name(ParamOverrideTypeNames, type), val);
-
-	type = ParamOverrideType::VALUE;
-	return true;
-}
-
-#pragma endregion CommandListRuntimePart3
 
 
 template <typename T>
@@ -3094,23 +2835,6 @@ bool CommandArgumentReader::GetEnum(const EnumName_t<const wchar_t*, T>* names, 
 }
 
 #pragma region VariablesAndIniParams
-
-CommandListSyntaxTree::Walk CommandListOperator::walk()
-{
-	Walk ret;
-	std::shared_ptr<CommandListWalkable> lhs;
-	std::shared_ptr<CommandListWalkable> rhs;
-
-	lhs = dynamic_pointer_cast<CommandListWalkable>(lhs_tree);
-	rhs = dynamic_pointer_cast<CommandListWalkable>(rhs_tree);
-
-	if (lhs)
-		ret.push_back(std::move(lhs));
-	if (rhs)
-		ret.push_back(std::move(rhs));
-
-	return ret;
-}
 
 void ParamOverride::finalise()
 {
@@ -3146,162 +2870,6 @@ void VariableAssignment::run(CommandListState *state)
 bool AssignmentCommand::optimise(xxmi::d3d11::D3D11Device *device)
 {
 	return expression.optimise(device);
-}
-
-static bool operand_allowed_in_context(ParamOverrideType type, CommandListScope *scope)
-{
-	if (scope)
-		return true;
-
-	// List of operand types allowed outside of a command list, e.g. in a
-	// [Key] / [Preset] section
-	switch (type) {
-		case ParamOverrideType::VALUE:
-		case ParamOverrideType::INI_PARAM:
-		case ParamOverrideType::VARIABLE:
-		case ParamOverrideType::RES_WIDTH:
-		case ParamOverrideType::RES_HEIGHT:
-		case ParamOverrideType::TIME:
-		case ParamOverrideType::FRAME_NUMBER:
-		case ParamOverrideType::HUNTING:
-		case ParamOverrideType::EFFECTIVE_DPI:
-		case ParamOverrideType::SLI:
-		case ParamOverrideType::STEREO_ACTIVE:
-		case ParamOverrideType::STEREO_AVAILABLE:
-			return true;
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_float(std::wstring_view operand, const wstring* ini_namespace, CommandListScope* scope, size_t& out_length)
-{
-	if (ParseFloatToken(operand, val, out_length))
-	{
-		type = ParamOverrideType::VALUE;
-		return operand_allowed_in_context(type, scope);
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_ini_param(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
-{
-	if (xxmi::core::ParseIniParamName(operand->c_str(), &param)) {
-		type = ParamOverrideType::INI_PARAM;
-		// Reserve space in IniParams for this variable:
-		G->config.iniParamsReserved = std::max(G->config.iniParamsReserved, param.idx + 1);
-		return operand_allowed_in_context(type, scope);
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_variable(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
-{
-	CommandListVariable* var = nullptr;
-
-	if (find_local_variable(*operand, scope, &var) ||
-		xxmi::find_global_variable(*operand, ini_namespace, &var)) {
-		type = ParamOverrideType::VARIABLE;
-		var_ftarget = &var->fval;
-		return operand_allowed_in_context(type, scope);
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_slot(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
-{
-	int ret;
-	ret = texture_filter_target.ParseTarget(operand->c_str(), true, ini_namespace, scope, false);
-	if (ret) {
-		type = ParamOverrideType::TEXTURE;
-		return operand_allowed_in_context(type, scope);
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_target(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
-{
-	int ret;
-	ret = texture_filter_target.ParseTarget(operand->c_str(), true, ini_namespace, scope);
-	if (ret) {
-		type = ParamOverrideType::TEXTURE;
-		return operand_allowed_in_context(type, scope);
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_shader(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
-{
-	int ret;
-	ret = shader_target.ParseTarget(operand->c_str(), true, ini_namespace, scope);
-	if (ret) {
-		type = ParamOverrideType::SHADER;
-		return operand_allowed_in_context(type, scope);
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_resource_filter(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
-{
-	int ret;
-	ret = filter_target.ParseTarget(operand->c_str(), true, ini_namespace, scope);
-	if (ret) {
-		type = ParamOverrideType::RESOURCE_FILTER;
-		return operand_allowed_in_context(type, scope);
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_scissor(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
-{
-	int len1 = 0;
-	int ret = swscanf_s(operand->c_str(), L"scissor%u_%n", &scissor, &len1);
-	if (ret == 1 && scissor < D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE) {
-		if (!wcscmp(operand->c_str() + len1, L"left"))
-			type = ParamOverrideType::SCISSOR_LEFT;
-		else if (!wcscmp(operand->c_str() + len1, L"top"))
-			type = ParamOverrideType::SCISSOR_TOP;
-		else if (!wcscmp(operand->c_str() + len1, L"right"))
-			type = ParamOverrideType::SCISSOR_RIGHT;
-		else if (!wcscmp(operand->c_str() + len1, L"bottom"))
-			type = ParamOverrideType::SCISSOR_BOTTOM;
-		else
-			return false;
-		return operand_allowed_in_context(type, scope);
-	}
-	return false;
-}
-
-bool CommandListOperand::parse_ini_keywords(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
-{
-	if (operand->size() >= 14 && !wcsncmp(operand->c_str(), L"dxgi_format_", 12))
-	{
-		val = (float)ParseFormatString(operand->c_str(), false);
-
-		if (val == -1.0f)
-			return false;
-
-		type = ParamOverrideType::VALUE;
-	}
-	else if (operand->size() >= 18 && !wcsncmp(operand->c_str(), L"d3d11_bind_", 11))
-	{
-		CustomResourceBindFlags flags = lookup_enum_val<const wchar_t*, CustomResourceBindFlags>(
-			CustomResourceBindFlagNames, operand->c_str() + 11, CustomResourceBindFlags::INVALID);
-
-		if (flags == CustomResourceBindFlags::INVALID)
-			return false;
-
-		val = (float)flags;
-		type = ParamOverrideType::VALUE;
-	}
-	else
-	{
-		type = lookup_enum_val<const wchar_t*, ParamOverrideType>(ParamOverrideTypeNames, operand->c_str(), ParamOverrideType::INVALID);
-	}
-
-	if (type != ParamOverrideType::INVALID)
-		return operand_allowed_in_context(type, scope);
-
-	return false;
 }
 
 // Parse IniParams overrides, in forms such as
@@ -9332,11 +8900,11 @@ void ConditionalSlotCopyOperation::RunWithSource(CommandListState *state, ID3D11
 // Inside a batch the binds of the run are deferred to its end,
 // so such a condition would see the bindings from before the run,
 // rather than the ones the lines above it just made.
-static bool expression_reads_pipeline(CommandListEvaluatable *node)
+static bool expression_reads_pipeline(xxmi::ExpressionNode *node)
 {
-	if (auto operand = dynamic_cast<CommandListOperand *>(node))
-		return operand->type == ParamOverrideType::TEXTURE;
-	if (auto op = dynamic_cast<CommandListOperator *>(node))
+	if (dynamic_cast<TextureOperand *>(node))
+		return true;
+	if (auto op = dynamic_cast<xxmi::OperatorNode *>(node))
 		return (op->lhs && expression_reads_pipeline(op->lhs.get()))
 			|| (op->rhs && expression_reads_pipeline(op->rhs.get()));
 	return false;

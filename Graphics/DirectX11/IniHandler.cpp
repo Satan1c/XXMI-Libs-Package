@@ -414,6 +414,7 @@ static void RegisterIniHostPolicy();
 static void ParseIniExcerpt(const wchar_t *excerpt)
 {
 	RegisterIniHostPolicy();
+	RegisterExpressionOperands();
 
 	std::wistringstream stream(excerpt);
 
@@ -478,6 +479,7 @@ static void ParseIniFile(const wchar_t *ini)
 {
 	// Every load and reload parses through here, before any settings getter runs.
 	RegisterIniHostPolicy();
+	RegisterExpressionOperands();
 
 	ini_sections.clear();
 

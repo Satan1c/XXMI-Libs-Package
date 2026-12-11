@@ -718,47 +718,6 @@ void install_crash_handler(int level)
 			old_handler, old_mode);
 }
 
-uint32_t popcount(uint32_t x)
-{
-	uint32_t count = 0;
-	while (x) {
-		x &= (x - 1); // Clears the lowest set bit.
-		count++;
-	}
-	return count;
-}
-
-static uint32_t random_call_counter = 0;
-
-static uint32_t hash32(uint32_t x)
-{
-	x ^= x >> 16;
-	x *= 0x7feb352d;
-	x ^= x >> 15;
-	x *= 0x846ca68b;
-	x ^= x >> 16;
-	return x;
-}
-
-float random(float max)
-{
-	if (max == 0.0f)
-		return 0.0f;
-
-	const float sign = max < 0.0f ? -1.0f : 1.0f;
-	max = fabs(max);
-
-	uint32_t seed = G->timing.frame_no;
-	seed += 0x9e3779b9 * random_call_counter++;
-	seed ^= static_cast<uint32_t>(G->timing.gSystemTickCount);
-
-	const uint32_t value = hash32(seed);
-
-	const float normalized = (value & 0x00ffffff) / 16777216.0f;
-
-	return normalized * max * sign;
-}
-
 uint64_t GetSystemTicks()
 {
 	return std::chrono::duration_cast<std::chrono::microseconds>(
