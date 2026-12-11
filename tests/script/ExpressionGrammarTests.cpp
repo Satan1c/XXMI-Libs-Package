@@ -157,6 +157,28 @@ static void test_operands_and_context()
 	EXPECT_TRUE(read.node->evaluate(nullptr) == 8.0f);
 }
 
+// Abbreviations resolve as they did when the keywords were one table,
+// where the first of the original order wins a shared prefix.
+static void test_keyword_prefixes()
+{
+	state.timing.gTime = 5;
+	state.timing.gFrameTime = 9;
+	state.timing.frame_no = 7;
+	state.analysis.analyse_frame = true;
+
+	EXPECT_TRUE(same_bits(value_of(L"tim"), value_of(L"time")));
+	EXPECT_TRUE(same_bits(value_of(L"tim"), 5.0f));
+
+	// frame_time registers first, but frame_analysis came first in the original table:
+	VariableScope scope;
+	scope.emplace_front();
+	ExpressionParseResult shared = parse(L"frame_", &scope);
+	EXPECT_TRUE(shared.node != nullptr);
+	EXPECT_TRUE(shared.node->evaluate(nullptr) == 1.0f);
+
+	EXPECT_TRUE(parse(L"timer").node == nullptr);
+}
+
 static void test_optimise_folding()
 {
 	state.hunting.hunting = HUNTING_MODE_DISABLED;
@@ -243,6 +265,7 @@ int main()
 	test_functions();
 	test_division_and_comparison_edges();
 	test_operands_and_context();
+	test_keyword_prefixes();
 	test_optimise_folding();
 	test_errors();
 

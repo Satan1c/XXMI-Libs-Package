@@ -118,17 +118,17 @@ private:
 };
 
 constexpr KeywordRow<CoreValue> core_keywords[] = {
-	{L"res_width", CoreValue::ResolutionWidth},
-	{L"res_height", CoreValue::ResolutionHeight},
-	{L"time", CoreValue::Time},
-	{L"frame_time", CoreValue::FrameTime},
-	{L"fps", CoreValue::Fps},
-	{L"frame_number", CoreValue::FrameNumber},
-	{L"hunting", CoreValue::Hunting},
-	{L"frame_analysis", CoreValue::FrameAnalysis},
-	{L"sli", CoreValue::Unsupported},
-	{L"stereo_active", CoreValue::Unsupported},
-	{L"stereo_available", CoreValue::Unsupported},
+	{L"res_width", CoreValue::ResolutionWidth, 2},
+	{L"res_height", CoreValue::ResolutionHeight, 3},
+	{L"time", CoreValue::Time, 26},
+	{L"frame_time", CoreValue::FrameTime, 40},
+	{L"fps", CoreValue::Fps, 41},
+	{L"frame_number", CoreValue::FrameNumber, 37},
+	{L"hunting", CoreValue::Hunting, 31},
+	{L"frame_analysis", CoreValue::FrameAnalysis, 32},
+	{L"sli", CoreValue::Unsupported, 34},
+	{L"stereo_active", CoreValue::Unsupported, 35},
+	{L"stereo_available", CoreValue::Unsupported, 36},
 };
 
 std::shared_ptr<OperandNode> make_core_value(uint32_t kind, uint32_t)

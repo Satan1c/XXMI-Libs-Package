@@ -448,48 +448,48 @@ void register_resolvers(OperandRegistry &registry)
 }
 
 constexpr KeywordRow<StateKind> state_keywords[] = {
-	{L"vertex_count", StateKind::VertexCount},
-	{L"index_count", StateKind::IndexCount},
-	{L"instance_count", StateKind::InstanceCount},
-	{L"first_vertex", StateKind::FirstVertex},
-	{L"first_index", StateKind::FirstIndex},
-	{L"first_instance", StateKind::FirstInstance},
-	{L"thread_group_count_x", StateKind::ThreadGroupCountX},
-	{L"thread_group_count_y", StateKind::ThreadGroupCountY},
-	{L"thread_group_count_z", StateKind::ThreadGroupCountZ},
-	{L"indirect_offset", StateKind::IndirectOffset},
-	{L"draw_type", StateKind::DrawType},
-	{L"draw_number", StateKind::DrawNumber},
-	{L"dispatch_number", StateKind::DispatchNumber},
-	{L"rt_width", StateKind::RtWidth},
-	{L"rt_height", StateKind::RtHeight},
-	{L"window_width", StateKind::WindowWidth},
-	{L"window_height", StateKind::WindowHeight},
-	{L"cursor_showing", StateKind::CursorVisible},
-	{L"cursor_screen_x", StateKind::CursorScreenX},
-	{L"cursor_screen_y", StateKind::CursorScreenY},
-	{L"cursor_window_x", StateKind::CursorWindowX},
-	{L"cursor_window_y", StateKind::CursorWindowY},
-	{L"cursor_x", StateKind::CursorX},
-	{L"cursor_y", StateKind::CursorY},
-	{L"cursor_hotspot_x", StateKind::CursorHotspotX},
-	{L"cursor_hotspot_y", StateKind::CursorHotspotY},
+	{L"vertex_count", StateKind::VertexCount, 6},
+	{L"index_count", StateKind::IndexCount, 7},
+	{L"instance_count", StateKind::InstanceCount, 8},
+	{L"first_vertex", StateKind::FirstVertex, 9},
+	{L"first_index", StateKind::FirstIndex, 10},
+	{L"first_instance", StateKind::FirstInstance, 11},
+	{L"thread_group_count_x", StateKind::ThreadGroupCountX, 12},
+	{L"thread_group_count_y", StateKind::ThreadGroupCountY, 13},
+	{L"thread_group_count_z", StateKind::ThreadGroupCountZ, 14},
+	{L"indirect_offset", StateKind::IndirectOffset, 15},
+	{L"draw_type", StateKind::DrawType, 16},
+	{L"draw_number", StateKind::DrawNumber, 38},
+	{L"dispatch_number", StateKind::DispatchNumber, 39},
+	{L"rt_width", StateKind::RtWidth, 0},
+	{L"rt_height", StateKind::RtHeight, 1},
+	{L"window_width", StateKind::WindowWidth, 4},
+	{L"window_height", StateKind::WindowHeight, 5},
+	{L"cursor_showing", StateKind::CursorVisible, 17},
+	{L"cursor_screen_x", StateKind::CursorScreenX, 18},
+	{L"cursor_screen_y", StateKind::CursorScreenY, 19},
+	{L"cursor_window_x", StateKind::CursorWindowX, 20},
+	{L"cursor_window_y", StateKind::CursorWindowY, 21},
+	{L"cursor_x", StateKind::CursorX, 22},
+	{L"cursor_y", StateKind::CursorY, 23},
+	{L"cursor_hotspot_x", StateKind::CursorHotspotX, 24},
+	{L"cursor_hotspot_y", StateKind::CursorHotspotY, 25},
 };
 
 // Without an index these read scissor rectangle 0.
 constexpr KeywordRow<ScissorSide> scissor_keywords[] = {
-	{L"scissor_left", ScissorSide::Left},
-	{L"scissor_top", ScissorSide::Top},
-	{L"scissor_right", ScissorSide::Right},
-	{L"scissor_bottom", ScissorSide::Bottom},
+	{L"scissor_left", ScissorSide::Left, 27},
+	{L"scissor_top", ScissorSide::Top, 28},
+	{L"scissor_right", ScissorSide::Right, 29},
+	{L"scissor_bottom", ScissorSide::Bottom, 30},
 };
 
 // The keywords that need neither the command list state nor a plain read of it.
 enum class StandaloneKind : uint32_t { EffectiveDpi, ResourceFilter };
 
 constexpr KeywordRow<StandaloneKind> standalone_keywords[] = {
-	{L"effective_dpi", StandaloneKind::EffectiveDpi},
-	{L"resource_filter", StandaloneKind::ResourceFilter},
+	{L"effective_dpi", StandaloneKind::EffectiveDpi, 33},
+	{L"resource_filter", StandaloneKind::ResourceFilter, 42},
 };
 
 std::shared_ptr<OperandNode> make_state_read(uint32_t kind, uint32_t)

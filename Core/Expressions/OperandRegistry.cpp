@@ -1,5 +1,7 @@
 #include "OperandRegistry.h"
 
+#include <algorithm>
+
 namespace xxmi {
 
 static std::wstring lowercase(const std::wstring &name)
@@ -17,9 +19,13 @@ void OperandRegistry::add_resolver(OperandStage stage, OperandResolver resolver)
 	resolvers[static_cast<size_t>(stage)].push_back(resolver);
 }
 
-void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t param)
+void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t order, uint32_t param)
 {
-	keywords[lowercase(name)] = Keyword{factory, kind, param};
+	Keyword keyword{lowercase(name), factory, kind, order, param};
+
+	auto after = std::upper_bound(keywords.begin(), keywords.end(), order,
+		[](uint32_t order, const Keyword &other) { return order < other.order; });
+	keywords.insert(after, std::move(keyword));
 }
 
 std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const
@@ -32,11 +38,14 @@ std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const 
 	if (stage != OperandStage::Keyword)
 		return nullptr;
 
-	auto keyword = keywords.find(lowercase(token));
-	if (keyword == keywords.end())
-		return nullptr;
+	// Mirrors the base lookup, which compared only the token's length: kept for INI compatibility.
+	const std::wstring lower = lowercase(token);
+	for (const Keyword &keyword : keywords) {
+		if (!keyword.name.compare(0, lower.size(), lower))
+			return keyword.factory(keyword.kind, keyword.param);
+	}
 
-	return keyword->second.factory(keyword->second.kind, keyword->second.param);
+	return nullptr;
 }
 
 bool OperandRegistry::empty() const
