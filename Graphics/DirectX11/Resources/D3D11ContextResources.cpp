@@ -1,5 +1,7 @@
 #include <d3d11_3.h>
 
+#include <numeric>
+
 #include "../D3D11Device.h"
 #include "../../Common/log.h"
 #include "../globals.h"
@@ -7,19 +9,10 @@
 
 static UINT NextPow2(UINT v)
 {
-	// TODO: C++20
-	// return v <= 1 ? 1 : std::bit_ceil(v);
-	if (v <= 1)
-		return 1;
-
-	--v;
-	v |= v >> 1;
-	v |= v >> 2;
-	v |= v >> 4;
-	v |= v >> 8;
-	v |= v >> 16;
-
-	return ++v;
+	// v <= 1 guard: std::bit_ceil(0) is UB and 1 is already a power of two.
+	// (v = 0xFFFFFFFF would also be UB - the old loop wrapped to 0 there;
+	// readback sizes never reach it.)
+	return v <= 1 ? 1 : std::bit_ceil(v);
 }
 
 ID3D11Buffer* xxmi::d3d11::D3D11Context::GetReadbackBuffer(UINT size)
