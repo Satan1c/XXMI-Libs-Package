@@ -79,6 +79,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PendingBinds.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\Override.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -414,6 +417,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
@@ -705,6 +711,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\PendingBindMasks.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\BoundSlotTable.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h">

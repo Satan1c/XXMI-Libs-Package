@@ -162,6 +162,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindHazards.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PendingBinds.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp" />
     <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp" />
@@ -287,6 +288,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindHazards.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
     <ClInclude Include="vkeys.h" />
@@ -338,6 +340,7 @@
     <ClInclude Include="..\..\Core\PageVersionedCache.h" />
     <ClInclude Include="..\..\Core\SubresourceTracking.h" />
     <ClInclude Include="..\..\Core\PendingBindMasks.h" />
+    <ClInclude Include="..\..\Core\BoundSlotTable.h" />
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h" />
     <ClInclude Include="..\..\Core\Commands\RunCommands.h" />
     <ClInclude Include="..\..\Core\Commands\IfCommand.h" />

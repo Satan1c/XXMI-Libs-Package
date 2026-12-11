@@ -161,3 +161,5 @@ xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
 xxmi_add_test(PendingBindMasksTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingBindMasksTests.cpp)
+xxmi_add_test(BoundSlotTableTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BoundSlotTableTests.cpp)
