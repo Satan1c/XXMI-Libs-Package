@@ -67,6 +67,11 @@ jobs:
           WIN_FLAGS: "-DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON"
         run: make d3d11 WIN_PRESET=${{ matrix.preset }}
 
+      # 3dmloader.dll needs the ClangCL toolset, which is fixed per configure.
+      - name: Build 3dmloader.dll
+        if: matrix.preset == 'windows-zip-release'
+        run: make windows-zip-release-injector
+
       # Test package for people to try the branch build (Zip Release leg
       # only): the same DLL set the tag-driven release ships, published as
       # a workflow artifact instead of a GitHub release (no tags needed).
