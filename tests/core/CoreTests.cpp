@@ -2,12 +2,12 @@
 // portable gate command (clang++ -std=c++20 -Wall -Wextra -Werror -g
 // -fsanitize=address,undefined).
 
-#include "Core/Hash.h"
-#include "Core/ShaderRegexText.h"
-#include "Core/EnumName.h"
-#include "Core/IniParam.h"
-#include "Core/PoolIndex.h"
-#include "Core/FlatHashMap.h"
+#include "../../Core/Hash.h"
+#include "../../Core/ShaderRegexText.h"
+#include "../../Core/EnumName.h"
+#include "../../Core/IniParam.h"
+#include "../../Core/PoolIndex.h"
+#include "../../Core/FlatHashMap.h"
 
 #include <cassert>
 #include <cstdio>

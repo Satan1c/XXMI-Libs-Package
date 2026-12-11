@@ -1,5 +1,5 @@
-#include "../Commands/CopyCommandList.h"
-#include "../Commands/RunCommands.h"
+#include "../../Core/Commands/CopyCommandList.h"
+#include "../../Core/Commands/RunCommands.h"
 #include "../../Script/Runtime/ExecutionContext.h"
 
 #include <cassert>

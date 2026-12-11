@@ -1,4 +1,4 @@
-#include "../Commands/ConditionalSlotCopy.h"
+#include "../../Core/Commands/ConditionalSlotCopy.h"
 #include "../../Script/Runtime/ExecutionContext.h"
 #include "../../Script/Expressions/Expression.h"
 

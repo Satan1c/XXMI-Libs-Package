@@ -1,4 +1,4 @@
-#include "../Commands/FilterCopy.h"
+#include "../../Core/Commands/FilterCopy.h"
 #include "../../Script/Runtime/ExecutionContext.h"
 
 #include <cassert>

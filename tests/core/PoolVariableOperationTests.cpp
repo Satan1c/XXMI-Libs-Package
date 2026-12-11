@@ -1,4 +1,4 @@
-#include "../Commands/PoolVariableOperation.h"
+#include "../../Core/Commands/PoolVariableOperation.h"
 #include "../../Script/Runtime/ExecutionContext.h"
 #include "../../Script/Variables/ScriptVariable.h"
 

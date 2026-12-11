@@ -1,4 +1,4 @@
-#include "../EnumName.h"
+#include "../../Core/EnumName.h"
 
 #include <cassert>
 

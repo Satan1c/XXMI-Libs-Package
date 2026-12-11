@@ -1,4 +1,4 @@
-#include "../IniParam.h"
+#include "../../Core/IniParam.h"
 
 #include <cassert>
 

@@ -1,4 +1,4 @@
-#include "../Commands/IfCommand.h"
+#include "../../Core/Commands/IfCommand.h"
 #include "../../Script/Runtime/ExecutionContext.h"
 #include "../../Script/Runtime/ScriptProgram.h"
 

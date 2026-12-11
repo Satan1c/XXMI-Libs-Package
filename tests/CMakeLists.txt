@@ -29,54 +29,54 @@ xxmi_add_test(ScriptRuntimeTests
 # Combined Core utilities gate (CoreTests.cpp covers Hash, FlatHashMap,
 # EnumName, ShaderRegexText, IniParam, PoolIndex).
 xxmi_add_test(CoreTests
-    SOURCES ${CMAKE_SOURCE_DIR}/CoreTests.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CoreTests.cpp
     LIBS xxmi_core)
 
 # Command-family gate binaries; link sets copied verbatim from
 # docs/ini-language-extensions/runtime-architecture.md.
 xxmi_add_test(t1_FlowCommands
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/FlowCommandsTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlowCommandsTests.cpp)
 xxmi_add_test(t2_RunCommands
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/RunCommandsTests.cpp ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/RunCommandsTests.cpp ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp
             ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptRuntime.cpp)
 xxmi_add_test(t3_IfCommand
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/IfCommandTests.cpp ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IfCommandTests.cpp ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp
             ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptRuntime.cpp ${CMAKE_SOURCE_DIR}/Script/Commands/FlowControl.cpp
             ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
 xxmi_add_test(t4_CopyCommandList
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/CopyCommandListTests.cpp ${CMAKE_SOURCE_DIR}/Core/Commands/CopyCommandList.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CopyCommandListTests.cpp ${CMAKE_SOURCE_DIR}/Core/Commands/CopyCommandList.cpp
             ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptProgram.cpp ${CMAKE_SOURCE_DIR}/Script/Runtime/ScriptRuntime.cpp
             ${CMAKE_SOURCE_DIR}/Script/Commands/FlowControl.cpp ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp
             ${CMAKE_SOURCE_DIR}/Script/Variables/VariableStorage.cpp)
 xxmi_add_test(t5_AssignmentCommands
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/AssignmentCommandsTests.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AssignmentCommandsTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp)
 xxmi_add_test(t6_PoolVariableOperation
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/PoolVariableOperationTests.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableOperationTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Variables/ScriptVariable.cpp)
 xxmi_add_test(t7_PoolCopyOperation
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/PoolCopyOperationTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolCopyOperationTests.cpp)
 xxmi_add_test(t8_PoolRangeCopy
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/PoolRangeCopyTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolRangeCopyTests.cpp)
 xxmi_add_test(t9_ResetPerFrameLimits
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/ResetPerFrameLimitsTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResetPerFrameLimitsTests.cpp)
 xxmi_add_test(t10_FilterCopy
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/FilterCopyTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterCopyTests.cpp)
 xxmi_add_test(t11_ConditionalSlotCopy
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/ConditionalSlotCopyTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ConditionalSlotCopyTests.cpp)
 
 # Standalone Core test binaries (outside the doc gate, same flags).
 xxmi_add_test(HashTests
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/HashTests.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/HashTests.cpp
     LIBS xxmi_core)
 xxmi_add_test(EnumNameTests
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/EnumNameTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/EnumNameTests.cpp)
 xxmi_add_test(IniParamTests
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/IniParamTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IniParamTests.cpp)
 xxmi_add_test(FlatHashMapTests
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/FlatHashMapTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlatHashMapTests.cpp)
 xxmi_add_test(ShaderRegexTextTests
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/ShaderRegexTextTests.cpp)
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexTextTests.cpp)
 xxmi_add_test(PoolIndexTests
-    SOURCES ${CMAKE_SOURCE_DIR}/Core/tests/PoolIndexTests.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolIndexTests.cpp
     LIBS xxmi_core)

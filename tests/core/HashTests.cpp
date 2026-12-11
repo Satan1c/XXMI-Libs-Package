@@ -1,4 +1,4 @@
-#include "../Hash.h"
+#include "../../Core/Hash.h"
 
 #include <cassert>
 

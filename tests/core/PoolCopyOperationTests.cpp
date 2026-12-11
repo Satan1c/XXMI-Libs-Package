@@ -1,4 +1,4 @@
-#include "../Commands/PoolCopyOperation.h"
+#include "../../Core/Commands/PoolCopyOperation.h"
 #include "../../Script/Runtime/ExecutionContext.h"
 
 #include <cassert>
