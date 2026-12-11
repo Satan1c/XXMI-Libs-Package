@@ -134,7 +134,7 @@ constexpr KeywordRow<CoreValue> core_keywords[] = {
 	{L"stereo_available", CoreValue::Unsupported, 36},
 };
 
-std::shared_ptr<OperandNode> make_core_value(uint32_t kind, uint32_t)
+std::shared_ptr<OperandNode> make_core_value(uint32_t kind)
 {
 	return std::make_shared<CoreValueOperand>(static_cast<CoreValue>(kind));
 }

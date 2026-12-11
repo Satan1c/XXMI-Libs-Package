@@ -502,17 +502,17 @@ constexpr KeywordRow<StandaloneKind> standalone_keywords[] = {
 	{L"resource_filter", StandaloneKind::ResourceFilter, 42},
 };
 
-std::shared_ptr<OperandNode> make_state_read(uint32_t kind, uint32_t)
+std::shared_ptr<OperandNode> make_state_read(uint32_t kind)
 {
 	return std::make_shared<StateReadOperand>(static_cast<StateKind>(kind));
 }
 
-std::shared_ptr<OperandNode> make_scissor_keyword(uint32_t kind, uint32_t index)
+std::shared_ptr<OperandNode> make_scissor_keyword(uint32_t kind)
 {
-	return std::make_shared<ScissorOperand>(static_cast<ScissorSide>(kind), index);
+	return std::make_shared<ScissorOperand>(static_cast<ScissorSide>(kind), 0);
 }
 
-std::shared_ptr<OperandNode> make_standalone(uint32_t kind, uint32_t)
+std::shared_ptr<OperandNode> make_standalone(uint32_t kind)
 {
 	switch (static_cast<StandaloneKind>(kind)) {
 	case StandaloneKind::EffectiveDpi:

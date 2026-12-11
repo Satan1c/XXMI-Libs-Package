@@ -14,14 +14,24 @@ static std::wstring lowercase(const std::wstring &name)
 	return lower;
 }
 
+bool OperandRegistry::has_keyword(const std::wstring &name) const
+{
+	return std::any_of(keywords.begin(), keywords.end(), [&](const Keyword &keyword) { return keyword.name == name; });
+}
+
 void OperandRegistry::add_resolver(OperandStage stage, OperandResolver resolver)
 {
 	resolvers[static_cast<size_t>(stage)].push_back(resolver);
 }
 
-void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t order, uint32_t param)
+void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t order)
 {
-	Keyword keyword{lowercase(name), factory, kind, order, param};
+	Keyword keyword{lowercase(name), factory, kind, order};
+
+	if (has_keyword(keyword.name)) {
+		duplicates.push_back(keyword.name);
+		return;
+	}
 
 	auto after = std::upper_bound(keywords.begin(), keywords.end(), order,
 		[](uint32_t order, const Keyword &other) { return order < other.order; });
@@ -42,23 +52,10 @@ std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const 
 	const std::wstring lower = lowercase(token);
 	for (const Keyword &keyword : keywords) {
 		if (!keyword.name.compare(0, lower.size(), lower))
-			return keyword.factory(keyword.kind, keyword.param);
+			return keyword.factory(keyword.kind);
 	}
 
 	return nullptr;
-}
-
-bool OperandRegistry::empty() const
-{
-	if (!keywords.empty())
-		return false;
-
-	for (const auto &stage : resolvers) {
-		if (!stage.empty())
-			return false;
-	}
-
-	return true;
 }
 
 }

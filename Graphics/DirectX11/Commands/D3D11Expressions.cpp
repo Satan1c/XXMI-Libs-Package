@@ -470,12 +470,21 @@ static std::once_flag expression_operands_once;
 // Set only after the fill: a throw part-way through leaves the registry unobservable.
 static std::atomic<bool> expression_operands_registered;
 
+static void report_duplicate_keywords(const xxmi::OperandRegistry &registry)
+{
+	for (const std::wstring &name : registry.duplicate_keywords()) {
+		LogOverlayW(LOG_DIRE, L"BUG: Operand keyword registered twice: %ls\n", name.c_str());
+		assert(false);
+	}
+}
+
 static void fill_expression_operands()
 {
 	xxmi::OperandRegistry filled;
 
 	xxmi::RegisterCoreOperands(filled);
 	RegisterD3D11Operands(filled);
+	report_duplicate_keywords(filled);
 
 	expression_operands = std::move(filled);
 	expression_operands_registered.store(true, std::memory_order_release);

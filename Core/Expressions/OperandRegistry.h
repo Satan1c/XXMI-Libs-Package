@@ -33,8 +33,8 @@ enum class OperandStage {
 // Returns null when the token is not an operand of this resolver's kind.
 using OperandResolver = std::shared_ptr<OperandNode> (*)(const std::wstring &token, const OperandContext &context);
 
-// Builds the operand of a keyword from the kind and param of its table row.
-using OperandFactory = std::shared_ptr<OperandNode> (*)(uint32_t kind, uint32_t param);
+// Builds the operand of a keyword from the kind of its table row.
+using OperandFactory = std::shared_ptr<OperandNode> (*)(uint32_t kind);
 
 // A row of a keyword table: constexpr data, one table per operand category.
 // order is the keyword's position in the original single table:
@@ -44,7 +44,6 @@ struct KeywordRow {
 	const wchar_t *name;
 	Kind kind;
 	uint32_t order;
-	uint32_t param = 0;
 };
 
 // Maps operand names to the nodes that read them.
@@ -56,20 +55,23 @@ public:
 
 	// Matched case-insensitively in the Keyword stage:
 	// a token that is a prefix of a keyword resolves to the lowest order among them.
-	void add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t order, uint32_t param = 0);
+	void add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t order);
 
 	template <typename Kind, size_t Count>
 	void add_keywords(const KeywordRow<Kind> (&rows)[Count], OperandFactory factory)
 	{
 		for (const KeywordRow<Kind> &row : rows)
-			add_keyword(row.name, factory, static_cast<uint32_t>(row.kind), row.order, row.param);
+			add_keyword(row.name, factory, static_cast<uint32_t>(row.kind), row.order);
 	}
 
 	std::shared_ptr<OperandNode> resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const;
 
-	bool empty() const;
+	// Keywords registered twice: the first registration is kept, and the caller reports the rest.
+	const std::vector<std::wstring> &duplicate_keywords() const { return duplicates; }
 
 private:
+	bool has_keyword(const std::wstring &name) const;
+
 	static constexpr size_t stage_count = static_cast<size_t>(OperandStage::Count);
 
 	struct Keyword {
@@ -77,12 +79,12 @@ private:
 		OperandFactory factory;
 		uint32_t kind;
 		uint32_t order;
-		uint32_t param;
 	};
 
 	std::vector<OperandResolver> resolvers[stage_count];
 	// Sorted by order, then by registration.
 	std::vector<Keyword> keywords;
+	std::vector<std::wstring> duplicates;
 };
 
 // Registers the operands that read only Core state:

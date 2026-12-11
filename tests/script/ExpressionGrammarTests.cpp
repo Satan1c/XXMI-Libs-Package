@@ -157,6 +157,26 @@ static void test_operands_and_context()
 	EXPECT_TRUE(read.node->evaluate(nullptr) == 8.0f);
 }
 
+static std::shared_ptr<OperandNode> make_kind_constant(uint32_t kind)
+{
+	return std::make_shared<ConstantNode>((float)kind);
+}
+
+static void test_duplicate_keywords()
+{
+	OperandRegistry duplicated;
+	duplicated.add_keyword(L"dup", make_kind_constant, 1, 0);
+	duplicated.add_keyword(L"DUP", make_kind_constant, 2, 1);
+
+	EXPECT_EQ(duplicated.duplicate_keywords().size(), (size_t)1);
+
+	// The first registration is the one kept:
+	OperandContext context{&state.config.gDefaultNamespace, nullptr};
+	ExpressionParseResult result = ParseExpression(L"dup", duplicated, context);
+	EXPECT_TRUE(result.node != nullptr);
+	EXPECT_TRUE(result.node->evaluate(nullptr) == 1.0f);
+}
+
 // Abbreviations resolve as they did when the keywords were one table,
 // where the first of the original order wins a shared prefix.
 static void test_keyword_prefixes()
@@ -266,13 +286,12 @@ int main()
 	test_division_and_comparison_edges();
 	test_operands_and_context();
 	test_keyword_prefixes();
+	test_duplicate_keywords();
 	test_optimise_folding();
 	test_errors();
 
 	// A registry nobody registered in knows no operands at all:
 	OperandRegistry empty;
-	EXPECT_TRUE(empty.empty());
-	EXPECT_TRUE(!registry.empty());
 	OperandContext context{&state.config.gDefaultNamespace, nullptr};
 	EXPECT_TRUE(ParseExpression(L"time", empty, context).node == nullptr);
 
