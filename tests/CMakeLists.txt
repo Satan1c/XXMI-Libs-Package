@@ -23,7 +23,7 @@ endfunction()
 # xxmi_d3d12_portable propagates xxmi_script and xxmi_graphics_common
 # (PUBLIC), so listing all three duplicates libs on the link line.
 xxmi_add_test(ScriptRuntimeTests
-    SOURCES ${CMAKE_SOURCE_DIR}/Script/tests/ScriptRuntimeTests.cpp
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ScriptRuntimeTests.cpp
     LIBS xxmi_d3d12_portable)
 
 # Combined Core utilities gate (CoreTests.cpp covers Hash, FlatHashMap,
