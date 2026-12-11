@@ -13,9 +13,9 @@ The shared script runner executes a \`ScriptProgram\` against an \`ExecutionCont
 
 ## Backend integration
 
-\`Graphics/DirectX11\` owns INI configuration loading and the existing DX11 command compiler. Its script backend adapts draw, dispatch, clear, and present events, supplies frame-analysis tracing and profiling, and keeps the slot-cache lifetime around the original draw. The INI shader, resource, and pool operations and their expression operands remain DX11-specific.
+\`Graphics/DirectX11\` owns INI configuration loading and the existing DX11 command compiler. Its script backend adapts draw, dispatch, clear, and present events, and supplies frame-analysis tracing and profiling. The INI shader, resource, and pool operations and their expression operands remain DX11-specific.
 
-\`Graphics/DirectX12\` owns the package's DX12 device entry points and queue handoff from DXGI. The native device, command-list and queue proxies and their resource handling come from \`ThirdPartyLibs/ReShade\`. Native DX12 event hookup, pipeline state tracking for scripts, and DX12 command bindings remain future work. Vulkan has a context scaffold that compiles without Vulkan SDK headers.
+\`Graphics/DirectX12\` owns the package's DX12 device entry points and queue handoff from DXGI. The native device, command-list and queue proxies and their resource handling come from \`ThirdPartyLibs/ReShade\`. Native DX12 event hookup, pipeline state tracking for scripts, and DX12 command bindings remain future work.
 
 A Lua frontend can target the same \`ScriptProgram\` and \`ExecutionContext\`. It will need its own language bindings and a backend capability for each graphics operation it exposes.
 

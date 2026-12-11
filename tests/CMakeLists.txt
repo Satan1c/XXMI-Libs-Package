@@ -19,7 +19,7 @@ function(xxmi_add_test name)
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
-# Doc-gate binary: full script runtime + Vulkan context scaffold.
+# Doc-gate binary: full script runtime.
 xxmi_add_test(ScriptRuntimeTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ScriptRuntimeTests.cpp
     LIBS xxmi_script)
