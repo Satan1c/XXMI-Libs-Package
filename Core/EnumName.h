@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cwchar>
+#include <cwctype>
 
 // Less dependencies for inclusion in portable Core translation units:
 // moved here from Graphics/Common/util_min.h so the portable half of the
