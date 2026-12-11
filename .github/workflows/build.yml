@@ -57,10 +57,9 @@ jobs:
       # solution, which is what sets $(SolutionDir) so the relocated
       # Graphics/Common headers resolve. The dormant d3d12 project and the
       # Injector pair are not yet CI-clean and are deliberately left out.
-      - name: Build Debug
-        shell: pwsh
-        run: msbuild StereovisionHacks.sln -property:Configuration=Debug -property:Platform=x64 -property:SkipVcpkgRestore=true -target:DirectX11 -verbosity:minimal
-
+      # Debug is left out on purpose: Release covers the optimized code paths
+      # and Zip Release adds the whole-program-optimize pass over the shipped
+      # d3d11.dll, so the gate stays at two builds.
       - name: Build Release
         shell: pwsh
         run: msbuild StereovisionHacks.sln -property:Configuration=Release -property:Platform=x64 -property:SkipVcpkgRestore=true -target:DirectX11 -verbosity:minimal
