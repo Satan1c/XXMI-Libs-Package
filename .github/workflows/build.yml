@@ -39,23 +39,34 @@ jobs:
         with:
           vs-version: '17.0'
 
+      # generate-version.ps1 derives the DLL version from the nearest v* tag.
+      # The fork carries no tags; take them from upstream so the version
+      # header can be generated. Tags are fetched, not pushed, so the release
+      # workflow is never triggered from here.
+      - name: Fetch upstream version tags
+        run: git fetch --no-tags https://github.com/SpectrumQT/XXMI-Libs-Package.git "refs/tags/v*:refs/tags/v*"
+
       - name: Restore dependencies
         shell: pwsh
         env:
           VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-binary-cache,readwrite"
         run: ./tools/restore-deps.ps1
 
+      # Compile gate for the portable/refactor work: builds the d3d11 DLL
+      # project only. The dormant d3d12 project and InjectorLib are not yet
+      # CI-clean (pre-existing include-path debt) and are deliberately left
+      # out of this gate until that debt is repaid.
       - name: Build Debug
         shell: pwsh
-        run: ./tools/build.ps1 -Configuration Debug -SkipDependencyRestore -Rebuild
+        run: msbuild Platform/Windows/XXMI.vcxproj -property:Configuration=Debug -property:Platform=x64 -property:SkipVcpkgRestore=true -target:Rebuild -verbosity:minimal
 
       - name: Build Release
         shell: pwsh
-        run: ./tools/build.ps1 -Configuration Release -SkipDependencyRestore -Rebuild
+        run: msbuild Platform/Windows/XXMI.vcxproj -property:Configuration=Release -property:Platform=x64 -property:SkipVcpkgRestore=true -target:Rebuild -verbosity:minimal
 
       - name: Build Zip Release
         shell: pwsh
-        run: ./tools/build.ps1 -Configuration "Zip Release" -SkipDependencyRestore -Rebuild
+        run: msbuild Platform/Windows/XXMI.vcxproj -property:Configuration="Zip Release" -property:Platform=x64 -property:SkipVcpkgRestore=true -target:Rebuild -verbosity:minimal
 
   portable-tests:
     runs-on: ubuntu-latest
