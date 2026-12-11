@@ -6,6 +6,7 @@
 #include <climits>
 #include <cwctype>
 #include <string>
+#include <string_view>
 
 namespace xxmi {
 namespace host {
@@ -25,8 +26,8 @@ IniHostPolicy ini_host_policy;
 
 // Case-insensitive kv_map lookup, nullptr when the section or key is
 // absent.
-const std::wstring *find_value(const IniSections &sections, const wchar_t *section,
-		const wchar_t *key)
+const std::wstring *find_value(const IniSections &sections,
+		std::wstring_view section, std::wstring_view key)
 {
 	auto section_it = sections.find(section);
 	if (section_it == sections.end())
@@ -69,12 +70,15 @@ void warn(const std::wstring &message)
 
 // The legacy GetIniValue empty-value diagnostic, byte for byte:
 // "Unable to parse <type> value for \"key\" from empty string\n - [section] @ [namespace]\n".
-void warn_empty_value(const wchar_t *type_name, const wchar_t *key,
-		const wchar_t *section)
+void warn_empty_value(const wchar_t *type_name, std::wstring_view key,
+		std::wstring_view section)
 {
+	const std::wstring section_copy(section);
+
 	warn(std::wstring(L"Unable to parse ") + type_name
-		+ L" value for \"" + key + L"\" from empty string\n - ["
-		+ section + L"] @ [" + resolve_section_namespace(section) + L"]\n");
+		+ L" value for \"" + std::wstring(key) + L"\" from empty string\n - ["
+		+ section_copy + L"] @ [" + resolve_section_namespace(section_copy.c_str())
+		+ L"]\n");
 }
 
 // The legacy expression-failure diagnostic the host formats when the
@@ -83,19 +87,22 @@ void warn_empty_value(const wchar_t *type_name, const wchar_t *key,
 // value that parsed but failed to evaluate, same as the legacy
 // ParseIniExpression hand-off, with the value shown in its raw form.
 void warn_expression_failure(bool parsed, const wchar_t *type_name,
-		const wchar_t *key, const std::wstring &value,
-		const wchar_t *section)
+		std::wstring_view key, const std::wstring &value,
+		std::wstring_view section)
 {
+	const std::wstring section_copy(section);
 	std::wstring message;
 
 	if (parsed)
-		message = std::wstring(type_name) + L" expression for \"" + key
+		message = std::wstring(type_name) + L" expression for \"" + std::wstring(key)
 			+ L"\" cannot be statically evaluated: \"" + value + L"\"\n - ["
-			+ section + L"] @ [" + resolve_section_namespace(section) + L"]\n";
+			+ section_copy + L"] @ ["
+			+ resolve_section_namespace(section_copy.c_str()) + L"]\n";
 	else
 		message = std::wstring(L"Unable to parse ") + type_name
-			+ L" expression for \"" + key + L"\": \"" + value + L"\"\n - ["
-			+ section + L"] @ [" + resolve_section_namespace(section) + L"]\n";
+			+ L" expression for \"" + std::wstring(key) + L"\": \"" + value
+			+ L"\"\n - [" + section_copy + L"] @ ["
+			+ resolve_section_namespace(section_copy.c_str()) + L"]\n";
 
 	warn(message);
 }
@@ -140,7 +147,7 @@ bool convert_expression_to_float(float expr, float &out) noexcept
 // the others get the float one). On failure returns false and leaves
 // `result` untouched.
 template <typename T, typename ParseLiteral, typename Convert, typename Log>
-bool parse_ini_value(const wchar_t *section, const wchar_t *key,
+bool parse_ini_value(std::wstring_view section, std::wstring_view key,
 		const std::wstring &value, const std::wstring &normalized,
 		bool warn_on_failure, ParseLiteral &&parse_literal,
 		Convert &&convert, Log &&log, T &result)
@@ -159,7 +166,12 @@ bool parse_ini_value(const wchar_t *section, const wchar_t *key,
 	bool parsed = false;
 	float evaluated{};
 
-	if (!ini_host_policy.evaluate_expression(section, key, normalized,
+	// The policy boundary takes const wchar_t*, so the views need NUL-terminated copies.
+	const std::wstring section_copy(section);
+	const std::wstring key_copy(key);
+
+	if (!ini_host_policy.evaluate_expression(section_copy.c_str(),
+			key_copy.c_str(), normalized,
 			value, type_name, warn_on_failure, warned, parsed,
 			evaluated)) {
 		if (warn_on_failure && !warned)
@@ -182,7 +194,7 @@ void SetIniHostPolicy(const IniHostPolicy &policy)
 }
 
 bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
-		const wchar_t *section)
+		std::wstring_view section)
 {
 	static IniSectionVector empty_section_vector;
 
@@ -194,7 +206,7 @@ bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
 		// to log the miss the way the legacy code did.
 		if (ini_host_policy.log_debug) {
 			std::wstring message = L"WARNING: GetIniSection() called on a section not in the ini_sections map: ";
-			message += section ? section : L"(null)";
+			message += std::wstring(section);
 			message += L"\n";
 			ini_host_policy.log_debug(message);
 		}
@@ -210,8 +222,8 @@ bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
 	return true;
 }
 
-int GetIniInt(IniSections &sections, const wchar_t *section, const wchar_t *key,
-		int def, bool *found, bool warn)
+int GetIniInt(IniSections &sections, std::wstring_view section,
+		std::wstring_view key, int def, bool *found, bool warn)
 {
 	if (found)
 		*found = false;
@@ -233,9 +245,9 @@ int GetIniInt(IniSections &sections, const wchar_t *section, const wchar_t *key,
 			normalize_expression(*val), warn,
 			TryParseIntLiteral,
 			convert_expression_to_int,
-			[](const wchar_t *k, int v) {
+			[](std::wstring_view k, int v) {
 				if (ini_host_policy.log_int)
-					ini_host_policy.log_int(k, v);
+					ini_host_policy.log_int(std::wstring(k).c_str(), v);
 			},
 			result);
 
@@ -247,8 +259,8 @@ int GetIniInt(IniSections &sections, const wchar_t *section, const wchar_t *key,
 	return result;
 }
 
-bool GetIniBool(IniSections &sections, const wchar_t *section, const wchar_t *key,
-		bool def, bool *found, bool warn)
+bool GetIniBool(IniSections &sections, std::wstring_view section,
+		std::wstring_view key, bool def, bool *found, bool warn)
 {
 	if (found)
 		*found = false;
@@ -271,7 +283,7 @@ bool GetIniBool(IniSections &sections, const wchar_t *section, const wchar_t *ke
 	if (normalized == L"1" || normalized == L"true" || normalized == L"on"
 			|| normalized == L"yes") {
 		if (ini_host_policy.log_bool)
-			ini_host_policy.log_bool(key, true);
+			ini_host_policy.log_bool(std::wstring(key).c_str(), true);
 		if (found)
 			*found = true;
 		return true;
@@ -279,7 +291,7 @@ bool GetIniBool(IniSections &sections, const wchar_t *section, const wchar_t *ke
 	if (normalized == L"0" || normalized == L"false" || normalized == L"off"
 			|| normalized == L"no") {
 		if (ini_host_policy.log_bool)
-			ini_host_policy.log_bool(key, false);
+			ini_host_policy.log_bool(std::wstring(key).c_str(), false);
 		if (found)
 			*found = true;
 		return false;
@@ -296,9 +308,9 @@ bool GetIniBool(IniSections &sections, const wchar_t *section, const wchar_t *ke
 				return false;
 			},
 			convert_expression_to_bool,
-			[](const wchar_t *k, bool v) {
+			[](std::wstring_view k, bool v) {
 				if (ini_host_policy.log_bool)
-					ini_host_policy.log_bool(k, v);
+					ini_host_policy.log_bool(std::wstring(k).c_str(), v);
 			},
 			result);
 
@@ -310,8 +322,8 @@ bool GetIniBool(IniSections &sections, const wchar_t *section, const wchar_t *ke
 	return result;
 }
 
-float GetIniFloat(IniSections &sections, const wchar_t *section, const wchar_t *key,
-		float def, bool *found)
+float GetIniFloat(IniSections &sections, std::wstring_view section,
+		std::wstring_view key, float def, bool *found)
 {
 	if (found)
 		*found = false;
@@ -333,9 +345,9 @@ float GetIniFloat(IniSections &sections, const wchar_t *section, const wchar_t *
 			normalize_expression(*val), true,
 			TryParseFloatLiteral,
 			convert_expression_to_float,
-			[](const wchar_t *k, float v) {
+			[](std::wstring_view k, float v) {
 				if (ini_host_policy.log_float)
-					ini_host_policy.log_float(k, v);
+					ini_host_policy.log_float(std::wstring(k).c_str(), v);
 			},
 			result);
 

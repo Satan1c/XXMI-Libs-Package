@@ -4,6 +4,7 @@
 #include "../Commands/CommandRegistry.h"
 
 #include <span>
+#include <string_view>
 
 namespace xxmi {
 
@@ -80,13 +81,13 @@ void SetIniHostPolicy(const IniHostPolicy &policy);
 // Settings accessors over the loaded sections. `sections` is owned by the
 // host caller; GetIniSection reports whether the section exists.
 bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
-		const wchar_t *section);
-int GetIniInt(IniSections &sections, const wchar_t *section, const wchar_t *key,
-		int def, bool *found, bool warn = true);
-bool GetIniBool(IniSections &sections, const wchar_t *section, const wchar_t *key,
-		bool def, bool *found, bool warn = true);
-float GetIniFloat(IniSections &sections, const wchar_t *section, const wchar_t *key,
-		float def, bool *found);
+		std::wstring_view section);
+int GetIniInt(IniSections &sections, std::wstring_view section,
+		std::wstring_view key, int def, bool *found, bool warn = true);
+bool GetIniBool(IniSections &sections, std::wstring_view section,
+		std::wstring_view key, bool def, bool *found, bool warn = true);
+float GetIniFloat(IniSections &sections, std::wstring_view section,
+		std::wstring_view key, float def, bool *found);
 
 }
 }
