@@ -4,12 +4,20 @@
 #include "../globals.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <string_view>
 
 using namespace xxmi;
 
 namespace {
+
+// Every switch over a kind enum covers it: reaching this is a bug, so no default hides new enumerators.
+void unknown_kind(const char *what)
+{
+	LogOverlay(LOG_DIRE, "BUG: Unknown %s kind\n", what);
+	assert(false);
+}
 
 float read_rt_width(CommandListState &state)
 {
@@ -161,6 +169,7 @@ public:
 			return (float)rect.bottom;
 		}
 
+		unknown_kind("scissor side");
 		return 0;
 	}
 
@@ -260,6 +269,7 @@ public:
 			return read_cursor_hotspot_y(state);
 		}
 
+		unknown_kind("state operand");
 		return 0;
 	}
 
@@ -511,6 +521,7 @@ std::shared_ptr<OperandNode> make_standalone(uint32_t kind, uint32_t)
 		return std::make_shared<ResourceFilterOperand>();
 	}
 
+	unknown_kind("standalone operand");
 	return nullptr;
 }
 

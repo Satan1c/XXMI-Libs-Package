@@ -2,6 +2,8 @@
 
 #include "../State/CoreState.h"
 
+#include <cassert>
+
 namespace xxmi {
 
 namespace {
@@ -110,9 +112,10 @@ private:
 		case CoreValue::FrameAnalysis:
 			return state.analysis.analyse_frame;
 		case CoreValue::Unsupported:
-			break;
+			return 0;
 		}
 
+		assert(false); // Should never happen.
 		return 0;
 	}
 };
