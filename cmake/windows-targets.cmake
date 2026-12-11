@@ -1,9 +1,9 @@
-# Windows-native mirrors of Platform/Windows/XXMI.vcxproj (d3d11) and
-# Platform/Windows/DX12/XXMID3D12.vcxproj (d3d12). This file DUPLICATES the
-# vcxproj definitions on purpose: the CI parity job (build.yml) builds the
-# DLLs both ways and diffs dumpbin /EXPORTS + /IMPORTS + sizes to prove 1:1.
-# When a TU or flag changes in a vcxproj, change it here in the same commit
-# (the parity job is the drift detector; it fails loudly otherwise).
+# Windows-native mirrors of Platform/Windows/XXMI.vcxproj (d3d11),
+# Platform/Windows/DX12/XXMID3D12.vcxproj (d3d12) and
+# InjectorLib/InjectorLib.vcxproj (3dmloader). This file DUPLICATES the vcxproj
+# definitions on purpose, so CMake is the build path in CI while the .sln stays
+# a manual fallback. When a TU or flag changes in a vcxproj, change it here in
+# the same commit: nothing detects drift between the two.
 #
 # Included from the root CMakeLists.txt inside if(WIN32), after project().
 # Requires: XXMI_SKIP_DEPS_RESTORE / XXMI_SKIP_VERSION_GEN options (root),
@@ -24,8 +24,7 @@ string(REGEX REPLACE "/RTC[1csu]+" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_D
 
 # Output root for the mirrored DLLs. Defaults to <repo>/x64 so developer
 # builds land exactly where the vcxproj puts them (F9; zip-release.yml and
-# docs depend on it). The CI parity job overrides it to a separate tree so
-# the MSBuild and CMake legs never overwrite each other (Task 1.3).
+# docs depend on it); override it to keep a CMake build apart from MSBuild's.
 set(XXMI_OUTPUT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/x64"
     CACHE PATH "Root for mirrored DLL output (x64/<Config>[...])")
 
@@ -106,8 +105,7 @@ function(xxmi_add_windows_dll)
   # Language: project-wide stdcpp20 comes from root CMAKE_CXX_STANDARD 20;
   # the 35 override TUs get /std:c++17 as per-source COMPILE_OPTIONS, which
   # land after the target-level <LanguageStandard> flag on the cl command
-  # line (MSVC: last /std wins). E10: verified on Makefile generator locally;
-  # CI parity job is the MSVC proof.
+  # line (MSVC: last /std wins). E10: verified on Makefile generator locally.
   # Paths are repo-relative and identical to the entries in ARG_SOURCES, so
   # CMake maps them to the same source files (the function runs in the root
   # directory scope; relative paths resolve against it on both calls).
@@ -334,7 +332,7 @@ target_compile_options(xxmi_binary_decompiler PRIVATE
 # BinaryDecompiler.vcxproj sets no LanguageStandard, so MSBuild uses the v143
 # default (C++14). The root project sets CMAKE_CXX_STANDARD 20, which this
 # target would otherwise inherit; pin it to 14 so the object code matches the
-# vcxproj build (the parity job is the drift detector).
+# vcxproj build.
 set_target_properties(xxmi_binary_decompiler PROPERTIES
   CXX_STANDARD 14
   CXX_STANDARD_REQUIRED ON)

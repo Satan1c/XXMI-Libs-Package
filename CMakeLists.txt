@@ -3,8 +3,9 @@ cmake_minimum_required(VERSION 3.21...4.5)
 project(xxmi LANGUAGES CXX)
 
 # Portable build of the platform-free layers (Core, Script, Graphics/Common,
-# the Vulkan and DX12 script backends) plus their regression tests. This is
-# ADDITIVE to the MSBuild path, which stays canonical for the Windows DLLs.
+# the Vulkan and DX12 script backends) plus their regression tests, and on
+# Windows the DLL targets CI ships. The .sln/.vcxproj files stay as a manual
+# fallback.
 #
 # Hard exclusions - these files are deliberately NOT part of any target
 # below and must never be added by a glob:
@@ -86,13 +87,11 @@ if(XXMI_BUILD_TESTS)
 endif()
 
 # ---------------------------------------------------------------------------
-# Windows-native DLL mirror (d3d11.dll / d3d12.dll).
+# Windows-native DLL mirror (d3d11.dll / d3d12.dll / 3dmloader.dll).
 #
-# This branch duplicates the vcxproj definitions field-for-field on purpose:
-# the CI parity job builds both ways and diffs dumpbin output to prove 1:1
-# (see cmake/windows-targets.cmake and .github/workflows/build.yml). The
-# portable targets above are untouched by this branch; on Linux/macOS the
-# file configures and builds exactly as before.
+# This branch duplicates the vcxproj definitions field-for-field on purpose
+# (see cmake/windows-targets.cmake). The portable targets above are untouched
+# by it; on Linux/macOS the file configures and builds exactly as before.
 # ---------------------------------------------------------------------------
 if(WIN32)
   # RC language for Platform/Windows/DirectX11.rc (D24). enable_language
