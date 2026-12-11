@@ -26,6 +26,7 @@ Run the following from the repository root with a C++20 compiler.
 \`\`\`sh
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/script/ScriptRuntimeTests.cpp Core/Runtime/*.cpp Core/Variables/*.cpp \\
+  Core/Expressions/*.cpp \\
   Script/Commands/*.cpp Script/Expressions/*.cpp Script/Ini/IniParser.cpp \\
   Script/Ini/IniDocument.cpp Script/Ini/IniProgram.cpp Script/Host/IniHost.cpp \\
   Core/Hash.cpp Core/PoolIndex.cpp Core/Commands/CopyCommandList.cpp \\
