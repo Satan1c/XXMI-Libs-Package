@@ -569,21 +569,21 @@ static void CreateShaderCountString(wchar_t *counts)
 	// shaderhacking. VS and PS are the absolute most important, CS is
 	// pretty important, GS and DS show up from time to time and HS is not
 	// important at all since we have never needed to fix one.
-	AppendShaderText(counts, L"VS", G->mSelectedVertexShaderPos, G->mVisitedVertexShaders.size());
-	AppendShaderText(counts, L"PS", G->mSelectedPixelShaderPos, G->mVisitedPixelShaders.size());
-	AppendShaderText(counts, L"CS", G->mSelectedComputeShaderPos, G->mVisitedComputeShaders.size());
-	AppendShaderText(counts, L"GS", G->mSelectedGeometryShaderPos, G->mVisitedGeometryShaders.size());
-	AppendShaderText(counts, L"DS", G->mSelectedDomainShaderPos, G->mVisitedDomainShaders.size());
-	AppendShaderText(counts, L"HS", G->mSelectedHullShaderPos, G->mVisitedHullShaders.size());
-	if (G->mSelectedVertexBuffer != -1 || G->gSelectedVertexBufferSlotId != -1) {
+	AppendShaderText(counts, L"VS", G->hunting.mSelectedVertexShaderPos, G->hunting.mVisitedVertexShaders.size());
+	AppendShaderText(counts, L"PS", G->hunting.mSelectedPixelShaderPos, G->hunting.mVisitedPixelShaders.size());
+	AppendShaderText(counts, L"CS", G->hunting.mSelectedComputeShaderPos, G->hunting.mVisitedComputeShaders.size());
+	AppendShaderText(counts, L"GS", G->hunting.mSelectedGeometryShaderPos, G->hunting.mVisitedGeometryShaders.size());
+	AppendShaderText(counts, L"DS", G->hunting.mSelectedDomainShaderPos, G->hunting.mVisitedDomainShaders.size());
+	AppendShaderText(counts, L"HS", G->hunting.mSelectedHullShaderPos, G->hunting.mVisitedHullShaders.size());
+	if (G->hunting.mSelectedVertexBuffer != -1 || G->hunting.gSelectedVertexBufferSlotId != -1) {
 		wchar_t osdString[maxstring];
-		swprintf_s(osdString, maxstring, (G->gSelectedVertexBufferSlotId == -1) ? L"VB" : L"VB%u", G->gSelectedVertexBufferSlotId);
-		AppendShaderText(counts, osdString, G->mSelectedVertexBufferPos, G->mVisitedVertexBuffers.size());
+		swprintf_s(osdString, maxstring, (G->hunting.gSelectedVertexBufferSlotId == -1) ? L"VB" : L"VB%u", G->hunting.gSelectedVertexBufferSlotId);
+		AppendShaderText(counts, osdString, G->hunting.mSelectedVertexBufferPos, G->hunting.mVisitedVertexBuffers.size());
 	}
-	if (G->mSelectedIndexBuffer != -1)
-		AppendShaderText(counts, L"IB", G->mSelectedIndexBufferPos, G->mVisitedIndexBuffers.size());
-	if (G->mSelectedRenderTarget != (ID3D11Resource *)-1)
-		AppendShaderText(counts, L"RT", G->mSelectedRenderTargetPos, G->mVisitedRenderTargets.size());
+	if (G->hunting.mSelectedIndexBuffer != -1)
+		AppendShaderText(counts, L"IB", G->hunting.mSelectedIndexBufferPos, G->hunting.mVisitedIndexBuffers.size());
+	if (G->hunting.mSelectedRenderTarget != (ID3D11Resource *)-1)
+		AppendShaderText(counts, L"RT", G->hunting.mSelectedRenderTargetPos, G->hunting.mVisitedRenderTargets.size());
 }
 
 
@@ -655,25 +655,25 @@ void Overlay::DrawShaderInfoLine(const char *type, UINT64 selectedShader, float 
 		if (selectedShader == -1)
 			return;
 
-		if (G->verbose_overlay)
+		if (G->hunting.verbose_overlay)
 			swprintf_s(osdString, maxstring, L"%S %016llx:", type, selectedShader);
 		else
 			swprintf_s(osdString, maxstring, L"%S:", type);
 
-		if (!FindInfoText(osdString, selectedShader) && !G->verbose_overlay)
+		if (!FindInfoText(osdString, selectedShader) && !G->hunting.verbose_overlay)
 			return;
 	} else {
-		if (selectedShader == 0xffffffff || !G->verbose_overlay)
+		if (selectedShader == 0xffffffff || !G->hunting.verbose_overlay)
 			return;
 
 		DrawCallInfo* drawInfo;
 
 		if (strcmp(type, "VB") == 0) {
-			drawInfo = &G->gSelectedVertexBufferDrawInfo;
-			uint32_t fallback_slot_id = G->gSelectedVertexBufferSlotId >= 0 ? G->gSelectedVertexBufferSlotId : 0;
-			swprintf_s(osdString, maxstring, L"%S%s %08llx", type, FormatSet(G->gVisitedVertexBufferSlotIds, L"/", fallback_slot_id).c_str(), selectedShader);
+			drawInfo = &G->hunting.gSelectedVertexBufferDrawInfo;
+			uint32_t fallback_slot_id = G->hunting.gSelectedVertexBufferSlotId >= 0 ? G->hunting.gSelectedVertexBufferSlotId : 0;
+			swprintf_s(osdString, maxstring, L"%S%s %08llx", type, FormatSet(G->hunting.gVisitedVertexBufferSlotIds, L"/", fallback_slot_id).c_str(), selectedShader);
 		} else {
-			drawInfo = &G->gSelectedIndexBufferDrawInfo;
+			drawInfo = &G->hunting.gSelectedIndexBufferDrawInfo;
 			swprintf_s(osdString, maxstring, L"%S %08llx", type, selectedShader);
 		}
 
@@ -687,7 +687,7 @@ void Overlay::DrawShaderInfoLine(const char *type, UINT64 selectedShader, float 
 
 	strSize = mFont->MeasureString(osdString);
 
-	if (!G->verbose_overlay)
+	if (!G->hunting.verbose_overlay)
 		x = std::max(float(mResolution.x - strSize.x) / 2.0f, 0.0f);
 
 	textPosition = Vector2(x, *y);
@@ -703,17 +703,17 @@ void Overlay::DrawShaderInfoLines(float *y)
 	// purposes). Since these only show up while hunting, it is better to
 	// have them reflect the actual order that they are run in. The summary
 	// line can stay in order of importance since it is always shown.
-	DrawShaderInfoLine("VB", G->mSelectedVertexBuffer, y, false);
-	DrawShaderInfoLine("IB", G->mSelectedIndexBuffer, y, false);
-	DrawShaderInfoLine("VS", G->mSelectedVertexShader, y, true);
-	DrawShaderInfoLine("HS", G->mSelectedHullShader, y, true);
-	DrawShaderInfoLine("DS", G->mSelectedDomainShader, y, true);
-	DrawShaderInfoLine("GS", G->mSelectedGeometryShader, y, true);
-	DrawShaderInfoLine("PS", G->mSelectedPixelShader, y, true);
-	DrawShaderInfoLine("CS", G->mSelectedComputeShader, y, true);
+	DrawShaderInfoLine("VB", G->hunting.mSelectedVertexBuffer, y, false);
+	DrawShaderInfoLine("IB", G->hunting.mSelectedIndexBuffer, y, false);
+	DrawShaderInfoLine("VS", G->hunting.mSelectedVertexShader, y, true);
+	DrawShaderInfoLine("HS", G->hunting.mSelectedHullShader, y, true);
+	DrawShaderInfoLine("DS", G->hunting.mSelectedDomainShader, y, true);
+	DrawShaderInfoLine("GS", G->hunting.mSelectedGeometryShader, y, true);
+	DrawShaderInfoLine("PS", G->hunting.mSelectedPixelShader, y, true);
+	DrawShaderInfoLine("CS", G->hunting.mSelectedComputeShader, y, true);
 	// FIXME? This one is stored as a handle, not a hash:
-	if (G->mSelectedRenderTarget != (ID3D11Resource *)-1)
-		DrawShaderInfoLine("RT", GetOrigResourceHash(G->mSelectedRenderTarget), y, false);
+	if (G->hunting.mSelectedRenderTarget != (ID3D11Resource *)-1)
+		DrawShaderInfoLine("RT", GetOrigResourceHash(G->hunting.mSelectedRenderTarget), y, false);
 }
 
 void Overlay::DrawNotices(float *y)
@@ -728,7 +728,7 @@ void Overlay::DrawNotices(float *y)
 
 	has_notice = false;
 	for (level = 0; level < NUM_LOG_LEVELS; level++) {
-		if (log_levels[level].hide_in_release && G->hunting == HUNTING_MODE_DISABLED)
+		if (log_levels[level].hide_in_release && G->hunting.hunting == HUNTING_MODE_DISABLED)
 			continue;
 
 		for (notice = notices.notices[level].begin(); notice != notices.notices[level].end() && displayed < MAX_SIMULTANEOUS_NOTICES; ) {
@@ -778,7 +778,7 @@ void Overlay::DrawProfiling(float *y)
 static void CreateInfoString(wchar_t* info)
 {
 	const wchar_t* marking_mode;
-	marking_mode = lookup_enum_name(MarkingModeNames, G->marking_mode);
+	marking_mode = lookup_enum_name(MarkingModeNames, G->hunting.marking_mode);
 
 	swprintf_s(info, maxstring, L"Shader Hunting Mode (marking: %ls)", marking_mode);
 }
@@ -788,7 +788,7 @@ void Overlay::DrawOverlay(void)
 	Profiling::State profiling_state;
 	HRESULT hr;
 
-	if (G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
 		return;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -810,7 +810,7 @@ void Overlay::DrawOverlay(void)
 			Vector2 textPosition;
 			float y = 10.0f;
 
-			if (G->hunting == HUNTING_MODE_ENABLED) {
+			if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 				// Top of screen
 				CreateShaderCountString(osdString);
 				strSize = mFont->MeasureString(osdString);
@@ -926,7 +926,7 @@ void LogOverlay(LogLevel level, const char *fmt, ...)
 		return;
 	}
 
-	if (!log_levels[level].hide_in_release || G->hunting) {
+	if (!log_levels[level].hide_in_release || G->hunting.hunting) {
 		char amsg[maxstring];
 		wchar_t wmsg[maxstring];
 

@@ -51,9 +51,9 @@ static xxmi::d3d11::D3D11Context* CreateContextWrapper(ID3D11Device1 *pDevice1, 
 	// It's also worth remembering that the frame_analysis key binding only
 	// works when hunting=1 (partially as a safety measure, partially
 	// because frame analysis resource dumping still has some dependencies
-	// on stat collection), so G->hunting is already a pre-requisite for
+	// on stat collection), so G->hunting.hunting is already a pre-requisite for
 	// frame analysis:
-	if (G->hunting || gLogDebug) {
+	if (G->hunting.hunting || gLogDebug) {
 		LogInfo("  Creating FrameAnalysisContext\n");
 		return new FrameAnalysisContext(pDevice1, pContext1);
 	}

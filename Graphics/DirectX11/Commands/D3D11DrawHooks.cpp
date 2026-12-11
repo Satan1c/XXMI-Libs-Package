@@ -91,13 +91,13 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 	}
 
 	// If we are not hunting shaders, we should skip all of this shader management for a performance bump.
-	if (G->hunting == HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting == HUNTING_MODE_ENABLED)
 	{
 		// Register currently set index and vertex buffers for browsing in Shader Hunting Mode overlay.
 		if (G->track_region_hashes)
 		{
 			// Register Index Buffer hash.
-			if (G->mSelectedIndexBuffer != 0 && G->mSelectedIndexBuffer != UINT32_MAX || G->mSelectedIndexBufferPos == INT_MAX) {
+			if (G->hunting.mSelectedIndexBuffer != 0 && G->hunting.mSelectedIndexBuffer != UINT32_MAX || G->hunting.mSelectedIndexBufferPos == INT_MAX) {
 				IndexBufferBinding& b = mCurrentIndexBufferBinding;
 				if (b.buffer && b.offset) {
 					UINT region_offset = GetIndexBufferRegionOffset(b.format, &data.call_info, b.offset);
@@ -107,11 +107,11 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 				}
 			}
 			// Update Vertex Buffers hashes.
-			if (G->mSelectedVertexBuffer != 0 && G->mSelectedVertexBuffer != UINT32_MAX || G->mSelectedVertexBufferPos == INT_MAX) {
+			if (G->hunting.mSelectedVertexBuffer != 0 && G->hunting.mSelectedVertexBuffer != UINT32_MAX || G->hunting.mSelectedVertexBufferPos == INT_MAX) {
 				UINT start_pos = 0, end_pos = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
-				if (G->gSelectedVertexBufferSlotId >= 0) {
-					start_pos = G->gSelectedVertexBufferSlotId;
-					end_pos = G->gSelectedVertexBufferSlotId + 1;
+				if (G->hunting.gSelectedVertexBufferSlotId >= 0) {
+					start_pos = G->hunting.gSelectedVertexBufferSlotId;
+					end_pos = G->hunting.gSelectedVertexBufferSlotId + 1;
 				}
 				for (UINT i = start_pos; i < end_pos; i++) {
 					VertexBufferBinding& b = mCurrentVertexBuffersBindings[i];
@@ -143,27 +143,27 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		{
 			// Selection
-			if (G->mSelectedVertexBuffer != 0 && G->mSelectedVertexBuffer != UINT32_MAX) {
+			if (G->hunting.mSelectedVertexBuffer != 0 && G->hunting.mSelectedVertexBuffer != UINT32_MAX) {
 				for (i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; ++i) {
-					if (mCurrentVertexBuffers[i] == G->mSelectedVertexBuffer) {
-						G->gVisitedVertexBufferSlotIds.insert(i);
-						if (G->gSelectedVertexBufferSlotId == -1 || i == G->gSelectedVertexBufferSlotId) {
-							G->gSelectedVertexBufferDrawInfo = data.call_info;
+					if (mCurrentVertexBuffers[i] == G->hunting.mSelectedVertexBuffer) {
+						G->hunting.gVisitedVertexBufferSlotIds.insert(i);
+						if (G->hunting.gSelectedVertexBufferSlotId == -1 || i == G->hunting.gSelectedVertexBufferSlotId) {
+							G->hunting.gSelectedVertexBufferDrawInfo = data.call_info;
 							selectedVertexBufferPos = i;
 						}
 					}
 				}
 			}
 			for (selectedRenderTargetPos = 0; selectedRenderTargetPos < mCurrentRenderTargets.size(); ++selectedRenderTargetPos) {
-				if (mCurrentRenderTargets[selectedRenderTargetPos] == G->mSelectedRenderTarget)
+				if (mCurrentRenderTargets[selectedRenderTargetPos] == G->hunting.mSelectedRenderTarget)
 					break;
 			}
-			if (mCurrentIndexBuffer == G->mSelectedIndexBuffer ||
-				mCurrentVertexShader == G->mSelectedVertexShader ||
-				mCurrentPixelShader == G->mSelectedPixelShader ||
-				mCurrentGeometryShader == G->mSelectedGeometryShader ||
-				mCurrentDomainShader == G->mSelectedDomainShader ||
-				mCurrentHullShader == G->mSelectedHullShader ||
+			if (mCurrentIndexBuffer == G->hunting.mSelectedIndexBuffer ||
+				mCurrentVertexShader == G->hunting.mSelectedVertexShader ||
+				mCurrentPixelShader == G->hunting.mSelectedPixelShader ||
+				mCurrentGeometryShader == G->hunting.mSelectedGeometryShader ||
+				mCurrentDomainShader == G->hunting.mSelectedDomainShader ||
+				mCurrentHullShader == G->hunting.mSelectedHullShader ||
 				selectedVertexBufferPos < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT ||
 				selectedRenderTargetPos < mCurrentRenderTargets.size())
 			{
@@ -171,50 +171,50 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 					mCurrentIndexBuffer, mCurrentVertexShader, mCurrentPixelShader);
 
 				// Snapshot render target list.
-				if (G->mSelectedRenderTargetSnapshot != G->mSelectedRenderTarget)
+				if (G->hunting.mSelectedRenderTargetSnapshot != G->hunting.mSelectedRenderTarget)
 				{
-					G->mSelectedRenderTargetSnapshotList.clear();
-					G->mSelectedRenderTargetSnapshot = G->mSelectedRenderTarget;
+					G->hunting.mSelectedRenderTargetSnapshotList.clear();
+					G->hunting.mSelectedRenderTargetSnapshot = G->hunting.mSelectedRenderTarget;
 				}
-				G->mSelectedRenderTargetSnapshotList.insert(mCurrentRenderTargets.begin(), mCurrentRenderTargets.end());
+				G->hunting.mSelectedRenderTargetSnapshotList.insert(mCurrentRenderTargets.begin(), mCurrentRenderTargets.end());
 				// Snapshot info.
-				if (G->mSelectedVertexBuffer != 0 && G->mSelectedVertexBuffer != UINT32_MAX) {
+				if (G->hunting.mSelectedVertexBuffer != 0 && G->hunting.mSelectedVertexBuffer != UINT32_MAX) {
 					UINT start_pos = 0, end_pos = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
-					if (G->gSelectedVertexBufferSlotId >= 0) {
-						start_pos = G->gSelectedVertexBufferSlotId;
-						end_pos = G->gSelectedVertexBufferSlotId + 1;
+					if (G->hunting.gSelectedVertexBufferSlotId >= 0) {
+						start_pos = G->hunting.gSelectedVertexBufferSlotId;
+						end_pos = G->hunting.gSelectedVertexBufferSlotId + 1;
 					}
 					for (i = start_pos; i < end_pos; i++) {
-						if (mCurrentVertexBuffers[i] == G->mSelectedVertexBuffer) {
-							G->mSelectedVertexBuffer_VertexShader.insert(mCurrentVertexShader);
-							G->mSelectedVertexBuffer_PixelShader.insert(mCurrentPixelShader);
+						if (mCurrentVertexBuffers[i] == G->hunting.mSelectedVertexBuffer) {
+							G->hunting.mSelectedVertexBuffer_VertexShader.insert(mCurrentVertexShader);
+							G->hunting.mSelectedVertexBuffer_PixelShader.insert(mCurrentPixelShader);
 						}
 					}
 				}
-				if (G->mSelectedIndexBuffer != 0 && G->mSelectedIndexBuffer != UINT32_MAX) {
-					if (mCurrentIndexBuffer == G->mSelectedIndexBuffer) {
-						G->gSelectedIndexBufferDrawInfo = data.call_info;
-						G->mSelectedIndexBuffer_VertexShader.insert(mCurrentVertexShader);
-						G->mSelectedIndexBuffer_PixelShader.insert(mCurrentPixelShader);
+				if (G->hunting.mSelectedIndexBuffer != 0 && G->hunting.mSelectedIndexBuffer != UINT32_MAX) {
+					if (mCurrentIndexBuffer == G->hunting.mSelectedIndexBuffer) {
+						G->hunting.gSelectedIndexBufferDrawInfo = data.call_info;
+						G->hunting.mSelectedIndexBuffer_VertexShader.insert(mCurrentVertexShader);
+						G->hunting.mSelectedIndexBuffer_PixelShader.insert(mCurrentPixelShader);
 					}
 				}
-				if (mCurrentVertexShader == G->mSelectedVertexShader) {
+				if (mCurrentVertexShader == G->hunting.mSelectedVertexShader) {
 					for (i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
 						if (mCurrentVertexBuffers[i])
-							G->mSelectedVertexShader_VertexBuffer.insert(mCurrentVertexBuffers[i]);
+							G->hunting.mSelectedVertexShader_VertexBuffer.insert(mCurrentVertexBuffers[i]);
 					}
 					if (mCurrentIndexBuffer)
-						G->mSelectedVertexShader_IndexBuffer.insert(mCurrentIndexBuffer);
+						G->hunting.mSelectedVertexShader_IndexBuffer.insert(mCurrentIndexBuffer);
 				}
-				if (mCurrentPixelShader == G->mSelectedPixelShader) {
+				if (mCurrentPixelShader == G->hunting.mSelectedPixelShader) {
 					for (i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
 						if (mCurrentVertexBuffers[i])
-							G->mSelectedVertexShader_VertexBuffer.insert(mCurrentVertexBuffers[i]);
+							G->hunting.mSelectedVertexShader_VertexBuffer.insert(mCurrentVertexBuffers[i]);
 					}
 					if (mCurrentIndexBuffer)
-						G->mSelectedPixelShader_IndexBuffer.insert(mCurrentIndexBuffer);
+						G->hunting.mSelectedPixelShader_IndexBuffer.insert(mCurrentIndexBuffer);
 				}
-				if (G->marking_mode == MarkingMode::SKIP)
+				if (G->hunting.marking_mode == MarkingMode::SKIP)
 				{
 					data.call_info.skip = true;
 
@@ -225,17 +225,17 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 					// use a second skip flag specifically for hunting:
 					data.call_info.hunting_skip = true;
 				}
-				else if (G->marking_mode == MarkingMode::PINK)
+				else if (G->hunting.marking_mode == MarkingMode::PINK)
 				{
-					if (G->mPinkingShader)
-						data.oldPixelShader = SwitchPSShader(G->mPinkingShader);
+					if (G->hunting.mPinkingShader)
+						data.oldPixelShader = SwitchPSShader(G->hunting.mPinkingShader);
 				}
 			}
 		}
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
-	if (!G->fix_enabled)
+	if (!G->hunting.fix_enabled)
 		goto out_profile;
 
 	DeferredShaderReplacementBeforeDraw();
@@ -455,17 +455,17 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 {
 	dispatch_number++;
 
-	if (G->hunting == HUNTING_MODE_ENABLED) {
+	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		if (G->DumpUsage)
 			RecordComputeShaderStats();
 
-		if (mCurrentComputeShader == G->mSelectedComputeShader) {
-			if (G->marking_mode == MarkingMode::SKIP)
+		if (mCurrentComputeShader == G->hunting.mSelectedComputeShader) {
+			if (G->hunting.marking_mode == MarkingMode::SKIP)
 				return false;
 		}
 	}
 
-	if (!G->fix_enabled)
+	if (!G->hunting.fix_enabled)
 		return true;
 
 	DeferredShaderReplacementBeforeDispatch();

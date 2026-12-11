@@ -191,7 +191,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			// For stat collection and hash contamination tracking:
-			if (G->hunting && pDesc) {
+			if (G->hunting.hunting && pDesc) {
 				G->mResourceInfo[hash] = *pDesc;
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
@@ -239,7 +239,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 			// For stat collection and hash contamination tracking:
-			if (G->hunting && pDesc) {
+			if (G->hunting.hunting && pDesc) {
 				G->mResourceInfo[hash] = *pDesc;
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
@@ -350,7 +350,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			if (G->hunting && pDesc) {
+			if (G->hunting.hunting && pDesc) {
 				G->mResourceInfo[hash] = *pDesc;
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}
@@ -413,7 +413,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 				memcpy(&handle_info->desc3D, pDesc, sizeof(D3D11_TEXTURE3D_DESC));
 		LeaveCriticalSection(&G->locks.mResourcesLock);
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			if (G->hunting && pDesc) {
+			if (G->hunting.hunting && pDesc) {
 				G->mResourceInfo[hash] = *pDesc;
 				G->mResourceInfo[hash].initial_data_used_in_hash = !!data_hash;
 			}

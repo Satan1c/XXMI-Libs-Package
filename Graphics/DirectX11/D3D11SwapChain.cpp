@@ -195,9 +195,9 @@ IDXGISwapChain1* xxmi::d3d11::D3D11SwapChain::GetOrigSwapChain1()
 
 void xxmi::d3d11::D3D11SwapChain::DrawOverlay()
 {
-	if (mOverlay && !G->suppress_overlay)
+	if (mOverlay && !G->hunting.suppress_overlay)
 		mOverlay->DrawOverlay();
-	G->suppress_overlay = false;
+	G->hunting.suppress_overlay = false;
 }
 
 // Called at each DXGI::Present() to give us reliable time to execute user
@@ -297,12 +297,12 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 
 	// When not hunting most keybindings won't have been registered, but
 	// still skip the below logic that only applies while hunting.
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	// Update the huntTime whenever we get fresh user input.
 	if (newEvent)
-		G->huntTime = time(NULL);
+		G->hunting.huntTime = time(NULL);
 
 	// Clear buffers after some user idle time.  This allows the buffers to be
 	// stable during a hunt, and cleared after one minute of idle time.  The idea
@@ -314,7 +314,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// The arrays will be continually filled by the SetShader sections, but should 
 	// rapidly converge upon all active shaders.
 
-	if (difftime(time(NULL), G->huntTime) > 60) {
+	if (difftime(time(NULL), G->hunting.huntTime) > 60) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		TimeoutHuntingBuffers();
 		LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -496,22 +496,22 @@ void xxmi::d3d11::D3D11SwapChain::on_present(UINT flags, [[maybe_unused]] const 
 		if (profiling)
 			Profiling::start(&profiling_state);
 
-		if (G->hunting == HUNTING_MODE_ENABLED) {
-			if (G->overlay_buffer_hash_lifetime >= 0)
+		if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
+			if (G->hunting.overlay_buffer_hash_lifetime >= 0)
 				PurgeStaleVisitedBufferHashes(mDevice);
-			if (G->mSelectedIndexBufferPos == INT_MAX) {
-				G->mSelectedIndexBufferPos = (int)G->mVisitedIndexBuffers.size() - 1;
-				G->mSelectedIndexBuffer = *std::prev(G->mVisitedIndexBuffers.end());
+			if (G->hunting.mSelectedIndexBufferPos == INT_MAX) {
+				G->hunting.mSelectedIndexBufferPos = (int)G->hunting.mVisitedIndexBuffers.size() - 1;
+				G->hunting.mSelectedIndexBuffer = *std::prev(G->hunting.mVisitedIndexBuffers.end());
 			}
-			if (G->mSelectedVertexBufferPos == INT_MAX) {
-				G->mSelectedVertexBufferPos = (int)G->mVisitedVertexBuffers.size() - 1;
-				G->mSelectedVertexBuffer = *std::prev(G->mVisitedVertexBuffers.end());
+			if (G->hunting.mSelectedVertexBufferPos == INT_MAX) {
+				G->hunting.mSelectedVertexBufferPos = (int)G->hunting.mVisitedVertexBuffers.size() - 1;
+				G->hunting.mSelectedVertexBuffer = *std::prev(G->hunting.mVisitedVertexBuffers.end());
 			}
-			if (G->gResetSelectedVertexBufferSlotId) {
-				if (!G->mVisitedVertexBuffers.empty()) {
-					G->mSelectedVertexBuffer = *G->mVisitedVertexBuffers.begin();
-					G->mSelectedVertexBufferPos = 0;
-					G->gResetSelectedVertexBufferSlotId = false;
+			if (G->hunting.gResetSelectedVertexBufferSlotId) {
+				if (!G->hunting.mVisitedVertexBuffers.empty()) {
+					G->hunting.mSelectedVertexBuffer = *G->hunting.mVisitedVertexBuffers.begin();
+					G->hunting.mSelectedVertexBufferPos = 0;
+					G->hunting.gResetSelectedVertexBufferSlotId = false;
 				}
 			}
 		}

@@ -83,7 +83,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 {
 	// Only create special pink mode PixelShader when requested.
-	if (G->hunting && (G->marking_mode == MarkingMode::PINK || G->config.config_reloadable))
+	if (G->hunting.hunting && (G->hunting.marking_mode == MarkingMode::PINK || G->config.config_reloadable))
 	{
 		const char* hlsl =
 			"float4 pshader() : SV_Target0"
@@ -96,8 +96,8 @@ void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 		LogInfo("  Created pink mode pixel shader: %d\n", hr);
 		if (SUCCEEDED(hr))
 		{
-			hr = _orig->CreatePixelShader((DWORD*)blob->GetBufferPointer(), blob->GetBufferSize(), NULL, &G->mPinkingShader);
-			CleanupShaderMaps(G->mPinkingShader);
+			hr = _orig->CreatePixelShader((DWORD*)blob->GetBufferPointer(), blob->GetBufferSize(), NULL, &G->hunting.mPinkingShader);
+			CleanupShaderMaps(G->hunting.mPinkingShader);
 			if (FAILED(hr))
 				LogInfo("  Failed to create pinking pixel shader: %d\n", hr);
 			blob->Release();

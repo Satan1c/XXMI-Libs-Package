@@ -1610,7 +1610,7 @@ void FrameAnalysisChangeOptionsCommand::run(CommandListState *state)
 
 bool FrameAnalysisChangeOptionsCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
-	return (G->hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
+	return (G->hunting.hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
 }
 
 struct ViewInfo {
@@ -1857,7 +1857,7 @@ void FrameAnalysisDumpCommand::run(CommandListState *state)
 
 bool FrameAnalysisDumpCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 {
-	return (G->hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
+	return (G->hunting.hunting == HUNTING_MODE_DISABLED || G->frame_analysis_registered == false);
 }
 
 void Draw3DMigotoOverlayCommand::run(CommandListState *state)
@@ -1867,7 +1867,7 @@ void Draw3DMigotoOverlayCommand::run(CommandListState *state)
 	xxmi::d3d11::D3D11SwapChain *swapchain = state->mDevice->GetSwapChain();
 	if (swapchain->mOverlay) {
 		swapchain->mOverlay->DrawOverlay();
-		G->suppress_overlay = true;
+		G->hunting.suppress_overlay = true;
 	}
 }
 
@@ -2812,7 +2812,7 @@ float CommandListOperand::evaluate(CommandListState *state, xxmi::d3d11::D3D11De
 		case ParamOverrideType::FRAME_NUMBER:
 			return (float)G->timing.frame_no;
 		case ParamOverrideType::HUNTING:
-			return (float)G->hunting;
+			return (float)G->hunting.hunting;
 		case ParamOverrideType::FRAME_ANALYSIS:
 			return G->analyse_frame;
 		case ParamOverrideType::EFFECTIVE_DPI:
@@ -3000,7 +3000,7 @@ bool CommandListOperand::static_evaluate(float *ret, xxmi::d3d11::D3D11Device *d
 			return false;
 		case ParamOverrideType::HUNTING:
 		case ParamOverrideType::FRAME_ANALYSIS:
-			if (G->hunting == HUNTING_MODE_DISABLED) {
+			if (G->hunting.hunting == HUNTING_MODE_DISABLED) {
 				*ret = 0;
 				return true;
 			}
@@ -3026,7 +3026,7 @@ bool CommandListOperand::optimise(xxmi::d3d11::D3D11Device *device, std::shared_
 
 	// Load-time folding of these operands is neutralized so extracted portable
 	// commands evaluate them at runtime; runtime evaluation returns the same
-	// values (SLI/STEREO_* -> 0, HUNTING -> G->hunting, FRAME_ANALYSIS ->
+	// values (SLI/STEREO_* -> 0, HUNTING -> G->hunting.hunting, FRAME_ANALYSIS ->
 	// G->analyse_frame), and the fold was only ever correct at load time.
 	if (type == ParamOverrideType::SLI || type == ParamOverrideType::STEREO_ACTIVE
 			|| type == ParamOverrideType::STEREO_AVAILABLE || type == ParamOverrideType::HUNTING

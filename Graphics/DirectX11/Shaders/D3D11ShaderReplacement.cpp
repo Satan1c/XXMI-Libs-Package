@@ -773,7 +773,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(UINT64 hash,
 
 	LogInfo("    shader successfully replaced.\n");
 
-	if (G->hunting) {
+	if (G->hunting.hunting) {
 		// Hunting mode:  keep byteCode around for possible replacement or marking
 		ID3DBlob* blob;
 		hr = D3DCreateBlob(BytecodeLength, &blob);
@@ -834,7 +834,7 @@ HRESULT xxmi::d3d11::D3D11Device::ProcessShaderNotFoundInShaderFixes(UINT64 hash
 	// have a copy for every shader seen. If we are performing any sort of deferred shader replacement, such as pipline
 	// state analysis we always need to keep a copy of the original bytecode for later analysis. For now the shader
 	// regex engine counts as deferred, though that may change with optimisations in the future.
-	if (G->hunting || !shader_regex_groups.empty()) {
+	if (G->hunting.hunting || !shader_regex_groups.empty()) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			ID3DBlob* blob;
 			hr = D3DCreateBlob(BytecodeLength, &blob);
@@ -866,7 +866,7 @@ bool xxmi::d3d11::D3D11Device::NeedOriginalShader(UINT64 hash)
 	ShaderOverride *shaderOverride;
 	ShaderOverrideMap::iterator i;
 
-	if (G->hunting && (G->marking_mode == MarkingMode::ORIGINAL || G->config.config_reloadable || G->show_original_enabled))
+	if (G->hunting.hunting && (G->hunting.marking_mode == MarkingMode::ORIGINAL || G->config.config_reloadable || G->hunting.show_original_enabled))
 		return true;
 
 	i = lookup_shaderoverride(hash);

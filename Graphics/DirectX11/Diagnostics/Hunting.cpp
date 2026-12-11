@@ -307,14 +307,14 @@ static void MarkingScreenShots(xxmi::d3d11::D3D11Device *device, HashType hash, 
 	if (!hash || hash == (HashType)-1)
 		return;
 
-	if ((G->marking_actions & MarkingAction::SS_IF_PINK) &&
-	   !(G->marking_mode == MarkingMode::PINK))
+	if ((G->hunting.marking_actions & MarkingAction::SS_IF_PINK) &&
+	   !(G->hunting.marking_mode == MarkingMode::PINK))
 		return;
 
 	// Let's now make a screen shot of the backbuffer as a good way to
 	// remember what the HLSL affects. This will be with it disabled in the
 	// picture.
-	if (G->marking_actions & MarkingAction::MONO_SS)
+	if (G->hunting.marking_actions & MarkingAction::MONO_SS)
 		SimpleScreenShot(device, hash, short_type);
 }
 
@@ -1002,7 +1002,7 @@ static bool shader_already_dumped(UINT64 hash, const char *type)
 static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 {
 	bool success = false;
-	bool asm_enabled = !!(G->marking_actions & MarkingAction::ASM);
+	bool asm_enabled = !!(G->hunting.marking_actions & MarkingAction::ASM);
 	string asmText, hlslText, errText;
 
 	// The key of the map is the actual shader, we thus need to do a linear search to find our marked hash.
@@ -1010,7 +1010,7 @@ static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 	{
 		if (iter.second.hash == hash)
 		{
-			if (G->marking_actions & MarkingAction::REGEX) {
+			if (G->hunting.marking_actions & MarkingAction::REGEX) {
 				// We don't have the patched assembly saved anywhere, and even if we did save it
 				// off while applying ShaderRegex that would only work when not loading from cache.
 				// We can't really use the ShaderRegex bytecode either because that will be missing
@@ -1034,7 +1034,7 @@ static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 				}
 			}
 
-			if (G->marking_actions & MarkingAction::HLSL) {
+			if (G->hunting.marking_actions & MarkingAction::HLSL) {
 				// TODO: Allow the decompiler to parse the patched CB offsets
 				// and move this line back to the common code path:
 				asmText = BinaryToAsmText(iter.second.byteCode->GetBufferPointer(), iter.second.byteCode->GetBufferSize(), false);
@@ -1187,20 +1187,20 @@ static void ReloadFixes(xxmi::d3d11::D3D11Device *device, void *private_data)
 
 static void DisableFix(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	LogInfo("show_original pressed - switching to original shaders\n");
-	G->fix_enabled = false;
+	G->hunting.fix_enabled = false;
 }
 
 static void EnableFix(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	LogInfo("show_original released - switching to replaced shaders\n");
-	G->fix_enabled = true;
+	G->hunting.fix_enabled = true;
 }
 
 static void _AnalyseFrameStop()
@@ -1235,7 +1235,7 @@ static void AnalyseFrame(xxmi::d3d11::D3D11Device *device, void *private_data)
 		return _AnalyseFrameStop();
 	}
 
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	time(&ltime);
@@ -1310,7 +1310,7 @@ static void FreezePerf(xxmi::d3d11::D3D11Device *device, void *private_data)
 
 static void DisableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	LogInfo("Disabling execution of deferred command lists\n");
@@ -1319,7 +1319,7 @@ static void DisableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data
 
 static void EnableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	LogInfo("Enabling execution of deferred command lists\n");
@@ -1328,20 +1328,20 @@ static void EnableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data)
 
 static void NextMarkingMode(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
-	G->marking_mode = (MarkingMode)((int)G->marking_mode + 1);
+	G->hunting.marking_mode = (MarkingMode)((int)G->hunting.marking_mode + 1);
 
-	if (G->marking_mode >= MarkingMode::INVALID)
-		G->marking_mode = MarkingMode::SKIP;
+	if (G->hunting.marking_mode >= MarkingMode::INVALID)
+		G->hunting.marking_mode = MarkingMode::SKIP;
 }
 
 template <typename ItemType>
 static void HuntNext(const char *type, std::set<ItemType> *visited,
 	ItemType *selected, int *selectedPos)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -1365,7 +1365,7 @@ static void HuntNext(const char *type, std::set<ItemType> *visited,
 			}
 			LogInfo("> traversing to next %s #%d. Number of %ss in frame: %d\n",
 				type, *selectedPos, type, size);
-		} else if (G->overlay_buffer_hash_lifetime >= 0 && *selected && (strcmp(type, "vertex buffer") == 0 || strcmp(type, "index buffer") == 0)) {
+		} else if (G->hunting.overlay_buffer_hash_lifetime >= 0 && *selected && (strcmp(type, "vertex buffer") == 0 || strcmp(type, "index buffer") == 0)) {
 			auto it = visited->lower_bound(*selected);
 			if (it == visited->end()) {
 				it = visited->begin();
@@ -1387,28 +1387,28 @@ out:
 
 static void NextVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<uint32_t>("vertex buffer", &G->mVisitedVertexBuffers, &G->mSelectedVertexBuffer, &G->mSelectedVertexBufferPos);
+	HuntNext<uint32_t>("vertex buffer", &G->hunting.mVisitedVertexBuffers, &G->hunting.mSelectedVertexBuffer, &G->hunting.mSelectedVertexBufferPos);
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	G->mSelectedVertexBuffer_PixelShader.clear();
-	G->mSelectedVertexBuffer_VertexShader.clear();
-	G->gVisitedVertexBufferSlotIds.clear();
+	G->hunting.mSelectedVertexBuffer_PixelShader.clear();
+	G->hunting.mSelectedVertexBuffer_VertexShader.clear();
+	G->hunting.gVisitedVertexBufferSlotIds.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void NextIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<uint32_t>("index buffer", &G->mVisitedIndexBuffers, &G->mSelectedIndexBuffer, &G->mSelectedIndexBufferPos);
+	HuntNext<uint32_t>("index buffer", &G->hunting.mVisitedIndexBuffers, &G->hunting.mSelectedIndexBuffer, &G->hunting.mSelectedIndexBufferPos);
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	G->mSelectedIndexBuffer_PixelShader.clear();
-	G->mSelectedIndexBuffer_VertexShader.clear();
+	G->hunting.mSelectedIndexBuffer_PixelShader.clear();
+	G->hunting.mSelectedIndexBuffer_VertexShader.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void NextVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private_data)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	int32_t& id = G->gSelectedVertexBufferSlotId;
+	int32_t& id = G->hunting.gSelectedVertexBufferSlotId;
 	uint32_t count = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
 
 	if (id < 0)
@@ -1418,57 +1418,57 @@ static void NextVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private
 	else
 		id++;
 
-	G->mVisitedVertexBuffers.clear();
-	G->gVisitedVertexBufferSlotIds.clear();
-	G->mSelectedVertexBufferPos = -1;
-	G->gResetSelectedVertexBufferSlotId = true;
+	G->hunting.mVisitedVertexBuffers.clear();
+	G->hunting.gVisitedVertexBufferSlotIds.clear();
+	G->hunting.mSelectedVertexBufferPos = -1;
+	G->hunting.gResetSelectedVertexBufferSlotId = true;
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void NextPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<UINT64>("pixel shader", &G->mVisitedPixelShaders, &G->mSelectedPixelShader, &G->mSelectedPixelShaderPos);
+	HuntNext<UINT64>("pixel shader", &G->hunting.mVisitedPixelShaders, &G->hunting.mSelectedPixelShader, &G->hunting.mSelectedPixelShaderPos);
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	G->mSelectedPixelShader_VertexBuffer.clear();
-	G->mSelectedPixelShader_IndexBuffer.clear();
+	G->hunting.mSelectedPixelShader_VertexBuffer.clear();
+	G->hunting.mSelectedPixelShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void NextVertexShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<UINT64>("vertex shader", &G->mVisitedVertexShaders, &G->mSelectedVertexShader, &G->mSelectedVertexShaderPos);
+	HuntNext<UINT64>("vertex shader", &G->hunting.mVisitedVertexShaders, &G->hunting.mSelectedVertexShader, &G->hunting.mSelectedVertexShaderPos);
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	G->mSelectedVertexShader_VertexBuffer.clear();
-	G->mSelectedVertexShader_IndexBuffer.clear();
+	G->hunting.mSelectedVertexShader_VertexBuffer.clear();
+	G->hunting.mSelectedVertexShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void NextComputeShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<UINT64>("compute shader", &G->mVisitedComputeShaders, &G->mSelectedComputeShader, &G->mSelectedComputeShaderPos);
+	HuntNext<UINT64>("compute shader", &G->hunting.mVisitedComputeShaders, &G->hunting.mSelectedComputeShader, &G->hunting.mSelectedComputeShaderPos);
 }
 static void NextGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<UINT64>("geometry shader", &G->mVisitedGeometryShaders, &G->mSelectedGeometryShader, &G->mSelectedGeometryShaderPos);
+	HuntNext<UINT64>("geometry shader", &G->hunting.mVisitedGeometryShaders, &G->hunting.mSelectedGeometryShader, &G->hunting.mSelectedGeometryShaderPos);
 }
 static void NextDomainShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<UINT64>("domain shader", &G->mVisitedDomainShaders, &G->mSelectedDomainShader, &G->mSelectedDomainShaderPos);
+	HuntNext<UINT64>("domain shader", &G->hunting.mVisitedDomainShaders, &G->hunting.mSelectedDomainShader, &G->hunting.mSelectedDomainShaderPos);
 }
 static void NextHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<UINT64>("hull shader", &G->mVisitedHullShaders, &G->mSelectedHullShader, &G->mSelectedHullShaderPos);
+	HuntNext<UINT64>("hull shader", &G->hunting.mVisitedHullShaders, &G->hunting.mSelectedHullShader, &G->hunting.mSelectedHullShaderPos);
 }
 static void NextRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntNext<ID3D11Resource *>("render target", &G->mVisitedRenderTargets, &G->mSelectedRenderTarget, &G->mSelectedRenderTargetPos);
+	HuntNext<ID3D11Resource *>("render target", &G->hunting.mVisitedRenderTargets, &G->hunting.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
 }
 
 template <typename ItemType>
 static void HuntPrev(const char *type, std::set<ItemType> *visited,
 		ItemType *selected, int *selectedPos)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -1493,7 +1493,7 @@ static void HuntPrev(const char *type, std::set<ItemType> *visited,
 			}
 			LogInfo("> traversing to previous %s shader #%d. Number of %s shaders in frame: %d\n",
 					type, *selectedPos, type, size);
-		} else if (G->overlay_buffer_hash_lifetime >= 0 && *selected && (strcmp(type, "vertex buffer") == 0 || strcmp(type, "index buffer") == 0)) {
+		} else if (G->hunting.overlay_buffer_hash_lifetime >= 0 && *selected && (strcmp(type, "vertex buffer") == 0 || strcmp(type, "index buffer") == 0)) {
 			auto it = visited->lower_bound(*selected);
 			if (it == visited->begin()) {
 				it = std::prev(visited->end());
@@ -1516,26 +1516,26 @@ out:
 
 static void PrevVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->mVisitedVertexBuffers.size() == 0 || G->mSelectedVertexBufferPos <= 0) {
+	if (G->hunting.mVisitedVertexBuffers.size() == 0 || G->hunting.mSelectedVertexBufferPos <= 0) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-		G->mSelectedVertexBuffer = UINT32_MAX;
-		G->mSelectedVertexBufferPos = INT_MAX;
+		G->hunting.mSelectedVertexBuffer = UINT32_MAX;
+		G->hunting.mSelectedVertexBufferPos = INT_MAX;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 	else {
-		HuntPrev<uint32_t>("vertex buffer", &G->mVisitedVertexBuffers, &G->mSelectedVertexBuffer, &G->mSelectedVertexBufferPos);
+		HuntPrev<uint32_t>("vertex buffer", &G->hunting.mVisitedVertexBuffers, &G->hunting.mSelectedVertexBuffer, &G->hunting.mSelectedVertexBufferPos);
 	}
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	G->mSelectedVertexBuffer_PixelShader.clear();
-	G->mSelectedVertexBuffer_VertexShader.clear();
-	G->gVisitedVertexBufferSlotIds.clear();
+	G->hunting.mSelectedVertexBuffer_PixelShader.clear();
+	G->hunting.mSelectedVertexBuffer_VertexShader.clear();
+	G->hunting.gVisitedVertexBufferSlotIds.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void PrevVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private_data)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	int32_t& id = G->gSelectedVertexBufferSlotId;
+	int32_t& id = G->hunting.gSelectedVertexBufferSlotId;
 	uint32_t count = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
 
 	if (id < 0)
@@ -1545,65 +1545,65 @@ static void PrevVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private
 	else
 		id--;
 
-	G->mVisitedVertexBuffers.clear();
-	G->gVisitedVertexBufferSlotIds.clear();
-	G->mSelectedVertexBufferPos = -1;
-	G->gResetSelectedVertexBufferSlotId = true;
+	G->hunting.mVisitedVertexBuffers.clear();
+	G->hunting.gVisitedVertexBufferSlotIds.clear();
+	G->hunting.mSelectedVertexBufferPos = -1;
+	G->hunting.gResetSelectedVertexBufferSlotId = true;
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void PrevIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->mVisitedIndexBuffers.size() == 0 || G->mSelectedIndexBufferPos <= 0) {
+	if (G->hunting.mVisitedIndexBuffers.size() == 0 || G->hunting.mSelectedIndexBufferPos <= 0) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-		G->mSelectedIndexBuffer = UINT32_MAX;
-		G->mSelectedIndexBufferPos = INT_MAX;
+		G->hunting.mSelectedIndexBuffer = UINT32_MAX;
+		G->hunting.mSelectedIndexBufferPos = INT_MAX;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	} else {
-		HuntPrev<uint32_t>("index buffer", &G->mVisitedIndexBuffers, &G->mSelectedIndexBuffer, &G->mSelectedIndexBufferPos);
+		HuntPrev<uint32_t>("index buffer", &G->hunting.mVisitedIndexBuffers, &G->hunting.mSelectedIndexBuffer, &G->hunting.mSelectedIndexBufferPos);
 	}
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	G->mSelectedIndexBuffer_PixelShader.clear();
-	G->mSelectedIndexBuffer_VertexShader.clear();
+	G->hunting.mSelectedIndexBuffer_PixelShader.clear();
+	G->hunting.mSelectedIndexBuffer_VertexShader.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void PrevPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntPrev<UINT64>("pixel shader", &G->mVisitedPixelShaders, &G->mSelectedPixelShader, &G->mSelectedPixelShaderPos);
+	HuntPrev<UINT64>("pixel shader", &G->hunting.mVisitedPixelShaders, &G->hunting.mSelectedPixelShader, &G->hunting.mSelectedPixelShaderPos);
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	G->mSelectedPixelShader_VertexBuffer.clear();
-	G->mSelectedPixelShader_IndexBuffer.clear();
+	G->hunting.mSelectedPixelShader_VertexBuffer.clear();
+	G->hunting.mSelectedPixelShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void PrevVertexShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntPrev<UINT64>("vertex shader", &G->mVisitedVertexShaders, &G->mSelectedVertexShader, &G->mSelectedVertexShaderPos);
+	HuntPrev<UINT64>("vertex shader", &G->hunting.mVisitedVertexShaders, &G->hunting.mSelectedVertexShader, &G->hunting.mSelectedVertexShaderPos);
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	G->mSelectedVertexShader_VertexBuffer.clear();
-	G->mSelectedVertexShader_IndexBuffer.clear();
+	G->hunting.mSelectedVertexShader_VertexBuffer.clear();
+	G->hunting.mSelectedVertexShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 static void PrevComputeShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntPrev<UINT64>("compute shader", &G->mVisitedComputeShaders, &G->mSelectedComputeShader, &G->mSelectedComputeShaderPos);
+	HuntPrev<UINT64>("compute shader", &G->hunting.mVisitedComputeShaders, &G->hunting.mSelectedComputeShader, &G->hunting.mSelectedComputeShaderPos);
 }
 static void PrevGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntPrev<UINT64>("geometry shader", &G->mVisitedGeometryShaders, &G->mSelectedGeometryShader, &G->mSelectedGeometryShaderPos);
+	HuntPrev<UINT64>("geometry shader", &G->hunting.mVisitedGeometryShaders, &G->hunting.mSelectedGeometryShader, &G->hunting.mSelectedGeometryShaderPos);
 }
 static void PrevDomainShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntPrev<UINT64>("domain shader", &G->mVisitedDomainShaders, &G->mSelectedDomainShader, &G->mSelectedDomainShaderPos);
+	HuntPrev<UINT64>("domain shader", &G->hunting.mVisitedDomainShaders, &G->hunting.mSelectedDomainShader, &G->hunting.mSelectedDomainShaderPos);
 }
 static void PrevHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntPrev<UINT64>("hull shader", &G->mVisitedHullShaders, &G->mSelectedHullShader, &G->mSelectedHullShaderPos);
+	HuntPrev<UINT64>("hull shader", &G->hunting.mVisitedHullShaders, &G->hunting.mSelectedHullShader, &G->hunting.mSelectedHullShaderPos);
 }
 static void PrevRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	HuntPrev<ID3D11Resource *>("render target", &G->mVisitedRenderTargets, &G->mSelectedRenderTarget, &G->mSelectedRenderTargetPos);
+	HuntPrev<ID3D11Resource *>("render target", &G->hunting.mVisitedRenderTargets, &G->hunting.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
 }
 
 template <typename HashType>
@@ -1645,20 +1645,20 @@ err:
 
 static void MarkVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	if (G->marking_actions & MarkingAction::CLIPBOARD)
-		HashToClipboard("vertex buffer", G->mSelectedVertexBuffer);
+	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)
+		HashToClipboard("vertex buffer", G->hunting.mSelectedVertexBuffer);
 
-	MarkingScreenShots(device, G->mSelectedVertexBuffer, "vb");
+	MarkingScreenShots(device, G->hunting.mSelectedVertexBuffer, "vb");
 
-	LogInfo(">>>> Vertex buffer marked: vertex buffer hash = %08x\n", G->mSelectedVertexBuffer);
-	for (std::set<UINT64>::iterator i = G->mSelectedVertexBuffer_PixelShader.begin(); i != G->mSelectedVertexBuffer_PixelShader.end(); ++i)
+	LogInfo(">>>> Vertex buffer marked: vertex buffer hash = %08x\n", G->hunting.mSelectedVertexBuffer);
+	for (std::set<UINT64>::iterator i = G->hunting.mSelectedVertexBuffer_PixelShader.begin(); i != G->hunting.mSelectedVertexBuffer_PixelShader.end(); ++i)
 		LogInfo("     visited pixel shader hash = %016I64x\n", *i);
-	for (std::set<UINT64>::iterator i = G->mSelectedVertexBuffer_VertexShader.begin(); i != G->mSelectedVertexBuffer_VertexShader.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->hunting.mSelectedVertexBuffer_VertexShader.begin(); i != G->hunting.mSelectedVertexBuffer_VertexShader.end(); ++i)
 		LogInfo("     visited vertex shader hash = %016I64x\n", *i);
 
 	if (G->DumpUsage)
@@ -1669,20 +1669,20 @@ static void MarkVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_dat
 
 static void MarkIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	if (G->marking_actions & MarkingAction::CLIPBOARD)
-		HashToClipboard("index buffer", G->mSelectedIndexBuffer);
+	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)
+		HashToClipboard("index buffer", G->hunting.mSelectedIndexBuffer);
 
-	MarkingScreenShots(device, G->mSelectedIndexBuffer, "ib");
+	MarkingScreenShots(device, G->hunting.mSelectedIndexBuffer, "ib");
 
-	LogInfo(">>>> Index buffer marked: index buffer hash = %08x\n", G->mSelectedIndexBuffer);
-	for (std::set<UINT64>::iterator i = G->mSelectedIndexBuffer_PixelShader.begin(); i != G->mSelectedIndexBuffer_PixelShader.end(); ++i)
+	LogInfo(">>>> Index buffer marked: index buffer hash = %08x\n", G->hunting.mSelectedIndexBuffer);
+	for (std::set<UINT64>::iterator i = G->hunting.mSelectedIndexBuffer_PixelShader.begin(); i != G->hunting.mSelectedIndexBuffer_PixelShader.end(); ++i)
 		LogInfo("     visited pixel shader hash = %016I64x\n", *i);
-	for (std::set<UINT64>::iterator i = G->mSelectedIndexBuffer_VertexShader.begin(); i != G->mSelectedIndexBuffer_VertexShader.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->hunting.mSelectedIndexBuffer_VertexShader.begin(); i != G->hunting.mSelectedIndexBuffer_VertexShader.end(); ++i)
 		LogInfo("     visited vertex shader hash = %016I64x\n", *i);
 
 	if (G->DumpUsage)
@@ -1693,7 +1693,7 @@ static void MarkIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data
 
 static bool MarkShaderBegin(const char *type, UINT64 selected)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return false;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -1710,7 +1710,7 @@ static void MarkShaderEnd(xxmi::d3d11::D3D11Device *device, const char *long_typ
 	// displayed will be relevant to the current dump attempt.
 	ClearNotices();
 
-	if (G->marking_actions & MarkingAction::CLIPBOARD)
+	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)
 		HashToClipboard(long_type, selected);
 
 	MarkingScreenShots(device, selected, short_type);
@@ -1719,7 +1719,7 @@ static void MarkShaderEnd(xxmi::d3d11::D3D11Device *device, const char *long_typ
 	// asm dumping is enabled, as this provides useful feedback on the
 	// overlay and touches the shader timestamp if it exists:
 	if (!shader_already_dumped(selected, short_type)) {
-		if (G->marking_actions & MarkingAction::DUMP_MASK) {
+		if (G->hunting.marking_actions & MarkingAction::DUMP_MASK) {
 			// Copy marked shader to ShaderFixes
 			CopyToFixes(selected, device);
 		}
@@ -1733,72 +1733,72 @@ static void MarkShaderEnd(xxmi::d3d11::D3D11Device *device, const char *long_typ
 
 static void MarkPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (!MarkShaderBegin("pixel shader", G->mSelectedPixelShader))
+	if (!MarkShaderBegin("pixel shader", G->hunting.mSelectedPixelShader))
 		return;
 
-	for (std::set<uint32_t>::iterator i = G->mSelectedPixelShader_VertexBuffer.begin(); i != G->mSelectedPixelShader_VertexBuffer.end(); ++i)
+	for (std::set<uint32_t>::iterator i = G->hunting.mSelectedPixelShader_VertexBuffer.begin(); i != G->hunting.mSelectedPixelShader_VertexBuffer.end(); ++i)
 		LogInfo("     visited vertex buffer hash = %08x\n", *i);
-	for (std::set<uint32_t>::iterator i = G->mSelectedPixelShader_IndexBuffer.begin(); i != G->mSelectedPixelShader_IndexBuffer.end(); ++i)
+	for (std::set<uint32_t>::iterator i = G->hunting.mSelectedPixelShader_IndexBuffer.begin(); i != G->hunting.mSelectedPixelShader_IndexBuffer.end(); ++i)
 		LogInfo("     visited index buffer hash = %08x\n", *i);
-	for (std::set<UINT64>::iterator i = G->mPixelShaderInfo[G->mSelectedPixelShader].PeerShaders.begin(); i != G->mPixelShaderInfo[G->mSelectedPixelShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.begin(); i != G->mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "pixel shader", "ps", G->mSelectedPixelShader);
+	MarkShaderEnd(device, "pixel shader", "ps", G->hunting.mSelectedPixelShader);
 }
 
 static void MarkVertexShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (!MarkShaderBegin("vertex shader", G->mSelectedVertexShader))
+	if (!MarkShaderBegin("vertex shader", G->hunting.mSelectedVertexShader))
 		return;
 
-	for (std::set<uint32_t>::iterator i = G->mSelectedVertexShader_VertexBuffer.begin(); i != G->mSelectedVertexShader_VertexBuffer.end(); ++i)
+	for (std::set<uint32_t>::iterator i = G->hunting.mSelectedVertexShader_VertexBuffer.begin(); i != G->hunting.mSelectedVertexShader_VertexBuffer.end(); ++i)
 		LogInfo("     visited vertex buffer hash = %08lx\n", *i);
-	for (std::set<uint32_t>::iterator i = G->mSelectedVertexShader_IndexBuffer.begin(); i != G->mSelectedVertexShader_IndexBuffer.end(); ++i)
+	for (std::set<uint32_t>::iterator i = G->hunting.mSelectedVertexShader_IndexBuffer.begin(); i != G->hunting.mSelectedVertexShader_IndexBuffer.end(); ++i)
 		LogInfo("     visited index buffer hash = %08lx\n", *i);
-	for (std::set<UINT64>::iterator i = G->mVertexShaderInfo[G->mSelectedVertexShader].PeerShaders.begin(); i != G->mVertexShaderInfo[G->mSelectedVertexShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.begin(); i != G->mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "vertex shader", "vs", G->mSelectedVertexShader);
+	MarkShaderEnd(device, "vertex shader", "vs", G->hunting.mSelectedVertexShader);
 }
 
 static void MarkComputeShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (!MarkShaderBegin("compute shader", G->mSelectedComputeShader))
+	if (!MarkShaderBegin("compute shader", G->hunting.mSelectedComputeShader))
 		return;
-	MarkShaderEnd(device, "computer shader", "cs", G->mSelectedComputeShader);
+	MarkShaderEnd(device, "computer shader", "cs", G->hunting.mSelectedComputeShader);
 }
 
 static void MarkGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (!MarkShaderBegin("geometry shader", G->mSelectedGeometryShader))
+	if (!MarkShaderBegin("geometry shader", G->hunting.mSelectedGeometryShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->mGeometryShaderInfo[G->mSelectedGeometryShader].PeerShaders.begin(); i != G->mGeometryShaderInfo[G->mSelectedGeometryShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.begin(); i != G->mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "geometry shader", "gs", G->mSelectedGeometryShader);
+	MarkShaderEnd(device, "geometry shader", "gs", G->hunting.mSelectedGeometryShader);
 }
 
 static void MarkDomainShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (!MarkShaderBegin("domain shader", G->mSelectedDomainShader))
+	if (!MarkShaderBegin("domain shader", G->hunting.mSelectedDomainShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->mDomainShaderInfo[G->mSelectedDomainShader].PeerShaders.begin(); i != G->mDomainShaderInfo[G->mSelectedDomainShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.begin(); i != G->mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "domain shader", "ds", G->mSelectedDomainShader);
+	MarkShaderEnd(device, "domain shader", "ds", G->hunting.mSelectedDomainShader);
 }
 
 static void MarkHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (!MarkShaderBegin("hull shader", G->mSelectedHullShader))
+	if (!MarkShaderBegin("hull shader", G->hunting.mSelectedHullShader))
 		return;
 
-	for (std::set<UINT64>::iterator i = G->mHullShaderInfo[G->mSelectedHullShader].PeerShaders.begin(); i != G->mHullShaderInfo[G->mSelectedHullShader].PeerShaders.end(); ++i)
+	for (std::set<UINT64>::iterator i = G->mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.begin(); i != G->mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "hull shader", "hs", G->mSelectedHullShader);
+	MarkShaderEnd(device, "hull shader", "hs", G->hunting.mSelectedHullShader);
 }
 
 static uint32_t LogRenderTarget(ID3D11Resource *target, const char *log_prefix)
@@ -1827,19 +1827,19 @@ static void MarkRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_dat
 {
 	uint32_t hash;
 
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	hash = LogRenderTarget(G->mSelectedRenderTarget, ">>>> Render target marked: ");
-	for (std::set<ID3D11Resource *>::iterator i = G->mSelectedRenderTargetSnapshotList.begin(); i != G->mSelectedRenderTargetSnapshotList.end(); ++i)
+	hash = LogRenderTarget(G->hunting.mSelectedRenderTarget, ">>>> Render target marked: ");
+	for (std::set<ID3D11Resource *>::iterator i = G->hunting.mSelectedRenderTargetSnapshotList.begin(); i != G->hunting.mSelectedRenderTargetSnapshotList.end(); ++i)
 		LogRenderTarget(*i, "       ");
 
 	if (G->DumpUsage)
 		DumpUsage(NULL);
 
-	if (G->marking_actions & MarkingAction::CLIPBOARD)
+	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)
 		HashToClipboard("render target", hash);
 
 	MarkingScreenShots(device, hash, "rt");
@@ -1852,7 +1852,7 @@ static void TuneUp(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
 	intptr_t index = (intptr_t)private_data;
 
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	G->gTuneValue[index] += G->gTuneStep;
@@ -1863,7 +1863,7 @@ static void TuneDown(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
 	intptr_t index = (intptr_t)private_data;
 
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	G->gTuneValue[index] -= G->gTuneStep;
@@ -1876,68 +1876,68 @@ static void TuneDown(xxmi::d3d11::D3D11Device *device, void *private_data)
 // Caller must have taken G->locks.mCriticalSection (if enabled)
 void TimeoutHuntingBuffers()
 {
-	G->mVisitedVertexBuffers.clear();
-	G->mVisitedIndexBuffers.clear();
-	G->mVisitedVertexShaders.clear();
-	G->mVisitedPixelShaders.clear();
-	G->mVisitedComputeShaders.clear();
-	G->mVisitedGeometryShaders.clear();
-	G->mVisitedDomainShaders.clear();
-	G->mVisitedHullShaders.clear();
-	G->mVisitedRenderTargets.clear();
+	G->hunting.mVisitedVertexBuffers.clear();
+	G->hunting.mVisitedIndexBuffers.clear();
+	G->hunting.mVisitedVertexShaders.clear();
+	G->hunting.mVisitedPixelShaders.clear();
+	G->hunting.mVisitedComputeShaders.clear();
+	G->hunting.mVisitedGeometryShaders.clear();
+	G->hunting.mVisitedDomainShaders.clear();
+	G->hunting.mVisitedHullShaders.clear();
+	G->hunting.mVisitedRenderTargets.clear();
 }
 
 // User has requested all shaders be re-enabled
 static void DoneHunting(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting != HUNTING_MODE_ENABLED)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	TimeoutHuntingBuffers();
 
-	G->mSelectedPixelShader = -1;
-	G->mSelectedPixelShaderPos = -1;
-	G->mSelectedVertexShader = -1;
-	G->mSelectedVertexShaderPos = -1;
-	G->mSelectedComputeShader = -1;
-	G->mSelectedComputeShaderPos = -1;
-	G->mSelectedGeometryShader = -1;
-	G->mSelectedGeometryShaderPos = -1;
-	G->mSelectedDomainShader = -1;
-	G->mSelectedDomainShaderPos = -1;
-	G->mSelectedHullShader = -1;
-	G->mSelectedHullShaderPos = -1;
+	G->hunting.mSelectedPixelShader = -1;
+	G->hunting.mSelectedPixelShaderPos = -1;
+	G->hunting.mSelectedVertexShader = -1;
+	G->hunting.mSelectedVertexShaderPos = -1;
+	G->hunting.mSelectedComputeShader = -1;
+	G->hunting.mSelectedComputeShaderPos = -1;
+	G->hunting.mSelectedGeometryShader = -1;
+	G->hunting.mSelectedGeometryShaderPos = -1;
+	G->hunting.mSelectedDomainShader = -1;
+	G->hunting.mSelectedDomainShaderPos = -1;
+	G->hunting.mSelectedHullShader = -1;
+	G->hunting.mSelectedHullShaderPos = -1;
 
-	G->mSelectedRenderTargetPos = -1;
-	G->mSelectedRenderTarget = ((ID3D11Resource *)-1);
-	G->mSelectedVertexBuffer = -1;
-	G->mSelectedVertexBufferPos = -1;
-	G->gSelectedVertexBufferSlotId = -1;
-	G->mSelectedIndexBuffer = -1;
-	G->mSelectedIndexBufferPos = -1;
+	G->hunting.mSelectedRenderTargetPos = -1;
+	G->hunting.mSelectedRenderTarget = ((ID3D11Resource *)-1);
+	G->hunting.mSelectedVertexBuffer = -1;
+	G->hunting.mSelectedVertexBufferPos = -1;
+	G->hunting.gSelectedVertexBufferSlotId = -1;
+	G->hunting.mSelectedIndexBuffer = -1;
+	G->hunting.mSelectedIndexBufferPos = -1;
 
-	G->mSelectedPixelShader_VertexBuffer.clear();
-	G->mSelectedPixelShader_IndexBuffer.clear();
-	G->mSelectedVertexShader_VertexBuffer.clear();
-	G->mSelectedVertexShader_IndexBuffer.clear();
+	G->hunting.mSelectedPixelShader_VertexBuffer.clear();
+	G->hunting.mSelectedPixelShader_IndexBuffer.clear();
+	G->hunting.mSelectedVertexShader_VertexBuffer.clear();
+	G->hunting.mSelectedVertexShader_IndexBuffer.clear();
 
-	G->mSelectedVertexBuffer_PixelShader.clear();
-	G->mSelectedIndexBuffer_PixelShader.clear();
-	G->mSelectedVertexBuffer_VertexShader.clear();
-	G->mSelectedIndexBuffer_VertexShader.clear();
+	G->hunting.mSelectedVertexBuffer_PixelShader.clear();
+	G->hunting.mSelectedIndexBuffer_PixelShader.clear();
+	G->hunting.mSelectedVertexBuffer_VertexShader.clear();
+	G->hunting.mSelectedIndexBuffer_VertexShader.clear();
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 static void ToggleHunting(xxmi::d3d11::D3D11Device *device, void *private_data)
 {
-	if (G->hunting == HUNTING_MODE_ENABLED)
-		G->hunting = HUNTING_MODE_SOFT_DISABLED;
+	if (G->hunting.hunting == HUNTING_MODE_ENABLED)
+		G->hunting.hunting = HUNTING_MODE_SOFT_DISABLED;
 	else
-		G->hunting = HUNTING_MODE_ENABLED;
-	LogInfo("> Hunting toggled to %d\n", G->hunting);
+		G->hunting.hunting = HUNTING_MODE_ENABLED;
+	LogInfo("> Hunting toggled to %d\n", G->hunting.hunting);
 }
 
 void ParseHuntingSection()
@@ -1949,15 +1949,15 @@ void ParseHuntingSection()
 	static MarkingMode prev_marking_mode = MarkingMode::INVALID;
 
 	LogInfo("[Hunting]\n");
-	G->hunting = GetIniInt(L"Hunting", L"hunting", 0, NULL);
+	G->hunting.hunting = GetIniInt(L"Hunting", L"hunting", 0, NULL);
 
 	// Number of frames a IB/VB buffer hash can remain in the overlay tracking
 	// cache without being encountered again before it is purged.
 	// If >= 0, stale hashes are removed by PurgeStaleVisitedBufferHashes() once per
 	// frame at the start of D3D11SwapChain::Present().
-	G->overlay_buffer_hash_lifetime = GetIniInt(L"Hunting", L"overlay_buffer_hash_lifetime", -1, NULL);
-	if (G->track_region_hashes && G->overlay_buffer_hash_lifetime < 0)
-		G->overlay_buffer_hash_lifetime = 0;
+	G->hunting.overlay_buffer_hash_lifetime = GetIniInt(L"Hunting", L"overlay_buffer_hash_lifetime", -1, NULL);
+	if (G->track_region_hashes && G->hunting.overlay_buffer_hash_lifetime < 0)
+		G->hunting.overlay_buffer_hash_lifetime = 0;
 
 	// reload_config is registered even if not hunting - this allows us to
 	// turn on hunting in the ini dynamically without having to relaunch
@@ -1977,10 +1977,10 @@ void ParseHuntingSection()
 
 	// Don't register hunting keys when hard disabled. In this case the
 	// only way to turn hunting on is to edit the ini file and reload it.
-	if (G->hunting == HUNTING_MODE_DISABLED) {
+	if (G->hunting.hunting == HUNTING_MODE_DISABLED) {
 		// There are glitches related to ShaderRegex processing for reloaded inis and shader compilation with `hunting = 0`
 		// So we better make sure that hunting mode won't actually be ever fully disabled
-		G->hunting = HUNTING_MODE_SOFT_DISABLED;
+		G->hunting.hunting = HUNTING_MODE_SOFT_DISABLED;
 		return;
 	}
 
@@ -1994,14 +1994,14 @@ void ParseHuntingSection()
 	// marking_mode was actually changed since the last config reload:
 	new_marking_mode = GetIniEnumClass(L"Hunting", L"marking_mode", MarkingMode::INVALID, NULL, MarkingModeNames);
 	if (new_marking_mode != prev_marking_mode)
-		G->marking_mode = prev_marking_mode = new_marking_mode;
+		G->hunting.marking_mode = prev_marking_mode = new_marking_mode;
 	RegisterIniKeyBinding(L"Hunting", L"next_marking_mode", NextMarkingMode, NULL, noRepeat, NULL);
 
 	if (GetIniStringAndLog(L"Hunting", L"marking_actions", 0, buf, MAX_PATH)) {
-		G->marking_actions = parse_enum_option_string<const wchar_t *, MarkingAction>
+		G->hunting.marking_actions = parse_enum_option_string<const wchar_t *, MarkingAction>
 			(MarkingActionNames, buf, NULL);
 	} else
-		G->marking_actions = MarkingAction::DEFAULT;
+		G->hunting.marking_actions = MarkingAction::DEFAULT;
 
 	RegisterIniKeyBinding(L"Hunting", L"next_pixelshader", NextPixelShader, NULL, repeat, NULL);
 	RegisterIniKeyBinding(L"Hunting", L"previous_pixelshader", PrevPixelShader, NULL, repeat, NULL);
@@ -2046,7 +2046,7 @@ void ParseHuntingSection()
 
 	RegisterIniKeyBinding(L"Hunting", L"reload_fixes", ReloadFixes, NULL, noRepeat, NULL);
 
-	G->show_original_enabled = RegisterIniKeyBinding(L"Hunting", L"show_original", DisableFix, EnableFix, noRepeat, NULL);
+	G->hunting.show_original_enabled = RegisterIniKeyBinding(L"Hunting", L"show_original", DisableFix, EnableFix, noRepeat, NULL);
 
 	G->frame_analysis_registered = RegisterIniKeyBinding(L"Hunting", L"analyse_frame", AnalyseFrame, AnalyseFrameStop, noRepeat, NULL);
 	if (GetIniStringAndLog(L"Hunting", L"analyse_options", 0, buf, MAX_PATH)) {
@@ -2069,7 +2069,7 @@ void ParseHuntingSection()
 		RegisterIniKeyBinding(L"Hunting", buf, TuneDown, NULL, repeat, (void*)i);
 	}
 
-	G->verbose_overlay = GetIniBool(L"Hunting", L"verbose_overlay", false, NULL);
+	G->hunting.verbose_overlay = GetIniBool(L"Hunting", L"verbose_overlay", false, NULL);
 
 	G->dump_mips = GetIniBool(L"Hunting", L"dump_mips", true, NULL);
 }
@@ -2078,9 +2078,9 @@ void RegisterVisitedIndexBufferNoLock(uint32_t hash)
 {
 	if (!hash || hash == UINT32_MAX)
 		return;
-	G->mVisitedIndexBuffers.insert(hash);
-	if (G->overlay_buffer_hash_lifetime >= 0)
-		G->mVisitedIndexBuffersLastSeenFrame[hash] = G->timing.frame_no;
+	G->hunting.mVisitedIndexBuffers.insert(hash);
+	if (G->hunting.overlay_buffer_hash_lifetime >= 0)
+		G->hunting.mVisitedIndexBuffersLastSeenFrame[hash] = G->timing.frame_no;
 }
 
 void RegisterVisitedIndexBuffer(uint32_t hash)
@@ -2094,12 +2094,12 @@ void RegisterVisitedVertexBufferNoLock(uint32_t hash, uint32_t slot_id)
 {
 	if (!hash || hash == UINT32_MAX)
 		return;
-	if (G->gSelectedVertexBufferSlotId != -1 && slot_id != G->gSelectedVertexBufferSlotId) {
+	if (G->hunting.gSelectedVertexBufferSlotId != -1 && slot_id != G->hunting.gSelectedVertexBufferSlotId) {
 		return;
 	}
-	G->mVisitedVertexBuffers.insert(hash);
-	if (G->overlay_buffer_hash_lifetime >= 0)
-		G->mVisitedVertexBuffersLastSeenFrame[hash] = G->timing.frame_no;
+	G->hunting.mVisitedVertexBuffers.insert(hash);
+	if (G->hunting.overlay_buffer_hash_lifetime >= 0)
+		G->hunting.mVisitedVertexBuffersLastSeenFrame[hash] = G->timing.frame_no;
 }
 
 void RegisterVisitedVertexBuffer(uint32_t hash, uint32_t slot_id)
@@ -2117,7 +2117,7 @@ static void PurgeStaleBuffers(std::set<uint32_t>* hashes, std::unordered_map<uin
 		uint32_t hash = it->first;
 		unsigned last_frame = it->second;
 
-		bool stale = (G->timing.frame_no - last_frame) > (unsigned)G->overlay_buffer_hash_lifetime;
+		bool stale = (G->timing.frame_no - last_frame) > (unsigned)G->hunting.overlay_buffer_hash_lifetime;
 
 		if (stale) {
 			hashes->erase(hash);
@@ -2131,7 +2131,7 @@ static void PurgeStaleBuffers(std::set<uint32_t>* hashes, std::unordered_map<uin
 void PurgeStaleVisitedBufferHashes(xxmi::d3d11::D3D11Device* device)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	PurgeStaleBuffers(&G->mVisitedVertexBuffers, &G->mVisitedVertexBuffersLastSeenFrame, &G->mSelectedVertexBuffer, &G->mSelectedVertexBufferPos);
-	PurgeStaleBuffers(&G->mVisitedIndexBuffers, &G->mVisitedIndexBuffersLastSeenFrame, &G->mSelectedIndexBuffer, &G->mSelectedIndexBufferPos);
+	PurgeStaleBuffers(&G->hunting.mVisitedVertexBuffers, &G->hunting.mVisitedVertexBuffersLastSeenFrame, &G->hunting.mSelectedVertexBuffer, &G->hunting.mSelectedVertexBufferPos);
+	PurgeStaleBuffers(&G->hunting.mVisitedIndexBuffers, &G->hunting.mVisitedIndexBuffersLastSeenFrame, &G->hunting.mSelectedIndexBuffer, &G->hunting.mSelectedIndexBufferPos);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }

@@ -39,13 +39,13 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		// lookup/find takes measurable amounts of CPU time.
 		//
 		// grumble grumble this optimisation caught me out *TWICE* grumble grumble -DSS
-		if (!G->mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting == HUNTING_MODE_ENABLED)) {
+		if (!G->mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting.hunting == HUNTING_MODE_ENABLED)) {
 			ShaderMap::iterator i = lookup_shader_hash(pShader);
 			if (i != G->mShaders.end()) {
 				*currentShaderHash = i->second;
 				LogDebug("  shader found: handle = %p, hash = %016I64x\n", *currentShaderHandle, *currentShaderHash);
 
-				if ((G->hunting == HUNTING_MODE_ENABLED) && visitedShaders) {
+				if ((G->hunting.hunting == HUNTING_MODE_ENABLED) && visitedShaders) {
 					EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 					visitedShaders->insert(i->second);
 					LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -61,7 +61,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		}
 
 		// If the shader has been live reloaded from ShaderFixes, use the new one
-		// No longer conditional on G->hunting now that hunting may be soft enabled via key binding
+		// No longer conditional on G->hunting.hunting now that hunting may be soft enabled via key binding
 		ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
 		if (it != G->mReloadedShaders.end() && it->second.replacement != NULL) {
 			LogDebug("  shader replaced by: %p\n", it->second.replacement);
@@ -78,11 +78,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 			repl_shader = (ID3D11Shader*)it->second.replacement;
 		}
 
-		if (G->hunting == HUNTING_MODE_ENABLED) {
+		if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 			// Replacement map.
-			if (G->marking_mode == MarkingMode::ORIGINAL || !G->fix_enabled) {
+			if (G->hunting.marking_mode == MarkingMode::ORIGINAL || !G->hunting.fix_enabled) {
 				ShaderReplacementMap::iterator j = lookup_original_shader(pShader);
-				if ((selectedShader == *currentShaderHash || !G->fix_enabled) && j != G->mOriginalShaders.end()) {
+				if ((selectedShader == *currentShaderHash || !G->hunting.fix_enabled) && j != G->mOriginalShaders.end()) {
 					repl_shader = (ID3D11Shader*)j->second;
 				}
 			}
@@ -105,8 +105,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetShader(THIS_
 {
 	SetShader<ID3D11ComputeShader, &ID3D11DeviceContext::CSSetShader>
 		(pComputeShader, ppClassInstances, NumClassInstances,
-		 &G->mVisitedComputeShaders,
-		 G->mSelectedComputeShader,
+		 &G->hunting.mVisitedComputeShaders,
+		 G->hunting.mSelectedComputeShader,
 		 &mCurrentComputeShader,
 		 &mCurrentComputeShaderHandle);
 }
@@ -267,8 +267,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShader(THIS_
 {
 	SetShader<ID3D11VertexShader, &ID3D11DeviceContext::VSSetShader>
 		(pVertexShader, ppClassInstances, NumClassInstances,
-		 &G->mVisitedVertexShaders,
-		 G->mSelectedVertexShader,
+		 &G->hunting.mVisitedVertexShaders,
+		 G->hunting.mSelectedVertexShader,
 		 &mCurrentVertexShader,
 		 &mCurrentVertexShaderHandle);
 }
@@ -293,8 +293,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShader(THIS_
 {
 	SetShader<ID3D11PixelShader, &ID3D11DeviceContext::PSSetShader>
 		(pPixelShader, ppClassInstances, NumClassInstances,
-		 &G->mVisitedPixelShaders,
-		 G->mSelectedPixelShader,
+		 &G->hunting.mVisitedPixelShaders,
+		 G->hunting.mSelectedPixelShader,
 		 &mCurrentPixelShader,
 		 &mCurrentPixelShaderHandle);
 
@@ -318,8 +318,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetShader(THIS_
 {
 	SetShader<ID3D11GeometryShader, &ID3D11DeviceContext::GSSetShader>
 		(pShader, ppClassInstances, NumClassInstances,
-		 &G->mVisitedGeometryShaders,
-		 G->mSelectedGeometryShader,
+		 &G->hunting.mVisitedGeometryShaders,
+		 G->hunting.mSelectedGeometryShader,
 		 &mCurrentGeometryShader,
 		 &mCurrentGeometryShaderHandle);
 }
@@ -355,8 +355,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShader(THIS_
 {
 	SetShader<ID3D11HullShader, &ID3D11DeviceContext::HSSetShader>
 		(pHullShader, ppClassInstances, NumClassInstances,
-		 &G->mVisitedHullShaders,
-		 G->mSelectedHullShader,
+		 &G->hunting.mVisitedHullShaders,
+		 G->hunting.mSelectedHullShader,
 		 &mCurrentHullShader,
 		 &mCurrentHullShaderHandle);
 }
@@ -381,8 +381,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShader(THIS_
 {
 	SetShader<ID3D11DomainShader, &ID3D11DeviceContext::DSSetShader>
 		(pDomainShader, ppClassInstances, NumClassInstances,
-		 &G->mVisitedDomainShaders,
-		 G->mSelectedDomainShader,
+		 &G->hunting.mVisitedDomainShaders,
+		 G->hunting.mSelectedDomainShader,
 		 &mCurrentDomainShader,
 		 &mCurrentDomainShaderHandle);
 }

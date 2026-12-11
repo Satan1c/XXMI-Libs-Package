@@ -239,7 +239,7 @@ void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *t
 			goto out_unlock;
 
 		mCurrentRenderTargets.push_back(resource);
-		G->mVisitedRenderTargets.insert(resource);
+		G->hunting.mVisitedRenderTargets.insert(resource);
 		G->mRenderTargetInfo.insert(orig_hash);
 
 out_unlock:
@@ -290,7 +290,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
 	 _orig->IASetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
 
 	 // Register hashes of vertex buffers for browsing in Shader Hunting Mode.
-	 if (G->hunting == HUNTING_MODE_ENABLED) {
+	 if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		 EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		 for (UINT i = StartSlot; (i < StartSlot + NumBuffers) && (i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT); i++) {
 			 UINT idx = i - StartSlot;
@@ -330,7 +330,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetIndexBuffer(THIS_
 	_orig->IASetIndexBuffer(pIndexBuffer, Format, Offset);
 
 	// Register hash of index buffer for browsing in Shader Hunting Mode.
-	if (G->hunting == HUNTING_MODE_ENABLED) {
+	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		if (pIndexBuffer) {
 			mCurrentIndexBuffer = GetResourceHash(pIndexBuffer);
 			// When hunting, save this hash as a visited index buffer to cycle through.
@@ -361,7 +361,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargets(THIS_
 {
 	Profiling::State profiling_state;
 
-	if (G->hunting == HUNTING_MODE_ENABLED) {
+	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			mCurrentRenderTargets.clear();
 			mCurrentDepthTarget = NULL;
@@ -408,7 +408,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargetsAndUnorderedAcc
 {
 	Profiling::State profiling_state;
 
-	if (G->hunting == HUNTING_MODE_ENABLED) {
+	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		if (NumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL) {
