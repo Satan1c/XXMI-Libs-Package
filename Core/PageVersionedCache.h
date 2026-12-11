@@ -38,7 +38,7 @@ public:
 	void Initialize(size_t buffer_size)
 	{
 		if (data_size != buffer_size) {
-			uint32_t num_pages = (uint32_t)((buffer_size + PAGE_SIZE - 1) / PAGE_SIZE);
+			const uint32_t num_pages = (uint32_t)((buffer_size + PAGE_SIZE - 1) / PAGE_SIZE);
 			page_versions.assign(num_pages, 0);
 			if (cache)
 				cache->clear();
@@ -56,7 +56,7 @@ public:
 		if (!cache)
 			cache = std::make_unique<core::FlatHashMap<Key, Entry, Hasher>>(page_versions.size() / (PAGE_SIZE / 2));
 
-		uint32_t page = key.offset / PAGE_SIZE;
+		const uint32_t page = key.offset / PAGE_SIZE;
 		if (page >= page_versions.size())
 			return;
 
@@ -72,7 +72,7 @@ public:
 		if (!cache)
 			return 0;
 
-		uint32_t page = key.offset / PAGE_SIZE;
+		const uint32_t page = key.offset / PAGE_SIZE;
 		if (page >= page_versions.size())
 			return 0;
 
@@ -98,7 +98,7 @@ public:
 		if (page_versions.empty())
 			return;
 
-		uint32_t start_page = start / PAGE_SIZE;
+		const uint32_t start_page = start / PAGE_SIZE;
 		if (start_page >= page_versions.size())
 			return;
 

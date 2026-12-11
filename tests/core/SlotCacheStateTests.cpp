@@ -35,7 +35,7 @@ int main()
 	// set_current marks dirty when the context is not known:
 	{
 		SlotTable<FakeSlot, 4, FakePolicy> table;
-		FakeSlot v{ 7 };
+		const FakeSlot v{ 7 };
 		table.set_current(0, v);
 		EXPECT_TRUE(table.has(0));
 		EXPECT_FALSE(table.known(0));
@@ -46,7 +46,7 @@ int main()
 	// set_current is clean when the context already holds the same value:
 	{
 		SlotTable<FakeSlot, 4, FakePolicy> table;
-		FakeSlot v{ 7 };
+		const FakeSlot v{ 7 };
 		table.set_both(0, v);              // context known to hold 7
 		table.set_current(0, FakeSlot{ 7 }); // same value
 		EXPECT_TRUE(table.has(0));

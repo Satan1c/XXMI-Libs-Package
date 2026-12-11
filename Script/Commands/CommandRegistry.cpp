@@ -4,7 +4,7 @@ namespace xxmi {
 
 bool ParseScriptCommand(const IniCommandLine &line, std::span<const CommandParser> parsers)
 {
-	for (auto parse : parsers) {
+	for (const auto parse : parsers) {
 		if (parse(line))
 			return true;
 	}

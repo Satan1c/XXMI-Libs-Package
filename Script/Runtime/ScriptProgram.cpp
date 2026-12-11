@@ -36,7 +36,7 @@ ScriptProgram* ScriptProgram::ResolveCommandList()
 
 bool ScriptProgram::noop()
 {
-	ScriptProgram* resolved = ResolveCommandList();
+	const ScriptProgram* resolved = ResolveCommandList();
 
 	if (resolved->runtime_populated)
 		return false;

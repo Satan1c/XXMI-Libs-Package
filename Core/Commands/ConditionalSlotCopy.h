@@ -26,7 +26,7 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		ConditionalSlotBranchPortable *branch = MatchingBranch(context);
+		const ConditionalSlotBranchPortable *branch = MatchingBranch(context);
 		if (!branch) {
 			context.ScriptLog((ini_line + L": no branch taken, keeping the current binding\n").c_str());
 			return;

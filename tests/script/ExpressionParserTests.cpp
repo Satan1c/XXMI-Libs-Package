@@ -36,8 +36,8 @@ int main()
 	// Binary literals: 64 digits parse, 65 are rejected (ParseBinaryLiterals
 	// bails at length >= 64). TryParseFloatLiteral rejects ALL binary
 	// literals (no from_chars binary path):
-	std::wstring d64(64, L'1');
-	std::wstring d65(65, L'1');
+	const std::wstring d64(64, L'1');
+	const std::wstring d65(65, L'1');
 	EXPECT_TRUE(ParseFloatToken(L"0b" + d64, value, length));
 	EXPECT_TRUE(value > 0.0f);
 	EXPECT_FALSE(ParseFloatToken(L"0b" + d65, value, length));

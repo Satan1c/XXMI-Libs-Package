@@ -25,18 +25,18 @@ float EncodeFloat30(uint32_t hash)
 
 	// Keep 30 bits.
 	constexpr uint32_t payload_mask = 0x3FFFFFFFu; // Lower 30 bits
-	uint32_t payload = hash & payload_mask;
+	const uint32_t payload = hash & payload_mask;
 
 	// Upper 7 bits become the exponent.
 	// Add 1 so the exponent range is [1, 128] instead of [0, 127].
-	uint32_t exponent = 1u + (payload >> 23);
+	const uint32_t exponent = 1u + (payload >> 23);
 
 	// Lower 23 bits become the mantissa.
 	constexpr uint32_t mantissa_mask = 0x007FFFFFu; // Lower 23 bits
-	uint32_t mantissa = payload & mantissa_mask;
+	const uint32_t mantissa = payload & mantissa_mask;
 
 	// Construct the final IEEE-754 bit pattern.
-	uint32_t float_bits = (exponent << 23) | mantissa;
+	const uint32_t float_bits = (exponent << 23) | mantissa;
 
 	// C++17-safe reinterpreting memcpy:
 	float result;
@@ -167,18 +167,18 @@ GridPos UnpackCellCoords(uint32_t packed)
 template <uint32_t Size>
 static inline uint32_t AxisDistance(uint32_t a, uint32_t b)
 {
-	uint32_t d = (a > b) ? (a - b) : (b - a);
+	const uint32_t d = (a > b) ? (a - b) : (b - a);
 
 	// Wrap around the torus.
-	uint32_t wrapped = Size - d;
+	const uint32_t wrapped = Size - d;
 	return d < wrapped ? d : wrapped;
 }
 
 uint32_t SpatialDistanceChebyshev(const GridPos &a, const GridPos &b)
 {
-	uint32_t dx = AxisDistance<X_SIZE>(a.x, b.x);
-	uint32_t dy = AxisDistance<Y_SIZE>(a.y, b.y);
-	uint32_t dz = AxisDistance<Z_SIZE>(a.z, b.z);
+	const uint32_t dx = AxisDistance<X_SIZE>(a.x, b.x);
+	const uint32_t dy = AxisDistance<Y_SIZE>(a.y, b.y);
+	const uint32_t dz = AxisDistance<Z_SIZE>(a.z, b.z);
 
 	return (std::max)(dx, (std::max)(dy, dz));
 }

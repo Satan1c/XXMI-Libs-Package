@@ -74,7 +74,7 @@ inline bool operator<(const IniParamRef &lhs, const IniParamRef &rhs)
 // from overflowed %u and reserve no realistic amount of IniParams.
 inline bool ParseIniParamName(const wchar_t *name, IniParamRef *out)
 {
-	IniParamComponent::Type t = IniParamComponent::FromChar(name[0]);
+	const IniParamComponent::Type t = IniParamComponent::FromChar(name[0]);
 	if (t == IniParamComponent::Type::INVALID)
 		return false;
 

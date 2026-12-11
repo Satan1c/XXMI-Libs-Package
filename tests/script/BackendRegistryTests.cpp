@@ -27,7 +27,7 @@ public:
 
 int main()
 {
-	StubBackend b;
+	const StubBackend b;
 	BackendRegistry::register_backend(&b);
 	EXPECT_TRUE(BackendRegistry::find(GraphicsApi::Vulkan) == &b);
 	EXPECT_TRUE(BackendRegistry::find(GraphicsApi::DirectX11) == nullptr);

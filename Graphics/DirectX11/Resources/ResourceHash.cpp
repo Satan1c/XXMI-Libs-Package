@@ -1954,7 +1954,7 @@ static uint32_t get_hash_for_resource(ID3D11Resource* resource)
 		return 0;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	uint32_t hash = GetResourceHash(resource);
+	const uint32_t hash = GetResourceHash(resource);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	return hash;
@@ -1992,7 +1992,7 @@ void find_texture_overrides_by_hash_from_fuzzy_matches(uint32_t hash, TextureOve
 
 void find_texture_overrides_for_resource_by_hash_from_fuzzy_matches(ID3D11Resource* resource, TextureOverrideFuzzyMatches* fuzzy_matches, TextureOverrideMatches* matches, DrawCallInfo* call_info)
 {
-	uint32_t hash = get_hash_for_resource(resource);
+	const uint32_t hash = get_hash_for_resource(resource);
 	if (!hash)
 		return;
 

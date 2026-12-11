@@ -24,9 +24,9 @@ static void TestHash()
 
 	// EncodeFloat30 keeps float equality == integer equality:
 	for (uint32_t i = 0; i < 1000; i += 7) {
-		float a = EncodeFloat30(i);
-		float b = EncodeFloat30(i);
-		float c = EncodeFloat30(i + 1);
+		const float a = EncodeFloat30(i);
+		const float b = EncodeFloat30(i);
+		const float c = EncodeFloat30(i + 1);
 		assert(a == b);
 		if (i + 1 < 0x3FFFFFFF)
 			assert(a != c);
@@ -50,15 +50,15 @@ static void TestHash()
 	assert(fnv_64_buf("", 0) == 0);
 
 	// Spatial packing round-trip:
-	uint32_t packed = PackCellCoords(1.0f, 0.0f, -1.0f, 0.125f);
-	GridPos g = UnpackCellCoords(packed);
+	const uint32_t packed = PackCellCoords(1.0f, 0.0f, -1.0f, 0.125f);
+	const GridPos g = UnpackCellCoords(packed);
 	assert(g.x == 8 && g.y == 0 && g.z == 4088u); // -8 wraps into the 12-bit torus
 
 	// Torus wrap distance:
 	assert(SpatialDistanceChebyshev(g, UnpackCellCoords(packed)) == 0);
-	GridPos far = { 4095, 255, 4095 };
+	const GridPos far = { 4095, 255, 4095 };
 	assert(SpatialDistanceChebyshev(far, far) == 0);
-	GridPos near0 = { 1, 1, 1 };
+	const GridPos near0 = { 1, 1, 1 };
 	assert(SpatialDistanceChebyshev(near0, far) == 2); // (2, 2, 2) wrapped
 
 	// Hamming:
@@ -139,11 +139,11 @@ static void TestEnumName()
 
 	// Prefix path (_wcsnicmp semantics):
 	wchar_t prefix[] = L"ab c";
-	TestFlags prefix_flags = lookup_enum_val(TestFlagNames, prefix, (size_t)1, TestFlags::INVALID);
+	const TestFlags prefix_flags = lookup_enum_val(TestFlagNames, prefix, (size_t)1, TestFlags::INVALID);
 	assert((prefix_flags & TestFlags::A) && !(prefix_flags & TestFlags::B));
 
 	bool miss_found = true;
-	TestFlags missing = lookup_enum_val(TestFlagNames, L"zzz", TestFlags::INVALID, &miss_found);
+	const TestFlags missing = lookup_enum_val(TestFlagNames, L"zzz", TestFlags::INVALID, &miss_found);
 	assert(!miss_found && missing == TestFlags::INVALID);
 
 	// Narrow (const char*) name tables instantiate too (folded from
@@ -186,10 +186,10 @@ static void TestIniParam()
 	assert(!ParseIniParamName(L"x ", &ref));
 
 	// Ordering matches member-pointer address order (x < y < z < w):
-	IniParamRef a(1, IniParamComponent::Type::X);
-	IniParamRef b(1, IniParamComponent::Type::Y);
+	const IniParamRef a(1, IniParamComponent::Type::X);
+	const IniParamRef b(1, IniParamComponent::Type::Y);
 	assert(a < b);
-	IniParamRef c(2, IniParamComponent::Type::X);
+	const IniParamRef c(2, IniParamComponent::Type::X);
 	assert(b < c);
 }
 

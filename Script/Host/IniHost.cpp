@@ -29,11 +29,11 @@ IniHostPolicy ini_host_policy;
 const std::wstring *find_value(const IniSections &sections,
 		std::wstring_view section, std::wstring_view key)
 {
-	auto section_it = sections.find(section);
+	const auto section_it = sections.find(section);
 	if (section_it == sections.end())
 		return nullptr;
 
-	auto value_it = section_it->second.kv_map.find(key);
+	const auto value_it = section_it->second.kv_map.find(key);
 	if (value_it == section_it->second.kv_map.end())
 		return nullptr;
 
@@ -198,7 +198,7 @@ bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
 {
 	static IniSectionVector empty_section_vector;
 
-	auto section_it = sections.find(section);
+	const auto section_it = sections.find(section);
 
 	if (section_it == sections.end()) {
 		// Same contract as _GetIniSection (IniHandler.cpp:623): a missing

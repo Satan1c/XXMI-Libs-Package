@@ -34,11 +34,11 @@ int main()
 
 	// Prefix path (_wcsnicmp semantics):
 	wchar_t prefix[] = L"ab c";
-	TestFlags prefix_flags = lookup_enum_val(TestFlagNames, prefix, (size_t)1, TestFlags::INVALID);
+	const TestFlags prefix_flags = lookup_enum_val(TestFlagNames, prefix, (size_t)1, TestFlags::INVALID);
 	assert((prefix_flags & TestFlags::A) && !(prefix_flags & TestFlags::B));
 
 	bool miss_found = true;
-	TestFlags missing = lookup_enum_val(TestFlagNames, L"zzz", TestFlags::INVALID, &miss_found);
+	const TestFlags missing = lookup_enum_val(TestFlagNames, L"zzz", TestFlags::INVALID, &miss_found);
 	assert(!miss_found && missing == TestFlags::INVALID);
 
 	// Name lookup:

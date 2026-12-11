@@ -33,7 +33,7 @@ int find_local_variable(const std::wstring &name, VariableScope *scope, ScriptVa
 std::wstring get_namespaced_var_name_lower(const std::wstring& low_name, const std::wstring* ini_namespace)
 {
 	std::wstring ret = L"$\\" + *ini_namespace + L'\\';
-	auto namespace_begin = ret.begin() + 2;  // Skip "$\\"
+	const auto namespace_begin = ret.begin() + 2;  // Skip "$\\"
 	std::transform(namespace_begin, namespace_begin + ini_namespace->size(), namespace_begin, ::towlower);
 	ret.append(low_name, 1, std::wstring::npos);
 	return ret;

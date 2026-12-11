@@ -6,7 +6,7 @@ using namespace xxmi;
 
 int main()
 {
-	DrawRegionInfo call{ .VertexCount = 100, .IndexCount = 150, .FirstVertex = 10, .FirstIndex = 20 };
+	const DrawRegionInfo call{ .VertexCount = 100, .IndexCount = 150, .FirstVertex = 10, .FirstIndex = 20 };
 
 	// Offsets:
 	EXPECT_EQ(GetVertexBufferRegionOffset(32, call, 0), (uint32_t)(32 * 10));  // 320
@@ -20,7 +20,7 @@ int main()
 	EXPECT_EQ(GetIndexBufferRegionSize(true, call), (uint32_t)(4 * 150));  // 600
 
 	// VertexCount estimate when zero: (3*150+10)/20+3 = 460/20+3 = 26:
-	DrawRegionInfo no_verts{ .VertexCount = 0, .IndexCount = 150, .FirstVertex = 0, .FirstIndex = 0 };
+	const DrawRegionInfo no_verts{ .VertexCount = 0, .IndexCount = 150, .FirstVertex = 0, .FirstIndex = 0 };
 	EXPECT_EQ(GetVertexBufferRegionSize(32, no_verts), (uint32_t)(32 * 26)); // 832
 
 	return 0;

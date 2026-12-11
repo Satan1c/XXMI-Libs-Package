@@ -26,9 +26,9 @@ int main()
 	assert(!ParseIniParamName(L"x ", &ref));
 
 	// Ordering matches member-pointer address order (x < y < z < w):
-	IniParamRef a(1, IniParamComponent::Type::X);
-	IniParamRef b(1, IniParamComponent::Type::Y);
+	const IniParamRef a(1, IniParamComponent::Type::X);
+	const IniParamRef b(1, IniParamComponent::Type::Y);
 	assert(a < b);
-	IniParamRef c(2, IniParamComponent::Type::X);
+	const IniParamRef c(2, IniParamComponent::Type::X);
 	assert(b < c);
 }

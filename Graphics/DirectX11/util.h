@@ -150,7 +150,7 @@ static std::wstring utf8_to_wstring(const char *first, const char *last)
 	if (!first || last <= first)
 		return std::wstring();
 
-	int len = MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), nullptr, 0);
+	const int len = MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), nullptr, 0);
 	if (len <= 0)
 		return std::wstring();
 
@@ -504,7 +504,7 @@ static const char *TexFormatStr(unsigned int format)
 
 static DXGI_FORMAT ParseFormatString(const char *fmt, bool allow_numeric_format)
 {
-	size_t num_formats = sizeof(DXGIFormats) / sizeof(DXGIFormats[0]);
+	const size_t num_formats = sizeof(DXGIFormats) / sizeof(DXGIFormats[0]);
 	unsigned format;
 	int nargs, end;
 
@@ -768,7 +768,7 @@ static string BinaryToAsmText(const void *pShaderBytecode, size_t BytecodeLength
 
 static string GetShaderModel(const void *pShaderBytecode, size_t bytecodeLength)
 {
-	string asmText = BinaryToAsmText(pShaderBytecode, bytecodeLength, false);
+	const string asmText = BinaryToAsmText(pShaderBytecode, bytecodeLength, false);
 	if (asmText.empty())
 		return "";
 

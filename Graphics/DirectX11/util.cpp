@@ -304,7 +304,7 @@ std::string NameFromIID(IID id)
 	wchar_t wiid[128];
 	if (SUCCEEDED(StringFromGUID2(id, wiid, 128)))
 	{
-		std::wstring convert = std::wstring(wiid);
+		const std::wstring convert = std::wstring(wiid);
 		iidString = std::string(convert.begin(), convert.end());
 	}
 	else
@@ -317,7 +317,7 @@ std::string NameFromIID(IID id)
 
 static void WarnIfConflictingFileExists(wchar_t *path, wchar_t *conflicting_path, const char *message)
 {
-	DWORD attrib = GetFileAttributes(conflicting_path);
+	const DWORD attrib = GetFileAttributes(conflicting_path);
 
 	if (attrib == INVALID_FILE_ATTRIBUTES)
 		return;
@@ -374,12 +374,12 @@ float get_effective_dpi()
 		// from the command line the error message doesn't really tell them
 		// what's actually wrong). Try to load it dynamically, and if it isn't
 		// available fall back to other methods to get the DPI.
-		HMODULE libShcore = LoadLibraryA("Shcore.dll");
+		const HMODULE libShcore = LoadLibraryA("Shcore.dll");
 		if (libShcore) {
 			fnGetDpiForMonitor = (tGetDpiForMonitor)GetProcAddress(libShcore, "GetDpiForMonitor");
 			fnGetProcessDpiAwareness = (tGetProcessDpiAwareness)GetProcAddress(libShcore, "GetProcessDpiAwareness");
 		}
-		HMODULE libUser32 = LoadLibraryA("user32.dll");
+		const HMODULE libUser32 = LoadLibraryA("user32.dll");
 		if (libUser32)
 			fnSetThreadDpiAwarenessContext = (tSetThreadDpiAwarenessContext)GetProcAddress(libUser32, "SetThreadDpiAwarenessContext");
 		if (!fnGetDpiForMonitor)
@@ -745,16 +745,16 @@ float random(float max)
 	if (max == 0.0f)
 		return 0.0f;
 
-	float sign = max < 0.0f ? -1.0f : 1.0f;
+	const float sign = max < 0.0f ? -1.0f : 1.0f;
 	max = fabs(max);
 
 	uint32_t seed = G->timing.frame_no;
 	seed += 0x9e3779b9 * random_call_counter++;
 	seed ^= static_cast<uint32_t>(G->timing.gSystemTickCount);
 
-	uint32_t value = hash32(seed);
+	const uint32_t value = hash32(seed);
 
-	float normalized = (value & 0x00ffffff) / 16777216.0f;
+	const float normalized = (value & 0x00ffffff) / 16777216.0f;
 
 	return normalized * max * sign;
 }

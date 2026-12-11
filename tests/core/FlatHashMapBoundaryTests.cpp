@@ -43,7 +43,7 @@ int main()
 		EXPECT_TRUE(collide.find(i * 4, v) && v == i);
 
 	// Clear keeps capacity and allows re-insert:
-	size_t cap = collide.capacity();
+	const size_t cap = collide.capacity();
 	collide.clear();
 	EXPECT_EQ(collide.size(), (size_t)0);
 	EXPECT_FALSE(collide.find(4, v));

@@ -82,7 +82,7 @@ static size_t FindIdentifierTokenEnd(std::wstring_view str, const size_t start =
 {
 	for (size_t i = start; i < str.size(); ++i)
 	{
-		wchar_t c = str[i];
+		const wchar_t c = str[i];
 
 		// Test for valid identifier char.
 		if (!is_identifier_char(c, identifier_flags))
@@ -161,7 +161,7 @@ private:
 
 		for (size_t i = start; i < str.size(); ++i)
 		{
-			wchar_t c = str[i];
+			const wchar_t c = str[i];
 
 			if (c == L'\\')
 				return false;
@@ -187,7 +187,7 @@ static size_t FindVariableTokenEnd(std::wstring_view str, size_t start = 0)
 
 	for (size_t i = start; i < str.size(); ++i)
 	{
-		wchar_t c = str[i];
+		const wchar_t c = str[i];
 
 		// Consume an optional leading namespace (e.g. "\namespace\" or "\path\like\namespace\").
 		if (namespace_scanner.Consume(c, str, i))
@@ -225,7 +225,7 @@ static size_t FindResourceCopyTargetTokenEnd(std::wstring_view str, size_t start
 
 	for (size_t i = start; i < end; ++i)
 	{
-		wchar_t c = str[i];
+		const wchar_t c = str[i];
 
 		if (!brackets.empty())
 		{
@@ -913,7 +913,7 @@ static size_t lex_operand(std::wstring_view remain, CommandListOperand* operand,
 	// Variable
 	if (remain[0] == L'$')
 	{
-		bool is_pool_variable_candidate = remain.size() >= 6 && remain.starts_with(L"$pool");
+		const bool is_pool_variable_candidate = remain.size() >= 6 && remain.starts_with(L"$pool");
 
 		if (is_pool_variable_candidate)
 		{
@@ -950,7 +950,7 @@ static size_t lex_operand(std::wstring_view remain, CommandListOperand* operand,
 		throw CommandListSyntaxError(L"Variable not recognized: " + wstring(remain), operand->token_pos);
 	}
 
-	bool has_prefix = remain[0] == L'@' || remain[0] == L'#';
+	const bool has_prefix = remain[0] == L'@' || remain[0] == L'#';
 
 	// Other Tokens
 	if (!has_prefix)

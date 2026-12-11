@@ -81,7 +81,7 @@ int main()
 	for (const auto &kw : keywords) {
 		sections[L"s"].kv_map[L"b"] = kw.text;
 		bool bfound = false;
-		bool result = GetIniBool(sections, L"s", L"b", !kw.expect, &bfound);
+		const bool result = GetIniBool(sections, L"s", L"b", !kw.expect, &bfound);
 		EXPECT_TRUE(result == kw.expect);
 		EXPECT_TRUE(bfound);
 	}

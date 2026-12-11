@@ -26,7 +26,7 @@ inline PoolRangeCopyOrder PoolRangeCopyOrderFor(
 	void *warn_context = nullptr)
 {
 	// Ring indices are below size, so the sum cannot wrap the unsigned type:
-	size_t distance = (dst_first_wrapped + pool_size - src_first_wrapped) % pool_size;
+	const size_t distance = (dst_first_wrapped + pool_size - src_first_wrapped) % pool_size;
 
 	// The range is copied onto itself:
 	if (distance == 0)

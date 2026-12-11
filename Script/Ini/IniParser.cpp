@@ -53,7 +53,7 @@ static void ParseIniSectionLine(IniSections &ini_sections, const IniParsePolicy 
 	}
 
 	// Keep the first definition of a duplicate section to match GetPrivateProfileString.
-	std::pair<IniSections::iterator, bool> result = ini_sections.emplace(*section, IniSection{});
+	const std::pair<IniSections::iterator, bool> result = ini_sections.emplace(*section, IniSection{});
 
 	if (!result.second && !allow_duplicate_sections) {
 		policy.warn(L"Duplicate section found\n - [" + *section + L"]\n");

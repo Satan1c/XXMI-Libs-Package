@@ -50,7 +50,7 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		float new_value = expression->evaluate(context);
+		const float new_value = expression->evaluate(context);
 
 		switch (target_kind)
 		{
@@ -66,7 +66,7 @@ public:
 private:
 	void SetVariableValue(ExecutionContext &context, ScriptVariable *dst, float value)
 	{
-		float orig = dst->fval;
+		const float orig = dst->fval;
 
 		// The original logged "%S\n" (CommandList.cpp:5547):
 		context.ScriptLog((ini_line + L"\n").c_str());

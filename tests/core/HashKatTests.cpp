@@ -58,14 +58,14 @@ int main()
 	// 13 for the 32-bit finalizer, 36 for the pointer finalizer:
 	int floor32 = 32;
 	for (int b = 0; b < 32; b++) {
-		int pc = PopCount32(HashUnsigned32(1u << b) ^ HashUnsigned32(0));
+		const int pc = PopCount32(HashUnsigned32(1u << b) ^ HashUnsigned32(0));
 		if (pc < floor32) floor32 = pc;
 	}
 	EXPECT_TRUE(floor32 >= 13); // observed floor; do not "fix" to 16
 
 	int floor64 = 64;
 	for (int b = 0; b < 32; b++) {
-		int pc = PopCount64(HashPointer((const void*)(1ull << b)) ^ HashPointer((const void*)0));
+		const int pc = PopCount64(HashPointer((const void*)(1ull << b)) ^ HashPointer((const void*)0));
 		if (pc < floor64) floor64 = pc;
 	}
 	EXPECT_TRUE(floor64 >= 36); // observed floor; do not "fix" to 16

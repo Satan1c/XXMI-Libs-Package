@@ -530,7 +530,7 @@ static void free_globbing_vector(vector<pcre2_code*> &patterns) {
 static string to_utf8(const wstring& wstr) {
 	if (wstr.empty())
 		return string();
-	int len = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, nullptr, 0, nullptr, nullptr);
+	const int len = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, nullptr, 0, nullptr, nullptr);
 	if (len == 0)
 		return string();
 	string utf8_str(len, 0);
@@ -994,7 +994,7 @@ static UINT64 GetIniHash(const wchar_t *section, const wchar_t *key, UINT64 def,
 
 	if (GetIniString(section, key, nullptr, &val)) {
 		if (sscanf_s(val.c_str(), "%16llx%n", &ret, &len) != 1 || len != val.length()) {
-			wstring ini_namespace = ini_sections[section].ini_namespace;
+			const wstring ini_namespace = ini_sections[section].ini_namespace;
 			IniWarningW(L"Hash parse error: %ls=%S\n - [%ls] @ [%ls]\n", key, val.c_str(), section, ini_namespace.c_str());
 			ret = def;
 		} else {
@@ -1018,7 +1018,7 @@ static int GetIniHexString(const wchar_t *section, const wchar_t *key, int def, 
 
 	if (GetIniString(section, key, nullptr, &val)) {
 		if (sscanf_s(val.c_str(), "%x%n", &ret, &len) != 1 || len != val.length()) {
-			wstring ini_namespace = ini_sections[section].ini_namespace;
+			const wstring ini_namespace = ini_sections[section].ini_namespace;
 			IniWarningW(L"Hex string parse error: %ls=%S\n - [%ls] @ [%ls]\n", key, val.c_str(), section, ini_namespace.c_str());
 			ret = def;
 		} else {
@@ -1306,7 +1306,7 @@ static void ParseIncludedIniFiles()
 
 static void ParsePersistentSettings()
 {
-	DWORD attrib = GetFileAttributes(G->config.user_config.c_str());
+	const DWORD attrib = GetFileAttributes(G->config.user_config.c_str());
 	if (attrib == INVALID_FILE_ATTRIBUTES)
 		return;
 	ParseNamespacedIniFile(G->config.user_config.c_str(), &G->config.user_config);
@@ -1350,8 +1350,8 @@ static void RegisterPresetKeyBindings()
 		release_delay = GetIniInt(id, L"release_delay", 0, nullptr);
 
 		// Only keys declared by INIs from "recursive_includes" paths should be disabled by "input_disable_mode = mods".
-		bool is_mod = starts_with_any(i->second.ini_path.empty() ? i->second.ini_namespace : i->second.ini_path, recursive_includes);
-		InputDisableScope input_disable_scope = is_mod ? InputDisableScope::MODS : InputDisableScope::ALL;
+		const bool is_mod = starts_with_any(i->second.ini_path.empty() ? i->second.ini_namespace : i->second.ini_path, recursive_includes);
+		const InputDisableScope input_disable_scope = is_mod ? InputDisableScope::MODS : InputDisableScope::ALL;
 
 		if (type == KeyOverrideType::CYCLE) {
 			shared_ptr<KeyOverrideCycle> cycle_preset = make_shared<KeyOverrideCycle>();
@@ -2876,7 +2876,7 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 		int override_vertex_count = GetIniInt(id, L"override_vertex_count", -1, &found);
 		if (override_vertex_count > 0) {
 			// Ensure that stride is specified.
-			int override_byte_stride = GetIniInt(id, L"override_byte_stride", -1, nullptr);
+			const int override_byte_stride = GetIniInt(id, L"override_byte_stride", -1, nullptr);
 			if (override_byte_stride <= 0) {
 				LogOverlayW(LOG_DIRE, L"Failed to detect stride for override_vertex_count=%d, please set override_byte_stride!\n - [%ls]\n", override_vertex_count, override->ini_section.c_str());
 				return;
@@ -2885,7 +2885,7 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 			override->override_byte_width = override_byte_stride * override_vertex_count;
 
 			// Handle UAV resize
-			int uav_byte_stride = GetIniInt(id, L"uav_byte_stride", -1, &found);
+			const int uav_byte_stride = GetIniInt(id, L"uav_byte_stride", -1, &found);
 			if (uav_byte_stride > 0) {
 				// Use StructureByteStride override (useful when actual buffer stride is different from the one declared by a game)
 				override->override_num_elements = override_vertex_count * override_byte_stride / uav_byte_stride;
@@ -4512,7 +4512,7 @@ void LoadConfigFile()
 	// GetPrivateProfileString is used because we need to initialize LogFile before using GetIni* helpers.
 	static wchar_t log_level[MAX_PATH] = { 0 };
 	GetPrivateProfileString(L"Logging", L"log_level", L"", log_level, MAX_PATH, iniFile);
-	bool log_level_specified = log_level[0] != L'\0';
+	const bool log_level_specified = log_level[0] != L'\0';
 
 	bool init_log_file = false;
 	if (log_level_specified)
@@ -4528,7 +4528,7 @@ void LoadConfigFile()
 	if (gLogVerbosity == LogVerbosity::INVALID)
 	{
 		// Handle legacy `calls` option.
-		bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile);
+		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile);
 		if (log_calls)
 		{
 			init_log_file = true;  // `calls` option historically toggles logging.
@@ -4536,7 +4536,7 @@ void LoadConfigFile()
 		}
 
 		// Handle legacy `debug` option.
-		bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile);
+		const bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile);
 		if (log_debug && log_calls)  // `debug` option historically relies on `calls = 1` set.
 		{
 			gLogVerbosity = LogVerbosity::DEBUG;
@@ -4585,15 +4585,15 @@ void LoadConfigFile()
 	// to open active files.
 	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, nullptr))
 	{
-		int unbuffered = setvbuf(LogFile, nullptr, _IONBF, 0);
+		const int unbuffered = setvbuf(LogFile, nullptr, _IONBF, 0);
 		LogInfo("    unbuffered return: %d\n", unbuffered);
 	}
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
 	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, nullptr))
 	{
-		DWORD one = 0x01;
-		BOOL affinity = SetProcessAffinityMask(GetCurrentProcess(), one);
+		const DWORD one = 0x01;
+		const BOOL affinity = SetProcessAffinityMask(GetCurrentProcess(), one);
 		LogInfo("    force_cpu_affinity return: %s\n", affinity ? "true" : "false");
 	}
 
@@ -4638,7 +4638,7 @@ void LoadConfigFile()
 	// [Input]
 	LogInfo("[Input]\n");
 	RegisterIniKeyBinding(L"Input", L"toggle_input", ToggleInput, nullptr, 0, nullptr);
-	bool disable_input_initialized = input_settings.disable_scope != InputDisableScope::INVALID;
+	const bool disable_input_initialized = input_settings.disable_scope != InputDisableScope::INVALID;
 	input_settings.disable_scope = GetIniEnumClass(L"Input", L"input_disable_mode", InputDisableScope::MODS, nullptr, InputDisableScopeNames);
 	if (!disable_input_initialized)
 		input_settings.disable_input = !GetIniBool(L"Input", L"input", true, nullptr);
@@ -5077,8 +5077,8 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 
 	setlocale(LC_CTYPE, G->config.gDefaultLocale.c_str());
 
-	auto stop = std::chrono::high_resolution_clock::now();
-	std::chrono::duration<float> duration = stop - start;
+	const auto stop = std::chrono::high_resolution_clock::now();
+	const std::chrono::duration<float> duration = stop - start;
 
 	LogOverlayW(LOG_INFO, L"> Reloaded config in %.3fs\n", duration.count());
 }

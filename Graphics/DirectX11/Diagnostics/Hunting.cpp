@@ -279,7 +279,7 @@ static void SimpleScreenShot(xxmi::d3d11::D3D11Device *pDevice, HashType hash, c
 	wchar_t fullName[MAX_PATH];
 	ID3D11Texture2D *backBuffer;
 	xxmi::d3d11::D3D11SwapChain *swapchain = pDevice->GetSwapChain();
-	int hash_len = sizeof(HashType) * 2;
+	const int hash_len = sizeof(HashType) * 2;
 
 	if (!swapchain) {
 		LogOverlay(LOG_DIRE, "marking_actions=mono_snapshot: Unable to get back buffer\n");
@@ -1003,7 +1003,7 @@ static bool shader_already_dumped(UINT64 hash, const char *type)
 static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
 {
 	bool success = false;
-	bool asm_enabled = !!(G->hunting.marking_actions & MarkingAction::ASM);
+	const bool asm_enabled = !!(G->hunting.marking_actions & MarkingAction::ASM);
 	string asmText, hlslText, errText;
 
 	// The key of the map is the actual shader, we thus need to do a linear search to find our marked hash.
@@ -1410,7 +1410,7 @@ static void NextVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	int32_t& id = G->hunting.gSelectedVertexBufferSlotId;
-	uint32_t count = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
+	const uint32_t count = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
 
 	if (id < 0)
 		id = 0;
@@ -1537,7 +1537,7 @@ static void PrevVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	int32_t& id = G->hunting.gSelectedVertexBufferSlotId;
-	uint32_t count = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
+	const uint32_t count = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
 
 	if (id < 0)
 		id = count - 1;
@@ -1611,8 +1611,8 @@ template <typename HashType>
 static void HashToClipboard(const char *type, HashType hash)
 {
 	HGLOBAL hMem;
-	int hash_len = sizeof(HashType) * 2;
-	size_t nt_len = hash_len + 1;
+	const int hash_len = sizeof(HashType) * 2;
+	const size_t nt_len = hash_len + 1;
 
 	if (!hash || hash == (HashType)-1)
 		return;

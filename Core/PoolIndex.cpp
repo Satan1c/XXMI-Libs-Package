@@ -34,7 +34,7 @@ void PoolIndex::Initialize(size_t pool_size)
 size_t PoolIndex::RingIndex(float id) const
 {
 	// Signed arithmetic: an unsigned pool_size makes a negative id huge.
-	int size = (int)pool_size;
+	const int size = (int)pool_size;
 
 	return (size_t)(((int)id % size + size) % size);
 }
@@ -47,7 +47,7 @@ size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignm
 	size_t pool_index;
 
 	// Treat pool index as RING to directly get underlying custom resource.
-	PoolIndexType pool_index_type = use_ring_index ? PoolIndexType::RING : index_type;
+	const PoolIndexType pool_index_type = use_ring_index ? PoolIndexType::RING : index_type;
 
 	switch (pool_index_type) {
 	case PoolIndexType::RING:
@@ -78,7 +78,7 @@ size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignm
 		//   ResourcePoolFoo[33] -> ResourcePoolFoo_0 (pool_index 0, evicts UID 11)
 		//   ResourcePoolFoo[22] -> ResourcePoolFoo_1 (pool_index 1, existing assignment)
 		//   ResourcePoolFoo[44] -> ResourcePoolFoo_1 (pool_index 1, evicts UID 22)
-		uint32_t key = BitCastToUint(id);
+		const uint32_t key = BitCastToUint(id);
 
 		if (index_map->find(key, pool_index))
 		{
@@ -113,7 +113,7 @@ size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignm
 		// The input ID is a spatial hash (uint32_t) bitcast to float.
 		// The hash encodes quantized XYZ cell coordinates and preserves spatial locality.
 		// Objects mapped to the same spatial cell share the same pool slot.
-		uint32_t spatial_hash = BitCastToUint(id);
+		const uint32_t spatial_hash = BitCastToUint(id);
 
 		if (index_map->find(spatial_hash, pool_index))
 		{
@@ -143,11 +143,11 @@ size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignm
 		size_t nearest_slot = SIZE_MAX;
 		size_t empty_slot = SIZE_MAX;
 
-		GridPos query_cell = UnpackCellCoords(spatial_hash);
+		const GridPos query_cell = UnpackCellCoords(spatial_hash);
 
 		for (size_t i = 0; i < index_table.size(); ++i)
 		{
-			PoolSlot& pool_slot = index_table[i];
+			const PoolSlot& pool_slot = index_table[i];
 
 			if (pool_slot.key == UINT32_MAX)
 			{
@@ -160,7 +160,7 @@ size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignm
 
 			GridPos slot_cell = UnpackCellCoords(pool_slot.key);
 
-			uint32_t d = SpatialDistanceChebyshev(query_cell, slot_cell);
+			const uint32_t d = SpatialDistanceChebyshev(query_cell, slot_cell);
 
 			if (d < closest_distance)
 			{
@@ -178,7 +178,7 @@ size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignm
 		// `spatial_radius` is defined relative to a 120 FPS reference frame.
 		// A longer frame therefore permits a proportionally larger cell distance.
 		// The backend passes G->gFrameTime * 120.0f as env.frame_scale.
-		uint32_t effective_radius = static_cast<uint32_t>(std::ceil(spatial_radius * env.frame_scale));
+		const uint32_t effective_radius = static_cast<uint32_t>(std::ceil(spatial_radius * env.frame_scale));
 
 		// Existing nearby spatial entry is a valid lookup hit.
 		if (closest_distance <= effective_radius && nearest_slot != SIZE_MAX)
@@ -225,12 +225,12 @@ size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignm
 
 unsigned PoolIndex::GetLastUpdateFrame(float id, bool use_ring_index, const PoolIndexEnv &env)
 {
-	size_t pool_index = GetElementIndex(id, use_ring_index, false, env);
+	const size_t pool_index = GetElementIndex(id, use_ring_index, false, env);
 
 	if (pool_index == SIZE_MAX)
 		return 0;
 
-	PoolSlot& slot = index_table[pool_index];
+	const PoolSlot& slot = index_table[pool_index];
 
 	return slot.last_update_frame;
 }

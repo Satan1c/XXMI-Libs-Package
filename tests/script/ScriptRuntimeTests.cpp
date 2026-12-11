@@ -374,7 +374,7 @@ void TestBackendRegistry()
 	EXPECT_TRUE(dx12 != nullptr);
 	EXPECT_TRUE(std::wstring_view(dx12->name()) == L"D3D12");
 
-	ProbeBackend probe;
+	const ProbeBackend probe;
 	BackendRegistry::register_backend(&probe);
 	EXPECT_TRUE(BackendRegistry::find(GraphicsApi::Vulkan) == &probe);
 

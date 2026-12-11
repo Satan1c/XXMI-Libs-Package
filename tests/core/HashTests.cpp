@@ -11,9 +11,9 @@ int main()
 
 	// EncodeFloat30 keeps float equality == integer equality:
 	for (uint32_t i = 0; i < 1000; i += 7) {
-		float a = EncodeFloat30(i);
-		float b = EncodeFloat30(i);
-		float c = EncodeFloat30(i + 1);
+		const float a = EncodeFloat30(i);
+		const float b = EncodeFloat30(i);
+		const float c = EncodeFloat30(i + 1);
 		assert(a == b);
 		if (i + 1 < 0x3FFFFFFF)
 			assert(a != c);
@@ -36,15 +36,15 @@ int main()
 	assert(fnv_64_buf("ab", 2) == 0x000061000000A4B1ULL);
 
 	// Spatial packing round-trip:
-	uint32_t packed = PackCellCoords(1.0f, 0.0f, -1.0f, 0.125f);
-	GridPos g = UnpackCellCoords(packed);
+	const uint32_t packed = PackCellCoords(1.0f, 0.0f, -1.0f, 0.125f);
+	const GridPos g = UnpackCellCoords(packed);
 	assert(g.x == 8 && g.y == 0 && g.z == 4088u); // -8 wraps into the 12-bit torus
 
 	// Torus wrap distance:
 	assert(SpatialDistanceChebyshev(g, UnpackCellCoords(packed)) == 0);
-	GridPos far = { 4095, 255, 4095 };
+	const GridPos far = { 4095, 255, 4095 };
 	assert(SpatialDistanceChebyshev(far, far) == 0);
-	GridPos near0 = { 1, 1, 1 };
+	const GridPos near0 = { 1, 1, 1 };
 	assert(SpatialDistanceChebyshev(near0, far) == 2); // (2, 2, 2) wrapped
 
 	// Hamming:

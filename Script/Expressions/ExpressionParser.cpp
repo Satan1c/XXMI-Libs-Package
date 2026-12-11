@@ -90,9 +90,9 @@ static bool TryParsePlainDecimal(std::wstring_view input, float& out, size_t& le
 	char narrow[max_literal_length];
 	size_t count = 0;
 
-	for (wchar_t c : input)
+	for (const wchar_t c : input)
 	{
-		bool literal_char = (c >= L'0' && c <= L'9') || c == L'.' || c == L'e' || c == L'E' || c == L'+' || c == L'-';
+		const bool literal_char = (c >= L'0' && c <= L'9') || c == L'.' || c == L'e' || c == L'E' || c == L'+' || c == L'-';
 		if (!literal_char)
 		{
 			// "0x" starts a hex float that wcstof would read as a whole.
@@ -115,8 +115,8 @@ static bool TryParsePlainDecimal(std::wstring_view input, float& out, size_t& le
 		++first;
 
 	float value;
-	std::from_chars_result result = std::from_chars(first, last, value);
-	size_t parsed = static_cast<size_t>(result.ptr - narrow);
+	const std::from_chars_result result = std::from_chars(first, last, value);
+	const size_t parsed = static_cast<size_t>(result.ptr - narrow);
 	if (result.ec != std::errc() || !FromCharsResultMatchesWcstof(value, first, result.ptr) || (parsed < input.size() && input[parsed] == L'#'))
 		return false;
 

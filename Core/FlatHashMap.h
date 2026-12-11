@@ -183,7 +183,7 @@ public:
 			}
 
 			// Determine the natural bucket of this entry
-			size_t ideal = hasher(e.key) & mask;
+			const size_t ideal = hasher(e.key) & mask;
 
 			// Check if this entry can be moved into the hole.
 			//

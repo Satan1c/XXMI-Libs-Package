@@ -36,7 +36,7 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		float orig = *dest;
+		const float orig = *dest;
 
 		// The original logged "%S\n" (CommandList.cpp:3135); ScriptLog carries
 		// the whole line, so the newline belongs to the string:
@@ -70,7 +70,7 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		float orig = var->fval;
+		const float orig = var->fval;
 
 		// The original logged "%S\n" (CommandList.cpp:3150):
 		context.ScriptLog((ini_line + L"\n").c_str());

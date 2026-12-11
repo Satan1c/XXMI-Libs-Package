@@ -46,8 +46,8 @@ template <class CharT>
 inline int enum_icmp_range(const CharT *a, const CharT *b, size_t len)
 {
 	for (size_t i = 0; i < len; i++) {
-		int ca = towlower(a[i]);
-		int cb = towlower(b[i]);
+		const int ca = towlower(a[i]);
+		const int cb = towlower(b[i]);
 		if (ca != cb)
 			return ca - cb;
 		if (!a[i])

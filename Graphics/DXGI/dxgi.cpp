@@ -679,7 +679,7 @@ HRESULT STDMETHODCALLTYPE IDXGIFactory_CreateSwapChain_Impl(IDXGIFactory *pFacto
 	com_ptr<IUnknown> device_proxy;
 	const reshade::api::device_api direct3d_version = get_device_proxy_d3dx(pDevice, device_proxy);
 
-	DXGI_SWAP_CHAIN_DESC desc = *pDesc;
+	const DXGI_SWAP_CHAIN_DESC desc = *pDesc;
 	UINT sync_interval = UINT_MAX;
 	const bool modified = dump_and_modify_swapchain_desc(direct3d_version, desc, sync_interval);
 
@@ -779,7 +779,7 @@ HRESULT STDMETHODCALLTYPE IDXGIFactory2_CreateSwapChainForCoreWindow_Impl(IDXGIF
 	com_ptr<IUnknown> device_proxy;
 	const reshade::api::device_api direct3d_version = get_device_proxy_d3dx(pDevice, device_proxy);
 
-	DXGI_SWAP_CHAIN_DESC1 desc = *pDesc;
+	const DXGI_SWAP_CHAIN_DESC1 desc = *pDesc;
 	UINT sync_interval = UINT_MAX;
 	// UWP applications cannot be set into fullscreen mode
 	const bool modified = dump_and_modify_swapchain_desc(direct3d_version, desc, sync_interval);
@@ -830,7 +830,7 @@ HRESULT STDMETHODCALLTYPE IDXGIFactory2_CreateSwapChainForComposition_Impl(IDXGI
 	com_ptr<IUnknown> device_proxy;
 	const reshade::api::device_api direct3d_version = get_device_proxy_d3dx(pDevice, device_proxy);
 
-	DXGI_SWAP_CHAIN_DESC1 desc = *pDesc;
+	const DXGI_SWAP_CHAIN_DESC1 desc = *pDesc;
 	UINT sync_interval = UINT_MAX;
 	// Composition swap chains cannot be set into fullscreen mode
 	const bool modified = dump_and_modify_swapchain_desc(direct3d_version, desc, sync_interval);

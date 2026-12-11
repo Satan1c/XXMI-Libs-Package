@@ -596,9 +596,9 @@ bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* 
 		uint32_t versionToken;
 		memcpy(&versionToken, chunk + 8, 4);
 
-		uint32_t type = (versionToken >> 16) & 0xFFFF;
-		uint32_t major = (versionToken >> 4) & 0xF;
-		uint32_t minor = (versionToken >> 0) & 0xF;
+		const uint32_t type = (versionToken >> 16) & 0xFFFF;
+		const uint32_t major = (versionToken >> 4) & 0xF;
+		const uint32_t minor = (versionToken >> 0) & 0xF;
 
 		const char* prefix = "xx";
 		switch (type)
