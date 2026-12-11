@@ -242,9 +242,6 @@
     <ClCompile Include="..\..\Graphics\DirectX12\D3D12ScriptBackend.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX12\Commands\D3D12ScriptCommand.cpp">
-      <Filter>COM Wrappers</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11DrawHooks.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -580,9 +577,6 @@
       <Filter>COM Wrappers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX12\D3D12ScriptBackend.h">
-      <Filter>COM Wrappers</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX12\Commands\D3D12ScriptCommand.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\Vulkan\VulkanScriptBackend.h">

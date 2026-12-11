@@ -174,7 +174,6 @@
     <ClCompile Include="..\..\..\Graphics\DirectX11\D3D11ScriptBackend.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX12\D3D12CommandQueue.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX12\D3D12ScriptBackend.cpp" />
-    <ClCompile Include="..\..\..\Graphics\DirectX12\Commands\D3D12ScriptCommand.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX11\Commands\D3D11DrawHooks.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX11\Commands\D3D11ScriptResources.cpp" />
     <ClCompile Include="..\..\..\Graphics\DirectX11\Diagnostics\D3D11ContextHunting.cpp" />
@@ -297,7 +296,6 @@
     <ClInclude Include="..\..\..\Graphics\DirectX11\D3D11ScriptBackend.h" />
     <ClInclude Include="..\..\..\Graphics\DirectX12\D3D12CommandQueue.h" />
     <ClInclude Include="..\..\..\Graphics\DirectX12\D3D12ScriptBackend.h" />
-    <ClInclude Include="..\..\..\Graphics\DirectX12\Commands\D3D12ScriptCommand.h" />
     <ClInclude Include="..\..\..\Graphics\Vulkan\VulkanScriptBackend.h" />
     <ClInclude Include="..\..\..\Graphics\DirectX11\D3D11Objects.h" />
     <ClInclude Include="..\..\..\Script\Ini\IniProgram.h" />

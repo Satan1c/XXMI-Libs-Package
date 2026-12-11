@@ -76,8 +76,7 @@ target_sources(xxmi_vulkan INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/Graphics/Vulkan/VulkanScriptBackend.h")
 
 add_library(xxmi_d3d12_portable STATIC
-  Graphics/DirectX12/D3D12ScriptBackend.cpp
-  Graphics/DirectX12/Commands/D3D12ScriptCommand.cpp)
+  Graphics/DirectX12/D3D12ScriptBackend.cpp)
 target_link_libraries(xxmi_d3d12_portable PUBLIC xxmi_script xxmi_graphics_common)
 
 if(XXMI_BUILD_TESTS)
