@@ -382,6 +382,10 @@ bool StageFromShaderType(wchar_t shader_type, Stage *stage)
 	return false;
 }
 
+D3D11StateTracker::D3D11StateTracker(ID3D11DeviceContext1 *context) : mContext(context)
+{
+}
+
 void D3D11StateTracker::OnOutputBind(bool views_bound, bool buffers_bound)
 {
 	MarkInputsUnknown();

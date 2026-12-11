@@ -16,6 +16,14 @@
 #endif
 #endif
 
+// Every Record and read stays one call into the tracker's own file:
+// whole-program optimization would otherwise paste each body into every bind site.
+#ifdef _MSC_VER
+#define XXMI_TRACKER_NOINLINE __declspec(noinline)
+#else
+#define XXMI_TRACKER_NOINLINE __attribute__((noinline))
+#endif
+
 namespace xxmi::d3d11 {
 
 enum class Stage : unsigned { VS, HS, DS, GS, PS, CS };
@@ -114,7 +122,7 @@ struct ScissorSet {
 // (An output bind unbinds the inputs that share its resource.)
 class D3D11StateTracker {
 public:
-	explicit D3D11StateTracker(ID3D11DeviceContext1 *context) : mContext(context) {}
+	explicit D3D11StateTracker(ID3D11DeviceContext1 *context);
 	D3D11StateTracker(const D3D11StateTracker &) = delete;
 	D3D11StateTracker &operator=(const D3D11StateTracker &) = delete;
 
@@ -123,55 +131,55 @@ public:
 
 	// Wrapped and internal binds, recorded after the call that reached D3D:
 	// the arguments are the ones the call was made with.
-	void RecordShader(Stage stage, ID3D11DeviceChild *shader, UINT num_class_instances);
-	void RecordConstantBuffers(Stage stage, UINT first, UINT num, ID3D11Buffer *const *buffers,
+	XXMI_TRACKER_NOINLINE void RecordShader(Stage stage, ID3D11DeviceChild *shader, UINT num_class_instances);
+	XXMI_TRACKER_NOINLINE void RecordConstantBuffers(Stage stage, UINT first, UINT num, ID3D11Buffer *const *buffers,
 			const UINT *cb_first, const UINT *cb_num);
-	void RecordShaderResources(Stage stage, UINT first, UINT num, ID3D11ShaderResourceView *const *views);
-	void RecordSamplers(Stage stage, UINT first, UINT num, ID3D11SamplerState *const *samplers);
-	void RecordComputeUavs(UINT first, UINT num, ID3D11UnorderedAccessView *const *uavs);
-	void RecordRenderTargets(UINT num, ID3D11RenderTargetView *const *rtvs, ID3D11DepthStencilView *dsv);
-	void RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTargetView *const *rtvs, ID3D11DepthStencilView *dsv,
+	XXMI_TRACKER_NOINLINE void RecordShaderResources(Stage stage, UINT first, UINT num, ID3D11ShaderResourceView *const *views);
+	XXMI_TRACKER_NOINLINE void RecordSamplers(Stage stage, UINT first, UINT num, ID3D11SamplerState *const *samplers);
+	XXMI_TRACKER_NOINLINE void RecordComputeUavs(UINT first, UINT num, ID3D11UnorderedAccessView *const *uavs);
+	XXMI_TRACKER_NOINLINE void RecordRenderTargets(UINT num, ID3D11RenderTargetView *const *rtvs, ID3D11DepthStencilView *dsv);
+	XXMI_TRACKER_NOINLINE void RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTargetView *const *rtvs, ID3D11DepthStencilView *dsv,
 			UINT uav_start, UINT num_uavs, ID3D11UnorderedAccessView *const *uavs);
-	void RecordStreamOutputTargets(UINT num, ID3D11Buffer *const *buffers);
-	void RecordVertexBuffers(UINT first, UINT num, ID3D11Buffer *const *buffers, const UINT *strides, const UINT *offsets);
-	void RecordIndexBuffer(ID3D11Buffer *buffer, DXGI_FORMAT format, UINT offset);
-	void RecordTopology(D3D11_PRIMITIVE_TOPOLOGY topology);
-	void RecordInputLayout(ID3D11InputLayout *layout);
-	void RecordViewports(UINT num, const D3D11_VIEWPORT *viewports);
-	void RecordScissorRects(UINT num, const D3D11_RECT *rects);
-	void RecordRasterizerState(ID3D11RasterizerState *state);
-	void RecordBlendState(ID3D11BlendState *state, const FLOAT *factor, UINT sample_mask);
-	void RecordDepthStencilState(ID3D11DepthStencilState *state, UINT stencil_ref);
+	XXMI_TRACKER_NOINLINE void RecordStreamOutputTargets(UINT num, ID3D11Buffer *const *buffers);
+	XXMI_TRACKER_NOINLINE void RecordVertexBuffers(UINT first, UINT num, ID3D11Buffer *const *buffers, const UINT *strides, const UINT *offsets);
+	XXMI_TRACKER_NOINLINE void RecordIndexBuffer(ID3D11Buffer *buffer, DXGI_FORMAT format, UINT offset);
+	XXMI_TRACKER_NOINLINE void RecordTopology(D3D11_PRIMITIVE_TOPOLOGY topology);
+	XXMI_TRACKER_NOINLINE void RecordInputLayout(ID3D11InputLayout *layout);
+	XXMI_TRACKER_NOINLINE void RecordViewports(UINT num, const D3D11_VIEWPORT *viewports);
+	XXMI_TRACKER_NOINLINE void RecordScissorRects(UINT num, const D3D11_RECT *rects);
+	XXMI_TRACKER_NOINLINE void RecordRasterizerState(ID3D11RasterizerState *state);
+	XXMI_TRACKER_NOINLINE void RecordBlendState(ID3D11BlendState *state, const FLOAT *factor, UINT sample_mask);
+	XXMI_TRACKER_NOINLINE void RecordDepthStencilState(ID3D11DepthStencilState *state, UINT stencil_ref);
 
 	// ClearState, and a command list that is executed or finished without restoring the state:
 	// everything unbound, and known.
-	void Reset();
+	XXMI_TRACKER_NOINLINE void Reset();
 
 	// For a change the tracker was not told of, or one it cannot predict:
-	void MarkAllUnknown();
-	void MarkRenderTargetsUnknown();
-	void MarkStageUnknown(Stage stage);
+	XXMI_TRACKER_NOINLINE void MarkAllUnknown();
+	XXMI_TRACKER_NOINLINE void MarkRenderTargetsUnknown();
+	XXMI_TRACKER_NOINLINE void MarkStageUnknown(Stage stage);
 
-	ID3D11DeviceChild *Shader(Stage stage);
-	bool HasClassInstances(Stage stage);
-	void ConstantBuffers(Stage stage, UINT first, UINT num, ID3D11Buffer **buffers, UINT *cb_first, UINT *cb_num);
-	void ShaderResources(Stage stage, UINT first, UINT num, ID3D11ShaderResourceView **views);
-	void Samplers(Stage stage, UINT first, UINT num, ID3D11SamplerState **samplers);
-	void ComputeUavs(UINT first, UINT num, ID3D11UnorderedAccessView **uavs);
-	void OutputMergerUavs(UINT first, UINT num, ID3D11UnorderedAccessView **uavs);
-	void RenderTargets(UINT num, ID3D11RenderTargetView **rtvs);
-	ID3D11DepthStencilView *DepthStencil();
-	void StreamOutputTargets(UINT num, ID3D11Buffer **buffers);
-	void VertexBuffers(UINT first, UINT num, ID3D11Buffer **buffers, UINT *strides, UINT *offsets);
-	IndexBufferBinding IndexBuffer();
-	D3D11_PRIMITIVE_TOPOLOGY Topology();
-	ID3D11InputLayout *InputLayout();
+	XXMI_TRACKER_NOINLINE ID3D11DeviceChild *Shader(Stage stage);
+	XXMI_TRACKER_NOINLINE bool HasClassInstances(Stage stage);
+	XXMI_TRACKER_NOINLINE void ConstantBuffers(Stage stage, UINT first, UINT num, ID3D11Buffer **buffers, UINT *cb_first, UINT *cb_num);
+	XXMI_TRACKER_NOINLINE void ShaderResources(Stage stage, UINT first, UINT num, ID3D11ShaderResourceView **views);
+	XXMI_TRACKER_NOINLINE void Samplers(Stage stage, UINT first, UINT num, ID3D11SamplerState **samplers);
+	XXMI_TRACKER_NOINLINE void ComputeUavs(UINT first, UINT num, ID3D11UnorderedAccessView **uavs);
+	XXMI_TRACKER_NOINLINE void OutputMergerUavs(UINT first, UINT num, ID3D11UnorderedAccessView **uavs);
+	XXMI_TRACKER_NOINLINE void RenderTargets(UINT num, ID3D11RenderTargetView **rtvs);
+	XXMI_TRACKER_NOINLINE ID3D11DepthStencilView *DepthStencil();
+	XXMI_TRACKER_NOINLINE void StreamOutputTargets(UINT num, ID3D11Buffer **buffers);
+	XXMI_TRACKER_NOINLINE void VertexBuffers(UINT first, UINT num, ID3D11Buffer **buffers, UINT *strides, UINT *offsets);
+	XXMI_TRACKER_NOINLINE IndexBufferBinding IndexBuffer();
+	XXMI_TRACKER_NOINLINE D3D11_PRIMITIVE_TOPOLOGY Topology();
+	XXMI_TRACKER_NOINLINE ID3D11InputLayout *InputLayout();
 	// Like RSGetViewports and RSGetScissorRects: the count is what is bound, whatever the capacity.
-	UINT Viewports(UINT capacity, D3D11_VIEWPORT *viewports);
-	UINT ScissorRects(UINT capacity, D3D11_RECT *rects);
-	ID3D11RasterizerState *RasterizerState();
-	BlendBinding BlendState();
-	DepthStencilBinding DepthStencilState();
+	XXMI_TRACKER_NOINLINE UINT Viewports(UINT capacity, D3D11_VIEWPORT *viewports);
+	XXMI_TRACKER_NOINLINE UINT ScissorRects(UINT capacity, D3D11_RECT *rects);
+	XXMI_TRACKER_NOINLINE ID3D11RasterizerState *RasterizerState();
+	XXMI_TRACKER_NOINLINE BlendBinding BlendState();
+	XXMI_TRACKER_NOINLINE DepthStencilBinding DepthStencilState();
 
 private:
 	// The tables keep their pointers untyped, so one body of code serves them all.
