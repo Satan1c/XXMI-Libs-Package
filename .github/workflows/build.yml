@@ -16,8 +16,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  parity:
     runs-on: windows-2022
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - config: Release
+            preset: windows-release
+          - config: Zip Release
+            preset: windows-zip-release
 
     steps:
       - name: Checkout
@@ -52,46 +61,72 @@ jobs:
           VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-binary-cache,readwrite"
         run: ./tools/restore-deps.ps1
 
-      # Compile gate for the portable/refactor work: builds the d3d11 DLL and
-      # its two dependency projects (BinaryDecompiler, D3D_Shaders) through the
-      # solution, which is what sets $(SolutionDir) so the relocated
-      # Graphics/Common headers resolve. The dormant d3d12 project and the
-      # Injector pair are not yet CI-clean and are deliberately left out.
-      # Debug is left out on purpose: Release covers the optimized code paths
-      # and Zip Release adds the whole-program-optimize pass over the shipped
-      # d3d11.dll, so the gate stays at two builds.
-      - name: Build Release
+      - name: Generate version header
         shell: pwsh
-        run: msbuild StereovisionHacks.sln -property:Configuration=Release -property:Platform=x64 -property:SkipVcpkgRestore=true -target:DirectX11 -verbosity:minimal
+        run: ./tools/generate-version.ps1 -VersionFile ./Graphics/Common/version.h -OutputFile ./Graphics/Common/version.generated.h
 
-      - name: Build Zip Release
+      - name: Build MSBuild leg
         shell: pwsh
-        run: msbuild StereovisionHacks.sln -property:Configuration="Zip Release" -property:Platform=x64 -property:SkipVcpkgRestore=true -target:DirectX11 -verbosity:minimal
-
-      # Test package for people to try the branch build: same DLL set the
-      # tag-driven zip-release workflow ships, but published as a workflow
-      # artifact instead of a GitHub release (no tags needed).
-      - name: Package DLLs
-        shell: pwsh
-        env:
-          PACKAGE_NAME: XXMI-PACKAGE-${{ github.sha }}.zip
         run: |
           $ErrorActionPreference = "Stop"
-          $dll_files = Get-ChildItem -Path './x64/Zip Release' -Filter '*.dll' -File
-          if (!$dll_files) { throw "No DLLs were produced." }
-          Compress-Archive -Path $dll_files.FullName -DestinationPath $env:PACKAGE_NAME -Force
-          if (!(Test-Path -LiteralPath $env:PACKAGE_NAME)) {
-            throw "Test archive was not created: $env:PACKAGE_NAME"
+          msbuild.exe StereovisionHacks.sln `
+            -property:Configuration="${{ matrix.config }}" `
+            -property:Platform=x64 `
+            -property:SkipVcpkgRestore=true `
+            -target:DirectX11 `
+            -verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw "MSBuild leg failed with exit code $LASTEXITCODE." }
+
+      - name: Configure CMake leg
+        run: cmake --preset windows-release -DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON "-DXXMI_OUTPUT_ROOT=${{ github.workspace }}/build/cmake-out"
+
+      - name: Build CMake leg
+        run: cmake --build --preset ${{ matrix.preset }} --target xxmi_d3d11
+
+      - name: Compare artifacts (dumpbin exports, imports, sizes)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $msbuildDir = "./x64/${{ matrix.config }}"
+          $cmakeDir = "./build/cmake-out/${{ matrix.config }}"
+          $failures = @()
+
+          function Compare-DllPair {
+            param([string]$Name, [string]$MsbuildPath, [string]$CmakePath)
+
+            if (!(Test-Path -LiteralPath $MsbuildPath)) { throw "Missing MSBuild output: $MsbuildPath" }
+            if (!(Test-Path -LiteralPath $CmakePath)) { throw "Missing CMake output: $CmakePath" }
+
+            $msSize = (Get-Item -LiteralPath $MsbuildPath).Length
+            $cmSize = (Get-Item -LiteralPath $CmakePath).Length
+            if ($msSize -ne $cmSize) {
+              $script:failures += "${Name}: size differs (msbuild=$msSize cmake=$cmSize)"
+            }
+
+            foreach ($section in @("/EXPORTS", "/IMPORTS")) {
+              $msDump = & dumpbin $section $MsbuildPath 2>&1 |
+                ForEach-Object { $_.ToString().Trim() } |
+                Where-Object { $_ -ne "" } | Sort-Object
+              $cmDump = & dumpbin $section $CmakePath 2>&1 |
+                ForEach-Object { $_.ToString().Trim() } |
+                Where-Object { $_ -ne "" } | Sort-Object
+
+              $diff = Compare-Object -ReferenceObject $msDump -DifferenceObject $cmDump
+              if ($diff) {
+                $script:failures += "${Name}: dumpbin ${section} differs:"
+                $script:failures += ($diff | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" })
+              }
+            }
           }
 
-      - name: Upload test package
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        with:
-          name: test-package
-          path: ./XXMI-PACKAGE-*.zip
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
+          Compare-DllPair -Name "d3d11 (${{ matrix.config }})" `
+            -MsbuildPath "$msbuildDir/d3d11.dll" -CmakePath "$cmakeDir/d3d11.dll"
+
+          if ($failures.Count -gt 0) {
+            $failures | ForEach-Object { Write-Host $_ }
+            throw "Parity check FAILED for ${{ matrix.config }}."
+          }
+          Write-Host "Parity check PASSED for ${{ matrix.config }}."
 
   portable-tests:
     runs-on: ubuntu-latest
