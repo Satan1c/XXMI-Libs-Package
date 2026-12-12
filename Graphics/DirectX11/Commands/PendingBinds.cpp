@@ -1,6 +1,7 @@
 #include "PendingBinds.h"
 
 #include "../../../Core/PendingBindMasks.h"
+#include "../../Common/log.h"
 
 static_assert(D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT % 64 == 0, "the dirty masks are whole words");
 static_assert(D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT <= 64, "the constant buffer dirty mask is one word");
@@ -15,6 +16,12 @@ static int stage_index(wchar_t shader_type)
 	}
 
 	return -1;
+}
+
+// An unknown stage letter is left to the caller, which binds the slot on its own and reports it there.
+static void log_slot_out_of_range(wchar_t shader_type, unsigned slot)
+{
+	LogOverlay(LOG_DIRE, "BUG: Slots %u..%u of \"%C\" are out of range\n", slot, slot + 1, shader_type);
 }
 
 // The buffer's description, or false for anything that is not a buffer a constant buffer slot takes.
@@ -68,8 +75,13 @@ PendingBinds::~PendingBinds()
 bool PendingBinds::RecordShaderResource(wchar_t shader_type, unsigned slot, ID3D11ShaderResourceView *view)
 {
 	int index = stage_index(shader_type);
-	if (index < 0 || slot >= SLOT_COUNT)
+	if (index < 0)
 		return false;
+
+	if (slot >= SLOT_COUNT) {
+		log_slot_out_of_range(shader_type, slot);
+		return false;
+	}
 
 	Stage &stage = stages[index];
 	uint64_t &word = stage.dirty[slot / 64];
@@ -92,8 +104,13 @@ bool PendingBinds::RecordShaderResource(wchar_t shader_type, unsigned slot, ID3D
 bool PendingBinds::RecordConstantBuffer(wchar_t shader_type, unsigned slot, ID3D11Buffer *buffer, bool region, UINT first, UINT count)
 {
 	int index = stage_index(shader_type);
-	if (index < 0 || slot >= CB_SLOT_COUNT)
+	if (index < 0)
 		return false;
+
+	if (slot >= CB_SLOT_COUNT) {
+		log_slot_out_of_range(shader_type, slot);
+		return false;
+	}
 
 	if (!can_share_call(buffer, region, first, count))
 		return false;
