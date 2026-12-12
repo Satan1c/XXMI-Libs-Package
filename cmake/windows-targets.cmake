@@ -250,6 +250,7 @@ set(XXMI_D3D11_SOURCES
   "Graphics/DirectX11/Resources/D3D11InputLayout.cpp"  "Platform/Windows/Root/IniFile.cpp"
   "Platform/Windows/Root/ReShadeRuntime.cpp"  "Platform/Windows/Root/ReShadeRuntimeCommon.cpp"  "Graphics/DirectX11/Diagnostics/Hunting.cpp"  "Graphics/DirectX11/IniHandler.cpp"
   "Graphics/DirectX11/Input/input.cpp"  "Platform/Windows/Os/lock.cpp"  "Graphics/DirectX11/Diagnostics/Overlay.cpp"
+  "Graphics/DirectX11/Sound/SoundEngine.cpp"  "Graphics/DirectX11/Sound/SoundWav.cpp"
   "Graphics/DirectX11/Commands/Override.cpp"  "Graphics/DirectX11/Diagnostics/profiling.cpp"  "Graphics/DirectX11/Commands/PendingBinds.cpp"  "Graphics/DirectX11/State/D3D11StateTracker.cpp"
   "Graphics/DirectX11/Commands/BindHazards.cpp"  "Graphics/DirectX11/Resources/ResourceHash.cpp"  "Graphics/DirectX11/Shaders/ShaderRegex.cpp"  "Graphics/DirectX11/Shaders/ShaderRegexCache.cpp"  "Graphics/DirectX11/Shaders/ShaderBytecodeRecord.cpp"  "Graphics/DirectX11/Shaders/ShaderFixesIndex.cpp"  "Graphics/DirectX11/Shaders/BlobStore.cpp"
   "Script/Commands/CommandRegistry.cpp"  "Core/Runtime/FlowControl.cpp"  "Script/Expressions/ExpressionParser.cpp"  "Script/Expressions/ExpressionLexer.cpp"  "Script/Expressions/ExpressionGrammar.cpp"  "Script/Expressions/CompoundAssignment.cpp"  "Script/Expressions/IndexedIniParamText.cpp"  "Script/Expressions/IndexedIniParamParser.cpp"

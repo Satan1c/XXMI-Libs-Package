@@ -88,6 +88,12 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundEngine.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundWav.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Expressions.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -512,6 +518,12 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundEngine.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundWav.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">

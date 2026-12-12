@@ -13,6 +13,7 @@
 #include "IniHandler.h"
 #include "Shaders/ShaderRegex.h"
 #include "Shaders/ShaderBytecodeRecord.h"
+#include "Sound/SoundEngine.h"
 #include "Diagnostics/profiling.h"
 #include "../../Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "dll_log.hpp"
@@ -268,6 +269,10 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// point, we should consider making an explicit "pre" command list for
 	// that purpose rather than breaking the existing behaviour.
 	bool newEvent = DispatchInputEvents(mDevice);
+
+	// Retires finished one-shots and picks up an audio device change.
+	// Does nothing at all until an ini has asked for a sound:
+	SoundEngine::sound_engine_update();
 
 	{
 		xxmi::d3d11::DispatchDeviceScope device_scope(mDevice);

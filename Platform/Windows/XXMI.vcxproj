@@ -135,6 +135,8 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListAssignmentParse.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundEngine.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundWav.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Expressions.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
@@ -313,6 +315,8 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListAssignmentParse.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundEngine.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundWav.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\InitialTexturesSnapshot.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
