@@ -4589,6 +4589,10 @@ static void LoadClearUavFloatCommandListGlobals()
 // Caching a buffer type diverts every Map of it, so region hashing only caches what the loaded INIs hash.
 static void apply_cache_resource_data()
 {
+	// A reload already holds the critical section, which is recursive;
+	// the startup load does not.
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
 	const DataCacheBindFlags before = G->resources.cache_resource_data;
 
 	G->resources.cache_resource_data = xxmi::EffectiveCacheTypes(user_cache_resource_data,
@@ -4597,9 +4601,6 @@ static void apply_cache_resource_data()
 	if (!xxmi::CacheTypesWidened(before, G->resources.cache_resource_data))
 		return;
 
-	// A reload already holds the critical section, which is recursive;
-	// the startup load does not.
-	CriticalSectionGuard(&G->locks.mCriticalSection);
 	ClearAllResourceDataCaches();
 }
 
