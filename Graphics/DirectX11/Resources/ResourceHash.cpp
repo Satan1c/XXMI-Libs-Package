@@ -2222,6 +2222,7 @@ bool FuzzyMatchResourceDescLess::operator() (const std::shared_ptr<FuzzyMatchRes
 void ResourceHandleInfo::InitializeDataCache(size_t size, size_t offset)
 {
 	//LogInfo("InitializeDataCache size=%d\n", size);
+	spare_map_shadow.Recycle(cached_data);
 	cached_data.reset();
 	cached_data_offset = offset;
 	cached_data_size = size;
@@ -2241,7 +2242,7 @@ void ResourceHandleInfo::SetDataCache(void* src, size_t size)
 	InitializeDataCache(size);
 
 	// Adopt memory pointer as shared_ptr, no re-allocation involved.
-	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), free);
+	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), xxmi::DataCacheDeleter{size});
 
 	//cached_data_hash = crc32c_hw(0, GetCachedData(), size);
 	//LogInfo("SetDataCache size=%d, data_hash=%08lx\n", size, cached_data_hash);

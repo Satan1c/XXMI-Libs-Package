@@ -202,6 +202,8 @@ xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
 xxmi_add_test(PendingBindMasksTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingBindMasksTests.cpp)
+xxmi_add_test(SpareBufferTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SpareBufferTests.cpp)
 xxmi_add_test(UavCounterTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/UavCounterTests.cpp)
 xxmi_add_test(BoundSlotTableTests

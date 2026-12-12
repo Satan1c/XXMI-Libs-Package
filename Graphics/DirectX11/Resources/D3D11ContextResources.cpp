@@ -133,6 +133,37 @@ void xxmi::d3d11::D3D11Context::InvalidateViewWrites(ID3D11View *view)
 		ClearResourceRegionHashCache(buffer);
 }
 
+// Takes the resource's spare buffer if it is big enough.
+// The lock matches UpdateResourceDataCacheFromMap, which publishes the snapshot.
+static void* TakeSpareMapShadow(ID3D11Resource *pResource, size_t size)
+{
+	void *spare = nullptr;
+
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+
+	ResourceHandleInfo *info = GetResourceHandleInfo(pResource);
+	if (info)
+		spare = info->spare_map_shadow.Take(size);
+
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
+	return spare;
+}
+
+// Keeps a shadow buffer that was not adopted as the snapshot instead of freeing it.
+static void RecycleMapShadow(ID3D11Resource *pResource, void *shadow, size_t size)
+{
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+
+	ResourceHandleInfo *info = GetResourceHandleInfo(pResource);
+	if (info)
+		info->spare_map_shadow.Give(static_cast<uint8_t*>(shadow), size);
+	else
+		free(shadow);
+
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+}
+
 void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
 		UINT Subresource, D3D11_MAP MapType, UINT MapFlags,
 		D3D11_MAPPED_SUBRESOURCE *pMappedResource)
@@ -251,7 +282,9 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource
 			goto out_profile;
 	}
 
-	replace = malloc(map_info->size);
+	replace = TakeSpareMapShadow(pResource, map_info->size);
+	if (!replace)
+		replace = malloc(map_info->size);
 	if (!replace) {
 		LogInfo("TrackAndDivertMap out of memory\n");
 		goto out_profile;
@@ -330,7 +363,7 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, U
 					memcpy(map_info->orig_pData, map_info->map.pData, map_info->size);
 
 				if (deallocate_diverted_memory) {
-					free(map_info->map.pData);
+					RecycleMapShadow(pResource, map_info->map.pData, map_info->size);
 				}
 			}
 

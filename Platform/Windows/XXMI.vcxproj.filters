@@ -823,6 +823,9 @@
     <ClInclude Include="..\..\Core\GpuWriteTargets.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\SpareBuffer.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h">
       <Filter>Core</Filter>
     </ClInclude>
