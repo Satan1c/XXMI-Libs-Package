@@ -118,8 +118,7 @@ bool ShaderRegexCacheIndex::parse(const uint8_t *data, size_t size)
 	if (pool_bytes)
 		std::memcpy(new_pool.data(), data + sizeof(h) + records_bytes, pool_bytes);
 
-	// Validate every record: the (stage,
-	// hash) sort invariant the binary search relies on,
+	// Validate every record: the (stage, hash) sort invariant the binary search relies on,
 	// plus all the pool and blob ranges.
 	// Anything off means the file was tampered with or truncated:
 	for (size_t i = 0; i < new_records.size(); i++) {

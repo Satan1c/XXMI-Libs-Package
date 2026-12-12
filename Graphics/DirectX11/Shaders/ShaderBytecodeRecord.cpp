@@ -16,8 +16,7 @@ using xxmi::core::shader_bytecode_matches_stage;
 using xxmi::core::shader_stage_from_label;
 
 // Similar in spirit to ShaderRegexCacheStore,
-// but this ledger stores the *original* (unpatched) bytecode, keyed only by (stage,
-// hash).
+// but this ledger stores the *original* (unpatched) bytecode, keyed only by (stage, hash).
 // It survives ShaderRegex generation wipes so the async pre-deferred analysis workers can always get the original bytecode for a shader even after the regex cache was regenerated,
 // and it also feeds frame analysis.
 class ShaderBytecodeRecordStore {
