@@ -223,15 +223,10 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource
 	pResource->GetType(&dim);
 
 	// Track Texture2D subresource uploads (mips).
+	// Out of range subresources are rejected later by ProcessSubresourceUpdate,
+	// so the desc is not needed here.
 	if (dim == D3D11_RESOURCE_DIMENSION_TEXTURE2D && write)
-	{
-		D3D11_TEXTURE2D_DESC textureDesc = {};
-		((ID3D11Texture2D*)pResource)->GetDesc(&textureDesc);
-
-		const UINT subresource_count = textureDesc.MipLevels * textureDesc.ArraySize;
-
-		track_texture_state = Subresource < subresource_count;
-	}
+		track_texture_state = true;
 
 	// Divert CB or IB or VB buffer for use in region hashes system cache.
 	// Data will be copied during TrackAndDivertUnmap from allocated replacement.
