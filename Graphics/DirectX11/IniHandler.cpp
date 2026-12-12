@@ -4366,6 +4366,9 @@ static void LoadDeviceGlobals()
 	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, nullptr, GetResolutionFromNames);
 }
 
+// What the user wrote in cache_resource_data, kept apart from the types region hashing adds on top.
+static DataCacheBindFlags user_cache_resource_data = DataCacheBindFlags::INVALID;
+
 // Cross-cluster loader: the one place a loader interleaves shaders, resources
 // and runtime writes. Source order is preserved on purpose, so the writes keep
 // their original positions among each other rather than grouping per cluster.
@@ -4582,9 +4585,6 @@ static void LoadClearUavFloatCommandListGlobals()
 	G->runtime_d3d11.clear_uav_float_command_list.clear();
 	G->runtime_d3d11.post_clear_uav_float_command_list.clear();
 }
-
-// What the user wrote in cache_resource_data, kept apart from the types region hashing adds on top.
-static DataCacheBindFlags user_cache_resource_data = DataCacheBindFlags::INVALID;
 
 // Caching a buffer type diverts every Map of it, so region hashing only caches what the loaded INIs hash.
 static void apply_cache_resource_data()
