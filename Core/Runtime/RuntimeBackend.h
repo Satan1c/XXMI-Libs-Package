@@ -6,6 +6,14 @@
 #include <cstddef>
 #include <cstdint>
 
+// Lets GCC and Clang check the arguments against a printf-style format;
+// MSVC has no equivalent attribute and skips it.
+#if defined(__GNUC__) || defined(__clang__)
+#define XXMI_PRINTF_FORMAT(format_index, first_arg) __attribute__((format(printf, format_index, first_arg)))
+#else
+#define XXMI_PRINTF_FORMAT(format_index, first_arg)
+#endif
+
 namespace xxmi {
 
 class ScriptProgram;
@@ -30,7 +38,7 @@ void RunOverrideProgram(ScriptProgram &program, bool post);
 void UploadIniParams();
 
 // printf-style lines for the backend log, dropped below the named verbosity.
-void LogInfoMessage(const char *format, ...);
-void LogDebugMessage(const char *format, ...);
+void LogInfoMessage(const char *format, ...) XXMI_PRINTF_FORMAT(1, 2);
+void LogDebugMessage(const char *format, ...) XXMI_PRINTF_FORMAT(1, 2);
 
 }
