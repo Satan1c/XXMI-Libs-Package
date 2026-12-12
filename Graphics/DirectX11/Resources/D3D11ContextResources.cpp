@@ -417,29 +417,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Unmap(THIS_
 	_orig->Unmap(pResource, Subresource);
 }
 
-/*
- * Used for CryEngine games like Lichdom that copy a 2D rectangle from the
- * colour render target to a texture as an input for transparent refraction
- * effects. Expands the rectange to the full width.
- */
-bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, UINT DstX,
-		UINT DstY, ID3D11Resource *pSrcResource, const D3D11_BOX *pSrcBox,
-		UINT *replaceDstX, D3D11_BOX *replaceBox)
+static void LogRegionCopy(ID3D11Texture2D *srcTex, ID3D11Texture2D *dstTex,
+		UINT DstX, UINT DstY, const D3D11_BOX *pSrcBox)
 {
-	ID3D11Texture2D *srcTex = (ID3D11Texture2D*)pSrcResource;
-	ID3D11Texture2D *dstTex = (ID3D11Texture2D*)pDstResource;
 	D3D11_TEXTURE2D_DESC srcDesc, dstDesc;
-	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
 	uint32_t srcHash, dstHash;
-	TextureOverrideMap::iterator i;
-
-	if (!pSrcResource || !pDstResource || !pSrcBox)
-		return false;
-
-	pSrcResource->GetType(&srcDim);
-	pDstResource->GetType(&dstDim);
-	if (srcDim != dstDim || srcDim != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
-		return false;
 
 	srcTex->GetDesc(&srcDesc);
 	dstTex->GetDesc(&dstDesc);
@@ -451,6 +433,41 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, U
 	LogDebug("CopySubresourceRegion %08lx (%u:%u x %u:%u / %u x %u) -> %08lx (%u x %u / %u x %u)\n",
 			srcHash, pSrcBox->left, pSrcBox->right, pSrcBox->top, pSrcBox->bottom, srcDesc.Width, srcDesc.Height,
 			dstHash, DstX, DstY, dstDesc.Width, dstDesc.Height);
+}
+
+/*
+ * Used for CryEngine games like Lichdom that copy a 2D rectangle from the
+ * colour render target to a texture as an input for transparent refraction
+ * effects. Expands the rectange to the full width.
+ */
+bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, UINT DstX,
+		UINT DstY, ID3D11Resource *pSrcResource, const D3D11_BOX *pSrcBox,
+		UINT *replaceDstX, D3D11_BOX *replaceBox)
+{
+	ID3D11Texture2D *srcTex = (ID3D11Texture2D*)pSrcResource;
+	ID3D11Texture2D *dstTex = (ID3D11Texture2D*)pDstResource;
+	D3D11_TEXTURE2D_DESC dstDesc;
+	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
+	uint32_t dstHash;
+	TextureOverrideMap::iterator i;
+
+	if (!pSrcResource || !pDstResource || !pSrcBox)
+		return false;
+
+	pSrcResource->GetType(&srcDim);
+	pDstResource->GetType(&dstDim);
+	if (srcDim != dstDim || srcDim != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
+		return false;
+
+	if (gLogVerbosity >= LogVerbosity::DEBUG)
+		LogRegionCopy(srcTex, dstTex, DstX, DstY, pSrcBox);
+
+	if (G->shaders_d3d11.mTextureOverrideMap.empty())
+		return false;
+
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+		dstHash = GetResourceHash(dstTex);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	i = lookup_textureoverride(dstHash);
 	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
@@ -458,6 +475,8 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, U
 
 	if (!i->second.begin()->expand_region_copy)
 		return false;
+
+	dstTex->GetDesc(&dstDesc);
 
 	memcpy(replaceBox, pSrcBox, sizeof(D3D11_BOX));
 	*replaceDstX = 0;
