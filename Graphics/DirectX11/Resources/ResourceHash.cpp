@@ -2550,16 +2550,6 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	return hash;
 }
 
-// Pure hash math moved to Core/Hash (same results, verified by
-// tests/core/HashTests.cpp). Thin wrappers keep the backend call sites and
-// signatures unchanged:
-float BitCastToFloat(uint32_t bits) { return xxmi::core::BitCastToFloat(bits); }
-uint32_t BitCastToUint(float bits) { return xxmi::core::BitCastToUint(bits); }
-float EncodeFloat30(const uint32_t hash) { return xxmi::core::EncodeFloat30(hash); }
-uint64_t HashPointer(const void* p) { return xxmi::core::HashPointer(p); }
-uint32_t HashUnsigned32(uint32_t u) { return xxmi::core::HashUnsigned32(u); }
-unsigned HammingDistance(uint64_t a, uint64_t b) { return xxmi::core::HammingDistance(a, b); }
-
 // Returns the packed 4096x256x4096 cell grid coordinates corresponding to the world position.
 // The packed value can be compared directly for cell equality and stored in single 32-bit container.
 // When `custom_resource` is supplied, it's used instead of a `buffer` as input.

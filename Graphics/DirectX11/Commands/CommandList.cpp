@@ -9,6 +9,7 @@
 #include "../../../Core/Runtime/FlowControl.h"
 #include "../../../Core/Commands/IndexedParamOverride.h"
 #include "../../../Core/Expressions/Operators.h"
+#include "../../../Core/Hash.h"
 #include "../../../Script/Expressions/IndexedIniParamText.h"
 #include "../../../Script/Expressions/ExpressionParser.h"
 #include "D3D11Operands.h"
@@ -3325,10 +3326,10 @@ float ResourceFilterTarget::GetFilterId(CommandListState* state)
 		return 0.0f;
 
 	// Hash 64-bit pointer to mix bits
-	uint64_t hash = HashPointer(resource_filter);
+	uint64_t hash = xxmi::core::HashPointer(resource_filter);
 
 	// Encode 64-bit hash as float30 to preserve as much precision as possible at low cost.
-	return EncodeFloat30((uint32_t)hash);
+	return xxmi::core::EncodeFloat30((uint32_t)hash);
 }
 
 #pragma endregion ResourceFilter
@@ -4805,7 +4806,7 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter
 			continue;
 
 		// Store this filter's distance for the slot.
-		const unsigned distance = HammingDistance(slot_filter->match_dhash, initial_dhash);
+		const unsigned distance = xxmi::core::HammingDistance(slot_filter->match_dhash, initial_dhash);
 
 		// Keep track of the smallest valid distance across all eligible slots.
 		distances[slot] = static_cast<uint8_t>(distance);
@@ -6570,10 +6571,10 @@ float ResourceCopyTarget::GetResourceId(CommandListState* state)
 		return 0.0f;
 
 	// Hash 64-bit pointer to mix bits
-	uint64_t hash = HashPointer(resolved->info.resource);
+	uint64_t hash = xxmi::core::HashPointer(resolved->info.resource);
 
 	// Encode 64-bit hash as float30 to preserve as much precision as possible at low cost.
-	return EncodeFloat30((uint32_t)hash);
+	return xxmi::core::EncodeFloat30((uint32_t)hash);
 }
 
 float ResourceCopyTarget::GetPoolId()
@@ -6584,10 +6585,10 @@ float ResourceCopyTarget::GetPoolId()
 		return 0.0f;
 
 	// Hash 64-bit pointer to mix bits
-	uint64_t hash = HashPointer(pool->ResolvePool());
+	uint64_t hash = xxmi::core::HashPointer(pool->ResolvePool());
 
 	// Encode 64-bit hash as float30 to preserve as much precision as possible at low cost.
-	return EncodeFloat30((uint32_t)hash);
+	return xxmi::core::EncodeFloat30((uint32_t)hash);
 }
 
 namespace ResourcePropertyResult {
@@ -7005,7 +7006,7 @@ float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
 			if (resource_filter)
 			{
 				const uint64_t reference_dhash = resource_filter->match_dhash;
-				ret = static_cast<float>(HammingDistance(reference_dhash, resource_dhash));
+				ret = static_cast<float>(xxmi::core::HammingDistance(reference_dhash, resource_dhash));
 			}
 		}
 	}
@@ -7099,7 +7100,7 @@ float ResourceCopyTarget::GetResourceRegionHash(CommandListState* state)
 
 		//LogOverlay(LOG_INFO, "^- hash=%08lx offset=%d (arg0=%d) size=%d (arg1=%d)\n", region_hash, region_offset, (UINT)member_args[0].GetValue(), region_size, (UINT)member_args[1].GetValue());
 
-		return region_hash ? EncodeFloat30(HashUnsigned32(region_hash)) : ResourcePropertyResult::UNKNOWN;
+		return region_hash ? xxmi::core::EncodeFloat30(xxmi::core::HashUnsigned32(region_hash)) : ResourcePropertyResult::UNKNOWN;
 	}, custom_resource);
 }
 
@@ -7129,7 +7130,7 @@ float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
 
 		//LogOverlay(LOG_INFO, "GetResourceSpatialHash hash=%08lx x=%.3f y=%.3f z=%.3f\n", spatial_hash, member_args[0].GetValue(), member_args[1].GetValue(), member_args[2].GetValue());
 
-		return spatial_hash ? BitCastToFloat(spatial_hash) : ResourcePropertyResult::UNKNOWN;
+		return spatial_hash ? xxmi::core::BitCastToFloat(spatial_hash) : ResourcePropertyResult::UNKNOWN;
 	}, custom_resource);
 }
 

@@ -404,13 +404,6 @@ void UpdateTextureSubresourceStateFromCopy(
 	const D3D11_BOX* pSrcBox,
 	UINT CopyFlags = 0);
 
-float BitCastToFloat(uint32_t bits);
-uint32_t BitCastToUint(float bits);
-uint64_t HashPointer(const void* p);
-uint32_t HashUnsigned32(uint32_t u);
-float EncodeFloat30(const uint32_t hash);
-unsigned HammingDistance(uint64_t a, uint64_t b);
-
 // Grid packing and the spatial-distance math moved to Core/Hash.h:
 using GridPos = xxmi::core::GridPos;
 
