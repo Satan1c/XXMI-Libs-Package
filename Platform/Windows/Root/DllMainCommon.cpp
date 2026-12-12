@@ -5,12 +5,12 @@
 #include <thread>
 #include <delayimp.h> // Delay-load helpers
 
-#include "../../Graphics/Common/util_min.h"
-#include "../../Graphics/Common/log.h"
-#include "../../Graphics/DirectX11/globals.h"
-#include "../../Graphics/DirectX11/IniHandler.h"
-#include "../../Script/Host/IniHost.h"
-#include "ReShadeRuntime.hpp"
+#include "../../../Graphics/Common/util_min.h"
+#include "../../../Graphics/Common/log.h"
+#include "../../../Graphics/DirectX11/globals.h"
+#include "../../../Graphics/DirectX11/IniHandler.h"
+#include "../../../Script/Host/IniHost.h"
+#include "../Os/ReShadeRuntime.hpp"
 
 // The Log file and the Globals are both used globally.
 // These are the actual definitions of the variables.

@@ -20,7 +20,7 @@
 #include "D3D11Device.h"
 #include "Diagnostics/FrameAnalysis.h"
 #include "Diagnostics/profiling.h"
-#include "../../Platform/Windows/ReShadeRuntime.hpp"
+#include "../../Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "com_ptr.hpp"
 #include "com_utils.hpp"
 

@@ -3,7 +3,7 @@
 // Generic #define variables used in this file.
 
 // Actual version and copyright info from this file
-#include "..\..\Graphics\Common\version.h"
+#include "..\..\..\Graphics\Common\version.h"
 
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////

@@ -1,6 +1,6 @@
 // Include before util.h (or any header that includes util.h) to get pretty
 // version of LockResourceCreationMode:
-#include "../../Platform/Windows/lock.h"
+#include "../../Platform/Windows/Os/lock.h"
 
 #include "D3D11SwapChain.h"
 
@@ -12,7 +12,7 @@
 #include "IniHandler.h"
 #include "Commands/CommandList.h"
 #include "Diagnostics/profiling.h"
-#include "../../Platform/Windows/ReShadeRuntime.hpp"
+#include "../../Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "dll_log.hpp"
 #include "com_ptr.hpp"
 #include "com_utils.hpp"

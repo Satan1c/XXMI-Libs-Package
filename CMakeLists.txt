@@ -13,7 +13,7 @@ project(xxmi LANGUAGES CXX)
 #   - Graphics/Common/version.h and version.generated.h: Windows resource
 #     shape; no portable TU includes them (only DirectX11 Diagnostics).
 #   - IniConfig::ReadFile (Script/Ini/IniConfig.h): defined only in
-#     Platform/Windows/IniFile.cpp; no portable TU calls IniConfig::load,
+#     Platform/Windows/Root/IniFile.cpp; no portable TU calls IniConfig::load,
 #     so the portable link set never references it.
 #
 # Explicit source lists only, never file(GLOB): a new portable TU must be
@@ -87,7 +87,7 @@ endif()
 # by it; on Linux/macOS the file configures and builds exactly as before.
 # ---------------------------------------------------------------------------
 if(WIN32)
-  # RC language for Platform/Windows/DirectX11.rc (D24). enable_language
+  # RC language for Platform/Windows/Root/DirectX11.rc (D24). enable_language
   # after project() is legal; policy defaults were already activated by
   # the project() call above, which is what CMP0091 (MSVC runtime library
   # abstraction) requires - the mirror targets set MSVC_RUNTIME_LIBRARY

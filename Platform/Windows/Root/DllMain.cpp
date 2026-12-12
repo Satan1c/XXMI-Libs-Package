@@ -1,7 +1,7 @@
 #include "DllMain.h"
 #include "DllMainCommon.h"
 
-#include "ReShadeRuntime.hpp"
+#include "../Os/ReShadeRuntime.hpp"
 
 void InitializeDLL()
 {

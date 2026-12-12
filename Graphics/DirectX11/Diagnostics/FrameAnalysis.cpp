@@ -1,11 +1,11 @@
 // Include before util.h (or any header that includes util.h) to get pretty
 // version of LockResourceCreationMode:
 
-#include "../../../Platform/Windows/lock.h"
+#include "../../../Platform/Windows/Os/lock.h"
 
 #include "FrameAnalysis.h"
 #include "../globals.h"
-#include "../../../Platform/Windows/input.h"
+#include "../../../Graphics/DirectX11/Input/input.h"
 
 #include <ScreenGrab.h>
 #include <wincodec.h>

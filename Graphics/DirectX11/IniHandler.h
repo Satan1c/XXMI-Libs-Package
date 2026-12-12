@@ -3,7 +3,7 @@
 #include "D3D11Device.h"
 #include "../../Script/Host/IniHost.h"
 #include "../../Script/Ini/IniDocument.h"
-#include "../../Platform/Windows/input.h"
+#include "../../Graphics/DirectX11/Input/input.h"
 
 #include <string_view>
 

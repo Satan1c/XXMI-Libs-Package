@@ -1,5 +1,5 @@
 #include "lock.h"
-#include "../../Graphics/Common/log.h"
+#include "../../../Graphics/Common/log.h"
 
 #include <psapi.h>
 #include <inttypes.h>

@@ -40,18 +40,22 @@ LAYER_DIRS = {
     "Core": "core",
     "Script": "script",
     "Graphics/DirectX11": "dx11",
-    "Platform/Windows": "windows",
+    "Platform/Windows/Os": "windows-os",
+    "Platform/Windows/Root": "windows-root",
 }
 
 # layer -> layers it may include (itself is always allowed).
+# Core and Script list neither windows layer: the portable targets stay
+# OS-free. Only windows-root may include windows-root.
 # Includes that resolve outside LAYER_DIRS (ThirdPartyLibs, other
 # backends, system headers) are not checked.
 LAYER_RULES = {
     "common": set(),
     "core": {"common"},
     "script": {"core", "common"},
-    "dx11": {"core", "script", "common"},
-    "windows": {"common", "core", "script", "dx11"},
+    "dx11": {"core", "script", "common", "windows-os"},
+    "windows-os": {"common"},
+    "windows-root": {"common", "core", "script", "dx11", "windows-os"},
 }
 
 # Existing edges that predate the rules, one "file -> include" per line.

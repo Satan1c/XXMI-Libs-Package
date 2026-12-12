@@ -1,6 +1,6 @@
 // Include before util.h (or any header that includes util.h) to get pretty
 // version of LockResourceCreationMode:
-#include "../../../Platform/Windows/lock.h"
+#include "../../../Platform/Windows/Os/lock.h"
 
 #include "CommandList.h"
 #include "CommandListLog.h"
@@ -22,7 +22,7 @@
 #include "../IniHandler.h"
 #include "../Diagnostics/profiling.h"
 #include "../Diagnostics/Hunting.h"
-#include "../../../Platform/Windows/cursor.h"
+#include "../../../Platform/Windows/Os/cursor.h"
 
 #include <D3DCompiler.h>
 

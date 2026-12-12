@@ -1,4 +1,4 @@
-#include "../../Platform/Windows/lock.h"
+#include "../../Platform/Windows/Os/lock.h"
 
 #include "D3D11ScriptBackend.h"
 #include "Commands/CommandList.h"

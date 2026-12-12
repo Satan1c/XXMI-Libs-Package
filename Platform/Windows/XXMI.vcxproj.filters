@@ -13,14 +13,14 @@
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\dll_main.cpp">
       <Filter>Third-Party Dependencies\ReShade\core</Filter>
     </ClCompile>
-    <ClCompile Include="cursor.cpp">
+    <ClCompile Include="Os\cursor.cpp">
+      <Filter>OS Services</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Input\input.cpp">
       <Filter>Input</Filter>
     </ClCompile>
-    <ClCompile Include="input.cpp">
-      <Filter>Input</Filter>
-    </ClCompile>
-    <ClCompile Include="lock.cpp">
-      <Filter>Utilities</Filter>
+    <ClCompile Include="Os\lock.cpp">
+      <Filter>OS Services</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Context.cpp">
       <Filter>COM Wrappers</Filter>
@@ -91,8 +91,12 @@
     <ClCompile Include="..\..\Graphics\DirectX11\IniHandler.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
-    <ClCompile Include="DllMain.cpp" />
-    <ClCompile Include="DllMainCommon.cpp" />
+    <ClCompile Include="Root\DllMain.cpp">
+      <Filter>Composition Root</Filter>
+    </ClCompile>
+    <ClCompile Include="Root\DllMainCommon.cpp">
+      <Filter>Composition Root</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
@@ -102,14 +106,14 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
-    <ClCompile Include="IniFile.cpp">
-      <Filter>Hooking</Filter>
+    <ClCompile Include="Root\IniFile.cpp">
+      <Filter>Composition Root</Filter>
     </ClCompile>
-    <ClCompile Include="ReShadeRuntime.cpp">
-      <Filter>Hooking</Filter>
+    <ClCompile Include="Root\ReShadeRuntime.cpp">
+      <Filter>Composition Root</Filter>
     </ClCompile>
-    <ClCompile Include="ReShadeRuntimeCommon.cpp">
-      <Filter>Hooking</Filter>
+    <ClCompile Include="Root\ReShadeRuntimeCommon.cpp">
+      <Filter>Composition Root</Filter>
     </ClCompile>
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_impl_device.cpp">
       <Filter>Third-Party Dependencies\ReShade\api\d3d11</Filter>
@@ -351,17 +355,17 @@
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\dll_main.h">
       <Filter>Third-Party Dependencies\ReShade\core</Filter>
     </ClInclude>
-    <ClInclude Include="ReShadeRuntime.hpp">
-      <Filter>Hooking</Filter>
+    <ClInclude Include="Os\ReShadeRuntime.hpp">
+      <Filter>OS Services</Filter>
     </ClInclude>
-    <ClInclude Include="cursor.h">
+    <ClInclude Include="Os\cursor.h">
+      <Filter>OS Services</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Input\input.h">
       <Filter>Input</Filter>
     </ClInclude>
-    <ClInclude Include="input.h">
-      <Filter>Input</Filter>
-    </ClInclude>
-    <ClInclude Include="lock.h">
-      <Filter>Utilities</Filter>
+    <ClInclude Include="Os\lock.h">
+      <Filter>OS Services</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Context.h">
       <Filter>COM Wrappers</Filter>
@@ -402,8 +406,8 @@
     <ClInclude Include="..\..\Graphics\DirectX11\util.h">
       <Filter>Utilities</Filter>
     </ClInclude>
-    <ClInclude Include="vkeys.h">
-      <Filter>Input</Filter>
+    <ClInclude Include="Os\vkeys.h">
+      <Filter>OS Services</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h">
       <Filter>INI Runtime</Filter>
@@ -432,8 +436,12 @@
     <ClInclude Include="..\..\Graphics\DirectX11\IniHandler.h">
       <Filter>Configuration</Filter>
     </ClInclude>
-    <ClInclude Include="DllMain.h" />
-    <ClInclude Include="DllMainCommon.h" />
+    <ClInclude Include="Root\DllMain.h">
+      <Filter>Composition Root</Filter>
+    </ClInclude>
+    <ClInclude Include="Root\DllMainCommon.h">
+      <Filter>Composition Root</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h">
       <Filter>Resource Handling</Filter>
     </ClInclude>
@@ -838,9 +846,15 @@
     <Filter Include="Core">
       <UniqueIdentifier>{C976FADB-0BC6-4F58-A4A5-46E345021164}</UniqueIdentifier>
     </Filter>
+    <Filter Include="OS Services">
+      <UniqueIdentifier>{be1d88ef-3521-7e8f-c6e9-7371a3fb7d28}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Composition Root">
+      <UniqueIdentifier>{b98d27f7-c882-39e1-a379-de627973ab7c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
-    <None Include="exports.def">
+    <None Include="Root\exports.def">
       <Filter>Build</Filter>
     </None>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl">
@@ -851,7 +865,7 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="DirectX11.rc">
+    <ResourceCompile Include="Root\DirectX11.rc">
       <Filter>Build</Filter>
     </ResourceCompile>
   </ItemGroup>

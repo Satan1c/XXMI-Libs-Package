@@ -10,7 +10,7 @@
 
 #include "../util.h"
 #include "../../../HLSLDecompiler/DecompileHLSL.h"
-#include "../../../Platform/Windows/input.h"
+#include "../../../Graphics/DirectX11/Input/input.h"
 #include "../globals.h"
 #include "../IniHandler.h"
 #include "../../../D3D_Shaders/stdafx.h"

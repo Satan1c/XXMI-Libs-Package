@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "../util.h"
-#include "../../../Platform/Windows/input.h"
+#include "../../../Graphics/DirectX11/Input/input.h"
 #include "../D3D11Device.h"
 
 enum class KeyOverrideType {

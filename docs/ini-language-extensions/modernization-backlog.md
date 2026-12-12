@@ -78,10 +78,10 @@ refactors; each needs its own design step.
 | XXX | D3D_Shaders/SignatureParser.cpp:95 | Tesselation domain/hull shaders. These numbers don't match up |
 | FIXME/TODO/XXX | HLSLDecompiler/cmd_Decompiler/cmd_Decompiler.cpp:53, 230, 277, 412, 478, 504, 509, 560, 582 | (at the moment we always force):; This is a bit of a waste - we convert from a vector<char> to; from the as... |
 | FIXME/TODO/XXX | HLSLDecompiler/DecompileHLSL.cpp:70, 93, 224, 1623, 1893, 2001, 3792, 4247, 4283, 4542, 4954, 5012, 5321, 5447, 5506, 5528, 5536, 5541, 5551, 5926, 5957 | Missing types added for primitive type StructuredBuffers, but not y...; Add support for double, doubleN, do... |
-| TODO | Platform/Windows/input.h:65 | remove use of callbacks by making them InputAction subclasses. |
-| TODO | Platform/Windows/input.cpp:154 | Determine if an alternate thread can properly provide time. That wo... |
-| XXX | Platform/Windows/cursor.cpp:122 | Should we use GetParent or GetAncestor? GetParent can |
-| TODO | Platform/Windows/lock.cpp:82, 170, 182, 400 | If we get any more of these put them in a list; Search the graph of cached stacks to find all the; helps. C... |
+| TODO | Graphics/DirectX11/Input/input.h:65 | remove use of callbacks by making them InputAction subclasses. |
+| TODO | Graphics/DirectX11/Input/input.cpp:154 | Determine if an alternate thread can properly provide time. That wo... |
+| XXX | Platform/Windows/Os/cursor.cpp:122 | Should we use GetParent or GetAncestor? GetParent can |
+| TODO | Platform/Windows/Os/lock.cpp:82, 170, 182, 400 | If we get any more of these put them in a list; Search the graph of cached stacks to find all the; helps. C... |
 
 ### Bucket D - investigate (57 markers)
 
@@ -137,8 +137,8 @@ the PCRE2 callback + stack design.
 
 ## Dormancy (deliberate, do not "clean up")
 
-- Platform/Windows/ReShadeRuntime.cpp:88 - d3d12 hook registration commented out.
-- Platform/Windows/exports.def - d3d12 export ordinals section (commented).
+- Platform/Windows/Root/ReShadeRuntime.cpp:88 - d3d12 hook registration commented out.
+- Platform/Windows/Root/exports.def - d3d12 export ordinals section (commented).
 - Graphics/DXGI/dxgi.cpp:585-590, 622-624 - DXGISwapChain proxy comments.
 
 ## Resolved in step 8 (for the record)

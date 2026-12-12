@@ -137,26 +137,26 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp" />
-    <ClCompile Include="cursor.cpp" />
+    <ClCompile Include="Os\cursor.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\d3d11.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\d3d11on12.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX12\D3D12Device.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.cpp" />
-    <ClCompile Include="DllMain.cpp" />
-    <ClCompile Include="DllMainCommon.cpp" />
+    <ClCompile Include="Root\DllMain.cpp" />
+    <ClCompile Include="Root\DllMainCommon.cpp" />
     <ClCompile Include="..\..\Graphics\DXGI\dxgi.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Context.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Device.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11SwapChain.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp" />
-    <ClCompile Include="IniFile.cpp" />
-    <ClCompile Include="ReShadeRuntime.cpp" />
-    <ClCompile Include="ReShadeRuntimeCommon.cpp" />
+    <ClCompile Include="Root\IniFile.cpp" />
+    <ClCompile Include="Root\ReShadeRuntime.cpp" />
+    <ClCompile Include="Root\ReShadeRuntimeCommon.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\IniHandler.cpp" />
-    <ClCompile Include="input.cpp" />
-    <ClCompile Include="lock.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Input\input.cpp" />
+    <ClCompile Include="Os\lock.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\Override.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp" />
@@ -210,7 +210,7 @@
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d12\d3d12_resource_call_vtable.inl" />
-    <None Include="exports.def" />
+    <None Include="Root\exports.def" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\HLSLDecompiler\DecompileHLSL.h" />
@@ -265,10 +265,10 @@
     <ClInclude Include="..\..\Graphics\Common\version.h" />
     <ClInclude Include="..\..\Graphics\Common\util_min.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.h" />
-    <ClInclude Include="cursor.h" />
+    <ClInclude Include="Os\cursor.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.h" />
-    <ClInclude Include="DllMain.h" />
-    <ClInclude Include="DllMainCommon.h" />
+    <ClInclude Include="Root\DllMain.h" />
+    <ClInclude Include="Root\DllMainCommon.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Context.h" />
@@ -276,11 +276,11 @@
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11SwapChain.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.h" />
     <ClInclude Include="..\..\Script\Ini\IniConfig.h" />
-    <ClInclude Include="ReShadeRuntime.hpp" />
+    <ClInclude Include="Os\ReShadeRuntime.hpp" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\IniHandler.h" />
-    <ClInclude Include="input.h" />
-    <ClInclude Include="lock.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Input\input.h" />
+    <ClInclude Include="Os\lock.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
@@ -292,7 +292,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
-    <ClInclude Include="vkeys.h" />
+    <ClInclude Include="Os\vkeys.h" />
     <ClInclude Include="..\..\Script\Commands\CommandRegistry.h" />
     <ClInclude Include="..\..\Core\Runtime\FlowControl.h" />
     <ClInclude Include="..\..\Core\Commands\ScriptCommand.h" />
@@ -355,7 +355,7 @@
     <ClInclude Include="..\..\Core\Commands\FilterCopy.h" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="DirectX11.rc" />
+    <ResourceCompile Include="Root\DirectX11.rc" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{92A679C7-A67F-4B16-B055-7A2F4C23DD80}</ProjectGuid>
@@ -462,7 +462,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableCOMDATFolding>false</EnableCOMDATFolding>
-      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
+      <ModuleDefinitionFile>Root\exports.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 		    minhook.x64d.lib;
         pcre2-8d.lib;
@@ -527,7 +527,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableCOMDATFolding>false</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
-      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
+      <ModuleDefinitionFile>Root\exports.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 		    minhook.x64.lib;
         pcre2-8.lib;
@@ -592,7 +592,7 @@
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <EnableCOMDATFolding>false</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
-      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
+      <ModuleDefinitionFile>Root\exports.def</ModuleDefinitionFile>
       <AdditionalDependencies>
 		    minhook.x64.lib;
         pcre2-8.lib;

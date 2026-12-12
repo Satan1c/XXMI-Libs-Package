@@ -1,4 +1,4 @@
-#include "../../Platform/Windows/lock.h"
+#include "../../Platform/Windows/Os/lock.h"
 
 #include "D3D11Device.h"
 
@@ -6,7 +6,7 @@
 
 #include "com_ptr.hpp"
 #include "com_utils.hpp"
-#include "../../Platform/Windows/ReShadeRuntime.hpp"
+#include "../../Platform/Windows/Os/ReShadeRuntime.hpp"
 
 xxmi::d3d11::D3D11Device::D3D11Device(IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device, ID3D11Device1* original) :
 	DXGIDevice(adapter, original_dxgi_device),

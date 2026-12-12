@@ -4,7 +4,7 @@
 #include <atomic>
 #include <vector>
 
-#include "../../Graphics/Common/log.h"
+#include "../../../Graphics/Common/log.h"
 #include "ReShadeRuntime.hpp"
 
 bool hide_hardware_cursor = false;

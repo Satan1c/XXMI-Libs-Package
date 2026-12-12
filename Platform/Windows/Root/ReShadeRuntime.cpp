@@ -1,6 +1,6 @@
-#include "ReShadeRuntime.hpp"
+#include "../Os/ReShadeRuntime.hpp"
 
-#include "../../Graphics/DirectX11/util.h"
+#include "../../../Graphics/DirectX11/util.h"
 
 void InstallGraphicsHooks()
 {

@@ -1,4 +1,4 @@
-#include "../../../Platform/Windows/lock.h"
+#include "../../../Platform/Windows/Os/lock.h"
 
 #include "../Commands/CommandList.h"
 #include "../Diagnostics/Hunting.h"

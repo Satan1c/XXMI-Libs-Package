@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "../../Graphics/DirectX11/D3D11Objects.h"
-#include "../../Graphics/Common/util_min.h"
+#include "../../../Graphics/DirectX11/D3D11Objects.h"
+#include "../../../Graphics/Common/util_min.h"
 
 enum class InputDisableScope : std::int8_t {
 	INVALID = -1,

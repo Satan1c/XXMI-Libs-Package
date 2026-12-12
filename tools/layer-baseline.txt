@@ -1,30 +1,6 @@
-# Graphics/DirectX11 including Platform/Windows (lock, input, cursor, DllMain, ReShade).
-# The rules forbid it; moving those headers is a separate stage.
-Graphics/DirectX11/Commands/CommandList.cpp -> ../../../Platform/Windows/cursor.h
-Graphics/DirectX11/Commands/CommandList.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Commands/D3D11Expressions.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Commands/D3D11ScriptResources.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Commands/Override.h -> ../../../Platform/Windows/input.h
-Graphics/DirectX11/D3D11Context.cpp -> ../../Platform/Windows/ReShadeRuntime.hpp
-Graphics/DirectX11/D3D11Device.cpp -> ../../Platform/Windows/ReShadeRuntime.hpp
-Graphics/DirectX11/D3D11Device.cpp -> ../../Platform/Windows/lock.h
-Graphics/DirectX11/D3D11ScriptBackend.cpp -> ../../Platform/Windows/lock.h
-Graphics/DirectX11/D3D11SwapChain.cpp -> ../../Platform/Windows/ReShadeRuntime.hpp
-Graphics/DirectX11/D3D11SwapChain.cpp -> ../../Platform/Windows/lock.h
-Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp -> ../../../Platform/Windows/input.h
-Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Diagnostics/Hunting.cpp -> ../../../Platform/Windows/input.h
-Graphics/DirectX11/IniHandler.cpp -> ../../Platform/Windows/cursor.h
-Graphics/DirectX11/IniHandler.h -> ../../Platform/Windows/input.h
-Graphics/DirectX11/Resources/D3D11CustomResource.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Resources/D3D11CustomResourcePool.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Resources/D3D11InputLayoutCache.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Resources/D3D11ResourceCreation.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Shaders/D3D11CustomShader.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp -> ../../../Platform/Windows/lock.h
-Graphics/DirectX11/globals.h -> ../../Platform/Windows/DllMain.h
-Graphics/DirectX11/globals.h -> ../../Platform/Windows/input.h
-Graphics/DirectX11/globals.h -> ../../Platform/Windows/lock.h
+# Graphics/DirectX11 including the composition root (DllMain.h).
+# The rules forbid it; the next stage moves the globals it carries.
+Graphics/DirectX11/globals.h -> ../../Platform/Windows/Root/DllMain.h
 
 [unresolved]
 # Quoted includes that resolve to no file in this checkout: vcpkg

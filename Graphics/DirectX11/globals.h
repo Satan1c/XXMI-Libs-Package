@@ -9,7 +9,7 @@
 #include <unordered_set>
 #include <memory>
 
-#include "../../Platform/Windows/DllMain.h"
+#include "../../Platform/Windows/Root/DllMain.h"
 #include "DirectXMath.h"
 #include "util.h"
 #include "../../HLSLDecompiler/DecompileHLSL.h"
@@ -19,8 +19,8 @@
 #include "Shaders/ShaderRegex.h"
 #include "Commands/CommandList.h"
 #include "Diagnostics/profiling.h"
-#include "../../Platform/Windows/lock.h"
-#include "../../Platform/Windows/input.h"
+#include "../../Platform/Windows/Os/lock.h"
+#include "../../Graphics/DirectX11/Input/input.h"
 
 extern HMODULE migoto_handle;
 

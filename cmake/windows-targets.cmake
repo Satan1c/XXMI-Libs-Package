@@ -243,13 +243,13 @@ set(XXMI_D3D11_SOURCES
   "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_swapchain.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"  "Graphics/DirectX11/Shaders/ByteCodeReader.cpp"
   "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/D3D11Expressions.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/iid.cpp"
-  "Graphics/DirectX11/util.cpp"  "Platform/Windows/cursor.cpp"  "Graphics/DirectX11/d3d11.cpp"
+  "Graphics/DirectX11/util.cpp"  "Platform/Windows/Os/cursor.cpp"  "Graphics/DirectX11/d3d11.cpp"
   "Graphics/DirectX11/d3d11on12.cpp"  "Graphics/DirectX12/D3D12Device.cpp"  "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
-  "Platform/Windows/DllMain.cpp"  "Platform/Windows/DllMainCommon.cpp"  "Graphics/DXGI/dxgi.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp"
+  "Platform/Windows/Root/DllMain.cpp"  "Platform/Windows/Root/DllMainCommon.cpp"  "Graphics/DXGI/dxgi.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp"
   "Graphics/DirectX11/D3D11Context.cpp"  "Graphics/DirectX11/D3D11Device.cpp"  "Graphics/DirectX11/D3D11SwapChain.cpp"
-  "Graphics/DirectX11/Resources/D3D11InputLayout.cpp"  "Platform/Windows/IniFile.cpp"
-  "Platform/Windows/ReShadeRuntime.cpp"  "Platform/Windows/ReShadeRuntimeCommon.cpp"  "Graphics/DirectX11/Diagnostics/Hunting.cpp"  "Graphics/DirectX11/IniHandler.cpp"
-  "Platform/Windows/input.cpp"  "Platform/Windows/lock.cpp"  "Graphics/DirectX11/Diagnostics/Overlay.cpp"
+  "Graphics/DirectX11/Resources/D3D11InputLayout.cpp"  "Platform/Windows/Root/IniFile.cpp"
+  "Platform/Windows/Root/ReShadeRuntime.cpp"  "Platform/Windows/Root/ReShadeRuntimeCommon.cpp"  "Graphics/DirectX11/Diagnostics/Hunting.cpp"  "Graphics/DirectX11/IniHandler.cpp"
+  "Graphics/DirectX11/Input/input.cpp"  "Platform/Windows/Os/lock.cpp"  "Graphics/DirectX11/Diagnostics/Overlay.cpp"
   "Graphics/DirectX11/Commands/Override.cpp"  "Graphics/DirectX11/Diagnostics/profiling.cpp"  "Graphics/DirectX11/Commands/PendingBinds.cpp"  "Graphics/DirectX11/State/D3D11StateTracker.cpp"
   "Graphics/DirectX11/Commands/BindHazards.cpp"  "Graphics/DirectX11/Resources/ResourceHash.cpp"  "Graphics/DirectX11/Shaders/ShaderRegex.cpp"
   "Script/Commands/CommandRegistry.cpp"  "Core/Runtime/FlowControl.cpp"  "Script/Expressions/ExpressionParser.cpp"  "Script/Expressions/ExpressionLexer.cpp"  "Script/Expressions/ExpressionGrammar.cpp"
@@ -321,7 +321,7 @@ xxmi_apply_release_optimisation(xxmi_binary_decompiler)
 xxmi_add_windows_dll(
   TARGET_NAME xxmi_d3d11
   OUTPUT_NAME d3d11
-  DEF_FILE Platform/Windows/exports.def
+  DEF_FILE Platform/Windows/Root/exports.def
   SOURCES ${XXMI_D3D11_SOURCES}
   STDCPP17_SOURCES ${XXMI_STDCPP17_SOURCES})
 
@@ -389,7 +389,7 @@ set_target_properties(xxmi_3dmloader PROPERTIES
 
 # d3d11-only extras (F5): resource script. Added to the d3d11 target only.
 target_sources(xxmi_d3d11 PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Windows/DirectX11.rc")
+  "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Windows/Root/DirectX11.rc")
 
 # DirectX11.rc includes Graphics/Common/version.h which unconditionally
 # #includes "version.generated.h" (Graphics/Common/, F12/D26). The header sits

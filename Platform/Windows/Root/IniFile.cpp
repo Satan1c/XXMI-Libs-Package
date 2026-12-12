@@ -1,4 +1,4 @@
-#include "../../Script/Ini/IniConfig.h"
+#include "../../../Script/Ini/IniConfig.h"
 
 #include <cstdio>
 #include <memory>

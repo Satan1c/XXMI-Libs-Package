@@ -23,7 +23,7 @@
 #include "Commands/BindHazards.h"
 #include "Diagnostics/Hunting.h"
 #include "Shaders/ShaderRegex.h"
-#include "../../Platform/Windows/cursor.h"
+#include "../../Platform/Windows/Os/cursor.h"
 #include <chrono>
 
 #include "vector"

@@ -6,7 +6,7 @@
 #include <optional>
 #include <string_view>
 
-#include "../../Script/Ini/IniConfig.h"
+#include "../../../Script/Ini/IniConfig.h"
 
 extern HMODULE migoto_handle;
 extern std::filesystem::path gDllPath;

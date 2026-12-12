@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include "../../Graphics/DirectX11/util.h"
+#include "../../../Graphics/Common/util_min.h"
 
 // http://msdn.microsoft.com/en-us/library/windows/desktop/dd375731(v=vs.85).aspx
 static constexpr EnumName_t<const wchar_t *, int> VKMappings[] = {
