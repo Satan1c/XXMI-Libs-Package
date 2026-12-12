@@ -35,6 +35,7 @@ void RebuildShaderFixesIndex()
 {
 	std::vector<std::wstring> file_names;
 
+	shader_fixes_index.BeginRebuild();
 	if (G->shaders.SHADER_PATH[0] && scan_shader_fixes(file_names)) {
 		shader_fixes_index.Rebuild(file_names);
 		LogInfo("ShaderFixes index: %Iu entries\n", shader_fixes_index.Size());

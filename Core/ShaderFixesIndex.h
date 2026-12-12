@@ -16,6 +16,15 @@ namespace xxmi::core {
 // so callers may hold any other lock.
 class ShaderFixesIndex {
 public:
+	// Call before listing the directory, then finish with Rebuild() or Invalidate().
+	// Files added in between are kept: the listing may predate them.
+	// Rebuilds are counted, so overlapping ones are safe.
+	void BeginRebuild()
+	{
+		std::lock_guard<std::mutex> lock(lock_);
+		rebuilds_in_progress_++;
+	}
+
 	// The names of the directory's files, without their path.
 	// An empty or failed scan is not the same as an empty directory:
 	// use Invalidate() when the directory could not be listed.
@@ -28,6 +37,8 @@ public:
 		std::lock_guard<std::mutex> lock(lock_);
 		valid_ = true;
 		names_ = std::move(names);
+		names_.insert(pending_adds_.begin(), pending_adds_.end());
+		EndRebuildLocked();
 	}
 
 	// Callers then probe the file system as before.
@@ -36,6 +47,7 @@ public:
 		std::lock_guard<std::mutex> lock(lock_);
 		valid_ = false;
 		names_.clear();
+		EndRebuildLocked();
 	}
 
 	size_t Size() const
@@ -60,6 +72,8 @@ public:
 		std::wstring key = Key(path);
 
 		std::lock_guard<std::mutex> lock(lock_);
+		if (rebuilds_in_progress_)
+			pending_adds_.push_back(key);
 		if (valid_)
 			names_.insert(std::move(key));
 	}
@@ -77,9 +91,19 @@ public:
 	}
 
 private:
+	// The adds stay listed until the last rebuild in progress ends:
+	// every one of those rebuilds may have scanned before them.
+	void EndRebuildLocked()
+	{
+		if (rebuilds_in_progress_ && --rebuilds_in_progress_ == 0)
+			pending_adds_.clear();
+	}
+
 	mutable std::mutex lock_;
 	bool valid_ = false;
 	std::unordered_set<std::wstring> names_;
+	unsigned rebuilds_in_progress_ = 0;
+	std::vector<std::wstring> pending_adds_;
 };
 
 } // namespace xxmi::core

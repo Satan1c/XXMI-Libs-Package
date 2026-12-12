@@ -56,6 +56,53 @@ int main()
 		EXPECT_TRUE(index.MayContain(L"dir\\b.txt"));
 	}
 
+	// A file written between the listing and the swap is not lost:
+	{
+		ShaderFixesIndex index;
+		index.Rebuild({L"a.txt"});
+
+		index.BeginRebuild();
+		index.Add(L"dir\\new.bin");
+		index.Rebuild({L"a.txt"});
+
+		EXPECT_TRUE(index.MayContain(L"dir\\new.bin"));
+		EXPECT_EQ(index.Size(), 2u);
+	}
+
+	// Adds from before an overlapping rebuild's scan stay until every rebuild has ended,
+	// and are dropped after, so the next rebuild forgets files that are gone:
+	{
+		ShaderFixesIndex index;
+		index.Rebuild({});
+
+		index.BeginRebuild();
+		index.Add(L"early.bin");
+		index.BeginRebuild();
+		index.Rebuild({});
+		index.Add(L"late.bin");
+		index.Rebuild({});
+
+		EXPECT_TRUE(index.MayContain(L"early.bin"));
+		EXPECT_TRUE(index.MayContain(L"late.bin"));
+
+		index.Rebuild({});
+
+		EXPECT_FALSE(index.MayContain(L"early.bin"));
+	}
+
+	// A failed listing ends the rebuild too, and an add during it does not outlive it:
+	{
+		ShaderFixesIndex index;
+		index.Rebuild({});
+
+		index.BeginRebuild();
+		index.Add(L"x.bin");
+		index.Invalidate();
+		index.Rebuild({});
+
+		EXPECT_FALSE(index.MayContain(L"x.bin"));
+	}
+
 	// A failed listing goes back to probing and forgets the names:
 	{
 		ShaderFixesIndex index;
