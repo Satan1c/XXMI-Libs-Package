@@ -352,6 +352,7 @@
     <ClInclude Include="..\..\Graphics\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\ShaderRegexText.h" />
     <ClInclude Include="..\..\Core\TextCompare.h" />
+    <ClInclude Include="..\..\Core\ClipToLines.h" />
     <ClInclude Include="..\..\Core\IniParam.h" />
     <ClInclude Include="..\..\Core\FpsCounter.h" />
     <ClInclude Include="..\..\Core\State\ConfigState.h" />

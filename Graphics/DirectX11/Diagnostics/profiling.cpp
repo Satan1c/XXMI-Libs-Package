@@ -22,6 +22,7 @@ namespace Profiling {
 	Overhead shaderregex_overhead;
 	Overhead cursor_overhead;
 	wstring text;
+	UINT64 text_revision;
 	wstring cto_warning;
 	INT64 interval;
 	bool freeze;
@@ -466,6 +467,7 @@ void Profiling::update_txt()
 				update_txt_cto_warning();
 				break;
 		}
+		text_revision++;
 	}
 
 	// Restart profiling for the next time interval:

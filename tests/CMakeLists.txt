@@ -102,6 +102,8 @@ xxmi_add_test(FlatHashMapTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlatHashMapTests.cpp)
 xxmi_add_test(ShaderRegexTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexTextTests.cpp)
+xxmi_add_test(ClipToLinesTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ClipToLinesTests.cpp)
 xxmi_add_test(CoreStateTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CoreStateTests.cpp)
 xxmi_add_test(PoolIndexTests

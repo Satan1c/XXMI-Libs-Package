@@ -11,6 +11,7 @@
 
 #include "../../Common/log.h"
 #include "../../Common/version.h"
+#include "../../../Core/ClipToLines.h"
 #include "../globals.h"
 #include "profiling.h"
 
@@ -766,16 +767,38 @@ void Overlay::DrawNotices(float *y)
 	LeaveCriticalSection(&notices.lock);
 }
 
+void Overlay::UpdateProfilingLayout(float y)
+{
+	if (mProfilingCacheValid &&
+	    mProfilingRevision == Profiling::text_revision &&
+	    mProfilingResolution.x == mResolution.x &&
+	    mProfilingResolution.y == mResolution.y &&
+	    mProfilingY == y)
+		return;
+
+	float line_height = mFontProfiling->GetLineSpacing();
+	float available = float(mResolution.y) - y;
+	size_t max_lines = available > line_height ? size_t(available / line_height) : 1;
+
+	mProfilingVisibleText = xxmi::ClipToLines(Profiling::text, max_lines);
+	Vector2 size = mFontProfiling->MeasureString(mProfilingVisibleText.c_str());
+	mProfilingSize = DirectX::XMFLOAT2(size.x, size.y);
+
+	mProfilingRevision = Profiling::text_revision;
+	mProfilingResolution = mResolution;
+	mProfilingY = y;
+	mProfilingCacheValid = true;
+}
+
 void Overlay::DrawProfiling(float *y)
 {
-	Vector2 strSize;
-
 	Profiling::update_txt();
 
-	strSize = mFontProfiling->MeasureString(Profiling::text.c_str());
-	DrawRectangle(0, *y, strSize.x + 3, strSize.y, 0, 0, 0, 0.75);
+	UpdateProfilingLayout(*y);
 
-	mFontProfiling->DrawString(mSpriteBatch.get(), Profiling::text.c_str(), Vector2(0, *y), DirectX::Colors::Goldenrod);
+	DrawRectangle(0, *y, mProfilingSize.x + 3, mProfilingSize.y, 0, 0, 0, 0.75);
+
+	mFontProfiling->DrawString(mSpriteBatch.get(), mProfilingVisibleText.c_str(), Vector2(0, *y), DirectX::Colors::Goldenrod);
 }
 
 static void CreateInfoString(wchar_t* info)

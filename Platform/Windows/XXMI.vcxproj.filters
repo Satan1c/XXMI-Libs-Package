@@ -757,6 +757,9 @@
     <ClInclude Include="..\..\Core\TextCompare.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\ClipToLines.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\IniParam.h">
       <Filter>Core</Filter>
     </ClInclude>
