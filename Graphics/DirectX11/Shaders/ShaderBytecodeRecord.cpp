@@ -1,5 +1,5 @@
 #include "ShaderBytecodeRecord.h"
-#include "ShaderStore.h"
+#include "BlobStore.h"
 #include "../globals.h"
 #include "../../Common/log.h"
 #include "../../../Core/ShaderBytecodeRecordFormat.h"
@@ -71,12 +71,12 @@ bool ShaderBytecodeRecordStore::persist_metadata()
 {
 	const wchar_t *dat_path = metadata_path.c_str();
 
-	// The metadata is persisted atomically by shader_store_metadata_write().
+	// The metadata is persisted atomically by blob_store_metadata_write().
 	// The blob is always appended to *before* this runs,
 	// so the persisted metadata never references bytecode that isn't on disk yet:
 	std::vector<uint8_t> out = index.serialize();
 
-	if (!shader_store_metadata_write(dat_path, out.data(), out.size())) {
+	if (!blob_store_metadata_write(dat_path, out.data(), out.size())) {
 		LogWarning("ShaderBytecodeRecord: persist_metadata write to %S FAILED (records=%u size=%Iu)\n",
 				dat_path, index.header.record_count, out.size());
 		return false;
@@ -94,7 +94,7 @@ bool ShaderBytecodeRecordStore::metadata_load(const wchar_t *dat_path)
 {
 	std::vector<uint8_t> buf;
 
-	if (!shader_store_metadata_read(dat_path, &buf))
+	if (!blob_store_metadata_read(dat_path, &buf))
 		return false;
 
 	return index.parse(buf.data(), buf.size());
@@ -117,8 +117,8 @@ void ShaderBytecodeRecordStore::wipe_files()
 
 	reset_state();
 
-	shader_store_delete(dat_path);
-	shader_store_delete(blob_path);
+	blob_store_delete(dat_path);
+	blob_store_delete(blob_path);
 }
 
 bool ShaderBytecodeRecordStore::create_metadata()

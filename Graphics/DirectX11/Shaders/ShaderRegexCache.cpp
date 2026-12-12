@@ -1,5 +1,5 @@
 #include "ShaderRegex.h"
-#include "ShaderStore.h"
+#include "BlobStore.h"
 #include "../globals.h"
 #include "../../Common/log.h"
 #include "../../../Core/BlobStoreFormat.h"
@@ -22,7 +22,7 @@ using xxmi::core::shader_stage_from_label;
 // Replaces the old per-shader "<hash>-<type>_regex.dat/.bin" files,
 // which are no longer read or written.
 // The format of the metadata file lives in Core/ShaderRegexCacheFormat.h;
-// the patched bytecode lives in a single grow-only "ShaderRegexCache.blob" made up of 4KiB aligned blocks that are streamed through a small sliding window on demand (see ShaderStore.h),
+// the patched bytecode lives in a single grow-only "ShaderRegexCache.blob" made up of 4KiB aligned blocks that are streamed through a small sliding window on demand (see BlobStore.h),
 // so the whole blob is never loaded into memory and repeated accesses to the same block (e.g.
 // after a config reload re-links the command lists) are served straight from the window.
 // Dead blocks (a re-saved record or an unpatched record) are simply skipped over by the record offsets,
@@ -112,12 +112,12 @@ bool ShaderRegexCacheStore::persist_metadata()
 {
 	const wchar_t *dat_path = metadata_path.c_str();
 
-	// The metadata is persisted by shader_store_metadata_write() to a temp file that is atomically renamed over the real file so a crash at any point can never leave a half-written cache behind.
+	// The metadata is persisted by blob_store_metadata_write() to a temp file that is atomically renamed over the real file so a crash at any point can never leave a half-written cache behind.
 	// The blob is always appended to *before* this runs,
 	// so the persisted metadata never references bytecode that isn't on disk yet:
 	std::vector<uint8_t> out = index.serialize();
 
-	if (!shader_store_metadata_write(dat_path, out.data(), out.size())) {
+	if (!blob_store_metadata_write(dat_path, out.data(), out.size())) {
 		LogWarning("ShaderRegexCache: persist_metadata write to %S FAILED (records=%u match_pool=%u size=%Iu)\n",
 				dat_path, index.header.record_count, index.header.match_pool_count, out.size());
 		return false;
@@ -135,7 +135,7 @@ bool ShaderRegexCacheStore::metadata_load(const wchar_t *dat_path)
 {
 	std::vector<uint8_t> buf;
 
-	if (!shader_store_metadata_read(dat_path, &buf))
+	if (!blob_store_metadata_read(dat_path, &buf))
 		return false;
 
 	return index.parse(buf.data(), buf.size());
@@ -158,8 +158,8 @@ void ShaderRegexCacheStore::wipe_files()
 
 	reset_state();
 
-	shader_store_delete(dat_path);
-	shader_store_delete(blob_path);
+	blob_store_delete(dat_path);
+	blob_store_delete(blob_path);
 }
 
 bool ShaderRegexCacheStore::create_metadata()

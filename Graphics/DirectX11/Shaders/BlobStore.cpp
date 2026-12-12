@@ -1,4 +1,4 @@
-#include "ShaderStore.h"
+#include "BlobStore.h"
 
 #include <algorithm>
 #include <atomic>
@@ -67,7 +67,7 @@ bool BlobStore::ensure_open(bool create)
 			FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
 			create ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (f == INVALID_HANDLE_VALUE) {
-		LogWarning("ShaderStore: ensure_open(%S, create=%d) FAILED (last error %u)\n",
+		LogWarning("BlobStore: ensure_open(%S, create=%d) FAILED (last error %u)\n",
 				path.c_str(), (int)create, (unsigned)GetLastError());
 		return false;
 	}
@@ -125,14 +125,14 @@ bool BlobStore::append(const uint8_t *data, size_t size, uint64_t *out_offset)
 	LARGE_INTEGER li;
 	li.QuadPart = (LONGLONG)offset;
 	if (!SetFilePointerEx(f, li, NULL, FILE_BEGIN)) {
-		LogWarning("ShaderStore: append SetFilePointerEx(%Iu) FAILED (last error %u)\n",
+		LogWarning("BlobStore: append SetFilePointerEx(%Iu) FAILED (last error %u)\n",
 				(uint64_t)offset, (unsigned)GetLastError());
 		return false;
 	}
 
 	DWORD wrote;
 	if (size && (!WriteFile(f, data, (DWORD)size, &wrote, NULL) || wrote != size)) {
-		LogWarning("ShaderStore: append WriteFile(%Iu) FAILED (last error %u)\n",
+		LogWarning("BlobStore: append WriteFile(%Iu) FAILED (last error %u)\n",
 				(uint64_t)size, (unsigned)GetLastError());
 		return false;
 	}
@@ -140,7 +140,7 @@ bool BlobStore::append(const uint8_t *data, size_t size, uint64_t *out_offset)
 	while (pad) {
 		size_t chunk = (std::min)(pad, sizeof(zeros));
 		if (!WriteFile(f, zeros, (DWORD)chunk, &wrote, NULL) || wrote != chunk) {
-			LogWarning("ShaderStore: append pad WriteFile FAILED (last error %u)\n",
+			LogWarning("BlobStore: append pad WriteFile FAILED (last error %u)\n",
 					(unsigned)GetLastError());
 			return false;
 		}
@@ -154,12 +154,47 @@ bool BlobStore::append(const uint8_t *data, size_t size, uint64_t *out_offset)
 	return true;
 }
 
+bool BlobStore::read_exact(uint64_t offset, uint32_t size, uint8_t *dst)
+{
+	if (!ensure_open(false)) {
+		LogWarning("BlobStore: read open FAILED (offset %Iu size %u)\n",
+				(uint64_t)offset, size);
+		return false;
+	}
+
+	LARGE_INTEGER li;
+	li.QuadPart = (LONGLONG)offset;
+	if (!SetFilePointerEx(f, li, NULL, FILE_BEGIN)) {
+		LogWarning("BlobStore: read SetFilePointerEx(%Iu) FAILED (last error %u)\n",
+				(uint64_t)offset, (unsigned)GetLastError());
+		return false;
+	}
+
+	uint32_t done = 0;
+	while (done < size) {
+		DWORD chunk = (std::min<DWORD>)(size - done, exact_read_chunk_size());
+		DWORD got = 0;
+		BOOL ok = ReadFile(f, dst + done, chunk, &got, NULL);
+		if (!ok || !got) {
+			DWORD error = ok ? ERROR_HANDLE_EOF : GetLastError();
+			LogWarning("BlobStore: exact read failed (%u bytes at %Iu, last error %u)\n",
+					chunk, offset + done, (unsigned)error);
+			return false;
+		}
+		done += got;
+	}
+	return true;
+}
+
 bool BlobStore::read(uint64_t offset, uint32_t size, uint8_t *dst)
 {
 	if (!size)
 		return true;
-	if (!blob_store_range_valid(offset, size, blob_logical_end) || offset > INT64_MAX)
+	if (!dst || !blob_store_range_valid(offset, size, blob_logical_end) || offset > INT64_MAX)
 		return false;
+
+	if (read_policy == ReadPolicy::Exact)
+		return read_exact(offset, size, dst);
 
 	// The most recently read blocks stay in the window,
 	// so re-reads of a block during the same session (e.g.
@@ -171,7 +206,7 @@ bool BlobStore::read(uint64_t offset, uint32_t size, uint8_t *dst)
 	}
 
 	if (!ensure_open(false)) {
-		LogWarning("ShaderStore: read open FAILED (offset %Iu size %u)\n",
+		LogWarning("BlobStore: read open FAILED (offset %Iu size %u)\n",
 				(uint64_t)offset, size);
 		return false;
 	}
@@ -179,7 +214,7 @@ bool BlobStore::read(uint64_t offset, uint32_t size, uint8_t *dst)
 	LARGE_INTEGER li;
 	li.QuadPart = (LONGLONG)offset;
 	if (!SetFilePointerEx(f, li, NULL, FILE_BEGIN)) {
-		LogWarning("ShaderStore: read SetFilePointerEx(%Iu) FAILED (last error %u)\n",
+		LogWarning("BlobStore: read SetFilePointerEx(%Iu) FAILED (last error %u)\n",
 				(uint64_t)offset, (unsigned)GetLastError());
 		return false;
 	}
@@ -202,7 +237,7 @@ bool BlobStore::read(uint64_t offset, uint32_t size, uint8_t *dst)
 			blob_logical_end - offset);
 	window.resize(to_read);
 	if (!ReadFile(f, window.data(), (DWORD)to_read, &got, NULL) || got != to_read) {
-		LogWarning("ShaderStore: read ReadFile(%Iu@%Iu) FAILED (last error %u)\n",
+		LogWarning("BlobStore: read ReadFile(%Iu@%Iu) FAILED (last error %u)\n",
 				(uint64_t)to_read, (uint64_t)offset, (unsigned)GetLastError());
 		window_valid = false;
 		return false;
@@ -215,7 +250,7 @@ bool BlobStore::read(uint64_t offset, uint32_t size, uint8_t *dst)
 	return true;
 }
 
-bool shader_store_metadata_write(const wchar_t *path, const void *data, size_t size)
+bool blob_store_metadata_write(const wchar_t *path, const void *data, size_t size)
 {
 	if (size > BLOB_STORE_METADATA_MAX)
 		return false;
@@ -225,7 +260,7 @@ bool shader_store_metadata_write(const wchar_t *path, const void *data, size_t s
 
 	HANDLE f = CreateFile(tmp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (f == INVALID_HANDLE_VALUE) {
-		LogWarning("ShaderStore: metadata write create %S FAILED (last error %u)\n",
+		LogWarning("BlobStore: metadata write create %S FAILED (last error %u)\n",
 				tmp.c_str(), (unsigned)GetLastError());
 		return false;
 	}
@@ -237,21 +272,21 @@ bool shader_store_metadata_write(const wchar_t *path, const void *data, size_t s
 	CloseHandle(f);
 
 	if (!ok) {
-		LogWarning("ShaderStore: metadata write to %S FAILED (size=%Iu, last error %u)\n",
+		LogWarning("BlobStore: metadata write to %S FAILED (size=%Iu, last error %u)\n",
 				tmp.c_str(), size, (unsigned)GetLastError());
 		DeleteFile(tmp.c_str());
 		return false;
 	}
 
 	if (!MoveFileEx(tmp.c_str(), path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-		LogWarning("ShaderStore: metadata rename %S -> %S FAILED (last error %u)\n",
+		LogWarning("BlobStore: metadata rename %S -> %S FAILED (last error %u)\n",
 				tmp.c_str(), path, (unsigned)GetLastError());
 		return false;
 	}
 	return true;
 }
 
-bool shader_store_metadata_read(const wchar_t *path, std::vector<uint8_t> *out)
+bool blob_store_metadata_read(const wchar_t *path, std::vector<uint8_t> *out)
 {
 	out->clear();
 
@@ -272,18 +307,18 @@ bool shader_store_metadata_read(const wchar_t *path, std::vector<uint8_t> *out)
 	CloseHandle(f);
 
 	if (!ok)
-		LogWarning("ShaderStore: metadata read %S FAILED (last error %u)\n", path, (unsigned)GetLastError());
+		LogWarning("BlobStore: metadata read %S FAILED (last error %u)\n", path, (unsigned)GetLastError());
 
 	return ok;
 }
 
-void shader_store_delete(const wchar_t *path)
+void blob_store_delete(const wchar_t *path)
 {
 	if (DeleteFile(path))
 		return;
 
 	DWORD err = GetLastError();
 	if (err != ERROR_FILE_NOT_FOUND && err != ERROR_PATH_NOT_FOUND)
-		LogWarning("ShaderStore: delete %S FAILED (last error %u) - stale file will remain\n",
+		LogWarning("BlobStore: delete %S FAILED (last error %u) - stale file will remain\n",
 				path, (unsigned)err);
 }

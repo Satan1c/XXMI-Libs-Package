@@ -7,7 +7,19 @@
 
 #include "../../../Core/BlobStoreFormat.h"
 
-// Shared on-disk storage machinery for the packed shader caches (the ShaderRegex cache and the ShaderBytecodeRecord ledger).
+// Shared on-disk storage machinery for opaque payloads and caller-defined metadata, used by the packed shader caches (the ShaderRegex cache and the ShaderBytecodeRecord ledger).
+// BlobStore appends aligned blocks and reads bounded ranges without interpreting their contents.
+// Callers own identities, schema validation, invalidation, recovery and publication order;
+// changing generations is not a storage-layer policy.
+//
+// Reads support arbitrary offsets and access order.
+// Windowed reads reuse nearby payloads and read ahead after forward progress.
+// Exact reads transfer only the requested bytes directly into the caller's buffer.
+//
+// Callers must serialize writers and keep logical_end consistent with their published metadata.
+// Shared file access alone does not serialize appends.
+//
+// The rest of this comment describes the shader caches' use of it:
 // A cache is a pair of files:
 // a small fully-indexed metadata file (loaded wholesale) and a grow-only binary blob of shader bytecode.
 // The blob is read on demand a block at a time, so it never has to be loaded into memory as a whole,
@@ -37,6 +49,11 @@
 // The design deliberately does not depend on the access order being knowable in advance.
 class BlobStore {
 public:
+	enum class ReadPolicy { Windowed, Exact };
+
+	// Shader stores retain windowed reads by default.
+	// Large resource stores can select Exact to avoid speculative I/O and an extra payload-sized allocation:
+	explicit BlobStore(ReadPolicy policy = ReadPolicy::Windowed) : read_policy(policy) {}
 	~BlobStore();
 
 	// Identifies the blob file. Must be set before append/read/validate.
@@ -58,8 +75,10 @@ public:
 	// Returns the new block's offset (always a multiple of block_alignment()):
 	bool append(const uint8_t *data, size_t size, uint64_t *out_offset);
 
-	// Reads size bytes at offset,
-	// served from the sliding window when the range is still resident and otherwise from disk:
+	// Reads the complete requested range using this instance's policy.
+	// Windowed reads are served from the sliding window when the range is still resident and otherwise from disk.
+	// Exact reads use bounded I/O chunks without a window or an additional memcpy.
+	// On failure, the caller must discard any partially filled destination:
 	bool read(uint64_t offset, uint32_t size, uint8_t *dst);
 
 	// The blob block alignment and the read-ahead target.
@@ -76,6 +95,7 @@ public:
 	//
 	// The value is a d3dx.ini setting (shader_cache_read_ahead) rather than a constant:
 	// the trade-off is workload-dependent and not observable from the cache itself, so it has to be tunable on a real game.
+	// Exact stores ignore it.
 	// It is a process-wide atomic because the read path runs without the cache mutex and a config reload may write it concurrently.
 	//
 	// Bounded on both ends, because the ini value is an int and untrusted:
@@ -95,6 +115,11 @@ public:
 
 private:
 	bool ensure_open(bool create);
+	bool read_exact(uint64_t offset, uint32_t size, uint8_t *dst);
+
+	static constexpr DWORD exact_read_chunk_size() { return 4 * 1024 * 1024; }
+
+	ReadPolicy read_policy;
 
 	HANDLE f = INVALID_HANDLE_VALUE;
 	std::wstring path;
@@ -108,14 +133,14 @@ private:
 // Writes a metadata file atomically:
 // the data is written to "<path>.tmp" and renamed over the real file with write-through,
 // so a crash at any point can never leave a half-written cache behind:
-bool shader_store_metadata_write(const wchar_t *path, const void *data, size_t size);
+bool blob_store_metadata_write(const wchar_t *path, const void *data, size_t size);
 
 // Reads the entire metadata file into out.
 // The caller owns the format and is responsible for validating the size and contents:
-bool shader_store_metadata_read(const wchar_t *path, std::vector<uint8_t> *out);
+bool blob_store_metadata_read(const wchar_t *path, std::vector<uint8_t> *out);
 
 // Deletes one file of a cache pair, logging if it could not be removed.
 // A missing file is not an error (the common case on a first run).
 // Anything else means a stale file will survive a generation wipe,
 // which is benign - the .dat gets replaced and the orphaned blob is never referenced again - so this only warns rather than failing the wipe.
-void shader_store_delete(const wchar_t *path);
+void blob_store_delete(const wchar_t *path);

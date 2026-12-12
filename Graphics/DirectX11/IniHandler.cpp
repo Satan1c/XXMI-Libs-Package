@@ -27,7 +27,7 @@
 #include "Diagnostics/Hunting.h"
 #include "Shaders/ShaderRegex.h"
 #include "Shaders/ShaderBytecodeRecord.h"
-#include "Shaders/ShaderStore.h"
+#include "Shaders/BlobStore.h"
 #include "../../Platform/Windows/Os/cursor.h"
 #include <chrono>
 
