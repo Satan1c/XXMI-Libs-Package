@@ -57,8 +57,9 @@ public:
 	~BlobStore();
 
 	// Identifies the blob file. Must be set before append/read/validate.
-	// Handles are opened lazily so a cache that is only ever written to does not keep a file handle open for the lifetime of the process:
-	void set_path(const wchar_t *path);
+	// Handles are opened lazily so a cache that is only ever written to does not keep a file handle open for the lifetime of the process.
+	// Returns true when the path changed:
+	bool set_path(const wchar_t *path);
 
 	bool is_open() const;
 	void close();
