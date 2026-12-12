@@ -488,7 +488,12 @@ bool CommandListState::ScriptLogEnabled() const
 	return G->analysis.analyse_frame || gLogVerbosity >= LogVerbosity::DEBUG;
 }
 
-bool HasPendingBinds(const CommandListState *state)
+CommandListState *EnterD3D11Command(xxmi::ExecutionContext &context, bool keeps_binds)
 {
-	return !state->mContext->mPendingBinds.Empty();
+	CommandListState *state = &as_d3d11_state(context);
+
+	if (!state->mContext->mPendingBinds.Empty() && !keeps_binds)
+		FlushD3D11ScriptSlots(state);
+
+	return state;
 }

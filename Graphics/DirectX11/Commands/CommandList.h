@@ -87,7 +87,7 @@ struct InitialTexturesSnapshot
 // D3D11Device.h includes D3D11Context.h includes CommandList.h
 class PresetOverride;
 
-class PresetCommand : public D3D11Command<PresetCommand> {
+class PresetCommand : public D3D11ScriptCommand {
 public:
 	PresetOverride *preset;
 	bool exclude;
@@ -100,7 +100,7 @@ public:
 		keeps_binds = true;
 	}
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 };
 
 // One explicit command list section, as stored in explicitCommandListSections.
@@ -116,21 +116,21 @@ extern ExplicitCommandListSections explicitCommandListSections;
 // Core command; the adapter mirrors the parse-time fields into it and runs
 // each nested list through RunD3D11Script so the observer instrumentation
 // (profiling) is unchanged.
-class RunExplicitCommandList : public D3D11Command<RunExplicitCommandList> {
+class RunExplicitCommandList : public D3D11ScriptCommand {
 public:
 	xxmi::RunExplicitCommandList portable;
 
 	RunExplicitCommandList() { keeps_binds = true; }
 
 	void finalise() override;
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
 // XXX: If this is ever used for a purpose other than ShaderRegex in the future
 // make sure the unlink_command_lists_and_filter_index function won't break
 // whatever it is you are using it for.
-class RunLinkedCommandList : public D3D11Command<RunLinkedCommandList> {
+class RunLinkedCommandList : public D3D11ScriptCommand {
 public:
 	xxmi::RunLinkedCommandList portable;
 
@@ -140,7 +140,7 @@ public:
 		keeps_binds = true;
 	}
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
@@ -261,7 +261,7 @@ public:
 typedef std::unordered_map<std::wstring, class CustomShader> CustomShaders;
 extern CustomShaders customShaders;
 
-class RunCustomShaderCommand : public D3D11Command<RunCustomShaderCommand> {
+class RunCustomShaderCommand : public D3D11ScriptCommand {
 public:
 	CustomShader *custom_shader;
 
@@ -269,7 +269,7 @@ public:
 		custom_shader(nullptr)
 	{}
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
@@ -1231,14 +1231,14 @@ private:
 };
 
 
-class ResourceFilterCopyOperation : public D3D11Command<ResourceFilterCopyOperation> {
+class ResourceFilterCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceFilterTarget src;
 	ResourceFilterTarget dst;
 	ResourceCopyOptions options;
 
 	void finalise() override;
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 
 private:
 	// The dispatch shape is portable (Core FilterCopy.h); the failed_root
@@ -1272,9 +1272,7 @@ struct ResourceCopyCache {
 	ID3D11View **view = nullptr;
 };
 
-// The copy state and helpers, split from ResourceCopyOperation:
-// its D3D11Command run() is final, so the subclasses with a Run() of their own derive from here.
-class ResourceCopyBase : public D3D11ScriptCommand {
+class ResourceCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	ResourceCopyTarget dst;
@@ -1292,8 +1290,8 @@ public:
 	// logs name the outer command's line instead of a per-draw copy.
 	wstring *log_line = nullptr;
 
-	ResourceCopyBase();
-	~ResourceCopyBase();
+	ResourceCopyOperation();
+	~ResourceCopyOperation();
 
 	void CopyResourceToResource(CommandListState* state, const ResourceCopyInfo& src_info);
 	void CopyResourceToPool(CommandListState* state, const ResourceCopyInfo& src_info);
@@ -1301,8 +1299,12 @@ public:
 	// then releases what the caller got from GetResource():
 	void CopyResolvedSource(CommandListState* state, const ResourceCopyInfo& src_info);
 
-protected:
-	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding);
+	void run(xxmi::ExecutionContext &context) override;
+	// Settles keeps_binds from the parsed destination and options:
+	// they are final once the command is added to its list.
+	// SET_VIEWPORT makes it false.
+	// So does a destination other than a shader resource, a constant buffer, a custom resource or an input assembler slot:
+	void finalise() override;
 
 private:
 	// src_info by value: each destination refines its own copy of it.
@@ -1315,14 +1317,7 @@ private:
 	bool CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
-};
-
-class ResourceCopyOperation : public D3D11Command<ResourceCopyOperation, ResourceCopyBase> {
-public:
-	void Run(CommandListState*);
-	// Settles keeps_binds from the parsed destination and options:
-	// they are final once the command is added to its list.
-	void finalise() override;
+	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding);
 };
 
 // "<stage>-t[$a:$b] = ref PoolFoo[$c:$d]" / "= ref ResourceFoo" / "= null" and
@@ -1330,7 +1325,7 @@ struct SlotRangeBindings;
 
 // "PoolFoo[$c:$d] = ref <stage>-t[$a:$b]" for t, u and cb slots. Bounds are
 // evaluated per run and the whole range goes through one XXGet/Set call.
-class SlotRangeCopyOperation : public D3D11Command<SlotRangeCopyOperation> {
+class SlotRangeCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	ResourceCopyTarget dst;
@@ -1338,7 +1333,7 @@ public:
 
 	~SlotRangeCopyOperation();
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 
 private:
@@ -1364,14 +1359,14 @@ private:
 
 // "PoolFoo[$a:$b] = ref PoolBar[$c:$d]":
 // the equivalent single element line for each element, with unless_null judged per element.
-class PoolRangeCopyOperation : public D3D11Command<PoolRangeCopyOperation> {
+class PoolRangeCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	ResourceCopyTarget dst;
 	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
 
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 
 private:
 	// FORWARD and BACKWARD run the copy, NONE has nothing to copy,
@@ -1383,7 +1378,7 @@ private:
 	void CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index);
 };
 
-class PoolCopyOperation : public D3D11Command<PoolCopyOperation> {
+class PoolCopyOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	ResourceCopyTarget dst;
@@ -1392,7 +1387,7 @@ public:
 	void CopyPoolToPool(CommandListState* state);
 
 	void finalise() override;
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 
 private:
 	// The dispatch shape is portable (Core PoolCopyOperation.h); the pool
@@ -1402,21 +1397,24 @@ private:
 	CustomResourcePool* failed_root = nullptr;
 };
 
-class SnapshotInitialTexturesOperation : public D3D11Command<SnapshotInitialTexturesOperation>
+class SnapshotInitialTexturesOperation : public D3D11ScriptCommand
 {
 public:
-	void Run(CommandListState* state);
+	void run(xxmi::ExecutionContext &context) override;
 };
 
-class RestoreInitialTexturesOperation : public D3D11Command<RestoreInitialTexturesOperation, ResourceCopyBase>
+class RestoreInitialTexturesOperation : public ResourceCopyOperation
 {
 public:
 	RestoreInitialTexturesOperation();
 
-	void Run(CommandListState* state);
+	// Always flushes the pending binds, whatever the destination:
+	void finalise() override { keeps_binds = false; }
+
+	void run(xxmi::ExecutionContext &context) override;
 };
 
-class SlotFilterOperation : public D3D11Command<SlotFilterOperation, ResourceCopyBase>
+class SlotFilterOperation : public ResourceCopyOperation
 {
 public:
 	static constexpr UINT SLOT_COUNT = D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT;
@@ -1425,10 +1423,13 @@ public:
 
 	void OverrideMatchingTextures(CommandListState* state);
 
-	void Run(CommandListState*);
+	// Always flushes the pending binds, whatever the destination:
+	void finalise() override { keeps_binds = false; }
+
+	void run(xxmi::ExecutionContext &context) override;
 };
 
-class LayoutElementOperation : public D3D11Command<LayoutElementOperation> {
+class LayoutElementOperation : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget dst;
 	InputLayoutElementOverride override;
@@ -1436,7 +1437,7 @@ public:
 	LayoutElementOperation() {};
 	~LayoutElementOperation() {};
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 };
 
 class ResourceStagingOperation : public ResourceCopyOperation {
@@ -1488,7 +1489,7 @@ public:
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 };
 
-class ParamOverride : public D3D11Command<ParamOverride, AssignmentCommand> {
+class ParamOverride : public AssignmentCommand {
 public:
 	// Delegates to the portable Core command; the param slot resolves to
 	// &G->config_d3d11.iniParams[idx][component] through the flat IniParamRef slot:
@@ -1501,13 +1502,13 @@ public:
 	}
 
 	void finalise() override;
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 
 private:
 	xxmi::ParamOverride portable;
 };
 
-class VariableAssignment : public D3D11Command<VariableAssignment, AssignmentCommand> {
+class VariableAssignment : public AssignmentCommand {
 public:
 	CommandListVariable *var;
 
@@ -1518,19 +1519,19 @@ public:
 	}
 
 	void finalise() override;
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 
 private:
 	xxmi::VariableAssignment portable;
 };
 
-class PoolVariableOperation : public D3D11Command<PoolVariableOperation, AssignmentCommand> {
+class PoolVariableOperation : public AssignmentCommand {
 public:
 	ResourceCopyTarget dst;
 
 	bool optimise(xxmi::d3d11::D3D11Device* device) override;
 	void finalise() override;
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 
 private:
 	// The variable-write shape is portable (Core PoolVariableOperation.h);
@@ -1538,7 +1539,7 @@ private:
 	xxmi::PoolVariableOperation portable;
 };
 
-class IfCommand : public D3D11Command<IfCommand>, public xxmi::ConditionalBranches {
+class IfCommand : public D3D11ScriptCommand, public xxmi::ConditionalBranches {
 public:
 	CommandListExpression expression;
 	wstring section;
@@ -1549,22 +1550,22 @@ public:
 
 	IfCommand(const wchar_t *section, bool else_if = false);
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
-class CommandPlaceholder : public D3D11Command<CommandPlaceholder> {
+class CommandPlaceholder : public D3D11ScriptCommand {
 public:
 	CommandPlaceholder() { keeps_binds = true; }
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 class ElsePlaceholder : public CommandPlaceholder, public xxmi::ElseMarker {
 };
 
-class CheckTextureOverrideCommand : public D3D11Command<CheckTextureOverrideCommand> {
+class CheckTextureOverrideCommand : public D3D11ScriptCommand {
 public:
 	// For processing command lists in TextureOverride sections:
 	ResourceCopyTarget target;
@@ -1574,7 +1575,7 @@ public:
 		run_pre_and_post_together(false)
 	{}
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
@@ -1597,7 +1598,7 @@ enum class DrawCommandType {
 	AUTO_INDEX_INSTANCE_COUNT,
 };
 
-class DrawCommand : public D3D11Command<DrawCommand> {
+class DrawCommand : public D3D11ScriptCommand {
 public:
 	wstring ini_section;
 	DrawCommandType type;
@@ -1614,10 +1615,10 @@ public:
 		ID3D11Buffer *pBufferForArgs,
 		UINT AlignedByteOffsetForArgs));
 	inline void eval_args(int nargs, INT result[5], CommandListState *state);
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 };
 
-class StoreCommand : public D3D11Command<StoreCommand> {
+class StoreCommand : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	CommandListVariable* var = nullptr;
@@ -1626,7 +1627,7 @@ public:
 
 	wstring ini_section;
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 
 	bool CalculateCopyRegion(
 		const D3D11_BUFFER_DESC& desc,
@@ -1647,7 +1648,7 @@ public:
 	void SetOutputValue(CommandListState* state, float value);
 };
 
-class ClearViewCommand : public D3D11Command<ClearViewCommand> {
+class ClearViewCommand : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget target;
 
@@ -1670,30 +1671,30 @@ public:
 	ID3D11View* create_best_view(ID3D11Resource *resource, CommandListState *state, ResourceCopyInfo info);
 	void clear_unknown_view(ID3D11View*, CommandListState *state);
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 };
 
-class FrameAnalysisChangeOptionsCommand : public D3D11Command<FrameAnalysisChangeOptionsCommand> {
+class FrameAnalysisChangeOptionsCommand : public D3D11ScriptCommand {
 public:
 	FrameAnalysisOptions analyse_options;
 
 	FrameAnalysisChangeOptionsCommand(wstring *val);
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
-class FrameAnalysisDumpCommand : public D3D11Command<FrameAnalysisDumpCommand> {
+class FrameAnalysisDumpCommand : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget target;
 	wstring target_name;
 	FrameAnalysisOptions analyse_options;
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
-class Draw3DMigotoOverlayCommand : public D3D11Command<Draw3DMigotoOverlayCommand> {
+class Draw3DMigotoOverlayCommand : public D3D11ScriptCommand {
 public:
 	wstring ini_section;
 
@@ -1701,7 +1702,7 @@ public:
 		ini_section(section)
 	{}
 
-	void Run(CommandListState*);
+	void run(xxmi::ExecutionContext &context) override;
 };
 
 bool ParseRunExplicitCommandList(const wchar_t *section,
