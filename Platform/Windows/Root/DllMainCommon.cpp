@@ -9,6 +9,7 @@
 #include "../../../Graphics/Common/log.h"
 #include "../../../Graphics/DirectX11/globals.h"
 #include "../../../Graphics/DirectX11/IniHandler.h"
+#include "../../../Graphics/DirectX11/Commands/CommandList.h"
 #include "../../../Script/Host/IniHost.h"
 #include "../Os/ModuleHandle.h"
 #include "../Os/ReShadeRuntime.hpp"

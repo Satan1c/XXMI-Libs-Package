@@ -1,4 +1,5 @@
 #include "ShaderRegex.h"
+#include "../Commands/CommandList.h"
 #include "../globals.h" // For ShaderOverride; move to a separate header (see backlog)
 #include "../../Common/log.h"
 #include "../../../Core/ShaderStage.h"

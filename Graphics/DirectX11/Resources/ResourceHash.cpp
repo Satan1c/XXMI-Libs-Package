@@ -7,6 +7,7 @@
 #include "../../Common/log.h"
 #include "../util.h"
 #include "../globals.h"
+#include "../Commands/CommandList.h"
 #include "../Diagnostics/profiling.h"
 #include "../Diagnostics/Overlay.h"
 

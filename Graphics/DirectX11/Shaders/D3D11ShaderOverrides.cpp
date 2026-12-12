@@ -3,6 +3,7 @@
 #include "../D3D11Device.h"
 #include "../../Common/log.h"
 #include "../globals.h"
+#include "../D3D11ScriptBackend.h"
 #include "../Diagnostics/profiling.h"
 #include "ShaderRegex.h"
 #include "ShaderBytecodeRecord.h"

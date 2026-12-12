@@ -1,6 +1,7 @@
 #pragma once
 
 #include "D3D11Device.h"
+#include "D3D11ScriptBackend.h"
 #include "../../Script/Host/IniHost.h"
 #include "../../Script/Ini/IniDocument.h"
 #include "../../Graphics/DirectX11/Input/input.h"

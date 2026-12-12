@@ -4,6 +4,7 @@
 #include "../../../Core/Hunting/VisitedBuffers.h"
 #include "../../Common/log.h"
 #include "../globals.h"
+#include "../D3D11ScriptBackend.h"
 #include "../Diagnostics/profiling.h"
 
 void xxmi::d3d11::D3D11Context::DeferInputLayoutOverride(xxmi::d3d11::D3D11InputLayout* pInputLayout)

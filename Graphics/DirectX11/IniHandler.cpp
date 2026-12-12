@@ -22,6 +22,7 @@
 #include "../Common/log.h"
 #include "globals.h"
 #include "Commands/Override.h"
+#include "Commands/CommandList.h"
 #include "Commands/BindHazards.h"
 #include "D3D11DispatchDevice.h"
 #include "Diagnostics/Hunting.h"

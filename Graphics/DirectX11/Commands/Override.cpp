@@ -2,6 +2,7 @@
 
 #include "../globals.h"
 #include "../IniHandler.h"
+#include "CommandList.h"
 
 #include <strsafe.h>
 #include <algorithm>

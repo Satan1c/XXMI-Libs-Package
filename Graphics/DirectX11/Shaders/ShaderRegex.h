@@ -1,15 +1,22 @@
 #pragma once
 
-#include "../Commands/CommandList.h"
+#include "../Commands/CommandListType.h"
+#include "../util.h"
 #include "../../../Core/ShaderRegexText.h"
 
+#include <array>
+#include <cfloat>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
+#include <d3d11_1.h>
 #include <pcre2.h>
+
+namespace xxmi { class RunLinkedCommandList; }
 
 enum class ShaderRegexCache {
 	NO_CACHE,

@@ -1,5 +1,6 @@
 #include "profiling.h"
 #include "../globals.h"
+#include "../Commands/CommandList.h"
 
 #include <algorithm>
 
