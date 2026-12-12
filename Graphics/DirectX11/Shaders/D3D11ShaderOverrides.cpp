@@ -375,14 +375,17 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	vector<byte_t> patched_bytecode;
 	DeferredReplacementSnapshot snapshot;
 
+	// Phase (a)
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	const bool wanted = snapshot_deferred_replacement(shader, &snapshot);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 	if (!wanted)
 		return;
 
+	// Phase (b)
 	ShaderRegexCacheHit hit = read_deferred_replacement(snapshot, hash, shader_type);
 
+	// Phase (c)
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	orig_info = recheck_deferred_replacement(shader, snapshot);
 	if (!orig_info || !resolve_deferred_bytecode(orig_info, &hit, hash, shader_type, &tagline, &patched_bytecode)) {
@@ -390,13 +393,19 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		return;
 	}
 
-	// The patch above stays under the lock:
-	// it reads and links shader_regex_groups, which a config reload can clear.
+	// Phase (c) resolve_deferred_bytecode() stays under the lock:
+	// it reads and links shader_regex_groups, which a config reload can clear,
+	// and writes mShaderModelCache.
 	// Both surviving paths converge here deliberately:
 	// the cache-PATCH case brings the bytecode read from the blob,
 	// and the analysis case brings the freshly assembled bytecode.
 	// So the bind logic below is shared rather than duplicated per verdict.
-	// The driver call can be slow and Create* is free-threaded (mOrigDevice1 is the unwrapped device),
+
+	// Linking our own ShaderOverride bumped the generation: take it again while still locked,
+	// so the publish recheck only reacts to a reload that happens while we are unlocked.
+	snapshot.override_generation = G->shaders_d3d11.shader_override_generation;
+
+	// Phase (d): the driver call can be slow and Create* is free-threaded (mOrigDevice1 is the unwrapped device),
 	// so make it without the global lock.
 	// The linkage is referenced: another thread can release the map entry while we are unlocked.
 	linkage = orig_info->linkage;
@@ -414,6 +423,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		return;
 	}
 
+	// Phase (e)
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	CleanupShaderMaps(patched_shader);
 	patched_shader = static_cast<ID3D11Shader*>(publish_deferred_replacement(shader, snapshot, patched_shader, tagline, hash, shader_type));
