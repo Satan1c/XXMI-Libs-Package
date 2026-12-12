@@ -5,12 +5,36 @@
 #include <vector>
 #include <windows.h>
 
-// Shared on-disk storage machinery for the packed shader caches (the ShaderRegex cache today,
-// the ShaderBytecodeRecord ledger next). A cache is a pair of files:
+#include "../../../Core/BlobStoreFormat.h"
+
+// Shared on-disk storage machinery for the packed shader caches (the ShaderRegex cache and the ShaderBytecodeRecord ledger).
+// A cache is a pair of files:
 // a small fully-indexed metadata file (loaded wholesale) and a grow-only binary blob of shader bytecode.
-// The blob is streamed through a small sliding window on demand so it never has to be loaded into memory,
+// The blob is read on demand a block at a time, so it never has to be loaded into memory as a whole,
 // and both files share the same compaction story:
 // when the cache's generation changes the whole pair is wiped and recreated from scratch.
+//
+// Two constraints a caller must respect:
+//
+//   - Exactly one generation is kept.
+//     There is no second generation to fall back to, so a generation change costs a full re-analysis of every shader.
+//   - The pair is not safe against two XXMI processes sharing one cache directory.
+//     Each process positions its appends at a blob_logical_end read from the metadata it loaded,
+//     so the two interleave and overwrite each other's blocks.
+//     The failure mode is garbage bytecode, not memory corruption:
+//     reads are bounds-checked against blob_logical_end (see read) and again on load,
+//     and a garbage block fails at CreateShader.
+//     Sharing a cache directory across concurrent instances is therefore unsupported;
+//     give each instance its own cache_directory if that ever comes up.
+//
+// Design intent, since it explains the read policy and is easy to get wrong:
+// this cache must serve *any* shader at *any* offset in *any* order,
+// because what needs to be fast is a warm cache start against a game's whole shader set, not a hot working set.
+// Order-independence is the requirement, not an optimisation.
+// Blocks happen to be appended in order of first appearance, so a warm start tends to read forward,
+// and read() exploits that as a bonus -- but only after observing forward progress,
+// so that random order silently degrades to one read per block instead of misbehaving.
+// The design deliberately does not depend on the access order being knowable in advance.
 class BlobStore {
 public:
 	~BlobStore();
@@ -38,10 +62,36 @@ public:
 	// served from the sliding window when the range is still resident and otherwise from disk:
 	bool read(uint64_t offset, uint32_t size, uint8_t *dst);
 
-	// The blob block alignment and sliding window size.
-	// Kept out of the on-disk format (the blob only ever advertises its logical end via the metadata header):
-	static constexpr uint64_t block_alignment() { return 4096; }
-	static constexpr uint64_t window_size() { return 1 << 20; }
+	// The blob block alignment and the read-ahead target.
+	// Kept out of the on-disk format (the blob only ever advertises its logical end via the metadata header).
+	//
+	// block_alignment() is load-bearing: append() pads every block up to it, so changing it silently invalidates existing blobs.
+	// It shapes the on-disk layout only.
+	// read() deliberately ignores it: the window-hit test keys off the requested size,
+	// so a rounded-up read cannot turn a miss into a hit and would only inflate the transferred bytes.
+	//
+	// read_ahead_size() is a *target*, not a limit and not a cap.
+	// read() only reads this much when the caller is walking forward from the block it already has resident;
+	// an isolated or backwards read fetches just the one block, and a request larger than this is always served in full.
+	//
+	// The value is a d3dx.ini setting (shader_cache_read_ahead) rather than a constant:
+	// the trade-off is workload-dependent and not observable from the cache itself, so it has to be tunable on a real game.
+	// It is a process-wide atomic because the read path runs without the cache mutex and a config reload may write it concurrently.
+	//
+	// Bounded on both ends, because the ini value is an int and untrusted:
+	// 0 is a legitimate "no read-ahead" (correct, but reuses nothing),
+	// and the upper bound keeps a fat-fingered value from turning one miss into a multi-megabyte read.
+	static constexpr uint64_t read_ahead_min() { return 0; }
+	static constexpr uint64_t read_ahead_max() { return 4 * 1024 * 1024; }
+	static constexpr uint64_t read_ahead_default() { return 128 * 1024; }
+	static uint64_t clamp_read_ahead(uint64_t v)
+	{
+		return v < read_ahead_min() ? read_ahead_min()
+				: (v > read_ahead_max() ? read_ahead_max() : v);
+	}
+	static uint64_t read_ahead_size();
+	static void set_read_ahead_size(uint64_t size);
+	static constexpr uint64_t block_alignment() { return xxmi::core::BLOB_STORE_BLOCK_ALIGNMENT; }
 
 private:
 	bool ensure_open(bool create);
@@ -63,3 +113,9 @@ bool shader_store_metadata_write(const wchar_t *path, const void *data, size_t s
 // Reads the entire metadata file into out.
 // The caller owns the format and is responsible for validating the size and contents:
 bool shader_store_metadata_read(const wchar_t *path, std::vector<uint8_t> *out);
+
+// Deletes one file of a cache pair, logging if it could not be removed.
+// A missing file is not an error (the common case on a first run).
+// Anything else means a stale file will survive a generation wipe,
+// which is benign - the .dat gets replaced and the orphaned blob is never referenced again - so this only warns rather than failing the wipe.
+void shader_store_delete(const wchar_t *path);

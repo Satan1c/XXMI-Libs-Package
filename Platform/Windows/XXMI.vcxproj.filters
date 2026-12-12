@@ -358,6 +358,9 @@
     <ClCompile Include="..\..\Core\ShaderBytecodeRecordFormat.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\ShaderBytecodeValidation.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -779,6 +782,12 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ShaderBytecodeRecordFormat.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderBytecodeValidation.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\BlobStoreFormat.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ShaderStage.h">

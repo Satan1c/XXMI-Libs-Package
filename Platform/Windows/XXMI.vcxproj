@@ -212,6 +212,7 @@
     <ClCompile Include="..\..\Core\PoolIndex.cpp" />
     <ClCompile Include="..\..\Core\ShaderRegexCacheFormat.cpp" />
     <ClCompile Include="..\..\Core\ShaderBytecodeRecordFormat.cpp" />
+    <ClCompile Include="..\..\Core\ShaderBytecodeValidation.cpp" />
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp" />
     <ClCompile Include="..\..\Core\BindHazardBarrier.cpp" />
     <ClCompile Include="..\..\Core\BoundSlotTable.cpp" />
@@ -360,6 +361,8 @@
     <ClInclude Include="..\..\Core\ShaderRegexText.h" />
     <ClInclude Include="..\..\Core\ShaderRegexCacheFormat.h" />
     <ClInclude Include="..\..\Core\ShaderBytecodeRecordFormat.h" />
+    <ClInclude Include="..\..\Core\ShaderBytecodeValidation.h" />
+    <ClInclude Include="..\..\Core\BlobStoreFormat.h" />
     <ClInclude Include="..\..\Core\ShaderStage.h" />
     <ClInclude Include="..\..\Core\TextCompare.h" />
     <ClInclude Include="..\..\Core\ClipToLines.h" />

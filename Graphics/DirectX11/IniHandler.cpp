@@ -27,6 +27,7 @@
 #include "Diagnostics/Hunting.h"
 #include "Shaders/ShaderRegex.h"
 #include "Shaders/ShaderBytecodeRecord.h"
+#include "Shaders/ShaderStore.h"
 #include "../../Platform/Windows/Os/cursor.h"
 #include <chrono>
 
@@ -4414,6 +4415,19 @@ static void LoadRenderingGlobals()
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
 	G->shaders.DISABLE_REGEX_CACHE = GetIniBool(L"Rendering", L"disable_shader_regex_cache", false, nullptr);
+
+	// Read-ahead target for the packed cache blob, in bytes. 0 disables it.
+	// Clamped here as well as at the read site so a bad value is rejected once, rather than silently on every read.
+	int read_ahead = GetIniInt(L"Rendering", L"shader_cache_read_ahead", (int)BlobStore::read_ahead_default(), nullptr);
+	if (read_ahead < 0) {
+		LogWarning("shader_cache_read_ahead: %d is negative, using 0 (read-ahead off)\n", read_ahead);
+		read_ahead = 0;
+	}
+	uint64_t clamped = BlobStore::clamp_read_ahead((uint64_t)read_ahead);
+	if (clamped != (uint64_t)read_ahead)
+		LogWarning("shader_cache_read_ahead: %d exceeds the %Iu byte maximum, clamping\n",
+				read_ahead, BlobStore::read_ahead_max());
+	BlobStore::set_read_ahead_size(clamped);
 	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, nullptr);
 	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, nullptr);
 

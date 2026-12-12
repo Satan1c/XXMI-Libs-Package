@@ -95,6 +95,56 @@ static void test_rejects_bad_records()
 	// Breaking the sort order (the VS record now sorts after the PS ones):
 	b = with_entry([](ShaderBytecodeRecordEntry &e) { e.stage = ShaderStage::CS; });
 	assert(!index.parse(b.data(), b.size()));
+
+	// Blocks are always aligned, so a range that is merely in bounds is still corrupt:
+	b = with_entry([](ShaderBytecodeRecordEntry &e) { e.blob_offset = 4097; });
+	assert(!index.parse(b.data(), b.size()));
+
+	// A record left with blob_size 0 by a failed append is tolerated, so save() can repair it:
+	b = with_entry([](ShaderBytecodeRecordEntry &e) { e.blob_size = 0; e.blob_offset = 5; });
+	assert(index.parse(b.data(), b.size()));
+}
+
+static void test_parse_recovers_epoch()
+{
+	std::vector<uint8_t> bytes = build();
+	ShaderBytecodeRecordFileHeader h;
+	std::memcpy(&h, bytes.data(), sizeof(h));
+	h.next_epoch = 1;
+	h.reserved = 0xdeadbeef;
+	std::memcpy(bytes.data(), &h, sizeof(h));
+
+	ShaderBytecodeRecordIndex index;
+	assert(index.parse(bytes.data(), bytes.size()));
+
+	// The newest record was last seen at epoch 7, so the next save must stamp above it:
+	assert(index.header.next_epoch == 7);
+	assert(index.header.reserved == 0);
+}
+
+static void test_rebase_epochs_before_wrap()
+{
+	ShaderBytecodeRecordIndex index;
+	index.reset();
+
+	index.find_or_insert(ShaderStage::PS, 1)->last_seen = 900;
+	index.find_or_insert(ShaderStage::PS, 2)->last_seen = 100;
+	index.find_or_insert(ShaderStage::VS, 3)->last_seen = 500;
+
+	index.rebase_epochs_before_wrap();
+	assert(index.find(ShaderStage::PS, 1)->last_seen == 900);
+
+	index.header.next_epoch = UINT32_MAX;
+	index.rebase_epochs_before_wrap();
+
+	// Recency order survives and the counter has room again:
+	assert(index.header.next_epoch == 3);
+	assert(index.find(ShaderStage::PS, 2)->last_seen == 1);
+	assert(index.find(ShaderStage::VS, 3)->last_seen == 2);
+	assert(index.find(ShaderStage::PS, 1)->last_seen == 3);
+
+	for (size_t i = 1; i < index.records.size(); i++)
+		assert(shader_bytecode_record_less(index.records[i - 1], index.records[i]));
 }
 
 static void test_prune_keeps_recent_and_sorted()
@@ -119,11 +169,31 @@ static void test_prune_keeps_recent_and_sorted()
 		assert(index.find(ShaderStage::PS, e.hash));
 }
 
+static void test_prune_one_over_cap_drops_the_oldest()
+{
+	ShaderBytecodeRecordIndex index;
+	index.reset();
+
+	for (uint32_t i = 0; i < 5; i++)
+		index.find_or_insert(ShaderStage::PS, i)->last_seen = 10 + i;
+	index.find(ShaderStage::PS, 2)->last_seen = 1;
+
+	assert(index.prune_oldest(4));
+	assert(index.records.size() == 4);
+	assert(!index.find(ShaderStage::PS, 2));
+
+	for (size_t i = 1; i < index.records.size(); i++)
+		assert(shader_bytecode_record_less(index.records[i - 1], index.records[i]));
+}
+
 int main()
 {
 	test_roundtrip_and_find();
 	test_rejects_bad_files();
 	test_rejects_bad_records();
+	test_parse_recovers_epoch();
+	test_rebase_epochs_before_wrap();
 	test_prune_keeps_recent_and_sorted();
+	test_prune_one_over_cap_drops_the_oldest();
 	return 0;
 }

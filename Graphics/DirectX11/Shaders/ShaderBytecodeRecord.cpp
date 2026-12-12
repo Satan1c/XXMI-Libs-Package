@@ -3,13 +3,16 @@
 #include "../globals.h"
 #include "../../Common/log.h"
 #include "../../../Core/ShaderBytecodeRecordFormat.h"
+#include "../../../Core/ShaderBytecodeValidation.h"
 
+#include <atomic>
 #include <mutex>
 
 using xxmi::core::SHADER_BYTECODE_RECORD_MAX;
 using xxmi::core::ShaderBytecodeRecordEntry;
 using xxmi::core::ShaderBytecodeRecordIndex;
 using xxmi::core::ShaderStage;
+using xxmi::core::shader_bytecode_matches_stage;
 using xxmi::core::shader_stage_from_label;
 
 // Similar in spirit to ShaderRegexCacheStore,
@@ -26,9 +29,16 @@ public:
 	// Called from the per-frame seam, exactly like the ShaderRegex cache:
 	bool flush();
 
+	// Safe to call without the mutex.
+	// The per-frame flush uses this to skip the lock entirely when there is nothing to write:
+	bool is_dirty() const { return metadata_dirty.load(std::memory_order_relaxed); }
+
 private:
 	bool loaded = false;
-	bool metadata_dirty = false;
+	std::wstring metadata_path;
+
+	// Atomic so is_dirty() can be read without the mutex; every mutation still happens under shader_bytecode_record_mutex:
+	std::atomic<bool> metadata_dirty{ false };
 	ShaderBytecodeRecordIndex index;
 
 	BlobStore blob;
@@ -59,11 +69,7 @@ void ShaderBytecodeRecordStore::get_paths(wchar_t *dat_path, wchar_t *blob_path)
 
 bool ShaderBytecodeRecordStore::persist_metadata()
 {
-	wchar_t dat_path[MAX_PATH];
-
-	metadata_dirty = false;
-
-	get_paths(dat_path, nullptr);
+	const wchar_t *dat_path = metadata_path.c_str();
 
 	// The metadata is persisted atomically by shader_store_metadata_write().
 	// The blob is always appended to *before* this runs,
@@ -75,9 +81,15 @@ bool ShaderBytecodeRecordStore::persist_metadata()
 				dat_path, index.header.record_count, out.size());
 		return false;
 	}
+
+	// Cleared only after a successful write so a failed flush is retried:
+	metadata_dirty = false;
 	return true;
 }
 
+// Trust boundary for a file that may be truncated, corrupt or tampered with.
+// index.parse() validates everything before adopting it,
+// so a false return leaves the index exactly as it was.
 bool ShaderBytecodeRecordStore::metadata_load(const wchar_t *dat_path)
 {
 	std::vector<uint8_t> buf;
@@ -105,15 +117,13 @@ void ShaderBytecodeRecordStore::wipe_files()
 
 	reset_state();
 
-	DeleteFile(dat_path);
-	DeleteFile(blob_path);
+	shader_store_delete(dat_path);
+	shader_store_delete(blob_path);
 }
 
 bool ShaderBytecodeRecordStore::create_metadata()
 {
-	wchar_t dat_path[MAX_PATH];
-
-	get_paths(dat_path, nullptr);
+	const wchar_t *dat_path = metadata_path.c_str();
 
 	index.reset();
 	loaded = true;
@@ -134,7 +144,9 @@ bool ShaderBytecodeRecordStore::ensure_valid(bool create_if_missing)
 	wchar_t dat_path[MAX_PATH], blob_path[MAX_PATH];
 
 	get_paths(dat_path, blob_path);
-	blob.set_path(blob_path);
+	if (blob.set_path(blob_path))
+		reset_state();
+	metadata_path = dat_path;
 
 	if (loaded) {
 		blob.set_logical_end(index.header.blob_size);
@@ -187,7 +199,8 @@ bool ShaderBytecodeRecordStore::load(UINT64 hash, const wchar_t *shader_type, st
 		return false;
 
 	bytecode->resize(record->blob_size);
-	return blob.read(record->blob_offset, record->blob_size, bytecode->data());
+	return blob.read(record->blob_offset, record->blob_size, bytecode->data())
+			&& shader_bytecode_matches_stage(bytecode->data(), bytecode->size(), stage);
 }
 
 void ShaderBytecodeRecordStore::save(UINT64 hash, const wchar_t *shader_type, const std::vector<uint8_t> *bytecode)
@@ -196,7 +209,7 @@ void ShaderBytecodeRecordStore::save(UINT64 hash, const wchar_t *shader_type, co
 
 	if (!G->shaders.SHADER_CACHE_PATH[0] || !G->shaders.CACHE_SHADERS)
 		return;
-	if (!bytecode || bytecode->empty())
+	if (!bytecode || bytecode->empty() || bytecode->size() > UINT32_MAX)
 		return;
 
 	ShaderStage stage = shader_stage_from_label(shader_type);
@@ -208,13 +221,26 @@ void ShaderBytecodeRecordStore::save(UINT64 hash, const wchar_t *shader_type, co
 		return;
 	}
 
+	// Keeps recency ordering meaningful for long-lived ledgers at rollover.
+	// Must run before any record pointer is taken, since it re-sorts the records:
+	index.rebase_epochs_before_wrap();
+
 	record = index.find(stage, hash);
-	if (record) {
+	if (record && record->blob_size) {
 		// Already in the ledger - just refresh its recency and access count
 		// (the bytecode is identical so no new blob block is needed):
-		record->last_seen = (uint32_t)++index.header.next_epoch;
-		record->access_count++;
+		record->last_seen = ++index.header.next_epoch;
+		if (record->access_count != UINT32_MAX)
+			record->access_count++;
 		metadata_dirty = true;
+		return;
+	}
+
+	// Validate before appending: load() refuses anything this rejects, so persisting it would only strand a dead block.
+	// An unledgered shader just costs a re-analysis next session; a poisoned ledger costs every session:
+	if (!shader_bytecode_matches_stage(bytecode->data(), bytecode->size(), stage)) {
+		LogWarning("ShaderBytecodeRecord: save %S %016I64x skipped - not valid %S bytecode\n",
+				shader_type, hash, shader_type);
 		return;
 	}
 
@@ -225,15 +251,19 @@ void ShaderBytecodeRecordStore::save(UINT64 hash, const wchar_t *shader_type, co
 		return;
 	}
 
-	// Insert only once the bytecode is on disk,
-	// so a failed append can't leave a record pointing at nothing:
+	// Publish only after the append succeeds; failed writes must be retryable:
 	record = index.find_or_insert(stage, hash);
 	record->blob_offset = blob_offset;
 	record->blob_size = (uint32_t)bytecode->size();
-	record->last_seen = (uint32_t)++index.header.next_epoch;
+	record->last_seen = ++index.header.next_epoch;
 	record->access_count = 1;
 	record->flags = 0;
 	index.header.blob_size = blob.logical_end();
+
+	// Must come after the last use of record: pruning can erase the vector's elements, which invalidates the pointer.
+	// The cap is also enforced after a load, but a single long session can cross it without ever reloading,
+	// and this ledger is generation-independent so nothing else would trim it:
+	index.prune_oldest(SHADER_BYTECODE_RECORD_MAX);
 
 	LogWarning("ShaderBytecodeRecord: saved %S %016I64x at blob offset %Iu (%u bytes)\n",
 			shader_type, hash, (uint64_t)blob_offset, (unsigned)bytecode->size());
@@ -263,6 +293,11 @@ bool shader_bytecode_record_load(UINT64 hash, const wchar_t *shader_type, std::v
 
 bool shader_bytecode_record_flush()
 {
+	// Checked before taking the mutex, as in shader_regex_cache_flush():
+	// a no-op flush should never block behind another thread's file I/O:
+	if (!shader_bytecode_record_store.is_dirty())
+		return true;
+
 	std::lock_guard<std::mutex> lock(shader_bytecode_record_mutex);
 	return shader_bytecode_record_store.flush();
 }

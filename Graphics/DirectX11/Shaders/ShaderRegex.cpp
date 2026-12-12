@@ -435,7 +435,7 @@ bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* 
 
 		// Map the DXBC version token's type field to the stage table;
 		// unknown types fall back to the table's "xx" row, as before:
-		const char* prefix = xxmi::core::shader_stage_info_at(xxmi::core::shader_stage_from_dxil_type(type)).model_prefix;
+		const char* prefix = xxmi::core::shader_stage_info_at(xxmi::core::shader_stage_from_dxbc_type(type)).model_prefix;
 
 		char buf[16];
 		snprintf(buf, sizeof(buf), "%s_%u_%u", prefix, major, minor);
@@ -490,7 +490,7 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, std::
 	}
 }
 
-bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline)
+bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result)
 {
 	ShaderRegexGroups::iterator i;
 	ShaderRegexGroup *group;
@@ -532,7 +532,10 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 	// way we can skip checking for a match next time when we know there
 	// won't be any. This only saves the metadata - the caller will use
 	// save_shader_regex_cache_bin to save the assembled binary.
-	save_shader_regex_cache_meta(hash, shader_type, &match_ids, patched, asm_text, tagline);
+	//
+	// Skipped for the hunting/dump path, which works from its own disassembly of the original shader rather than this analysis.
+	if (cache_result)
+		save_shader_regex_cache_meta(hash, shader_type, &match_ids, patched, asm_text, tagline);
 
 	return patched;
 }

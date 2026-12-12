@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "BlobStoreFormat.h"
+
 namespace xxmi::core {
 
 bool shader_regex_cache_record_less(const ShaderRegexCacheRecord &a, const ShaderRegexCacheRecord &b)
@@ -12,19 +14,15 @@ bool shader_regex_cache_record_less(const ShaderRegexCacheRecord &a, const Shade
 	return a.hash < b.hash;
 }
 
-// Overflow safe: the offsets come from a file that may have been tampered with.
-static bool range_within(uint64_t offset, uint64_t length, uint64_t total)
-{
-	return offset <= total && length <= total - offset;
-}
-
 static bool record_valid(const ShaderRegexCacheRecord &r, const ShaderRegexCacheHeader &header)
 {
 	if (r.shader_type >= ShaderStage::COUNT)
 		return false;
-	if (r.match_count && !range_within(r.match_pool_index, r.match_count, header.match_pool_count))
+	if (!blob_store_range_valid(r.match_pool_index, r.match_count, header.match_pool_count))
 		return false;
-	if (r.blob_size && !range_within(r.blob_offset, r.blob_size, header.blob_size))
+	if (!blob_store_block_valid(r.blob_offset, r.blob_size, header.blob_size))
+		return false;
+	if (r.patched > 1 || (r.patched && !r.match_count))
 		return false;
 	return true;
 }
