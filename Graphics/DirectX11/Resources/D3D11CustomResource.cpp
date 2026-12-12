@@ -4,6 +4,7 @@
 #include "../globals.h"
 
 #include <algorithm>
+#include <vector>
 
 CustomResource::CustomResource() :
 	resource(nullptr),
@@ -174,28 +175,31 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	// parameters while probing the hardware before it settles on the one
 	// it will actually use.
 
-	LockResourceCreationMode();
-
+	// File loads take the lock themselves, around resource creation only:
+	// file I/O must never run while it is held.
 	if (!filename.empty()) {
 		LoadFromFile(mOrigDevice1);
-	} else {
-		switch (override_type) {
-			case CustomResourceType::BUFFER:
-			case CustomResourceType::STRUCTURED_BUFFER:
-			case CustomResourceType::RAW_BUFFER:
-				SubstantiateBuffer(mOrigDevice1, nullptr, 0);
-				break;
-			case CustomResourceType::TEXTURE1D:
-				SubstantiateTexture1D(mOrigDevice1);
-				break;
-			case CustomResourceType::TEXTURE2D:
-			case CustomResourceType::CUBE:
-				SubstantiateTexture2D(mOrigDevice1);
-				break;
-			case CustomResourceType::TEXTURE3D:
-				SubstantiateTexture3D(mOrigDevice1);
-				break;
-		}
+		return;
+	}
+
+	LockResourceCreationMode();
+
+	switch (override_type) {
+		case CustomResourceType::BUFFER:
+		case CustomResourceType::STRUCTURED_BUFFER:
+		case CustomResourceType::RAW_BUFFER:
+			SubstantiateBuffer(mOrigDevice1, nullptr, 0);
+			break;
+		case CustomResourceType::TEXTURE1D:
+			SubstantiateTexture1D(mOrigDevice1);
+			break;
+		case CustomResourceType::TEXTURE2D:
+		case CustomResourceType::CUBE:
+			SubstantiateTexture2D(mOrigDevice1);
+			break;
+		case CustomResourceType::TEXTURE3D:
+			SubstantiateTexture3D(mOrigDevice1);
+			break;
 	}
 
 	UnlockResourceCreationMode();
@@ -225,7 +229,9 @@ void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 		goto out_delete;
 	}
 
+	LockResourceCreationMode();
 	SubstantiateBuffer(mOrigDevice1, &buf, size);
+	UnlockResourceCreationMode();
 
 	buf_size = (UINT)size;
 
@@ -295,10 +301,38 @@ DirectX::DDS_LOADER_FLAGS CustomResource::GetDDSFlags()
 	}
 }
 
+static HRESULT ReadFileToMemory(const wstring &filename, std::vector<uint8_t> &data)
+{
+	LARGE_INTEGER size;
+	DWORD read_size;
+	HRESULT hr = S_OK;
+
+	HANDLE f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (f == INVALID_HANDLE_VALUE)
+		return HRESULT_FROM_WIN32(GetLastError());
+
+	if (!GetFileSizeEx(f, &size))
+		hr = HRESULT_FROM_WIN32(GetLastError());
+	else if (size.QuadPart > MAXDWORD)
+		hr = HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+
+	if (SUCCEEDED(hr)) {
+		data.resize((size_t)size.QuadPart);
+		if (!ReadFile(f, data.data(), (DWORD)size.QuadPart, &read_size, 0))
+			hr = HRESULT_FROM_WIN32(GetLastError());
+		else if (read_size != size.QuadPart)
+			hr = HRESULT_FROM_WIN32(ERROR_HANDLE_EOF);
+	}
+
+	CloseHandle(f);
+	return hr;
+}
+
 void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 {
 	wstring ext;
 	HRESULT hr;
+	std::vector<uint8_t> data;
 
 	switch (override_type) {
 		case CustomResourceType::BUFFER:
@@ -333,19 +367,32 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	// Needs to be called at some point before CreateXXXTextureFromFile:
 	EnsureCOM();
 
+	// All file I/O happens before the lock.
+	// GetWICFlags reads the file itself (PNG colour space probe).
 	ext = filename.substr(filename.rfind(L"."));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = DirectX::CreateDDSTextureFromFileEx(mOrigDevice1,
-				filename.c_str(), 0,
-				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-				GetDDSFlags(), &resource, nullptr, nullptr);
+		hr = ReadFileToMemory(filename, data);
+		if (SUCCEEDED(hr)) {
+			LockResourceCreationMode();
+			hr = DirectX::CreateDDSTextureFromMemoryEx(mOrigDevice1,
+					data.data(), data.size(), 0,
+					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
+					GetDDSFlags(), &resource, nullptr, nullptr);
+			UnlockResourceCreationMode();
+		}
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = DirectX::CreateWICTextureFromFileEx(mOrigDevice1,
-				filename.c_str(), 0,
-				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-				GetWICFlags(filename), &resource, nullptr);
+		hr = ReadFileToMemory(filename, data);
+		if (SUCCEEDED(hr)) {
+			DirectX::WIC_LOADER_FLAGS wic_flags = GetWICFlags(filename);
+			LockResourceCreationMode();
+			hr = DirectX::CreateWICTextureFromMemoryEx(mOrigDevice1,
+					data.data(), data.size(), 0,
+					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
+					wic_flags, &resource, nullptr);
+			UnlockResourceCreationMode();
+		}
 	}
 	if (SUCCEEDED(hr)) {
 		device = mOrigDevice1;
