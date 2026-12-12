@@ -1,17 +1,10 @@
 #pragma once
 
-#include <algorithm>
-#include <cwctype>
+#include "../../Core/TextCompare.h"
+
 #include <string_view>
 
 namespace xxmi {
-
-inline bool StartsWithNoCase(std::wstring_view text, std::wstring_view prefix)
-{
-	return text.size() >= prefix.size() &&
-		std::equal(prefix.begin(), prefix.end(), text.begin(),
-			[](wchar_t a, wchar_t b) { return std::towlower(a) == std::towlower(b); });
-}
 
 // Length of a leading "post " or "pre " command list keyword, or 0 if there is none.
 // Sets `post` when it is given and a keyword was found.

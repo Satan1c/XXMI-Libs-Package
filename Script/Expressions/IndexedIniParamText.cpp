@@ -3,6 +3,7 @@
 #include <cwctype>
 
 #include "ExpressionLexer.h"
+#include "../../Core/TextCompare.h"
 #include "../Ini/TimingPrefix.h"
 
 namespace xxmi {
