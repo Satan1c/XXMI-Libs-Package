@@ -329,6 +329,8 @@ static constexpr EnumName_t<const wchar_t *, CustomResourceBindFlags> CustomReso
 static_assert((int)DataCacheBindFlags::VERTEX_BUFFER == D3D11_BIND_VERTEX_BUFFER);
 static_assert((int)DataCacheBindFlags::INDEX_BUFFER == D3D11_BIND_INDEX_BUFFER);
 static_assert((int)DataCacheBindFlags::CONSTANT_BUFFER == D3D11_BIND_CONSTANT_BUFFER);
+static_assert((int)DataCacheBindFlags::SHADER_RESOURCE == D3D11_BIND_SHADER_RESOURCE);
+static_assert((int)DataCacheBindFlags::UNORDERED_ACCESS == D3D11_BIND_UNORDERED_ACCESS);
 
 class ResourceFilter
 {

@@ -23,14 +23,18 @@ enum class DataCacheBindFlags {
 	VERTEX_BUFFER = 0x1,
 	INDEX_BUFFER = 0x2,
 	CONSTANT_BUFFER = 0x4,
+	SHADER_RESOURCE = 0x8,
+	UNORDERED_ACCESS = 0x80,
 
-	ALL_MASK = 0x1 | 0x2 | 0x4,
+	ALL_MASK = 0x1 | 0x2 | 0x4 | 0x8 | 0x80,
 };
 SENSIBLE_ENUM(DataCacheBindFlags);
 static constexpr xxmi::EnumName_t<const wchar_t*, DataCacheBindFlags> DataCacheBindFlagNames[] = {
 	{L"vertex_buffer", DataCacheBindFlags::VERTEX_BUFFER},
 	{L"index_buffer", DataCacheBindFlags::INDEX_BUFFER},
 	{L"constant_buffer", DataCacheBindFlags::CONSTANT_BUFFER},
+	{L"shader_resource", DataCacheBindFlags::SHADER_RESOURCE},
+	{L"unordered_access", DataCacheBindFlags::UNORDERED_ACCESS},
 	{L"all", DataCacheBindFlags::ALL_MASK},
 	{nullptr, DataCacheBindFlags::INVALID} // End of list marker
 };
