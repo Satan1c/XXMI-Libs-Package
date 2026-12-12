@@ -44,10 +44,10 @@ static void log_pcre2_error_nonl(int err, const char *fmt, ...)
 	pcre2_get_error_message(err, buf, sizeof(buf));
 
 	va_start(ap, fmt);
-	vLogInfo(fmt, ap);
+	vLogWarning(fmt, ap);
 	va_end(ap);
 
-	LogInfo(": %s\n", buf);
+	LogWarning(": %s\n", buf);
 }
 
 // The std::string-only text transforms (get_shader_model, find_dcl_end,
@@ -230,11 +230,11 @@ bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_reg
 			buf, &output_size);
 
 	if (rc == PCRE2_ERROR_NOMEMORY) {
-		LogInfo("  NOTICE: regex replace requires a %u byte buffer\n", (unsigned)output_size);
-		LogInfo("  NOTICE: We underestimated by %u bytes and have to start over\n", (unsigned)(output_size - est_size));
-		LogInfo("  NOTICE: What kind of crazy are you doing to get down this code path?\n");
-		LogInfo("  NOTICE: You didn't inject a matrix inverse or two in assembly did you?\n");
-		LogInfo("  NOTICE: Once more, with passion!\n");
+		LogWarning("  NOTICE: regex replace requires a %u byte buffer\n", (unsigned)output_size);
+		LogWarning("  NOTICE: We underestimated by %u bytes and have to start over\n", (unsigned)(output_size - est_size));
+		LogWarning("  NOTICE: What kind of crazy are you doing to get down this code path?\n");
+		LogWarning("  NOTICE: You didn't inject a matrix inverse or two in assembly did you?\n");
+		LogWarning("  NOTICE: Once more, with passion!\n");
 
 		delete [] buf;
 		buf = new PCRE2_UCHAR[output_size];
@@ -500,7 +500,7 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, std::
 		match_ids.push_back(j);
 		match_groups.push_back(group);
 
-		LogInfo("ShaderRegex (no pattern): %S %016I64x matches [%S]\n", shader_type, hash, group->ini_section.c_str());
+		LogDebug("ShaderRegex (no pattern): %S %016I64x matches [%S]\n", shader_type, hash, group->ini_section.c_str());
 	}
 
 	// If no ShaderRegEx requires decompilation, link CommandLists and update shader cache here instead of `apply_shader_regex_groups`. 
@@ -541,7 +541,7 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 			if (!match)
 				continue;
 
-			LogInfo("ShaderRegex: %s %016I64x matches [%S]\n", shader_model->c_str(), hash, group->ini_section.c_str());
+			LogDebug("ShaderRegex: %s %016I64x matches [%S]\n", shader_model->c_str(), hash, group->ini_section.c_str());
 			patched = patched || patch;
 
 			// Append section to patch sequence.

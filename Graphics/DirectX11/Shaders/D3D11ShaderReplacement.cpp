@@ -1043,7 +1043,7 @@ static UINT64 hash_shader(const void *pShaderBytecode, SIZE_T BytecodeLength)
 		case ShaderHashType::FNV:
 fnv:
 			hash = fnv_64_buf(pShaderBytecode, BytecodeLength);
-			LogInfo("       FNV hash = %016I64x\n", hash);
+			LogDebug("       FNV hash = %016I64x\n", hash);
 			break;
 
 		case ShaderHashType::EMBEDDED:
@@ -1057,14 +1057,14 @@ fnv:
 			// don't want to pull in all of winsock just for ntohl,
 			// and since we are only targetting x86... meh.
 			hash = _byteswap_uint64(header->hash[0] | (UINT64)header->hash[1] << 32);
-			LogInfo("  Embedded hash = %016I64x\n", hash);
+			LogDebug("  Embedded hash = %016I64x\n", hash);
 			break;
 
 		case ShaderHashType::BYTECODE:
 			hash = hash_shader_bytecode(header, BytecodeLength);
 			if (!hash)
 				goto fnv;
-			LogInfo("  Bytecode hash = %016I64x\n", hash);
+			LogDebug("  Bytecode hash = %016I64x\n", hash);
 			break;
 	}
 
@@ -1086,6 +1086,10 @@ static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE
 	ShaderBindings bindings{};
 
 	const bool parsed = get_shader_bindings_from_bytecode( pShaderBytecode, BytecodeLength, &bindings);
+	if (!parsed) {
+		LogDebug("  Failed to parse %016I64x shader bindings from bytecode.\n", hash);
+		return;
+	}
 
 	{
 		CriticalSectionGuard(&G->locks.mShaderBindingsLock);
@@ -1161,14 +1165,14 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShader(const void *pSh
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
-	LogInfo("  returns result = %x, handle = %p\n", hr, *ppShader);
+	LogDebug("  returns result = %x, handle = %p\n", hr, *ppShader);
 
 	return hr;
 }
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateVertexShader(const void *pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, ID3D11VertexShader **ppVertexShader)
 {
-	LogInfo("D3D11Device::CreateVertexShader called with BytecodeLength = %Iu, handle = %p, ClassLinkage = %p\n", BytecodeLength, pShaderBytecode, pClassLinkage);
+	LogDebug("D3D11Device::CreateVertexShader called with BytecodeLength = %Iu, handle = %p, ClassLinkage = %p\n", BytecodeLength, pShaderBytecode, pClassLinkage);
 
 	return CreateShader<ID3D11VertexShader, &ID3D11Device::CreateVertexShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader, L"vs");
@@ -1176,7 +1180,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateVertexShader(const voi
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateGeometryShader(const void *pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, ID3D11GeometryShader **ppGeometryShader)
 {
-	LogInfo("D3D11Device::CreateGeometryShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
+	LogDebug("D3D11Device::CreateGeometryShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
 	return CreateShader<ID3D11GeometryShader, &ID3D11Device::CreateGeometryShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppGeometryShader, L"gs");
@@ -1184,7 +1188,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateGeometryShader(const v
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateGeometryShaderWithStreamOutput(const void *pShaderBytecode, SIZE_T BytecodeLength, const D3D11_SO_DECLARATION_ENTRY *pSODeclaration, UINT NumEntries, const UINT *pBufferStrides, UINT NumStrides, UINT RasterizedStream, ID3D11ClassLinkage *pClassLinkage, ID3D11GeometryShader **ppGeometryShader)
 {
-	LogInfo("D3D11Device::CreateGeometryShaderWithStreamOutput called.\n");
+	LogDebug("D3D11Device::CreateGeometryShaderWithStreamOutput called.\n");
 
 	// TODO: This is another call that can create geometry and/or vertex
 	// shaders - hook them up and allow them to be overridden as well.
@@ -1205,14 +1209,14 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateGeometryShaderWithStre
 
 	HRESULT hr = _orig->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration,
 		NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, ppGeometryShader);
-	LogInfo("  returns result = %x, handle = %p\n", hr, (ppGeometryShader ? *ppGeometryShader : nullptr));
+	LogDebug("  returns result = %x, handle = %p\n", hr, (ppGeometryShader ? *ppGeometryShader : nullptr));
 
 	return hr;
 }
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreatePixelShader(const void *pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, ID3D11PixelShader **ppPixelShader)
 {
-	LogInfo("D3D11Device::CreatePixelShader called with BytecodeLength = %Iu, handle = %p, ClassLinkage = %p\n", BytecodeLength, pShaderBytecode, pClassLinkage);
+	LogDebug("D3D11Device::CreatePixelShader called with BytecodeLength = %Iu, handle = %p, ClassLinkage = %p\n", BytecodeLength, pShaderBytecode, pClassLinkage);
 
 	return CreateShader<ID3D11PixelShader, &ID3D11Device::CreatePixelShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader, L"ps");
@@ -1220,7 +1224,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreatePixelShader(const void
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateHullShader(const void *pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, ID3D11HullShader **ppHullShader)
 {
-	LogInfo("D3D11Device::CreateHullShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
+	LogDebug("D3D11Device::CreateHullShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
 	return CreateShader<ID3D11HullShader, &ID3D11Device::CreateHullShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppHullShader, L"hs");
@@ -1228,7 +1232,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateHullShader(const void 
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDomainShader(const void *pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, ID3D11DomainShader **ppDomainShader)
 {
-	LogInfo("D3D11Device::CreateDomainShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
+	LogDebug("D3D11Device::CreateDomainShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
 	return CreateShader<ID3D11DomainShader, &ID3D11Device::CreateDomainShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppDomainShader, L"ds");
@@ -1236,7 +1240,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDomainShader(const voi
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateComputeShader(const void *pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage *pClassLinkage, ID3D11ComputeShader **ppComputeShader)
 {
-	LogInfo("D3D11Device::CreateComputeShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
+	LogDebug("D3D11Device::CreateComputeShader called with BytecodeLength = %Iu, handle = %p\n", BytecodeLength, pShaderBytecode);
 
 	return CreateShader<ID3D11ComputeShader, &ID3D11Device::CreateComputeShader>
 			(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader, L"cs");
