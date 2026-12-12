@@ -273,35 +273,6 @@ public:
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };
 
-class SkipCommand : public D3D11Command<SkipCommand> {
-public:
-	xxmi::SkipCommand portable;
-
-	SkipCommand(wstring section) :
-		portable(std::move(section))
-	{
-		keeps_binds = true;
-	}
-
-	void Run(CommandListState*);
-};
-
-// Handling=abort aborts the current command list, and any command lists that
-// called it. e.g. it can be used in conjunction with checktextureoverride = oD
-// to abort command list execution if a specific depth target is in use.
-class AbortCommand : public D3D11Command<AbortCommand> {
-public:
-	xxmi::AbortCommand portable;
-
-	AbortCommand(wstring section) :
-		portable(std::move(section))
-	{
-		keeps_binds = true;
-	}
-
-	void Run(CommandListState*);
-};
-
 
 enum class CustomResourceType {
 	INVALID,
@@ -1700,24 +1671,6 @@ public:
 	void Run(CommandListState*);
 };
 
-class ResetPerFrameLimitsCommand : public D3D11Command<ResetPerFrameLimitsCommand> {
-public:
-	CustomShader *shader;
-	CustomResource *resource;
-
-	ResetPerFrameLimitsCommand() :
-		shader(nullptr),
-		resource(nullptr)
-	{}
-
-	void finalise() override;
-	void Run(CommandListState*);
-
-private:
-	// Delegates to the portable Core command with the counter pointers injected:
-	xxmi::ResetPerFrameLimitsCommand portable;
-};
-
 class FrameAnalysisChangeOptionsCommand : public D3D11Command<FrameAnalysisChangeOptionsCommand> {
 public:
 	FrameAnalysisOptions analyse_options;
@@ -1747,16 +1700,6 @@ public:
 	{}
 
 	void Run(CommandListState*);
-};
-
-class CopyCommandListCommand : public D3D11Command<CopyCommandListCommand>
-{
-public:
-	// Delegates to the portable Core command, which holds the sections.
-	xxmi::CopyCommandListCommand portable;
-
-	void finalise() override;
-	void Run(CommandListState* state);
 };
 
 bool ParseRunExplicitCommandList(const wchar_t *section,

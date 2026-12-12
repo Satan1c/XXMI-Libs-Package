@@ -353,7 +353,7 @@ static bool ParseResetPerFrameLimits(const wchar_t *section,
 	CustomShaders::iterator shader;
 	wstring namespaced_section;
 
-	ResetPerFrameLimitsCommand *operation = new ResetPerFrameLimitsCommand();
+	xxmi::ResetPerFrameLimitsCommand *operation = new xxmi::ResetPerFrameLimitsCommand();
 
 	if (!wcsncmp(val->c_str(), L"resource", 8)) {
 		wstring resource_id(val->c_str());
@@ -366,7 +366,7 @@ static bool ParseResetPerFrameLimits(const wchar_t *section,
 		if (res == customResources.end())
 			goto bail;
 
-		operation->resource = &res->second;
+		operation->resource_copies = &res->second.copies_this_frame;
 	}
 
 	if (!wcsncmp(val->c_str(), L"customshader", 12) || !wcsncmp(val->c_str(), L"builtincustomshader", 19)) {
@@ -380,7 +380,7 @@ static bool ParseResetPerFrameLimits(const wchar_t *section,
 		if (shader == customShaders.end())
 			goto bail;
 
-		operation->shader = &shader->second;
+		operation->shader_executions = &shader->second.executions_this_frame;
 	}
 
 	return AddCommandToList(operation, explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
@@ -578,11 +578,16 @@ bool ParseCopyCommandListCommand(const wchar_t* section,
 	CommandList* post_command_list,
 	const wstring* ini_namespace)
 {
-	CopyCommandListCommand* operation = new CopyCommandListCommand();
+	xxmi::CopyCommandListCommand* operation = new xxmi::CopyCommandListCommand();
+
+	// The Core command does the cycle detection; the warning goes to the overlay:
+	operation->warn = [](const wchar_t *message) {
+		LogOverlayW(LOG_NOTICE, L"%ls", message);
+	};
 
 	if (!wcsncmp(val->c_str(), L"null", 4))
 	{
-		operation->portable.src = nullptr;
+		operation->src = nullptr;
 	}
 	else
 	{
@@ -598,22 +603,22 @@ bool ParseCopyCommandListCommand(const wchar_t* section,
 			goto bail;
 
 		if (!wcsncmp(name_pos, L"commandlist", 11)) {
-			operation->portable.src = FindExplicitCommandListSection(name_pos, ini_namespace);
-			if (!operation->portable.src)
+			operation->src = FindExplicitCommandListSection(name_pos, ini_namespace);
+			if (!operation->src)
 				goto bail;
 		}
 	}
 
-	operation->portable.dst = FindExplicitCommandListSection(key, ini_namespace);
-	if (!operation->portable.dst)
+	operation->dst = FindExplicitCommandListSection(key, ini_namespace);
+	if (!operation->dst)
 		goto bail;
 
 	// Destination CommandList from *different* namespace must be empty.
 	// Otherwise it'll be too easy to accidentally break libraries.
-	if (operation->portable.src && (!operation->portable.dst->command_list.commands.empty() || !operation->portable.dst->post_command_list.commands.empty()))
+	if (operation->src && (!operation->dst->command_list.commands.empty() || !operation->dst->post_command_list.commands.empty()))
 	{
 		wstring dst_namespace;
-		bool found = get_section_namespace(operation->portable.dst->command_list.ini_section.c_str(), &dst_namespace);
+		bool found = get_section_namespace(operation->dst->command_list.ini_section.c_str(), &dst_namespace);
 		if (found && (*ini_namespace != dst_namespace))
 		{
 			LogOverlayW(LOG_WARNING, L"Overriding non-empty CommandList from different namespace is not allowed: \"%ls = %ls\"\n - [%ls] @ [%ls]\n",
@@ -622,8 +627,8 @@ bool ParseCopyCommandListCommand(const wchar_t* section,
 		}
 	}
 
-	operation->portable.dst->command_list.runtime_populated = true;
-	operation->portable.dst->post_command_list.runtime_populated = true;
+	operation->dst->command_list.runtime_populated = true;
+	operation->dst->post_command_list.runtime_populated = true;
 
 	return AddCommandToList(operation, explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 
@@ -926,12 +931,14 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		// skip only makes sense in pre command lists, since it needs
 		// to run before the original draw call:
 		if (!wcscmp(val->c_str(), L"skip"))
-			return AddCommandToList(new SkipCommand(section), explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
+			return AddCommandToList(new xxmi::SkipCommand(section), explicit_command_list, pre_command_list, nullptr, nullptr, section, key, val);
 
 		// abort defaults to both command lists, to abort command list
 		// execution both before and after the draw call:
+		// Aborts the current command list, and any command lists that called it,
+		// e.g. with checktextureoverride = oD to abort when a specific depth target is in use:
 		if (!wcscmp(val->c_str(), L"abort"))
-			return AddCommandToList(new AbortCommand(section), explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
+			return AddCommandToList(new xxmi::AbortCommand(section), explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 	}
 
 	if (!wcscmp(key, L"reset_per_frame_limits"))
@@ -1118,19 +1125,6 @@ static bool UAVSupportsFloatClear(ID3D11UnorderedAccessView *uav)
 		default:
 			return false;
 	}
-}
-
-void ResetPerFrameLimitsCommand::finalise()
-{
-	// The Core command writes zeros through the injected counter pointers:
-	portable.shader_executions = shader ? &shader->executions_this_frame : nullptr;
-	portable.resource_copies = resource ? &resource->copies_this_frame : nullptr;
-	portable.ini_line = ini_line;
-}
-
-void ResetPerFrameLimitsCommand::Run(CommandListState *state)
-{
-	portable.run(*state);
 }
 
 void PresetCommand::Run(CommandListState *state)
@@ -1601,16 +1595,6 @@ void StoreCommand::SetOutputValue(CommandListState* state, float value)
 	dst_var->fval = value;
 }
 
-void SkipCommand::Run(CommandListState *state)
-{
-	portable.run(*state);
-}
-
-void AbortCommand::Run(CommandListState *state)
-{
-	portable.run(*state);
-}
-
 FrameAnalysisChangeOptionsCommand::FrameAnalysisChangeOptionsCommand(wstring *val)
 {
 	wchar_t *buf;
@@ -1897,23 +1881,6 @@ void Draw3DMigotoOverlayCommand::Run(CommandListState *state)
 		swapchain->mOverlay->DrawOverlay();
 		G->hunting.suppress_overlay = true;
 	}
-}
-
-void CopyCommandListCommand::finalise()
-{
-	// The failed-root cycle detection, the warning and the SetSourceCommandList
-	// calls all live in the portable command (CopyCommandList.cpp); the
-	// parser fills in portable.dst/src, and the adapter routes the cycle
-	// warning to LogOverlayW(LOG_NOTICE):
-	portable.warn = [](const wchar_t *message) {
-		LogOverlayW(LOG_NOTICE, L"%ls", message);
-	};
-	portable.ini_line = ini_line;
-}
-
-void CopyCommandListCommand::Run(CommandListState* state)
-{
-	portable.run(*state);
 }
 
 #pragma endregion Commands
