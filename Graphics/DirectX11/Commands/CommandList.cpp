@@ -6025,6 +6025,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 			info->offset = custom_resource->offset;
 			info->format = custom_resource->format;
 			info->size = custom_resource->buf_size;
+			info->uav_counter = custom_resource->uav_counter;
 
 			if (custom_resource->is_null) {
 				// Optimisation to allow the resource to be set to null
@@ -6216,7 +6217,6 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	ID3D11Buffer *buf = nullptr;
 	ID3D11ShaderResourceView *resource_view = nullptr;
 	ID3D11UnorderedAccessView *unordered_view = nullptr;
-	UINT uav_counter = -1; // TODO: Allow this to be set
 	// The vertex buffer and constant buffer region calls take these by address,
 	// so they need somewhere of their own to live:
 	UINT vb_stride = 0, vb_offset = 0;
@@ -6299,8 +6299,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
 		FlushD3D11ScriptSlots(state);
 		unordered_view = (ID3D11UnorderedAccessView*)binding.view;
-		// TODO: Allow pUAVInitialCounts to optionally be set
-		SetUnorderedAccessViewsBatch(state->mContext->mTracker, shader_type, slot, 1, &unordered_view, &uav_counter);
+		SetUnorderedAccessViewsBatch(state->mContext->mTracker, shader_type, slot, 1, &unordered_view, &binding.uav_counter);
 		break;
 
 	case ResourceCopyTargetType::CUSTOM_RESOURCE:
@@ -8955,8 +8954,13 @@ struct SlotRangeBindings {
 	ID3D11Buffer *buffers[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT] = {};
 	UINT cb_offsets[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT] = {};
 	UINT cb_sizes[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT] = {};
+	// Indexed like views, which is the range's index and not the UAV slot:
+	UINT uav_counters[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT];
 
-	explicit SlotRangeBindings(bool is_cb) : is_cb(is_cb) {}
+	explicit SlotRangeBindings(bool is_cb) : is_cb(is_cb)
+	{
+		std::fill_n(uav_counters, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, xxmi::UAV_COUNT_KEEP);
+	}
 	SlotRangeBindings(const SlotRangeBindings&) = delete;
 	SlotRangeBindings& operator=(const SlotRangeBindings&) = delete;
 
@@ -8985,6 +8989,7 @@ struct SlotRangeBindings {
 			if (views[index])
 				views[index]->Release();
 			views[index] = nullptr;
+			uav_counters[index] = xxmi::UAV_COUNT_KEEP;
 		}
 	}
 
@@ -9063,11 +9068,9 @@ static void SetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 	// As in SetResource(): a resolve describes what was bound before this.
 	invalidate_resolved_resources(state);
 
-	UINT uav_counters[D3D11_1_UAV_SLOT_COUNT]; // TODO: Allow these to be set
 	UINT cb_first[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
 	UINT cb_counts[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
 	bool cb_regions = false;
-	std::fill_n(uav_counters, D3D11_1_UAV_SLOT_COUNT, (UINT)-1);
 
 	if (target.type == ResourceCopyTargetType::CONSTANT_BUFFER) {
 		// Same split as SetResource(): a region of a buffer needs XXSetConstantBuffers1,
@@ -9094,7 +9097,7 @@ static void SetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 		break;
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
 		SetUnorderedAccessViewsBatch(tracker, target.shader_type, first, count,
-				(ID3D11UnorderedAccessView *const *)bindings.views, uav_counters);
+				(ID3D11UnorderedAccessView *const *)bindings.views, bindings.uav_counters);
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
 		if (cb_regions) {
@@ -9324,6 +9327,7 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 {
 	ID3D11Resource *resource = nullptr;
 	ID3D11View *src_view = nullptr;
+	UINT uav_counter = xxmi::UAV_COUNT_KEEP;
 
 	if (source) {
 		ResourceCopyTarget element;
@@ -9332,6 +9336,7 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 		ResourceCopyInfo element_info;
 		resource = element.GetResource(state, &element_info, &dst);
 		src_view = element_info.view;
+		uav_counter = element_info.uav_counter;
 	}
 
 	if (!resource) {
@@ -9355,6 +9360,7 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 		bindings.buffers[index] = (ID3D11Buffer*)resource; // takes the GetResource() reference
 	} else {
 		bindings.views[index] = ViewForSlot(state, index, resource, src_view);
+		bindings.uav_counters[index] = uav_counter;
 		resource->Release();
 	}
 

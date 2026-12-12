@@ -802,6 +802,9 @@
     <ClInclude Include="..\..\Core\PendingBindMasks.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\UavCounter.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\BoundSlotTable.h">
       <Filter>Core</Filter>
     </ClInclude>

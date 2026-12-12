@@ -17,6 +17,7 @@ CustomResource::CustomResource() :
 	offset(0),
 	buf_size(0),
 	format(DXGI_FORMAT_UNKNOWN),
+	uav_counter(xxmi::UAV_COUNT_KEEP),
 	source_stride(0),
 	max_copies_per_frame(0),
 	frame_no(0),

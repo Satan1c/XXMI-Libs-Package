@@ -19,6 +19,7 @@
 #include "../Resources/D3D11InputLayout.h"
 #include "../D3D11ScriptBackend.h"
 #include "../../../Core/PoolIndex.h"
+#include "../../../Core/UavCounter.h"
 #include "../../../Core/IniParam.h"
 #include "../../../Core/State/ResourceState.h"
 #include "../../../Core/Commands/FlowCommands.h"
@@ -395,6 +396,10 @@ public:
 	UINT offset;
 	UINT buf_size;
 	DXGI_FORMAT format;
+
+	// Applied to a UAV slot whenever this resource is bound there;
+	// D3D11 only reads it for a view created with an append or counter flag:
+	UINT uav_counter;
 
 	UINT source_stride;
 
@@ -862,6 +867,7 @@ struct ResourceCopyInfo {
 	UINT offset = 0; // In bytes
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 	UINT size = 0;   // In bytes
+	UINT uav_counter = xxmi::UAV_COUNT_KEEP; // Only for a UAV slot
 
 	ResourceCopyInfo() {}
 	ResourceCopyInfo(ID3D11Resource *resource, ID3D11View *view) :

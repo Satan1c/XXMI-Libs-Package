@@ -367,6 +367,7 @@
     <ClInclude Include="..\..\Core\PageVersionedCache.h" />
     <ClInclude Include="..\..\Core\SubresourceTracking.h" />
     <ClInclude Include="..\..\Core\PendingBindMasks.h" />
+    <ClInclude Include="..\..\Core\UavCounter.h" />
     <ClInclude Include="..\..\Core\BoundSlotTable.h" />
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h" />
     <ClInclude Include="..\..\Core\Commands\RunCommands.h" />
