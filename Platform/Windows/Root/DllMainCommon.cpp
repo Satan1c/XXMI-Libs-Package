@@ -148,6 +148,7 @@ static void initialize_once(const char *image_name)
 	const char* default_locale = setlocale(LC_CTYPE, nullptr);
 	G->config.gDefaultLocale = default_locale ? default_locale : "";
 
+	RegisterExpressionOperands();
 	LoadConfigFile();
 
 	G->config.bIntendedTargetExe = verify_intended_target_late();

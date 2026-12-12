@@ -1436,7 +1436,8 @@ private:
 };
 
 // Fills the operand registry the expression parser resolves names through.
-// Must run before any INI parse; later calls are no-ops.
+// The composition root calls it once before the first config load;
+// later calls are no-ops.
 void RegisterExpressionOperands();
 
 class CommandListExpression : public xxmi::Expression {
