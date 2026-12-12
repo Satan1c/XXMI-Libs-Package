@@ -242,7 +242,7 @@ set(XXMI_D3D11_SOURCES
   "ThirdPartyLibs/ReShade/source/dll_resources.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_adapter.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_device.cpp"
   "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_swapchain.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"  "Graphics/DirectX11/Shaders/ByteCodeReader.cpp"
-  "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/D3D11Expressions.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/iid.cpp"
+  "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/CommandListAssignmentParse.cpp"  "Graphics/DirectX11/Commands/D3D11Expressions.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/iid.cpp"
   "Graphics/DirectX11/util.cpp"  "Platform/Windows/Os/cursor.cpp"  "Platform/Windows/Os/ModuleHandle.cpp"  "Graphics/DirectX11/d3d11.cpp"
   "Graphics/DirectX11/d3d11on12.cpp"  "Graphics/DirectX12/D3D12Device.cpp"  "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
   "Platform/Windows/Root/DllMain.cpp"  "Platform/Windows/Root/DllMainCommon.cpp"  "Graphics/DXGI/dxgi.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp"
