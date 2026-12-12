@@ -149,49 +149,52 @@ bool PendingBinds::Flush(xxmi::d3d11::D3D11StateTracker &tracker, Setter setter,
 	return bound;
 }
 
-// A slot the mirror knows to hold this very view needs no call, and splits a run as any clean slot does.
-// Judged at flush, not at record: an output bind in between marks the mirror unknown, and then the slot must go out.
-void PendingBinds::DropRedundantShaderResources(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker)
+// Clears every dirty slot the mirror knows to hold what the slot would bind, and releases what it held.
+// A cleared slot needs no call and splits a run as any clean slot does.
+template <typename KnownEqual, typename Release>
+static void drop_redundant(wchar_t shader_type, uint64_t *dirty, unsigned slot_count, KnownEqual known_equal, Release release)
 {
 	xxmi::d3d11::Stage tracked;
 	if (!xxmi::d3d11::StageFromShaderType(shader_type, &tracked))
 		return;
 
-	unsigned slot = xxmi::NextDirtySlot(stage.dirty, SLOT_COUNT, 0, true);
+	unsigned slot = xxmi::NextDirtySlot(dirty, slot_count, 0, true);
 
-	while (slot < SLOT_COUNT) {
-		ID3D11ShaderResourceView *view = stage.views[slot];
-
-		if (tracker.IsShaderResourceBound(tracked, slot, view)) {
-			stage.dirty[slot / 64] &= ~(1ull << (slot % 64));
-			if (view)
-				view->Release();
+	while (slot < slot_count) {
+		if (known_equal(tracked, slot)) {
+			dirty[slot / 64] &= ~(1ull << (slot % 64));
+			release(slot);
 		}
 
-		slot = xxmi::NextDirtySlot(stage.dirty, SLOT_COUNT, slot + 1, true);
+		slot = xxmi::NextDirtySlot(dirty, slot_count, slot + 1, true);
 	}
+}
+
+// Judged at flush, not at record: an output bind in between marks the mirror unknown, and then the slot must go out.
+void PendingBinds::DropRedundantShaderResources(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker)
+{
+	drop_redundant(shader_type, stage.dirty, SLOT_COUNT,
+		[&](xxmi::d3d11::Stage tracked, unsigned slot) {
+			return tracker.IsShaderResourceBound(tracked, slot, stage.views[slot]);
+		},
+		[&](unsigned slot) {
+			if (stage.views[slot])
+				stage.views[slot]->Release();
+		});
 }
 
 // As for shader resources; only a bind with a window can be known to match, since the mirror leaves a whole buffer unknown.
 void PendingBinds::DropRedundantConstantBuffers(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker)
 {
-	xxmi::d3d11::Stage tracked;
-	if (!xxmi::d3d11::StageFromShaderType(shader_type, &tracked))
-		return;
-
-	unsigned slot = xxmi::NextDirtySlot(&stage.cb_dirty, CB_SLOT_COUNT, 0, true);
-
-	while (slot < CB_SLOT_COUNT) {
-		const ConstantBuffer &cb = stage.cbs[slot];
-
-		if (cb.region && tracker.IsConstantBufferBound(tracked, slot, cb.buffer, cb.first, cb.count)) {
-			stage.cb_dirty &= ~(1ull << slot);
-			if (cb.buffer)
-				cb.buffer->Release();
-		}
-
-		slot = xxmi::NextDirtySlot(&stage.cb_dirty, CB_SLOT_COUNT, slot + 1, true);
-	}
+	drop_redundant(shader_type, &stage.cb_dirty, CB_SLOT_COUNT,
+		[&](xxmi::d3d11::Stage tracked, unsigned slot) {
+			const ConstantBuffer &cb = stage.cbs[slot];
+			return cb.region && tracker.IsConstantBufferBound(tracked, slot, cb.buffer, cb.first, cb.count);
+		},
+		[&](unsigned slot) {
+			if (stage.cbs[slot].buffer)
+				stage.cbs[slot].buffer->Release();
+		});
 }
 
 // One call per contiguous run of dirty slots.
