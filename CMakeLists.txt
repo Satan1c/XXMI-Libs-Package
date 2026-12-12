@@ -73,6 +73,7 @@ add_library(xxmi_script STATIC
   Core/Expressions/OperandRegistry.cpp
   Core/Expressions/CoreOperands.cpp
   Core/Expressions/Operators.cpp
+  Core/Expressions/IndexedIniParam.cpp
   Core/Expressions/OperatorDefinitions.cpp
   Script/Commands/CommandRegistry.cpp
   Core/Runtime/FlowControl.cpp
@@ -80,6 +81,8 @@ add_library(xxmi_script STATIC
   Script/Expressions/ExpressionLexer.cpp
   Script/Expressions/ExpressionGrammar.cpp
   Script/Expressions/CompoundAssignment.cpp
+  Script/Expressions/IndexedIniParamText.cpp
+  Script/Expressions/IndexedIniParamParser.cpp
   Script/Ini/IniParser.cpp
   Script/Ini/IniDocument.cpp
   Script/Ini/IniProgram.cpp

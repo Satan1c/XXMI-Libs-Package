@@ -5,7 +5,10 @@
 #include "CommandList.h"
 #include "CommandListLog.h"
 #include "../../../Core/Runtime/FlowControl.h"
+#include "../../../Core/Commands/IndexedParamOverride.h"
 #include "../../../Core/Expressions/Operators.h"
+#include "../../../Script/Expressions/IndexedIniParamParser.h"
+#include "../../../Script/Expressions/IndexedIniParamText.h"
 #include "../../../Script/Expressions/ExpressionParser.h"
 #include "D3D11Operands.h"
 
@@ -149,6 +152,8 @@ static void optimise_core_command(CommandListCommand *command, xxmi::d3d11::D3D1
 {
 	if (auto *param = dynamic_cast<xxmi::ParamOverride*>(command))
 		as_command_list_expression(*param->expression).optimise(device);
+	else if (auto *indexed = dynamic_cast<xxmi::IndexedParamOverride*>(command))
+		as_command_list_expression(*indexed->expression).optimise(device);
 	else if (auto *assignment = dynamic_cast<xxmi::VariableAssignment*>(command))
 		as_command_list_expression(*assignment->expression).optimise(device);
 	else if (auto *if_command = dynamic_cast<xxmi::IfCommand*>(command))
@@ -2952,6 +2957,62 @@ bool AssignmentCommand::optimise(xxmi::d3d11::D3D11Device *device)
 	return expression.optimise(device);
 }
 
+// parse_compound builds "0 + (1)" for "param[0:3] += 1":
+// the operator is split off so that a range evaluates the right hand side once,
+// and applies the operator to each element.
+static bool ParseIndexedIniParamValue(xxmi::IndexedParamOverride &command, const wstring *val,
+		CommandList *command_list, const wstring *ini_namespace, const xxmi::CompoundAssignment *compound)
+{
+	auto expression = std::make_unique<CommandListExpression>();
+
+	if (!compound) {
+		if (!expression->parse(val, ini_namespace, command_list->scope))
+			return false;
+	} else {
+		const wstring placeholder = L"0";
+
+		if (!expression->parse_compound(&placeholder, &compound->op, val, ini_namespace, command_list->scope))
+			return false;
+
+		command.compound_operator = xxmi::TakeOperator(expression->evaluatable);
+		if (!command.compound_operator) {
+			LogOverlayW(LOG_DIRE, L"BUG: Compound assignment %ls did not parse to an operator\n", compound->line.c_str());
+			return false;
+		}
+	}
+
+	command.expression = std::move(expression);
+	return true;
+}
+
+static bool ParseIndexedIniParamAssignment(const wchar_t *section, const wchar_t *key, size_t open,
+		wstring *val, CommandList *command_list, const wstring *ini_namespace,
+		const xxmi::CompoundAssignment *compound)
+{
+	auto command = std::make_unique<xxmi::IndexedParamOverride>();
+	wstring error;
+
+	auto parse_bound = [&](const wstring &text) {
+		CommandListExpression bound;
+
+		return bound.parse(&text, ini_namespace, command_list->scope) ? bound.evaluatable : nullptr;
+	};
+
+	if (!xxmi::ParseIndexedIniParamKey(key, open, parse_bound, command->target, &error)) {
+		LogOverlayW(LOG_WARNING, L"%ls: %ls\n - [%ls] @ [%ls]\n", error.c_str(), key, section, ini_namespace->c_str());
+		return false;
+	}
+
+	if (!ParseIndexedIniParamValue(*command, val, command_list, ini_namespace, compound))
+		return false;
+
+	command->target.Reserve();
+	command->ini_line = format_ini_line(section, wstring(key) + L" = " + *val, compound);
+	command->format_value = FormatLogFloat;
+	command_list->commands.push_back(std::move(command));
+	return true;
+}
+
 // Parse IniParams overrides, in forms such as
 // x = 0.3 (set parameter to specific value, e.g. for shader partner filtering)
 // y2 = ps-t0 (use parameter for texture filtering based on texture slot of shader type)
@@ -2962,6 +3023,9 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 		const wstring *ini_namespace, const xxmi::CompoundAssignment *compound)
 {
 	xxmi::core::IniParamRef param(-1, xxmi::core::IniParamComponent::Type::INVALID);
+
+	if (size_t open = xxmi::IndexedIniParamPrefixLength(key))
+		return ParseIndexedIniParamAssignment(section, key, open, val, command_list, ini_namespace, compound);
 
 	if (!xxmi::core::ParseIniParamName(key, &param))
 		return false;
@@ -5489,7 +5553,7 @@ CompoundAssignmentResult ParseCommandListCompoundAssignment(const wchar_t *secti
 		parsed = parse_compound_pool_variable(section, compound, &rhs, command_list, ini_namespace);
 	} else if (target[0] == L'$') {
 		parsed = ParseCommandListVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, post_command_list, ini_namespace, &compound);
-	} else if (is_ini_param_target(target)) {
+	} else if (xxmi::IndexedIniParamPrefixLength(target) || is_ini_param_target(target)) {
 		parsed = ParseCommandListIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, &compound);
 	} else {
 		// Not an assignable target: leave the line to "Unrecognised entry".

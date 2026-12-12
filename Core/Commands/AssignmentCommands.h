@@ -8,6 +8,7 @@
 #include "../Runtime/ExecutionContext.h"
 #include "../Runtime/RuntimeBackend.h"
 #include "../Expressions/Expression.h"
+#include "../Expressions/IndexedIniParam.h"
 #include "../State/CoreState.h"
 #include "../Variables/ScriptVariable.h"
 
@@ -37,7 +38,11 @@ public:
 		// the whole line, so the newline belongs to the string:
 		context.ScriptLogLine(ini_line);
 
-		*dest = expression->evaluate(context);
+		float value;
+		if (!EvaluateIniParamAssignment(*expression, context, &value))
+			return;
+
+		*dest = value;
 
 		if (core_state().analysis.analyse_frame && context.ScriptLogEnabled())
 			context.ScriptLog((L"  ini param override = " + format_value(*dest) + L"\n").c_str());

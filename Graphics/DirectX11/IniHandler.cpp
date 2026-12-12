@@ -2,6 +2,7 @@
 #include "../../Script/Ini/IniParser.h"
 #include "../../Script/Ini/IniProgram.h"
 #include "../../Script/Expressions/ExpressionParser.h"
+#include "../../Script/Expressions/IndexedIniParamText.h"
 #include "../../Script/Commands/CommandRegistry.h"
 #include "../../Script/Host/IniHost.h"
 #include "../../Core/BindHazardBarrier.h"
@@ -2036,6 +2037,10 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 		},
 		[](const IniCommandLine &line) {
 			return ParseCommandListIniParamOverride(line.section, line.key, line.value, line.destination, line.name_space);
+		},
+		// An invalid indexed key is already reported.
+		[](const IniCommandLine &line) {
+			return xxmi::IndexedIniParamPrefixLength(line.key) != 0;
 		},
 		[](const IniCommandLine &line) {
 			return ParseCommandListResourceCopyTargetDirective(line.section, line.key, line.value, line.destination, line.name_space);

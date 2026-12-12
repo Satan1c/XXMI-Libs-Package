@@ -40,9 +40,18 @@ public:
 	bool static_evaluate(float *ret, bool evaluate_variables = false) override;
 	bool optimise(ExpressionNodePtr *replacement) override;
 
+	// Applies the operator to values the caller already has:
+	// a compound assignment over a range evaluates its right hand side once.
+	float combine(float lhs_value, float rhs_value) const { return apply(lhs_value, rhs_value); }
+
 private:
 	OperatorFunction apply;
 };
+
+// Takes the operator apart from its right hand side:
+// returns the operator and leaves the right hand side in `node`,
+// or returns null and leaves `node` alone when it is no operator.
+std::shared_ptr<OperatorNode> TakeOperator(ExpressionNodePtr &node);
 
 struct OperatorDefinition {
 	const wchar_t *pattern;

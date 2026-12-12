@@ -1,4 +1,5 @@
 #include "IniParser.h"
+#include "../Expressions/IndexedIniParamText.h"
 
 #include <istream>
 
@@ -111,6 +112,9 @@ static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, wst
 
 	// Key / Val pair
 	delim = wline->find(L"=");
+	if (wline->find(L'[') < delim && policy.is_command_list_section(section->c_str()))
+		delim = FindIndexedIniParamAssignmentDelimiter(*wline, delim);
+
 	if (delim != wline->npos) {
 		// Strip whitespace around delimiter:
 		last = wline->find_last_not_of(L" \t", delim - 1);

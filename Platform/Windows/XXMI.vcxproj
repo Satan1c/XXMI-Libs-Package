@@ -172,6 +172,8 @@
     <ClCompile Include="..\..\Script\Expressions\ExpressionLexer.cpp" />
     <ClCompile Include="..\..\Script\Expressions\ExpressionGrammar.cpp" />
     <ClCompile Include="..\..\Script\Expressions\CompoundAssignment.cpp" />
+    <ClCompile Include="..\..\Script\Expressions\IndexedIniParamText.cpp" />
+    <ClCompile Include="..\..\Script\Expressions\IndexedIniParamParser.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniDocument.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniParser.cpp" />
     <ClCompile Include="..\..\Core\Runtime\ScriptProgram.cpp" />
@@ -183,6 +185,7 @@
     <ClCompile Include="..\..\Core\Expressions\OperandRegistry.cpp" />
     <ClCompile Include="..\..\Core\Expressions\CoreOperands.cpp" />
     <ClCompile Include="..\..\Core\Expressions\Operators.cpp" />
+    <ClCompile Include="..\..\Core\Expressions\IndexedIniParam.cpp" />
     <ClCompile Include="..\..\Core\Expressions\OperatorDefinitions.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX12\D3D12CommandQueue.cpp" />
@@ -315,6 +318,9 @@
     <ClInclude Include="..\..\Script\Expressions\ExpressionParser.h" />
     <ClInclude Include="..\..\Script\Expressions\ExpressionLexer.h" />
     <ClInclude Include="..\..\Script\Expressions\CompoundAssignment.h" />
+    <ClInclude Include="..\..\Script\Expressions\IndexedIniParamText.h" />
+    <ClInclude Include="..\..\Script\Expressions\IndexedIniParamParser.h" />
+    <ClInclude Include="..\..\Script\Ini\TimingPrefix.h" />
     <ClInclude Include="..\..\Script\Host\IniHost.h" />
     <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
     <ClInclude Include="..\..\Script\Ini\IniParser.h" />
@@ -364,6 +370,8 @@
     <ClInclude Include="..\..\Core\Commands\IfCommand.h" />
     <ClInclude Include="..\..\Core\Commands\CopyCommandList.h" />
     <ClInclude Include="..\..\Core\Commands\AssignmentCommands.h" />
+    <ClInclude Include="..\..\Core\Commands\IndexedParamOverride.h" />
+    <ClInclude Include="..\..\Core\Expressions\IndexedIniParam.h" />
     <ClInclude Include="..\..\Core\Commands\PoolVariableOperation.h" />
     <ClInclude Include="..\..\Core\Commands\PoolCopyOperation.h" />
     <ClInclude Include="..\..\Core\Commands\PoolRangeCopy.h" />

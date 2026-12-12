@@ -120,6 +120,9 @@ xxmi_add_test(ExpressionGrammarTests
             ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
             ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionLexer.cpp
             ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionGrammar.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamText.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamParser.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/IndexedIniParam.cpp
             ${CMAKE_SOURCE_DIR}/Core/Expressions/ExpressionNode.cpp
             ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandNode.cpp
             ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandRegistry.cpp
@@ -127,13 +130,17 @@ xxmi_add_test(ExpressionGrammarTests
             ${CMAKE_SOURCE_DIR}/Core/Expressions/Operators.cpp
             ${CMAKE_SOURCE_DIR}/Core/Expressions/OperatorDefinitions.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(CompoundAssignmentTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/CompoundAssignmentTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Expressions/CompoundAssignment.cpp
             ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
             ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionLexer.cpp
             ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionGrammar.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamText.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamParser.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/IndexedIniParam.cpp
             ${CMAKE_SOURCE_DIR}/Core/Expressions/ExpressionNode.cpp
             ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandNode.cpp
             ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandRegistry.cpp
@@ -146,6 +153,7 @@ xxmi_add_test(CompoundAssignmentTests
 xxmi_add_test(IniParserHostileTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniParserHostileTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniParser.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamText.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp)
 xxmi_add_test(FlowControlTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FlowControlTests.cpp

@@ -34,6 +34,10 @@ public:
 	// Set by anything that changed an ini param, for the backend to upload once the run is over.
 	bool update_params = false;
 	bool aborted = false;
+
+	// Counts the reads of an indexed ini param that were out of range:
+	// an assignment compares it before and after to tell that a nested read failed.
+	unsigned invalid_ini_param_reads = 0;
 	int recursion = 0;
 	int extra_indent = 0;
 };

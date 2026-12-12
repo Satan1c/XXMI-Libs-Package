@@ -238,6 +238,12 @@
     <ClCompile Include="..\..\Script\Expressions\CompoundAssignment.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Expressions\IndexedIniParamText.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Expressions\IndexedIniParamParser.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Script\Ini\IniDocument.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
@@ -269,6 +275,9 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Expressions\Operators.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Expressions\IndexedIniParam.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Expressions\OperatorDefinitions.cpp">
@@ -646,6 +655,15 @@
     <ClInclude Include="..\..\Script\Expressions\CompoundAssignment.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Script\Expressions\IndexedIniParamText.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Expressions\IndexedIniParamParser.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\TimingPrefix.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Script\Ini\IniDocument.h">
       <Filter>Configuration</Filter>
     </ClInclude>
@@ -791,6 +809,12 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\AssignmentCommands.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Commands\IndexedParamOverride.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Expressions\IndexedIniParam.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\PoolVariableOperation.h">

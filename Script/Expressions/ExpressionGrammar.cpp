@@ -3,8 +3,11 @@
 #include <cwctype>
 #include <vector>
 
+#include "../../Core/Expressions/IndexedIniParam.h"
 #include "../../Core/Expressions/Operators.h"
 #include "ExpressionLexer.h"
+#include "IndexedIniParamParser.h"
+#include "IndexedIniParamText.h"
 
 namespace xxmi {
 
@@ -216,6 +219,9 @@ public:
 		const bool has_prefix = remain[0] == L'@' || remain[0] == L'#';
 
 		if (!has_prefix) {
+			if (LexedOperand lexed = lex_indexed_ini_param(remain, pos); lexed.node)
+				return lexed;
+
 			if (LexedOperand lexed = lex_identifier(remain); lexed.node)
 				return lexed;
 		}
@@ -291,6 +297,34 @@ private:
 		}
 
 		throw ExpressionSyntaxError(L"Variable not recognized: " + std::wstring(remain), pos);
+	}
+
+	// A range is only an assignment target: an expression reads one value.
+	LexedOperand lex_indexed_ini_param(std::wstring_view remain, size_t pos)
+	{
+		size_t open = IndexedIniParamPrefixLength(remain);
+		if (!open)
+			return {};
+
+		size_t separator;
+		size_t end = ScanIndexedIniParam(remain, open, &separator);
+		if (!end)
+			throw ExpressionSyntaxError(L"Unterminated IniParam index", pos);
+		if (separator != std::wstring_view::npos)
+			throw ExpressionSyntaxError(L"IniParam ranges require an assignment target", pos);
+
+		auto parse_bound = [this](const std::wstring &text) {
+			return ParseExpression(text, registry, context).node;
+		};
+
+		std::wstring error;
+		auto node = std::make_shared<IndexedIniParamOperand>();
+		if (!ParseIndexedIniParam(remain.substr(0, end), separator, parse_bound, node->param, &error))
+			throw ExpressionSyntaxError(error, pos);
+
+		node->param.Reserve();
+		token.assign(remain.substr(0, end));
+		return {node, end};
 	}
 
 	LexedOperand lex_identifier(std::wstring_view remain)

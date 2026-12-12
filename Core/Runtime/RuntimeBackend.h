@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // Lets GCC and Clang check the arguments against a printf-style format;
 // MSVC has no equivalent attribute and skips it.
@@ -25,6 +26,9 @@ ScriptRunObserver *ScriptObserver();
 // The storage of one ini param component, as a flat index (IniParamRef::slot()).
 float *IniParamSlot(std::size_t slot);
 
+// How many rows of four floats the ini params currently hold.
+std::size_t IniParamRows();
+
 // Milliseconds on a clock that only moves forward, read live:
 // input repeat and override transitions time themselves against it,
 // not against the per-frame sample in TimingState.
@@ -36,6 +40,9 @@ void RunOverrideProgram(ScriptProgram &program, bool post);
 
 // Writes the ini params to the GPU after an override changed them.
 void UploadIniParams();
+
+// Shows a warning on the overlay, and logs it.
+void LogOverlayWarning(const std::wstring &message);
 
 // printf-style lines for the backend log, dropped below the named verbosity.
 void LogInfoMessage(const char *format, ...) XXMI_PRINTF_FORMAT(1, 2);
