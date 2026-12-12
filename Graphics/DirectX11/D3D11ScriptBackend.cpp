@@ -5,9 +5,12 @@
 #include "Commands/CommandListLog.h"
 #include "D3D11Context.h"
 #include "D3D11Device.h"
+#include "D3D11DispatchDevice.h"
 #include "Diagnostics/profiling.h"
 #include "../../Core/Runtime/RuntimeBackend.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
+
+#include <cstdarg>
 
 // Command lists and commands register themselves in the profiling sets the
 // first time they run in a collection window. The generation counter lets
@@ -145,6 +148,52 @@ float *xxmi::IniParamSlot(std::size_t slot)
 std::uint64_t xxmi::MonotonicMs()
 {
 	return GetTickCount64();
+}
+
+void xxmi::RunOverrideProgram(ScriptProgram &program, bool post)
+{
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::DispatchDeviceScope::Current();
+
+	RunCommandList(device, device->GetD3D11Context(), &program, nullptr, post);
+}
+
+void xxmi::UploadIniParams()
+{
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::DispatchDeviceScope::Current();
+	ID3D11DeviceContext1 *real_context = device->GetPassThroughOrigContext1();
+	D3D11_MAPPED_SUBRESOURCE mapped_resource;
+
+	if (!device->mIniTexture)
+		return;
+
+	real_context->Map(device->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped_resource);
+	memcpy(mapped_resource.pData, G->config_d3d11.iniParams.data(), sizeof(DirectX::XMFLOAT4) * G->config_d3d11.iniParams.size());
+	real_context->Unmap(device->mIniTexture, 0);
+	Profiling::iniparams_updates++;
+}
+
+void xxmi::LogInfoMessage(const char *format, ...)
+{
+	va_list args;
+
+	if (gLogVerbosity < LogVerbosity::INFO)
+		return;
+
+	va_start(args, format);
+	vfprintf(LogFile, format, args);
+	va_end(args);
+}
+
+void xxmi::LogDebugMessage(const char *format, ...)
+{
+	va_list args;
+
+	if (gLogVerbosity < LogVerbosity::DEBUG)
+		return;
+
+	va_start(args, format);
+	vfprintf(LogFile, format, args);
+	va_end(args);
 }
 
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive)
