@@ -8,6 +8,7 @@
 #include "DrawCallInfo.h"
 
 #include "Commands/CommandListType.h"
+#include "Commands/InitialTexturesSnapshot.h"
 #include "Commands/PendingBinds.h"
 #include "State/D3D11StateTracker.h"
 

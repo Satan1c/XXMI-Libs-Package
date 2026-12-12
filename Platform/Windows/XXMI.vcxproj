@@ -312,6 +312,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListAssignmentParse.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\InitialTexturesSnapshot.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h" />
