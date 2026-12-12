@@ -10,6 +10,7 @@
 #include "../../Core/Runtime/RuntimeBackend.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
 
+#include <cassert>
 #include <cstdarg>
 
 // Command lists and commands register themselves in the profiling sets the
@@ -150,16 +151,40 @@ std::uint64_t xxmi::MonotonicMs()
 	return GetTickCount64();
 }
 
-void xxmi::RunOverrideProgram(ScriptProgram &program, bool post)
+namespace {
+
+// Overrides only run while a device is dispatching them;
+// without one there is nothing to run on, so fail loudly instead of dereferencing null.
+xxmi::d3d11::D3D11Device *RequireDispatchDevice(const char *caller)
 {
 	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::DispatchDeviceScope::Current();
+
+	if (!device) {
+		LogOverlay(LOG_DIRE, "BUG: %s called with no dispatch device\n", caller);
+		assert(device);
+	}
+
+	return device;
+}
+
+}
+
+void xxmi::RunOverrideProgram(ScriptProgram &program, bool post)
+{
+	xxmi::d3d11::D3D11Device *device = RequireDispatchDevice(__func__);
+
+	if (!device)
+		return;
 
 	RunCommandList(device, device->GetD3D11Context(), &program, nullptr, post);
 }
 
 void xxmi::UploadIniParams()
 {
-	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::DispatchDeviceScope::Current();
+	xxmi::d3d11::D3D11Device *device = RequireDispatchDevice(__func__);
+	if (!device)
+		return;
+
 	ID3D11DeviceContext1 *real_context = device->GetPassThroughOrigContext1();
 	D3D11_MAPPED_SUBRESOURCE mapped_resource;
 
