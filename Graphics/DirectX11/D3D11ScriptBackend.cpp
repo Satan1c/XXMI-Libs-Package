@@ -142,6 +142,11 @@ float *xxmi::IniParamSlot(std::size_t slot)
 	return &reinterpret_cast<float*>(G->config_d3d11.iniParams.data())[slot];
 }
 
+std::uint64_t xxmi::MonotonicMs()
+{
+	return GetTickCount64();
+}
+
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive)
 {
 	xxmi::RunScriptProgram(*command_list, *state, recursive, xxmi::ScriptObserver());

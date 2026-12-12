@@ -1,0 +1,99 @@
+#include "InputAction.h"
+
+#include "../Runtime/RuntimeBackend.h"
+
+namespace xxmi {
+
+InputAction::InputAction(InputButton *button, std::shared_ptr<InputListener> listener) :
+		last_state(false),
+		button(button),
+		listener(listener)
+	{}
+
+InputAction::~InputAction()
+{
+	delete button;
+}
+
+bool InputAction::Dispatch()
+{
+	bool state = button->CheckState();
+
+	if (state == last_state)
+		return false;
+
+	if (state)
+		listener->DownEvent();
+	else
+		listener->UpEvent();
+
+	last_state = state;
+
+	return true;
+}
+
+// Dispatch is called far more often than a human can press a key;
+// this limiter keeps auto-repeat slow enough to be usable, and consistent.
+RepeatingInputAction::RepeatingInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int repeat) :
+	InputAction(button, listener),
+	repeatRate(repeat)
+{}
+
+bool RepeatingInputAction::Dispatch()
+{
+	int ms = (1000 / repeatRate);
+	if (MonotonicMs() < (lastTick + ms))
+		return false;
+
+	bool state = button->CheckState();
+
+	// Only allow auto-repeat for down events.
+	if (state || (state != last_state))
+	{
+		if (state)
+			listener->DownEvent();
+		else
+			listener->UpEvent();
+
+		lastTick = MonotonicMs();
+		last_state = state;
+
+		return true;
+	}
+
+	return false;
+}
+
+DelayedInputAction::DelayedInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int delay_down, int delay_up) :
+	InputAction(button, listener),
+	delay_down(delay_down),
+	delay_up(delay_up),
+	effective_state(false),
+	state_change_time(0)
+{}
+
+bool DelayedInputAction::Dispatch()
+{
+	std::uint64_t now = MonotonicMs();
+	bool state = button->CheckState();
+
+	if (state != last_state)
+		state_change_time = now;
+	last_state = state;
+
+	if (state != effective_state) {
+		if (state && ((now - state_change_time) >= delay_down)) {
+			effective_state = state;
+			listener->DownEvent();
+			return true;
+		} else if (!state && ((now - state_change_time) >= delay_up)) {
+			effective_state = state;
+			listener->UpEvent();
+			return true;
+		}
+	}
+
+	return false;
+}
+
+}

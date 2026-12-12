@@ -49,7 +49,9 @@ add_library(xxmi_core STATIC
   Core/BoundSlotTable.cpp
   Core/InputLayoutHash.cpp
   Core/DrawRegionMath.cpp
-  Core/FuzzyMatch.cpp)
+  Core/FuzzyMatch.cpp
+  Core/Input/InputAction.cpp
+  Core/Input/InputActions.cpp)
 target_link_libraries(xxmi_core PUBLIC xxmi_portable)
 
 add_library(xxmi_script STATIC

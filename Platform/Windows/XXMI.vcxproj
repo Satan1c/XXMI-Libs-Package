@@ -207,6 +207,8 @@
     <ClCompile Include="..\..\Core\InputLayoutHash.cpp" />
     <ClCompile Include="..\..\Core\DrawRegionMath.cpp" />
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />
+    <ClCompile Include="..\..\Core\Input\InputAction.cpp" />
+    <ClCompile Include="..\..\Core\Input\InputActions.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -355,6 +357,11 @@
     <ClInclude Include="..\..\Core\Commands\PoolRangeCopy.h" />
     <ClInclude Include="..\..\Core\Commands\ResetPerFrameLimits.h" />
     <ClInclude Include="..\..\Core\Commands\FilterCopy.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\D3D11DispatchDevice.h" />
+    <ClInclude Include="..\..\Core\Input\InputListener.h" />
+    <ClInclude Include="..\..\Core\Input\InputButton.h" />
+    <ClInclude Include="..\..\Core\Input\InputAction.h" />
+    <ClInclude Include="..\..\Core\Input\InputActions.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Root\DirectX11.rc" />

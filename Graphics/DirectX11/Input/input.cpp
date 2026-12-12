@@ -1,4 +1,5 @@
 #include "input.h"
+#include "../D3D11DispatchDevice.h"
 
 #include <Xinput.h>
 #include <vector>
@@ -56,10 +57,6 @@ static void SwitchToXinpuGetStateEx()
 // VS2013 BUG WORKAROUND: Make sure this class has a unique type name!
 class KeyParseError: public exception {} keyParseError;
 
-void InputListener::UpEvent(xxmi::d3d11::D3D11Device *device)
-{
-}
-
 // -----------------------------------------------------------------------------
 
 InputCallbacks::InputCallbacks(InputCallback down_cb, InputCallback up_cb,
@@ -69,47 +66,16 @@ InputCallbacks::InputCallbacks(InputCallback down_cb, InputCallback up_cb,
 	private_data(private_data)
 {}
 
-void InputCallbacks::DownEvent(xxmi::d3d11::D3D11Device *device)
+void InputCallbacks::DownEvent()
 {
 	if (down_cb)
-		return down_cb(device, private_data);
+		return down_cb(xxmi::d3d11::DispatchDeviceScope::Current(), private_data);
 }
 
-void InputCallbacks::UpEvent(xxmi::d3d11::D3D11Device *device)
+void InputCallbacks::UpEvent()
 {
 	if (up_cb)
-		return up_cb(device, private_data);
-}
-
-
-// -----------------------------------------------------------------------------
-
-InputAction::InputAction(InputButton *button, shared_ptr<InputListener> listener) :
-		last_state(false),
-		button(button),
-		listener(listener)
-	{}
-
-InputAction::~InputAction()
-{
-	delete button;
-}
-
-bool InputAction::Dispatch(xxmi::d3d11::D3D11Device *device)
-{
-	bool state = button->CheckState();
-
-	if (state == last_state)
-		return false;
-
-	if (state)
-		listener->DownEvent(device);
-	else
-		listener->UpEvent(device);
-
-	last_state = state;
-
-	return true;
+		return up_cb(xxmi::d3d11::DispatchDeviceScope::Current(), private_data);
 }
 
 
@@ -138,83 +104,6 @@ bool VKInputButton::CheckState()
 	return ((GetAsyncKeyState(vkey) < 0) ^ invert);
 }
 
-
-// -----------------------------------------------------------------------------
-// The RepeatAction is to allow for auto-repeat on hunting operations.
-// Regular user inputs, and not all hunting operations are suitable for auto-
-// repeat.  These are only created for operations that desire auto-repeat,
-// otherwise the VKInputButton or XInputButton is used.
-
-// For Dispatch, we have no need to be called as often as we are, that's just
-// an artifact of where we get processing time, from the Draw() calls made by the game.
-// To trim this down to a sensible human-oriented, keyboard input type time, we'll
-// use the GetTickCount64 to skip processing.  The reason to add this limiter is
-// to make auto-repeat slow enough to be usable, and consistent.
-
-// TODO: Determine if an alternate thread can properly provide time. That would make
-// it possible to simply have the OS call us as desired.
-
-RepeatingInputAction::RepeatingInputAction(InputButton *button, shared_ptr<InputListener> listener, int repeat) :
-	repeatRate(repeat),
-	InputAction(button, listener)
-{}
-
-bool RepeatingInputAction::Dispatch(xxmi::d3d11::D3D11Device *device)
-{
-	int ms = (1000 / repeatRate);
-	if (GetTickCount64() < (lastTick + ms))
-		return false;
-
-	bool state = button->CheckState();
-
-	// Only allow auto-repeat for down events.
-	if (state || (state != last_state))
-	{
-		if (state)
-			listener->DownEvent(device);
-		else
-			listener->UpEvent(device);
-
-		lastTick = GetTickCount64();
-		last_state = state;
-
-		return true;
-	}
-
-	return false;
-}
-
-DelayedInputAction::DelayedInputAction(InputButton *button, shared_ptr<InputListener> listener, int delay_down, int delay_up) :
-	delay_down(delay_down),
-	delay_up(delay_up),
-	effective_state(false),
-	state_change_time(0),
-	InputAction(button, listener)
-{}
-
-bool DelayedInputAction::Dispatch(xxmi::d3d11::D3D11Device *device)
-{
-	ULONGLONG now = GetTickCount64();
-	bool state = button->CheckState();
-
-	if (state != last_state)
-		state_change_time = now;
-	last_state = state;
-
-	if (state != effective_state) {
-		if (state && ((now - state_change_time) >= delay_down)) {
-			effective_state = state;
-			listener->DownEvent(device);
-			return true;
-		} else if (!state && ((now - state_change_time) >= delay_up)) {
-			effective_state = state;
-			listener->UpEvent(device);
-			return true;
-		}
-	}
-
-	return false;
-}
 
 // -----------------------------------------------------------------------------
 
@@ -427,14 +316,12 @@ bool InputButtonList::CheckState()
 	return true;
 }
 
-static std::vector<class InputAction *> actions;
-
 void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 		shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
 		int up_delay, InputDisableScope input_disable_scope)
 {
-	class InputAction *action;
-	class InputButton *button;
+	InputAction *action;
+	InputButton *button;
 
 	// We could potentially only use the InputButtonList here, but that
 	// does not work with some of our backwards compatibility key names
@@ -457,9 +344,9 @@ void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 	}
 
 	if (auto_repeat)
-		action = new RepeatingInputAction(button, listener, auto_repeat);
+		action = new xxmi::RepeatingInputAction(button, listener, auto_repeat);
 	else if (down_delay || up_delay)
-		action = new DelayedInputAction(button, listener, down_delay, up_delay);
+		action = new xxmi::DelayedInputAction(button, listener, down_delay, up_delay);
 	else
 		action = new InputAction(button, listener);
 
@@ -474,17 +361,12 @@ void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
 	action->disable_scope = input_disable_scope;
 
 	LogInfoW(L"  %s=%s\n", iniKey, keyName);
-	actions.push_back(action);
+	xxmi::AddInputAction(action);
 }
 
 void ClearKeyBindings()
 {
-	std::vector<class InputAction *>::iterator i;
-
-	for (i = actions.begin(); i != actions.end(); i++)
-		delete *i;
-
-	actions.clear();
+	xxmi::ClearInputActions();
 }
 
 static bool IsAdditionalForegroundWindow(HWND hwnd)
@@ -519,12 +401,11 @@ static bool CheckForegroundWindow()
 
 bool DispatchInputEvents(xxmi::d3d11::D3D11Device *device)
 {
-	std::vector<class InputAction *>::iterator i;
-	class InputAction *action;
-	bool input_processed = false;
 	static time_t last_time = 0;
 	time_t now = time(nullptr);
 	int j;
+
+	xxmi::d3d11::DispatchDeviceScope device_scope(device);
 
 	if (!CheckForegroundWindow())
 		return false;
@@ -542,16 +423,5 @@ bool DispatchInputEvents(xxmi::d3d11::D3D11Device *device)
 
 	last_time = now;
 
-	for (i = actions.begin(); i != actions.end(); i++) {
-		action = *i;
-
-		if (input_settings.disable_input 
-			&& action->disable_scope >= InputDisableScope::MODS 
-			&& input_settings.disable_scope >= action->disable_scope)
-			continue;
-
-		input_processed |= action->Dispatch(device);
-	}
-
-	return input_processed;
+	return xxmi::DispatchInputActions(input_settings.disable_input, input_settings.disable_scope);
 }

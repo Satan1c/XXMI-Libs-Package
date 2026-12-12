@@ -6,15 +6,14 @@
 #include <string>
 #include <vector>
 
+#include "../../../Core/Input/InputActions.h"
 #include "../../../Graphics/DirectX11/D3D11Objects.h"
 #include "../../../Graphics/Common/util_min.h"
 
-enum class InputDisableScope : std::int8_t {
-	INVALID = -1,
-	NONE    = 0,
-	MODS    = 1,
-	ALL     = 2,
-};
+using xxmi::InputAction;
+using xxmi::InputButton;
+using xxmi::InputDisableScope;
+using xxmi::InputListener;
 
 // The "input" files are a set of objects to handle user input for both gaming 
 // purposes and for tool purposes, like hunting for shaders.
@@ -27,10 +26,10 @@ enum class InputDisableScope : std::int8_t {
 
 
 // -----------------------------------------------------------------------------
-// InputListener defines an abstract interface for receiving key events. Subclass 
-// it and override the DownEvent and/or UpEvent methods to add input handling to
-// another object, and register that object to a key binding with
-// RegisterKeyBinding(). e.g. the KeyOverride class implements this interface.
+// The InputListener interface (Core/Input) receives key events.
+// Subclass it and override DownEvent and/or UpEvent to add input handling,
+// and register that object to a key binding with RegisterKeyBinding().
+// e.g. the KeyOverride class implements this interface.
 // Once registered, the input subsystem will be responsible for freeing it
 // (though at the moment the input events are never freed).
 
@@ -42,13 +41,6 @@ struct InputSettings {
 };
 
 extern InputSettings input_settings;
-
-class InputListener {
-public:
-	virtual void DownEvent(xxmi::d3d11::D3D11Device *device) = 0;
-	virtual void UpEvent(xxmi::d3d11::D3D11Device *device);
-};
-
 
 // -----------------------------------------------------------------------------
 // For cases where implementing InputListener is overkill (e.g. when a key
@@ -73,16 +65,8 @@ private:
 public:
 	InputCallbacks(InputCallback down_cb, InputCallback up_cb, void *private_data);
 
-	void DownEvent(xxmi::d3d11::D3D11Device *device) override;
-	void UpEvent(xxmi::d3d11::D3D11Device *device) override;
-};
-
-
-// -----------------------------------------------------------------------------
-// Abstract base class of all input backend button classes
-class InputButton {
-public:
-	virtual bool CheckState() = 0;
+	void DownEvent() override;
+	void UpEvent() override;
 };
 
 // -----------------------------------------------------------------------------
@@ -128,51 +112,6 @@ public:
 	InputButtonList(const wchar_t *keyName);
 	~InputButtonList();
 	bool CheckState() override;
-};
-
-
-// -----------------------------------------------------------------------------
-// InputAction combines an InputButton and an InputListener together to create
-// an action.
-
-class InputAction {
-public:
-	bool last_state;
-	InputButton *button;
-	std::shared_ptr<InputListener> listener;
-	InputDisableScope disable_scope = InputDisableScope::INVALID;
-
-	InputAction(InputButton *button, std::shared_ptr<InputListener> listener);
-	virtual ~InputAction();
-
-	virtual bool Dispatch(xxmi::d3d11::D3D11Device *device);
-};
-
-// -----------------------------------------------------------------------------
-// RepeatingInputAction is used to provide auto-repeating functionality to
-// other key bindings.
-
-class RepeatingInputAction : public virtual InputAction {
-private:
-	int repeatRate = 8;			// repeats per second
-	ULONGLONG lastTick = 0;
-
-public:
-	RepeatingInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int repeat);
-	bool Dispatch(xxmi::d3d11::D3D11Device *device) override;
-};
-
-// -----------------------------------------------------------------------------
-// DelayedInputAction is used to add delays to the activation of other key
-// bindings.
-class DelayedInputAction : public virtual InputAction {
-private:
-	int delay_down, delay_up;
-	bool effective_state;
-	ULONGLONG state_change_time;
-public:
-	DelayedInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int delayDown, int delayUp);
-	bool Dispatch(xxmi::d3d11::D3D11Device *device) override;
 };
 
 
