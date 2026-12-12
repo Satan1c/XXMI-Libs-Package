@@ -502,20 +502,21 @@ void D3D11StateTracker::RecordComputeUavs(UINT first, UINT num, ID3D11UnorderedA
 	OnOutputBind(bound, bound);
 }
 
-void D3D11StateTracker::RecordRenderTargets(UINT num, ID3D11RenderTargetView *const *rtvs, ID3D11DepthStencilView *dsv)
+void D3D11StateTracker::RecordRenderTargets(UINT num_rtvs, ID3D11RenderTargetView *const *rtvs, ID3D11DepthStencilView *dsv)
 {
-	if (!xxmi::RangeFits(0, num, kRtvSlots))
+	if (!xxmi::RangeFits(0, num_rtvs, kRtvSlots))
 		return;
 
 	PointerSlots targets = mRenderTargets.View();
-	if (xxmi::ApplyRenderTargets(targets, num, Raw(rtvs)))
+	if (xxmi::ApplyRenderTargets(targets, num_rtvs, Raw(rtvs)))
 		mDepthStencil.Set(dsv);
 
 	// Whether this unbinds the UAVs is not something the docs settle:
 	mOutputMergerUavs.View().MarkAllUnknown();
-	mGpuWriteTargets.Clear(xxmi::GpuWriteCategory::OUTPUT_MERGER);
+	// Only overlapping slots are surely unbound; keeping the rest at worst costs a readback.
+	mGpuWriteTargets.SetRange(xxmi::GpuWriteCategory::OUTPUT_MERGER, 0, num_rtvs, nullptr);
 
-	OnOutputBind(dsv || xxmi::AnyNonNull(Raw(rtvs), num), false);
+	OnOutputBind(dsv || xxmi::AnyNonNull(Raw(rtvs), num_rtvs), false);
 }
 
 void D3D11StateTracker::RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTargetView *const *rtvs,
