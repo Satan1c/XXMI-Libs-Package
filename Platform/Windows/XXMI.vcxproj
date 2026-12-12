@@ -296,6 +296,7 @@
     <ClInclude Include="Os\ModuleHandle.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h" />

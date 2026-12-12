@@ -16,7 +16,7 @@
 #include "../../Core/State/CoreState.h"
 #include "Resources/ResourceHash.h"
 #include "Shaders/ShaderRegex.h"
-#include "Commands/CommandList.h"
+#include "Commands/CommandListType.h"
 #include "Diagnostics/profiling.h"
 #include "../../Platform/Windows/Os/lock.h"
 #include "../../Platform/Windows/Os/ModuleHandle.h"

@@ -7,7 +7,7 @@
 
 #include "DrawCallInfo.h"
 
-#include "Commands/CommandList.h"
+#include "Commands/CommandListType.h"
 #include "Commands/PendingBinds.h"
 #include "State/D3D11StateTracker.h"
 

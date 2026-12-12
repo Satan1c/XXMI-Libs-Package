@@ -20,7 +20,6 @@
 #include "../../../Core/Hunting/VisitedBuffers.h"
 #include "../IniHandler.h"
 #include "../../../D3D_Shaders/stdafx.h"
-#include "../Commands/CommandList.h"
 #include "profiling.h"
 #include "FrameAnalysis.h"
 #include "../Shaders/ShaderRegex.h"

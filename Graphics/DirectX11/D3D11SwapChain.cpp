@@ -11,7 +11,6 @@
 #include "Diagnostics/Hunting.h"
 #include "Commands/Override.h"
 #include "IniHandler.h"
-#include "Commands/CommandList.h"
 #include "Diagnostics/profiling.h"
 #include "../../Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "dll_log.hpp"

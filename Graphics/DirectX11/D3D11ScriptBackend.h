@@ -10,11 +10,11 @@
 #include "../../Core/Runtime/ScriptProgram.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
 #include "DrawCallInfo.h"
+#include "Commands/CommandListType.h"
 
 class ResourceCopyTarget;
 struct ResolvedResource;
 
-using CommandList = xxmi::ScriptProgram;
 using CommandListCommand = xxmi::ScriptCommand;
 using CommandListVariable = xxmi::ScriptVariable;
 using CommandListVariables = xxmi::ScriptVariables;

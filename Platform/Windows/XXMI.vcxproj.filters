@@ -454,6 +454,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
