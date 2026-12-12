@@ -454,6 +454,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11GpuWrites.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h">
       <Filter>Overlay</Filter>
     </ClInclude>
@@ -815,6 +818,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\BoundSlotTable.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\GpuWriteTargets.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h">

@@ -268,6 +268,26 @@ public:
 	// What the game and the scripts have bound, so reading it back costs no Get call:
 	D3D11StateTracker mTracker;
 
+	// For after the GPU may have written buffers whose data the resource data cache holds.
+	// The empty check is all a draw or dispatch costs while none is bound as an output.
+	void InvalidateDrawWrites()
+	{
+		if (!mTracker.GpuWrites().Any())
+			return;
+
+		InvalidateGpuWrites(xxmi::GpuWriteCategory::OUTPUT_MERGER);
+		InvalidateGpuWrites(xxmi::GpuWriteCategory::STREAM_OUTPUT);
+	}
+
+	void InvalidateDispatchWrites()
+	{
+		if (mTracker.GpuWrites().Any())
+			InvalidateGpuWrites(xxmi::GpuWriteCategory::COMPUTE);
+	}
+
+	void InvalidateViewWrites(ID3D11View *view);
+	void InvalidateGpuWrites(xxmi::GpuWriteCategory category);
+
 	HRESULT ComputeDHash(ID3D11Texture2D* texture, UINT mipLevel, DXGI_FORMAT srvFormat, uint64_t& outHash);
 
 	// These are the shaders the game has set, which may be different from

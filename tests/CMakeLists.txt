@@ -207,3 +207,5 @@ xxmi_add_test(UavCounterTests
 xxmi_add_test(BoundSlotTableTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BoundSlotTableTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/BoundSlotTable.cpp)
+xxmi_add_test(GpuWriteTargetsTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GpuWriteTargetsTests.cpp)

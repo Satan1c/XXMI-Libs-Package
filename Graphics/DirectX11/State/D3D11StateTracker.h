@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "../../../Core/BoundSlotTable.h"
+#include "../../../Core/GpuWriteTargets.h"
 
 // Every tracker read also asks the real context and reports a difference,
 // which is how a bind that got past the tracker shows up.
@@ -151,6 +152,10 @@ public:
 	XXMI_TRACKER_NOINLINE void RecordBlendState(ID3D11BlendState *state, const FLOAT *factor, UINT sample_mask);
 	XXMI_TRACKER_NOINLINE void RecordDepthStencilState(ID3D11DepthStencilState *state, UINT stencil_ref);
 
+	// The buffers behind the UAVs and stream output targets bound now, which a draw or dispatch may write:
+	// only those the resource data cache holds, and only when it is on.
+	const xxmi::GpuWriteTargets &GpuWrites() const { return mGpuWriteTargets; }
+
 	// ClearState, and a command list that is executed or finished without restoring the state:
 	// everything unbound, and known.
 	XXMI_TRACKER_NOINLINE void Reset();
@@ -217,6 +222,7 @@ private:
 	xxmi::PointerTable<kRtvSlots> mRenderTargets;
 	xxmi::BoundValue<ID3D11DepthStencilView *> mDepthStencil;
 	xxmi::PointerTable<kSoSlots> mStreamOutputTargets;
+	xxmi::GpuWriteTargets mGpuWriteTargets;
 	VertexBufferTable mVertexBuffers;
 	xxmi::BoundValue<IndexBufferBinding> mIndexBuffer;
 	xxmi::BoundValue<D3D11_PRIMITIVE_TOPOLOGY> mTopology;

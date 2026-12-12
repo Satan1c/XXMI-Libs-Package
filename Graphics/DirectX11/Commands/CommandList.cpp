@@ -1456,6 +1456,11 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				COMMAND_LIST_LOG(state, "  Unable to determine index count\n");
 			break;
 	}
+
+	// These calls go to the original context, past the hooks that invalidate.
+	// A from_caller call is only known inside the switch, so both kinds are invalidated.
+	mContext->InvalidateDrawWrites();
+	mContext->InvalidateDispatchWrites();
 }
 
 void StoreCommand::run(xxmi::ExecutionContext &execution_context)
@@ -8410,6 +8415,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 			COMMAND_LIST_LOG(state, "  clearing UAV (float)\n");
 			state->mOrigContext1->ClearUnorderedAccessViewFloat(uav, fval);
 		}
+		state->mContext->InvalidateViewWrites(uav);
 		Profiling::views_cleared++;
 	}
 

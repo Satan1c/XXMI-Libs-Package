@@ -647,6 +647,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyStructureCount(THIS_
 	__in  ID3D11UnorderedAccessView *pSrcView)
 {
 	 _orig->CopyStructureCount(pDstBuffer, DstAlignedByteOffset, pSrcView);
+
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
+		ClearResourceRegionHashCache(pDstBuffer);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetResourceMinLOD(THIS_
@@ -1486,6 +1489,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::ClearView(
 	// compatibility with engines that might use this if the feature level
 	// is high enough, and the others if it is not.
 	_orig->ClearView(pView, Color, pRect, NumRects);
+	InvalidateViewWrites(pView);
 }
 
 

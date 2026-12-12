@@ -293,6 +293,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Device.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11SwapChain.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11GpuWrites.h" />
     <ClInclude Include="..\..\Script\Ini\IniConfig.h" />
     <ClInclude Include="Os\ReShadeRuntime.hpp" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.h" />
@@ -372,6 +373,7 @@
     <ClInclude Include="..\..\Core\PendingBindMasks.h" />
     <ClInclude Include="..\..\Core\UavCounter.h" />
     <ClInclude Include="..\..\Core\BoundSlotTable.h" />
+    <ClInclude Include="..\..\Core\GpuWriteTargets.h" />
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h" />
     <ClInclude Include="..\..\Core\Commands\RunCommands.h" />
     <ClInclude Include="..\..\Core\Commands\IfCommand.h" />

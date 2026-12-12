@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "../../Common/log.h"
+#include "../Resources/D3D11GpuWrites.h"
 
 namespace xxmi::d3d11 {
 
@@ -79,6 +80,23 @@ void ReleaseAll(void *const *items, UINT num)
 		if (items[i])
 			static_cast<IUnknown *>(items[i])->Release();
 	}
+}
+
+// What a draw or dispatch may write is the cached buffers among what is bound; the rest is left out of the list.
+// Nothing is listed while the resource data cache is off, so a bind costs nothing then.
+template <typename Item>
+void RecordGpuWrites(xxmi::GpuWriteTargets &targets, xxmi::GpuWriteCategory category, UINT first, UINT num, Item *const *items)
+{
+	if (G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+		return;
+
+	void *buffers[xxmi::GpuWriteTargets::kMaxSlots] = {};
+	num = std::min<UINT>(num, xxmi::GpuWriteTargets::kMaxSlots);
+
+	for (UINT i = 0; i < num; i++)
+		buffers[i] = items && items[i] ? CachedBufferOf(items[i]) : nullptr;
+
+	targets.SetRange(category, first, num, buffers);
 }
 
 void ReportMismatch(const char *what, int stage, UINT slot)
@@ -476,6 +494,10 @@ void D3D11StateTracker::RecordComputeUavs(UINT first, UINT num, ID3D11UnorderedA
 
 	mComputeUavs.View().SetRangeWithinCap(first, num, Raw(uavs), mUavCap);
 
+	// A range past the cap is dropped by the runtime, so it writes nothing:
+	if (xxmi::RangeFits(first, num, mUavCap))
+		RecordGpuWrites(mGpuWriteTargets, xxmi::GpuWriteCategory::COMPUTE, first, num, uavs);
+
 	bool bound = xxmi::AnyNonNull(Raw(uavs), num);
 	OnOutputBind(bound, bound);
 }
@@ -491,6 +513,7 @@ void D3D11StateTracker::RecordRenderTargets(UINT num, ID3D11RenderTargetView *co
 
 	// Whether this unbinds the UAVs is not something the docs settle:
 	mOutputMergerUavs.View().MarkAllUnknown();
+	mGpuWriteTargets.Clear(xxmi::GpuWriteCategory::OUTPUT_MERGER);
 
 	OnOutputBind(dsv || xxmi::AnyNonNull(Raw(rtvs), num), false);
 }
@@ -522,12 +545,17 @@ void D3D11StateTracker::RecordRenderTargetsAndUavs(UINT num_rtvs, ID3D11RenderTa
 
 	// The render targets and the UAVs share the output slots.
 	// New targets can take over UAV slots below them; UAVs bound over kept targets unbind the ones from their start slot up:
-	if (num_rtvs != xxmi::kKeepBinding)
+	if (num_rtvs != xxmi::kKeepBinding) {
 		output_uavs.MarkUnknown(0, num_rtvs);
-	else if (num_uavs != xxmi::kKeepBinding)
+		mGpuWriteTargets.SetRange(xxmi::GpuWriteCategory::OUTPUT_MERGER, 0, num_rtvs, nullptr);
+	} else if (num_uavs != xxmi::kKeepBinding)
 		targets.MarkUnknown(uav_start, kRtvSlots);
 
 	xxmi::ApplyOutputMergerUavs(output_uavs, uav_start, num_uavs, Raw(uavs), mUavCap);
+
+	// As with the mirror, the slots outside the new range keep what they hold:
+	if (num_uavs != xxmi::kKeepBinding)
+		RecordGpuWrites(mGpuWriteTargets, xxmi::GpuWriteCategory::OUTPUT_MERGER, uav_start, num_uavs, uavs);
 
 	OnOutputBind(uavs_bound || rtvs_bound, uavs_bound);
 }
@@ -540,6 +568,9 @@ void D3D11StateTracker::RecordStreamOutputTargets(UINT num, ID3D11Buffer *const 
 	PointerSlots slots = mStreamOutputTargets.View();
 	slots.SetRange(0, num, Raw(buffers));
 	slots.NullFrom(num);
+
+	mGpuWriteTargets.Clear(xxmi::GpuWriteCategory::STREAM_OUTPUT);
+	RecordGpuWrites(mGpuWriteTargets, xxmi::GpuWriteCategory::STREAM_OUTPUT, 0, num, buffers);
 
 	bool bound = xxmi::AnyNonNull(Raw(buffers), num);
 	OnOutputBind(bound, bound);
@@ -649,6 +680,7 @@ void D3D11StateTracker::Reset()
 	mRenderTargets.View().Reset();
 	mDepthStencil.Reset();
 	mStreamOutputTargets.View().Reset();
+	mGpuWriteTargets.ClearAll();
 	ResetWindows(mVertexBuffers.buffers.View(), mVertexBuffers.stride, mVertexBuffers.offset);
 	mIndexBuffer.Reset();
 	mTopology.Reset();

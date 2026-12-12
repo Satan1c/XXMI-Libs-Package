@@ -7,6 +7,7 @@
 #include "../../Common/log.h"
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"
+#include "D3D11GpuWrites.h"
 
 static UINT NextPow2(UINT v)
 {
@@ -108,6 +109,28 @@ bool xxmi::d3d11::D3D11Context::MapTrackRegionHashes(ID3D11Resource* pResource, 
 	((ID3D11Buffer*)pResource)->GetDesc(&buf_desc);
 
 	return (buf_desc.BindFlags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0;
+}
+
+void xxmi::d3d11::D3D11Context::InvalidateGpuWrites(xxmi::GpuWriteCategory category)
+{
+	void *targets[xxmi::GpuWriteTargets::kMaxSlots];
+	const unsigned num = mTracker.GpuWrites().Gather(category, targets);
+
+	// The list does not own its buffers, so one may have been released since it was bound.
+	// A new buffer at the same address only costs an extra readback,
+	// and one the handle info map does not know is skipped by the clear.
+	for (unsigned i = 0; i < num; i++)
+		ClearResourceRegionHashCache(static_cast<ID3D11Resource *>(targets[i]));
+}
+
+void xxmi::d3d11::D3D11Context::InvalidateViewWrites(ID3D11View *view)
+{
+	if (!view || G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+		return;
+
+	ID3D11Resource *buffer = CachedBufferOf(view);
+	if (buffer)
+		ClearResourceRegionHashCache(buffer);
 }
 
 void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
