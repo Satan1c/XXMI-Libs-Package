@@ -542,6 +542,7 @@ public:
 	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment);
 	CustomResource* GetResource(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	CommandListVariable* GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
+	bool SnapshotVariableValues(std::vector<float>& values);
 	size_t GetPoolSize();
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index);
 
@@ -571,6 +572,9 @@ private:
 
 typedef std::unordered_map<std::wstring, CustomResourcePool> CustomResourcePools;
 extern CustomResourcePools customResourcePools;
+
+// Looks the name up in the ini namespace first, then globally:
+CustomResourcePool* FindCustomResourcePool(const wstring& name, const wstring* ini_namespace);
 
 // Bind flags of a custom resource referenced into another custom resource or
 // pool depend on where that destination is referenced in turn, which may be

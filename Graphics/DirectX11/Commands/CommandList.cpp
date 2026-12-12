@@ -3,6 +3,7 @@
 #include "../../../Platform/Windows/Os/lock.h"
 
 #include "CommandList.h"
+#include "BindPoolVariables.h"
 #include "CommandListAssignmentParse.h"
 #include "CommandListLog.h"
 #include "../../../Core/Runtime/FlowControl.h"
@@ -3965,16 +3966,7 @@ IniParserResult ResourceCopyTarget::ParseTargetPool(const wchar_t*& target, size
 	}
 
 	if (!pool_id.empty())
-	{
-		wstring namespaced_section;
-		CustomResourcePools::iterator con = customResourcePools.end();
-		if (get_namespaced_section_name_lower(&pool_id, ini_namespace, &namespaced_section))
-			con = customResourcePools.find(namespaced_section);
-		if (con == customResourcePools.end())
-			con = customResourcePools.find(pool_id);
-		if (con != customResourcePools.end())
-			custom_resource_pool = &con->second;
-	}
+		custom_resource_pool = FindCustomResourcePool(pool_id, ini_namespace);
 
 	if (custom_resource_pool == nullptr)
 		return IniParserResult::SYNTAX_ERROR;
@@ -5353,6 +5345,10 @@ bool ParseCommandListResourceCopyTargetDirective(
 		[[fallthrough]];
 
 	default:
+		operation = ParsePoolVariableBinding(dst, *val, ini_namespace);
+		if (operation)
+			break;
+
 		ResourceCopyOptions options = ResourceCopyOptions::INVALID;
 		ResourceCopyTarget src = ResourceCopyTarget();
 

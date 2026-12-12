@@ -73,6 +73,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListAssignmentParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Expressions.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -469,6 +472,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListAssignmentParse.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
@@ -692,6 +698,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Variables\VariableStorage.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Variables\PoolVariableSnapshot.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Expressions\ExpressionNode.h">
