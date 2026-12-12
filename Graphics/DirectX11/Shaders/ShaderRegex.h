@@ -133,8 +133,8 @@ public:
 
 	CommandList command_list;
 	CommandList post_command_list;
-	std::shared_ptr<RunLinkedCommandList> link;
-	std::shared_ptr<RunLinkedCommandList> post_link;
+	std::shared_ptr<xxmi::RunLinkedCommandList> link;
+	std::shared_ptr<xxmi::RunLinkedCommandList> post_link;
 
 	void apply_regex_patterns(std::string *asm_text, bool *match, bool *patch);
 	void link_command_lists_and_filter_index(UINT64 shader_hash);

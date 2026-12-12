@@ -343,7 +343,7 @@ bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 {
 	ShaderOverride *shader_override = nullptr;
 	CommandList::Commands::iterator i, next;
-	RunLinkedCommandList *link;
+	xxmi::RunLinkedCommandList *link;
 	bool ret = false;
 
 	auto shader_override_i = G->shaders_d3d11.mShaderOverrideMap.find(shader_hash);
@@ -355,7 +355,7 @@ bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 	for (i = shader_override->command_list.commands.begin(), next = i;
 	    i != shader_override->command_list.commands.end(); i = next) {
 		next++;
-		link = dynamic_cast<RunLinkedCommandList*>(i->get());
+		link = dynamic_cast<xxmi::RunLinkedCommandList*>(i->get());
 		if (link) {
 			next = shader_override->command_list.commands.erase(i);
 			ret = true;
@@ -365,7 +365,7 @@ bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 	for (i = shader_override->post_command_list.commands.begin(), next = i;
 	    i != shader_override->post_command_list.commands.end(); i = next) {
 		next++;
-		link = dynamic_cast<RunLinkedCommandList*>(i->get());
+		link = dynamic_cast<xxmi::RunLinkedCommandList*>(i->get());
 		if (link) {
 			next = shader_override->post_command_list.commands.erase(i);
 			ret = true;

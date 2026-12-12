@@ -67,8 +67,8 @@ static std::unordered_set<CommandList*> warned_cto_command_lists;
 
 static void cto_warn_post_commands(CommandList *command_list)
 {
-	IfCommand *if_command;
-	RunExplicitCommandList *run_command;
+	xxmi::IfCommand *if_command;
+	xxmi::RunExplicitCommandList *run_command;
 
 	// Only visit each command list at most once both to keep the list
 	// shorter and make sure we can't enter an infinite recursion if a list
@@ -78,7 +78,7 @@ static void cto_warn_post_commands(CommandList *command_list)
 	warned_cto_command_lists.insert(command_list);
 
 	for (auto &command : command_list->commands) {
-		if_command = dynamic_cast<IfCommand*>(command.get());
+		if_command = dynamic_cast<xxmi::IfCommand*>(command.get());
 		if (if_command) {
 			// If commands aren't the culprits - it's whatever
 			// stopped their post phases from being optimised out
@@ -88,14 +88,14 @@ static void cto_warn_post_commands(CommandList *command_list)
 		} else
 			Profiling::cto_warning += command->ini_line + L"\n";
 
-		run_command = dynamic_cast<RunExplicitCommandList*>(command.get());
+		run_command = dynamic_cast<xxmi::RunExplicitCommandList*>(command.get());
 		if (run_command) {
 			// Run commands can be the culprits themselves, or
 			// what they contain, so list the run command and
 			// recurse into the command lists it calls:
-			if (run_command->portable.run_pre_and_post_together)
-				cto_warn_post_commands(&run_command->portable.command_list_section->command_list);
-			cto_warn_post_commands(&run_command->portable.command_list_section->post_command_list);
+			if (run_command->run_pre_and_post_together)
+				cto_warn_post_commands(&run_command->command_list_section->command_list);
+			cto_warn_post_commands(&run_command->command_list_section->post_command_list);
 		}
 	}
 }

@@ -62,4 +62,20 @@ int main()
 	explicit_cmd.run(ctx4);
 	assert(runs == 5); // main + post, post restored to false->saved
 	assert(ctx4.post == false);
+
+	// The run logs its ini line before the nested lists run:
+	explicit_cmd.ini_line = L"[Run] run = Section";
+	LogContext ctx5;
+	explicit_cmd.run(ctx5);
+	assert(ctx5.logs.size() == 1 && ctx5.logs[0] == L"[Run] run = Section\n");
+
+	// The load-time pass drops a command whose lists are empty:
+	assert(!linked.noop());
+	ScriptProgram empty;
+	assert(RunLinkedCommandList(&empty).noop());
+	assert(!explicit_cmd.noop(false));
+	ExplicitCommandListSection empty_section;
+	RunExplicitCommandList empty_cmd;
+	empty_cmd.command_list_section = &empty_section;
+	assert(empty_cmd.noop(false) && empty_cmd.noop(true));
 }

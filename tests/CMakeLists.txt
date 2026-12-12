@@ -36,7 +36,8 @@ xxmi_add_test(t1_FlowCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlowCommandsTests.cpp)
 xxmi_add_test(t2_RunCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/RunCommandsTests.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptProgram.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(t3_IfCommand
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IfCommandTests.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptProgram.cpp
             ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/FlowControl.cpp

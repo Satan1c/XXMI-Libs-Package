@@ -151,6 +151,8 @@ static void optimise_core_command(CommandListCommand *command, xxmi::d3d11::D3D1
 		as_command_list_expression(*param->expression).optimise(device);
 	else if (auto *assignment = dynamic_cast<xxmi::VariableAssignment*>(command))
 		as_command_list_expression(*assignment->expression).optimise(device);
+	else if (auto *if_command = dynamic_cast<xxmi::IfCommand*>(command))
+		as_command_list_expression(*if_command->expression).optimise(device);
 }
 
 static void optimise_command(CommandListCommand *command, xxmi::d3d11::D3D11Device *device)
@@ -159,6 +161,50 @@ static void optimise_command(CommandListCommand *command, xxmi::d3d11::D3D11Devi
 		d3d11_command->optimise(device);
 	else
 		optimise_core_command(command, device);
+}
+
+static bool if_command_noop(xxmi::IfCommand &command, bool post)
+{
+	if ((post && !command.post_finalised) || (!post && !command.pre_finalised)) {
+		LogOverlayW(LOG_WARNING, L"Statement \"if\" missing \"endif\":\n - \"%ls\"\n", command.ini_line.c_str());
+		return true;
+	}
+
+	if (!command.static_evaluated)
+	{
+		command.is_static = as_command_list_expression(*command.expression).static_evaluate(&command.static_val);
+		command.static_evaluated = true;
+	}
+
+	if (command.is_static) {
+		if (command.static_val) {
+			command.false_commands_pre->clear();
+			command.false_commands_post->clear();
+		}
+		else {
+			command.true_commands_pre->clear();
+			command.true_commands_post->clear();
+		}
+	}
+
+	if (post)
+		return command.true_commands_post->noop() && command.false_commands_post->noop();
+
+	return command.true_commands_pre->noop() && command.false_commands_pre->noop();
+}
+
+static bool command_noop(CommandListCommand *command, bool post, bool ignore_cto_pre, bool ignore_cto_post)
+{
+	if (auto *d3d11_command = dynamic_cast<D3D11ScriptCommand*>(command))
+		return d3d11_command->noop(post, ignore_cto_pre, ignore_cto_post);
+	if (auto *run_explicit = dynamic_cast<xxmi::RunExplicitCommandList*>(command))
+		return run_explicit->noop(post);
+	if (auto *run_linked = dynamic_cast<xxmi::RunLinkedCommandList*>(command))
+		return run_linked->noop();
+	if (auto *if_command = dynamic_cast<xxmi::IfCommand*>(command))
+		return if_command_noop(*if_command, post);
+
+	return false;
 }
 
 void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
@@ -210,9 +256,9 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 		// processing these
 		for (CommandList *command_list : registered_command_lists) {
 			for (i = 0; i < command_list->commands.size(); ) {
-				auto *command = dynamic_cast<D3D11ScriptCommand*>(command_list->commands[i].get());
+				CommandListCommand *command = command_list->commands[i].get();
 
-				if (command && command->noop(command_list->post, ignore_cto_pre, ignore_cto_post)) {
+				if (command && command_noop(command, command_list->post, ignore_cto_pre, ignore_cto_post)) {
 					LogInfo("Optimised out %s %S\n",
 							command_list->post ? "post" : "pre",
 							command_list->commands[i]->ini_line.c_str());
@@ -574,18 +620,18 @@ bool ParseRunExplicitCommandList(const wchar_t *section,
 		CommandList *post_command_list,
 		const wstring *ini_namespace)
 {
-	RunExplicitCommandList *operation = new RunExplicitCommandList();
+	xxmi::RunExplicitCommandList *operation = new xxmi::RunExplicitCommandList();
 
-	operation->portable.command_list_section = FindExplicitCommandListSection(val->c_str(), ini_namespace);
+	operation->command_list_section = FindExplicitCommandListSection(val->c_str(), ini_namespace);
 
-	if (!operation->portable.command_list_section)
+	if (!operation->command_list_section)
 		goto bail;
 
 	// If the user indicated an explicit command list we will run the pre
 	// and post lists of the target list together. This tends to make
 	// things a little less surprising for "post run = CommandListFoo"
 	if (explicit_command_list)
-		operation->portable.run_pre_and_post_together = true;
+		operation->run_pre_and_post_together = true;
 
 	return AddCommandToList(operation, explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
 
@@ -2189,57 +2235,14 @@ bool RunCustomShaderCommand::noop(bool post, bool ignore_cto_pre, bool ignore_ct
 
 #pragma region CommandListRuntimePart2
 
-void RunExplicitCommandList::finalise()
-{
-	portable.ini_line = ini_line;
-}
-
-void RunExplicitCommandList::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
-
-	// Logs here because portable.run is bypassed:
-	// each nested list runs through RunD3D11Script so the observer instrumentation (profiling) is unchanged.
-	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
-
-	if (portable.run_pre_and_post_together) {
-		bool saved_post = state->post;
-		state->post = false;
-		RunD3D11Script(&portable.command_list_section->command_list, state);
-		state->post = true;
-		RunD3D11Script(&portable.command_list_section->post_command_list, state);
-		state->post = saved_post;
-	} else if (state->post)
-		RunD3D11Script(&portable.command_list_section->post_command_list, state);
-	else
-		RunD3D11Script(&portable.command_list_section->command_list, state);
-}
-
-bool RunExplicitCommandList::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
-{
-	return portable.noop(post);
-}
-
-std::shared_ptr<RunLinkedCommandList>
+std::shared_ptr<xxmi::RunLinkedCommandList>
 LinkCommandLists(CommandList *dst, CommandList *link, const wstring *ini_line)
 {
-	RunLinkedCommandList *operation = new RunLinkedCommandList(link);
+	xxmi::RunLinkedCommandList *operation = new xxmi::RunLinkedCommandList(link);
 	operation->ini_line = *ini_line;
-	std::shared_ptr<RunLinkedCommandList> p(operation);
+	std::shared_ptr<xxmi::RunLinkedCommandList> p(operation);
 	dst->commands.push_back(p);
 	return p;
-}
-
-void RunLinkedCommandList::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
-
-	RunD3D11Script(portable.link, state, false);
-}
-
-bool RunLinkedCommandList::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
-{
-	return portable.link->noop();
 }
 
 void ProcessParamRTSize(CommandListState *state)
@@ -5394,14 +5397,33 @@ bool ParseCommandListResourceCopyTargetDirective(
 
 #pragma region ParseFlowControl
 
+static void register_if_branches(xxmi::IfCommand &command)
+{
+	// Placed in this data structure so they stay alive until after the optimisation stage,
+	// even if the IfCommand is freed, e.g. by being optimised out:
+	dynamically_allocated_command_lists.push_back(command.true_commands_pre);
+	dynamically_allocated_command_lists.push_back(command.true_commands_post);
+	dynamically_allocated_command_lists.push_back(command.false_commands_pre);
+	dynamically_allocated_command_lists.push_back(command.false_commands_post);
+
+	// And registered for later optimisation:
+	registered_command_lists.push_back(command.true_commands_pre.get());
+	registered_command_lists.push_back(command.true_commands_post.get());
+	registered_command_lists.push_back(command.false_commands_pre.get());
+	registered_command_lists.push_back(command.false_commands_post.get());
+}
+
 static bool ParseIfCommand(const wchar_t *section, const wstring *line,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace)
 {
-	IfCommand *operation = new IfCommand(section);
+	xxmi::IfCommand *operation = new xxmi::IfCommand(section);
 	wstring expression = line->substr(line->find_first_not_of(L" \t", 3));
 
-	if (!operation->expression.parse(&expression, ini_namespace, pre_command_list->scope))
+	register_if_branches(*operation);
+
+	operation->expression = ParseCommandExpression(&expression, ini_namespace, pre_command_list->scope);
+	if (!operation->expression)
 		goto bail;
 
 	// New scope level to isolate local variables:
@@ -5417,10 +5439,13 @@ static bool ParseElseIfCommand(const wchar_t *section, const wstring *line, int 
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace)
 {
-	IfCommand *operation = new IfCommand(section, true);
+	xxmi::IfCommand *operation = new xxmi::IfCommand(section, true);
 	wstring expression = line->substr(line->find_first_not_of(L" \t", prefix));
 
-	if (!operation->expression.parse(&expression, ini_namespace, pre_command_list->scope))
+	register_if_branches(*operation);
+
+	operation->expression = ParseCommandExpression(&expression, ini_namespace, pre_command_list->scope);
+	if (!operation->expression)
 		goto bail;
 
 	// Clear deepest scope level to isolate local variables:
@@ -5474,72 +5499,6 @@ bool ParseCommandListFlowControl(const wchar_t *section, const wstring *line,
 		return ParseEndIfCommand(section, pre_command_list, post_command_list, ini_namespace);
 
 	return false;
-}
-
-IfCommand::IfCommand(const wchar_t *section, bool else_if) :
-	ConditionalBranches(else_if),
-	section(section)
-{
-	keeps_binds = true;
-
-	// Place the dynamically allocated command lists in this data structure
-	// to ensure they stay alive until after the optimisation stage, even
-	// if the IfCommand is freed, e.g. by being optimised out:
-	dynamically_allocated_command_lists.push_back(true_commands_pre);
-	dynamically_allocated_command_lists.push_back(true_commands_post);
-	dynamically_allocated_command_lists.push_back(false_commands_pre);
-	dynamically_allocated_command_lists.push_back(false_commands_post);
-
-	// And register these command lists for later optimisation:
-	registered_command_lists.push_back(true_commands_pre.get());
-	registered_command_lists.push_back(true_commands_post.get());
-	registered_command_lists.push_back(false_commands_pre.get());
-	registered_command_lists.push_back(false_commands_post.get());
-}
-
-void IfCommand::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
-
-	// The condition, the extra_indent handling and the branch selection live
-	// in the portable RunIf (IfCommand.h);
-	// the branch lists stay owned by this class and its registries, so it reads them from here:
-	xxmi::RunIf(*state, expression, *this, section, ini_line, xxmi::ScriptObserver());
-}
-
-bool IfCommand::optimise(xxmi::d3d11::D3D11Device *device)
-{
-	return expression.optimise(device);
-}
-
-bool IfCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
-{
-	if ((post && !post_finalised) || (!post && !pre_finalised)) {
-		LogOverlayW(LOG_WARNING, L"Statement \"if\" missing \"endif\":\n - \"%ls\"\n", ini_line.c_str());
-		return true;
-	}
-
-	if (!static_evaluated)
-	{
-		is_static = expression.static_evaluate(&static_val);
-		static_evaluated = true;
-	}
-
-	if (is_static) {
-		if (static_val) {
-			false_commands_pre->clear();
-			false_commands_post->clear();
-		}
-		else {
-			true_commands_pre->clear();
-			true_commands_post->clear();
-		}
-	}
-
-	if (post)
-		return true_commands_post->noop() && false_commands_post->noop();
-
-	return true_commands_pre->noop() && false_commands_pre->noop();
 }
 
 void CommandPlaceholder::run(xxmi::ExecutionContext &context)

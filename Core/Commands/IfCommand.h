@@ -1,15 +1,16 @@
 #pragma once
 
 // Portable if/else command moved from Graphics/DirectX11/Commands/CommandList.cpp
-// (IfCommand:5875). The condition is a portable xxmi::Expression; the DX11
-// adapter feeds it a CommandListExpression.
+// (IfCommand:5875). The condition is a portable xxmi::Expression the command owns.
 
 #include "ScriptCommand.h"
 #include "../Runtime/ExecutionContext.h"
 #include "../Runtime/FlowControl.h"
+#include "../Runtime/RuntimeBackend.h"
 #include "../Expressions/Expression.h"
 #include "../Runtime/ScriptRuntime.h"
 
+#include <memory>
 #include <string>
 
 namespace xxmi {
@@ -47,18 +48,22 @@ inline void RunIf(ExecutionContext &context, Expression &expression, const Condi
 
 class IfCommand : public ScriptCommand, public ConditionalBranches {
 public:
-	Expression *expression;
+	std::unique_ptr<Expression> expression;
 	std::wstring section;
+
+	// Filled by the load-time noop pass, which asks for the same constant on every sweep:
+	bool static_evaluated = false;
+	bool is_static = false;
+	float static_val = 0.0f;
 
 	IfCommand(const wchar_t *section, bool else_if = false) :
 		ConditionalBranches(else_if),
-		expression(nullptr),
 		section(section)
 	{}
 
 	void run(ExecutionContext &context) override
 	{
-		RunIf(context, *expression, *this, section, ini_line);
+		RunIf(context, *expression, *this, section, ini_line, ScriptObserver());
 	}
 };
 

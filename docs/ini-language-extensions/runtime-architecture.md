@@ -45,7 +45,7 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/FlowCommandsTests.cpp -o /tmp/t1 && /tmp/t1
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/RunCommandsTests.cpp Core/Runtime/ScriptProgram.cpp \\
-  Core/Runtime/ScriptRuntime.cpp -o /tmp/t2 && /tmp/t2
+  Core/Runtime/ScriptRuntime.cpp tests/support/RuntimeBackendStubs.cpp -o /tmp/t2 && /tmp/t2
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/IfCommandTests.cpp Core/Runtime/ScriptProgram.cpp \\
   Core/Runtime/ScriptRuntime.cpp Core/Runtime/FlowControl.cpp \\

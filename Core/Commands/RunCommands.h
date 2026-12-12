@@ -2,11 +2,12 @@
 
 // Portable command-list execution commands moved from
 // Graphics/DirectX11/Commands/CommandList.cpp (RunExplicitCommandList:2134,
-// RunLinkedCommandList:2174). They call RunScriptProgram directly (F8/F9);
-// the D3D11 adapters keep observer instrumentation.
+// RunLinkedCommandList:2174).
+// The nested lists run through RunScriptProgram with the backend observer, so profiling sees them.
 
 #include "ScriptCommand.h"
 #include "../Runtime/ExecutionContext.h"
+#include "../Runtime/RuntimeBackend.h"
 #include "../Runtime/ScriptProgram.h"
 #include "../Runtime/ScriptRuntime.h"
 
@@ -42,14 +43,14 @@ public:
 		if (run_pre_and_post_together) {
 			saved_post = context.post;
 			context.post = false;
-			RunScriptProgram(command_list_section->command_list, context);
+			RunScriptProgram(command_list_section->command_list, context, true, ScriptObserver());
 			context.post = true;
-			RunScriptProgram(command_list_section->post_command_list, context);
+			RunScriptProgram(command_list_section->post_command_list, context, true, ScriptObserver());
 			context.post = saved_post;
 		} else if (context.post)
-			RunScriptProgram(command_list_section->post_command_list, context);
+			RunScriptProgram(command_list_section->post_command_list, context, true, ScriptObserver());
 		else
-			RunScriptProgram(command_list_section->command_list, context);
+			RunScriptProgram(command_list_section->command_list, context, true, ScriptObserver());
 	}
 
 	bool noop(bool post) const
@@ -74,7 +75,12 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		RunScriptProgram(*link, context, false);
+		RunScriptProgram(*link, context, false, ScriptObserver());
+	}
+
+	bool noop() const
+	{
+		return link->noop();
 	}
 };
 

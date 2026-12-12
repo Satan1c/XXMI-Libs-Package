@@ -112,38 +112,6 @@ using ExplicitCommandListSection = xxmi::ExplicitCommandListSection;
 typedef std::unordered_map<std::wstring, ExplicitCommandListSection> ExplicitCommandListSections;
 extern ExplicitCommandListSections explicitCommandListSections;
 
-// Runs an explicit command list section. The run logic lives in the portable
-// Core command; the adapter mirrors the parse-time fields into it and runs
-// each nested list through RunD3D11Script so the observer instrumentation
-// (profiling) is unchanged.
-class RunExplicitCommandList : public D3D11ScriptCommand {
-public:
-	xxmi::RunExplicitCommandList portable;
-
-	RunExplicitCommandList() { keeps_binds = true; }
-
-	void finalise() override;
-	void run(xxmi::ExecutionContext &context) override;
-	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
-};
-
-// XXX: If this is ever used for a purpose other than ShaderRegex in the future
-// make sure the unlink_command_lists_and_filter_index function won't break
-// whatever it is you are using it for.
-class RunLinkedCommandList : public D3D11ScriptCommand {
-public:
-	xxmi::RunLinkedCommandList portable;
-
-	RunLinkedCommandList(CommandList *link) :
-		portable(link)
-	{
-		keeps_binds = true;
-	}
-
-	void run(xxmi::ExecutionContext &context) override;
-	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
-};
-
 // https://msdn.microsoft.com/en-us/library/windows/desktop/gg615083(v=vs.85).aspx
 enum class D3DCompileFlags {
 	DEBUG                              = (1 << 0),
@@ -1503,22 +1471,6 @@ private:
 	xxmi::PoolVariableOperation portable;
 };
 
-class IfCommand : public D3D11ScriptCommand, public xxmi::ConditionalBranches {
-public:
-	CommandListExpression expression;
-	wstring section;
-
-	bool static_evaluated = false;
-	bool is_static = false;
-	float static_val = 0.0f;
-
-	IfCommand(const wchar_t *section, bool else_if = false);
-
-	void run(xxmi::ExecutionContext &context) override;
-	bool optimise(xxmi::d3d11::D3D11Device *device) override;
-	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
-};
-
 class CommandPlaceholder : public D3D11ScriptCommand {
 public:
 	CommandPlaceholder() { keeps_binds = true; }
@@ -1697,7 +1649,9 @@ bool ParseCommandListResourceFilterTargetDirective(const wchar_t* section,
 bool ParseCommandListFlowControl(const wchar_t *section, const wstring *line,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace);
-std::shared_ptr<RunLinkedCommandList>
+// XXX: If the linked command is ever used for a purpose other than ShaderRegex,
+// make sure the unlink_command_lists_and_filter_index function won't break whatever it is used for.
+std::shared_ptr<xxmi::RunLinkedCommandList>
 		LinkCommandLists(CommandList *dst, CommandList *link, const wstring *ini_line);
 void optimise_command_lists(xxmi::d3d11::D3D11Device *device);
 

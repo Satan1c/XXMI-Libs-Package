@@ -47,7 +47,7 @@ int main()
 
 	ConstExpr cond(1.0f);
 	IfCommand cmd(L"TestIf");
-	cmd.expression = &cond;
+	cmd.expression = std::make_unique<ConstExpr>(1.0f);
 	cmd.true_commands_pre = std::make_shared<ScriptProgram>(true_list);
 	cmd.true_commands_post = std::make_shared<ScriptProgram>();
 	cmd.false_commands_pre = std::make_shared<ScriptProgram>(false_list);
@@ -59,8 +59,7 @@ int main()
 	assert(ctx.logs.size() == 2 && ctx.logs[0] == L": true {\n");
 
 	runs = 0;
-	ConstExpr cond2(0.0f);
-	cmd.expression = &cond2;
+	cmd.expression = std::make_unique<ConstExpr>(0.0f);
 	cmd.run(ctx);
 	assert(runs == 1);
 	assert(ctx.logs.back() == L"} endif\n");
