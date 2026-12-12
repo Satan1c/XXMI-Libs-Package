@@ -18,7 +18,7 @@ namespace xxmi {
 // A backend command that owns the branches calls it directly,
 // instead of mirroring them into a second IfCommand on every run.
 inline void RunIf(ExecutionContext &context, Expression &expression, const ConditionalBranches &branches,
-		const std::wstring &section, const std::wstring &ini_line)
+		const std::wstring &section, const std::wstring &ini_line, ScriptRunObserver *observer = nullptr)
 {
 	const bool logging = context.ScriptLogEnabled();
 
@@ -26,7 +26,7 @@ inline void RunIf(ExecutionContext &context, Expression &expression, const Condi
 		if (logging)
 			context.ScriptLog((ini_line + L": true {\n").c_str());
 		context.extra_indent++;
-		RunScriptProgram(BranchForPhase(context, *branches.true_commands_pre, *branches.true_commands_post), context, false);
+		RunScriptProgram(BranchForPhase(context, *branches.true_commands_pre, *branches.true_commands_post), context, false, observer);
 		context.extra_indent--;
 		context.ScriptLog(L"} endif\n");
 	} else {
@@ -37,7 +37,7 @@ inline void RunIf(ExecutionContext &context, Expression &expression, const Condi
 				context.ScriptLog((L"[" + section + L"] else {\n").c_str());
 			context.extra_indent++;
 		}
-		RunScriptProgram(BranchForPhase(context, *branches.false_commands_pre, *branches.false_commands_post), context, false);
+		RunScriptProgram(BranchForPhase(context, *branches.false_commands_pre, *branches.false_commands_post), context, false, observer);
 		if (!branches.has_nested_else_if) {
 			context.extra_indent--;
 			context.ScriptLog(L"} endif\n");

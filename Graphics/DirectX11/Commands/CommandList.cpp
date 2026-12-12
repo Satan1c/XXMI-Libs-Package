@@ -5460,7 +5460,7 @@ void IfCommand::Run(CommandListState *state)
 	// The condition, the extra_indent handling and the branch selection live
 	// in the portable RunIf (IfCommand.h);
 	// the branch lists stay owned by this class and its registries, so it reads them from here:
-	xxmi::RunIf(*state, expression, *this, section, ini_line);
+	xxmi::RunIf(*state, expression, *this, section, ini_line, &D3D11Observer());
 }
 
 bool IfCommand::optimise(xxmi::d3d11::D3D11Device *device)

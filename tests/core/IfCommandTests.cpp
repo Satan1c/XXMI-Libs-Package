@@ -22,6 +22,14 @@ public:
 	float evaluate(ExecutionContext &) override { return value; }
 };
 
+class CountingObserver : public ScriptRunObserver {
+public:
+	int programs = 0;
+	int blocks = 0;
+	void BeginProgram(ScriptProgram &, ExecutionContext &, ScriptRunTiming &) override { programs++; }
+	void BeginBlock(const ExecutionContext &) override { blocks++; }
+};
+
 class MarkerCommand : public ScriptCommand {
 public:
 	int *counter;
@@ -57,4 +65,10 @@ int main()
 	assert(runs == 1);
 	assert(ctx.logs.back() == L"} endif\n");
 	assert(ctx.extra_indent == 0);
+
+	// A nested branch is observed as a program of its own, but not as a recursion block:
+	runs = 0;
+	CountingObserver observer;
+	RunIf(ctx, cond, cmd, L"TestIf", L"if", &observer);
+	assert(runs == 1 && observer.programs == 1 && observer.blocks == 0);
 }

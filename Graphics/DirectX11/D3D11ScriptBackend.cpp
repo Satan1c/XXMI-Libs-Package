@@ -130,10 +130,15 @@ void D3D11ScriptObserver::EndCommand(CommandListCommand &command, const xxmi::Ex
 
 }
 
-void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive)
+xxmi::ScriptRunObserver &D3D11Observer()
 {
 	static D3D11ScriptObserver observer;
-	xxmi::RunScriptProgram(*command_list, *state, recursive, &observer);
+	return observer;
+}
+
+void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive)
+{
+	xxmi::RunScriptProgram(*command_list, *state, recursive, &D3D11Observer());
 }
 
 #pragma region InputLayoutOverride
