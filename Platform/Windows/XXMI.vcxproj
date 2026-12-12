@@ -391,6 +391,7 @@
     <ClInclude Include="..\..\Core\GpuWriteTargets.h" />
     <ClInclude Include="..\..\Core\SpareBuffer.h" />
     <ClInclude Include="..\..\Core\CacheReadTypes.h" />
+    <ClInclude Include="..\..\Core\FilterIndexLookup.h" />
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h" />
     <ClInclude Include="..\..\Core\Commands\RunCommands.h" />
     <ClInclude Include="..\..\Core\Commands\IfCommand.h" />

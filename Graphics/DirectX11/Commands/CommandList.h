@@ -1028,6 +1028,7 @@ public:
 	// The same matching, for a resource already resolved,
 	// which is how a filter index comparison gets at it without resolving again:
 	void MatchTextureOverrides(CommandListState *state, const ResourceCopyInfo &info, TextureOverrideMatches *matches);
+	xxmi::core::FilterIndexLookup MatchFilterIndex(CommandListState *state, const ResourceCopyInfo &info);
 	float TextureFilterIndex(CommandListState *state);
 
 	float GetResourceId(CommandListState* state);

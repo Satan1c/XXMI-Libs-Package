@@ -226,3 +226,5 @@ xxmi_add_test(BoundSlotTableTests
             ${CMAKE_SOURCE_DIR}/Core/BoundSlotTable.cpp)
 xxmi_add_test(GpuWriteTargetsTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GpuWriteTargetsTests.cpp)
+xxmi_add_test(FilterIndexLookupTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterIndexLookupTests.cpp)

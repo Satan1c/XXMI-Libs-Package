@@ -10,6 +10,7 @@
 #include "../../../Core/Commands/IndexedParamOverride.h"
 #include "../../../Core/Expressions/Operators.h"
 #include "../../../Core/CacheReadTypes.h"
+#include "../../../Core/FilterIndexLookup.h"
 #include "../../../Core/Hash.h"
 #include "../../../Script/Expressions/IndexedIniParamText.h"
 #include "../../../Script/Expressions/ExpressionParser.h"
@@ -6476,6 +6477,46 @@ void ResourceCopyTarget::FindTextureOverrides(CommandListState *state, bool *res
 		MatchTextureOverrides(state, resolved->info, matches);
 }
 
+struct BufferRegion {
+	UINT offset = 0;
+	UINT size = 0;
+};
+
+// Region hashing is only applicable to vertex/index buffers where offsets define subregions of a shared resource.
+// A zero size means the region cannot be computed.
+static BufferRegion buffer_region(ResourceCopyTargetType type, CommandListState *state, const ResourceCopyInfo &info)
+{
+	BufferRegion region;
+
+	switch (type) {
+		case ResourceCopyTargetType::VERTEX_BUFFER:
+			region.offset = GetVertexBufferRegionOffset(info.stride, state->call_info, info.offset);
+			region.size = GetVertexBufferRegionSize(info.stride, state->call_info);
+			break;
+
+		case ResourceCopyTargetType::INDEX_BUFFER:
+			region.offset = GetIndexBufferRegionOffset(info.format, state->call_info, info.offset);
+			region.size = GetIndexBufferRegionSize(info.format, state->call_info);
+			break;
+	}
+
+	return region;
+}
+
+static uint32_t profiled_region_hash(CommandListState *state, ID3D11Resource *resource, const BufferRegion &region)
+{
+	Profiling::State profiling_state;
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::start(&profiling_state);
+
+	const uint32_t region_hash = GetRegionHash(state->mContext, (ID3D11Buffer*)resource, region.offset, region.size);
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::end(&profiling_state, &Profiling::region_tracking_overhead);
+
+	return region_hash;
+}
+
 // What `o0 == 1234` compares, and what CheckTextureOverride runs:
 // the [TextureOverride] sections matching a resource that has already been resolved.
 void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const ResourceCopyInfo &info, TextureOverrideMatches *matches)
@@ -6491,25 +6532,13 @@ void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const Re
 	// here, and ini `CheckTextureOverride` triggers [TextureOverride] sections correctly.
 	if (G->resources.track_region_hashes)
 	{
-		// Region hashing is only applicable to vertex/index buffers where offsets define subregions of a shared resource.
-		UINT region_offset = 0, region_size = 0;
-		switch (this->type) {
-			case ResourceCopyTargetType::VERTEX_BUFFER:
-				region_offset = GetVertexBufferRegionOffset(info.stride, state->call_info, info.offset);
-				region_size = GetVertexBufferRegionSize(info.stride, state->call_info);
-				break;
-
-			case ResourceCopyTargetType::INDEX_BUFFER:
-				region_offset = GetIndexBufferRegionOffset(info.format, state->call_info, info.offset);
-				region_size = GetIndexBufferRegionSize(info.format, state->call_info);
-				break;
-		}
+		const BufferRegion region = buffer_region(this->type, state, info);
 
 		// Originally, 3dmigoto has 2 methods of TextureOverride matching:
 		// 1. Hash Matching - prefilter by hash, filter by call_info: stored in G->shaders_d3d11.mTextureOverrideMap (hash -> vector<TextureOverride>).
 		// 2. Fuzzy Matching - prefilter by match options, filter by call_info: stored in G->shaders_d3d11.mFuzzyTextureOverrides (set<FuzzyMatchResourceDesc, FuzzyMatchResourceDescLess>).
 		// Those methods cannot be used for SAME TextureOverride - if hash is defined, fuzzy match options will be ignored by INI parser.
-		if (!region_size) 
+		if (!region.size) 
 		{
 			// Resource isn't index or vertex buffer, or region size cannot be computed.
 			// Fallback to original behavior. 
@@ -6528,15 +6557,7 @@ void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const Re
 
 			// Filter prefiltering results by hash.
 			if (draw_info_matches) {
-				Profiling::State profiling_state;
-				if (Profiling::mode == Profiling::Mode::SUMMARY)
-					Profiling::start(&profiling_state);
-
-				// Calculate region hash.
-				region_hash = GetRegionHash(state->mContext, (ID3D11Buffer*)resource, region_offset, region_size);
-
-				if (Profiling::mode == Profiling::Mode::SUMMARY)
-					Profiling::end(&profiling_state, &Profiling::region_tracking_overhead);
+				region_hash = profiled_region_hash(state, resource, region);
 
 				// Run Hash Matching.
 				if (region_hash) {
@@ -6563,29 +6584,33 @@ void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const Re
 	//COMMAND_LIST_LOG(state, "  found texture hash = %08llx\n", hash);
 }
 
-// The filter_index of the highest priority match for a resource that was bound.
-static float matches_filter_index(const TextureOverrideMatches &matches)
+static bool find_filter_index_by_region_hash(CommandListState *state, ID3D11Resource *resource, const BufferRegion &region, xxmi::core::FilterIndexLookup *lookup)
 {
-	TextureOverrideMatches::const_reverse_iterator rit;
+	TextureOverrideFuzzyMatches *draw_info_matches = get_fuzzy_matches_by_draw_info(state->call_info);
+	if (!draw_info_matches)
+		return false;
 
-	// A resource was bound, but no matching texture override was found:
-	if (matches.empty())
-		return 0.0f;
+	const uint32_t region_hash = profiled_region_hash(state, resource, region);
 
-	// If there are multiple matches, we want the filter_index with the
-	// highest priority, which will be the last in the list that has a
-	// filter index. In the future we may also want a namespaced version of
-	// this (and checktextureoverride) to limit the check to sections
-	// appearing in the same namespace or with a given prefix (but we don't
-	// want to do string processing on the namespace here - the candidates
-	// should already be narrowed down during ini parsing):
-	for (rit = matches.rbegin(); rit != matches.rend(); rit++) {
-		if ((*rit)->filter_index != FLT_MAX)
-			return (*rit)->filter_index;
-	}
+	return find_filter_index_by_hash_from_fuzzy_matches(resource, region_hash, draw_info_matches, state->call_info, lookup);
+}
 
-	// No match had a filter_index, but there was at least one match:
-	return 1.0f;
+// The same matches as MatchTextureOverrides, but only their winning filter_index.
+// Fuzzy matches win over hash matches, so the region hash is only computed when no fuzzy match sets one.
+xxmi::core::FilterIndexLookup ResourceCopyTarget::MatchFilterIndex(CommandListState *state, const ResourceCopyInfo &info)
+{
+	ID3D11Resource *resource = info.resource;
+	BufferRegion region;
+
+	if (G->resources.track_region_hashes)
+		region = buffer_region(this->type, state, info);
+
+	if (!region.size)
+		return find_texture_override_filter_index_for_resource(resource, state->call_info);
+
+	return xxmi::core::FindFilterIndex(
+		[&](xxmi::core::FilterIndexLookup &lookup) { return find_fuzzy_filter_index_for_resource(resource, state->call_info, &lookup); },
+		[&](xxmi::core::FilterIndexLookup &lookup) { return find_filter_index_by_region_hash(state, resource, region, &lookup); });
 }
 
 // `o0 == 1234`: the filter_index of the [TextureOverride] matching whatever this target holds.
@@ -6614,10 +6639,7 @@ float ResourceCopyTarget::TextureFilterIndex(CommandListState *state)
 	filter_index = -0.0f;
 
 	if (resolved->info.resource) {
-		TextureOverrideMatches matches;
-
-		MatchTextureOverrides(state, resolved->info, &matches);
-		filter_index = matches_filter_index(matches);
+		filter_index = MatchFilterIndex(state, resolved->info).Value();
 	}
 
 	resolved->SetFilterIndex(filter_index);

@@ -12,6 +12,7 @@
 #include <atomic>
 
 #include "../../../Core/DrawRegionMath.h"
+#include "../../../Core/FilterIndexLookup.h"
 #include "../../../Core/FlatHashMap.h"
 #include "../../../Core/FuzzyMatch.h"
 #include "../../../Core/Hash.h"
@@ -627,6 +628,16 @@ void find_texture_overrides_for_resource_by_hash_from_fuzzy_matches(ID3D11Resour
 TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource* resource);
 void find_fuzzy_texture_overrides_for_resource(ID3D11Resource* resource, TextureOverrideMatches* matches, DrawCallInfo* call_info);
 void InvalidateTextureOverrideCandidates();
+
+// The filter_index lookups behind `o0 == 1234`,
+// which stop at the winning match instead of building the match list (see Core/FilterIndexLookup.h).
+// The whole lookup, for a resource that is not hashed by region:
+xxmi::core::FilterIndexLookup find_texture_override_filter_index_for_resource(ID3D11Resource* resource, DrawCallInfo* call_info);
+// The two halves of the region hash path,
+// so the region hash is only computed when no fuzzy match sets a filter_index.
+// Both return true on a hit:
+bool find_fuzzy_filter_index_for_resource(ID3D11Resource* resource, DrawCallInfo* call_info, xxmi::core::FilterIndexLookup* lookup);
+bool find_filter_index_by_hash_from_fuzzy_matches(ID3D11Resource* resource, uint32_t region_hash, TextureOverrideFuzzyMatches* fuzzy_matches, DrawCallInfo* call_info, xxmi::core::FilterIndexLookup* lookup);
 
 void ClearRegionHashesGlobalCache();
 void ClearAllResourceDataCaches();
