@@ -156,7 +156,7 @@ static ShaderRegexCacheHit read_deferred_replacement(const DeferredReplacementSn
 	return hit;
 }
 
-// Phase (c), under mCriticalSection again:
+// Phases (c) and (e), under mCriticalSection again:
 // returns the shader's info only if nothing that phase (b) depended on has changed.
 // A reload clears deferred_replacement_processed and bumps the generation,
 // and can erase or recreate the map entry, so look it up afresh instead of keeping a pointer across the unlocked gap.
@@ -298,6 +298,52 @@ static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegex
 	return false;
 }
 
+// RevertMissingShaders leaves the original shader in the replacement slot, holding its own reference.
+// That is not a published patch, so a created replacement may overwrite it.
+static bool is_reverted_replacement(const OriginalShaderInfo *orig_info, ID3D11DeviceChild *shader)
+{
+	ShaderReplacementMap::iterator original = lookup_original_shader(shader);
+
+	return original != G->shaders_d3d11.mOriginalShaders.end()
+		&& orig_info->replacement == original->second;
+}
+
+// Phase (e), under mCriticalSection:
+// installs the shader created without the lock, or releases it when the recheck fails.
+// Returns the shader to bind, or nullptr when the result was dropped.
+static ID3D11DeviceChild *publish_deferred_replacement(ID3D11DeviceChild *shader, const DeferredReplacementSnapshot &snapshot,
+		ID3D11DeviceChild *created, const wstring &tagline, UINT64 hash, const wchar_t *shader_type)
+{
+	OriginalShaderInfo *orig_info = recheck_deferred_replacement(shader, snapshot);
+
+	if (!orig_info) {
+		LogInfo("%S %016I64x shader was released or reloaded during replacement creation, dropping ours\n", shader_type, hash);
+		created->Release();
+		return nullptr;
+	}
+
+	// Another thread (e.g. a shader reload) published a patch while we were unlocked:
+	// keep it rather than overwrite it.
+	// The map keeps owning that reference, as it does for ours below.
+	if (orig_info->replacement && !is_reverted_replacement(orig_info, shader)) {
+		created->Release();
+		return orig_info->replacement;
+	}
+
+	// Drop the reference RevertMissingShaders took on the original: the map will own ours instead.
+	if (orig_info->replacement)
+		orig_info->replacement->Release();
+
+	// Update replacement map so we don't have to repeat this process.
+	// Not updating the bytecode in the replaced shader map:
+	// we do that elsewhere, but I think that is a bug.
+	// Need to untangle that first.
+	orig_info->replacement = created;
+	orig_info->infoText = tagline;
+
+	return created;
+}
+
 // This function will run the ShaderRegex engine to automatically patch shaders
 // on the fly and/or insert command lists on the fly. This may seem like a
 // slightly unusual place to run this, but the reason is because of another
@@ -319,6 +365,7 @@ template <class ID3D11Shader,
 void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 hash, const wchar_t *shader_type)
 {
 	ID3D11Shader *orig_shader = nullptr, *patched_shader = nullptr;
+	ID3D11ClassLinkage *linkage = nullptr;
 	ID3D11ClassInstance *class_instances[256];
 	OriginalShaderInfo *orig_info = nullptr;
 	UINT num_instances = 0;
@@ -343,33 +390,41 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		return;
 	}
 
+	// The patch above stays under the lock:
+	// it reads and links shader_regex_groups, which a config reload can clear.
 	// Both surviving paths converge here deliberately:
 	// the cache-PATCH case brings the bytecode read from the blob,
 	// and the analysis case brings the freshly assembled bytecode.
 	// So the bind logic below is shared rather than duplicated per verdict.
+	// The driver call can be slow and Create* is free-threaded (mOrigDevice1 is the unwrapped device),
+	// so make it without the global lock.
+	// The linkage is referenced: another thread can release the map entry while we are unlocked.
+	linkage = orig_info->linkage;
+	if (linkage)
+		linkage->AddRef();
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
 	hr = (mOrigDevice1->*CreateShader)(patched_bytecode.data(), patched_bytecode.size(),
-			orig_info->linkage, &patched_shader);
-	CleanupShaderMaps(patched_shader);
+			linkage, &patched_shader);
+	if (linkage)
+		linkage->Release();
 	if (FAILED(hr)) {
 		LogOverlayW(LOG_WARNING, L"Creating ShaderRegex replacement failed for %016I64x-%ls (hr=0x%08x)\n",
 				hash, shader_type, hr);
-		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return;
 	}
 
-	// Update replacement map so we don't have to repeat this process.
-	// Not updating the bytecode in the replaced shader map - we do that
-	// elsewhere, but I think that is a bug. Need to untangle that first.
-	if (orig_info->replacement)
-		orig_info->replacement->Release();
-	orig_info->replacement = patched_shader;
-	orig_info->infoText = tagline;
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	CleanupShaderMaps(patched_shader);
+	patched_shader = static_cast<ID3D11Shader*>(publish_deferred_replacement(shader, snapshot, patched_shader, tagline, hash, shader_type));
 
 	// Now that we've finished updating our data structures we can drop the
 	// critical section before calling into DirectX to bind the replacement
 	// shader. This was necessary to avoid a deadlock with the resource
 	// release tracker, but that now uses a different lock.
 	LeaveCriticalSection(&G->locks.mCriticalSection);
+	if (!patched_shader)
+		return;
 
 	// And bind the replaced shader in time for this draw call:
 	// VSBUGWORKAROUND: VS2013 toolchain has a bug that mistakes a member
