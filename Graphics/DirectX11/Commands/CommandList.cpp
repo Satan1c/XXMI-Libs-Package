@@ -5854,6 +5854,9 @@ static void SetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t sha
 			tracker.RecordComputeUavs(first, count, views);
 			break;
 		case L'p':
+			// XXX: UNTESTED CODE PATH, unlike the compute shader case above,
+			// which is used in practice.
+			//
 			// Other UAV slots keep their bindings, but render targets do not:
 			// with NumRTVs = KEEP, D3D11 still unbinds every render target in a slot >= UAVStartSlot,
 			// along with anything sharing a subresource with these views
@@ -6294,10 +6297,8 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		break;
 
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
-		// XXX: HERE BE UNTESTED CODE PATHS!
 		FlushD3D11ScriptSlots(state);
 		unordered_view = (ID3D11UnorderedAccessView*)binding.view;
-		// XXX: Not clear if this will unbind other UAVs or not?
 		// TODO: Allow pUAVInitialCounts to optionally be set
 		SetUnorderedAccessViewsBatch(state->mContext->mTracker, shader_type, slot, 1, &unordered_view, &uav_counter);
 		break;
