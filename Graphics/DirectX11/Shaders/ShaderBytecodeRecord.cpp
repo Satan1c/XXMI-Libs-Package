@@ -135,7 +135,7 @@ bool ShaderBytecodeRecordStore::create_metadata()
 		return false;
 	}
 
-	LogWarning("ShaderBytecodeRecord: cache created at %S\n", dat_path);
+	LogInfo("ShaderBytecodeRecord: cache created at %S\n", dat_path);
 	return true;
 }
 
@@ -165,7 +165,7 @@ bool ShaderBytecodeRecordStore::ensure_valid(bool create_if_missing)
 		if (index.prune_oldest(SHADER_BYTECODE_RECORD_MAX))
 			metadata_dirty = true;
 
-		LogWarning("ShaderBytecodeRecord: loaded %u records from %S (blob %Iu)\n",
+		LogInfo("ShaderBytecodeRecord: loaded %u records from %S (blob %Iu)\n",
 				(unsigned)index.records.size(), dat_path, (uint64_t)index.header.blob_size);
 		return true;
 	}
@@ -266,7 +266,7 @@ void ShaderBytecodeRecordStore::save(UINT64 hash, const wchar_t *shader_type, co
 	// and this ledger is generation-independent so nothing else would trim it:
 	index.prune_oldest(SHADER_BYTECODE_RECORD_MAX);
 
-	LogWarning("ShaderBytecodeRecord: saved %S %016I64x at blob offset %Iu (%u bytes)\n",
+	LogInfo("ShaderBytecodeRecord: saved %S %016I64x at blob offset %Iu (%u bytes)\n",
 			shader_type, hash, (uint64_t)blob_offset, (unsigned)bytecode->size());
 
 	// Defer the disk write until the per-frame flush, like the regex cache:
