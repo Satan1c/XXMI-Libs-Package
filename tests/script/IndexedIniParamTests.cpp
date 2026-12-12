@@ -227,6 +227,16 @@ static void test_parse_errors()
 	EXPECT_TRUE(parse_key(L"param[65535]", last_float, error));
 }
 
+static void test_nested_index_error()
+{
+	// The inner syntax error is the only hint at what is wrong with the index.
+	ExpressionParseResult result = ParseExpression(L"1 + param[1 +]", registry, context());
+
+	EXPECT_TRUE(result.node == nullptr);
+	EXPECT_TRUE(result.error == L"Invalid IniParam index expression: Unexpected");
+	EXPECT_EQ(result.error_pos, 4u);
+}
+
 static void test_checked_index()
 {
 	const float nan = std::numeric_limits<float>::quiet_NaN();
@@ -445,6 +455,7 @@ int main()
 	test_timing_prefix();
 	test_parse_targets();
 	test_parse_errors();
+	test_nested_index_error();
 	test_checked_index();
 	test_reserve();
 	test_reads();

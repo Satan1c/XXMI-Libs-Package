@@ -313,8 +313,12 @@ private:
 		if (separator != std::wstring_view::npos)
 			throw ExpressionSyntaxError(L"IniParam ranges require an assignment target", pos);
 
-		auto parse_bound = [this](const std::wstring &text) {
-			return ParseExpression(text, registry, context).node;
+		auto parse_bound = [this, pos](const std::wstring &text) {
+			ExpressionParseResult bound = ParseExpression(text, registry, context);
+			if (!bound.node)
+				throw ExpressionSyntaxError(L"Invalid IniParam index expression: " + bound.error, pos);
+
+			return bound.node;
 		};
 
 		std::wstring error;
