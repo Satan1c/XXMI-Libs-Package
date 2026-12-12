@@ -2157,10 +2157,10 @@ void RunExplicitCommandList::finalise()
 
 void RunExplicitCommandList::Run(CommandListState *state)
 {
-	// The portable command logs the ini_line itself and holds the parse-time
-	// fields (the parser fills them into portable); each nested list still
-	// runs through RunD3D11Script so the observer instrumentation
-	// (profiling) is unchanged:
+	// Logs here because portable.run is bypassed:
+	// each nested list runs through RunD3D11Script so the observer instrumentation (profiling) is unchanged.
+	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+
 	if (portable.run_pre_and_post_together) {
 		bool saved_post = state->post;
 		state->post = false;
