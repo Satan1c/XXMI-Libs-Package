@@ -32,6 +32,9 @@ public:
 	bool IsKnown(unsigned slot) const;
 	bool IsRangeKnown(unsigned first, unsigned num) const;
 
+	// Known, and holding exactly this item: an unknown slot never matches, whatever it may hold.
+	bool IsKnownAs(unsigned slot, const void *item) const;
+
 	// A Set* call: only [first, first + num) changes, and a null array unbinds it.
 	// A range running off the table is clamped.
 	void SetRange(unsigned first, unsigned num, void *const *src);

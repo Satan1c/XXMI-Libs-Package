@@ -160,6 +160,10 @@ public:
 	XXMI_TRACKER_NOINLINE void MarkRenderTargetsUnknown();
 	XXMI_TRACKER_NOINLINE void MarkStageUnknown(Stage stage);
 
+	// Whether the slot is known to hold exactly this, so that binding it again would change nothing:
+	XXMI_TRACKER_NOINLINE bool IsShaderResourceBound(Stage stage, UINT slot, ID3D11ShaderResourceView *view);
+	XXMI_TRACKER_NOINLINE bool IsConstantBufferBound(Stage stage, UINT slot, ID3D11Buffer *buffer, UINT first, UINT num);
+
 	XXMI_TRACKER_NOINLINE ID3D11DeviceChild *Shader(Stage stage);
 	XXMI_TRACKER_NOINLINE bool HasClassInstances(Stage stage);
 	XXMI_TRACKER_NOINLINE void ConstantBuffers(Stage stage, UINT first, UINT num, ID3D11Buffer **buffers, UINT *cb_first, UINT *cb_num);

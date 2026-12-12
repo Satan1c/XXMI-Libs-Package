@@ -132,12 +132,60 @@ bool PendingBinds::Flush(xxmi::d3d11::D3D11StateTracker &tracker, Setter setter,
 	return bound;
 }
 
+// A slot the mirror knows to hold this very view needs no call, and splits a run as any clean slot does.
+// Judged at flush, not at record: an output bind in between marks the mirror unknown, and then the slot must go out.
+void PendingBinds::DropRedundantShaderResources(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker)
+{
+	xxmi::d3d11::Stage tracked;
+	if (!xxmi::d3d11::StageFromShaderType(shader_type, &tracked))
+		return;
+
+	unsigned slot = xxmi::NextDirtySlot(stage.dirty, SLOT_COUNT, 0, true);
+
+	while (slot < SLOT_COUNT) {
+		ID3D11ShaderResourceView *view = stage.views[slot];
+
+		if (tracker.IsShaderResourceBound(tracked, slot, view)) {
+			stage.dirty[slot / 64] &= ~(1ull << (slot % 64));
+			if (view)
+				view->Release();
+		}
+
+		slot = xxmi::NextDirtySlot(stage.dirty, SLOT_COUNT, slot + 1, true);
+	}
+}
+
+// As for shader resources; only a bind with a window can be known to match, since the mirror leaves a whole buffer unknown.
+void PendingBinds::DropRedundantConstantBuffers(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker)
+{
+	xxmi::d3d11::Stage tracked;
+	if (!xxmi::d3d11::StageFromShaderType(shader_type, &tracked))
+		return;
+
+	unsigned slot = xxmi::NextDirtySlot(&stage.cb_dirty, CB_SLOT_COUNT, 0, true);
+
+	while (slot < CB_SLOT_COUNT) {
+		const ConstantBuffer &cb = stage.cbs[slot];
+
+		if (cb.region && tracker.IsConstantBufferBound(tracked, slot, cb.buffer, cb.first, cb.count)) {
+			stage.cb_dirty &= ~(1ull << slot);
+			if (cb.buffer)
+				cb.buffer->Release();
+		}
+
+		slot = xxmi::NextDirtySlot(&stage.cb_dirty, CB_SLOT_COUNT, slot + 1, true);
+	}
+}
+
 // One call per contiguous run of dirty slots.
 // Gaps are never filled in: that would need the slot's current binding,
 // and a slot nobody recorded (IniParams at t120 by default) must stay as it is.
 bool PendingBinds::FlushStage(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker, Setter setter)
 {
 	bool bound = false;
+
+	DropRedundantShaderResources(stage, shader_type, tracker);
+
 	unsigned first = xxmi::NextDirtySlot(stage.dirty, SLOT_COUNT, 0, true);
 
 	while (first < SLOT_COUNT) {
@@ -157,6 +205,9 @@ bool PendingBinds::FlushConstantBuffers(Stage &stage, wchar_t shader_type, xxmi:
 		ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter)
 {
 	bool bound = false;
+
+	DropRedundantConstantBuffers(stage, shader_type, tracker);
+
 	unsigned first = xxmi::NextDirtySlot(&stage.cb_dirty, CB_SLOT_COUNT, 0, true);
 
 	while (first < CB_SLOT_COUNT) {

@@ -38,6 +38,11 @@ bool PointerSlots::IsRangeKnown(unsigned first, unsigned num) const
 	return true;
 }
 
+bool PointerSlots::IsKnownAs(unsigned slot, const void *item) const
+{
+	return IsKnown(slot) && mValue[slot] == item;
+}
+
 void PointerSlots::SetRange(unsigned first, unsigned num, void *const *src)
 {
 	num = Clamp(mSlots, first, num);

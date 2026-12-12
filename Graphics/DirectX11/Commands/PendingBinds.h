@@ -80,6 +80,8 @@ private:
 	unsigned held;
 	unsigned run_depth;
 
+	static void DropRedundantShaderResources(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker);
+	static void DropRedundantConstantBuffers(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker);
 	bool FlushStage(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker, Setter setter);
 	bool FlushConstantBuffers(Stage &stage, wchar_t shader_type, xxmi::d3d11::D3D11StateTracker &tracker,
 			ConstantBufferSetter cb_setter, ConstantBufferRegionSetter cb_region_setter);

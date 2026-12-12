@@ -351,6 +351,27 @@ int main()
 		EXPECT_TRUE(rtvs.IsRangeKnown(0, 2));
 	}
 
+	// Only a known slot can match, so an unknown one is always written:
+	{
+		PointerTable<8> storage;
+		PointerSlots slots = storage.View();
+
+		EXPECT_FALSE(slots.IsKnownAs(2, nullptr));
+
+		slots.SetRange(2, 2, nullptr);
+		EXPECT_TRUE(slots.IsKnownAs(2, nullptr));
+		EXPECT_FALSE(slots.IsKnownAs(2, pa));
+
+		void *in[1] = { pa };
+		slots.SetRange(2, 1, in);
+		EXPECT_TRUE(slots.IsKnownAs(2, pa));
+		EXPECT_FALSE(slots.IsKnownAs(2, pb));
+
+		slots.MarkUnknown(2, 1);
+		EXPECT_FALSE(slots.IsKnownAs(2, pa));
+		EXPECT_FALSE(slots.IsKnownAs(8, nullptr));
+	}
+
 	// Anything bound counts, and a null array binds nothing:
 	{
 		void *none[2] = { nullptr, nullptr };

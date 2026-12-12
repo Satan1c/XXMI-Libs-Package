@@ -704,6 +704,18 @@ void D3D11StateTracker::MarkStageUnknown(Stage stage)
 		mComputeUavs.View().MarkAllUnknown();
 }
 
+bool D3D11StateTracker::IsShaderResourceBound(Stage stage, UINT slot, ID3D11ShaderResourceView *view)
+{
+	return mStages[(unsigned)stage].srvs.View().IsKnownAs(slot, view);
+}
+
+bool D3D11StateTracker::IsConstantBufferBound(Stage stage, UINT slot, ID3D11Buffer *buffer, UINT first, UINT num)
+{
+	ConstantBufferTable &table = mStages[(unsigned)stage].cbs;
+
+	return table.buffers.View().IsKnownAs(slot, buffer) && table.first[slot] == first && table.num[slot] == num;
+}
+
 ID3D11DeviceChild *D3D11StateTracker::Shader(Stage stage)
 {
 	auto fetch = [&] { return FetchShader(mContext, stage); };
