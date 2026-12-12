@@ -32,8 +32,6 @@ bool InputAction::Dispatch()
 	return true;
 }
 
-// Dispatch is called far more often than a human can press a key;
-// this limiter keeps auto-repeat slow enough to be usable, and consistent.
 RepeatingInputAction::RepeatingInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int repeat) :
 	InputAction(button, listener),
 	repeatRate(repeat)
@@ -41,6 +39,10 @@ RepeatingInputAction::RepeatingInputAction(InputButton *button, std::shared_ptr<
 
 bool RepeatingInputAction::Dispatch()
 {
+	// Dispatch is called far more often than a human can press a key,
+	// an artifact of where we get processing time (the game's draw calls).
+	// Skip processing against MonotonicMs (GetTickCount64 on Windows):
+	// this keeps auto-repeat slow enough to be usable, and consistent.
 	int ms = (1000 / repeatRate);
 	if (MonotonicMs() < (lastTick + ms))
 		return false;
