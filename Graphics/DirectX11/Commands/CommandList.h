@@ -85,11 +85,11 @@ struct InitialTexturesSnapshot
 
 // Forward declaration to avoid circular reference since Override.h includes
 // D3D11Device.h includes D3D11Context.h includes CommandList.h
-class PresetOverride;
+namespace xxmi { class PresetOverride; }
 
 class PresetCommand : public D3D11ScriptCommand {
 public:
-	PresetOverride *preset;
+	xxmi::PresetOverride *preset;
 	bool exclude;
 
 	PresetCommand() :

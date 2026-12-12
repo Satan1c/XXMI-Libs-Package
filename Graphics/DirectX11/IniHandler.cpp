@@ -1373,7 +1373,7 @@ bool starts_with_any(const std::wstring& str, const std::unordered_set<std::wstr
 static void RegisterPresetKeyBindings()
 {
 	KeyOverrideType type;
-	shared_ptr<KeyOverrideBase> preset;
+	shared_ptr<InputListener> preset;
 	int delay, release_delay;
 	IniSections::iterator lower, upper, i;
 	vector<wstring> keys;
@@ -1384,6 +1384,8 @@ static void RegisterPresetKeyBindings()
 
 	for (i = lower; i != upper; i++) {
 		const wchar_t *id = i->first.c_str();
+		shared_ptr<KeyOverrideCycle> cycle_preset;
+		shared_ptr<KeyOverride> key_preset;
 
 		LogInfo("[%S]\n", id);
 
@@ -1404,16 +1406,20 @@ static void RegisterPresetKeyBindings()
 		const InputDisableScope input_disable_scope = is_mod ? InputDisableScope::MODS : InputDisableScope::ALL;
 
 		if (type == KeyOverrideType::CYCLE) {
-			shared_ptr<KeyOverrideCycle> cycle_preset = make_shared<KeyOverrideCycle>();
+			cycle_preset = make_shared<KeyOverrideCycle>();
 			shared_ptr<KeyOverrideCycleBack> cycle_back = make_shared<KeyOverrideCycleBack>(cycle_preset);
 			preset = cycle_preset;
 			for (wstring key : back)
 				RegisterKeyBinding(L"Back", key.c_str(), cycle_back, 0, delay, release_delay, input_disable_scope);
 		} else {
-			preset = make_shared<KeyOverride>(type);
+			key_preset = make_shared<KeyOverride>(type);
+			preset = key_preset;
 		}
 
-		preset->ParseIniSection(id);
+		if (cycle_preset)
+			ParseKeyOverrideCycleSection(*cycle_preset, id);
+		else
+			ParseOverrideSection(*key_preset, id);
 
 		for (wstring key : keys)
 			RegisterKeyBinding(L"Key", key.c_str(), preset, 0, delay, release_delay, input_disable_scope);
@@ -1454,7 +1460,7 @@ static void ParsePresetOverrideSections()
 		LogInfo("[%S]\n", id);
 
 		// Read parameters from ini
-		preset->ParseIniSection(id);
+		ParseOverrideSection(*preset, id);
 		preset->unique_triggers_required = GetIniInt(id, L"unique_triggers_required", 0, nullptr);
 	}
 }
@@ -5083,7 +5089,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		clear_command_list_profiling();
 
 		// Reset the counters on the global parameter save area:
-		OverrideSave.Reset(device);
+		OverrideSave.Reset();
 
 		// Save both currently known and unknown persistent variables to d3dx_user.ini.
 		// Result is loaded back by LoadConfigFile() as final step of includes parsing.

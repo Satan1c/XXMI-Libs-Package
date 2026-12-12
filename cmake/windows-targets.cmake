@@ -265,6 +265,11 @@ set(XXMI_D3D11_SOURCES
   "Core/BindHazardBarrier.cpp"  "Core/BoundSlotTable.cpp"  "Core/InputLayoutHash.cpp"  "Core/DrawRegionMath.cpp"
   "Core/FuzzyMatch.cpp"
   "Core/Input/InputAction.cpp"    "Core/Input/InputActions.cpp"
+  "Core/Overrides/Override.cpp"
+  "Core/Overrides/KeyOverride.cpp"
+  "Core/Overrides/PresetOverride.cpp"
+  "Core/Overrides/OverrideTransition.cpp"
+  "Core/Overrides/OverrideGlobalSave.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES

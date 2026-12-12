@@ -3,6 +3,7 @@
 #include "../../Platform/Windows/Os/lock.h"
 
 #include "D3D11SwapChain.h"
+#include "D3D11DispatchDevice.h"
 
 #include "../Common/log.h"
 #include "util.h"
@@ -254,8 +255,12 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// that purpose rather than breaking the existing behaviour.
 	bool newEvent = DispatchInputEvents(mDevice);
 
-	CurrentTransition.UpdatePresets(mDevice);
-	CurrentTransition.UpdateTransitions(mDevice);
+	{
+		xxmi::d3d11::DispatchDeviceScope device_scope(mDevice);
+
+		CurrentTransition.UpdatePresets();
+		CurrentTransition.UpdateTransitions();
+	}
 
 	// The config file is not safe to reload from within the input handler
 	// since it needs to change the key bindings, so it sets this flag

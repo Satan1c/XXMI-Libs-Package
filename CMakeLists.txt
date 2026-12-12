@@ -51,7 +51,12 @@ add_library(xxmi_core STATIC
   Core/DrawRegionMath.cpp
   Core/FuzzyMatch.cpp
   Core/Input/InputAction.cpp
-  Core/Input/InputActions.cpp)
+  Core/Input/InputActions.cpp
+  Core/Overrides/Override.cpp
+  Core/Overrides/KeyOverride.cpp
+  Core/Overrides/PresetOverride.cpp
+  Core/Overrides/OverrideTransition.cpp
+  Core/Overrides/OverrideGlobalSave.cpp)
 target_link_libraries(xxmi_core PUBLIC xxmi_portable)
 
 add_library(xxmi_script STATIC

@@ -209,6 +209,11 @@
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />
     <ClCompile Include="..\..\Core\Input\InputAction.cpp" />
     <ClCompile Include="..\..\Core\Input\InputActions.cpp" />
+    <ClCompile Include="..\..\Core\Overrides\Override.cpp" />
+    <ClCompile Include="..\..\Core\Overrides\KeyOverride.cpp" />
+    <ClCompile Include="..\..\Core\Overrides\PresetOverride.cpp" />
+    <ClCompile Include="..\..\Core\Overrides\OverrideTransition.cpp" />
+    <ClCompile Include="..\..\Core\Overrides\OverrideGlobalSave.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -362,6 +367,12 @@
     <ClInclude Include="..\..\Core\Input\InputButton.h" />
     <ClInclude Include="..\..\Core\Input\InputAction.h" />
     <ClInclude Include="..\..\Core\Input\InputActions.h" />
+    <ClInclude Include="..\..\Core\Overrides\OverrideTypes.h" />
+    <ClInclude Include="..\..\Core\Overrides\Override.h" />
+    <ClInclude Include="..\..\Core\Overrides\KeyOverride.h" />
+    <ClInclude Include="..\..\Core\Overrides\PresetOverride.h" />
+    <ClInclude Include="..\..\Core\Overrides\OverrideTransition.h" />
+    <ClInclude Include="..\..\Core\Overrides\OverrideGlobalSave.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Root\DirectX11.rc" />
