@@ -2457,7 +2457,7 @@ void ClearRegionHashesGlobalCache()
 // L3 entries carry no version stamp.
 // Removing the affected keys here keeps a same-frame write from being served a stale hash.
 // The cache indexes its keys per resource, so other buffers are never scanned.
-// The cache serialises its writers itself, so callers need no lock for it.
+// The caller must hold G->locks.mCriticalSection.
 void InvalidateRegionHashesForDataChange(ID3D11Resource* buffer, UINT offset, UINT region_size)
 {
 	region_hashes_global_cache.invalidate((uint64_t)buffer, offset, region_size);
@@ -2472,15 +2472,18 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 		return 0;
 	}
 
-	// Lookup offset in fast L3 cache without any locking involved.
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+
+	// Lookup offset in fast L3 cache.
+	// A writer's rehash frees the slot, so copy the hash out before unlocking.
 	RegionHashKeyL3 level_3_cache_key{ (uint64_t)buffer, offset, size };
 	if (uint32_t* h = region_hashes_global_cache.find_ptr(level_3_cache_key))
 	{
 		//LogInfo("GetRegionHash: From L3 cache: hash=%08lx, offset=%d, size=%d, pResource=0x%p, cache_size=%d \n", *h, offset, size, buffer, region_hashes_global_cache.size());
-		return *h;
+		const uint32_t cached_hash = *h;
+		LeaveCriticalSection(&G->locks.mCriticalSection);
+		return cached_hash;
 	}
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	// Acquire HandleInfo. For dozens of thousands of handles in unordered_map, usually it's more expensive than L3 cache lookup. 
 	ResourceHandleInfo* handle_info = (custom_resource == nullptr) ? GetResourceHandleInfo(buffer) : custom_resource->GetHandleInfo();

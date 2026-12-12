@@ -522,6 +522,7 @@ void xxmi::d3d11::D3D11SwapChain::on_present(UINT flags, [[maybe_unused]] const 
 		}
 
 		if (G->resources.track_region_hashes) {
+			CriticalSectionGuard(&G->locks.mCriticalSection);
 			ClearRegionHashesGlobalCache();
 		}
 

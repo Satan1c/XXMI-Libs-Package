@@ -5,7 +5,7 @@
 // Lookups stay a single FlatHashMap probe.
 // Inserts, invalidations and clear() are the writers and take an internal lock,
 // because they all touch keys_by_resource.
-// find_ptr stays lock-free, so a caller must not look up while a writer runs.
+// Every access, readers included, must hold G->locks.mCriticalSection.
 //
 // Key needs ptr, offset and size members, and a region never has size 0.
 
