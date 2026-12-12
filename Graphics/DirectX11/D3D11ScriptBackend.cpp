@@ -410,6 +410,14 @@ void FlushD3D11ScriptState(CommandListState* state)
 	}
 }
 
+// An empty list leaves the context exactly as it found it:
+// no state to set up, nothing to resolve, nothing to flush.
+// Binds pending on the context are the exception, since a run flushes them on its way out.
+static bool RunHasNothingToDo(xxmi::d3d11::D3D11Context *context, CommandList *command_list)
+{
+	return command_list->empty() && context->mPendingBinds.Empty();
+}
+
 static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
@@ -419,6 +427,9 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		bool post,
 		xxmi::GraphicsEventType event_type)
 {
+	if (RunHasNothingToDo(context, command_list))
+		return;
+
 	CommandListState state({xxmi::GraphicsApi::DirectX11, event_type, call_info});
 	state.mDevice = device;
 	state.mContext = context;
@@ -503,6 +514,10 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 		bool post)
 {
 	ID3D11Resource *res = nullptr;
+
+	// Before GetResource(), whose AddRef and Release are the cost being skipped:
+	if (RunHasNothingToDo(context, command_list))
+		return;
 
 	if (view)
 		view->GetResource(&res);

@@ -507,6 +507,29 @@ void TestIniHost()
 	host::SetIniHostPolicy(default_policy);
 }
 
+void TestEmptyProgram()
+{
+	ScriptProgram source;
+	ScriptProgram alias;
+
+	EXPECT_TRUE(source.empty());
+
+	source.commands.push_back(std::make_shared<NoopCommand>());
+	EXPECT_FALSE(source.empty());
+
+	// A list resolves to its source, so it is empty only when the source is:
+	EXPECT_TRUE(alias.SetSourceCommandList(&source));
+	EXPECT_FALSE(alias.empty());
+
+	source.commands.clear();
+	EXPECT_TRUE(alias.empty());
+
+	// Unlike noop(), a runtime populated list that is empty still has nothing to run:
+	source.runtime_populated = true;
+	EXPECT_TRUE(alias.empty());
+	EXPECT_FALSE(alias.noop());
+}
+
 }
 
 int main()
@@ -519,4 +542,5 @@ int main()
 	TestRuntime();
 	TestExpressionLiterals();
 	TestIniHost();
+	TestEmptyProgram();
 }
