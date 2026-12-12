@@ -37,4 +37,10 @@ inline DataCacheBindFlags EffectiveCacheTypes(DataCacheBindFlags user, bool trac
 	return user;
 }
 
+// A widened mask can reach a buffer type that kept no Map tracking while it was uncached, so data cached earlier may be stale.
+inline bool CacheTypesWidened(DataCacheBindFlags before, DataCacheBindFlags after)
+{
+	return (static_cast<int>(after) & ~static_cast<int>(before)) != 0;
+}
+
 } // namespace xxmi

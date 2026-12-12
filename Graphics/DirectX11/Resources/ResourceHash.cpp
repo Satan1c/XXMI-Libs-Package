@@ -2457,6 +2457,20 @@ void ClearRegionHashesGlobalCache()
 	region_hashes_global_cache.clear();
 }
 
+// Drops the cached data of every tracked resource and the L3 cache.
+// The caller must hold G->locks.mCriticalSection, which is taken before mResourcesLock.
+void ClearAllResourceDataCaches()
+{
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
+
+	for (auto &entry : G->resources_d3d11.mResources)
+		entry.second.ClearDataCache();
+
+	LeaveCriticalSection(&G->locks.mResourcesLock);
+
+	ClearRegionHashesGlobalCache();
+}
+
 // Drops every L3 entry whose region overlaps [offset, offset + region_size)
 // of `buffer`. Pass region_size == UINT_MAX to drop all entries for the buffer.
 // L3 entries carry no version stamp.

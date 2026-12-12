@@ -629,6 +629,7 @@ void find_fuzzy_texture_overrides_for_resource(ID3D11Resource* resource, Texture
 void InvalidateTextureOverrideCandidates();
 
 void ClearRegionHashesGlobalCache();
+void ClearAllResourceDataCaches();
 
 // Drops L3 region-hash cache entries for `buffer` that overlap
 // [offset, offset + region_size); region_size == UINT_MAX drops all of them.

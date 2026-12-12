@@ -58,5 +58,14 @@ int main()
 		EXPECT_TRUE(read.Types() == kVertexAndIndex);
 	}
 
+	// Only a new bit counts as widening:
+	{
+		EXPECT_FALSE(CacheTypesWidened(DataCacheBindFlags::ALL_MASK, DataCacheBindFlags::ALL_MASK));
+		EXPECT_FALSE(CacheTypesWidened(DataCacheBindFlags::ALL_MASK, DataCacheBindFlags::CONSTANT_BUFFER));
+		EXPECT_FALSE(CacheTypesWidened(DataCacheBindFlags::CONSTANT_BUFFER, DataCacheBindFlags::INVALID));
+		EXPECT_TRUE(CacheTypesWidened(DataCacheBindFlags::INVALID, DataCacheBindFlags::CONSTANT_BUFFER));
+		EXPECT_TRUE(CacheTypesWidened(DataCacheBindFlags::CONSTANT_BUFFER, kVertexAndIndex));
+	}
+
 	return 0;
 }
