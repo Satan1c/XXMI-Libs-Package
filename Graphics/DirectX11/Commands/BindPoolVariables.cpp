@@ -4,6 +4,7 @@
 
 #include "BindPoolVariables.h"
 #include "CommandListLog.h"
+#include "../D3D11Context.h"
 #include "../../../Core/Variables/PoolVariableSnapshot.h"
 
 #include <mutex>
@@ -14,7 +15,9 @@ public:
 	BindPoolVariablesCommand(ResourceCopyTarget&& dst, CustomResourcePool* pool) :
 		dst(std::move(dst)), pool(pool)
 	{
-		// Only records a binding of a buffer no output can alias:
+		// The pool buffer is private, DYNAMIC and SRV-only, so it never aliases an output.
+		// Map with WRITE_DISCARD is legal while it is bound or pending,
+		// and the pending record holds its own reference, so binds need not be flushed first.
 		keeps_binds = true;
 	}
 
