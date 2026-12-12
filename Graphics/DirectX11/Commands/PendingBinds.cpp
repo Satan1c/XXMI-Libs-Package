@@ -286,13 +286,17 @@ void PendingBinds::ReleaseStage(Stage &stage)
 	}
 	stage.cb_dirty = 0;
 
-	for (unsigned slot = 0; slot < SLOT_COUNT; slot++) {
-		if ((released[slot / 64] >> (slot % 64) & 1) && stage.views[slot])
-			stage.views[slot]->Release();
+	for (unsigned i = 0; i < MASK_WORDS; i++) {
+		xxmi::ForEachSetBit(released[i], [&](unsigned bit) {
+			ID3D11ShaderResourceView *view = stage.views[i * 64 + bit];
+			if (view)
+				view->Release();
+		});
 	}
 
-	for (unsigned slot = 0; slot < CB_SLOT_COUNT; slot++) {
-		if ((cb_released >> slot & 1) && stage.cbs[slot].buffer)
-			stage.cbs[slot].buffer->Release();
-	}
+	xxmi::ForEachSetBit(cb_released, [&](unsigned slot) {
+		ID3D11Buffer *buffer = stage.cbs[slot].buffer;
+		if (buffer)
+			buffer->Release();
+	});
 }

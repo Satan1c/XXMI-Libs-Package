@@ -44,5 +44,20 @@ int main()
 		EXPECT_EQ(NextDirtySlot(&dirty, 14, 0, false), 14u);
 	}
 
+	// Set bits are visited lowest first, and an empty word visits nothing:
+	{
+		unsigned seen[3] = {};
+		unsigned count = 0;
+
+		ForEachSetBit(0, [&](unsigned) { count++; });
+		EXPECT_EQ(count, 0u);
+
+		ForEachSetBit(1ull | (1ull << 5) | (1ull << 63), [&](unsigned bit) { seen[count++] = bit; });
+		EXPECT_EQ(count, 3u);
+		EXPECT_EQ(seen[0], 0u);
+		EXPECT_EQ(seen[1], 5u);
+		EXPECT_EQ(seen[2], 63u);
+	}
+
 	return 0;
 }
