@@ -448,8 +448,7 @@ CommandListState::CommandListState(xxmi::GraphicsEvent event) :
 	cursor_color_view(nullptr),
 	resolved_resources(nullptr),
 	resolved_count(0),
-	resolved_capacity(0),
-	update_params(false)
+	resolved_capacity(0)
 {
 	memset(&cursor_info, 0, sizeof(CURSORINFO));
 	memset(&cursor_info_ex, 0, sizeof(ICONINFO));

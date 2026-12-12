@@ -36,28 +36,26 @@ std::wstring count_format(float)
 
 int main()
 {
-	ConstExpr expr;
-	float param = 0.0f;
+	core_state().analysis.analyse_frame = true;
+	float *param = IniParamSlot(0);
 
 	ParamOverride override_cmd;
-	override_cmd.expression = &expr;
-	override_cmd.dest = &param;
-	override_cmd.analyse_frame = true;
+	override_cmd.expression = std::make_unique<ConstExpr>();
+	override_cmd.slot = 0;
 	override_cmd.format_value = count_format;
 	override_cmd.ini_line = L"x = 2";
 
 	// Logging off: the command still runs, but no line or value string is built:
 	GatedContext off(false);
 	override_cmd.run(off);
-	assert(param == 2.0f);
+	assert(*param == 2.0f);
 	assert(off.log_calls == 0);
 	assert(formatted == 0);
 
 	ScriptVariable var(L"TestVar", 0.0f, VariableFlags::NONE);
 	VariableAssignment assign;
-	assign.expression = &expr;
+	assign.expression = std::make_unique<ConstExpr>();
 	assign.var = &var;
-	assign.analyse_frame = true;
 	assign.format_value = count_format;
 	assign.run(off);
 	assert(var.fval == 2.0f);

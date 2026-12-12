@@ -1489,42 +1489,6 @@ public:
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 };
 
-class ParamOverride : public AssignmentCommand {
-public:
-	// Delegates to the portable Core command; the param slot resolves to
-	// &G->config_d3d11.iniParams[idx][component] through the flat IniParamRef slot:
-	xxmi::core::IniParamRef param;
-
-	ParamOverride() :
-		param(-1, xxmi::core::IniParamComponent::Type::INVALID)
-	{
-		keeps_binds = true;
-	}
-
-	void finalise() override;
-	void run(xxmi::ExecutionContext &context) override;
-
-private:
-	xxmi::ParamOverride portable;
-};
-
-class VariableAssignment : public AssignmentCommand {
-public:
-	CommandListVariable *var;
-
-	VariableAssignment() :
-		var(nullptr)
-	{
-		keeps_binds = true;
-	}
-
-	void finalise() override;
-	void run(xxmi::ExecutionContext &context) override;
-
-private:
-	xxmi::VariableAssignment portable;
-};
-
 class PoolVariableOperation : public AssignmentCommand {
 public:
 	ResourceCopyTarget dst;

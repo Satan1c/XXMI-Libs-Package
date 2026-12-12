@@ -58,7 +58,7 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   Core/Variables/VariableStorage.cpp -o /tmp/t4 && /tmp/t4
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/AssignmentCommandsTests.cpp Core/Variables/ScriptVariable.cpp \\
-  -o /tmp/t5 && /tmp/t5
+  tests/support/RuntimeBackendStubs.cpp -o /tmp/t5 && /tmp/t5
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/PoolVariableOperationTests.cpp Core/Variables/ScriptVariable.cpp \\
   -o /tmp/t6 && /tmp/t6

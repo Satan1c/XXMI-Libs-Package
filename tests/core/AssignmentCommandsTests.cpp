@@ -24,31 +24,41 @@ public:
 int main()
 {
 	LogContext ctx;
-	float param = 0.0f;
-	bool update_params = false;
-	ConstExpr expr(3.5f);
+	float *param = IniParamSlot(5);
+	*param = 0.0f;
 
 	ParamOverride override_cmd;
-	override_cmd.expression = &expr;
-	override_cmd.dest = &param;
-	override_cmd.update_params = &update_params;
+	override_cmd.expression = std::make_unique<ConstExpr>(3.5f);
+	override_cmd.slot = 5;
 	override_cmd.run(ctx);
-	assert(param == 3.5f);
-	assert(update_params == true);
+	assert(*param == 3.5f);
+	assert(ctx.update_params == true);
 
 	// Same value -> no new update (|= keeps the previous true):
 	override_cmd.run(ctx);
-	assert(update_params == true);
+	assert(ctx.update_params == true);
+
+	// A run that changes nothing leaves a fresh context alone:
+	LogContext unchanged;
+	override_cmd.run(unchanged);
+	assert(unchanged.update_params == false);
 
 	// ScriptVariable has no default constructor (ScriptVariable.h:24):
 	ScriptVariable var(L"TestVar", 1.0f, VariableFlags::PERSIST);
-	bool dirty = false;
+	core_state().config.user_config_dirty = false;
 
 	VariableAssignment assign;
-	assign.expression = &expr;
+	assign.expression = std::make_unique<ConstExpr>(3.5f);
 	assign.var = &var;
-	assign.user_config_dirty = &dirty;
 	assign.run(ctx);
 	assert(var.fval == 3.5f);
-	assert(dirty == true);
+	assert(core_state().config.user_config_dirty == true);
+
+	// Only a persistent variable marks the user config dirty:
+	ScriptVariable local(L"Local", 1.0f, VariableFlags::NONE);
+	core_state().config.user_config_dirty = false;
+	assign.var = &local;
+	assign.run(ctx);
+	assert(local.fval == 3.5f);
+	assert(core_state().config.user_config_dirty == false);
 }

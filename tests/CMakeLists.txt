@@ -49,10 +49,12 @@ xxmi_add_test(t4_CopyCommandList
             ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
 xxmi_add_test(t5_AssignmentCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AssignmentCommandsTests.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(ScriptLogGateTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ScriptLogGateTests.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(t6_PoolVariableOperation
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableOperationTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp)

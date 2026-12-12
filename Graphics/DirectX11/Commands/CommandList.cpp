@@ -137,6 +137,30 @@ void FlushD3D11ScriptSlots(CommandListState *state)
 
 #pragma region CommandListOptimisation
 
+static CommandListExpression &as_command_list_expression(xxmi::Expression &expression)
+{
+	assert(dynamic_cast<CommandListExpression *>(&expression));
+	return static_cast<CommandListExpression &>(expression);
+}
+
+// The Core commands have no D3D11ScriptCommand to carry the pass hooks,
+// so it reaches into them here, in the same order as the other commands:
+static void optimise_core_command(CommandListCommand *command, xxmi::d3d11::D3D11Device *device)
+{
+	if (auto *param = dynamic_cast<xxmi::ParamOverride*>(command))
+		as_command_list_expression(*param->expression).optimise(device);
+	else if (auto *assignment = dynamic_cast<xxmi::VariableAssignment*>(command))
+		as_command_list_expression(*assignment->expression).optimise(device);
+}
+
+static void optimise_command(CommandListCommand *command, xxmi::d3d11::D3D11Device *device)
+{
+	if (auto *d3d11_command = dynamic_cast<D3D11ScriptCommand*>(command))
+		d3d11_command->optimise(device);
+	else
+		optimise_core_command(command, device);
+}
+
 void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 {
 	bool making_progress;
@@ -150,8 +174,7 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 
 	for (CommandList *command_list : registered_command_lists) {
 		for (i = 0; i < command_list->commands.size(); i++)
-			if (auto *command = dynamic_cast<D3D11ScriptCommand*>(command_list->commands[i].get()))
-				command->optimise(device);
+			optimise_command(command_list->commands[i].get(), device);
 	}
 
 	do {
@@ -2880,39 +2903,22 @@ bool CommandArgumentReader::GetEnum(const EnumName_t<const wchar_t*, T>* names, 
 
 #pragma region VariablesAndIniParams
 
-void ParamOverride::finalise()
+// The parsed expression a collapsed Core command owns and evaluates,
+// or nullptr once the parser has reported the error:
+static std::unique_ptr<xxmi::Expression> ParseCommandExpression(const wstring *val,
+		const wstring *ini_namespace, CommandListScope *scope)
 {
-	portable.expression = &expression;
-	portable.ini_line = ini_line;
-	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
+	auto expression = std::make_unique<CommandListExpression>();
+
+	if (!expression->parse(val, ini_namespace, scope))
+		return nullptr;
+
+	return expression;
 }
 
-void ParamOverride::run(xxmi::ExecutionContext &context)
+static std::wstring FormatLogFloat(float value)
 {
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
-
-	// dest is resolved per run through the Core slot model
-	// (flagged: the original dereferenced the member pointer every run too),
-	// and analyse_frame is read at run time as the original did:
-	float *dest = &reinterpret_cast<float*>(G->config_d3d11.iniParams.data())[param.slot()];
-
-	portable.run(*state, dest, &state->update_params, G->analysis.analyse_frame);
-}
-
-void VariableAssignment::finalise()
-{
-	portable.expression = &expression;
-	portable.var = var;
-	portable.user_config_dirty = &G->config.user_config_dirty;
-	portable.ini_line = ini_line;
-	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
-}
-
-void VariableAssignment::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
-
-	portable.run(*state, G->analysis.analyse_frame);
+	return utf8_to_wstring(log_float(value));
 }
 
 bool AssignmentCommand::optimise(xxmi::d3d11::D3D11Device *device)
@@ -2929,24 +2935,25 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 		const wchar_t *key, wstring *val, CommandList *command_list,
 		const wstring *ini_namespace)
 {
-	ParamOverride *param = new ParamOverride();
+	xxmi::core::IniParamRef param(-1, xxmi::core::IniParamComponent::Type::INVALID);
 
-	if (!xxmi::core::ParseIniParamName(key, &param->param))
-		goto bail;
+	if (!xxmi::core::ParseIniParamName(key, &param))
+		return false;
 
-	if (!param->expression.parse(val, ini_namespace, command_list->scope))
-		goto bail;
+	auto command = std::make_unique<xxmi::ParamOverride>();
+
+	command->expression = ParseCommandExpression(val, ini_namespace, command_list->scope);
+	if (!command->expression)
+		return false;
 
 	// Reserve space in IniParams for this variable:
-	G->config.iniParamsReserved = std::max(G->config.iniParamsReserved, param->param.idx + 1);
+	G->config.iniParamsReserved = std::max(G->config.iniParamsReserved, param.idx + 1);
 
-	param->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
-	param->finalise();
-	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(param));
+	command->slot = param.slot();
+	command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	command->format_value = FormatLogFloat;
+	command_list->commands.push_back(std::move(command));
 	return true;
-bail:
-	delete param;
-	return false;
 }
 
 bool ParseCommandListVariableAssignment(const wchar_t *section,
@@ -3025,21 +3032,18 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 			return false;
 	}
 
-	VariableAssignment* command = new VariableAssignment();
+	auto command = std::make_unique<xxmi::VariableAssignment>();
 
 	command->var = var;
 
-	if (!command->expression.parse(val, ini_namespace, command_list->scope))
-		goto bail;
+	command->expression = ParseCommandExpression(val, ini_namespace, command_list->scope);
+	if (!command->expression)
+		return false;
 
 	command->ini_line = L"[" + wstring(section) + L"] " + line + L" = " + *val;
-	command->finalise();
-	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(command));
+	command->format_value = FormatLogFloat;
+	command_list->commands.push_back(std::move(command));
 	return true;
-
-bail:
-	delete command;
-	return false;
 }
 
 #pragma endregion VariablesAndIniParams

@@ -88,9 +88,6 @@ public:
 
 	std::int64_t profiling_time_recursive = 0;
 
-	// Anything that needs to be updated at the end of the command list:
-	bool update_params;
-
 	explicit CommandListState(xxmi::GraphicsEvent event);
 	~CommandListState() override;
 	bool SkipDraw() override;

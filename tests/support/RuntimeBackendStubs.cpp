@@ -2,8 +2,15 @@
 
 #include "../../Core/Runtime/RuntimeBackend.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
+#include "../../Core/State/CoreState.h"
 
 #include <array>
+
+CoreState &core_state()
+{
+	static CoreState state;
+	return state;
+}
 
 namespace xxmi {
 
