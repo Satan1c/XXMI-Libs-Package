@@ -1783,6 +1783,14 @@ static void ParseResourceInitialData(CustomResource *custom_resource, const wcha
 	}
 }
 
+static void ParseUavCounterKey(const wchar_t* section_name, CustomResource* custom_resource)
+{
+	int value = GetIniInt(section_name, L"uav_counter", -1, nullptr);
+
+	if (!xxmi::ParseUavCounter(value, &custom_resource->uav_counter))
+		IniWarningW(L"Invalid uav_counter: %d (use 0 or more, or -1 to leave the count alone)\n - [%ls]\n", value, section_name);
+}
+
 static CustomResource* ParseResourceSection(const wchar_t* section_name, const wchar_t* resource_id_suffix)
 {
 	wchar_t setting[MAX_PATH];
@@ -1851,6 +1859,7 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 	custom_resource->override_msaa_quality = GetIniInt(section_name, L"msaa_quality", -1, nullptr);
 	custom_resource->override_byte_width = GetIniInt(section_name, L"byte_width", -1, nullptr);
 	custom_resource->override_stride = GetIniInt(section_name, L"stride", -1, nullptr);
+	ParseUavCounterKey(section_name, custom_resource);
 
 	custom_resource->width_multiply = GetIniFloat(section_name, L"width_multiply", 1.0f, nullptr);
 	custom_resource->height_multiply = GetIniFloat(section_name, L"height_multiply", 1.0f, nullptr);

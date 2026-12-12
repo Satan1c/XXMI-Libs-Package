@@ -8,4 +8,15 @@ namespace xxmi {
 // and what every resource holds until its ini section sets one.
 constexpr uint32_t UAV_COUNT_KEEP = UINT32_MAX;
 
+// A uav_counter ini value. -1 is the keep sentinel written out,
+// so any other negative number is a typo, not a count of four billion.
+inline bool ParseUavCounter(int value, uint32_t *counter)
+{
+	if (value < -1)
+		return false;
+
+	*counter = (uint32_t)value;
+	return true;
+}
+
 } // namespace xxmi
