@@ -61,7 +61,7 @@ A buffer type listed in `cache_resource_data` is kept in RAM as the game writes 
 cache_resource_data = constant_buffer
 ```
 
-This removes the stall entirely for constant buffers the game fills on the CPU, which is where most per-object values live, so the guards above are no longer needed for them. It does not help with buffers the GPU writes: those are never cached and always take the readback path.
+This removes the stall entirely for constant buffers the game fills on the CPU, which is where most per-object values live, so the guards above are no longer needed for them. It does not help with buffers the GPU writes: the copy is dropped on every write, so those still take the readback path.
 
 ## Storing Into a Pool Variable
 

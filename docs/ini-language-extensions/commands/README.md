@@ -69,6 +69,6 @@ Buffer types listed in `cache_resource_data` in the `[Rendering]` section are ke
 cache_resource_data = constant_buffer
 ```
 
-The cache only holds what the CPU wrote. A buffer the GPU produced, such as the output of a custom compute shader, still takes the readback path above, and so does any buffer of a type that is not cached.
+A buffer is cached when any of its bind flags is listed; `all` covers vertex, index, constant, `shader_resource` and `unordered_access` buffers, and textures are never cached. A copy is dropped when the GPU may have written the buffer, such as a draw or dispatch with it bound as a UAV, and the next `store` reads it back again. So a buffer a compute shader writes every frame is read back every time, like a buffer of a type that is not cached.
 
 See [GPU Readback](../examples/gpu-readback.md) for practical usage patterns.
