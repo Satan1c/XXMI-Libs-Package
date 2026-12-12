@@ -1104,14 +1104,7 @@ static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE
 			return;
 		}
 
-		if (!parsed)
-		{
-			LogInfo("  Failed to parse %016I64x shader bindings from bytecode.\n", hash);
-		}
-		else
-		{
-			LogDebug("  Cached %016I64x shader bindings (parsed from bytecode).\n", hash);
-		}
+		LogDebug("  Cached %016I64x shader bindings (parsed from bytecode).\n", hash);
 	}
 }
 
