@@ -4,6 +4,7 @@
 #include "../../../Platform/Windows/Os/lock.h"
 
 #include "FrameAnalysis.h"
+#include "../D3D11Device.h"
 #include "../globals.h"
 #include "../../../Graphics/DirectX11/Input/input.h"
 

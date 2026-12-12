@@ -12,7 +12,6 @@
 #include "State/D3D11StateTracker.h"
 
 #include "Resources/D3D11InputLayout.h"
-#include "D3D11Device.h"
 #include "globals.h"
 #include "Resources/DHash64Gpu.h"
 
@@ -89,6 +88,8 @@ struct MappedResourceInfo {
 
 
 namespace xxmi::d3d11 {
+
+class D3D11Device;
 
 // XXMI COM wrapper for ID3D11DeviceContext1.
 

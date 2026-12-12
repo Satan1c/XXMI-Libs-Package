@@ -12,10 +12,10 @@
 #include "Effects.h"
 #include "VertexTypes.h"
 
-#include "../D3D11Device.h"
 #include "../D3D11Context.h"
 
 namespace xxmi::d3d11 {
+class D3D11Device;
 class D3D11SwapChain;
 }
 

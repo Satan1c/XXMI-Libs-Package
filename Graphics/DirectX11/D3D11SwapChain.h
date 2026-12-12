@@ -7,7 +7,6 @@
 #include <dxgi1_4.h>
 #include <dxgi1_5.h>
 
-#include "D3D11Device.h"
 #include "D3D11Context.h"
 #include "Diagnostics/Overlay.h"
 
@@ -22,6 +21,8 @@ void InstallSetWindowPosHook();
 
 
 namespace xxmi::d3d11 {
+
+class D3D11Device;
 
 // -----------------------------------------------------------------------------
 // Hierarchy:
