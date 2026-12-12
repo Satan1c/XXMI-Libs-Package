@@ -13,11 +13,10 @@
 #include <cassert>
 #include <cstdarg>
 
-// Command lists and commands register themselves in the profiling sets the
-// first time they run in a collection window. The generation counter lets
-// them notice a new window from a cheap compare instead of a set insert on
-// every execution, which at thousands of executions per frame was a
-// measurable chunk of the "Command lists total" it reports:
+// Command lists and commands register themselves in the profiling sets the first time they run in a collection window.
+// The generation counter lets them notice a new window from a cheap compare,
+// instead of a set insert on every execution,
+// which at thousands of executions per frame was a measurable chunk of the "Command lists total" it reports:
 static unsigned profiling_generation = 1;
 
 void clear_command_list_profiling()
@@ -241,10 +240,10 @@ static void RealignInputLayoutOffsets(
 		if (element.AlignedByteOffset == D3D11_APPEND_ALIGNED_ELEMENT)
 			continue;
 
-		// Elements at or after the modified element's original byte offset
-		// shift by the size delta. original_offset is already a byte offset;
-		// adding the format enum to it (as this used to do) produced a
-		// meaningless boundary that moved unrelated elements.
+		// Elements at or after the modified element's original byte offset shift by the size delta.
+		// original_offset is already a byte offset;
+		// adding the format enum to it
+		// (as this used to do) produced a meaningless boundary that moved unrelated elements.
 		if (element.AlignedByteOffset >= original_offset) {
 			element.AlignedByteOffset = static_cast<UINT>(static_cast<INT>(element.AlignedByteOffset) + size_delta);
 		}
@@ -424,10 +423,10 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	// however many conditions and properties ask for it, until something binds:
 	ResolvedResourceScope resolved(&state);
 
-	// Commit any input-layout overrides the script queued. The check used to
-	// run before RunD3D11Script on a fresh state, so input_layout_overrides
-	// was always empty and this never fired; queued overrides are applied by
-	// DrawCommand::run just before the injected draw instead.
+	// Commit any input-layout overrides the script queued.
+	// The check used to run before RunD3D11Script on a fresh state,
+	// so input_layout_overrides was always empty and this never fired;
+	// queued overrides are applied by DrawCommand::run just before the injected draw instead.
 	RunD3D11Script(command_list, &state);
 
 	// An aborted list and the recursion limit leave binds pending as well:
