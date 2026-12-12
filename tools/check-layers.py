@@ -46,7 +46,7 @@ LAYER_DIRS = {
 
 # layer -> layers it may include (itself is always allowed).
 # Core and Script list neither windows layer: the portable targets stay
-# OS-free. Only windows-root may include windows-root.
+# OS-free. Nothing outside the composition root may include windows-root.
 # Includes that resolve outside LAYER_DIRS (ThirdPartyLibs, other
 # backends, system headers) are not checked.
 LAYER_RULES = {
