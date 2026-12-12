@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <memory>
+#include <atomic>
 
 #include "DirectXMath.h"
 #include "util.h"
@@ -279,6 +280,9 @@ struct Globals : CoreState
 		ShaderReloadMap mReloadedShaders;						// Shaders that were reloaded live from ShaderFixes
 		ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
 		ShaderOverrideMap mShaderOverrideMap;
+		// Bumped whenever mShaderOverrideMap gains or loses entries:
+		// contexts then know their cached ShaderOverride pointers are stale.
+		std::atomic<UINT64> shader_override_generation{1};
 		TextureOverrideMap mTextureOverrideMap;
 		FuzzyTextureOverrides mFuzzyTextureOverrides;
 

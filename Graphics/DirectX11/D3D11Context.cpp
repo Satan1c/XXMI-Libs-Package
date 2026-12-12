@@ -154,6 +154,14 @@ void xxmi::d3d11::D3D11Context::ResetTrackedShaderState()
 	mCurrentHullShader = 0;
 	mCurrentHullShaderHandle = nullptr;
 
+	// Generation 0 never matches, so the next draw resolves them for hash 0:
+	mVertexShaderOverride = BoundShaderOverride();
+	mHullShaderOverride = BoundShaderOverride();
+	mDomainShaderOverride = BoundShaderOverride();
+	mGeometryShaderOverride = BoundShaderOverride();
+	mPixelShaderOverride = BoundShaderOverride();
+	mComputeShaderOverride = BoundShaderOverride();
+
 	if (mCurrentInputLayout) {
 		mCurrentInputLayout->Release();
 		mCurrentInputLayout = nullptr;

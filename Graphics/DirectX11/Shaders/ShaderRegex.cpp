@@ -318,7 +318,10 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 	if (command_list.noop() && post_command_list.noop() && filter_index == FLT_MAX)
 		return;
 
+	size_t override_count = G->shaders_d3d11.mShaderOverrideMap.size();
 	shader_override = &G->shaders_d3d11.mShaderOverrideMap[shader_hash];
+	if (G->shaders_d3d11.mShaderOverrideMap.size() != override_count)
+		G->shaders_d3d11.shader_override_generation++;
 
 	// Initialise the ShaderOverride's command lists if they aren't already:
 	if (shader_override->command_list.ini_section.empty()) {
