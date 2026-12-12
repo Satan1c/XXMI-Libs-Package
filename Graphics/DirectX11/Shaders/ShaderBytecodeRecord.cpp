@@ -1,5 +1,6 @@
 #include "ShaderBytecodeRecord.h"
 #include "BlobStore.h"
+#include "ShaderCacheConfig.h"
 #include "../globals.h"
 #include "../../Common/log.h"
 #include "../../../Core/ShaderBytecodeRecordFormat.h"
@@ -22,7 +23,7 @@ using xxmi::core::shader_stage_from_label;
 class ShaderBytecodeRecordStore {
 public:
 	bool load(UINT64 hash, const wchar_t *shader_type, std::vector<uint8_t> *bytecode);
-	void save(UINT64 hash, const wchar_t *shader_type, const std::vector<uint8_t> *bytecode);
+	void save(const ShaderCacheConfig &cfg, UINT64 hash, const wchar_t *shader_type, const std::vector<uint8_t> *bytecode);
 
 	// Writes the metadata out if records were queued since the last flush.
 	// Called from the per-frame seam, exactly like the ShaderRegex cache:
@@ -36,6 +37,9 @@ private:
 	bool loaded = false;
 	std::wstring metadata_path;
 
+	// The settings of the call in progress, so file IO never reads G:
+	ShaderCacheConfig config;
+
 	// Atomic so is_dirty() can be read without the mutex; every mutation still happens under shader_bytecode_record_mutex:
 	std::atomic<bool> metadata_dirty{ false };
 	ShaderBytecodeRecordIndex index;
@@ -48,7 +52,7 @@ private:
 	void reset_state();
 	void wipe_files();
 	bool create_metadata();
-	bool ensure_valid(bool create_if_missing);
+	bool ensure_valid(const ShaderCacheConfig &cfg, bool create_if_missing);
 };
 
 static std::mutex shader_bytecode_record_mutex;
@@ -61,9 +65,9 @@ void ShaderBytecodeRecordStore::get_paths(wchar_t *dat_path, wchar_t *blob_path)
 	if (blob_path)
 		blob_path[0] = 0;
 
-	swprintf_s(dat_path, MAX_PATH, L"%ls\\ShaderBytecodeRecord.dat", G->shaders.SHADER_CACHE_PATH);
+	swprintf_s(dat_path, MAX_PATH, L"%ls\\ShaderBytecodeRecord.dat", config.cache_path);
 	if (blob_path)
-		swprintf_s(blob_path, MAX_PATH, L"%ls\\ShaderBytecodeRecord.blob", G->shaders.SHADER_CACHE_PATH);
+		swprintf_s(blob_path, MAX_PATH, L"%ls\\ShaderBytecodeRecord.blob", config.cache_path);
 }
 
 bool ShaderBytecodeRecordStore::persist_metadata()
@@ -138,14 +142,15 @@ bool ShaderBytecodeRecordStore::create_metadata()
 	return true;
 }
 
-bool ShaderBytecodeRecordStore::ensure_valid(bool create_if_missing)
+bool ShaderBytecodeRecordStore::ensure_valid(const ShaderCacheConfig &cfg, bool create_if_missing)
 {
 	wchar_t dat_path[MAX_PATH], blob_path[MAX_PATH];
 
+	config = cfg;
 	get_paths(dat_path, blob_path);
 	if (blob.set_path(blob_path))
 		reset_state();
-	blob.set_read_ahead(G->shaders.SHADER_CACHE_READ_AHEAD);
+	blob.set_read_ahead(config.read_ahead);
 	metadata_path = dat_path;
 
 	if (loaded) {
@@ -191,7 +196,7 @@ bool ShaderBytecodeRecordStore::load(UINT64 hash, const wchar_t *shader_type, st
 	if (stage == ShaderStage::INVALID)
 		return false;
 
-	if (!ensure_valid(false))
+	if (!ensure_valid(shader_cache_config_snapshot(), false))
 		return false;
 
 	record = index.find(stage, hash);
@@ -203,11 +208,11 @@ bool ShaderBytecodeRecordStore::load(UINT64 hash, const wchar_t *shader_type, st
 			&& shader_bytecode_matches_stage(bytecode->data(), bytecode->size(), stage);
 }
 
-void ShaderBytecodeRecordStore::save(UINT64 hash, const wchar_t *shader_type, const std::vector<uint8_t> *bytecode)
+void ShaderBytecodeRecordStore::save(const ShaderCacheConfig &cfg, UINT64 hash, const wchar_t *shader_type, const std::vector<uint8_t> *bytecode)
 {
 	ShaderBytecodeRecordEntry *record;
 
-	if (!G->shaders.SHADER_CACHE_PATH[0] || !G->shaders.CACHE_SHADERS)
+	if (!cfg.cache_path[0] || !cfg.cache_shaders)
 		return;
 	if (!bytecode || bytecode->empty() || bytecode->size() > UINT32_MAX)
 		return;
@@ -216,7 +221,7 @@ void ShaderBytecodeRecordStore::save(UINT64 hash, const wchar_t *shader_type, co
 	if (stage == ShaderStage::INVALID)
 		return;
 
-	if (!ensure_valid(true)) {
+	if (!ensure_valid(cfg, true)) {
 		LogWarning("ShaderBytecodeRecord: save %S %016I64x aborted - cache not usable\n", shader_type, hash);
 		return;
 	}
@@ -279,10 +284,10 @@ bool ShaderBytecodeRecordStore::flush()
 	return persist_metadata();
 }
 
-void shader_bytecode_record_save(UINT64 hash, const wchar_t *shader_type, const std::vector<uint8_t> *bytecode)
+void shader_bytecode_record_save(const ShaderCacheConfig &cfg, UINT64 hash, const wchar_t *shader_type, const std::vector<uint8_t> *bytecode)
 {
 	std::lock_guard<std::mutex> lock(shader_bytecode_record_mutex);
-	shader_bytecode_record_store.save(hash, shader_type, bytecode);
+	shader_bytecode_record_store.save(cfg, hash, shader_type, bytecode);
 }
 
 bool shader_bytecode_record_load(UINT64 hash, const wchar_t *shader_type, std::vector<uint8_t> *bytecode)

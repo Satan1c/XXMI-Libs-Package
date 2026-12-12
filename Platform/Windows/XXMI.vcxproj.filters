@@ -478,6 +478,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderCacheConfig.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderFixesIndex.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>

@@ -325,6 +325,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\BlobStore.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderCacheConfig.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderFixesIndex.h" />
     <ClInclude Include="Os\vkeys.h" />
     <ClInclude Include="..\..\Script\Commands\CommandRegistry.h" />

@@ -1,5 +1,6 @@
 #include "ShaderRegex.h"
 #include "BlobStore.h"
+#include "ShaderCacheConfig.h"
 #include "../globals.h"
 #include "../../Common/log.h"
 #include "../../../Core/BlobStoreFormat.h"
@@ -28,39 +29,48 @@ using xxmi::core::shader_stage_from_label;
 // Dead blocks (a re-saved record or an unpatched record) are simply skipped over by the record offsets,
 // and the whole pair is compacted by wiping whenever the ShaderRegex generation changes.
 
-static void shader_regex_cache_get_paths(wchar_t *dat_path, wchar_t *blob_path)
+static void shader_regex_cache_get_paths(const wchar_t *cache_path, wchar_t *dat_path, wchar_t *blob_path)
 {
 	// Zero first so a failed swprintf_s can't leave a garbage path behind:
 	dat_path[0] = 0;
 	if (blob_path)
 		blob_path[0] = 0;
 
-	swprintf_s(dat_path, MAX_PATH, L"%ls\\ShaderRegexCache.dat", G->shaders.SHADER_CACHE_PATH);
+	swprintf_s(dat_path, MAX_PATH, L"%ls\\ShaderRegexCache.dat", cache_path);
 	if (blob_path)
-		swprintf_s(blob_path, MAX_PATH, L"%ls\\ShaderRegexCache.blob", G->shaders.SHADER_CACHE_PATH);
+		swprintf_s(blob_path, MAX_PATH, L"%ls\\ShaderRegexCache.blob", cache_path);
 }
 
-static void set_reason(ShaderRegexCacheFailureReason *out, ShaderRegexCacheFailureReason reason)
+// Copies the settings under mCriticalSection, so read() can run without it:
+ShaderCacheConfig shader_cache_config_snapshot()
 {
-	if (out)
-		*out = reason;
+	ShaderCacheConfig cfg = {};
+
+	wcscpy_s(cfg.cache_path, G->shaders.SHADER_CACHE_PATH);
+	cfg.read_ahead = G->shaders.SHADER_CACHE_READ_AHEAD;
+	cfg.cache_shaders = G->shaders.CACHE_SHADERS;
+	cfg.disable_regex_cache = G->shaders.DISABLE_REGEX_CACHE;
+	cfg.regex_hash = shader_regex_hash;
+	cfg.regex_group_count = shader_regex_group_index.size();
+
+	return cfg;
 }
 
-// load() has a single caller and one optional out-param, so funnel every failure through here rather than repeating the null check at each site:
-static ShaderRegexCache load_failed(ShaderRegexCacheFailureReason *out, ShaderRegexCacheFailureReason reason)
+static ShaderRegexCacheHit read_failed(ShaderRegexCacheFailureReason reason)
 {
-	set_reason(out, reason);
-	return ShaderRegexCache::NO_CACHE;
+	ShaderRegexCacheHit hit;
+
+	hit.reason = reason;
+	return hit;
 }
 
 // Holds the packed ShaderRegex cache:
 // the in-memory record index and the grow-only bytecode blob.
 // All state here is guarded by shader_regex_cache_mutex;
-// the public load/save_meta/save_bin/flush methods assume the lock is already held by their free-function wrappers.
+// the public read/save_meta/save_bin/flush methods assume the lock is already held by their free-function wrappers.
 class ShaderRegexCacheStore {
 public:
-	ShaderRegexCache load(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode,
-			std::wstring *tagline, ShaderRegexCacheFailureReason *reason);
+	ShaderRegexCacheHit read(const ShaderCacheConfig &cfg, UINT64 hash, const wchar_t *shader_type);
 	void save_meta(UINT64 hash, const wchar_t *shader_type, vector<uint32_t> *match_ids,
 			bool patched, std::string *asm_text, std::wstring *tagline);
 	void save_bin(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode);
@@ -78,6 +88,9 @@ private:
 	bool loaded = false;
 	std::wstring metadata_path;
 
+	// The settings of the call in progress, so file IO never reads G:
+	ShaderCacheConfig config;
+
 	// Atomic so is_dirty() can be read without the mutex; every mutation still happens under shader_regex_cache_mutex:
 	std::atomic<bool> metadata_dirty{ false };
 	ShaderRegexCacheIndex index;
@@ -91,8 +104,7 @@ private:
 	void reset_state();
 	void wipe_files();
 	bool create_metadata();
-	bool ensure_valid(bool create_if_missing, ShaderRegexCacheFailureReason *reason = nullptr);
-	void link_group(uint32_t match_id, UINT64 hash, const wchar_t *shader_type, bool patched, std::wstring *tagline);
+	bool ensure_valid(const ShaderCacheConfig &cfg, bool create_if_missing, ShaderRegexCacheFailureReason *reason = nullptr);
 };
 
 // Protects the store from the per-frame flush, which runs outside the global critical section.
@@ -154,7 +166,7 @@ void ShaderRegexCacheStore::wipe_files()
 {
 	wchar_t dat_path[MAX_PATH], blob_path[MAX_PATH];
 
-	shader_regex_cache_get_paths(dat_path, blob_path);
+	shader_regex_cache_get_paths(config.cache_path, dat_path, blob_path);
 
 	reset_state();
 
@@ -166,18 +178,18 @@ bool ShaderRegexCacheStore::create_metadata()
 {
 	const wchar_t *dat_path = metadata_path.c_str();
 
-	index.reset(shader_regex_hash);
+	index.reset(config.regex_hash);
 	loaded = true;
 	metadata_dirty = true;
 
 	if (!persist_metadata()) {
 		LogWarning("ShaderRegexCache: create_metadata failed to persist %S (shader_regex_hash=%08x)\n",
-				dat_path, shader_regex_hash);
+				dat_path, config.regex_hash);
 		reset_state();
 		return false;
 	}
 
-	LogInfo("ShaderRegexCache: cache created at %S (generation %08x)\n", dat_path, shader_regex_hash);
+	LogInfo("ShaderRegexCache: cache created at %S (generation %08x)\n", dat_path, config.regex_hash);
 	return true;
 }
 
@@ -186,18 +198,19 @@ bool ShaderRegexCacheStore::create_metadata()
 // if it doesn't match the current shader_regex_hash the whole pair is discarded (and recreated from scratch on the next write) so no stale cache is ever used.
 // On failure, reason (optional) distinguishes "what was on disk is not usable" from "it is usable but belongs to an older generation";
 // the first can mean a truncated or damaged file:
-bool ShaderRegexCacheStore::ensure_valid(bool create_if_missing, ShaderRegexCacheFailureReason *reason)
+bool ShaderRegexCacheStore::ensure_valid(const ShaderCacheConfig &cfg, bool create_if_missing, ShaderRegexCacheFailureReason *reason)
 {
 	wchar_t dat_path[MAX_PATH], blob_path[MAX_PATH];
 	ShaderRegexCacheFailureReason local_reason = ShaderRegexCacheFailureReason::NONE;
 	ShaderRegexCacheFailureReason *failure_reason = reason ? reason : &local_reason;
 
-	shader_regex_cache_get_paths(dat_path, blob_path);
+	config = cfg;
+	shader_regex_cache_get_paths(config.cache_path, dat_path, blob_path);
 
 	*failure_reason = ShaderRegexCacheFailureReason::NONE;
 	if (blob.set_path(blob_path))
 		reset_state();
-	blob.set_read_ahead(G->shaders.SHADER_CACHE_READ_AHEAD);
+	blob.set_read_ahead(config.read_ahead);
 	metadata_path = dat_path;
 
 	// A loaded store means the file was present until the wipe below:
@@ -206,7 +219,7 @@ bool ShaderRegexCacheStore::ensure_valid(bool create_if_missing, ShaderRegexCach
 	// We may already have the cache loaded from a previous config reload.
 	// If the ShaderRegex generation changed since then it's all stale:
 	if (loaded) {
-		if (shader_regex_cache_generation_matches(index.header, shader_regex_hash)) {
+		if (shader_regex_cache_generation_matches(index.header, config.regex_hash)) {
 			blob.set_logical_end(index.header.blob_size);
 			return true;
 		}
@@ -225,7 +238,7 @@ bool ShaderRegexCacheStore::ensure_valid(bool create_if_missing, ShaderRegexCach
 	if (!metadata_load(dat_path)) {
 		reset_state();
 		*failure_reason = ShaderRegexCacheFailureReason::CORRUPT_METADATA;
-	} else if (!shader_regex_cache_generation_matches(index.header, shader_regex_hash)) {
+	} else if (!shader_regex_cache_generation_matches(index.header, config.regex_hash)) {
 		reset_state();
 		*failure_reason = ShaderRegexCacheFailureReason::STALE_GENERATION;
 	} else if (!blob.validate(index.header.blob_size)) {
@@ -249,16 +262,16 @@ bool ShaderRegexCacheStore::ensure_valid(bool create_if_missing, ShaderRegexCach
 	// a file that exists but cannot be used is worth a warning:
 	if (metadata_exists && *failure_reason == ShaderRegexCacheFailureReason::CORRUPT_METADATA)
 		LogWarning("ShaderRegexCache: invalid cache %S, recreating for generation %08x\n",
-				dat_path, shader_regex_hash);
+				dat_path, config.regex_hash);
 	else
 		LogInfo("ShaderRegexCache: cache not present or stale at %S; creating generation %08x\n",
-				dat_path, shader_regex_hash);
+				dat_path, config.regex_hash);
 	wipe_files();
 
 	return create_metadata();
 }
 
-void ShaderRegexCacheStore::link_group(uint32_t match_id, UINT64 hash, const wchar_t *shader_type, bool patched, std::wstring *tagline)
+static void link_group(uint32_t match_id, UINT64 hash, const wchar_t *shader_type, bool patched, std::wstring *tagline)
 {
 	// The ShaderRegex groups are sorted and since the cached hash already matched the map should be identical to when the cache was made,
 	// so we can use that to find the matching groups without having to do an expensive lookup by name:
@@ -273,74 +286,83 @@ void ShaderRegexCacheStore::link_group(uint32_t match_id, UINT64 hash, const wch
 	group->link_command_lists_and_filter_index(hash);
 }
 
-// Returns the cache verdict for one shader. Note this is not a pure query:
-// as a side effect it appends each matched group's ini section to tagline,
-// and it re-links the matched groups' command lists into G->mShaderOverrideMap via link_command_lists_and_filter_index() so the shader draws as if its [ShaderOverride] had been parsed.
-// The MATCH verdict at the call site is just "return early",
-// so that work is not visible from there.
-// reason (optional) receives why the verdict was NO_CACHE;
+// Looks up one shader and reads its patched bytecode, if any, without touching G or the ShaderRegex groups:
+// cfg stands in for the settings, so the caller need not hold mCriticalSection.
+// Linking the matched groups is left to link_shader_regex_cache_hit(), which does need it.
+// hit.reason says why the verdict was NO_CACHE;
 // the analysis path is identical either way, so it is a diagnostic only.
-ShaderRegexCache ShaderRegexCacheStore::load(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode, std::wstring *tagline, ShaderRegexCacheFailureReason *reason)
+ShaderRegexCacheHit ShaderRegexCacheStore::read(const ShaderCacheConfig &cfg, UINT64 hash, const wchar_t *shader_type)
 {
+	ShaderRegexCacheHit hit;
 	ShaderRegexCacheRecord *record;
 	ShaderStage stage;
 	uint32_t i;
 
-	if (reason)
-		*reason = ShaderRegexCacheFailureReason::NONE;
-
 	// Diagnostic option: never load from the packed cache,
 	// forcing the full deferred analysis path (useful for testing without the cache):
-	if (G->shaders.DISABLE_REGEX_CACHE)
-		return load_failed(reason, ShaderRegexCacheFailureReason::DISABLED);
+	if (cfg.disable_regex_cache)
+		return read_failed(ShaderRegexCacheFailureReason::DISABLED);
 
-	if (!G->shaders.SHADER_CACHE_PATH[0])
-		return load_failed(reason, ShaderRegexCacheFailureReason::NO_CACHE_PATH);
+	if (!cfg.cache_path[0])
+		return read_failed(ShaderRegexCacheFailureReason::NO_CACHE_PATH);
 
 	stage = shader_stage_from_label(shader_type);
 	if (stage == ShaderStage::INVALID)
-		return load_failed(reason, ShaderRegexCacheFailureReason::INVALID_STAGE);
+		return read_failed(ShaderRegexCacheFailureReason::INVALID_STAGE);
 
 	// ensure_valid() reports the specific reason the cache was not usable:
-	if (!ensure_valid(false, reason))
-		return ShaderRegexCache::NO_CACHE;
+	if (!ensure_valid(cfg, false, &hit.reason))
+		return hit;
 
 	record = index.find(stage, hash);
 	if (!record)
-		return load_failed(reason, ShaderRegexCacheFailureReason::NO_RECORD);
+		return read_failed(ShaderRegexCacheFailureReason::NO_RECORD);
 
 	// num_matches may be 0, which means the ShaderRegex didn't match the shader,
 	// but we cache it anyway to skip processing the shader again.
 	// We don't really need any special handling for this case,
 	// since returning MATCH will already skip that handling in the caller,
 	// but we return a special value so the caller can log it appropriately.
-	if (record->match_count == 0)
-		return ShaderRegexCache::NO_MATCH;
+	if (record->match_count == 0) {
+		hit.verdict = ShaderRegexCache::NO_MATCH;
+		return hit;
+	}
 
 	// Validate the entire hit before linking anything.
 	// A late failure must not leave partial command-list links or a tagline for the fallback analysis:
 	for (i = 0; i < record->match_count; i++) {
-		if (index.match_pool[record->match_pool_index + i] >= shader_regex_group_index.size())
-			return load_failed(reason, ShaderRegexCacheFailureReason::MATCH_POOL_OOB);
+		if (index.match_pool[record->match_pool_index + i] >= cfg.regex_group_count)
+			return read_failed(ShaderRegexCacheFailureReason::MATCH_POOL_OOB);
 	}
 
 	if (record->patched) {
 		// A blob_size of 0 means the metadata was saved before the bytecode was assembled (e.g.
 		// assembly failed last time around) - treat it as a cache miss and re-analyse the shader:
 		if (!record->blob_size)
-			return load_failed(reason, ShaderRegexCacheFailureReason::RECORD_NO_BYTECODE);
+			return read_failed(ShaderRegexCacheFailureReason::RECORD_NO_BYTECODE);
 
-		bytecode->resize(record->blob_size);
-		if (!blob.read(record->blob_offset, record->blob_size, bytecode->data())
-		 || !shader_bytecode_matches_stage(bytecode->data(), bytecode->size(), stage))
-			return load_failed(reason, ShaderRegexCacheFailureReason::BLOB_READ_FAILED);
+		hit.bytecode.resize(record->blob_size);
+		if (!blob.read(record->blob_offset, record->blob_size, hit.bytecode.data())
+		 || !shader_bytecode_matches_stage(hit.bytecode.data(), hit.bytecode.size(), stage))
+			return read_failed(ShaderRegexCacheFailureReason::BLOB_READ_FAILED);
 	}
 
-	// The caller holds mCriticalSection for these global command-list edits:
-	for (i = 0; i < record->match_count; i++)
-		link_group(index.match_pool[record->match_pool_index + i], hash, shader_type, record->patched, tagline);
+	hit.match_ids.assign(index.match_pool.begin() + record->match_pool_index,
+			index.match_pool.begin() + record->match_pool_index + record->match_count);
+	hit.patched = record->patched;
+	hit.verdict = record->patched ? ShaderRegexCache::PATCH : ShaderRegexCache::MATCH;
 
-	return record->patched ? ShaderRegexCache::PATCH : ShaderRegexCache::MATCH;
+	return hit;
+}
+
+// Not a pure query:
+// it appends each matched group's ini section to tagline,
+// and it re-links the matched groups' command lists into G->mShaderOverrideMap via link_command_lists_and_filter_index() so the shader draws as if its [ShaderOverride] had been parsed.
+// The caller holds mCriticalSection for these global command-list edits.
+void link_shader_regex_cache_hit(const ShaderRegexCacheHit &hit, UINT64 hash, const wchar_t *shader_type, std::wstring *tagline)
+{
+	for (uint32_t match_id : hit.match_ids)
+		link_group(match_id, hash, shader_type, hit.patched, tagline);
 }
 
 static void export_fixed_assembly(UINT64 hash, const wchar_t *shader_type, bool patched, std::string *asm_text, std::wstring *tagline)
@@ -392,7 +414,7 @@ void ShaderRegexCacheStore::save_meta(UINT64 hash, const wchar_t *shader_type, v
 		if (stage == ShaderStage::INVALID)
 			return;
 
-		if (!ensure_valid(true)) {
+		if (!ensure_valid(shader_cache_config_snapshot(), true)) {
 			LogWarning("ShaderRegexCache: save_meta %S %016I64x aborted - cache not usable\n", shader_type, hash);
 			return;
 		}
@@ -450,7 +472,7 @@ void ShaderRegexCacheStore::save_bin(UINT64 hash, const wchar_t *shader_type, ve
 	if (stage == ShaderStage::INVALID)
 		return;
 
-	if (!ensure_valid(true)) {
+	if (!ensure_valid(shader_cache_config_snapshot(), true)) {
 		LogWarning("ShaderRegexCache: save_bin %S %016I64x aborted - cache not usable\n", shader_type, hash);
 		return;
 	}
@@ -507,10 +529,10 @@ void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type, vecto
 	shader_regex_cache_store.save_meta(hash, shader_type, match_ids, patched, asm_text, tagline);
 }
 
-ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode, std::wstring *tagline, ShaderRegexCacheFailureReason *reason)
+ShaderRegexCacheHit read_shader_regex_cache(const ShaderCacheConfig &cfg, UINT64 hash, const wchar_t *shader_type)
 {
 	std::lock_guard<std::mutex> lock(shader_regex_cache_mutex);
-	return shader_regex_cache_store.load(hash, shader_type, bytecode, tagline, reason);
+	return shader_regex_cache_store.read(cfg, hash, shader_type);
 }
 
 void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode)

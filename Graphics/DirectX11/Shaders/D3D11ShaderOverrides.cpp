@@ -1,4 +1,5 @@
 #include <d3d11_3.h>
+#include <wrl/client.h>
 
 #include "../D3D11Device.h"
 #include "../../Common/log.h"
@@ -7,6 +8,7 @@
 #include "../Diagnostics/profiling.h"
 #include "ShaderRegex.h"
 #include "ShaderBytecodeRecord.h"
+#include "ShaderCacheConfig.h"
 
 ID3D11VertexShader* xxmi::d3d11::D3D11Context::SwitchVSShader(ID3D11VertexShader *shader)
 {
@@ -96,6 +98,206 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 	}
 }
 
+// What phase (a) of DeferredShaderReplacement() hands on to the phases after it.
+// The blob reference lets phase (b) copy the original bytecode without the lock:
+// the map entry that owns it can be erased once the lock is released.
+struct DeferredReplacementSnapshot {
+	Microsoft::WRL::ComPtr<ID3DBlob> byte_code;
+	UINT64 override_generation = 0;
+	ShaderCacheConfig cache_config;
+};
+
+// Phase (a), under mCriticalSection:
+// claims the shader and copies what the lock-free phase needs.
+static bool snapshot_deferred_replacement(ID3D11DeviceChild *shader, DeferredReplacementSnapshot *snapshot)
+{
+	// Faster than catching an out_of_range exception from .at():
+	ShaderReloadMap::iterator orig_info_i = lookup_reloaded_shader(shader);
+	if (orig_info_i == G->shaders_d3d11.mReloadedShaders.end())
+		return false;
+	OriginalShaderInfo *orig_info = &orig_info_i->second;
+
+	if (!orig_info->deferred_replacement_candidate || orig_info->deferred_replacement_processed)
+		return false;
+
+	// Remember that we have analysed this one so we don't check it again
+	// (until config reload) regardless of whether we patch it or not:
+	orig_info->deferred_replacement_processed = true;
+
+	snapshot->byte_code = orig_info->byteCode;
+	snapshot->override_generation = G->shaders_d3d11.shader_override_generation;
+	snapshot->cache_config = shader_cache_config_snapshot();
+
+	return true;
+}
+
+// Preserve the original bytecode in the ShaderBytecodeRecord ledger so the async pre-deferred analysis workers and frame analysis can get it back later,
+// even after the regex cache generation is wiped.
+// The ledger deduplicates by (stage, hash),
+// so a re-analysis after a generation change just bumps the record's access count.
+// It is not keyed by the ShaderRegex generation, so a result dropped as stale leaves nothing wrong behind:
+static void save_original_bytecode(const DeferredReplacementSnapshot &snapshot, UINT64 hash, const wchar_t *shader_type)
+{
+	const uint8_t *raw = (const uint8_t *)snapshot.byte_code->GetBufferPointer();
+	std::vector<uint8_t> original_bytecode(raw, raw + snapshot.byte_code->GetBufferSize());
+
+	shader_bytecode_record_save(snapshot.cache_config, hash, shader_type, &original_bytecode);
+}
+
+// Phase (b), without the global lock:
+// the store and the ledger have their own mutexes and read only the snapshot, never G.
+static ShaderRegexCacheHit read_deferred_replacement(const DeferredReplacementSnapshot &snapshot, UINT64 hash, const wchar_t *shader_type)
+{
+	ShaderRegexCacheHit hit = read_shader_regex_cache(snapshot.cache_config, hash, shader_type);
+
+	if (hit.verdict == ShaderRegexCache::NO_CACHE)
+		save_original_bytecode(snapshot, hash, shader_type);
+
+	return hit;
+}
+
+// Phase (c), under mCriticalSection again:
+// returns the shader's info only if nothing that phase (b) depended on has changed.
+// A reload clears deferred_replacement_processed and bumps the generation,
+// and can erase or recreate the map entry, so look it up afresh instead of keeping a pointer across the unlocked gap.
+static OriginalShaderInfo *recheck_deferred_replacement(ID3D11DeviceChild *shader, const DeferredReplacementSnapshot &snapshot)
+{
+	ShaderReloadMap::iterator orig_info_i = lookup_reloaded_shader(shader);
+	if (orig_info_i == G->shaders_d3d11.mReloadedShaders.end())
+		return nullptr;
+	OriginalShaderInfo *orig_info = &orig_info_i->second;
+
+	if (!orig_info->deferred_replacement_processed || orig_info->byteCode != snapshot.byte_code.Get())
+		return nullptr;
+
+	if (snapshot.override_generation != G->shaders_d3d11.shader_override_generation
+	 || snapshot.cache_config.regex_hash != shader_regex_hash) {
+		// The generation also moves when another shader links a new override, which is no reason to give this one up for good,
+		// so let the next draw try again:
+		orig_info->deferred_replacement_processed = false;
+		return nullptr;
+	}
+
+	return orig_info;
+}
+
+// The analysis half of a cache miss: disassemble, apply the ShaderRegex groups and assemble the result.
+// Returns true with patched_bytecode filled when the shader was patched.
+static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type,
+		wstring *tagline, vector<byte_t> *patched_bytecode)
+{
+	string asm_text;
+	vector<char> asm_vector;
+	bool patch_regex = false;
+	bool decompilation_required = false;
+	HRESULT hr;
+
+	// Detect shader model
+	auto it = G->shaders.mShaderModelCache.find(hash);
+	if (it != G->shaders.mShaderModelCache.end()) {
+		orig_info->shaderModel = it->second.shaderModel;
+		LogDebug("%S %016I64x shader model %s is loaded from cache.\n", shader_type, hash, orig_info->shaderModel.c_str());
+	}
+	else {
+		if (orig_info->shaderModel == "bin") {
+			// Get shader model from bytecode.
+			if (!get_shader_model_from_bytecode(orig_info->byteCode->GetBufferPointer(), orig_info->byteCode->GetBufferSize(), &orig_info->shaderModel)) {
+				LogWarning("%S %016I64x shader model detection from bytecode failed; skipping ShaderRegex processing\n", shader_type, hash);
+				return false;
+			}
+			// Store shader model in cache.
+			G->shaders.mShaderModelCache.emplace(hash, ShaderModelCacheEntry{ orig_info->shaderModel });
+			LogDebug("%S %016I64x shader model %s detected from bytecode.\n", shader_type, hash, orig_info->shaderModel.c_str());
+		}
+	}
+
+	// Process ShaderRegex sections that don't require bytecode decompilation.
+	link_shader_regex_groups_without_patterns(shader_type, &orig_info->shaderModel, hash, &decompilation_required);
+
+	// Skip disassemble entirely if there are no matching ShaderRegex with Patterns found.
+	if (!decompilation_required) {
+		LogDebug("%S %016I64x disassembly skipped: no matching ShaderRegex with Patterns found for %s.\n", shader_type, hash, orig_info->shaderModel.c_str());
+		return false;
+	}
+
+	asm_text = BinaryToAsmText(
+		orig_info->byteCode->GetBufferPointer(),
+		orig_info->byteCode->GetBufferSize(),
+		G->shaders.patch_cb_offsets,
+		G->shaders.disassemble_undecipherable_custom_data);
+
+	if (asm_text.empty())
+		return false;
+
+	// Apply patches from ShaderRegex with Patterns (and Templates).
+	try {
+		patch_regex = apply_shader_regex_groups(&asm_text, shader_type, &orig_info->shaderModel, hash, tagline);
+	} catch (...) {
+		LogWarning("Exception while applying ShaderRegex patches to %S %016I64x\n", shader_type, hash);
+		return false;
+	}
+
+	if (!patch_regex) {
+		LogDebug("ShaderRegex patches did not change %S %016I64x\n", shader_type, hash);
+		return false;
+	}
+
+	// No longer logging this since we can output to ShaderFixes via hunting if marking_actions = regex,
+	// or it could be disassembled from the regex cache with cmd_Decompiler.
+	// LogInfo("Patched Shader:\n%s\n", asm_text.c_str());
+
+	asm_vector.assign(asm_text.begin(), asm_text.end());
+
+	try {
+		vector<AssemblerParseError> parse_errors;
+		hr = AssembleFluganWithSignatureParsing(&asm_vector, patched_bytecode, &parse_errors);
+		if (FAILED(hr)) {
+			LogOverlayW(LOG_WARNING, L"Assembling ShaderRegex replacement failed for %016I64x-%ls (hr=0x%08x)\n",
+					hash, shader_type, hr);
+			return false;
+		}
+		// Parse errors are currently being treated as non-fatal on creation time replacement and ShaderRegex for backwards compatibility,
+		// (live shader reload is fatal).
+		for (auto &parse_error : parse_errors)
+			LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: %S\n",
+					hash, shader_type, tagline->c_str(), parse_error.what());
+	} catch (const exception &e) {
+		LogOverlayW(LOG_WARNING, L"Error assembling ShaderRegex patched %016I64x-%ls\n%ls\n%S\n",
+				hash, shader_type, tagline->c_str(), e.what());
+		return false;
+	}
+
+	save_shader_regex_cache_bin(hash, shader_type, patched_bytecode);
+
+	return true;
+}
+
+// Turns the cache verdict into replacement bytecode, linking the matched groups on the way.
+// Returns true when patched_bytecode holds a shader to create.
+static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegexCacheHit *hit, UINT64 hash,
+		const wchar_t *shader_type, wstring *tagline, vector<byte_t> *patched_bytecode)
+{
+	switch (hit->verdict) {
+	case ShaderRegexCache::NO_MATCH:
+		return false;
+	case ShaderRegexCache::MATCH:
+		link_shader_regex_cache_hit(*hit, hash, shader_type, tagline);
+		LogDebug("Loaded %S %016I64x command list from ShaderRegex cache\n", shader_type, hash);
+		return false;
+	case ShaderRegexCache::PATCH:
+		link_shader_regex_cache_hit(*hit, hash, shader_type, tagline);
+		LogDebug("Loaded %S %016I64x bytecode from ShaderRegex cache\n", shader_type, hash);
+		*patched_bytecode = std::move(hit->bytecode);
+		return true;
+	case ShaderRegexCache::NO_CACHE:
+		LogDebug("Performing deferred shader analysis on %S %016I64x (cache miss, reason %d)...\n",
+				shader_type, hash, (int)hit->reason);
+		return analyse_deferred_shader(orig_info, hash, shader_type, tagline, patched_bytecode);
+	}
+
+	return false;
+}
+
 // This function will run the ShaderRegex engine to automatically patch shaders
 // on the fly and/or insert command lists on the fly. This may seem like a
 // slightly unusual place to run this, but the reason is because of another
@@ -118,145 +320,32 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 {
 	ID3D11Shader *orig_shader = nullptr, *patched_shader = nullptr;
 	ID3D11ClassInstance *class_instances[256];
-	ShaderReloadMap::iterator orig_info_i;
 	OriginalShaderInfo *orig_info = nullptr;
 	UINT num_instances = 0;
-	string asm_text;
-	bool patch_regex = false;
 	HRESULT hr;
 	unsigned i;
 	wstring tagline(L"//");
 	vector<byte_t> patched_bytecode;
-	vector<char> asm_vector;
-
-	// cache_reason is only used on the NO_CACHE path,
-	// where it distinguishes an ordinary cold miss from a disabled cache or a metadata file we could not use - all of which fall through to the same full analysis below,
-	// but only one of which is worth noticing:
-	ShaderRegexCacheFailureReason cache_reason = ShaderRegexCacheFailureReason::NONE;
+	DeferredReplacementSnapshot snapshot;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	const bool wanted = snapshot_deferred_replacement(shader, &snapshot);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+	if (!wanted)
+		return;
 
-	// Faster than catching an out_of_range exception from .at():
-	orig_info_i = lookup_reloaded_shader(shader);
-	if (orig_info_i == G->shaders_d3d11.mReloadedShaders.end())
-		goto out_drop;
-	orig_info = &orig_info_i->second;
+	ShaderRegexCacheHit hit = read_deferred_replacement(snapshot, hash, shader_type);
 
-	if (!orig_info->deferred_replacement_candidate || orig_info->deferred_replacement_processed)
-		goto out_drop;
-
-	// Remember that we have analysed this one so we don't check it again
-	// (until config reload) regardless of whether we patch it or not:
-	orig_info->deferred_replacement_processed = true;
-
-	switch (load_shader_regex_cache(hash, shader_type, &patched_bytecode, &tagline, &cache_reason)) {
-	case ShaderRegexCache::NO_MATCH:
-		goto out_drop;
-	case ShaderRegexCache::MATCH:
-		LogDebug("Loaded %S %016I64x command list from ShaderRegex cache\n", shader_type, hash);
-		goto out_drop;
-	case ShaderRegexCache::PATCH:
-		LogDebug("Loaded %S %016I64x bytecode from ShaderRegex cache\n", shader_type, hash);
-		break;
-	case ShaderRegexCache::NO_CACHE:
-		LogDebug("Performing deferred shader analysis on %S %016I64x (cache miss, reason %d)...\n",
-				shader_type, hash, (int)cache_reason);
-
-		// Preserve the original bytecode in the ShaderBytecodeRecord ledger so the async pre-deferred analysis workers and frame analysis can get it back later,
-		// even after the regex cache generation is wiped.
-		// The ledger deduplicates by (stage, hash),
-		// so a re-analysis after a generation change just bumps the record's access count:
-		{
-			const uint8_t *raw = (const uint8_t *)orig_info->byteCode->GetBufferPointer();
-			std::vector<uint8_t> original_bytecode(raw, raw + orig_info->byteCode->GetBufferSize());
-			shader_bytecode_record_save(hash, shader_type, &original_bytecode);
-		}
-
-		// Detect shader model
-		auto it = G->shaders.mShaderModelCache.find(hash);
-		if (it != G->shaders.mShaderModelCache.end()) {
-			orig_info->shaderModel = it->second.shaderModel;
-			LogDebug("%S %016I64x shader model %s is loaded from cache.\n", shader_type, hash, orig_info->shaderModel.c_str());
-		}
-		else {
-			if (orig_info->shaderModel == "bin") {
-				// Get shader model from bytecode.
-				if (!get_shader_model_from_bytecode(orig_info->byteCode->GetBufferPointer(), orig_info->byteCode->GetBufferSize(), &orig_info->shaderModel)) {
-					LogWarning("%S %016I64x shader model detection from bytecode failed; skipping ShaderRegex processing\n", shader_type, hash);
-					goto out_drop;
-				}
-				// Store shader model in cache.
-				G->shaders.mShaderModelCache.emplace(hash, ShaderModelCacheEntry{ orig_info->shaderModel });
-				LogDebug("%S %016I64x shader model %s detected from bytecode.\n", shader_type, hash, orig_info->shaderModel.c_str());
-			}
-		}
-
-		bool decompilation_required = false;
-
-		// Process ShaderRegex sections that don't require bytecode decompilation.
-		link_shader_regex_groups_without_patterns(shader_type, &orig_info->shaderModel, hash, &decompilation_required);
-
-		// Skip disassemble entirely if there are no matching ShaderRegex with Patterns found.
-		if (!decompilation_required) {
-			LogDebug("%S %016I64x disassembly skipped: no matching ShaderRegex with Patterns found for %s.\n", shader_type, hash, orig_info->shaderModel.c_str());
-			goto out_drop;
-		}
-
-		asm_text = BinaryToAsmText(
-			orig_info->byteCode->GetBufferPointer(),
-			orig_info->byteCode->GetBufferSize(),
-			G->shaders.patch_cb_offsets,
-			G->shaders.disassemble_undecipherable_custom_data);
-
-		if (asm_text.empty())
-			goto out_drop;
-
-		// Apply patches from ShaderRegex with Patterns (and Templates).
-		try {
-			patch_regex = apply_shader_regex_groups(&asm_text, shader_type, &orig_info->shaderModel, hash, &tagline);
-		} catch (...) {
-			LogWarning("Exception while applying ShaderRegex patches to %S %016I64x\n", shader_type, hash);
-			goto out_drop;
-		}
-
-		if (!patch_regex) {
-			LogDebug("ShaderRegex patches did not change %S %016I64x\n", shader_type, hash);
-			goto out_drop;
-		}
-
-		// No longer logging this since we can output to ShaderFixes
-		// via hunting if marking_actions = regex, or it could be
-		// disassembled from the regex cache with cmd_Decompiler
-		// LogInfo("Patched Shader:\n%s\n", asm_text.c_str());
-
-		asm_vector.assign(asm_text.begin(), asm_text.end());
-
-		try {
-			vector<AssemblerParseError> parse_errors;
-			hr = AssembleFluganWithSignatureParsing(&asm_vector, &patched_bytecode, &parse_errors);
-			if (FAILED(hr)) {
-				LogOverlayW(LOG_WARNING, L"Assembling ShaderRegex replacement failed for %016I64x-%ls (hr=0x%08x)\n",
-						hash, shader_type, hr);
-				goto out_drop;
-			}
-			// Parse errors are currently being treated as non-fatal on
-			// creation time replacement and ShaderRegex for backwards
-			// compatibility (live shader reload is fatal).
-			for (auto &parse_error : parse_errors)
-				LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: %S\n",
-						hash, shader_type, tagline.c_str(), parse_error.what());
-		} catch (const exception &e) {
-			LogOverlayW(LOG_WARNING, L"Error assembling ShaderRegex patched %016I64x-%ls\n%ls\n%S\n",
-					hash, shader_type, tagline.c_str(), e.what());
-			goto out_drop;
-		}
-
-		save_shader_regex_cache_bin(hash, shader_type, &patched_bytecode);
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	orig_info = recheck_deferred_replacement(shader, snapshot);
+	if (!orig_info || !resolve_deferred_bytecode(orig_info, &hit, hash, shader_type, &tagline, &patched_bytecode)) {
+		LeaveCriticalSection(&G->locks.mCriticalSection);
+		return;
 	}
 
 	// Both surviving paths converge here deliberately:
-	// the cache-PATCH case breaks out of the switch above with patched_bytecode already filled from the blob,
-	// and the analysis case falls through the end of the block.
+	// the cache-PATCH case brings the bytecode read from the blob,
+	// and the analysis case brings the freshly assembled bytecode.
 	// So the bind logic below is shared rather than duplicated per verdict.
 	hr = (mOrigDevice1->*CreateShader)(patched_bytecode.data(), patched_bytecode.size(),
 			orig_info->linkage, &patched_shader);
@@ -264,7 +353,8 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	if (FAILED(hr)) {
 		LogOverlayW(LOG_WARNING, L"Creating ShaderRegex replacement failed for %016I64x-%ls (hr=0x%08x)\n",
 				hash, shader_type, hr);
-		goto out_drop;
+		LeaveCriticalSection(&G->locks.mCriticalSection);
+		return;
 	}
 
 	// Update replacement map so we don't have to repeat this process.
@@ -296,10 +386,6 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		if (class_instances[i])
 			class_instances[i]->Release();
 	}
-	return;
-
-out_drop:
-	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 void xxmi::d3d11::D3D11Context::DeferredShaderReplacementBeforeDraw()
