@@ -199,6 +199,7 @@ bool ShaderRegexCacheStore::ensure_valid(bool create_if_missing, ShaderRegexCach
 	*failure_reason = ShaderRegexCacheFailureReason::NONE;
 	if (blob.set_path(blob_path))
 		reset_state();
+	blob.set_read_ahead(G->shaders.SHADER_CACHE_READ_AHEAD);
 	metadata_path = dat_path;
 
 	// We may already have the cache loaded from a previous config reload.

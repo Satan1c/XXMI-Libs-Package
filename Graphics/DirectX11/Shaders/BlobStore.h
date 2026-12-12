@@ -90,14 +90,14 @@ public:
 	// read() deliberately ignores it: the window-hit test keys off the requested size,
 	// so a rounded-up read cannot turn a miss into a hit and would only inflate the transferred bytes.
 	//
-	// read_ahead_size() is a *target*, not a limit and not a cap.
+	// The read-ahead is a *target*, not a limit and not a cap.
 	// read() only reads this much when the caller is walking forward from the block it already has resident;
 	// an isolated or backwards read fetches just the one block, and a request larger than this is always served in full.
 	//
 	// The value is a d3dx.ini setting (shader_cache_read_ahead) rather than a constant:
 	// the trade-off is workload-dependent and not observable from the cache itself, so it has to be tunable on a real game.
 	// Exact stores ignore it.
-	// It is a process-wide atomic because the read path runs without the cache mutex and a config reload may write it concurrently.
+	// Each store takes it from the ini setting under its own mutex (see set_read_ahead), so it needs no atomic.
 	//
 	// Bounded on both ends, because the ini value is an int and untrusted:
 	// 0 is a legitimate "no read-ahead" (correct, but reuses nothing),
@@ -110,8 +110,7 @@ public:
 		return v < read_ahead_min() ? read_ahead_min()
 				: (v > read_ahead_max() ? read_ahead_max() : v);
 	}
-	static uint64_t read_ahead_size();
-	static void set_read_ahead_size(uint64_t size);
+	void set_read_ahead(uint64_t size) { read_ahead = clamp_read_ahead(size); }
 	static constexpr uint64_t block_alignment() { return xxmi::core::BLOB_STORE_BLOCK_ALIGNMENT; }
 
 private:
@@ -121,6 +120,7 @@ private:
 	static constexpr DWORD exact_read_chunk_size() { return 4 * 1024 * 1024; }
 
 	ReadPolicy read_policy;
+	uint64_t read_ahead = read_ahead_default();
 
 	HANDLE f = INVALID_HANDLE_VALUE;
 	std::wstring path;

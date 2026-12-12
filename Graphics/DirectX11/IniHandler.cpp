@@ -4429,7 +4429,7 @@ static void LoadRenderingGlobals()
 	if (clamped != (uint64_t)read_ahead)
 		LogWarning("shader_cache_read_ahead: %d exceeds the %Iu byte maximum, clamping\n",
 				read_ahead, BlobStore::read_ahead_max());
-	BlobStore::set_read_ahead_size(clamped);
+	G->shaders.SHADER_CACHE_READ_AHEAD = clamped;
 	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, nullptr);
 	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, nullptr);
 

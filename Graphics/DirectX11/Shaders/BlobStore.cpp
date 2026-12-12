@@ -1,7 +1,6 @@
 #include "BlobStore.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cstring>
 #include <windows.h>
 
@@ -9,18 +8,6 @@
 
 using xxmi::core::BLOB_STORE_METADATA_MAX;
 using xxmi::core::blob_store_range_valid;
-
-static std::atomic<uint64_t> read_ahead_target{ BlobStore::read_ahead_default() };
-
-uint64_t BlobStore::read_ahead_size()
-{
-	return read_ahead_target.load(std::memory_order_relaxed);
-}
-
-void BlobStore::set_read_ahead_size(uint64_t size)
-{
-	read_ahead_target.store(clamp_read_ahead(size), std::memory_order_relaxed);
-}
 
 BlobStore::~BlobStore()
 {
@@ -223,7 +210,7 @@ bool BlobStore::read(uint64_t offset, uint32_t size, uint8_t *dst)
 
 	// Exact reads avoid copying on-disk padding on isolated requests:
 	uint64_t want = size;
-	uint64_t ahead = read_ahead_size();
+	uint64_t ahead = read_ahead;
 
 	// Nearby forward misses get speculative read-ahead.
 	// Random traffic can also satisfy this heuristic; the configured target bounds that extra I/O.
