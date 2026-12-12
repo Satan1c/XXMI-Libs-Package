@@ -1232,6 +1232,7 @@ struct DeferredBinding {
 	ID3D11View *view = nullptr;
 	UINT offset = 0;   // Constant buffers only, in bytes
 	UINT size = 0;
+	UINT uav_counter = xxmi::UAV_COUNT_KEEP; // UAV slots only
 	bool assigned = false; // false: unless_null kept the current binding
 };
 

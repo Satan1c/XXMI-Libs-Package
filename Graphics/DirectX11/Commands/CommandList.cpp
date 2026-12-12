@@ -8626,6 +8626,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 
 	if (have_destination) {
 		dst_info.TakeLayoutFrom(src_info);
+		dst_info.uav_counter = src_info.uav_counter;
 		BindCopyResult(state, dst_target, src_info, cache, &dst_info);
 	}
 
@@ -8880,6 +8881,7 @@ void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, Resource
 	deferred->view = binding.view;
 	deferred->offset = binding.offset;
 	deferred->size = binding.size;
+	deferred->uav_counter = binding.uav_counter;
 	deferred->assigned = true;
 }
 
@@ -9006,6 +9008,7 @@ struct SlotRangeBindings {
 				binding.view->Release();
 		} else {
 			views[index] = binding.view;
+			uav_counters[index] = binding.uav_counter;
 			if (binding.resource)
 				binding.resource->Release();
 		}
