@@ -18,6 +18,7 @@ struct ShaderState
 	bool EXPORT_FIXED = false;
 	bool EXPORT_BINARY = false;
 	bool CACHE_SHADERS = false;
+	bool DISABLE_REGEX_CACHE = false;
 	bool DumpUsage = false;
 	bool assemble_signature_comments{};
 	bool disassemble_undecipherable_custom_data{};

@@ -44,6 +44,7 @@ target_compile_features(xxmi_portable INTERFACE cxx_std_20)
 add_library(xxmi_core STATIC
   Core/Hash.cpp
   Core/PoolIndex.cpp
+  Core/ShaderRegexCacheFormat.cpp
   Core/Commands/CopyCommandList.cpp
   Core/BindHazardBarrier.cpp
   Core/BoundSlotTable.cpp

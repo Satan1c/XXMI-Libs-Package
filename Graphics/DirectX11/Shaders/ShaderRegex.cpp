@@ -1,6 +1,7 @@
 #include "ShaderRegex.h"
 #include "../globals.h" // For ShaderOverride; move to a separate header (see backlog)
 #include "../../Common/log.h"
+#include "../../../Core/ShaderStage.h"
 
 #include <algorithm>
 #include <iterator>
@@ -379,183 +380,6 @@ bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 	return ret;
 }
 
-#define SHADER_REGEX_CACHE_VERSION 1
-struct ShaderRegexCacheHeader {
-	uint32_t version;
-	uint32_t shader_regex_hash;
-	uint32_t patched;
-	uint32_t num_matches;
-};
-
-ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode, std::wstring *tagline)
-{
-	ShaderRegexCache ret = ShaderRegexCache::NO_CACHE;
-	HANDLE meta_f = INVALID_HANDLE_VALUE;
-	HANDLE bin_f = INVALID_HANDLE_VALUE;
-	ShaderRegexCacheHeader *header;
-	ShaderRegexGroup *group;
-	wchar_t path[MAX_PATH];
-	uint32_t *match_ids;
-	DWORD size, size2;
-	byte_t *buf = nullptr;
-	size_t suffix;
-	uint32_t i;
-
-	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
-	wcscpy_s(path+suffix, MAX_PATH-suffix, L"dat");
-	meta_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (meta_f == INVALID_HANDLE_VALUE)
-		return ret;
-
-	size = GetFileSize(meta_f, 0);
-	if (size < sizeof(ShaderRegexCacheHeader))
-		goto out;
-
-	buf = new byte_t[size];
-
-	if (!ReadFile(meta_f, buf, size, &size2, nullptr) || size != size2)
-		goto out;
-
-	header = (ShaderRegexCacheHeader*)buf;
-	match_ids = (uint32_t*)(buf + sizeof(ShaderRegexCacheHeader));
-
-	if (header->version != SHADER_REGEX_CACHE_VERSION
-	 || header->shader_regex_hash != shader_regex_hash)
-		goto out;
-
-	if (size != sizeof(ShaderRegexCacheHeader) + header->num_matches * sizeof(uint32_t))
-		goto out;
-
-	// num_matches may be 0, which means the ShaderRegex didn't match the
-	// shader, but we cache it anyway to skip processing the shader again.
-	// We don't really need any special handling for this case, since
-	// returning MATCH will already skip that handling in the caller, but
-	// we return a special value so the caller can log it appropriately.
-	if (header->num_matches == 0) {
-		ret = ShaderRegexCache::NO_MATCH;
-		goto out;
-	}
-
-	for (i = 0; i < header->num_matches; i++) {
-		// The ShaderRegex groups are sorted and since the cached hash
-		// already matched the map should be identical to when the
-		// cache was made, so we can use that to find the matching
-		// groups without having to do an expensive lookup by name:
-		if (match_ids[i] >= shader_regex_group_index.size())
-			goto out;
-		group = shader_regex_group_index[match_ids[i]];
-
-		LogInfo("ShaderRegexCache: %S %016I64x matches [%S]\n", shader_type, hash, group->ini_section.c_str());
-
-		if (header->patched && tagline)
-			tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
-
-		group->link_command_lists_and_filter_index(hash);
-	}
-
-	if (header->patched) {
-		wcscpy_s(path+suffix, MAX_PATH-suffix, L"bin");
-		bin_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-		if (bin_f == INVALID_HANDLE_VALUE)
-			goto out;
-		size = GetFileSize(bin_f, 0);
-		bytecode->resize(size);
-		if (!size || !ReadFile(bin_f, bytecode->data(), size, &size2, nullptr) || size != size2)
-			goto out;
-		ret = ShaderRegexCache::PATCH;
-	} else
-		ret = ShaderRegexCache::MATCH;
-
-out:
-	if (buf)
-		delete [] buf;
-	if (bin_f != INVALID_HANDLE_VALUE)
-		CloseHandle(bin_f);
-	if (meta_f != INVALID_HANDLE_VALUE)
-		CloseHandle(meta_f);
-	return ret;
-}
-
-static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type, vector<uint32_t> *match_ids,
-		bool patched, std::string *asm_text, std::wstring *tagline)
-{
-	ShaderRegexCacheHeader header;
-	wchar_t path[MAX_PATH];
-	FILE *f = nullptr;
-	size_t suffix;
-
-	if (!G->shaders.SHADER_CACHE_PATH[0] || (!G->shaders.CACHE_SHADERS && !G->shaders.EXPORT_FIXED))
-		return;
-
-	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
-
-	if (G->shaders.CACHE_SHADERS) {
-		// TODO: When we have a condition field in ShaderRegex: The evaluations
-		// of *all* valid conditions (not just those matched) must qualify the
-		// cache, either by encoding them in the filename or extending the
-		// metadata format.
-
-		// Make sure there isn't an old stale .bin file *before* writing the
-		// new metadata to make sure it can't be loaded by mistake. If we can't
-		// remove it (e.g. another thread is currently reading it or permission
-		// issues) it's better not to update the cache at all:
-		wcscpy_s(path+suffix, MAX_PATH-suffix, L"bin");
-		if (!DeleteFile(path) && GetLastError() != ERROR_FILE_NOT_FOUND)
-			return;
-
-		wcscpy_s(path+suffix, MAX_PATH-suffix, L"dat");
-		wfopen_ensuring_access(&f, path, L"wb");
-		if (!f)
-			return;
-
-		header.version = SHADER_REGEX_CACHE_VERSION;
-		header.shader_regex_hash = shader_regex_hash;
-		header.patched = patched;
-		header.num_matches = (uint32_t)match_ids->size();
-		fwrite(&header, 1, sizeof(ShaderRegexCacheHeader), f);
-		fwrite(match_ids->data(), sizeof(uint32_t), match_ids->size(), f);
-
-		fclose(f);
-	}
-
-	if (G->shaders.EXPORT_FIXED) {
-		wcscpy_s(path+suffix, MAX_PATH-suffix, L"txt");
-		if (patched) {
-			wfopen_ensuring_access(&f, path, L"wb");
-			if (!f) {
-				LogInfo("  Error storing ShaderRegex assembly to %S\n", path);
-				return;
-			}
-
-			fprintf_s(f, "%S\n", tagline->c_str());
-			fwrite(asm_text->c_str(), 1, asm_text->size(), f);
-
-			fclose(f);
-			LogInfo("  Storing ShaderRegex assembly to %S\n", path);
-		} else {
-			if (DeleteFile(path))
-				LogInfo("  Removed stale ShaderRegex assembly file %S\n", path);
-		}
-	}
-}
-
-void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode)
-{
-	wchar_t path[MAX_PATH];
-	FILE *f = nullptr;
-
-	if (!G->shaders.CACHE_SHADERS || !G->shaders.SHADER_CACHE_PATH[0])
-		return;
-
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.bin", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
-
-	wfopen_ensuring_access(&f, path, L"wb");
-	if (!f)
-		return;
-	fwrite(bytecode->data(), 1, bytecode->size(), f);
-	fclose(f);
-}
-
 bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* out_model)
 {
 	if (!data || size < 32 || !out_model)
@@ -609,16 +433,9 @@ bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* 
 		const uint32_t major = (versionToken >> 4) & 0xF;
 		const uint32_t minor = (versionToken >> 0) & 0xF;
 
-		const char* prefix = "xx";
-		switch (type)
-		{
-			case 0: prefix = "ps"; break;
-			case 1: prefix = "vs"; break;
-			case 2: prefix = "gs"; break;
-			case 3: prefix = "hs"; break;
-			case 4: prefix = "ds"; break;
-			case 5: prefix = "cs"; break;
-		}
+		// Map the DXBC version token's type field to the stage table;
+		// unknown types fall back to the table's "xx" row, as before:
+		const char* prefix = xxmi::core::shader_stage_info_at(xxmi::core::shader_stage_from_dxil_type(type)).model_prefix;
 
 		char buf[16];
 		snprintf(buf, sizeof(buf), "%s_%u_%u", prefix, major, minor);

@@ -144,7 +144,6 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 
 	switch (load_shader_regex_cache(hash, shader_type, &patched_bytecode, &tagline)) {
 	case ShaderRegexCache::NO_MATCH:
-		LogInfo("%S %016I64x has cached ShaderRegex miss\n", shader_type, hash);
 		goto out_drop;
 	case ShaderRegexCache::MATCH:
 		LogInfo("Loaded %S %016I64x command list from ShaderRegex cache\n", shader_type, hash);
@@ -185,20 +184,12 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 			goto out_drop;
 		}
 
-		// Disassemble shader bytecode.
 		asm_text = BinaryToAsmText(
 			orig_info->byteCode->GetBufferPointer(),
 			orig_info->byteCode->GetBufferSize(),
 			G->shaders.patch_cb_offsets,
 			G->shaders.disassemble_undecipherable_custom_data);
 
-		if (asm_text.empty())
-			goto out_drop;
-
-		asm_text = BinaryToAsmText(orig_info->byteCode->GetBufferPointer(),
-				orig_info->byteCode->GetBufferSize(),
-				G->shaders.patch_cb_offsets,
-				G->shaders.disassemble_undecipherable_custom_data);
 		if (asm_text.empty())
 			goto out_drop;
 

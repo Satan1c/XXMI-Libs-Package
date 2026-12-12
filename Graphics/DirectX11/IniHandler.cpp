@@ -4412,6 +4412,7 @@ static void LoadRenderingGlobals()
 	}
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
+	G->shaders.DISABLE_REGEX_CACHE = GetIniBool(L"Rendering", L"disable_shader_regex_cache", false, nullptr);
 	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, nullptr);
 	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, nullptr);
 
@@ -5154,6 +5155,11 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 
 		MarkAllShadersDeferredUnprocessed();
 	}
+
+	// Make any deferred ShaderRegex cache metadata writes durable before the reload finishes,
+	// so a subsequent (non-generation-changing) reload doesn't lose records that were still sitting in the dirty buffer:
+	if (!shader_regex_cache_flush())
+		LogWarning("ShaderRegexCache: reload flush FAILED\n");
 
 	// Execute the [Constants] command list in the immediate context to
 	// initialise iniParams and perform any other custom initialisation the
