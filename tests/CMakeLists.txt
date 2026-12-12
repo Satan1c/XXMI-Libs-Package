@@ -56,6 +56,19 @@ xxmi_add_test(ScriptLogGateTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ScriptLogGateTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
+xxmi_add_test(InputActionTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/InputActionTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Input/InputAction.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Input/InputActions.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
+xxmi_add_test(OverrideTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/OverrideTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Overrides/Override.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Overrides/KeyOverride.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Overrides/PresetOverride.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Overrides/OverrideTransition.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Overrides/OverrideGlobalSave.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(t6_PoolVariableOperation
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableOperationTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp)
