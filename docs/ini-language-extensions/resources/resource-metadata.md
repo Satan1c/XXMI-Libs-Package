@@ -163,7 +163,7 @@ Cached data is captured as the game writes it through `Map` or `UpdateSubresourc
 
 A buffer is cached when any of its bind flags is listed. `shader_resource` and `unordered_access` cover structured, raw and typed buffers bound as SRVs or UAVs, and `all` covers every type above. Textures are never cached: hashing one returns an [error value](#error-values).
 
-The copy is dropped whenever the GPU may have written the buffer: a draw or dispatch with it bound as a UAV or stream output target, a UAV clear, `ClearView`, `CopyStructureCount`, or a copy into it. The next hash reads it back again. This is decided when the call is recorded, as with `Map`, so writes made by a deferred context are not seen until it is recorded.
+The copy is dropped whenever the GPU may have written the buffer: a draw or dispatch with it bound as a UAV or stream output target, a UAV clear, `ClearView`, `CopyStructureCount`, or a copy into it. The next hash reads it back again. This is decided when the call is recorded, as with `Map`, so writes made by a deferred context invalidate the copy when its command list is recorded, not when it is executed.
 
 > `track_region_hashes = 1` enables the cache for the buffer types it needs itself, so ini files that only set it keep working.
 
