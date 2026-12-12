@@ -6753,15 +6753,15 @@ void ResolvedResource::Release()
 ResolvedResourceScope::ResolvedResourceScope(CommandListState *state) :
 	owner(state)
 {
-	owner->resolved_resources = resolved;
-	owner->resolved_capacity = ARRAYSIZE(resolved);
+	owner->resolved_resources = reinterpret_cast<ResolvedResource*>(storage);
+	owner->resolved_capacity = CAPACITY;
 	owner->resolved_count = 0;
 }
 
 ResolvedResourceScope::~ResolvedResourceScope()
 {
 	for (unsigned i = 0; i < owner->resolved_count; i++)
-		resolved[i].Release();
+		owner->resolved_resources[i].Release();
 
 	owner->resolved_resources = nullptr;
 	owner->resolved_capacity = 0;
@@ -6826,7 +6826,7 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 		}
 
 		if (state->resolved_count < state->resolved_capacity) {
-			entry = &state->resolved_resources[state->resolved_count++];
+			entry = new (&state->resolved_resources[state->resolved_count++]) ResolvedResource();
 			entry->key = key;
 		}
 	}
