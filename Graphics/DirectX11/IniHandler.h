@@ -7,13 +7,13 @@
 
 #include <string_view>
 
-void FlagConfigReload(xxmi::d3d11::D3D11Device *device, void *private_data);
+void FlagConfigReload(void *private_data);
 bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR key,
 		InputCallback down_cb, InputCallback up_cb, int auto_repeat,
 		void *private_data, InputDisableScope input_disable_scope = InputDisableScope::INVALID);
 std::wstring user_friendly_ini_key_binding(LPCWSTR app, LPCWSTR iniKey);
 
-void ToggleInput(xxmi::d3d11::D3D11Device *device, void *private_data);
+void ToggleInput(void *private_data);
 void LoadConfigFile();
 void ReloadConfig(xxmi::d3d11::D3D11Device *device);
 void RegisterUnknownSetting(const wchar_t* name, float value);

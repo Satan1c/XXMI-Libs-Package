@@ -793,6 +793,9 @@
     <ClInclude Include="..\..\Core\Input\InputListener.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Input\InputCallback.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Input\InputButton.h">
       <Filter>Core</Filter>
     </ClInclude>

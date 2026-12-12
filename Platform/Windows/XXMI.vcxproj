@@ -364,6 +364,7 @@
     <ClInclude Include="..\..\Core\Commands\FilterCopy.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11DispatchDevice.h" />
     <ClInclude Include="..\..\Core\Input\InputListener.h" />
+    <ClInclude Include="..\..\Core\Input\InputCallback.h" />
     <ClInclude Include="..\..\Core\Input\InputButton.h" />
     <ClInclude Include="..\..\Core\Input\InputAction.h" />
     <ClInclude Include="..\..\Core\Input\InputActions.h" />

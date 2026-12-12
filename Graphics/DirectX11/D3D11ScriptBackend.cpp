@@ -151,13 +151,9 @@ std::uint64_t xxmi::MonotonicMs()
 	return GetTickCount64();
 }
 
-namespace {
-
-// Overrides only run while a device is dispatching them;
-// without one there is nothing to run on, so fail loudly instead of dereferencing null.
-xxmi::d3d11::D3D11Device *RequireDispatchDevice(const char *caller)
+xxmi::d3d11::D3D11Device *xxmi::d3d11::RequireDispatchDevice(const char *caller)
 {
-	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::DispatchDeviceScope::Current();
+	D3D11Device *device = DispatchDeviceScope::Current();
 
 	if (!device) {
 		LogOverlay(LOG_DIRE, "BUG: %s called with no dispatch device\n", caller);
@@ -167,11 +163,9 @@ xxmi::d3d11::D3D11Device *RequireDispatchDevice(const char *caller)
 	return device;
 }
 
-}
-
 void xxmi::RunOverrideProgram(ScriptProgram &program, bool post)
 {
-	xxmi::d3d11::D3D11Device *device = RequireDispatchDevice(__func__);
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
 
 	if (!device)
 		return;
@@ -181,7 +175,7 @@ void xxmi::RunOverrideProgram(ScriptProgram &program, bool post)
 
 void xxmi::UploadIniParams()
 {
-	xxmi::d3d11::D3D11Device *device = RequireDispatchDevice(__func__);
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
 	if (!device)
 		return;
 

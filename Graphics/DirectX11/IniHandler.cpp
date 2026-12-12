@@ -21,6 +21,7 @@
 #include "globals.h"
 #include "Commands/Override.h"
 #include "Commands/BindHazards.h"
+#include "D3D11DispatchDevice.h"
 #include "Diagnostics/Hunting.h"
 #include "Shaders/ShaderRegex.h"
 #include "../../Platform/Windows/Os/cursor.h"
@@ -4119,7 +4120,7 @@ static void ParseExplicitCommandListSections()
 	}
 }
 
-void FlagConfigReload(xxmi::d3d11::D3D11Device *device, void *private_data)
+void FlagConfigReload(void *private_data)
 {
 	// When we reload the configuration, we are going to clear the existing
 	// key bindings and reassign them. Naturally this is not a safe thing
@@ -4183,13 +4184,13 @@ wstring user_friendly_ini_key_binding(LPCWSTR app, LPCWSTR iniKey)
 	return ret;
 }
 
-void ToggleInput(xxmi::d3d11::D3D11Device *device, void *private_data)
+void ToggleInput(void *private_data)
 {
 	input_settings.disable_input = !input_settings.disable_input;
 	LogOverlayW(LOG_INFO, L"> %ls %ls key bindings\n", input_settings.disable_input ? L"Disabled" : L"Enabled", lookup_enum_name(InputDisableScopeNames, input_settings.disable_scope));
 }
 
-static void ToggleFullScreen(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void ToggleFullScreen(void *private_data)
 {
 	// SCREEN_FULLSCREEN has several options now, so to preserve the
 	// current setting when toggled off we negate it:
@@ -4197,10 +4198,15 @@ static void ToggleFullScreen(xxmi::d3d11::D3D11Device *device, void *private_dat
 	LogInfo("> full screen forcing toggled to %d (will not take effect until next mode switch)\n", G->config.SCREEN_FULLSCREEN);
 }
 
-static void ForceFullScreen(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void ForceFullScreen(void *private_data)
 {
-	xxmi::d3d11::D3D11SwapChain *swapchain = device->GetSwapChain();
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
 	IDXGISwapChain1 *swap_chain;
+
+	if (!device)
+		return;
+
+	xxmi::d3d11::D3D11SwapChain *swapchain = device->GetSwapChain();
 
 	LogInfo("> Switching to exclusive full screen mode\n");
 

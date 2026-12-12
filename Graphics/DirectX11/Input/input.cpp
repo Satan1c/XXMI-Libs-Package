@@ -69,13 +69,13 @@ InputCallbacks::InputCallbacks(InputCallback down_cb, InputCallback up_cb,
 void InputCallbacks::DownEvent()
 {
 	if (down_cb)
-		return down_cb(xxmi::d3d11::DispatchDeviceScope::Current(), private_data);
+		return down_cb(private_data);
 }
 
 void InputCallbacks::UpEvent()
 {
 	if (up_cb)
-		return up_cb(xxmi::d3d11::DispatchDeviceScope::Current(), private_data);
+		return up_cb(private_data);
 }
 
 

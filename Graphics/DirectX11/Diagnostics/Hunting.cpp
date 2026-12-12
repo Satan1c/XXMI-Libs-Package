@@ -12,6 +12,7 @@
 #include "../../../HLSLDecompiler/DecompileHLSL.h"
 #include "../../../Graphics/DirectX11/Input/input.h"
 #include "../globals.h"
+#include "../D3D11DispatchDevice.h"
 #include "../IniHandler.h"
 #include "../../../D3D_Shaders/stdafx.h"
 #include "../Commands/CommandList.h"
@@ -303,7 +304,7 @@ static void SimpleScreenShot(xxmi::d3d11::D3D11Device *pDevice, HashType hash, c
 }
 
 template <typename HashType>
-static void MarkingScreenShots(xxmi::d3d11::D3D11Device *device, HashType hash, const char *short_type)
+static void MarkingScreenShots(HashType hash, const char *short_type)
 {
 	if (!hash || hash == (HashType)-1)
 		return;
@@ -315,8 +316,12 @@ static void MarkingScreenShots(xxmi::d3d11::D3D11Device *device, HashType hash, 
 	// Let's now make a screen shot of the backbuffer as a good way to
 	// remember what the HLSL affects. This will be with it disabled in the
 	// picture.
-	if (G->hunting.marking_actions & MarkingAction::MONO_SS)
-		SimpleScreenShot(device, hash, short_type);
+	if (G->hunting.marking_actions & MarkingAction::MONO_SS) {
+		xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
+
+		if (device)
+			SimpleScreenShot(device, hash, short_type);
+	}
 }
 
 
@@ -1001,8 +1006,13 @@ static bool shader_already_dumped(UINT64 hash, const char *type)
 // the replacement and build code to match.  This handles all the variants of preload, cache, hlsl 
 // or not, and allows creating new files on a first run.  Should be handy.
 
-static void CopyToFixes(UINT64 hash, xxmi::d3d11::D3D11Device *device)
+static void CopyToFixes(UINT64 hash)
 {
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
+
+	if (!device)
+		return;
+
 	bool success = false;
 	const bool asm_enabled = !!(G->hunting.marking_actions & MarkingAction::ASM);
 	string asmText, hlslText, errText;
@@ -1134,8 +1144,13 @@ static void RevertMissingShaders()
 // the hlsl file and replace it.  This dual file scenario is expected to be rare, so
 // not doing anything heroic here to avoid that double load.
 
-static void ReloadFixes(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void ReloadFixes(void *private_data)
 {
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
+
+	if (!device)
+		return;
+
 	LogInfo("> reloading *_replace.txt fixes from ShaderFixes\n");
 
 	if (G->shaders.SHADER_PATH[0])
@@ -1187,7 +1202,7 @@ static void ReloadFixes(xxmi::d3d11::D3D11Device *device, void *private_data)
 	}
 }
 
-static void DisableFix(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void DisableFix(void *private_data)
 {
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
@@ -1196,7 +1211,7 @@ static void DisableFix(xxmi::d3d11::D3D11Device *device, void *private_data)
 	G->hunting.fix_enabled = false;
 }
 
-static void EnableFix(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void EnableFix(void *private_data)
 {
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
@@ -1216,12 +1231,16 @@ static void _AnalyseFrameStop()
 	LogOverlayW(LOG_INFO, L"Frame analysis saved to %ls\n", G->analysis.ANALYSIS_PATH);
 }
 
-static void AnalyseFrame(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void AnalyseFrame(void *private_data)
 {
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
 	FrameAnalysisContext *factx = nullptr;
 	wchar_t path[MAX_PATH], subdir[MAX_PATH];
 	time_t ltime;
 	struct tm tm;
+
+	if (!device)
+		return;
 
 	if (FAILED(device->GetD3D11Context()->QueryInterface(IID_FrameAnalysisContext, (void**)&factx))) {
 		LogOverlay(LOG_DIRE, "Frame Analysis Context is missing: Restart the game with hunting enabled\n");
@@ -1267,7 +1286,7 @@ static void AnalyseFrame(xxmi::d3d11::D3D11Device *device, void *private_data)
 	G->analysis.analyse_frame = true;
 }
 
-static void AnalyseFrameStop(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void AnalyseFrameStop(void *private_data)
 {
 	// One of three places we can stop the frame analysis - the other is in
 	// the present call. We use this one when analyse_options=hold.
@@ -1285,7 +1304,7 @@ static void AnalyseFrameStop(xxmi::d3d11::D3D11Device *device, void *private_dat
 	}
 }
 
-static void AnalysePerf(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void AnalysePerf(void *private_data)
 {
 	Profiling::mode = (Profiling::Mode)((int)Profiling::mode + 1);
 
@@ -1299,7 +1318,7 @@ static void AnalysePerf(xxmi::d3d11::D3D11Device *device, void *private_data)
 	Profiling::clear();
 }
 
-static void FreezePerf(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void FreezePerf(void *private_data)
 {
 	if (Profiling::mode == Profiling::Mode::NONE)
 		return;
@@ -1310,7 +1329,7 @@ static void FreezePerf(xxmi::d3d11::D3D11Device *device, void *private_data)
 		LogInfoW(L"%s", Profiling::text.c_str());
 }
 
-static void DisableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void DisableDeferred(void *private_data)
 {
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
@@ -1319,7 +1338,7 @@ static void DisableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data
 	G->resources.deferred_contexts_enabled = false;
 }
 
-static void EnableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void EnableDeferred(void *private_data)
 {
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
@@ -1328,7 +1347,7 @@ static void EnableDeferred(xxmi::d3d11::D3D11Device *device, void *private_data)
 	G->resources.deferred_contexts_enabled = true;
 }
 
-static void NextMarkingMode(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextMarkingMode(void *private_data)
 {
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
@@ -1387,7 +1406,7 @@ out:
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
-static void NextVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextVertexBuffer(void *private_data)
 {
 	HuntNext<uint32_t>("vertex buffer", &G->hunting.mVisitedVertexBuffers, &G->hunting.mSelectedVertexBuffer, &G->hunting.mSelectedVertexBufferPos);
 
@@ -1397,7 +1416,7 @@ static void NextVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_dat
 	G->hunting.gVisitedVertexBufferSlotIds.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextIndexBuffer(void *private_data)
 {
 	HuntNext<uint32_t>("index buffer", &G->hunting.mVisitedIndexBuffers, &G->hunting.mSelectedIndexBuffer, &G->hunting.mSelectedIndexBufferPos);
 
@@ -1406,7 +1425,7 @@ static void NextIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data
 	G->hunting.mSelectedIndexBuffer_VertexShader.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private_data)
+static void NextVertexBufferSlot(void* private_data)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
@@ -1427,7 +1446,7 @@ static void NextVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextPixelShader(void *private_data)
 {
 	HuntNext<UINT64>("pixel shader", &G->hunting.mVisitedPixelShaders, &G->hunting.mSelectedPixelShader, &G->hunting.mSelectedPixelShaderPos);
 
@@ -1436,7 +1455,7 @@ static void NextPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data
 	G->hunting.mSelectedPixelShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextVertexShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextVertexShader(void *private_data)
 {
 	HuntNext<UINT64>("vertex shader", &G->hunting.mVisitedVertexShaders, &G->hunting.mSelectedVertexShader, &G->hunting.mSelectedVertexShaderPos);
 
@@ -1445,23 +1464,23 @@ static void NextVertexShader(xxmi::d3d11::D3D11Device *device, void *private_dat
 	G->hunting.mSelectedVertexShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextComputeShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextComputeShader(void *private_data)
 {
 	HuntNext<UINT64>("compute shader", &G->hunting.mVisitedComputeShaders, &G->hunting.mSelectedComputeShader, &G->hunting.mSelectedComputeShaderPos);
 }
-static void NextGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextGeometryShader(void *private_data)
 {
 	HuntNext<UINT64>("geometry shader", &G->hunting.mVisitedGeometryShaders, &G->hunting.mSelectedGeometryShader, &G->hunting.mSelectedGeometryShaderPos);
 }
-static void NextDomainShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextDomainShader(void *private_data)
 {
 	HuntNext<UINT64>("domain shader", &G->hunting.mVisitedDomainShaders, &G->hunting.mSelectedDomainShader, &G->hunting.mSelectedDomainShaderPos);
 }
-static void NextHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextHullShader(void *private_data)
 {
 	HuntNext<UINT64>("hull shader", &G->hunting.mVisitedHullShaders, &G->hunting.mSelectedHullShader, &G->hunting.mSelectedHullShaderPos);
 }
-static void NextRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void NextRenderTarget(void *private_data)
 {
 	HuntNext<ID3D11Resource *>("render target", &G->hunting_d3d11.mVisitedRenderTargets, &G->hunting_d3d11.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
 }
@@ -1516,7 +1535,7 @@ out:
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
-static void PrevVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevVertexBuffer(void *private_data)
 {
 	if (G->hunting.mVisitedVertexBuffers.size() == 0 || G->hunting.mSelectedVertexBufferPos <= 0) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -1533,7 +1552,7 @@ static void PrevVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_dat
 	G->hunting.gVisitedVertexBufferSlotIds.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private_data)
+static void PrevVertexBufferSlot(void* private_data)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
@@ -1554,7 +1573,7 @@ static void PrevVertexBufferSlot(xxmi::d3d11::D3D11Device* device, void* private
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevIndexBuffer(void *private_data)
 {
 	if (G->hunting.mVisitedIndexBuffers.size() == 0 || G->hunting.mSelectedIndexBufferPos <= 0) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -1569,7 +1588,7 @@ static void PrevIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data
 	G->hunting.mSelectedIndexBuffer_VertexShader.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevPixelShader(void *private_data)
 {
 	HuntPrev<UINT64>("pixel shader", &G->hunting.mVisitedPixelShaders, &G->hunting.mSelectedPixelShader, &G->hunting.mSelectedPixelShaderPos);
 
@@ -1578,7 +1597,7 @@ static void PrevPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data
 	G->hunting.mSelectedPixelShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevVertexShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevVertexShader(void *private_data)
 {
 	HuntPrev<UINT64>("vertex shader", &G->hunting.mVisitedVertexShaders, &G->hunting.mSelectedVertexShader, &G->hunting.mSelectedVertexShaderPos);
 
@@ -1587,23 +1606,23 @@ static void PrevVertexShader(xxmi::d3d11::D3D11Device *device, void *private_dat
 	G->hunting.mSelectedVertexShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevComputeShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevComputeShader(void *private_data)
 {
 	HuntPrev<UINT64>("compute shader", &G->hunting.mVisitedComputeShaders, &G->hunting.mSelectedComputeShader, &G->hunting.mSelectedComputeShaderPos);
 }
-static void PrevGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevGeometryShader(void *private_data)
 {
 	HuntPrev<UINT64>("geometry shader", &G->hunting.mVisitedGeometryShaders, &G->hunting.mSelectedGeometryShader, &G->hunting.mSelectedGeometryShaderPos);
 }
-static void PrevDomainShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevDomainShader(void *private_data)
 {
 	HuntPrev<UINT64>("domain shader", &G->hunting.mVisitedDomainShaders, &G->hunting.mSelectedDomainShader, &G->hunting.mSelectedDomainShaderPos);
 }
-static void PrevHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevHullShader(void *private_data)
 {
 	HuntPrev<UINT64>("hull shader", &G->hunting.mVisitedHullShaders, &G->hunting.mSelectedHullShader, &G->hunting.mSelectedHullShaderPos);
 }
-static void PrevRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void PrevRenderTarget(void *private_data)
 {
 	HuntPrev<ID3D11Resource *>("render target", &G->hunting_d3d11.mVisitedRenderTargets, &G->hunting_d3d11.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
 }
@@ -1645,7 +1664,7 @@ err:
 	LogOverlay(LOG_WARNING, "> error copying %s hash %0*llx to clipboard\n", type, hash_len, (UINT64)hash);
 }
 
-static void MarkVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkVertexBuffer(void *private_data)
 {
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
@@ -1655,7 +1674,7 @@ static void MarkVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_dat
 	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)
 		HashToClipboard("vertex buffer", G->hunting.mSelectedVertexBuffer);
 
-	MarkingScreenShots(device, G->hunting.mSelectedVertexBuffer, "vb");
+	MarkingScreenShots(G->hunting.mSelectedVertexBuffer, "vb");
 
 	LogInfo(">>>> Vertex buffer marked: vertex buffer hash = %08x\n", G->hunting.mSelectedVertexBuffer);
 	for (std::set<UINT64>::iterator i = G->hunting.mSelectedVertexBuffer_PixelShader.begin(); i != G->hunting.mSelectedVertexBuffer_PixelShader.end(); ++i)
@@ -1669,7 +1688,7 @@ static void MarkVertexBuffer(xxmi::d3d11::D3D11Device *device, void *private_dat
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
-static void MarkIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkIndexBuffer(void *private_data)
 {
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
@@ -1679,7 +1698,7 @@ static void MarkIndexBuffer(xxmi::d3d11::D3D11Device *device, void *private_data
 	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)
 		HashToClipboard("index buffer", G->hunting.mSelectedIndexBuffer);
 
-	MarkingScreenShots(device, G->hunting.mSelectedIndexBuffer, "ib");
+	MarkingScreenShots(G->hunting.mSelectedIndexBuffer, "ib");
 
 	LogInfo(">>>> Index buffer marked: index buffer hash = %08x\n", G->hunting.mSelectedIndexBuffer);
 	for (std::set<UINT64>::iterator i = G->hunting.mSelectedIndexBuffer_PixelShader.begin(); i != G->hunting.mSelectedIndexBuffer_PixelShader.end(); ++i)
@@ -1704,7 +1723,7 @@ static bool MarkShaderBegin(const char *type, UINT64 selected)
 
 	return true;
 }
-static void MarkShaderEnd(xxmi::d3d11::D3D11Device *device, const char *long_type, const char *short_type, UINT64 selected)
+static void MarkShaderEnd(const char *long_type, const char *short_type, UINT64 selected)
 {
 	// Clears any notices currently displayed on the overlay. This ensures
 	// that any notices that haven't timed out yet (e.g. from a previous
@@ -1715,7 +1734,7 @@ static void MarkShaderEnd(xxmi::d3d11::D3D11Device *device, const char *long_typ
 	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)
 		HashToClipboard(long_type, selected);
 
-	MarkingScreenShots(device, selected, short_type);
+	MarkingScreenShots(selected, short_type);
 
 	// We always test if a shader is already dumped even if neither HLSL or
 	// asm dumping is enabled, as this provides useful feedback on the
@@ -1723,7 +1742,7 @@ static void MarkShaderEnd(xxmi::d3d11::D3D11Device *device, const char *long_typ
 	if (!shader_already_dumped(selected, short_type)) {
 		if (G->hunting.marking_actions & MarkingAction::DUMP_MASK) {
 			// Copy marked shader to ShaderFixes
-			CopyToFixes(selected, device);
+			CopyToFixes(selected);
 		}
 	}
 
@@ -1733,7 +1752,7 @@ static void MarkShaderEnd(xxmi::d3d11::D3D11Device *device, const char *long_typ
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
-static void MarkPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkPixelShader(void *private_data)
 {
 	if (!MarkShaderBegin("pixel shader", G->hunting.mSelectedPixelShader))
 		return;
@@ -1745,10 +1764,10 @@ static void MarkPixelShader(xxmi::d3d11::D3D11Device *device, void *private_data
 	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.begin(); i != G->shaders_d3d11.mPixelShaderInfo[G->hunting.mSelectedPixelShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "pixel shader", "ps", G->hunting.mSelectedPixelShader);
+	MarkShaderEnd("pixel shader", "ps", G->hunting.mSelectedPixelShader);
 }
 
-static void MarkVertexShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkVertexShader(void *private_data)
 {
 	if (!MarkShaderBegin("vertex shader", G->hunting.mSelectedVertexShader))
 		return;
@@ -1760,17 +1779,17 @@ static void MarkVertexShader(xxmi::d3d11::D3D11Device *device, void *private_dat
 	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.begin(); i != G->shaders_d3d11.mVertexShaderInfo[G->hunting.mSelectedVertexShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "vertex shader", "vs", G->hunting.mSelectedVertexShader);
+	MarkShaderEnd("vertex shader", "vs", G->hunting.mSelectedVertexShader);
 }
 
-static void MarkComputeShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkComputeShader(void *private_data)
 {
 	if (!MarkShaderBegin("compute shader", G->hunting.mSelectedComputeShader))
 		return;
-	MarkShaderEnd(device, "computer shader", "cs", G->hunting.mSelectedComputeShader);
+	MarkShaderEnd("computer shader", "cs", G->hunting.mSelectedComputeShader);
 }
 
-static void MarkGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkGeometryShader(void *private_data)
 {
 	if (!MarkShaderBegin("geometry shader", G->hunting.mSelectedGeometryShader))
 		return;
@@ -1778,10 +1797,10 @@ static void MarkGeometryShader(xxmi::d3d11::D3D11Device *device, void *private_d
 	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.begin(); i != G->shaders_d3d11.mGeometryShaderInfo[G->hunting.mSelectedGeometryShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "geometry shader", "gs", G->hunting.mSelectedGeometryShader);
+	MarkShaderEnd("geometry shader", "gs", G->hunting.mSelectedGeometryShader);
 }
 
-static void MarkDomainShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkDomainShader(void *private_data)
 {
 	if (!MarkShaderBegin("domain shader", G->hunting.mSelectedDomainShader))
 		return;
@@ -1789,10 +1808,10 @@ static void MarkDomainShader(xxmi::d3d11::D3D11Device *device, void *private_dat
 	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.begin(); i != G->shaders_d3d11.mDomainShaderInfo[G->hunting.mSelectedDomainShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "domain shader", "ds", G->hunting.mSelectedDomainShader);
+	MarkShaderEnd("domain shader", "ds", G->hunting.mSelectedDomainShader);
 }
 
-static void MarkHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkHullShader(void *private_data)
 {
 	if (!MarkShaderBegin("hull shader", G->hunting.mSelectedHullShader))
 		return;
@@ -1800,7 +1819,7 @@ static void MarkHullShader(xxmi::d3d11::D3D11Device *device, void *private_data)
 	for (std::set<UINT64>::iterator i = G->shaders_d3d11.mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.begin(); i != G->shaders_d3d11.mHullShaderInfo[G->hunting.mSelectedHullShader].PeerShaders.end(); ++i)
 		LogInfo("     visited peer shader hash = %016I64x\n", *i);
 
-	MarkShaderEnd(device, "hull shader", "hs", G->hunting.mSelectedHullShader);
+	MarkShaderEnd("hull shader", "hs", G->hunting.mSelectedHullShader);
 }
 
 static uint32_t LogRenderTarget(ID3D11Resource *target, const char *log_prefix)
@@ -1825,7 +1844,7 @@ static uint32_t LogRenderTarget(ID3D11Resource *target, const char *log_prefix)
 	return orig_hash;
 }
 
-static void MarkRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void MarkRenderTarget(void *private_data)
 {
 	uint32_t hash;
 
@@ -1844,13 +1863,13 @@ static void MarkRenderTarget(xxmi::d3d11::D3D11Device *device, void *private_dat
 	if (G->hunting.marking_actions & MarkingAction::CLIPBOARD)
 		HashToClipboard("render target", hash);
 
-	MarkingScreenShots(device, hash, "rt");
+	MarkingScreenShots(hash, "rt");
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
 
-static void TuneUp(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void TuneUp(void *private_data)
 {
 	intptr_t index = (intptr_t)private_data;
 
@@ -1861,7 +1880,7 @@ static void TuneUp(xxmi::d3d11::D3D11Device *device, void *private_data)
 	LogInfo("> Value %Ii tuned to %f\n", index + 1, G->runtime.gTuneValue[index]);
 }
 
-static void TuneDown(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void TuneDown(void *private_data)
 {
 	intptr_t index = (intptr_t)private_data;
 
@@ -1890,7 +1909,7 @@ void TimeoutHuntingBuffers()
 }
 
 // User has requested all shaders be re-enabled
-static void DoneHunting(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void DoneHunting(void *private_data)
 {
 	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
 		return;
@@ -1933,7 +1952,7 @@ static void DoneHunting(xxmi::d3d11::D3D11Device *device, void *private_data)
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
-static void ToggleHunting(xxmi::d3d11::D3D11Device *device, void *private_data)
+static void ToggleHunting(void *private_data)
 {
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED)
 		G->hunting.hunting = HUNTING_MODE_SOFT_DISABLED;

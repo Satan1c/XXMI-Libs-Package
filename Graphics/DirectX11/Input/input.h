@@ -7,11 +7,13 @@
 #include <vector>
 
 #include "../../../Core/Input/InputActions.h"
+#include "../../../Core/Input/InputCallback.h"
 #include "../../../Graphics/DirectX11/D3D11Objects.h"
 #include "../../../Graphics/Common/util_min.h"
 
 using xxmi::InputAction;
 using xxmi::InputButton;
+using xxmi::InputCallback;
 using xxmi::InputDisableScope;
 using xxmi::InputListener;
 
@@ -43,12 +45,7 @@ struct InputSettings {
 extern InputSettings input_settings;
 
 // -----------------------------------------------------------------------------
-// For cases where implementing InputListener is overkill (e.g. when a key
-// binding's handler does not need any instance specific information), a
-// callback function may be used with this type signature and registered via
-// RegisterIniKeyBinding:
-
-typedef void(*InputCallback)(xxmi::d3d11::D3D11Device *device, void *private_data);
+// Callbacks (xxmi::InputCallback) are registered via RegisterIniKeyBinding.
 
 // -----------------------------------------------------------------------------
 // InputCallbacks is a key descendant of InputListener, and is used primarily
