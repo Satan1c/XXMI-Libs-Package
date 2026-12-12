@@ -150,6 +150,23 @@ xxmi_add_test(CompoundAssignmentTests
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
+xxmi_add_test(IndexedIniParamTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IndexedIniParamTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionLexer.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionGrammar.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamText.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamParser.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/IndexedIniParam.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/ExpressionNode.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandNode.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandRegistry.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/CoreOperands.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/Operators.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/OperatorDefinitions.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(IniParserHostileTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniParserHostileTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniParser.cpp
