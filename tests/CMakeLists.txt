@@ -102,6 +102,8 @@ xxmi_add_test(FlatHashMapTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlatHashMapTests.cpp)
 xxmi_add_test(ShaderRegexTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexTextTests.cpp)
+xxmi_add_test(BlobStoreFormatTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BlobStoreFormatTests.cpp)
 xxmi_add_test(ShaderRegexCacheFormatTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexCacheFormatTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/ShaderRegexCacheFormat.cpp)
