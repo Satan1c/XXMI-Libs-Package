@@ -2016,6 +2016,12 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 {
 	using xxmi::IniCommandLine;
 	static constexpr xxmi::CommandParser parsers[] = {
+		// An invalid compound line is already reported:
+		// the plain parsers would take its key "$x +" for "$x".
+		[](const IniCommandLine &line) {
+			return ParseCommandListCompoundAssignment(line.section, line.key, line.value, line.raw,
+					line.destination, line.pre, line.post, line.name_space) != CompoundAssignmentResult::NOT_COMPOUND;
+		},
 		[](const IniCommandLine &line) {
 			return ParseCommandListVariableAssignment(line.section, line.key, line.value, line.raw,
 					line.destination, line.pre, line.post, line.name_space);

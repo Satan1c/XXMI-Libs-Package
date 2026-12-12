@@ -2906,17 +2906,40 @@ bool CommandArgumentReader::GetEnum(const EnumName_t<const wchar_t*, T>* names, 
 
 #pragma region VariablesAndIniParams
 
+static bool ParseExpressionOrCompound(CommandListExpression &expression, const wstring *val,
+		const wstring *ini_namespace, CommandListScope *scope, const xxmi::CompoundAssignment *compound)
+{
+	if (compound)
+		return expression.parse_compound(&compound->target, &compound->op, val, ini_namespace, scope);
+
+	return expression.parse(val, ini_namespace, scope);
+}
+
 // The parsed expression a collapsed Core command owns and evaluates,
 // or nullptr once the parser has reported the error:
 static std::unique_ptr<xxmi::Expression> ParseCommandExpression(const wstring *val,
-		const wstring *ini_namespace, CommandListScope *scope)
+		const wstring *ini_namespace, CommandListScope *scope, const xxmi::CompoundAssignment *compound = nullptr)
 {
 	auto expression = std::make_unique<CommandListExpression>();
 
-	if (!expression->parse(val, ini_namespace, scope))
+	if (!ParseExpressionOrCompound(*expression, val, ini_namespace, scope, compound))
 		return nullptr;
 
 	return expression;
+}
+
+// A compound line never falls through to the plain parsers,
+// which would stay silent about a target they cannot resolve:
+static bool log_compound_error(const wchar_t *reason, const wstring &line, const wchar_t *section, const wstring *ini_namespace)
+{
+	LogOverlayW(LOG_WARNING, L"%ls: \"%ls\"\n - [%ls] @ [%ls]\n",
+		reason, line.c_str(), section, ini_namespace->c_str());
+	return false;
+}
+
+static wstring format_ini_line(const wchar_t *section, const wstring &plain_line, const xxmi::CompoundAssignment *compound)
+{
+	return L"[" + wstring(section) + L"] " + (compound ? compound->line : plain_line);
 }
 
 static std::wstring FormatLogFloat(float value)
@@ -2936,7 +2959,7 @@ bool AssignmentCommand::optimise(xxmi::d3d11::D3D11Device *device)
 // w4 = res_width / res_height (set parameter to resolution width/height)
 bool ParseCommandListIniParamOverride(const wchar_t *section,
 		const wchar_t *key, wstring *val, CommandList *command_list,
-		const wstring *ini_namespace)
+		const wstring *ini_namespace, const xxmi::CompoundAssignment *compound)
 {
 	xxmi::core::IniParamRef param(-1, xxmi::core::IniParamComponent::Type::INVALID);
 
@@ -2945,7 +2968,7 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 
 	auto command = std::make_unique<xxmi::ParamOverride>();
 
-	command->expression = ParseCommandExpression(val, ini_namespace, command_list->scope);
+	command->expression = ParseCommandExpression(val, ini_namespace, command_list->scope, compound);
 	if (!command->expression)
 		return false;
 
@@ -2953,7 +2976,7 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 	G->config.iniParamsReserved = std::max(G->config.iniParamsReserved, param.idx + 1);
 
 	command->slot = param.slot();
-	command->ini_line = L"[" + wstring(section) + L"] " + wstring(key) + L" = " + *val;
+	command->ini_line = format_ini_line(section, wstring(key) + L" = " + *val, compound);
 	command->format_value = FormatLogFloat;
 	command_list->commands.push_back(std::move(command));
 	return true;
@@ -2962,7 +2985,7 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 bool ParseCommandListVariableAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
-		const wstring *ini_namespace)
+		const wstring *ini_namespace, const xxmi::CompoundAssignment *compound)
 {
 	wstring line = key;
 
@@ -3008,6 +3031,10 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 	if (name.back() == L']')
 		return false;
 
+	// The peeked token must be the whole target, or the junk after it would be dropped.
+	if (compound && name != compound->target)
+		return log_compound_error(L"Compound assignment target must be a single variable", compound->line, section, ini_namespace);
+
 	CommandListVariable* var = nullptr;
 
 	bool loading_user_config = *ini_namespace == G->config.user_config;
@@ -3031,6 +3058,8 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 		// TODO: Refactor syntax parsing errors reporting.
 		if (var && var->flags & VariableFlags::LOCKED)
 			return args.Fail();
+		else if (compound)
+			return log_compound_error(L"Unknown compound assignment target", compound->line, section, ini_namespace);
 		else
 			return false;
 	}
@@ -3039,11 +3068,11 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 
 	command->var = var;
 
-	command->expression = ParseCommandExpression(val, ini_namespace, command_list->scope);
+	command->expression = ParseCommandExpression(val, ini_namespace, command_list->scope, compound);
 	if (!command->expression)
 		return false;
 
-	command->ini_line = L"[" + wstring(section) + L"] " + line + L" = " + *val;
+	command->ini_line = format_ini_line(section, line + L" = " + *val, compound);
 	command->format_value = FormatLogFloat;
 	command_list->commands.push_back(std::move(command));
 	return true;
@@ -5126,7 +5155,8 @@ void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 #pragma region PoolVariableOperation
 
 CommandListCommand* parse_pool_variable_operation(
-	const wchar_t *section, ResourceCopyTarget& dst, wstring *val, CommandList *command_list, const wstring *ini_namespace, const wchar_t* key
+	const wchar_t *section, ResourceCopyTarget& dst, wstring *val, CommandList *command_list, const wstring *ini_namespace, const wchar_t* key,
+	const xxmi::CompoundAssignment *compound = nullptr
 )
 {
 	bool loading_user_config = *ini_namespace == G->config.user_config;
@@ -5145,6 +5175,8 @@ CommandListCommand* parse_pool_variable_operation(
 			if (ParseFloatToken(*val, value, len))
 				RegisterUnknownSetting(key, value);
 		}
+		if (compound)
+			log_compound_error(L"Unknown compound assignment target", compound->line, section, ini_namespace);
 		return nullptr;
 	}
 
@@ -5153,7 +5185,7 @@ CommandListCommand* parse_pool_variable_operation(
 
 	PoolVariableOperation* command = new PoolVariableOperation();
 
-	if (!command->expression.parse(val, ini_namespace, command_list->scope))
+	if (!ParseExpressionOrCompound(command->expression, val, ini_namespace, command_list->scope, compound))
 		goto bail;
 
 	command->dst = std::move(dst);
@@ -5394,6 +5426,80 @@ bool ParseCommandListResourceCopyTargetDirective(
 	return true;
 }
 
+
+#pragma region CompoundAssignment
+
+static bool parse_compound_pool_variable(const wchar_t *section, const xxmi::CompoundAssignment &compound,
+		wstring *rhs, CommandList *command_list, const wstring *ini_namespace)
+{
+	// As in ParseCommandListResourceCopyTargetDirective,
+	// an unresolved pool variable still parses as VARIABLE,
+	// and parse_pool_variable_operation rejects or records it:
+	ResourceCopyTarget dst;
+	if (!dst.ParseTarget(compound.target.c_str(), false, ini_namespace, command_list->scope, true, true)
+		&& dst.evaluation_mode != ResourceCopyTargetEvaluationMode::VARIABLE)
+		return log_compound_error(L"Unknown compound assignment target", compound.line, section, ini_namespace);
+
+	if (dst.evaluation_mode != ResourceCopyTargetEvaluationMode::VARIABLE)
+		return log_compound_error(L"Compound assignment target must be a single pool variable, not [*] or a range", compound.line, section, ini_namespace);
+
+	CommandListCommand *operation = parse_pool_variable_operation(section, dst, rhs, command_list, ini_namespace, compound.target.c_str(), &compound);
+	if (!operation)
+		return false;
+
+	operation->ini_line = L"[" + wstring(section) + L"] " + compound.line;
+	finalise_command(operation);
+	command_list->commands.push_back(std::shared_ptr<CommandListCommand>(operation));
+	return true;
+}
+
+static bool is_ini_param_target(const wstring &target)
+{
+	xxmi::core::IniParamRef param(-1, xxmi::core::IniParamComponent::Type::INVALID);
+
+	return xxmi::IsSingleToken(target) && xxmi::core::ParseIniParamName(target.c_str(), &param);
+}
+
+// $x += 1, x0 *= 2, $PoolFoo[$i] |= 4 and every other binary operator.
+// The target's own assignment parser builds the command,
+// from the expression "target op (rhs)" that parse_compound assembles.
+CompoundAssignmentResult ParseCommandListCompoundAssignment(const wchar_t *section,
+		const wchar_t *key, wstring *val, const wstring *raw_line,
+		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
+		const wstring *ini_namespace)
+{
+	xxmi::CompoundAssignment compound;
+	wstring rhs;
+
+	if (!xxmi::SplitCompoundAssignment(key, *val, compound, rhs))
+		return CompoundAssignmentResult::NOT_COMPOUND;
+
+	// Frame analysis log shows the line as written
+	// ("$x +" + "= 1" when there is no raw line to take it from):
+	compound.line = raw_line ? *raw_line : wstring(key) + L"= " + *val;
+
+	const wstring &target = compound.target;
+	bool parsed;
+	if (!target.compare(0, 5, L"local")) {
+		// Its plain parser would declare the variable and assign the right hand side alone.
+		parsed = log_compound_error(L"Compound assignment cannot declare a local variable", compound.line, section, ini_namespace);
+	} else if (target[0] == L'$' && !xxmi::IsSingleToken(target)) {
+		parsed = log_compound_error(L"Compound assignment target must be a single variable", compound.line, section, ini_namespace);
+	} else if (target[0] == L'$' && target.back() == L']') {
+		parsed = parse_compound_pool_variable(section, compound, &rhs, command_list, ini_namespace);
+	} else if (target[0] == L'$') {
+		parsed = ParseCommandListVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, post_command_list, ini_namespace, &compound);
+	} else if (is_ini_param_target(target)) {
+		parsed = ParseCommandListIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, &compound);
+	} else {
+		// Not an assignable target: leave the line to "Unrecognised entry".
+		return CompoundAssignmentResult::NOT_COMPOUND;
+	}
+
+	return parsed ? CompoundAssignmentResult::PARSED : CompoundAssignmentResult::INVALID;
+}
+
+#pragma endregion CompoundAssignment
 
 #pragma region ParseFlowControl
 

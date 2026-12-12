@@ -495,22 +495,51 @@ void RegisterExpressionOperands()
 	std::call_once(expression_operands_once, fill_expression_operands);
 }
 
+static bool check_operands_registered(const char *caller)
+{
+	if (expression_operands_registered.load(std::memory_order_acquire))
+		return true;
+
+	LogOverlay(LOG_DIRE, "ERROR: %s: expression operands not registered before parsing\n", caller);
+	assert(expression_operands_registered.load(std::memory_order_acquire));
+	return false;
+}
+
+static void log_syntax_error(const wstring &text, const xxmi::ExpressionParseResult &result)
+{
+	LogOverlay(LOG_WARNING_MONOSPACE,
+			"Syntax Error: %S\n"
+			"              %*s: %S\n",
+			text.c_str(), (int)result.error_pos+1, "^", result.error.c_str());
+}
+
 bool CommandListExpression::parse(const wstring *expression, const wstring *ini_namespace, CommandListScope *scope)
 {
-	if (!expression_operands_registered.load(std::memory_order_acquire)) {
-		LogOverlay(LOG_DIRE, "ERROR: CommandListExpression::parse: expression operands not registered before parsing\n");
-		assert(expression_operands_registered.load(std::memory_order_acquire));
+	if (!check_operands_registered("CommandListExpression::parse"))
 		return false;
-	}
 
 	xxmi::OperandContext context{ini_namespace, scope};
 	xxmi::ExpressionParseResult result = xxmi::ParseExpression(*expression, expression_operands, context);
 
 	if (!result.node) {
-		LogOverlay(LOG_WARNING_MONOSPACE,
-				"Syntax Error: %S\n"
-				"              %*s: %S\n",
-				expression->c_str(), (int)result.error_pos+1, "^", result.error.c_str());
+		log_syntax_error(*expression, result);
+		return false;
+	}
+
+	evaluatable = std::move(result.node);
+	return true;
+}
+
+bool CommandListExpression::parse_compound(const wstring *target, const wstring *op, const wstring *rhs, const wstring *ini_namespace, CommandListScope *scope)
+{
+	if (!check_operands_registered("CommandListExpression::parse_compound"))
+		return false;
+
+	xxmi::OperandContext context{ini_namespace, scope};
+	xxmi::ExpressionParseResult result = xxmi::ParseCompoundExpression(*target, *op, *rhs, expression_operands, context);
+
+	if (!result.node) {
+		log_syntax_error(result.error_in_target ? *target : *rhs, result);
 		return false;
 	}
 

@@ -34,6 +34,7 @@
 #include "../../../Core/Expressions/Expression.h"
 #include "../../../Core/Expressions/ExpressionNode.h"
 #include "../../../Core/Runtime/FlowControl.h"
+#include "../../../Script/Expressions/CompoundAssignment.h"
 
 // Forward declarations instead of #includes to resolve circular includes (we
 // include D3D11*.h, which includes Globals.h, which includes us):
@@ -1445,6 +1446,9 @@ public:
 	xxmi::ExpressionNodePtr evaluatable;
 
 	bool parse(const wstring *expression, const wstring *ini_namespace, CommandListScope *scope);
+	// Compound assignment: the expression "target op (rhs)",
+	// e.g. "$x + (1)" for "$x += 1", built from the tokens of both sides.
+	bool parse_compound(const wstring *target, const wstring *op, const wstring *rhs, const wstring *ini_namespace, CommandListScope *scope);
 	float evaluate(xxmi::ExecutionContext &context) override;
 	float evaluate(CommandListState *state, xxmi::d3d11::D3D11Device *device=nullptr);
 	bool static_evaluate(float *ret, xxmi::d3d11::D3D11Device *device=nullptr, bool evaluate_variables=false);
@@ -1634,10 +1638,17 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		CommandList *explicit_command_list,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace);
+// INVALID lines are already reported and must not reach the plain parsers.
+enum class CompoundAssignmentResult { NOT_COMPOUND, PARSED, INVALID };
+
 bool ParseCommandListIniParamOverride(const wchar_t *section,
 		const wchar_t *key, wstring *val, CommandList *command_list,
-		const wstring *ini_namespace);
+		const wstring *ini_namespace, const xxmi::CompoundAssignment *compound = nullptr);
 bool ParseCommandListVariableAssignment(const wchar_t *section,
+		const wchar_t *key, wstring *val, const wstring *raw_line,
+		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
+		const wstring *ini_namespace, const xxmi::CompoundAssignment *compound = nullptr);
+CompoundAssignmentResult ParseCommandListCompoundAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace);
