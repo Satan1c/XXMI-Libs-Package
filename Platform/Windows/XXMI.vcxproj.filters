@@ -605,6 +605,9 @@
     <ClInclude Include="..\..\Core\Runtime\ScriptRuntime.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Runtime\RuntimeBackend.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Variables\ScriptVariable.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>

@@ -305,6 +305,7 @@
     <ClInclude Include="..\..\Core\Runtime\ExecutionContext.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptProgram.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptRuntime.h" />
+    <ClInclude Include="..\..\Core\Runtime\RuntimeBackend.h" />
     <ClInclude Include="..\..\Core\Variables\ScriptVariable.h" />
     <ClInclude Include="..\..\Core\Variables\VariableStorage.h" />
     <ClInclude Include="..\..\Core\Expressions\ExpressionNode.h" />

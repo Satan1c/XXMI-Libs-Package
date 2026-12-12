@@ -50,7 +50,7 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/IfCommandTests.cpp Core/Runtime/ScriptProgram.cpp \\
   Core/Runtime/ScriptRuntime.cpp Core/Runtime/FlowControl.cpp \\
   Core/Variables/ScriptVariable.cpp Core/Variables/VariableStorage.cpp \\
-  -o /tmp/t3 && /tmp/t3
+  tests/support/RuntimeBackendStubs.cpp -o /tmp/t3 && /tmp/t3
 clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   tests/core/CopyCommandListTests.cpp Core/Commands/CopyCommandList.cpp \\
   Core/Runtime/ScriptProgram.cpp Core/Runtime/ScriptRuntime.cpp \\

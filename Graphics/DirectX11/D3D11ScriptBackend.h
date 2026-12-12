@@ -123,8 +123,6 @@ protected:
 };
 
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive = true);
-// For a command that runs nested lists itself and still has them profiled:
-xxmi::ScriptRunObserver &D3D11Observer();
 // Flushes for a run, and drops the resolves the bind order would make stale:
 void FlushD3D11ScriptSlots(CommandListState *state);
 void FlushD3D11ScriptState(CommandListState *state);

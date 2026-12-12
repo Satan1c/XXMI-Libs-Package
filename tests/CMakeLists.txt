@@ -40,7 +40,8 @@ xxmi_add_test(t2_RunCommands
 xxmi_add_test(t3_IfCommand
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IfCommandTests.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptProgram.cpp
             ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/FlowControl.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(t4_CopyCommandList
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CopyCommandListTests.cpp ${CMAKE_SOURCE_DIR}/Core/Commands/CopyCommandList.cpp
             ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptProgram.cpp ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp

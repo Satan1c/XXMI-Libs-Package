@@ -6,6 +6,7 @@
 #include "D3D11Context.h"
 #include "D3D11Device.h"
 #include "Diagnostics/profiling.h"
+#include "../../Core/Runtime/RuntimeBackend.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
 
 // Command lists and commands register themselves in the profiling sets the
@@ -130,15 +131,20 @@ void D3D11ScriptObserver::EndCommand(CommandListCommand &command, const xxmi::Ex
 
 }
 
-xxmi::ScriptRunObserver &D3D11Observer()
+xxmi::ScriptRunObserver *xxmi::ScriptObserver()
 {
 	static D3D11ScriptObserver observer;
-	return observer;
+	return &observer;
+}
+
+float *xxmi::IniParamSlot(std::size_t slot)
+{
+	return &reinterpret_cast<float*>(G->config_d3d11.iniParams.data())[slot];
 }
 
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive)
 {
-	xxmi::RunScriptProgram(*command_list, *state, recursive, &D3D11Observer());
+	xxmi::RunScriptProgram(*command_list, *state, recursive, xxmi::ScriptObserver());
 }
 
 #pragma region InputLayoutOverride
