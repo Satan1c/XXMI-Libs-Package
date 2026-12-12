@@ -230,3 +230,8 @@ xxmi_add_test(FilterIndexLookupTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterIndexLookupTests.cpp)
 xxmi_add_test(ShaderFixesIndexTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderFixesIndexTests.cpp)
+xxmi_add_test(SoundMathTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundMathTests.cpp)
+xxmi_add_test(WavDiagnosisTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavDiagnosisTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Sound/WavDiagnosis.cpp)

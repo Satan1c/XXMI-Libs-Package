@@ -53,6 +53,7 @@ add_library(xxmi_core STATIC
   Core/InputLayoutHash.cpp
   Core/DrawRegionMath.cpp
   Core/FuzzyMatch.cpp
+  Core/Sound/WavDiagnosis.cpp
   Core/Input/InputAction.cpp
   Core/Input/InputActions.cpp
   Core/Overrides/Override.cpp

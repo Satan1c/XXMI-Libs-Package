@@ -415,6 +415,9 @@
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\WavDiagnosis.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
@@ -848,6 +851,15 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\FuzzyMatch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundOffset.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundValues.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\WavDiagnosis.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\BindHazardBarrier.h">

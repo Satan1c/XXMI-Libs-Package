@@ -264,6 +264,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Hash.cpp"  "Core/PoolIndex.cpp"  "Core/ShaderRegexCacheFormat.cpp"  "Core/ShaderBytecodeRecordFormat.cpp"  "Core/ShaderBytecodeValidation.cpp"  "Core/Commands/CopyCommandList.cpp"
   "Core/BindHazardBarrier.cpp"  "Core/BoundSlotTable.cpp"  "Core/InputLayoutHash.cpp"  "Core/DrawRegionMath.cpp"
   "Core/FuzzyMatch.cpp"
+  "Core/Sound/WavDiagnosis.cpp"
   "Core/Input/InputAction.cpp"    "Core/Input/InputActions.cpp"
   "Core/Overrides/Override.cpp"
   "Core/Overrides/KeyOverride.cpp"
