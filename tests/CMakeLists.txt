@@ -69,6 +69,13 @@ xxmi_add_test(OverrideTests
             ${CMAKE_SOURCE_DIR}/Core/Overrides/OverrideTransition.cpp
             ${CMAKE_SOURCE_DIR}/Core/Overrides/OverrideGlobalSave.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
+xxmi_add_test(HuntingTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/HuntingTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Hunting/HuntingToggles.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Hunting/TuneValues.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Hunting/MarkingModeCycle.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Hunting/HuntingBuffers.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(t6_PoolVariableOperation
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableOperationTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp)

@@ -79,6 +79,11 @@ clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
   Core/Overrides/KeyOverride.cpp Core/Overrides/PresetOverride.cpp \\
   Core/Overrides/OverrideTransition.cpp Core/Overrides/OverrideGlobalSave.cpp \\
   tests/support/RuntimeBackendStubs.cpp -o /tmp/t12 && /tmp/t12
+clang++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I. \\
+  tests/core/HuntingTests.cpp Core/Hunting/HuntingToggles.cpp \\
+  Core/Hunting/TuneValues.cpp Core/Hunting/MarkingModeCycle.cpp \\
+  Core/Hunting/HuntingBuffers.cpp tests/support/RuntimeBackendStubs.cpp \\
+  -o /tmp/t13 && /tmp/t13
 \`\`\`
 
 The `make test` target (root Makefile) is the CMake/CTest equivalent of these commands: it builds the full test set with the same flags (C++20, -Wall -Wextra -Werror, ASan/UBSan) and runs them via ctest. The raw clang++ commands above remain the ground truth; the CMake path automates the same proof for CI and Linux validation.
