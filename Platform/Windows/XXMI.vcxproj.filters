@@ -61,6 +61,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderFixesIndex.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\BlobStore.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
@@ -475,6 +478,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderFixesIndex.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
@@ -875,6 +881,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\FilterIndexLookup.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderFixesIndex.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h">

@@ -23,6 +23,7 @@
 #include "profiling.h"
 #include "FrameAnalysis.h"
 #include "../Shaders/ShaderRegex.h"
+#include "../Shaders/ShaderFixesIndex.h"
 
 // bo3b: For this routine, we have a lot of warnings in x64, from converting a size_t result into the needed
 //  DWORD type for the Write calls.  These are writing 256 byte strings, so there is never a chance that it 
@@ -1182,6 +1183,8 @@ static void ReloadFixes(void *private_data)
 
 		for (ShaderReloadMap::iterator iter = G->shaders_d3d11.mReloadedShaders.begin(); iter != G->shaders_d3d11.mReloadedShaders.end(); iter++)
 			iter->second.found = false;
+
+		RebuildShaderFixesIndex();
 
 		// Strict file name format, to allow renaming out of the way. 
 		// "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt"

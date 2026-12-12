@@ -1,0 +1,70 @@
+#include "../../Core/ShaderFixesIndex.h"
+#include "tests/test_support.h"
+
+using namespace xxmi::core;
+
+int main()
+{
+	// Before the first rebuild nothing is known, so every probe goes to the file system:
+	{
+		ShaderFixesIndex index;
+
+		EXPECT_TRUE(index.MayContain(L"ShaderFixes\\0123456789abcdef-ps_replace.txt"));
+	}
+
+	// A rebuilt index answers from the listed names, whatever the case or the separator:
+	{
+		ShaderFixesIndex index;
+		index.Rebuild({L"0123456789ABCDEF-ps_replace.txt", L"readme.md"});
+
+		EXPECT_EQ(index.Size(), 2u);
+		EXPECT_TRUE(index.MayContain(L"ShaderFixes\\0123456789abcdef-ps_replace.txt"));
+		EXPECT_TRUE(index.MayContain(L"C:/game/ShaderFixes/0123456789abcdef-PS_replace.txt"));
+		EXPECT_TRUE(index.MayContain(L"README.MD"));
+		EXPECT_FALSE(index.MayContain(L"ShaderFixes\\0123456789abcdef-ps_replace.bin"));
+		EXPECT_FALSE(index.MayContain(L"ShaderFixes\\fedcba9876543210-vs.txt"));
+	}
+
+	// A directory listed empty rules every shader out:
+	{
+		ShaderFixesIndex index;
+		index.Rebuild({});
+
+		EXPECT_FALSE(index.MayContain(L"ShaderFixes\\0123456789abcdef-ps.txt"));
+	}
+
+	// Files written by this process are recorded, only while the index is valid:
+	{
+		ShaderFixesIndex index;
+		index.Add(L"ShaderFixes\\0123456789abcdef-ps.bin");
+		EXPECT_EQ(index.Size(), 0u);
+
+		index.Rebuild({});
+		index.Add(L"ShaderFixes\\0123456789abcdef-ps.bin");
+
+		EXPECT_EQ(index.Size(), 1u);
+		EXPECT_TRUE(index.MayContain(L"ShaderFixes\\0123456789ABCDEF-ps.bin"));
+	}
+
+	// A rebuild drops files that are gone:
+	{
+		ShaderFixesIndex index;
+		index.Rebuild({L"a.txt"});
+		index.Rebuild({L"b.txt"});
+
+		EXPECT_FALSE(index.MayContain(L"dir\\a.txt"));
+		EXPECT_TRUE(index.MayContain(L"dir\\b.txt"));
+	}
+
+	// A failed listing goes back to probing and forgets the names:
+	{
+		ShaderFixesIndex index;
+		index.Rebuild({L"a.txt"});
+		index.Invalidate();
+
+		EXPECT_EQ(index.Size(), 0u);
+		EXPECT_TRUE(index.MayContain(L"dir\\other.txt"));
+	}
+
+	return 0;
+}

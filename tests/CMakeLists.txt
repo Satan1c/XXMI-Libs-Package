@@ -228,3 +228,5 @@ xxmi_add_test(GpuWriteTargetsTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GpuWriteTargetsTests.cpp)
 xxmi_add_test(FilterIndexLookupTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterIndexLookupTests.cpp)
+xxmi_add_test(ShaderFixesIndexTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderFixesIndexTests.cpp)

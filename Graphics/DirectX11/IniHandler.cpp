@@ -27,6 +27,7 @@
 #include "D3D11DispatchDevice.h"
 #include "Diagnostics/Hunting.h"
 #include "Shaders/ShaderRegex.h"
+#include "Shaders/ShaderFixesIndex.h"
 #include "Shaders/ShaderBytecodeRecord.h"
 #include "Shaders/BlobStore.h"
 #include "../../Platform/Windows/Os/cursor.h"
@@ -4400,6 +4401,7 @@ static void LoadRenderingGlobals()
 		}
 		// Create directory?
 		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
+		RebuildShaderFixesIndex();
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
 	{

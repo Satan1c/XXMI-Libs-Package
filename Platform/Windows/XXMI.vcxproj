@@ -170,6 +170,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexCache.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderFixesIndex.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\BlobStore.cpp" />
     <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp" />
     <ClCompile Include="..\..\Core\Runtime\FlowControl.cpp" />
@@ -324,6 +325,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\BlobStore.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderFixesIndex.h" />
     <ClInclude Include="Os\vkeys.h" />
     <ClInclude Include="..\..\Script\Commands\CommandRegistry.h" />
     <ClInclude Include="..\..\Core\Runtime\FlowControl.h" />
@@ -392,6 +394,7 @@
     <ClInclude Include="..\..\Core\SpareBuffer.h" />
     <ClInclude Include="..\..\Core\CacheReadTypes.h" />
     <ClInclude Include="..\..\Core\FilterIndexLookup.h" />
+    <ClInclude Include="..\..\Core\ShaderFixesIndex.h" />
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h" />
     <ClInclude Include="..\..\Core\Commands\RunCommands.h" />
     <ClInclude Include="..\..\Core\Commands\IfCommand.h" />
