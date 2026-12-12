@@ -856,6 +856,8 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 		return false;
 	}
 
+	ShaderFixesIndexAdd(fullName);
+
 	if (tagline)
 		fprintf_s(f, "%S\n", tagline->c_str());
 
@@ -926,6 +928,7 @@ static bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 	}
 
 	LogInfoW(L"    storing patched shader to %s\n", fullName);
+	ShaderFixesIndexAdd(fullName);
 
 	fwrite(hlslText->c_str(), 1, hlslText->size(), fw);
 

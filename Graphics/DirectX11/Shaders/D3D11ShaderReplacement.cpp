@@ -326,6 +326,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 				if (fw)
 				{
 					LogInfo("    storing compiled shader to %S\n", path);
+					ShaderFixesIndexAdd(path);
 					fwrite(pCode, 1, pCodeSize, fw);
 					fclose(fw);
 
@@ -424,6 +425,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 						if (fw)
 						{
 							LogInfoW(L"    storing reassembled binary to %s\n", path);
+							ShaderFixesIndexAdd(path);
 							fwrite(byteCode.data(), 1, byteCode.size(), fw);
 							fclose(fw);
 
