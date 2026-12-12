@@ -63,7 +63,7 @@ std::optional<BindConflict> BindHazardTracker::OnCommand(CommandListCommand &com
 	if (dynamic_cast<SlotRangeCopyOperation*>(&command)
 			|| dynamic_cast<PoolRangeCopyOperation*>(&command)
 			|| dynamic_cast<PoolCopyOperation*>(&command)
-			|| (dynamic_cast<ResourceCopyOperation*>(&command) && typeid(command) != typeid(ResourceCopyOperation))) {
+			|| (dynamic_cast<ResourceCopyBase*>(&command) && typeid(command) != typeid(ResourceCopyOperation))) {
 		Reset();
 		return std::nullopt;
 	}

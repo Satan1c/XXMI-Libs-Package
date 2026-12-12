@@ -107,8 +107,6 @@ inline CommandListState &as_d3d11_state(xxmi::ExecutionContext &context)
 
 class D3D11ScriptCommand : public CommandListCommand {
 public:
-	void run(xxmi::ExecutionContext &context) final;
-	virtual void run(CommandListState *state) = 0;
 	// Builds anything derived from the parsed fields once, after the parser set ini_line,
 	// so run() never has to touch shared state:
 	virtual void finalise() {}
@@ -118,13 +116,35 @@ public:
 	// except through the points that flush for themselves,
 	// such as ResourceCopyTarget::GetResource() and SetResource().
 	// Anything else has them flushed before it runs:
-	virtual bool keeps_pending_binds() { return false; }
+	bool keeps_pending_binds() const { return keeps_binds; }
+
+protected:
+	// Set by the constructor, or by finalise() when it depends on the parsed fields:
+	bool keeps_binds = false;
 };
 
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive = true);
 // Flushes for a run, and drops the resolves the bind order would make stale:
 void FlushD3D11ScriptSlots(CommandListState *state);
 void FlushD3D11ScriptState(CommandListState *state);
+// Defined in D3D11Context.h, which this header cannot include:
+inline bool HasPendingBinds(const CommandListState *state);
+
+// The entry point of every D3D11 command: one virtual call, then a direct call to Derived::Run().
+// A Core command cannot touch D3D11, so it runs without this and needs no flush.
+template <class Derived, class Base = D3D11ScriptCommand>
+class D3D11Command : public Base {
+public:
+	void run(xxmi::ExecutionContext &context) final
+	{
+		CommandListState *state = &as_d3d11_state(context);
+
+		if (HasPendingBinds(state) && !this->keeps_pending_binds())
+			FlushD3D11ScriptSlots(state);
+
+		static_cast<Derived *>(this)->Run(state);
+	}
+};
 void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
 
 // Makes the binds that command list runs left pending instead of flushing them at their end:

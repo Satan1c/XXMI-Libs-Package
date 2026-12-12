@@ -22,16 +22,6 @@ void clear_command_list_profiling()
 	profiling_generation++;
 }
 
-void D3D11ScriptCommand::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = &as_d3d11_state(context);
-
-	if (!state->mContext->mPendingBinds.Empty() && !keeps_pending_binds())
-		FlushD3D11ScriptSlots(state);
-
-	run(state);
-}
-
 namespace {
 
 class D3D11ScriptObserver final : public xxmi::ScriptRunObserver {

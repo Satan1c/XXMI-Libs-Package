@@ -975,7 +975,7 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 static std::string slot_log_name(const ResourceCopyTarget &target, unsigned slot);
 static CustomResource* pool_element(CustomResourcePool *pool, int pool_first, unsigned index, bool is_assignment);
 
-void CheckTextureOverrideCommand::run(CommandListState *state)
+void CheckTextureOverrideCommand::Run(CommandListState *state)
 {
 	ResourceCopyTarget *saved_this = nullptr;
 	bool saved_post;
@@ -1128,12 +1128,12 @@ void ResetPerFrameLimitsCommand::finalise()
 	portable.ini_line = ini_line;
 }
 
-void ResetPerFrameLimitsCommand::run(CommandListState *state)
+void ResetPerFrameLimitsCommand::Run(CommandListState *state)
 {
 	portable.run(*state);
 }
 
-void PresetCommand::run(CommandListState *state)
+void PresetCommand::Run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -1226,7 +1226,7 @@ void DrawCommand::eval_args(int nargs, INT result[5], CommandListState *state)
 		result[i] = (INT)args[i].evaluate(state);
 }
 
-void DrawCommand::run(CommandListState *state)
+void DrawCommand::Run(CommandListState *state)
 {
 	xxmi::d3d11::D3D11Context *mContext = state->mContext;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
@@ -1383,7 +1383,7 @@ void DrawCommand::run(CommandListState *state)
 	}
 }
 
-void StoreCommand::run(CommandListState* state)
+void StoreCommand::Run(CommandListState* state)
 {
 	xxmi::d3d11::D3D11Context* context = state->mContext;
 	ID3D11DeviceContext* orig_context = state->mOrigContext1;
@@ -1601,12 +1601,12 @@ void StoreCommand::SetOutputValue(CommandListState* state, float value)
 	dst_var->fval = value;
 }
 
-void SkipCommand::run(CommandListState *state)
+void SkipCommand::Run(CommandListState *state)
 {
 	portable.run(*state);
 }
 
-void AbortCommand::run(CommandListState *state)
+void AbortCommand::Run(CommandListState *state)
 {
 	portable.run(*state);
 }
@@ -1629,7 +1629,7 @@ FrameAnalysisChangeOptionsCommand::FrameAnalysisChangeOptionsCommand(wstring *va
 	delete [] buf;
 }
 
-void FrameAnalysisChangeOptionsCommand::run(CommandListState *state)
+void FrameAnalysisChangeOptionsCommand::Run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -1822,7 +1822,7 @@ static void FillInMissingInfo(ResourceCopyTargetType type, ID3D11Resource *resou
 	}
 }
 
-void FrameAnalysisDumpCommand::run(CommandListState *state)
+void FrameAnalysisDumpCommand::Run(CommandListState *state)
 {
 	ResourceCopyInfo info;
 
@@ -1888,7 +1888,7 @@ bool FrameAnalysisDumpCommand::noop(bool post, bool ignore_cto_pre, bool ignore_
 	return (G->hunting.hunting == HUNTING_MODE_DISABLED || G->analysis.frame_analysis_registered == false);
 }
 
-void Draw3DMigotoOverlayCommand::run(CommandListState *state)
+void Draw3DMigotoOverlayCommand::Run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "[%S] special = draw_3dmigoto_overlay\n", ini_section.c_str());
 
@@ -1911,7 +1911,7 @@ void CopyCommandListCommand::finalise()
 	portable.ini_line = ini_line;
 }
 
-void CopyCommandListCommand::run(CommandListState* state)
+void CopyCommandListCommand::Run(CommandListState* state)
 {
 	portable.run(*state);
 }
@@ -1964,7 +1964,7 @@ static void bind_shader(D3D11StateTracker &tracker, Stage stage, Shader *shader,
 	tracker.RecordShader(stage, shader, num_instances);
 }
 
-void RunCustomShaderCommand::run(CommandListState *state)
+void RunCustomShaderCommand::Run(CommandListState *state)
 {
 	D3D11StateTracker &tracker = state->mContext->mTracker;
 	ID3D11Device *mOrigDevice1 = state->mOrigDevice1;
@@ -2188,7 +2188,7 @@ void RunExplicitCommandList::finalise()
 	portable.ini_line = ini_line;
 }
 
-void RunExplicitCommandList::run(CommandListState *state)
+void RunExplicitCommandList::Run(CommandListState *state)
 {
 	// The portable command logs the ini_line itself and holds the parse-time
 	// fields (the parser fills them into portable); each nested list still
@@ -2222,7 +2222,7 @@ LinkCommandLists(CommandList *dst, CommandList *link, const wstring *ini_line)
 	return p;
 }
 
-void RunLinkedCommandList::run(CommandListState *state)
+void RunLinkedCommandList::Run(CommandListState *state)
 {
 	RunD3D11Script(portable.link, state, false);
 }
@@ -2900,7 +2900,7 @@ void ParamOverride::finalise()
 	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
 }
 
-void ParamOverride::run(CommandListState *state)
+void ParamOverride::Run(CommandListState *state)
 {
 	// dest is resolved per run through the Core slot model
 	// (flagged: the original dereferenced the member pointer every run too),
@@ -2919,7 +2919,7 @@ void VariableAssignment::finalise()
 	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
 }
 
-void VariableAssignment::run(CommandListState *state)
+void VariableAssignment::Run(CommandListState *state)
 {
 	portable.run(*state, G->analysis.analyse_frame);
 }
@@ -3339,7 +3339,7 @@ void ResourceFilterCopyOperation::finalise()
 	};
 }
 
-void ResourceFilterCopyOperation::run(CommandListState* state)
+void ResourceFilterCopyOperation::Run(CommandListState* state)
 {
 	portable.run(*state);
 }
@@ -4470,7 +4470,7 @@ void PoolCopyOperation::finalise()
 	}
 }
 
-void PoolCopyOperation::run(CommandListState* state)
+void PoolCopyOperation::Run(CommandListState* state)
 {
 	// finalise() leaves the callbacks unset for a source it does not dispatch:
 	if (src.type != ResourceCopyTargetType::POOL && src.type != ResourceCopyTargetType::EMPTY)
@@ -4637,7 +4637,7 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 
 // Capture the initial pixel-shader SRV references for the current draw.
 // This snapshot is shared by all TextureOverrideOperations executed during the draw.
-void SnapshotInitialTexturesOperation::run(CommandListState* state)
+void SnapshotInitialTexturesOperation::Run(CommandListState* state)
 {
 	if (!state || !state->mContext)
 		return;
@@ -4664,7 +4664,7 @@ RestoreInitialTexturesOperation::RestoreInitialTexturesOperation()
 }
 
 // Restore all initial pixel-shader SRV references captured by the current draw.
-void RestoreInitialTexturesOperation::run(CommandListState* state)
+void RestoreInitialTexturesOperation::Run(CommandListState* state)
 {
 	if (!state || !state->mContext)
 		return;
@@ -4876,7 +4876,7 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 		source_info.resource->Release();
 }
 
-void SlotFilterOperation::run(CommandListState* state)
+void SlotFilterOperation::Run(CommandListState* state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -5096,7 +5096,7 @@ bail:
 	return nullptr;
 }
 
-void LayoutElementOperation::run(CommandListState* state)
+void LayoutElementOperation::Run(CommandListState* state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -5175,7 +5175,7 @@ void PoolVariableOperation::finalise()
 	}
 }
 
-void PoolVariableOperation::run(CommandListState* state)
+void PoolVariableOperation::Run(CommandListState* state)
 {
 	// The original resolved dst.GetPoolVariable(state, true) and the pool size per run,
 	// so the adapter does the same and passes them in;
@@ -5471,6 +5471,8 @@ IfCommand::IfCommand(const wchar_t *section, bool else_if) :
 	ConditionalBranches(else_if),
 	section(section)
 {
+	keeps_binds = true;
+
 	// Place the dynamically allocated command lists in this data structure
 	// to ensure they stay alive until after the optimisation stage, even
 	// if the IfCommand is freed, e.g. by being optimised out:
@@ -5486,7 +5488,7 @@ IfCommand::IfCommand(const wchar_t *section, bool else_if) :
 	registered_command_lists.push_back(false_commands_post.get());
 }
 
-void IfCommand::run(CommandListState *state)
+void IfCommand::Run(CommandListState *state)
 {
 	// The condition, the extra_indent handling and the branch selection live
 	// in the portable RunIf (IfCommand.h);
@@ -5529,7 +5531,7 @@ bool IfCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
 	return true_commands_pre->noop() && false_commands_pre->noop();
 }
 
-void CommandPlaceholder::run(CommandListState*)
+void CommandPlaceholder::Run(CommandListState*)
 {
 	LogOverlay(LOG_DIRE, "BUG: Placeholder command executed: %S\n", ini_line.c_str());
 }
@@ -8411,7 +8413,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 		uav->Release();
 }
 
-void ClearViewCommand::run(CommandListState *state)
+void ClearViewCommand::Run(CommandListState *state)
 {
 	ResourceCopyInfo info;
 	ID3D11Resource *resource = nullptr;
@@ -8445,14 +8447,14 @@ void ClearViewCommand::run(CommandListState *state)
 
 #pragma region ResourceCopyOperation
 
-ResourceCopyOperation::ResourceCopyOperation() :
+ResourceCopyBase::ResourceCopyBase() :
 	options(ResourceCopyOptions::INVALID),
 	cached_resource(nullptr),
 	cached_view(nullptr)
 {
 }
 
-ResourceCopyOperation::~ResourceCopyOperation()
+ResourceCopyBase::~ResourceCopyBase()
 {
 	if (cached_resource)
 		cached_resource->Release();
@@ -8560,12 +8562,12 @@ static ID3D11View* UsableRefView(ResourceCopyTarget *dst, CommandListState *stat
 // the cache's by this operation, or by the custom resource being copied to.
 // Nothing in between takes one of its own:
 // SetResource() and the pending binds AddRef() what they are handed.
-void ResourceCopyOperation::CopyResourceToResource(CommandListState* state, const ResourceCopyInfo& src_info)
+void ResourceCopyBase::CopyResourceToResource(CommandListState* state, const ResourceCopyInfo& src_info)
 {
 	CopyResourceToTarget(state, dst, src_info);
 }
 
-void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info)
+void ResourceCopyBase::CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info)
 {
 	if (!src_info.resource) {
 		COMMAND_LIST_LOG(state, "  Copy source was nullptr\n");
@@ -8626,7 +8628,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 // Settles where this copy caches what it creates,
 // and everything else about the destination that has to be known up front.
 // False means the copy must not go ahead at all.
-bool ResourceCopyOperation::PrepareDestination(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, ResourceCopyCache* cache)
+bool ResourceCopyBase::PrepareDestination(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, ResourceCopyCache* cache)
 {
 	if (dst_target.type != ResourceCopyTargetType::CUSTOM_RESOURCE) {
 		cache->resource = &cached_resource;
@@ -8669,7 +8671,7 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 
 // max_copies_per_frame throttles a copy that is too expensive to repeat.
 // The count lives on the destination, so all of its copies share one budget.
-bool ResourceCopyOperation::WithinCopyBudget(CommandListState* state, CustomResource* custom_resource)
+bool ResourceCopyBase::WithinCopyBudget(CommandListState* state, CustomResource* custom_resource)
 {
 	if (!custom_resource->max_copies_per_frame)
 		return true;
@@ -8691,7 +8693,7 @@ bool ResourceCopyOperation::WithinCopyBudget(CommandListState* state, CustomReso
 // Frame analysis only:
 // view creation below usually fails on a missing bind flag,
 // so log both ends of the copy before trying it.
-void ResourceCopyOperation::LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info)
+void ResourceCopyBase::LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info)
 {
 	UINT src_bind_flags = get_resource_bind_flags(src_info.resource);
 	// Reuse the already resolved custom resource,
@@ -8709,7 +8711,7 @@ void ResourceCopyOperation::LogBindFlags(CommandListState* state, ResourceCopyTa
 // Copies the source into a resource of the destination's own,
 // created or resized to suit it first.
 // False if there is no such resource to bind.
-bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info)
+bool ResourceCopyBase::CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info)
 {
 	// A failed recreate leaves the custom resource changed with no SetResource to invalidate after it:
 	invalidate_resolved_resources(state);
@@ -8766,7 +8768,7 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 // Nothing is copied and no resource is created.
 // At most it needs a view of the kind the destination's slot takes,
 // which BindCopyResult() creates when the source has none to reuse.
-void ResourceCopyOperation::ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info)
+void ResourceCopyBase::ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info)
 {
 	COMMAND_LIST_LOG(state, "  copying by reference (src_stride=%d src_offset=%d src_size=%d dst_size=%d)\n",
 		src_info->stride, src_info->offset, src_info->size, dst_info->size);
@@ -8793,7 +8795,7 @@ void ResourceCopyOperation::ReferenceSource(CommandListState* state, ResourceCop
 }
 
 // Binds whatever the copy or the reference produced to the destination slot.
-void ResourceCopyOperation::BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info)
+void ResourceCopyBase::BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info)
 {
 	if (!dst_info->view) {
 		// Described by the source either way:
@@ -8825,7 +8827,7 @@ void ResourceCopyOperation::BindCopyResult(CommandListState* state, ResourceCopy
 		SetViewportFromResource(state, dst_info->resource);
 }
 
-void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const ResourceCopyInfo& src_info)
+void ResourceCopyBase::CopyResourceToPool(CommandListState* state, const ResourceCopyInfo& src_info)
 {
 	CustomResourcePool* custom_resource_pool = dst.custom_resource_pool;
 
@@ -8847,7 +8849,7 @@ void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const Re
 	}
 }
 
-void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding)
+void ResourceCopyBase::SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding)
 {
 	if (!deferred) {
 		dst_target.SetResource(state, binding);
@@ -8869,10 +8871,12 @@ void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, Resource
 
 // Only the destinations that merely record a binding or fill a resource can leave the binds pending.
 // Any other one may bind an output over a resource a pending view reads, or change the viewport.
-bool ResourceCopyOperation::keeps_pending_binds()
+void ResourceCopyOperation::finalise()
 {
+	keeps_binds = false;
+
 	if (options & ResourceCopyOptions::SET_VIEWPORT)
-		return false;
+		return;
 
 	switch (dst.type) {
 		case ResourceCopyTargetType::SHADER_RESOURCE:
@@ -8880,13 +8884,11 @@ bool ResourceCopyOperation::keeps_pending_binds()
 		case ResourceCopyTargetType::CUSTOM_RESOURCE:
 		case ResourceCopyTargetType::VERTEX_BUFFER:
 		case ResourceCopyTargetType::INDEX_BUFFER:
-			return true;
+			keeps_binds = true;
 	}
-
-	return false;
 }
 
-void ResourceCopyOperation::run(CommandListState *state)
+void ResourceCopyOperation::Run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -8902,7 +8904,7 @@ void ResourceCopyOperation::run(CommandListState *state)
 	CopyResolvedSource(state, src_info);
 }
 
-void ResourceCopyOperation::CopyResolvedSource(CommandListState *state, const ResourceCopyInfo &src_info)
+void ResourceCopyBase::CopyResolvedSource(CommandListState *state, const ResourceCopyInfo &src_info)
 {
 	switch (dst.type)
 	{
@@ -9281,8 +9283,8 @@ void SlotRangeCopyOperation::BindSlotOp(CommandListState *state, SlotRangeBindin
 
 	op->src.SetCustomResource(source);
 	op->deferred = &binding;
-	// Same as ResourceCopyOperation::run() without the log line; its own
-	// lines are nested under the one above:
+	// Same as ResourceCopyOperation::Run() without the log line;
+	// its own lines are nested under the one above:
 	src_info.resource = op->src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &op->dst : nullptr);
 	state->extra_indent += 2;
 	op->CopyResourceToResource(state, src_info);
@@ -9379,7 +9381,7 @@ void SlotRangeCopyOperation::RunBind(CommandListState *state, unsigned first, un
 }
 
 // Hands one slot's contents to a regular single slot operation, which is what
-// ResourceCopyOperation::run() does for a slot source.
+// ResourceCopyOperation::Run() does for a slot source.
 void SlotRangeCopyOperation::FetchSlotOp(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource)
 {
 	ResourceCopyOperation *op = SlotOp(index, slot);
@@ -9449,7 +9451,7 @@ void SlotRangeCopyOperation::RunFetch(CommandListState *state, unsigned first, u
 	}
 }
 
-void SlotRangeCopyOperation::run(CommandListState *state)
+void SlotRangeCopyOperation::Run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -9606,7 +9608,7 @@ PoolRangeCopyOperation::Order PoolRangeCopyOperation::CopyOrder(int src_first, i
 	}
 }
 
-void PoolRangeCopyOperation::run(CommandListState *state)
+void PoolRangeCopyOperation::Run(CommandListState *state)
 {
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
