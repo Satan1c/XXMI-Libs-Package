@@ -174,7 +174,7 @@ bool ShaderBytecodeRecordStore::ensure_valid(bool create_if_missing)
 	if (!create_if_missing)
 		return false;
 
-	LogWarning("ShaderBytecodeRecord: %S not present or invalid, (re)creating\n", dat_path);
+	LogInfo("ShaderBytecodeRecord: %S not present or invalid, (re)creating\n", dat_path);
 	wipe_files();
 
 	return create_metadata();

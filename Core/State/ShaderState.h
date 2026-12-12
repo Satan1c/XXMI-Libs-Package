@@ -11,6 +11,8 @@ struct ShaderModelCacheEntry {
 
 struct ShaderState
 {
+	static constexpr uint64_t DEFAULT_SHADER_CACHE_READ_AHEAD = 128 * 1024;
+
 	wchar_t SHADER_PATH[PATH_CAPACITY]{};
 	wchar_t SHADER_CACHE_PATH[PATH_CAPACITY]{};
 	int EXPORT_HLSL = 0;		// 0=off, 1=HLSL only, 2=HLSL+OriginalASM, 3= HLSL+OriginalASM+recompiledASM
@@ -18,7 +20,7 @@ struct ShaderState
 	bool EXPORT_FIXED = false;
 	bool EXPORT_BINARY = false;
 	bool CACHE_SHADERS = false;
-	uint64_t SHADER_CACHE_READ_AHEAD = 0;	// bytes; the ini loader always sets it
+	uint64_t SHADER_CACHE_READ_AHEAD = DEFAULT_SHADER_CACHE_READ_AHEAD;	// bytes; the ini loader always sets it
 	bool DISABLE_REGEX_CACHE = false;
 	bool DumpUsage = false;
 	bool assemble_signature_comments{};

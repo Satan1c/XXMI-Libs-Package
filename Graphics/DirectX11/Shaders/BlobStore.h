@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include "../../../Core/BlobStoreFormat.h"
+#include "../../../Core/State/ShaderState.h"
 
 // Shared on-disk storage machinery for opaque payloads and caller-defined metadata, used by the packed shader caches (the ShaderRegex cache and the ShaderBytecodeRecord ledger).
 // BlobStore appends aligned blocks and reads bounded ranges without interpreting their contents.
@@ -104,7 +105,7 @@ public:
 	// and the upper bound keeps a fat-fingered value from turning one miss into a multi-megabyte read.
 	static constexpr uint64_t read_ahead_min() { return 0; }
 	static constexpr uint64_t read_ahead_max() { return 4 * 1024 * 1024; }
-	static constexpr uint64_t read_ahead_default() { return 128 * 1024; }
+	static constexpr uint64_t read_ahead_default() { return ShaderState::DEFAULT_SHADER_CACHE_READ_AHEAD; }
 	static uint64_t clamp_read_ahead(uint64_t v)
 	{
 		return v < read_ahead_min() ? read_ahead_min()
