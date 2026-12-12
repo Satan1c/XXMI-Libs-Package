@@ -12,6 +12,7 @@
 #include "Commands/Override.h"
 #include "IniHandler.h"
 #include "Shaders/ShaderRegex.h"
+#include "Shaders/ShaderBytecodeRecord.h"
 #include "Diagnostics/profiling.h"
 #include "../../Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "dll_log.hpp"
@@ -217,6 +218,8 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// so instead of blocking the draw thread with a full metadata rewrite per shader we defer to here:
 	if (!shader_regex_cache_flush())
 		LogWarning("ShaderRegexCache: per-frame flush FAILED\n");
+	if (!shader_bytecode_record_flush())
+		LogWarning("ShaderBytecodeRecord: per-frame flush FAILED\n");
 
 	uint64_t system_tick_count = GetSystemTicks();
 

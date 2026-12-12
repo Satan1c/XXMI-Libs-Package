@@ -45,6 +45,7 @@ add_library(xxmi_core STATIC
   Core/Hash.cpp
   Core/PoolIndex.cpp
   Core/ShaderRegexCacheFormat.cpp
+  Core/ShaderBytecodeRecordFormat.cpp
   Core/Commands/CopyCommandList.cpp
   Core/BindHazardBarrier.cpp
   Core/BoundSlotTable.cpp

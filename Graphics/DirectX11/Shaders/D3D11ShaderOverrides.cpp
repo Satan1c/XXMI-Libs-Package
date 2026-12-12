@@ -5,6 +5,7 @@
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"
 #include "ShaderRegex.h"
+#include "ShaderBytecodeRecord.h"
 
 ID3D11VertexShader* xxmi::d3d11::D3D11Context::SwitchVSShader(ID3D11VertexShader *shader)
 {
@@ -153,6 +154,19 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		break;
 	case ShaderRegexCache::NO_CACHE:
 		LogInfo("Performing deferred shader analysis on %S %016I64x...\n", shader_type, hash);
+
+		// Preserve the original bytecode in the ShaderBytecodeRecord ledger so the async pre-deferred analysis workers and frame analysis can get it back later,
+		// even after the regex cache generation is wiped.
+		// The ledger deduplicates by (stage, hash),
+		// so a re-analysis after a generation change just bumps the record's access count:
+		{
+			const void *raw = orig_info->byteCode->GetBufferPointer();
+			size_t raw_size = orig_info->byteCode->GetBufferSize();
+			std::vector<uint8_t> original_bytecode(
+					static_cast<const uint8_t *>(raw),
+					static_cast<const uint8_t *>(raw) + raw_size);
+			shader_bytecode_record_save(hash, shader_type, &original_bytecode);
+		}
 
 		// Detect shader model
 		auto it = G->shaders.mShaderModelCache.find(hash);

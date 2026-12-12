@@ -169,6 +169,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexCache.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderStore.cpp" />
     <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp" />
     <ClCompile Include="..\..\Core\Runtime\FlowControl.cpp" />
@@ -210,6 +211,7 @@
     <ClCompile Include="..\..\Core\Hash.cpp" />
     <ClCompile Include="..\..\Core\PoolIndex.cpp" />
     <ClCompile Include="..\..\Core\ShaderRegexCacheFormat.cpp" />
+    <ClCompile Include="..\..\Core\ShaderBytecodeRecordFormat.cpp" />
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp" />
     <ClCompile Include="..\..\Core\BindHazardBarrier.cpp" />
     <ClCompile Include="..\..\Core\BoundSlotTable.cpp" />
@@ -319,6 +321,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderStore.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h" />
     <ClInclude Include="Os\vkeys.h" />
     <ClInclude Include="..\..\Script\Commands\CommandRegistry.h" />
     <ClInclude Include="..\..\Core\Runtime\FlowControl.h" />
@@ -356,6 +359,7 @@
     <ClInclude Include="..\..\Graphics\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\ShaderRegexText.h" />
     <ClInclude Include="..\..\Core\ShaderRegexCacheFormat.h" />
+    <ClInclude Include="..\..\Core\ShaderBytecodeRecordFormat.h" />
     <ClInclude Include="..\..\Core\ShaderStage.h" />
     <ClInclude Include="..\..\Core\TextCompare.h" />
     <ClInclude Include="..\..\Core\ClipToLines.h" />

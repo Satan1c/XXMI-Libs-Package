@@ -105,6 +105,9 @@ xxmi_add_test(ShaderRegexTextTests
 xxmi_add_test(ShaderRegexCacheFormatTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexCacheFormatTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/ShaderRegexCacheFormat.cpp)
+xxmi_add_test(ShaderBytecodeRecordFormatTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderBytecodeRecordFormatTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/ShaderBytecodeRecordFormat.cpp)
 xxmi_add_test(ClipToLinesTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ClipToLinesTests.cpp)
 xxmi_add_test(CoreStateTests

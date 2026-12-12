@@ -26,6 +26,7 @@
 #include "D3D11DispatchDevice.h"
 #include "Diagnostics/Hunting.h"
 #include "Shaders/ShaderRegex.h"
+#include "Shaders/ShaderBytecodeRecord.h"
 #include "../../Platform/Windows/Os/cursor.h"
 #include <chrono>
 
@@ -5160,6 +5161,8 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	// so a subsequent (non-generation-changing) reload doesn't lose records that were still sitting in the dirty buffer:
 	if (!shader_regex_cache_flush())
 		LogWarning("ShaderRegexCache: reload flush FAILED\n");
+	if (!shader_bytecode_record_flush())
+		LogWarning("ShaderBytecodeRecord: reload flush FAILED\n");
 
 	// Execute the [Constants] command list in the immediate context to
 	// initialise iniParams and perform any other custom initialisation the
