@@ -128,6 +128,11 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	vector<byte_t> patched_bytecode;
 	vector<char> asm_vector;
 
+	// cache_reason is only used on the NO_CACHE path,
+	// where it distinguishes an ordinary cold miss from a disabled cache or a metadata file we could not use - all of which fall through to the same full analysis below,
+	// but only one of which is worth noticing:
+	ShaderRegexCacheFailureReason cache_reason = ShaderRegexCacheFailureReason::NONE;
+
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	// Faster than catching an out_of_range exception from .at():
@@ -142,11 +147,6 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	// Remember that we have analysed this one so we don't check it again
 	// (until config reload) regardless of whether we patch it or not:
 	orig_info->deferred_replacement_processed = true;
-
-	// cache_reason is only used on the NO_CACHE path,
-	// where it distinguishes an ordinary cold miss from a disabled cache or a metadata file we could not use - all of which fall through to the same full analysis below,
-	// but only one of which is worth noticing:
-	ShaderRegexCacheFailureReason cache_reason = ShaderRegexCacheFailureReason::NONE;
 
 	switch (load_shader_regex_cache(hash, shader_type, &patched_bytecode, &tagline, &cache_reason)) {
 	case ShaderRegexCache::NO_MATCH:
