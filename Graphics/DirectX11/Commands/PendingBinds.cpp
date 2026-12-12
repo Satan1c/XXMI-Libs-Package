@@ -18,7 +18,8 @@ static int stage_index(wchar_t shader_type)
 	return -1;
 }
 
-// An unknown stage letter is left to the caller, which binds the slot on its own and reports it there.
+// An unknown stage letter is left to the caller: it binds the slot on its own,
+// and that setter reports the stage (LogUnknownShaderType in CommandList.cpp).
 static void log_slot_out_of_range(wchar_t shader_type, unsigned slot)
 {
 	LogOverlay(LOG_DIRE, "BUG: Slots %u..%u of \"%C\" are out of range\n", slot, slot + 1, shader_type);
