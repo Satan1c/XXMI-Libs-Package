@@ -194,13 +194,14 @@ bool ShaderRegexCacheStore::ensure_valid(bool create_if_missing, ShaderRegexCach
 
 	shader_regex_cache_get_paths(dat_path, blob_path);
 
-	// Sampled before anything below can wipe it, to tell a cold start from a damaged file in the log:
-	const bool metadata_exists = GetFileAttributesW(dat_path) != INVALID_FILE_ATTRIBUTES;
 	*failure_reason = ShaderRegexCacheFailureReason::NONE;
 	if (blob.set_path(blob_path))
 		reset_state();
 	blob.set_read_ahead(G->shaders.SHADER_CACHE_READ_AHEAD);
 	metadata_path = dat_path;
+
+	// A loaded store means the file was present until the wipe below:
+	const bool was_loaded = loaded;
 
 	// We may already have the cache loaded from a previous config reload.
 	// If the ShaderRegex generation changed since then it's all stale:
@@ -240,6 +241,9 @@ bool ShaderRegexCacheStore::ensure_valid(bool create_if_missing, ShaderRegexCach
 
 	if (!create_if_missing)
 		return false;
+
+	// Probed here, not per call: the caller holds the global lock.
+	const bool metadata_exists = was_loaded || GetFileAttributesW(dat_path) != INVALID_FILE_ATTRIBUTES;
 
 	// A cold start or a generation change is expected and only worth an Info line;
 	// a file that exists but cannot be used is worth a warning:
