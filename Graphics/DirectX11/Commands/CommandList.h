@@ -1301,6 +1301,9 @@ public:
 	// then releases what the caller got from GetResource():
 	void CopyResolvedSource(CommandListState* state, const ResourceCopyInfo& src_info);
 
+protected:
+	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding);
+
 private:
 	// src_info by value: each destination refines its own copy of it.
 	void CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info);
@@ -1312,7 +1315,6 @@ private:
 	bool CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
-	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding);
 };
 
 class ResourceCopyOperation : public D3D11Command<ResourceCopyOperation, ResourceCopyBase> {

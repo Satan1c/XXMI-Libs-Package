@@ -487,3 +487,8 @@ bool CommandListState::ScriptLogEnabled() const
 	// FrameAnalysisLog only writes in these two cases, so anything else would be dropped:
 	return G->analysis.analyse_frame || gLogVerbosity >= LogVerbosity::DEBUG;
 }
+
+bool HasPendingBinds(const CommandListState *state)
+{
+	return !state->mContext->mPendingBinds.Empty();
+}

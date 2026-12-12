@@ -130,8 +130,7 @@ xxmi::ScriptRunObserver &D3D11Observer();
 // Flushes for a run, and drops the resolves the bind order would make stale:
 void FlushD3D11ScriptSlots(CommandListState *state);
 void FlushD3D11ScriptState(CommandListState *state);
-// Defined in D3D11Context.h, which this header cannot include:
-inline bool HasPendingBinds(const CommandListState *state);
+bool HasPendingBinds(const CommandListState *state);
 
 // The entry point of every D3D11 command: one virtual call, then a direct call to Derived::Run().
 // A Core command cannot touch D3D11, so it runs without this and needs no flush.

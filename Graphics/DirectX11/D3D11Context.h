@@ -1340,8 +1340,3 @@ public:
 };
 
 }
-
-inline bool HasPendingBinds(const CommandListState *state)
-{
-	return !state->mContext->mPendingBinds.Empty();
-}
