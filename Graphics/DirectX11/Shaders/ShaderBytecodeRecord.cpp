@@ -185,6 +185,7 @@ bool ShaderBytecodeRecordStore::ensure_valid(const ShaderCacheConfig &cfg, bool 
 	return create_metadata();
 }
 
+// Reads G through shader_cache_config_snapshot(), so the caller must hold G->locks.mCriticalSection.
 bool ShaderBytecodeRecordStore::load(UINT64 hash, const wchar_t *shader_type, std::vector<uint8_t> *bytecode)
 {
 	ShaderBytecodeRecordEntry *record;
