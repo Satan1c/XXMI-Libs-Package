@@ -1081,12 +1081,15 @@ void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 		return;
 
 	saved_this = state->this_target;
+	TextureOverrideMatches matches;
+	std::optional<ResourceCopyTarget> range_target;
 	for (unsigned s = 0; s < count; s++) {
-		TextureOverrideMatches matches;
+		matches.clear();
+
 		// Each slot or element of a range is checked through a local target,
 		// rather than rewriting the command's own, which every context
 		// running it shares:
-		std::optional<ResourceCopyTarget> range_target;
+		range_target.reset();
 		if (target.IsRange())
 			range_target.emplace();
 		ResourceCopyTarget &checked = target.IsRange() ? *range_target : target;
@@ -1103,7 +1106,8 @@ void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 			range_target->type = target.type;
 			range_target->shader_type = target.shader_type;
 			range_target->slot = (unsigned)first + s;
-			COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(*range_target, range_target->slot).c_str());
+			if (G->analysis.analyse_frame || gLogDebug)
+				COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(*range_target, range_target->slot).c_str());
 		}
 
 		// A "this" resolved for the previous target would answer for this one:
