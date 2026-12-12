@@ -826,6 +826,9 @@
     <ClInclude Include="..\..\Core\SpareBuffer.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\CacheReadTypes.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h">
       <Filter>Core</Filter>
     </ClInclude>

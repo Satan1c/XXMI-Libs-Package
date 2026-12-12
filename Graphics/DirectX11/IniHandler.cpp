@@ -6,6 +6,7 @@
 #include "../../Script/Commands/CommandRegistry.h"
 #include "../../Script/Host/IniHost.h"
 #include "../../Core/BindHazardBarrier.h"
+#include "../../Core/CacheReadTypes.h"
 
 #include <algorithm>
 #include <iterator>
@@ -4413,20 +4414,15 @@ static void LoadRenderingGlobals()
 
 	if (GetIniStringAndLog(L"Rendering", L"cache_resource_data", 0, setting, MAX_PATH)) {
 		if (wcscmp(setting, L"none") == 0)
-			G->resources.cache_resource_data = DataCacheBindFlags::INVALID;
+			user_cache_resource_data = DataCacheBindFlags::INVALID;
 		else
-			G->resources.cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
+			user_cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
 				(DataCacheBindFlagNames, setting, nullptr);
 	}
 
 	G->resources.track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, nullptr);
-	// Force enable IB and VB data caching, since efficient region hashing requires data to be in RAM.
-	if (G->resources.track_region_hashes) {
-		G->resources.cache_resource_data |= DataCacheBindFlags::INDEX_BUFFER;
-		G->resources.cache_resource_data |= DataCacheBindFlags::VERTEX_BUFFER;
-		// CB caching is not really required, but lets keep it there until everyone gets updated EFMI and XXMI Launcher.
-		G->resources.cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
-	}
+	// The buffer types region hashing needs in RAM are only known once every command list is parsed.
+	ClearRegionHashTypes();
 
 	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, nullptr);
 	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, nullptr);
@@ -4585,6 +4581,16 @@ static void LoadClearUavFloatCommandListGlobals()
 {
 	G->runtime_d3d11.clear_uav_float_command_list.clear();
 	G->runtime_d3d11.post_clear_uav_float_command_list.clear();
+}
+
+// What the user wrote in cache_resource_data, kept apart from the types region hashing adds on top.
+static DataCacheBindFlags user_cache_resource_data = DataCacheBindFlags::INVALID;
+
+// Caching a buffer type diverts every Map of it, so region hashing only caches what the loaded INIs hash.
+static void apply_cache_resource_data()
+{
+	G->resources.cache_resource_data = xxmi::EffectiveCacheTypes(user_cache_resource_data,
+			G->resources.track_region_hashes, RegionHashTypes());
 }
 
 void LoadConfigFile()
@@ -4838,6 +4844,7 @@ void LoadConfigFile()
 	// Every command list is parsed now, so bind flags can be resolved
 	// through chains of custom resource references:
 	PropagateDeferredBindFlags();
+	apply_cache_resource_data();
 
 	LogInfo("\n");
 

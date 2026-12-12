@@ -1,0 +1,40 @@
+#pragma once
+
+#include "State/ResourceState.h"
+
+namespace xxmi {
+
+// The buffer types that region hashes and store read from the resource data cache.
+// Collected while the command lists are parsed.
+class CacheReadTypes {
+public:
+	void Clear() { mTypes = DataCacheBindFlags::INVALID; }
+
+	void Note(DataCacheBindFlags types) { mTypes |= types; }
+
+	// The draw time consumers of region hashes only hash vertex and index buffers:
+	// the TextureOverride match, the hunting overlay and frame analysis.
+	// The last two can be switched on after load, so these two types are always included.
+	DataCacheBindFlags Types() const
+	{
+		DataCacheBindFlags types = mTypes;
+
+		types |= DataCacheBindFlags::VERTEX_BUFFER;
+		types |= DataCacheBindFlags::INDEX_BUFFER;
+		return types;
+	}
+
+private:
+	DataCacheBindFlags mTypes = DataCacheBindFlags::INVALID;
+};
+
+// Caching a buffer type diverts every Map of it, so region hashing only adds what the loaded INIs read.
+inline DataCacheBindFlags EffectiveCacheTypes(DataCacheBindFlags user, bool track_region_hashes, DataCacheBindFlags read_types)
+{
+	if (track_region_hashes)
+		user |= read_types;
+
+	return user;
+}
+
+} // namespace xxmi

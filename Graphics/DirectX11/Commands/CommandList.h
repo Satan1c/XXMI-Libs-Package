@@ -1105,6 +1105,11 @@ private:
 	CommandListVariable* static_pool_variable = nullptr;
 };
 
+// Buffer types that region hashes and store read from the data cache, collected while the command lists are parsed.
+void ClearRegionHashTypes();
+void NoteCacheReadTarget(const ResourceCopyTarget &target);
+DataCacheBindFlags RegionHashTypes();
+
 enum class ResourceCopyOptions {
 	INVALID         = 0b0000000000000000,
 
