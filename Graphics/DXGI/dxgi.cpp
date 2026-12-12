@@ -14,6 +14,7 @@
 #include "addon_manager.hpp"
 
 #include "../DirectX11/D3D11SwapChain.h"
+#include "../DirectX11/InitializeDLL.h"
 
 extern bool is_windows7();
 

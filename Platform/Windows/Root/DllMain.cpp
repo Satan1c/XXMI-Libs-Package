@@ -1,5 +1,5 @@
-#include "DllMain.h"
 #include "DllMainCommon.h"
+#include "../../../Graphics/DirectX11/InitializeDLL.h"
 
 #include "../Os/ReShadeRuntime.hpp"
 

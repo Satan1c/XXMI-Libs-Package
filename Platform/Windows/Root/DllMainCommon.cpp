@@ -10,6 +10,7 @@
 #include "../../../Graphics/DirectX11/globals.h"
 #include "../../../Graphics/DirectX11/IniHandler.h"
 #include "../../../Script/Host/IniHost.h"
+#include "../Os/ModuleHandle.h"
 #include "../Os/ReShadeRuntime.hpp"
 
 // The Log file and the Globals are both used globally.
@@ -32,18 +33,6 @@ CoreState& core_state()
 FILE* LogFile = 0;		// off by default.
 bool gLogDebug = false;
 LogVerbosity gLogVerbosity = LogVerbosity::INVALID;
-
-// This critical section must be held to avoid race conditions when creating any resource.
-// The nvapi functions used to set the resource creation mode affect global state.
-// If multiple threads create resources simultaneously,
-// a StereoMode override or stereo/mono copy on one thread could affect another.
-// This should be taken before setting the surface creation mode,
-// and released only after it has been restored.
-// If the creation mode is not being set,
-// it should still be taken around the actual CreateXXX call.
-CRITICAL_SECTION resource_creation_mode_lock;
-
-HMODULE migoto_handle = nullptr;
 
 std::filesystem::path gDllPath;
 std::filesystem::path gExePath;

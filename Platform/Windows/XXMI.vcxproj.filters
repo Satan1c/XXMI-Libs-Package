@@ -22,6 +22,9 @@
     <ClCompile Include="Os\lock.cpp">
       <Filter>OS Services</Filter>
     </ClCompile>
+    <ClCompile Include="Os\ModuleHandle.cpp">
+      <Filter>OS Services</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Context.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
@@ -367,6 +370,9 @@
     <ClInclude Include="Os\lock.h">
       <Filter>OS Services</Filter>
     </ClInclude>
+    <ClInclude Include="Os\ModuleHandle.h">
+      <Filter>OS Services</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Context.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
@@ -436,7 +442,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\IniHandler.h">
       <Filter>Configuration</Filter>
     </ClInclude>
-    <ClInclude Include="Root\DllMain.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\InitializeDLL.h">
       <Filter>Composition Root</Filter>
     </ClInclude>
     <ClInclude Include="Root\DllMainCommon.h">

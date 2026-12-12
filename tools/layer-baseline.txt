@@ -1,7 +1,3 @@
-# Graphics/DirectX11 including the composition root (DllMain.h).
-# The rules forbid it; the next stage moves the globals it carries.
-Graphics/DirectX11/globals.h -> ../../Platform/Windows/Root/DllMain.h
-
 [unresolved]
 # Quoted includes that resolve to no file in this checkout: vcpkg
 # (DirectXTK, DirectXMath) and Windows SDK headers, the generated

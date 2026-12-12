@@ -1,6 +1,7 @@
 #include "../Os/ReShadeRuntime.hpp"
 
 #include "DllMainCommon.h"
+#include "../Os/ModuleHandle.h"
 #include "../../../Graphics/DirectX11/util.h"
 
 static bool InitializeHooksLog()

@@ -13,6 +13,16 @@
 #include "D3D11Device.h"
 #include "D3D11Context.h"
 
+// This critical section must be held to avoid race conditions when creating any resource.
+// The nvapi functions used to set the resource creation mode affect global state.
+// If multiple threads create resources simultaneously,
+// a StereoMode override or stereo/mono copy on one thread could affect another.
+// This should be taken before setting the surface creation mode,
+// and released only after it has been restored.
+// If the creation mode is not being set,
+// it should still be taken around the actual CreateXXX call.
+CRITICAL_SECTION resource_creation_mode_lock;
+
 // Sometimes game directories get funny permissions that cause us problems. I
 // have no clue how or why this happens, and the usual way to deal with it is
 // to recursively reset the permissions and ownership on the game directory

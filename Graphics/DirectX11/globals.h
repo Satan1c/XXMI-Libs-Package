@@ -9,7 +9,6 @@
 #include <unordered_set>
 #include <memory>
 
-#include "../../Platform/Windows/Root/DllMain.h"
 #include "DirectXMath.h"
 #include "util.h"
 #include "../../HLSLDecompiler/DecompileHLSL.h"
@@ -20,9 +19,8 @@
 #include "Commands/CommandList.h"
 #include "Diagnostics/profiling.h"
 #include "../../Platform/Windows/Os/lock.h"
+#include "../../Platform/Windows/Os/ModuleHandle.h"
 #include "../../Graphics/DirectX11/Input/input.h"
-
-extern HMODULE migoto_handle;
 
 static_assert(PATH_CAPACITY == MAX_PATH);
 

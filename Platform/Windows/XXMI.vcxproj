@@ -157,6 +157,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\IniHandler.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Input\input.cpp" />
     <ClCompile Include="Os\lock.cpp" />
+    <ClCompile Include="Os\ModuleHandle.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\Override.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp" />
@@ -267,7 +268,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.h" />
     <ClInclude Include="Os\cursor.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.h" />
-    <ClInclude Include="Root\DllMain.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\InitializeDLL.h" />
     <ClInclude Include="Root\DllMainCommon.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
@@ -281,6 +282,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\IniHandler.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Input\input.h" />
     <ClInclude Include="Os\lock.h" />
+    <ClInclude Include="Os\ModuleHandle.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />

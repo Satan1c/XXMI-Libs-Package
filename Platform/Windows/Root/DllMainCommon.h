@@ -8,7 +8,6 @@
 
 #include "../../../Script/Ini/IniConfig.h"
 
-extern HMODULE migoto_handle;
 extern std::filesystem::path gDllPath;
 extern std::filesystem::path gExePath;
 extern IniConfig gConfig;

@@ -12,6 +12,7 @@
 //#include "addon_manager.hpp"
 
 #include "D3D11Device.h"
+#include "InitializeDLL.h"
 
  // Only where _DEBUG_LAYER=1, typically debug builds.  Set the flags to
  // enable GPU debugging.  This makes the GPU dramatically slower but can
