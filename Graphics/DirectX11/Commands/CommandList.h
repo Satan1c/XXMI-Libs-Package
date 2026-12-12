@@ -1627,7 +1627,7 @@ public:
 
 	wstring ini_section;
 
-	void run(xxmi::ExecutionContext &context) override;
+	void run(xxmi::ExecutionContext &execution_context) override;
 
 	bool CalculateCopyRegion(
 		const D3D11_BUFFER_DESC& desc,

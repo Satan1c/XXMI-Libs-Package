@@ -1383,9 +1383,9 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 	}
 }
 
-void StoreCommand::run(xxmi::ExecutionContext &context)
+void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 {
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
+	CommandListState *state = EnterD3D11Command(execution_context, keeps_binds);
 
 	xxmi::d3d11::D3D11Context* context = state->mContext;
 	ID3D11DeviceContext* orig_context = state->mOrigContext1;

@@ -113,12 +113,12 @@ public:
 	virtual void finalise() {}
 	virtual bool optimise(xxmi::d3d11::D3D11Device *device) { return false; }
 	virtual bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) { return false; }
+protected:
 	// Only true for a command that neither depends on nor changes the real bindings,
 	// except through the points that flush for themselves,
 	// such as ResourceCopyTarget::GetResource() and SetResource().
 	// Anything else has them flushed before it runs, by EnterD3D11Command().
-	// Set by the constructor, or by finalise() when it depends on the parsed fields:
-protected:
+	// Set by the constructor, or by finalise() when it depends on the parsed fields.
 	bool keeps_binds = false;
 };
 
