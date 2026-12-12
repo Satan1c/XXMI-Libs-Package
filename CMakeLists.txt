@@ -56,7 +56,11 @@ add_library(xxmi_core STATIC
   Core/Overrides/KeyOverride.cpp
   Core/Overrides/PresetOverride.cpp
   Core/Overrides/OverrideTransition.cpp
-  Core/Overrides/OverrideGlobalSave.cpp)
+  Core/Overrides/OverrideGlobalSave.cpp
+  Core/Hunting/HuntingToggles.cpp
+  Core/Hunting/TuneValues.cpp
+  Core/Hunting/MarkingModeCycle.cpp
+  Core/Hunting/HuntingBuffers.cpp)
 target_link_libraries(xxmi_core PUBLIC xxmi_portable)
 
 add_library(xxmi_script STATIC

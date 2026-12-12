@@ -214,6 +214,10 @@
     <ClCompile Include="..\..\Core\Overrides\PresetOverride.cpp" />
     <ClCompile Include="..\..\Core\Overrides\OverrideTransition.cpp" />
     <ClCompile Include="..\..\Core\Overrides\OverrideGlobalSave.cpp" />
+    <ClCompile Include="..\..\Core\Hunting\HuntingToggles.cpp" />
+    <ClCompile Include="..\..\Core\Hunting\TuneValues.cpp" />
+    <ClCompile Include="..\..\Core\Hunting\MarkingModeCycle.cpp" />
+    <ClCompile Include="..\..\Core\Hunting\HuntingBuffers.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -374,6 +378,12 @@
     <ClInclude Include="..\..\Core\Overrides\PresetOverride.h" />
     <ClInclude Include="..\..\Core\Overrides\OverrideTransition.h" />
     <ClInclude Include="..\..\Core\Overrides\OverrideGlobalSave.h" />
+    <ClInclude Include="..\..\Core\Hunting\HuntingGate.h" />
+    <ClInclude Include="..\..\Core\Hunting\HuntingToggles.h" />
+    <ClInclude Include="..\..\Core\Hunting\TuneValues.h" />
+    <ClInclude Include="..\..\Core\Hunting\MarkingModeCycle.h" />
+    <ClInclude Include="..\..\Core\Hunting\HuntingBuffers.h" />
+    <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Root\DirectX11.rc" />

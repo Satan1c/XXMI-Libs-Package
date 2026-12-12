@@ -349,6 +349,18 @@
     <ClCompile Include="..\..\Core\Overrides\OverrideGlobalSave.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Hunting\HuntingToggles.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Hunting\TuneValues.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Hunting\MarkingModeCycle.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Hunting\HuntingBuffers.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\BindHazardBarrier.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -821,6 +833,24 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Overrides\OverrideGlobalSave.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Hunting\HuntingGate.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Hunting\HuntingToggles.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Hunting\TuneValues.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Hunting\MarkingModeCycle.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Hunting\HuntingBuffers.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h">
       <Filter>Core</Filter>
     </ClInclude>
   </ItemGroup>

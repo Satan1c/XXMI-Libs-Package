@@ -270,6 +270,10 @@ set(XXMI_D3D11_SOURCES
   "Core/Overrides/PresetOverride.cpp"
   "Core/Overrides/OverrideTransition.cpp"
   "Core/Overrides/OverrideGlobalSave.cpp"
+  "Core/Hunting/HuntingToggles.cpp"
+  "Core/Hunting/TuneValues.cpp"
+  "Core/Hunting/MarkingModeCycle.cpp"
+  "Core/Hunting/HuntingBuffers.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES

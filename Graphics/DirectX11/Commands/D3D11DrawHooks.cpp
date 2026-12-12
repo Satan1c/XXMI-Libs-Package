@@ -1,6 +1,7 @@
 #include <d3d11_3.h>
 
 #include "../Diagnostics/Hunting.h"
+#include "../../../Core/Hunting/VisitedBuffers.h"
 #include "../../Common/log.h"
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"
@@ -139,7 +140,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 				// Register Vertex Buffers hashes under the same lock.
 				EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 				for (UINT i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
-					RegisterVisitedVertexBufferNoLock(mCurrentVertexBuffers[i], i);
+					xxmi::hunting::RegisterVisitedVertexBufferNoLock(G->hunting, G->timing.frame_no, mCurrentVertexBuffers[i], i);
 				}
 				LeaveCriticalSection(&G->locks.mCriticalSection);
 			}

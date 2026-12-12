@@ -13,6 +13,11 @@
 #include "../../../Graphics/DirectX11/Input/input.h"
 #include "../globals.h"
 #include "../D3D11DispatchDevice.h"
+#include "../../../Core/Hunting/HuntingBuffers.h"
+#include "../../../Core/Hunting/HuntingToggles.h"
+#include "../../../Core/Hunting/MarkingModeCycle.h"
+#include "../../../Core/Hunting/TuneValues.h"
+#include "../../../Core/Hunting/VisitedBuffers.h"
 #include "../IniHandler.h"
 #include "../../../D3D_Shaders/stdafx.h"
 #include "../Commands/CommandList.h"
@@ -1202,24 +1207,6 @@ static void ReloadFixes(void *private_data)
 	}
 }
 
-static void DisableFix(void *private_data)
-{
-	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
-		return;
-
-	LogInfo("show_original pressed - switching to original shaders\n");
-	G->hunting.fix_enabled = false;
-}
-
-static void EnableFix(void *private_data)
-{
-	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
-		return;
-
-	LogInfo("show_original released - switching to replaced shaders\n");
-	G->hunting.fix_enabled = true;
-}
-
 static void _AnalyseFrameStop()
 {
 	G->analysis.analyse_frame = false;
@@ -1327,35 +1314,6 @@ static void FreezePerf(void *private_data)
 
 	if (Profiling::freeze)
 		LogInfoW(L"%s", Profiling::text.c_str());
-}
-
-static void DisableDeferred(void *private_data)
-{
-	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
-		return;
-
-	LogInfo("Disabling execution of deferred command lists\n");
-	G->resources.deferred_contexts_enabled = false;
-}
-
-static void EnableDeferred(void *private_data)
-{
-	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
-		return;
-
-	LogInfo("Enabling execution of deferred command lists\n");
-	G->resources.deferred_contexts_enabled = true;
-}
-
-static void NextMarkingMode(void *private_data)
-{
-	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
-		return;
-
-	G->hunting.marking_mode = (MarkingMode)((int)G->hunting.marking_mode + 1);
-
-	if (G->hunting.marking_mode >= MarkingMode::INVALID)
-		G->hunting.marking_mode = MarkingMode::SKIP;
 }
 
 template <typename ItemType>
@@ -1869,42 +1827,12 @@ static void MarkRenderTarget(void *private_data)
 }
 
 
-static void TuneUp(void *private_data)
-{
-	intptr_t index = (intptr_t)private_data;
-
-	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
-		return;
-
-	G->runtime.gTuneValue[index] += G->runtime.gTuneStep;
-	LogInfo("> Value %Ii tuned to %f\n", index + 1, G->runtime.gTuneValue[index]);
-}
-
-static void TuneDown(void *private_data)
-{
-	intptr_t index = (intptr_t)private_data;
-
-	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
-		return;
-
-	G->runtime.gTuneValue[index] -= G->runtime.gTuneStep;
-	LogInfo("> Value %Ii tuned to %f\n", index + 1, G->runtime.gTuneValue[index]);
-}
-
-
 // Start with a fresh set of shaders in the scene - either called explicitly
 // via keypress, or after no hunting for 1 minute (see comment in RunFrameActions)
 // Caller must have taken G->locks.mCriticalSection (if enabled)
 void TimeoutHuntingBuffers()
 {
-	G->hunting.mVisitedVertexBuffers.clear();
-	G->hunting.mVisitedIndexBuffers.clear();
-	G->hunting.mVisitedVertexShaders.clear();
-	G->hunting.mVisitedPixelShaders.clear();
-	G->hunting.mVisitedComputeShaders.clear();
-	G->hunting.mVisitedGeometryShaders.clear();
-	G->hunting.mVisitedDomainShaders.clear();
-	G->hunting.mVisitedHullShaders.clear();
+	xxmi::hunting::TimeoutHuntingBuffers(G->hunting);
 	G->hunting_d3d11.mVisitedRenderTargets.clear();
 }
 
@@ -1952,15 +1880,6 @@ static void DoneHunting(void *private_data)
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
-static void ToggleHunting(void *private_data)
-{
-	if (G->hunting.hunting == HUNTING_MODE_ENABLED)
-		G->hunting.hunting = HUNTING_MODE_SOFT_DISABLED;
-	else
-		G->hunting.hunting = HUNTING_MODE_ENABLED;
-	LogInfo("> Hunting toggled to %d\n", G->hunting.hunting);
-}
-
 void ParseHuntingSection()
 {
 	intptr_t i;
@@ -2006,7 +1925,7 @@ void ParseHuntingSection()
 	}
 
 	// Let's also allow an easy toggle of hunting itself, for speed and playability.
-	RegisterIniKeyBinding(L"Hunting", L"toggle_hunting", ToggleHunting, nullptr, noRepeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"toggle_hunting", xxmi::hunting::ToggleHunting, nullptr, noRepeat, nullptr);
 
 	repeat = GetIniInt(L"Hunting", L"repeat_rate", repeat, nullptr);
 
@@ -2016,7 +1935,7 @@ void ParseHuntingSection()
 	new_marking_mode = GetIniEnumClass(L"Hunting", L"marking_mode", MarkingMode::INVALID, nullptr, MarkingModeNames);
 	if (new_marking_mode != prev_marking_mode)
 		G->hunting.marking_mode = prev_marking_mode = new_marking_mode;
-	RegisterIniKeyBinding(L"Hunting", L"next_marking_mode", NextMarkingMode, nullptr, noRepeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"next_marking_mode", xxmi::hunting::NextMarkingMode, nullptr, noRepeat, nullptr);
 
 	if (GetIniStringAndLog(L"Hunting", L"marking_actions", 0, buf, MAX_PATH)) {
 		G->hunting.marking_actions = parse_enum_option_string<const wchar_t *, MarkingAction>
@@ -2067,7 +1986,7 @@ void ParseHuntingSection()
 
 	RegisterIniKeyBinding(L"Hunting", L"reload_fixes", ReloadFixes, nullptr, noRepeat, nullptr);
 
-	G->hunting.show_original_enabled = RegisterIniKeyBinding(L"Hunting", L"show_original", DisableFix, EnableFix, noRepeat, nullptr);
+	G->hunting.show_original_enabled = RegisterIniKeyBinding(L"Hunting", L"show_original", xxmi::hunting::DisableFix, xxmi::hunting::EnableFix, noRepeat, nullptr);
 
 	G->analysis.frame_analysis_registered = RegisterIniKeyBinding(L"Hunting", L"analyse_frame", AnalyseFrame, AnalyseFrameStop, noRepeat, nullptr);
 	if (GetIniStringAndLog(L"Hunting", L"analyse_options", 0, buf, MAX_PATH)) {
@@ -2077,17 +1996,17 @@ void ParseHuntingSection()
 		G->analysis.def_analyse_options = FrameAnalysisOptions::INVALID;
 
 	// Quick hacks to see if DX11 features that we only have limited support for are responsible for anything important:
-	RegisterIniKeyBinding(L"Hunting", L"kill_deferred", DisableDeferred, EnableDeferred, noRepeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"kill_deferred", xxmi::hunting::DisableDeferred, xxmi::hunting::EnableDeferred, noRepeat, nullptr);
 
 	G->runtime.ENABLE_TUNE = GetIniBool(L"Hunting", L"tune_enable", false, nullptr);
 	G->runtime.gTuneStep = GetIniFloat(L"Hunting", L"tune_step", 1.0f, nullptr);
 
 	for (i = 0; i < 4; i++) {
 		_snwprintf(buf, 16, L"tune%Ii_up", i + 1);
-		RegisterIniKeyBinding(L"Hunting", buf, TuneUp, nullptr, repeat, (void*)i);
+		RegisterIniKeyBinding(L"Hunting", buf, xxmi::hunting::TuneUp, nullptr, repeat, (void*)i);
 
 		_snwprintf(buf, 16, L"tune%Ii_down", i + 1);
-		RegisterIniKeyBinding(L"Hunting", buf, TuneDown, nullptr, repeat, (void*)i);
+		RegisterIniKeyBinding(L"Hunting", buf, xxmi::hunting::TuneDown, nullptr, repeat, (void*)i);
 	}
 
 	G->hunting.verbose_overlay = GetIniBool(L"Hunting", L"verbose_overlay", false, nullptr);
@@ -2095,64 +2014,23 @@ void ParseHuntingSection()
 	G->resources.dump_mips = GetIniBool(L"Hunting", L"dump_mips", true, nullptr);
 }
 
-void RegisterVisitedIndexBufferNoLock(uint32_t hash)
-{
-	if (!hash || hash == UINT32_MAX)
-		return;
-	G->hunting.mVisitedIndexBuffers.insert(hash);
-	if (G->hunting.overlay_buffer_hash_lifetime >= 0)
-		G->hunting.mVisitedIndexBuffersLastSeenFrame[hash] = G->timing.frame_no;
-}
-
 void RegisterVisitedIndexBuffer(uint32_t hash)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	RegisterVisitedIndexBufferNoLock(hash);
+	xxmi::hunting::RegisterVisitedIndexBufferNoLock(G->hunting, G->timing.frame_no, hash);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
-}
-
-void RegisterVisitedVertexBufferNoLock(uint32_t hash, uint32_t slot_id)
-{
-	if (!hash || hash == UINT32_MAX)
-		return;
-	if (G->hunting.gSelectedVertexBufferSlotId != -1 && slot_id != G->hunting.gSelectedVertexBufferSlotId) {
-		return;
-	}
-	G->hunting.mVisitedVertexBuffers.insert(hash);
-	if (G->hunting.overlay_buffer_hash_lifetime >= 0)
-		G->hunting.mVisitedVertexBuffersLastSeenFrame[hash] = G->timing.frame_no;
 }
 
 void RegisterVisitedVertexBuffer(uint32_t hash, uint32_t slot_id)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	RegisterVisitedVertexBufferNoLock(hash, slot_id);
+	xxmi::hunting::RegisterVisitedVertexBufferNoLock(G->hunting, G->timing.frame_no, hash, slot_id);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
-}
-
-static void PurgeStaleBuffers(std::set<uint32_t>* hashes, std::unordered_map<uint32_t, unsigned>* lastSeenFrames, uint32_t* selectedHash, int* selectedPos)
-{
-
-	for (auto it = lastSeenFrames->begin(); it != lastSeenFrames->end(); )
-	{
-		uint32_t hash = it->first;
-		unsigned last_frame = it->second;
-
-		bool stale = (G->timing.frame_no - last_frame) > (unsigned)G->hunting.overlay_buffer_hash_lifetime;
-
-		if (stale) {
-			hashes->erase(hash);
-			it = lastSeenFrames->erase(it);
-		} else {
-			++it;
-		}
-	}
 }
 
 void PurgeStaleVisitedBufferHashes(xxmi::d3d11::D3D11Device* device)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	PurgeStaleBuffers(&G->hunting.mVisitedVertexBuffers, &G->hunting.mVisitedVertexBuffersLastSeenFrame, &G->hunting.mSelectedVertexBuffer, &G->hunting.mSelectedVertexBufferPos);
-	PurgeStaleBuffers(&G->hunting.mVisitedIndexBuffers, &G->hunting.mVisitedIndexBuffersLastSeenFrame, &G->hunting.mSelectedIndexBuffer, &G->hunting.mSelectedIndexBufferPos);
+	xxmi::hunting::PurgeStaleVisitedBuffers(G->hunting, G->timing.frame_no);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }

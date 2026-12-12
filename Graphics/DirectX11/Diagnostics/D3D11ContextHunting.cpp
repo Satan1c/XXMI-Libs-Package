@@ -1,6 +1,7 @@
 #include <d3d11_3.h>
 
 #include "Hunting.h"
+#include "../../../Core/Hunting/VisitedBuffers.h"
 #include "../../Common/log.h"
 #include "../globals.h"
 #include "profiling.h"
@@ -298,7 +299,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
 			 if (ppVertexBuffers && ppVertexBuffers[idx]) {
 				 mCurrentVertexBuffers[i] = GetResourceHash(ppVertexBuffers[idx]);
 				 // When hunting, save this hash as a visited vertex buffer to cycle through.
-				 RegisterVisitedVertexBufferNoLock(mCurrentVertexBuffers[i], i);
+				 xxmi::hunting::RegisterVisitedVertexBufferNoLock(G->hunting, G->timing.frame_no, mCurrentVertexBuffers[i], i);
 			 } else {
 				 mCurrentVertexBuffers[i] = 0;
 			 }
