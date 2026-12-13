@@ -305,12 +305,9 @@ target_compile_definitions(xxmi_binary_decompiler PRIVATE
 target_compile_options(xxmi_binary_decompiler PRIVATE
   "$<${XXMI_RELEASEISH}:/GS->")
 
-# BinaryDecompiler.vcxproj sets no LanguageStandard, so MSBuild uses the v143
-# default (C++14). The root project sets CMAKE_CXX_STANDARD 20, which this
-# target would otherwise inherit; pin it to 14 so the object code matches the
-# vcxproj build.
+# Pinned to match BinaryDecompiler.vcxproj's stdcpp20 LanguageStandard.
 set_target_properties(xxmi_binary_decompiler PROPERTIES
-  CXX_STANDARD 14
+  CXX_STANDARD 20
   CXX_STANDARD_REQUIRED ON)
 
 set_target_properties(xxmi_binary_decompiler PROPERTIES
@@ -349,10 +346,10 @@ target_compile_definitions(xxmi_3dmloader PRIVATE
   "$<${XXMI_DEBUGISH}:_DEBUG>"
   "$<${XXMI_RELEASEISH}:NDEBUG>")
 
-# The vcxproj sets no LanguageStandard: MSBuild uses the toolset default
-# (C++14), and InjectionCheck.h is written to stay C++14-compatible.
+# Pinned to match the stdcpp20 LanguageStandard in InjectorLib.vcxproj
+# and Injector.vcxproj.
 set_target_properties(xxmi_3dmloader PROPERTIES
-  CXX_STANDARD 14
+  CXX_STANDARD 20
   CXX_STANDARD_REQUIRED ON)
 
 target_compile_options(xxmi_3dmloader PRIVATE
