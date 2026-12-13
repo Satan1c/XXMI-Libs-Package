@@ -1033,6 +1033,9 @@
     <ClInclude Include="..\..\Core\Threading\BackgroundWorker.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\PendingResult.h">
+      <Filter>Core</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Third-Party Dependencies">

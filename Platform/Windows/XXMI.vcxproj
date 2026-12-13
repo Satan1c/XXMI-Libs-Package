@@ -444,6 +444,7 @@
     <ClInclude Include="..\..\Core\Hunting\HuntingBuffers.h" />
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h" />
     <ClInclude Include="..\..\Core\Threading\BackgroundWorker.h" />
+    <ClInclude Include="..\..\Core\Threading\PendingResult.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Root\DirectX11.rc" />

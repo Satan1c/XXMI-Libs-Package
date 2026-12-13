@@ -239,3 +239,6 @@ xxmi_add_test(BackgroundWorkerTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BackgroundWorkerTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Threading/BackgroundWorker.cpp
     LIBS Threads::Threads)
+xxmi_add_test(PendingResultTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingResultTests.cpp
+    LIBS Threads::Threads)
