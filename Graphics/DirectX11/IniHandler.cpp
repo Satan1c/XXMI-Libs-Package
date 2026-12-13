@@ -4739,6 +4739,23 @@ static void WarnLogOpenFailed(const wchar_t *logFilename, int err)
 	OutputDebugStringW(debug_line);
 }
 
+// The ini sections are not parsed yet, so the value goes through the shared bool parser from a one-key stand-in.
+// An empty or missing value is left out: both resolve to the default.
+static bool ReadEarlyIniBool(const wchar_t *section, const wchar_t *key, bool def, const wchar_t *iniFile)
+{
+	wchar_t value[MAX_PATH] = { 0 };
+	GetPrivateProfileString(section, key, L"", value, MAX_PATH, iniFile);
+	if (value[0] == L'\0')
+		return def;
+
+	RegisterIniHostPolicy();
+
+	IniSections early_sections;
+	early_sections[section].kv_map[key] = value;
+
+	return xxmi::host::GetIniBool(early_sections, section, key, def, nullptr, false);
+}
+
 // The header, banner and buffering belong to opening the file, so a later level change leaves them alone.
 static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bool unbuffered)
 {
@@ -4848,7 +4865,7 @@ void LoadConfigFile()
 	}
 
 	// Only d3dx.ini is readable before the ini is parsed.
-	ApplyLogVerbosity(gLogVerbosity, logFilename, GetPrivateProfileInt(L"Logging", L"unbuffered", 0, iniFile) != 0);
+	ApplyLogVerbosity(gLogVerbosity, logFilename, ReadEarlyIniBool(L"Logging", L"unbuffered", false, iniFile));
 
 	// emplace() destroys the previous timer first, so phases log back to back.
 	std::optional<ScopedPhaseTimer> phase;
