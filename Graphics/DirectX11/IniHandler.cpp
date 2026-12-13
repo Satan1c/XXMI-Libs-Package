@@ -616,10 +616,30 @@ struct ReloadSubPhaseTimers {
 
 static ReloadSubPhaseTimers reload_sub_timers;
 
-static bool matches_globbing_vector(wchar_t *filename, vector<pcre2_code*> &patterns) {
+// One match data per pattern, made once per directory rather than per entry.
+class ExcludeMatchData {
+public:
+	explicit ExcludeMatchData(const vector<pcre2_code*> &patterns)
+	{
+		for (pcre2_code *regex : patterns)
+			data.push_back(pcre2_match_data_create_from_pattern(regex, nullptr));
+	}
+
+	~ExcludeMatchData()
+	{
+		for (pcre2_match_data *md : data)
+			pcre2_match_data_free(md);
+	}
+
+	ExcludeMatchData(const ExcludeMatchData &) = delete;
+	ExcludeMatchData &operator=(const ExcludeMatchData &) = delete;
+
+	vector<pcre2_match_data*> data;
+};
+
+static bool matches_globbing_vector(wchar_t *filename, vector<pcre2_code*> &patterns, ExcludeMatchData &match_data) {
 	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.include_exclude_match);
 	string afilename;
-	pcre2_match_data *md;
 	int rc;
 
 	// In a lot of cases we just use fake conversion to/from wstring,
@@ -629,10 +649,8 @@ static bool matches_globbing_vector(wchar_t *filename, vector<pcre2_code*> &patt
 	// convert it properly to UTF8:
 	afilename = to_utf8(filename); // Replaced deprecated wstring_convert with custom optimized function
 
-	for (pcre2_code *regex : patterns) {
-		md = pcre2_match_data_create_from_pattern(regex, nullptr);
-		rc = pcre2_match(regex, (PCRE2_SPTR)afilename.c_str(), PCRE2_ZERO_TERMINATED, 0, 0, md, nullptr);
-		pcre2_match_data_free(md);
+	for (size_t i = 0; i < patterns.size(); i++) {
+		rc = pcre2_match(patterns[i], (PCRE2_SPTR)afilename.c_str(), PCRE2_ZERO_TERMINATED, 0, 0, match_data.data[i], nullptr);
 		if (rc > 0)
 			return true;
 	}
@@ -673,6 +691,8 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 	// in a case insensitive manner, then process the matching files &
 	// directories in the same order every time
 
+	ExcludeMatchData match_data(exclude);
+
 	hFind = timed_find_first_file(search_path, &find_data);
 	if (hFind == INVALID_HANDLE_VALUE) {
 		LogInfo("    Recursive include path \"%S\" not found\n", search_path.c_str());
@@ -680,7 +700,7 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 	}
 
 	do {
-		if (matches_globbing_vector(find_data.cFileName, exclude)) {
+		if (matches_globbing_vector(find_data.cFileName, exclude, match_data)) {
 			LogInfo("    Excluding \"%S\"\n", find_data.cFileName);
 			continue;
 		}
