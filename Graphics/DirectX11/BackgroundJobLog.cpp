@@ -1,7 +1,5 @@
 #include "BackgroundJobLog.h"
 
-#include <cstdint>
-#include <cstdio>
 #include <string>
 
 #include "../Common/log.h"
