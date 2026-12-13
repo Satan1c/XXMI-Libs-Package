@@ -4745,6 +4745,7 @@ static bool ReadEarlyIniBool(const wchar_t *section, const wchar_t *key, bool de
 {
 	wchar_t value[MAX_PATH] = { 0 };
 	GetPrivateProfileString(section, key, L"", value, MAX_PATH, iniFile);
+
 	if (value[0] == L'\0')
 		return def;
 

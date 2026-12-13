@@ -24,7 +24,6 @@ DEFINE_GUID(IID_D3D11Context,
 enum class FrameAnalysisOptions;
 struct ShaderOverride;
 
-// The ShaderOverride of a bound shader, resolved when the shader is set.
 // The last mReloadedShaders lookup of a stage:
 // valid for the same shader while generation matches G->shaders_d3d11.reloaded_shader_generation.
 struct ReloadedShaderCache
@@ -34,6 +33,7 @@ struct ReloadedShaderCache
 	UINT64 generation = 0;
 };
 
+// The ShaderOverride of a bound shader, resolved when the shader is set.
 // Valid only while generation matches G->shaders_d3d11.shader_override_generation:
 // the map may have been rebuilt since.
 struct BoundShaderOverride
