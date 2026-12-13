@@ -153,6 +153,16 @@ static CommandListExpression &as_command_list_expression(xxmi::Expression &expre
 	return static_cast<CommandListExpression &>(expression);
 }
 
+static void optimise_pool_variable_operation(PoolVariableOperation &operation, xxmi::d3d11::D3D11Device *device)
+{
+	CommandListExpression *index = operation.target->dst.pool_dynamic_index_expression.get();
+
+	if (index && !index->optimise(device))
+		return;
+
+	as_command_list_expression(*operation.expression).optimise(device);
+}
+
 // The Core commands have no D3D11ScriptCommand to carry the pass hooks,
 // so it reaches into them here, in the same order as the other commands:
 static void optimise_core_command(CommandListCommand *command, xxmi::d3d11::D3D11Device *device)
@@ -165,6 +175,8 @@ static void optimise_core_command(CommandListCommand *command, xxmi::d3d11::D3D1
 		as_command_list_expression(*assignment->expression).optimise(device);
 	else if (auto *if_command = dynamic_cast<xxmi::IfCommand*>(command))
 		as_command_list_expression(*if_command->expression).optimise(device);
+	else if (auto *pool_variable = dynamic_cast<PoolVariableOperation*>(command))
+		optimise_pool_variable_operation(*pool_variable, device);
 }
 
 static void optimise_command(CommandListCommand *command, xxmi::d3d11::D3D11Device *device)
@@ -2983,11 +2995,6 @@ std::wstring FormatLogFloat(float value)
 	return utf8_to_wstring(log_float(value));
 }
 
-bool AssignmentCommand::optimise(xxmi::d3d11::D3D11Device *device)
-{
-	return expression.optimise(device);
-}
-
 // Parse IniParams overrides, in forms such as
 // x = 0.3 (set parameter to specific value, e.g. for shader partner filtering)
 // y2 = ps-t0 (use parameter for texture filtering based on texture slot of shader type)
@@ -5239,6 +5246,33 @@ void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 
 #pragma region PoolVariableOperation
 
+// The variable-write shape is portable (Core PoolVariableOperation.h):
+// it flushes the pending binds, resolves the target and the pool size on each run,
+// then evaluates the expression. The target kind is fixed by the parsed dst:
+static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target)
+{
+	portable.enter_command = flush_pending_binds_action;
+	portable.analyse_frame = []() { return G->analysis.analyse_frame; };
+	portable.user_config_dirty = &G->config.user_config_dirty;
+	portable.format_value = FormatLogFloat;
+
+	if (target->dst.type == ResourceCopyTargetType::POOL) {
+		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::POOL;
+		portable.get_pool_size = [target]() {
+			return (unsigned)target->dst.custom_resource_pool->GetPoolSize();
+		};
+		portable.get_variable = [target](unsigned slot_index) {
+			return target->dst.custom_resource_pool->GetVariable((float)slot_index, false, true, true);
+		};
+		return;
+	}
+
+	portable.target_kind = xxmi::PoolVariableOperation::TargetKind::VARIABLE;
+	portable.resolve_variable = [target](xxmi::ExecutionContext &context) {
+		return target->dst.GetPoolVariable(&as_d3d11_state(context), true);
+	};
+}
+
 CommandListCommand* parse_pool_variable_operation(
 	const wchar_t *section, ResourceCopyTarget& dst, wstring *val, CommandList *command_list, const wstring *ini_namespace, const wchar_t* key,
 	const xxmi::CompoundAssignment *compound
@@ -5268,61 +5302,19 @@ CommandListCommand* parse_pool_variable_operation(
 	if (val->empty())
 		return nullptr;
 
-	PoolVariableOperation* command = new PoolVariableOperation();
+	std::unique_ptr<xxmi::Expression> expression = ParseCommandExpression(val, ini_namespace, command_list->scope, compound);
+	if (!expression)
+		return nullptr;
 
-	if (!ParseExpressionOrCompound(command->expression, val, ini_namespace, command_list->scope, compound))
-		goto bail;
+	auto target = std::make_shared<PoolVariableTarget>();
+	target->dst = std::move(dst);
 
-	command->dst = std::move(dst);
+	auto operation = std::make_unique<PoolVariableOperation>();
+	operation->expression = std::move(expression);
+	operation->target = target;
+	wire_pool_variable_operation(*operation, target);
 
-	return command;
-
-bail:
-	delete command;
-	return nullptr;
-}
-
-void PoolVariableOperation::finalise()
-{
-	// The variable-write shape is portable (PoolVariableOperation.h):
-	// the target kind is fixed by the parsed dst.
-	portable.expression = &expression;
-	portable.ini_line = ini_line;
-	portable.user_config_dirty = &G->config.user_config_dirty;
-	portable.format_value = [](float value) { return utf8_to_wstring(log_float(value)); };
-
-	if (dst.type == ResourceCopyTargetType::POOL) {
-		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::POOL;
-		CustomResourcePool *pool = dst.custom_resource_pool;
-		portable.get_variable = [pool](unsigned slot_index) {
-			return pool->GetVariable((float)slot_index, false, true, true);
-		};
-	} else {
-		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::VARIABLE;
-	}
-}
-
-void PoolVariableOperation::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
-
-	// The original resolved dst.GetPoolVariable(state, true) and the pool size per run,
-	// so the adapter does the same and passes them in;
-	// the pool iteration reads the same GetVariable() the SetAllPoolVariables loop did:
-	if (dst.type == ResourceCopyTargetType::POOL) {
-		portable.run(*state, nullptr, (unsigned)dst.custom_resource_pool->GetPoolSize(), G->analysis.analyse_frame);
-		return;
-	}
-
-	portable.run(*state, dst.GetPoolVariable(state, true), 0, G->analysis.analyse_frame);
-}
-
-bool PoolVariableOperation::optimise(xxmi::d3d11::D3D11Device* device)
-{
-	if (dst.pool_dynamic_index_expression && !dst.pool_dynamic_index_expression->optimise(device))
-		return false;
-
-	return expression.optimise(device);
+	return operation.release();
 }
 
 #pragma endregion PoolVariableOperation

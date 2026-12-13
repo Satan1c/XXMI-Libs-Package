@@ -6,67 +6,65 @@
 // ResourceCopyTarget at parse time and injects a pool-variable accessor.
 
 #include "ScriptCommand.h"
+#include "ContextAction.h"
 #include "../Runtime/ExecutionContext.h"
 #include "../Expressions/Expression.h"
 #include "../Variables/ScriptVariable.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace xxmi {
 
 class PoolVariableOperation : public ScriptCommand {
 public:
-	Expression *expression;
+	std::unique_ptr<Expression> expression;
 
 	// Resolved target kind: one variable or the whole pool:
 	enum class TargetKind { VARIABLE, POOL };
-	TargetKind target_kind;
+	TargetKind target_kind = TargetKind::VARIABLE;
 
-	// For VARIABLE: the single variable to set:
-	ScriptVariable *var;
+	ContextAction enter_command;  // EnterD3D11Command(context, false): flush the pending binds
 
-	// For POOL: iterate all slots. pool_size + get_variable(slot) are
-	// injected by the backend (CustomResourcePool::GetVariable with
-	// use_ring_index=true, is_assignment=true):
-	unsigned pool_size;
+	// For VARIABLE: the single variable to set,
+	// resolved on each run (dst.GetPoolVariable(state, true)):
+	std::function<ScriptVariable*(ExecutionContext &)> resolve_variable;
+
+	// For POOL: iterate all slots. The size is read on each run;
+	// get_variable(slot) is CustomResourcePool::GetVariable with use_ring_index=true, is_assignment=true:
+	std::function<unsigned()> get_pool_size;
 	std::function<ScriptVariable*(unsigned)> get_variable;
 
 	// Injected globals (read at run time):
-	bool analyse_frame;
-	bool *user_config_dirty;
+	std::function<bool()> analyse_frame;
+	bool *user_config_dirty = nullptr;
 
 	// Value formatter for the analyse_frame log line (backend log_float):
 	std::function<std::wstring(float)> format_value;
 
-	PoolVariableOperation() :
-		expression(nullptr),
-		target_kind(TargetKind::VARIABLE),
-		var(nullptr),
-		pool_size(0),
-		analyse_frame(false),
-		user_config_dirty(nullptr)
-	{}
-
-	void run(ExecutionContext &context) override
-	{
-		run(context, var, pool_size, analyse_frame);
-	}
-
 	// The resolved variable, the pool size and analyse_frame are per-run inputs,
 	// so one instance is safe on several threads and under recursion:
-	void run(ExecutionContext &context, ScriptVariable *target, unsigned size, bool analyse) const
+	void run(ExecutionContext &context) override
 	{
-		const float new_value = expression->evaluate(context);
+		if (enter_command)
+			enter_command(context);
 
+		const bool analyse = analyse_frame();
+
+		// The target is resolved before the expression runs, as the original did:
 		switch (target_kind)
 		{
-		case TargetKind::VARIABLE:
-			SetVariableValue(context, target, new_value, analyse);
+		case TargetKind::VARIABLE: {
+			ScriptVariable *target = resolve_variable(context);
+			SetVariableValue(context, target, expression->evaluate(context), analyse);
 			return;
-		case TargetKind::POOL:
-			SetAllPoolVariables(context, new_value, size, analyse);
+		}
+		case TargetKind::POOL: {
+			const unsigned size = get_pool_size();
+			SetAllPoolVariables(context, expression->evaluate(context), size, analyse);
 			return;
+		}
 		}
 	}
 

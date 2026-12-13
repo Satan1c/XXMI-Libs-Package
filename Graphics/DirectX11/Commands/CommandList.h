@@ -1447,25 +1447,16 @@ public:
 	bool optimise(xxmi::d3d11::D3D11Device *device);
 };
 
-class AssignmentCommand : public D3D11ScriptCommand {
-public:
-	CommandListExpression expression;
-
-	bool optimise(xxmi::d3d11::D3D11Device *device) override;
+// What the portable pool variable write acts on, shared by the actions injected into it:
+struct PoolVariableTarget {
+	ResourceCopyTarget dst;
 };
 
-class PoolVariableOperation : public AssignmentCommand {
+// Carries the target for the optimisation pass:
+// dst.pool_dynamic_index_expression is a D3D11 expression that a Core command cannot hold.
+class PoolVariableOperation : public xxmi::PoolVariableOperation {
 public:
-	ResourceCopyTarget dst;
-
-	bool optimise(xxmi::d3d11::D3D11Device* device) override;
-	void finalise() override;
-	void run(xxmi::ExecutionContext &context) override;
-
-private:
-	// The variable-write shape is portable (Core PoolVariableOperation.h);
-	// the pool is resolved per run and passed to it:
-	xxmi::PoolVariableOperation portable;
+	std::shared_ptr<PoolVariableTarget> target;
 };
 
 class CommandPlaceholder : public D3D11ScriptCommand {
