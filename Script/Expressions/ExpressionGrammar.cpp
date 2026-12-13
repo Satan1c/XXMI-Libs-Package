@@ -378,8 +378,9 @@ private:
 		token.assign(remain.substr(0, length));
 
 		// Custom resource, pool or other target (e.g. `ResourceFoo`, `PoolFoo`, `cs-cb0`, `ib`),
-		// then Filter section value getters (e.g. `FilterA`).
-		for (OperandStage stage : {OperandStage::Target, OperandStage::Filter}) {
+		// then Filter section value getters (e.g. `FilterA`),
+		// then Sound properties (e.g. `SoundFoo->Position`).
+		for (OperandStage stage : {OperandStage::Target, OperandStage::Filter, OperandStage::Sound}) {
 			if (ExpressionNodePtr node = resolve(stage))
 				return {node, length};
 		}

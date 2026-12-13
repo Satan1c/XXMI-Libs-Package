@@ -1,4 +1,5 @@
 #include "D3D11Operands.h"
+#include "SoundOperand.h"
 #include "../D3D11Context.h"
 #include "../D3D11Device.h"
 #include "../globals.h"
@@ -367,6 +368,7 @@ void register_resolvers(OperandRegistry &registry)
 	registry.add_resolver(OperandStage::Scissor, resolve_scissor);
 	registry.add_resolver(OperandStage::Target, resolve_target);
 	registry.add_resolver(OperandStage::Filter, resolve_resource_filter);
+	registry.add_resolver(OperandStage::Sound, ResolveSoundOperand);
 	registry.add_resolver(OperandStage::Shader, resolve_shader);
 }
 
