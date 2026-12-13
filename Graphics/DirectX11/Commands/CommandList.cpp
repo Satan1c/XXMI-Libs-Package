@@ -3361,55 +3361,65 @@ float ResourceFilterTarget::GetFilterId(CommandListState* state)
 
 #pragma endregion ResourceFilterTargetDirective
 
-void ResourceFilterCopyOperation::finalise()
+// A Core command has no keeps_binds:
+// a copy that must not run over pending binds flushes them through this action.
+static void flush_pending_binds_action(xxmi::ExecutionContext &context)
 {
-	// The dispatch shape is portable (FilterCopy.h); the filter actions keep
-	// their original bodies, with the failed_root cycle logic staying here
-	// since it compares ResourceFilter* roots:
-	portable.ini_line = ini_line;
-	portable.src_kind = (src.type == ResourceFilterTargetType::FILTER)
+	EnterD3D11Command(context, false);
+}
+
+// What the portable filter copy acts on, shared by the actions injected into it:
+struct FilterCopyTargets {
+	ResourceFilterTarget src;
+	ResourceFilterTarget dst;
+	ResourceCopyOptions options;
+	ResourceFilter* failed_root = nullptr;
+};
+
+static void copy_filter_fields(FilterCopyTargets& targets, CommandListState* state)
+{
+	// Operation enters "failed" state when recursively resolved SRC root is DST.
+	// It allows to bail on cyclic reference to avoid runtime overhead from warnings spam.
+	if (targets.failed_root) {
+		if (targets.src.filter && targets.failed_root != targets.src.filter->ResolveFilter())
+			targets.failed_root = nullptr;  // Recover from "failed" state if SRC root changed.
+		else
+			return;
+	}
+
+	if (targets.options & ResourceCopyOptions::COPY_MASK)
+	{
+		if (targets.options & ResourceCopyOptions::COPY) {
+			COMMAND_LIST_LOG(state, "  copying filter fields\n");
+			targets.dst.filter->CopyMetadataFrom(*targets.src.filter);
+		}
+	}
+	else {
+		COMMAND_LIST_LOG(state, "  copying filter by reference\n");
+		if (!targets.dst.filter->SetSource(targets.src.filter)) {
+			// Cyclic reference encountered. Enter "failed" state.
+			targets.failed_root = targets.src.filter->ResolveFilter();
+		}
+	}
+}
+
+// The dispatch shape is portable (Core FilterCopy.h).
+// The filter actions keep their original bodies,
+// and the failed_root cycle logic stays here because it compares ResourceFilter* roots:
+static void wire_filter_copy_operation(xxmi::ResourceFilterCopyOperation& portable, const std::shared_ptr<FilterCopyTargets>& targets)
+{
+	portable.src_kind = (targets->src.type == ResourceFilterTargetType::FILTER)
 		? xxmi::ResourceFilterCopyOperation::SourceKind::FILTER
 		: xxmi::ResourceFilterCopyOperation::SourceKind::EMPTY;
 
-	portable.copy_filter_fields = [this](xxmi::ExecutionContext &context) {
-		CommandListState *state = &as_d3d11_state(context);
-
-		// Operation enters "failed" state when recursively resolved SRC root is DST.
-		// It allows to bail on cyclic reference to avoid runtime overhead from warnings spam.
-		if (failed_root) {
-			if (src.filter && failed_root != src.filter->ResolveFilter())
-				failed_root = nullptr;  // Recover from "failed" state if SRC root changed.
-			else
-				return;
-		}
-
-		if (options & ResourceCopyOptions::COPY_MASK)
-		{
-			if (options & ResourceCopyOptions::COPY) {
-				COMMAND_LIST_LOG(state, "  copying filter fields\n");
-				dst.filter->CopyMetadataFrom(*src.filter);
-			}
-		}
-		else {
-			COMMAND_LIST_LOG(state, "  copying filter by reference\n");
-			if (!dst.filter->SetSource(src.filter)) {
-				// Cyclic reference encountered. Enter "failed" state.
-				failed_root = src.filter->ResolveFilter();
-			}
-		}
+	portable.enter_command = flush_pending_binds_action;
+	portable.copy_filter_fields = [targets](xxmi::ExecutionContext &context) {
+		copy_filter_fields(*targets, &as_d3d11_state(context));
 	};
-
-	portable.reset_filter = [this]() {
+	portable.reset_filter = [targets]() {
 		// Reset filter proxy state.
-		dst.filter->SetSource(nullptr);
+		targets->dst.filter->SetSource(nullptr);
 	};
-}
-
-void ResourceFilterCopyOperation::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
-
-	portable.run(*state);
 }
 
 static bool parse_filter_target_copy_source(
@@ -3489,13 +3499,15 @@ static CommandListCommand* parse_resource_filter_copy_operation(
 		options |= ResourceCopyOptions::REFERENCE;
 	}
 
-	ResourceFilterCopyOperation* operation = new ResourceFilterCopyOperation();
+	auto targets = std::make_shared<FilterCopyTargets>();
+	targets->src = std::move(src);
+	targets->dst = std::move(dst);
+	targets->options = options;
 
-	operation->src = std::move(src);
-	operation->dst = std::move(dst);
-	operation->options = options;
+	auto operation = std::make_unique<xxmi::ResourceFilterCopyOperation>();
+	wire_filter_copy_operation(*operation, targets);
 
-	return operation;
+	return operation.release();
 }
 
 bool ParseCommandListResourceFilterTargetDirective(
@@ -4504,9 +4516,7 @@ static void copy_pool_to_pool(PoolCopyTargets& targets, CommandListState* state)
 // then dispatches on the source kind. The bodies are the original ones:
 static void wire_pool_copy_operation(xxmi::PoolCopyOperation& portable, const std::shared_ptr<PoolCopyTargets>& targets)
 {
-	portable.enter_command = [](xxmi::ExecutionContext &context) {
-		EnterD3D11Command(context, false);
-	};
+	portable.enter_command = flush_pending_binds_action;
 	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
 		invalidate_resolved_resources(&as_d3d11_state(context));
 	};

@@ -1223,24 +1223,6 @@ private:
 };
 
 
-class ResourceFilterCopyOperation : public D3D11ScriptCommand {
-public:
-	ResourceFilterTarget src;
-	ResourceFilterTarget dst;
-	ResourceCopyOptions options;
-
-	void finalise() override;
-	void run(xxmi::ExecutionContext &context) override;
-
-private:
-	// The dispatch shape is portable (Core FilterCopy.h); the failed_root
-	// cycle detection compares ResourceFilter* roots, so it stays here in the
-	// injected copy_filter_fields callback:
-	xxmi::ResourceFilterCopyOperation portable;
-	ResourceFilter* failed_root = nullptr;
-};
-
-
 // What a ResourceCopyOperation would have bound to its destination slot,
 // collected by a slot range so several slots can be set with one call.
 // The references are owned by the range.
