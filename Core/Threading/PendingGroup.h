@@ -39,6 +39,9 @@ public:
 
 	bool AllComplete() const { return completed.load(std::memory_order_acquire) == slots.size(); }
 
+	// Set by the budget once the group's first member is let through, so the rest follow.
+	std::atomic<bool> *Admission() { return &admitted; }
+
 	TakeStatus Take(size_t member, uint64_t current_epoch, T *out)
 	{
 		if (!AllComplete())
@@ -51,6 +54,7 @@ private:
 	std::vector<PendingResult<T>> slots;
 	std::atomic<size_t> completed{0};
 	std::atomic<bool> started{false};
+	std::atomic<bool> admitted{false};
 };
 
 } // namespace xxmi::core

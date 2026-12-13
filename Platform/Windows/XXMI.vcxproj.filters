@@ -943,6 +943,9 @@
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\AsyncApplyBudget.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Threading\BackgroundWorker.h">
       <Filter>Core</Filter>
     </ClInclude>

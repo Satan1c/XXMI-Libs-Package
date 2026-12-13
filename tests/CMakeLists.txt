@@ -242,6 +242,9 @@ xxmi_add_test(BackgroundWorkerTests
 xxmi_add_test(PendingResultTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingResultTests.cpp
     LIBS Threads::Threads)
+xxmi_add_test(AsyncApplyBudgetTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AsyncApplyBudgetTests.cpp
+    LIBS Threads::Threads)
 xxmi_add_test(PendingGroupTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingGroupTests.cpp
     LIBS Threads::Threads)

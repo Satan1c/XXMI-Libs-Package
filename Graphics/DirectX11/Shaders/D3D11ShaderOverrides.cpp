@@ -112,6 +112,9 @@ struct DeferredReplacementSnapshot {
 	// It owns the shader the worker created, so dropping the snapshot releases an unpublished one.
 	std::optional<ShaderRegexJobResult> background_result;
 
+	// Charges the apply of a background result, to the end of the pass that publishes it.
+	xxmi::core::AsyncApplyBudget::Timer apply_timer;
+
 	// What a background job creates its shader with, set by DeferredShaderReplacement().
 	ID3D11Device *device = nullptr;
 	ShaderCreateFn create_shader = nullptr;
@@ -148,9 +151,16 @@ static bool collect_background_result(OriginalShaderInfo *orig_info, DeferredRep
 	if (!orig_info->regex_job)
 		return true;
 
-	auto status = orig_info->regex_job->Take(current_regex_rules_serial(), &result);
-	if (status == ShaderRegexJobSlot::TakeStatus::PENDING)
+	if (!orig_info->regex_job->Ready())
 		return false;
+
+	// A finished result over the frame budget waits like a running job:
+	if (!G->async_apply_budget.begin())
+		return false;
+
+	snapshot->apply_timer.start(&G->async_apply_budget);
+
+	auto status = orig_info->regex_job->Take(current_regex_rules_serial(), &result);
 
 	orig_info->regex_job.reset();
 	if (status == ShaderRegexJobSlot::TakeStatus::TAKEN)

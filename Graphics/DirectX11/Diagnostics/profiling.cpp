@@ -344,6 +344,7 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    L"     Injected draw/dispatch calls: %4u/frame\n"
 			    L"               Skipped draw calls: %4u/frame (Cost saving)\n"
 			    L"max_executions_per_frame exceeded: %4u/frame (Cost saving)\n"
+			    L"   Async results applied/deferred: %4u/frame, %4u/frame\n"
 			    ,
 			    Profiling::iniparams_updates / frames, G->config_d3d11.iniParams.size() * sizeof(DirectX::XMFLOAT4),
 			    Profiling::resource_full_copies / frames,
@@ -357,7 +358,9 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    Profiling::max_copies_per_frame_exceeded / frames,
 			    Profiling::injected_draw_calls / frames,
 			    Profiling::skipped_draw_calls / frames,
-			    Profiling::max_executions_per_frame_exceeded / frames
+			    Profiling::max_executions_per_frame_exceeded / frames,
+			    Profiling::async_applies / frames,
+			    Profiling::async_deferred / frames
 	);
 	Profiling::text += buf;
 
@@ -563,6 +566,8 @@ void Profiling::clear()
 	injected_draw_calls = 0;
 	skipped_draw_calls = 0;
 	max_executions_per_frame_exceeded = 0;
+	async_applies = 0;
+	async_deferred = 0;
 	iniparams_updates = 0;
 
 	start_frame_no = G->timing.frame_no;

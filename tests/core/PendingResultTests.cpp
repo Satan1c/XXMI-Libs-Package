@@ -18,6 +18,17 @@ int main()
 		assert(out == "untouched");
 	}
 
+	// Ready tells a completed result from a running job, and is false again once taken:
+	{
+		PendingResult<std::string> pending;
+		std::string out;
+		assert(!pending.Ready());
+		pending.Complete(1, "patched");
+		assert(pending.Ready());
+		pending.Take(1, &out);
+		assert(!pending.Ready());
+	}
+
 	// A completed result is taken once, then reads as consumed:
 	{
 		PendingResult<std::string> pending;

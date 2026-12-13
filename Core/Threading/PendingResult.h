@@ -34,6 +34,14 @@ public:
 		state = State::READY;
 	}
 
+	// True once the job has completed, until the result is taken.
+	bool Ready() const
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+
+		return state == State::READY;
+	}
+
 	TakeStatus Take(uint64_t current_epoch, T *out)
 	{
 		std::lock_guard<std::mutex> lock(mutex);
@@ -54,7 +62,7 @@ public:
 private:
 	enum class State { PENDING, READY, CONSUMED };
 
-	std::mutex mutex;
+	mutable std::mutex mutex;
 	State state = State::PENDING;
 	uint64_t result_epoch = 0;
 	T result{};

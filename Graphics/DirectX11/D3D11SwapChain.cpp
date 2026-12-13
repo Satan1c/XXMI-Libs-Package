@@ -318,6 +318,9 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// incremented when we call the original present call:
 	G->timing.frame_no++;
 	mContext->ResetCallCounters();
+	Profiling::async_applies += G->async_apply_budget.applied();
+	Profiling::async_deferred += G->async_apply_budget.deferred();
+	G->async_apply_budget.reset_frame();
 
 	// When not hunting most keybindings won't have been registered, but
 	// still skip the below logic that only applies while hunting.

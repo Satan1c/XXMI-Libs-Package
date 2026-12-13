@@ -545,8 +545,17 @@ void CustomResource::CreateBufferFromData(ID3D11Device *mOrigDevice1, const std:
 void CustomResource::FinishFileRead(ID3D11Device *mOrigDevice1)
 {
 	CustomResourceFileData file;
+	auto &reads = file_group->reads;
 
-	if (file_group->reads.Take(file_group_index, FILE_READ_EPOCH, &file) == CustomResourceFileReads::TakeStatus::PENDING)
+	// A finished group over the frame budget stays unloaded like one still reading.
+	// Once its first member is let through the rest follow, so the group still appears together.
+	if (!reads.AllComplete() || !G->async_apply_budget.begin(reads.Admission()))
+		return;
+
+	xxmi::core::AsyncApplyBudget::Timer apply_timer;
+	apply_timer.start(&G->async_apply_budget);
+
+	if (reads.Take(file_group_index, FILE_READ_EPOCH, &file) == CustomResourceFileReads::TakeStatus::PENDING)
 		return;
 	file_group.reset();
 	file_requested = false;
