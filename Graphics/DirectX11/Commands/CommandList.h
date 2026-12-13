@@ -469,7 +469,7 @@ private:
 	void SubstantiateTexture3D(ID3D11Device *mOrigDevice);
 };
 
-// Makes the resources' file reads land together; they must outlive the group.
+// Makes the resources' file reads land together; the group holds filenames, not resources.
 void group_custom_resource_reads(const std::vector<CustomResource*> &members);
 
 typedef std::unordered_map<std::wstring, class CustomResource> CustomResources;
