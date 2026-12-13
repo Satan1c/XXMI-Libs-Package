@@ -5178,6 +5178,10 @@ static void MarkAllShadersDeferredUnprocessed()
 		// shaders that have been removed from disk, and removed from
 		// any that are loaded from disk:
 		i->second.deferred_replacement_processed = false;
+
+		// A job still running was started under the old patterns:
+		// let go of it so it completes into nobody and the shader is analysed again.
+		i->second.regex_job.reset();
 	}
 
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place

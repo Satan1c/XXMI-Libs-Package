@@ -58,6 +58,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexCache.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexJob.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
@@ -494,6 +497,9 @@
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexJob.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\BlobStore.h">

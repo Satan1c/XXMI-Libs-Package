@@ -10,6 +10,8 @@
 #include "ShaderBytecodeRecord.h"
 #include "ShaderCacheConfig.h"
 
+#include <optional>
+
 ID3D11VertexShader* xxmi::d3d11::D3D11Context::SwitchVSShader(ID3D11VertexShader *shader)
 {
 
@@ -105,7 +107,38 @@ struct DeferredReplacementSnapshot {
 	Microsoft::WRL::ComPtr<ID3DBlob> byte_code;
 	UINT64 override_generation = 0;
 	ShaderCacheConfig cache_config;
+
+	// Set when this pass applies the result of a background analysis instead of reading the cache.
+	std::optional<ShaderRegexJobResult> background_result;
 };
+
+static UINT64 current_regex_rules_serial()
+{
+	std::shared_ptr<const ShaderRegexRules> rules = shader_regex_rules_snapshot();
+
+	return rules ? rules->serial : 0;
+}
+
+// Takes the result of the shader's background analysis, if one was posted.
+// Returns false while the job is still running, so the original shader stays bound.
+// A result from before a reload is dropped, which sends the shader through a fresh analysis.
+static bool collect_background_result(OriginalShaderInfo *orig_info, DeferredReplacementSnapshot *snapshot)
+{
+	ShaderRegexJobResult result;
+
+	if (!orig_info->regex_job)
+		return true;
+
+	auto status = orig_info->regex_job->Take(current_regex_rules_serial(), &result);
+	if (status == ShaderRegexJobSlot::TakeStatus::PENDING)
+		return false;
+
+	orig_info->regex_job.reset();
+	if (status == ShaderRegexJobSlot::TakeStatus::TAKEN)
+		snapshot->background_result = std::move(result);
+
+	return true;
+}
 
 // Phase (a), under mCriticalSection:
 // claims the shader and copies what the lock-free phase needs.
@@ -118,6 +151,9 @@ static bool snapshot_deferred_replacement(ID3D11DeviceChild *shader, DeferredRep
 	OriginalShaderInfo *orig_info = &orig_info_i->second;
 
 	if (!orig_info->deferred_replacement_candidate || orig_info->deferred_replacement_processed)
+		return false;
+
+	if (!collect_background_result(orig_info, snapshot))
 		return false;
 
 	// Remember that we have analysed this one so we don't check it again
@@ -181,16 +217,12 @@ static OriginalShaderInfo *recheck_deferred_replacement(ID3D11DeviceChild *shade
 	return orig_info;
 }
 
-// The analysis half of a cache miss: disassemble, apply the ShaderRegex groups and assemble the result.
-// Returns true with patched_bytecode filled when the shader was patched.
-static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type,
-		wstring *tagline, vector<byte_t> *patched_bytecode)
+// The part of an analysis that needs the lock and no disassembly:
+// finds the shader model and links the groups that have no patterns.
+// Returns true when a group with patterns is left, so the disassembly is needed.
+static bool prepare_deferred_analysis(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type)
 {
-	string asm_text;
-	vector<char> asm_vector;
-	bool patch_regex = false;
 	bool decompilation_required = false;
-	HRESULT hr;
 
 	// Detect shader model
 	auto it = G->shaders.mShaderModelCache.find(hash);
@@ -219,6 +251,22 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 		LogDebug("%S %016I64x disassembly skipped: no matching ShaderRegex with Patterns found for %s.\n", shader_type, hash, orig_info->shaderModel.c_str());
 		return false;
 	}
+
+	return true;
+}
+
+// The analysis half of a cache miss: disassemble, apply the ShaderRegex groups and assemble the result.
+// Returns true with patched_bytecode filled when the shader was patched.
+static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type,
+		wstring *tagline, vector<byte_t> *patched_bytecode)
+{
+	string asm_text;
+	vector<char> asm_vector;
+	bool patch_regex = false;
+	HRESULT hr;
+
+	if (!prepare_deferred_analysis(orig_info, hash, shader_type))
+		return false;
 
 	asm_text = BinaryToAsmText(
 		orig_info->byteCode->GetBufferPointer(),
@@ -279,10 +327,62 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 	return true;
 }
 
+// Hands the disassembly, matching and assembly to the background worker.
+// Returns false: the original shader stays bound until the result is collected.
+// The shader is marked unprocessed again so that phase (a) keeps checking on it every draw,
+// and regex_job stops it being posted twice.
+// publish_shader_regex_rules() ran at config load, before any draw can get here.
+static bool start_background_analysis(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type)
+{
+	ShaderRegexJobInput input;
+	const uint8_t *raw;
+
+	if (!prepare_deferred_analysis(orig_info, hash, shader_type))
+		return false;
+
+	raw = (const uint8_t *)orig_info->byteCode->GetBufferPointer();
+	input.bytecode.assign(raw, raw + orig_info->byteCode->GetBufferSize());
+	input.hash = hash;
+	input.shader_type = shader_type;
+	input.shader_model = orig_info->shaderModel;
+	input.patch_cb_offsets = G->shaders.patch_cb_offsets;
+	input.disassemble_undecipherable_custom_data = G->shaders.disassemble_undecipherable_custom_data;
+	input.rules = shader_regex_rules_snapshot();
+
+	orig_info->regex_job = post_shader_regex_job(std::move(input));
+	orig_info->deferred_replacement_processed = false;
+
+	return false;
+}
+
+// Does what the matching and cache writes of analyse_deferred_shader() would have done on this thread,
+// from a result the worker computed.
+// Returns true when patched_bytecode holds a shader to create.
+static bool apply_background_result(ShaderRegexJobResult *result, UINT64 hash, const wchar_t *shader_type,
+		wstring *tagline, vector<byte_t> *patched_bytecode)
+{
+	if (!result->analysed)
+		return false;
+
+	tagline->append(result->tagline);
+	save_shader_regex_cache_meta(hash, shader_type, &result->match_ids, result->patched, &result->asm_text, tagline);
+	link_shader_regex_matches(result->match_ids, hash);
+
+	if (!result->patched || result->bytecode.empty())
+		return false;
+
+	if (result->cacheable)
+		save_shader_regex_cache_bin(hash, shader_type, &result->bytecode);
+
+	*patched_bytecode = std::move(result->bytecode);
+	return true;
+}
+
 // Turns the cache verdict into replacement bytecode, linking the matched groups on the way.
 // Returns true when patched_bytecode holds a shader to create.
-static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegexCacheHit *hit, UINT64 hash,
-		const wchar_t *shader_type, wstring *tagline, vector<byte_t> *patched_bytecode)
+// A background result arrives as a miss, because the cache is not read for it.
+static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegexCacheHit *hit, DeferredReplacementSnapshot *snapshot,
+		UINT64 hash, const wchar_t *shader_type, wstring *tagline, vector<byte_t> *patched_bytecode)
 {
 	switch (hit->verdict) {
 	case ShaderRegexCache::NO_MATCH:
@@ -297,8 +397,13 @@ static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegex
 		*patched_bytecode = std::move(hit->bytecode);
 		return true;
 	case ShaderRegexCache::NO_CACHE:
+		if (snapshot->background_result)
+			return apply_background_result(&*snapshot->background_result, hash, shader_type, tagline, patched_bytecode);
+
 		LogDebug("Performing deferred shader analysis on %S %016I64x (cache miss, reason %d)...\n",
 				shader_type, hash, (int)hit->reason);
+		if (G->shaders.async_shader_regex)
+			return start_background_analysis(orig_info, hash, shader_type);
 		return analyse_deferred_shader(orig_info, hash, shader_type, tagline, patched_bytecode);
 	}
 
@@ -390,12 +495,14 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		return;
 
 	// Phase (b)
-	ShaderRegexCacheHit hit = read_deferred_replacement(snapshot, hash, shader_type);
+	ShaderRegexCacheHit hit;
+	if (!snapshot.background_result)
+		hit = read_deferred_replacement(snapshot, hash, shader_type);
 
 	// Phase (c)
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	orig_info = recheck_deferred_replacement(shader, snapshot);
-	if (!orig_info || !resolve_deferred_bytecode(orig_info, &hit, hash, shader_type, &tagline, &patched_bytecode)) {
+	if (!orig_info || !resolve_deferred_bytecode(orig_info, &hit, &snapshot, hash, shader_type, &tagline, &patched_bytecode)) {
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		return;
 	}
