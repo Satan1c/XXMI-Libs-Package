@@ -4,6 +4,8 @@
 
 #include "CommandList.h"
 #include "BindPoolVariables.h"
+#include "PlaySoundCommand.h"
+#include "StopSoundCommand.h"
 #include "CommandListAssignmentParse.h"
 #include "CommandListLog.h"
 #include "../../../Core/Runtime/FlowControl.h"
@@ -1025,6 +1027,16 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 
 	if (!wcscmp(key, L"reset_per_frame_limits"))
 		return ParseResetPerFrameLimits(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
+
+	if (!wcscmp(key, L"play")) {
+		CommandListCommand *operation = ParsePlaySound(section, key, val, ini_namespace, pre_command_list->scope);
+		return operation && AddCommandToList(operation, explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
+	}
+
+	if (!wcscmp(key, L"stop")) {
+		CommandListCommand *operation = ParseStopSound(section, key, val, ini_namespace);
+		return operation && AddCommandToList(operation, explicit_command_list, nullptr, pre_command_list, post_command_list, section, key, val);
+	}
 
 	if (!wcscmp(key, L"clear"))
 		return ParseClearView(section, key, val, explicit_command_list, pre_command_list, post_command_list, ini_namespace);
