@@ -755,13 +755,17 @@ void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;
 
-	va_list ap;
+	va_list ap, ap_overlay;
 
 	va_start(ap, fmt);
+
+	// The log call consumes ap, so the overlay formatting reads its own copy.
+	va_copy(ap_overlay, ap);
 
 	vLogWarningW(fmt, ap);
 
 	if (!show_overlay_message) {
+		va_end(ap_overlay);
 		va_end(ap);
 		return;
 	}
@@ -771,7 +775,7 @@ void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 	// wrap the message, which DirectXTK doesn't appear to support, who
 	// cares if it gets cut off somewhere off screen anyway?
 	wchar_t msg[maxstring];
-	_vsnwprintf_s(msg, maxstring, _TRUNCATE, fmt, ap);
+	_vsnwprintf_s(msg, maxstring, _TRUNCATE, fmt, ap_overlay);
 
 	EnterCriticalSectionPretty(&notices.lock);
 
@@ -780,6 +784,7 @@ void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 
 	LeaveCriticalSection(&notices.lock);
 
+	va_end(ap_overlay);
 	va_end(ap);
 }
 
@@ -795,13 +800,17 @@ void LogOverlay(LogLevel level, const char *fmt, ...)
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;
 
-	va_list ap;
+	va_list ap, ap_overlay;
 
 	va_start(ap, fmt);
+
+	// The log call consumes ap, so the overlay formatting reads its own copy.
+	va_copy(ap_overlay, ap);
 
 	vLogWarning(fmt, ap);
 
 	if (!show_overlay_message) {
+		va_end(ap_overlay);
 		va_end(ap);
 		return;
 	}
@@ -814,7 +823,7 @@ void LogOverlay(LogLevel level, const char *fmt, ...)
 		// the buffer, and truncate it instead - unless we can automatically
 		// wrap the message, which DirectXTK doesn't appear to support, who
 		// cares if it gets cut off somewhere off screen anyway?
-		_vsnprintf_s(amsg, maxstring, _TRUNCATE, fmt, ap);
+		_vsnprintf_s(amsg, maxstring, _TRUNCATE, fmt, ap_overlay);
 		mbstowcs(wmsg, amsg, maxstring);
 
 		EnterCriticalSectionPretty(&notices.lock);
@@ -825,5 +834,6 @@ void LogOverlay(LogLevel level, const char *fmt, ...)
 		LeaveCriticalSection(&notices.lock);
 	}
 
+	va_end(ap_overlay);
 	va_end(ap);
 }
