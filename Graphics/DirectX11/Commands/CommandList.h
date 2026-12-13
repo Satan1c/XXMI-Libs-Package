@@ -23,6 +23,7 @@
 #include "../../../Core/UavCounter.h"
 #include "../../../Core/IniParam.h"
 #include "../../../Core/State/ResourceState.h"
+#include "../../../Core/Threading/PendingResult.h"
 #include "../../../Core/Commands/FlowCommands.h"
 #include "../../../Core/Commands/RunCommands.h"
 #include "../../../Core/Commands/IfCommand.h"
@@ -350,6 +351,13 @@ public:
 
 class CustomResourcePool;
 
+// What a background read of a custom resource's file produced.
+struct CustomResourceFileData {
+	HRESULT hr = E_FAIL;
+	std::vector<uint8_t> data;
+};
+using CustomResourceFileSlot = xxmi::core::PendingResult<CustomResourceFileData>;
+
 class CustomResource
 {
 public:
@@ -385,6 +393,10 @@ public:
 
 	wstring filename;
 	bool substantiated;
+
+	// The background read of the file in flight (async_resource_load), if any.
+	// Dropping it orphans the job, which then completes into nobody.
+	std::shared_ptr<CustomResourceFileSlot> file_read;
 
 	// Used to override description when copying or synthesise resources
 	// from scratch:
@@ -430,7 +442,10 @@ private:
 	bool HasPNGsRGBChunk(wstring filename);
 	DirectX::WIC_LOADER_FLAGS GetWICFlags(wstring filename);
 	DirectX::DDS_LOADER_FLAGS GetDDSFlags();
-	void LoadFromFile(ID3D11Device *mOrigDevice);
+	void LoadFromFile(ID3D11Device *mOrigDevice, std::vector<uint8_t> *preread = nullptr);
+	void StartFileRead();
+	void FinishFileRead(ID3D11Device *mOrigDevice);
+	void CreateBufferFromData(ID3D11Device *mOrigDevice, const std::vector<uint8_t> &data);
 	void LoadBufferFromFile(ID3D11Device *mOrigDevice);
 	void SubstantiateBuffer(ID3D11Device *mOrigDevice, void **buf, DWORD size);
 	void SubstantiateTexture1D(ID3D11Device *mOrigDevice);

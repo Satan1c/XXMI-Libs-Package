@@ -1,24 +1,12 @@
 #include "ShaderRegexJob.h"
 #include "ShaderRegex.h"
 #include "../util.h"
+#include "../BackgroundJobLog.h"
 #include "../../Common/log.h"
 #include "../../../Core/Threading/BackgroundWorker.h"
 
 #include <exception>
 #include <utility>
-
-// on_job_error must be set before the first Post, and this is the first place that posts.
-static void install_job_error_logger()
-{
-	static const bool installed = [] {
-		xxmi::core::background_worker().on_job_error = [](const std::string &message) {
-			LogWarning("Background job failed: %s\n", message.c_str());
-		};
-		return true;
-	}();
-
-	(void)installed;
-}
 
 // The assemble half of the analysis, as analyse_deferred_shader() does it in the synchronous path.
 // A failure leaves result->bytecode empty, which the render thread reads as "matched but not patched".
@@ -91,7 +79,7 @@ std::shared_ptr<ShaderRegexJobSlot> post_shader_regex_job(ShaderRegexJobInput in
 {
 	auto slot = std::make_shared<ShaderRegexJobSlot>();
 
-	install_job_error_logger();
+	install_background_job_error_logger();
 
 	xxmi::core::background_worker().Post([slot, input = std::move(input)] {
 		ShaderRegexJobResult result;

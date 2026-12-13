@@ -2,6 +2,8 @@
 
 #include "../Commands/CommandList.h"
 #include "../globals.h"
+#include "../BackgroundJobLog.h"
+#include "../../../Core/Threading/BackgroundWorker.h"
 
 #include <algorithm>
 #include <vector>
@@ -149,7 +151,18 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	// file that doesn't exist:
 	if (substantiated)
 		return;
-	substantiated = true;
+
+	// A background read is in flight: the resource stays unbound until it lands.
+	if (file_read) {
+		FinishFileRead(mOrigDevice1);
+		return;
+	}
+
+	// An asynchronous load is only substantiated once its read is consumed,
+	// so the slot, not this flag, tells that the read is already posted:
+	const bool background_load = G->resources.async_resource_load && !filename.empty() && !resource && !view;
+	if (!background_load)
+		substantiated = true;
 
 	// If this custom resource has already been set through other means we
 	// won't overwrite it:
@@ -178,6 +191,11 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	// File loads take the lock themselves, around resource creation only:
 	// file I/O must never run while it is held.
 	if (!filename.empty()) {
+		if (background_load) {
+			StartFileRead();
+			return;
+		}
+
 		LoadFromFile(mOrigDevice1);
 		return;
 	}
@@ -329,12 +347,17 @@ static HRESULT ReadFileToMemory(const wstring &filename, std::vector<uint8_t> &d
 }
 
 // Reads the file first so that only resource creation runs under the lock.
+// A caller that already has the bytes passes them as preread.
 template <typename CreateFn>
-static HRESULT CreateFromFileData(const wstring &filename, CreateFn create)
+static HRESULT CreateFromFileData(const wstring &filename, std::vector<uint8_t> *preread, CreateFn create)
 {
 	std::vector<uint8_t> data;
+	HRESULT hr = S_OK;
 
-	HRESULT hr = ReadFileToMemory(filename, data);
+	if (preread)
+		data = std::move(*preread);
+	else
+		hr = ReadFileToMemory(filename, data);
 	if (FAILED(hr))
 		return hr;
 
@@ -345,7 +368,7 @@ static HRESULT CreateFromFileData(const wstring &filename, CreateFn create)
 	return hr;
 }
 
-void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
+void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1, std::vector<uint8_t> *preread)
 {
 	wstring ext;
 	HRESULT hr;
@@ -388,7 +411,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	ext = filename.substr(filename.rfind(L"."));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		hr = CreateFromFileData(filename, [&](std::vector<uint8_t> &data) {
+		hr = CreateFromFileData(filename, preread, [&](std::vector<uint8_t> &data) {
 			return DirectX::CreateDDSTextureFromMemoryEx(mOrigDevice1,
 					data.data(), data.size(), 0,
 					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
@@ -397,7 +420,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
 		DirectX::WIC_LOADER_FLAGS wic_flags = GetWICFlags(filename);
-		hr = CreateFromFileData(filename, [&](std::vector<uint8_t> &data) {
+		hr = CreateFromFileData(filename, preread, [&](std::vector<uint8_t> &data) {
 			return DirectX::CreateWICTextureFromMemoryEx(mOrigDevice1,
 					data.data(), data.size(), 0,
 					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
@@ -411,6 +434,105 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 		// format = ...
 	} else
 		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", filename.c_str(), hr);
+}
+
+// Any epoch will do: a reload drops the slot instead of invalidating it.
+static const uint64_t FILE_READ_EPOCH = 0;
+
+static std::shared_ptr<CustomResourceFileSlot> post_file_read(const wstring &filename)
+{
+	auto slot = std::make_shared<CustomResourceFileSlot>();
+
+	install_background_job_error_logger();
+
+	// Captures a copy of the name and the slot, never the resource, which a reload may free first.
+	xxmi::core::background_worker().Post([slot, filename] {
+		CustomResourceFileData file;
+
+		// An escaped exception still completes the slot, as a failed read, or the resource would stay pending for good.
+		// It then goes on to the worker's error logger:
+		try {
+			file.hr = ReadFileToMemory(filename, file.data);
+		} catch (...) {
+			slot->Complete(FILE_READ_EPOCH, CustomResourceFileData());
+			throw;
+		}
+
+		slot->Complete(FILE_READ_EPOCH, std::move(file));
+	});
+
+	return slot;
+}
+
+void CustomResource::StartFileRead()
+{
+	LogInfoW(L"Reading custom resource %s in the background\n", filename.c_str());
+
+	file_read = post_file_read(filename);
+}
+
+static bool is_buffer_type(CustomResourceType type)
+{
+	return type == CustomResourceType::BUFFER
+		|| type == CustomResourceType::STRUCTURED_BUFFER
+		|| type == CustomResourceType::RAW_BUFFER;
+}
+
+// Same warnings as the synchronous loaders give for a file that could not be read.
+static void report_file_read_failure(CustomResourceType type, const wstring &filename, HRESULT hr)
+{
+	if (is_buffer_type(type))
+		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", filename.c_str(), HRESULT_CODE(hr));
+	else
+		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", filename.c_str(), hr);
+}
+
+void CustomResource::CreateBufferFromData(ID3D11Device *mOrigDevice1, const std::vector<uint8_t> &data)
+{
+	DWORD size = (DWORD)data.size();
+
+	// malloc, because SubstantiateBuffer may realloc it to the overridden size:
+	void *buf = malloc(size);
+	if (!buf) {
+		LogOverlayW(LOG_DIRE, L"Out of memory loading %ls\n", filename.c_str());
+		return;
+	}
+	memcpy(buf, data.data(), size);
+
+	LockResourceCreationMode();
+	SubstantiateBuffer(mOrigDevice1, &buf, size);
+	UnlockResourceCreationMode();
+
+	buf_size = (UINT)size;
+
+	free(buf);
+}
+
+// Creates the resource from the bytes once the worker has read them.
+// The creation is the synchronous path's, on this thread and under its lock.
+void CustomResource::FinishFileRead(ID3D11Device *mOrigDevice1)
+{
+	CustomResourceFileData file;
+
+	if (file_read->Take(FILE_READ_EPOCH, &file) == CustomResourceFileSlot::TakeStatus::PENDING)
+		return;
+	file_read.reset();
+
+	substantiated = true;
+
+	// Set through other means while the read was running:
+	if (resource || view)
+		return;
+
+	if (FAILED(file.hr)) {
+		report_file_read_failure(override_type, filename, file.hr);
+		return;
+	}
+
+	if (is_buffer_type(override_type))
+		CreateBufferFromData(mOrigDevice1, file.data);
+	else
+		LoadFromFile(mOrigDevice1, &file.data);
 }
 
 void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
@@ -684,6 +806,9 @@ void CustomResource::ResetRuntimeState()
 	}
 
 	device = nullptr;
+
+	// An unfinished read must not land in the reset resource:
+	file_read.reset();
 
 	is_null = false;
 	substantiated = false;

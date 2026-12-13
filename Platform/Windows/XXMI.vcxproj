@@ -145,6 +145,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\BackgroundJobLog.cpp" />
     <ClCompile Include="Os\cursor.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\d3d11.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\d3d11on12.cpp" />
@@ -296,6 +297,7 @@
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\runtime.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\WindowsSDK\um\d3d11TokenizedProgramFormat.hpp" />
     <ClInclude Include="..\..\Graphics\DirectX11\util.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\BackgroundJobLog.h" />
     <ClInclude Include="..\..\Graphics\Common\version.h" />
     <ClInclude Include="..\..\Graphics\Common\util_min.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.h" />
