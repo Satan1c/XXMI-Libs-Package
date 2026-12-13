@@ -446,6 +446,7 @@ private:
 	void StartFileRead();
 	void FinishFileRead(ID3D11Device *mOrigDevice);
 	void CreateBufferFromData(ID3D11Device *mOrigDevice, const std::vector<uint8_t> &data);
+	void SubstantiateLoadedBuffer(ID3D11Device *mOrigDevice, void **buf, DWORD size);
 	void LoadBufferFromFile(ID3D11Device *mOrigDevice);
 	void SubstantiateBuffer(ID3D11Device *mOrigDevice, void **buf, DWORD size);
 	void SubstantiateTexture1D(ID3D11Device *mOrigDevice);

@@ -223,6 +223,16 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	UnlockResourceCreationMode();
 }
 
+// The creation tail of both buffer loaders: the lock, the buffer and the size it was created with.
+void CustomResource::SubstantiateLoadedBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
+{
+	LockResourceCreationMode();
+	SubstantiateBuffer(mOrigDevice1, buf, size);
+	UnlockResourceCreationMode();
+
+	buf_size = (UINT)size;
+}
+
 void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 {
 	DWORD size, read_size;
@@ -247,11 +257,7 @@ void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 		goto out_delete;
 	}
 
-	LockResourceCreationMode();
-	SubstantiateBuffer(mOrigDevice1, &buf, size);
-	UnlockResourceCreationMode();
-
-	buf_size = (UINT)size;
+	SubstantiateLoadedBuffer(mOrigDevice1, &buf, size);
 
 	// TODO: Research for possible usefulness of RAM caching of loaded files.
 	//if(G->resources.track_region_hashes)
@@ -499,11 +505,7 @@ void CustomResource::CreateBufferFromData(ID3D11Device *mOrigDevice1, const std:
 	}
 	memcpy(buf, data.data(), size);
 
-	LockResourceCreationMode();
-	SubstantiateBuffer(mOrigDevice1, &buf, size);
-	UnlockResourceCreationMode();
-
-	buf_size = (UINT)size;
+	SubstantiateLoadedBuffer(mOrigDevice1, &buf, size);
 
 	free(buf);
 }
