@@ -1294,7 +1294,7 @@ void DrawCommand::do_indirect_draw_call(CommandListState *state, const char *nam
 		info.view->Release();
 
 	if (!resource) {
-		COMMAND_LIST_LOG(state, "[%S] %s(%p, %u) -> INDIRECT BUFFER IS nullptr\n",
+		COMMAND_LIST_LOG(state, "[%S] %s(%p, %u) -> INDIRECT BUFFER IS NULL\n",
 				ini_section.c_str(), name, resource, arg);
 		return;
 	}
@@ -8671,7 +8671,7 @@ void ResourceCopyOperation::CopyResourceToResource(CommandListState* state, cons
 void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info)
 {
 	if (!src_info.resource) {
-		COMMAND_LIST_LOG(state, "  Copy source was nullptr\n");
+		COMMAND_LIST_LOG(state, "  Copy source was NULL\n");
 		if (!(options & ResourceCopyOptions::UNLESS_NULL)) {
 			// Still set destination to NULL - if we are copying a
 			// resource we generally expect it to be there, and
@@ -9433,7 +9433,7 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 		if (src.type == ResourceCopyTargetType::EMPTY)
 			SLOT_RANGE_LOG(state, "  %s = null\n", slot_log_name(dst, slot).c_str());
 		else
-			SLOT_RANGE_LOG(state, "  %s = %s %S: source is nullptr%s\n", slot_log_name(dst, slot).c_str(), copy_type_name(options),
+			SLOT_RANGE_LOG(state, "  %s = %s %S: source is NULL%s\n", slot_log_name(dst, slot).c_str(), copy_type_name(options),
 				source ? source->name.c_str() : L"null", (options & ResourceCopyOptions::UNLESS_NULL) ? ", keeping current binding" : "");
 		if (!(options & ResourceCopyOptions::UNLESS_NULL))
 			bindings.Release(index);
@@ -9518,7 +9518,7 @@ void SlotRangeCopyOperation::FetchSlotRef(CommandListState *state, const SlotRan
 {
 	ResourceCopyTarget target;
 
-	SLOT_RANGE_LOG(state, "  %S = ref %s%s\n", element->name.c_str(), slot_log_name(src, slot).c_str(), resource ? "" : ": source is nullptr");
+	SLOT_RANGE_LOG(state, "  %S = ref %s%s\n", element->name.c_str(), slot_log_name(src, slot).c_str(), resource ? "" : ": source is NULL");
 
 	// Same accounting as a single-slot "ref" copy (CopyResourceToResource):
 	if (resource)
@@ -9547,7 +9547,7 @@ void SlotRangeCopyOperation::RunFetch(CommandListState *state, unsigned first, u
 		// postpones the element's expiration and can lazily create its
 		// resource even though nothing is written to it.
 		if (!resource && (options & ResourceCopyOptions::UNLESS_NULL)) {
-			SLOT_RANGE_LOG(state, "  %S[%d] = %s %s: source is nullptr, keeping current resource\n",
+			SLOT_RANGE_LOG(state, "  %S[%d] = %s %s: source is NULL, keeping current resource\n",
 				dst.custom_resource_pool->name.c_str(), pool_first + (int)i, copy_type_name(options), slot_log_name(src, first + i).c_str());
 			continue;
 		}
@@ -9673,7 +9673,7 @@ void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOp
 	// unless_null must leave the element exactly as it was,
 	// so bail before resolving it as an assignment, which postpones its expiration:
 	if (!src_info.resource && (options & ResourceCopyOptions::UNLESS_NULL)) {
-		SLOT_RANGE_LOG(state, "  %S = %s %S: source is nullptr, keeping current resource\n",
+		SLOT_RANGE_LOG(state, "  %S = %s %S: source is NULL, keeping current resource\n",
 			dst_name.c_str(), copy_type_name(options), src_name.c_str());
 		if (src_info.view)
 			src_info.view->Release();

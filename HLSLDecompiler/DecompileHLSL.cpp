@@ -3576,7 +3576,7 @@ public:
 	static const char * shadervar_offset2swiz(ShaderVarType *var, int offset)
 	{
 		if (!var)
-			return "<nullptr>";
+			return "<NULL>";
 
 		switch (var->Class) {
 			case SVC_SCALAR:

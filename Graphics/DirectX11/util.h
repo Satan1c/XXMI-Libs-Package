@@ -681,7 +681,7 @@ static const char* type_name(T* object)
 		return "<NO_RTTI>";
 	}
 	catch (bad_typeid) {
-		return "<nullptr>";
+		return "<NULL>";
 	}
 }
 // -----------------------------------------------------------------------------------------------
