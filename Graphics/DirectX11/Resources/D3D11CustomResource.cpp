@@ -270,45 +270,44 @@ out_close:
 	CloseHandle(f);
 }
 
-bool CustomResource::HasPNGsRGBChunk(wstring filename)
+bool CustomResource::HasPNGsRGBChunk(std::span<const uint8_t> data)
 {
-	FILE *f = nullptr;
-	_wfopen_s(&f, filename.c_str(), L"rb");
-	if (f != nullptr) {
-		unsigned char signature[8];
-		fread(signature, 1, 8, f);
-		if (memcmp(signature, "\x89PNG\r\n\x1a\n", 8) == 0) { // File is png
-			unsigned char chunk_size[4], chunk_type[4];
-			uint32_t chunk_size_int;
-			while (true) {
-				if (!fread(chunk_size, 1, 4, f)) break; // Read chunk size or break from loop on read failure
-				chunk_size_int = ((uint32_t)chunk_size[0] << 24) |
-								 ((uint32_t)chunk_size[1] << 16) |
-								 ((uint32_t)chunk_size[2] << 8)  |
-								 chunk_size[3];
-				if (!fread(chunk_type, 1, 4, f)) break; // Read chunk type or break from loop on read failure
-				if (memcmp(chunk_type, "sRGB", 4) == 0) { // sRGB found
-					fclose(f);
-					return true;
-				} else if (memcmp(chunk_type, "IDAT", 4) == 0) { // IDAT found
-					break;
-				}
-				fseek(f, chunk_size_int + 4, SEEK_CUR);
-			}
-		}
-		fclose(f);
+	static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+	static const size_t CHUNK_HEADER_SIZE = 8; // Length and type
+	static const size_t CHUNK_CRC_SIZE = 4;
+	size_t pos = sizeof(signature);
+
+	if (data.size() < pos || memcmp(data.data(), signature, sizeof(signature)) != 0)
+		return false; // Not a png
+
+	// Chunk headers are checked against the end of the data, since the bytes may be a truncated file
+	while (data.size() - pos >= CHUNK_HEADER_SIZE) {
+		const uint8_t *chunk_size = &data[pos];
+		const uint8_t *chunk_type = chunk_size + 4;
+		uint32_t chunk_size_int = ((uint32_t)chunk_size[0] << 24) |
+								  ((uint32_t)chunk_size[1] << 16) |
+								  ((uint32_t)chunk_size[2] << 8)  |
+								  chunk_size[3];
+		if (memcmp(chunk_type, "sRGB", 4) == 0) // sRGB found
+			return true;
+		if (memcmp(chunk_type, "IDAT", 4) == 0) // IDAT found
+			break;
+		pos += CHUNK_HEADER_SIZE;
+		if (data.size() - pos < (uint64_t)chunk_size_int + CHUNK_CRC_SIZE)
+			break;
+		pos += chunk_size_int + CHUNK_CRC_SIZE;
 	}
 	return false;
 }
 
-DirectX::WIC_LOADER_FLAGS CustomResource::GetWICFlags(wstring filename)
+DirectX::WIC_LOADER_FLAGS CustomResource::GetWICFlags(std::span<const uint8_t> data)
 {
 	switch (override_color_space) {
 		case CustomColorSpace::LINEAR:
 		case CustomColorSpace::SRGB:
 			return (DirectX::WIC_LOADER_FLAGS) override_color_space;
 		default:
-			if (G->runtime.gForceDetectColorSpace && HasPNGsRGBChunk(filename))
+			if (G->runtime.gForceDetectColorSpace && HasPNGsRGBChunk(data))
 				return DirectX::WIC_LOADER_FLAGS::WIC_LOADER_FORCE_SRGB;
 	}
 	return DirectX::WIC_LOADER_FLAGS::WIC_LOADER_DEFAULT;
@@ -417,7 +416,6 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1, std::vector<uint8_
 	EnsureCOM();
 
 	// All file I/O happens before the lock.
-	// GetWICFlags reads the file itself (PNG colour space probe).
 	ext = filename.substr(filename.rfind(L"."));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
@@ -429,12 +427,11 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1, std::vector<uint8_
 		});
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", filename.c_str(), bind_flags);
-		DirectX::WIC_LOADER_FLAGS wic_flags = GetWICFlags(filename);
 		hr = CreateFromFileData(filename, preread, [&](std::vector<uint8_t> &data) {
 			return DirectX::CreateWICTextureFromMemoryEx(mOrigDevice1,
 					data.data(), data.size(), 0,
 					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-					wic_flags, &resource, nullptr);
+					GetWICFlags(data), &resource, nullptr);
 		});
 	}
 	if (SUCCEEDED(hr)) {

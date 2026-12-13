@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <array>
+#include <span>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -440,8 +441,8 @@ public:
 	void expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOrigContext1);
 
 private:
-	bool HasPNGsRGBChunk(wstring filename);
-	DirectX::WIC_LOADER_FLAGS GetWICFlags(wstring filename);
+	bool HasPNGsRGBChunk(std::span<const uint8_t> data);
+	DirectX::WIC_LOADER_FLAGS GetWICFlags(std::span<const uint8_t> data);
 	DirectX::DDS_LOADER_FLAGS GetDDSFlags();
 	void LoadFromFile(ID3D11Device *mOrigDevice, std::vector<uint8_t> *preread = nullptr);
 	void StartFileRead();
