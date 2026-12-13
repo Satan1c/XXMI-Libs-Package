@@ -75,26 +75,33 @@ jobs:
       # Test package for people to try the branch build (Zip Release leg
       # only): the same DLL set the tag-driven release ships, published as
       # a workflow artifact instead of a GitHub release (no tags needed).
+      # Artifact names may not contain '/', so branch slashes become '-'.
+      - name: Name test package
+        if: matrix.preset == 'windows-zip-release'
+        shell: bash
+        env:
+          BRANCH_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          echo "ARTIFACT_NAME=XXMI-Package-${BRANCH_REF//\//-}" >> "$GITHUB_ENV"
+
+      # Stage the DLLs in their own folder: upload-artifact zips that folder
+      # itself, so the artifact root holds the DLLs with no inner zip.
       - name: Package DLLs
         if: matrix.preset == 'windows-zip-release'
         shell: pwsh
-        env:
-          PACKAGE_NAME: XXMI-PACKAGE-${{ github.sha }}.zip
         run: |
           $ErrorActionPreference = "Stop"
           $dll_files = Get-ChildItem -Path './x64/Zip Release' -Filter '*.dll' -File
           if (!$dll_files) { throw "No DLLs were produced." }
-          Compress-Archive -Path $dll_files.FullName -DestinationPath $env:PACKAGE_NAME -Force
-          if (!(Test-Path -LiteralPath $env:PACKAGE_NAME)) {
-            throw "Test archive was not created: $env:PACKAGE_NAME"
-          }
+          New-Item -ItemType Directory -Force -Path './test-package' | Out-Null
+          Copy-Item -LiteralPath $dll_files.FullName -Destination './test-package'
 
       - name: Upload test package
         if: matrix.preset == 'windows-zip-release'
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: test-package
-          path: ./XXMI-PACKAGE-*.zip
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ./test-package
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
