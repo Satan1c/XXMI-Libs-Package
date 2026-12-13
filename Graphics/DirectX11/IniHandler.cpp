@@ -1896,8 +1896,6 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 		wcscat(path, namespace_path.c_str());
 		wcscat(path, filename);
 
-		AccumulatedPhaseTimer::Slice slice(reload_sub_timers.resource_file_lookup);
-
 		if (GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES)
 			found = true;
 	}
@@ -1935,8 +1933,10 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 
 	custom_resource->max_copies_per_frame = GetIniInt(section_name, L"max_copies_per_frame", 0, nullptr);
 
-	if (GetIniStringAndLog(section_name, L"filename", 0, setting, MAX_PATH))
+	if (GetIniStringAndLog(section_name, L"filename", 0, setting, MAX_PATH)) {
+		AccumulatedPhaseTimer::Slice lookup_slice(reload_sub_timers.resource_file_lookup);
 		custom_resource->filename = resolve_section_filename(section_name, setting);
+	}
 
 	custom_resource->override_type = GetIniEnumClass(section_name, L"type", CustomResourceType::INVALID, nullptr, CustomResourceTypeNames);
 
@@ -3231,7 +3231,6 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 
 static bool texture_override_section_has_fuzzy_match_keys(const wchar_t *section)
 {
-	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
 	int i;
 
 	for (i = 0; TextureOverrideFuzzyMatchesIniKeys[i]; i++) {
@@ -3500,12 +3499,14 @@ static void ParseTextureOverrideSections()
 
 		LogInfo("[%S]\n", id);
 
+		bool has_fuzzy_match_keys;
 		{
 			AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
 			hash = (uint32_t)GetIniHash(id, L"Hash", 0, &found);
+			has_fuzzy_match_keys = texture_override_section_has_fuzzy_match_keys(id);
 		}
 		if (!found) {
-			if (texture_override_section_has_fuzzy_match_keys(id)) {
+			if (has_fuzzy_match_keys) {
 				parse_texture_override_fuzzy_match(id);
 				continue;
 			}
@@ -3514,7 +3515,7 @@ static void ParseTextureOverrideSections()
 			continue;
 		}
 
-		if (texture_override_section_has_fuzzy_match_keys(id))
+		if (has_fuzzy_match_keys)
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);
 
 		{
