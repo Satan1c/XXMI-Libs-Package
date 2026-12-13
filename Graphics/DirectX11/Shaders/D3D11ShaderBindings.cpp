@@ -30,29 +30,6 @@ ShaderOverride* xxmi::d3d11::D3D11Context::GetBoundShaderOverride(BoundShaderOve
 	return bound.override;
 }
 
-// SetShader runs on every state change and consecutive draws mostly set the same shader,
-// so each stage remembers its last lookup.
-// The result is a copy of the replacement pointer, not an iterator, so an erase cannot leave it dangling.
-static ID3D11DeviceChild *lookup_replacement_cached(ID3D11DeviceChild *shader, ReloadedShaderCache *cache)
-{
-	// Read before the lookup: if the map changes in between,
-	// the next call sees a newer generation and looks up again.
-	UINT64 generation = G->shaders_d3d11.reloaded_shader_generation.load(std::memory_order_acquire);
-
-	if (cache->shader == shader && cache->generation == generation) {
-		if (Profiling::mode == Profiling::Mode::SUMMARY)
-			Profiling::shader_reload_cache_hits++;
-		return cache->replacement;
-	}
-
-	ShaderReloadMap::iterator it = lookup_reloaded_shader(shader);
-
-	cache->shader = shader;
-	cache->generation = generation;
-	cache->replacement = (it != G->shaders_d3d11.mReloadedShaders.end()) ? it->second.replacement : nullptr;
-	return cache->replacement;
-}
-
 // C++ function template of common code shared by all XXSetShader functions:
 template <class ID3D11Shader,
 	 void (__stdcall ID3D11DeviceContext::*OrigSetShader)(THIS_
@@ -110,9 +87,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 
 		// If the shader has been live reloaded from ShaderFixes, use the new one
 		// No longer conditional on G->hunting.hunting now that hunting may be soft enabled via key binding
-		ID3D11DeviceChild *replacement = lookup_replacement_cached(pShader, &currentShaderOverride->reloaded);
-		if (replacement != nullptr) {
-			LogDebug("  shader replaced by: %p\n", replacement);
+		ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
+		if (it != G->shaders_d3d11.mReloadedShaders.end() && it->second.replacement != nullptr) {
+			LogDebug("  shader replaced by: %p\n", it->second.replacement);
 
 			// It might make sense to Release() the original shader, to recover memory on GPU
 			//   -Bo3b
@@ -123,7 +100,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 			// If we did want to do better here we could return a wrapper object when the game
 			// creates the original shader, and manage original/replaced/reverted/etc from there.
 			//   -DSS
-			repl_shader = (ID3D11Shader*)replacement;
+			repl_shader = (ID3D11Shader*)it->second.replacement;
 		}
 
 		if (G->hunting.hunting == HUNTING_MODE_ENABLED) {

@@ -142,7 +142,6 @@ namespace Profiling {
 	// which is what actually runs on most draw calls:
 	extern Overhead texture_override_candidates_lookup_overhead;
 
-	extern unsigned shader_reload_cache_hits;
 	extern unsigned resource_full_copies;
 	extern unsigned resource_reference_copies;
 	extern unsigned inter_device_copies;

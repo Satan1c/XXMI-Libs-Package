@@ -288,10 +288,6 @@ struct Globals : CoreState
 		// Bumped whenever mShaderOverrideMap gains or loses entries:
 		// contexts then know their cached ShaderOverride pointers are stale.
 		std::atomic<UINT64> shader_override_generation{1};
-		// Bumped whenever an mReloadedShaders entry is added, erased or gets a new replacement:
-		// contexts then know their cached replacement lookups are stale.
-		std::atomic<UINT64> reloaded_shader_generation{1};
-		void reloaded_shaders_changed() { reloaded_shader_generation.fetch_add(1, std::memory_order_release); }
 		TextureOverrideMap mTextureOverrideMap;
 		FuzzyTextureOverrides mFuzzyTextureOverrides;
 
