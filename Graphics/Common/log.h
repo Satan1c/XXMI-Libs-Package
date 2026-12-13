@@ -76,11 +76,15 @@ private:
 // They are inline functions only so every target that includes this header links without a .cpp.
 #if defined(_MSC_VER)
 #define LOG_NOINLINE __declspec(noinline)
+#define LOG_PRINTF_FORMAT(fmt_index, first_arg)
+#define LOG_FORMAT_STRING _Printf_format_string_
 #else
 #define LOG_NOINLINE __attribute__((noinline))
+#define LOG_PRINTF_FORMAT(fmt_index, first_arg) __attribute__((format(printf, fmt_index, first_arg)))
+#define LOG_FORMAT_STRING
 #endif
 
-LOG_NOINLINE inline void vLogWriteTimed(FILE *file, const char *fmt, va_list args)
+LOG_NOINLINE LOG_PRINTF_FORMAT(2, 0) inline void vLogWriteTimed(FILE *file, const char *fmt, va_list args)
 {
 	LogWriteSlice slice;
 
@@ -94,7 +98,7 @@ LOG_NOINLINE inline void vLogWriteTimedW(FILE *file, const wchar_t *fmt, va_list
 	vfwprintf(file, fmt, args);
 }
 
-LOG_NOINLINE inline void LogWriteTimed(FILE *file, const char *fmt, ...)
+LOG_NOINLINE LOG_PRINTF_FORMAT(2, 3) inline void LogWriteTimed(FILE *file, LOG_FORMAT_STRING const char *fmt, ...)
 {
 	va_list args;
 
