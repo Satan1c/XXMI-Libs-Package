@@ -3,6 +3,7 @@
 #include "../Sound/SoundEngine.h"
 #include "../../Common/EnumName.h"
 #include "../../Common/log.h"
+#include "../util.h"
 
 namespace {
 
