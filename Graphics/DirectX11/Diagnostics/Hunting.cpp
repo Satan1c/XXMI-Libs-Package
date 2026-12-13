@@ -817,6 +817,7 @@ static bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3
 			if (G->shaders_d3d11.mReloadedShaders[oldShader].replacement != nullptr)
 				G->shaders_d3d11.mReloadedShaders[oldShader].replacement->Release();
 			G->shaders_d3d11.mReloadedShaders[oldShader].replacement = replacement;
+			G->shaders_d3d11.reloaded_shaders_changed();
 
 			// We do *not* replace the byteCode in the ReloadedShaders map,
 			// since that is used in future CopyToFixes and ShaderRegex which
@@ -1141,6 +1142,7 @@ static void RevertMissingShaders()
 
 		replacement->AddRef();
 		i->second.replacement = replacement;
+		G->shaders_d3d11.reloaded_shaders_changed();
 		i->second.timeStamp = { 0 };
 		i->second.infoText.clear();
 

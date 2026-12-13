@@ -38,6 +38,7 @@ namespace Profiling {
 	Overhead texture_override_fuzzy_match_overhead;
 	Overhead texture_override_candidates_lookup_overhead;
 
+	unsigned shader_reload_cache_hits;
 	unsigned resource_full_copies;
 	unsigned resource_reference_copies;
 	unsigned inter_device_copies;
@@ -242,6 +243,7 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    L"       Resource pools: %7.2fus/frame ~%ffps (%u/%u hits/frame)\n"
 			    L"TO candidates rebuild: %7.2fus/frame ~%ffps (%u/%u hits/frame)\n"
 			    L" TO candidates lookup: %7.2fus/frame ~%ffps (%u/%u hits/frame)\n"
+			    L"Reloaded shader cache: %u hits/frame (lookups skipped)\n"
 			    ,
 			    (float)shader_hash_lookup_overhead.QuadPart / frames,
 			    60.0 * shader_hash_lookup_overhead.QuadPart / collection_duration.QuadPart,
@@ -286,7 +288,9 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    (float)texture_override_candidates_lookup_overhead.QuadPart / frames,
 			    60.0 * texture_override_candidates_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::texture_override_candidates_lookup_overhead.hits / frames,
-			    Profiling::texture_override_candidates_lookup_overhead.count / frames
+			    Profiling::texture_override_candidates_lookup_overhead.count / frames,
+
+			    Profiling::shader_reload_cache_hits / frames
 	);
 	Profiling::text += buf;
 
@@ -499,6 +503,7 @@ void Profiling::clear()
 	texture_override_fuzzy_match_overhead.clear();
 	texture_override_candidates_lookup_overhead.clear();
 
+	shader_reload_cache_hits = 0;
 	resource_full_copies = 0;
 	resource_reference_copies = 0;
 	inter_device_copies = 0;

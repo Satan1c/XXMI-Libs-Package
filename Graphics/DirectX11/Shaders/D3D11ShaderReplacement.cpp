@@ -45,6 +45,7 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 	G->shaders_d3d11.mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
 	G->shaders_d3d11.mReloadedShaders[ppShader].deferred_replacement_processed = false;
 	G->shaders_d3d11.mReloadedShaders[ppShader].regex_job.reset();
+	G->shaders_d3d11.reloaded_shaders_changed();
 }
 
 
@@ -938,6 +939,7 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 			if (i->second.linkage)
 				i->second.linkage->Release();
 			G->shaders_d3d11.mReloadedShaders.erase(i);
+			G->shaders_d3d11.reloaded_shaders_changed();
 		}
 	}
 

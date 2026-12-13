@@ -455,6 +455,7 @@ static ID3D11DeviceChild *publish_deferred_replacement(ID3D11DeviceChild *shader
 	// we do that elsewhere, but I think that is a bug.
 	// Need to untangle that first.
 	orig_info->replacement = created;
+	G->shaders_d3d11.reloaded_shaders_changed();
 	orig_info->infoText = tagline;
 
 	return created;
