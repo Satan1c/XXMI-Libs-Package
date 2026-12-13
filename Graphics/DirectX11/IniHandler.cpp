@@ -2817,6 +2817,9 @@ static void ParseShaderRegexSections()
 	LogInfo("ShaderRegex hash: %08x\n", shader_regex_hash);
 	for (j = shader_regex_groups.begin(); j != shader_regex_groups.end(); j++)
 		shader_regex_group_index.push_back(&j->second);
+
+	// Background jobs match against this copy, never the groups above:
+	publish_shader_regex_rules();
 }
 
 // For fuzzy matching instead of using hash. Using terms consistent
