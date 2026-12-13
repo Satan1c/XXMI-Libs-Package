@@ -89,14 +89,18 @@ private:
 // Times the log writes of the calling thread between the two calls.
 inline void StartLogWriteTiming()
 {
-	gLogWriteStats = LogWriteStats{};
-	gLogWriteStats.active = true;
+	LogWriteStats &stats = GetLogWriteStats();
+
+	stats = LogWriteStats{};
+	stats.active = true;
 }
 
 inline void LogLogWriteTiming()
 {
-	gLogWriteStats.active = false;
+	LogWriteStats &stats = GetLogWriteStats();
 
-	const double ms = std::chrono::duration<double, std::milli>(gLogWriteStats.total).count();
-	LogInfo("Reload phase log writes: %.3f ms (%u writes)\n", ms, gLogWriteStats.writes);
+	stats.active = false;
+
+	const double ms = std::chrono::duration<double, std::milli>(stats.total).count();
+	LogInfo("Reload phase log writes: %.3f ms (%u writes)\n", ms, stats.writes);
 }

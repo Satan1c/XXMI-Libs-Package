@@ -33,11 +33,18 @@ struct LogWriteStats {
 	std::chrono::steady_clock::duration total{};
 	unsigned writes = 0;
 };
-inline thread_local LogWriteStats gLogWriteStats;
+
+// A function-local static instead of an inline variable:
+// the BinaryDecompiler target includes this header at C++14.
+inline LogWriteStats &GetLogWriteStats()
+{
+	static thread_local LogWriteStats stats;
+	return stats;
+}
 
 class LogWriteSlice {
 public:
-	LogWriteSlice() : counting(gLogWriteStats.active)
+	LogWriteSlice() : counting(GetLogWriteStats().active)
 	{
 		if (counting)
 			start = std::chrono::steady_clock::now();
@@ -48,8 +55,10 @@ public:
 		if (!counting)
 			return;
 
-		gLogWriteStats.total += std::chrono::steady_clock::now() - start;
-		gLogWriteStats.writes++;
+		LogWriteStats &stats = GetLogWriteStats();
+
+		stats.total += std::chrono::steady_clock::now() - start;
+		stats.writes++;
 	}
 
 	LogWriteSlice(const LogWriteSlice &) = delete;
