@@ -3,6 +3,7 @@
 #include "Core/Hunting/HuntingBuffers.h"
 #include "Core/Hunting/HuntingToggles.h"
 #include "Core/Hunting/MarkingModeCycle.h"
+#include "Core/Hunting/SelectionCycle.h"
 #include "Core/Hunting/TuneValues.h"
 #include "Core/Hunting/VisitedBuffers.h"
 #include "Core/State/CoreState.h"
@@ -311,6 +312,116 @@ static void TestRegisterVertexBufferFiltersBySelectedSlot()
 	CHECK(state.mVisitedVertexBuffersLastSeenFrame.empty());
 }
 
+static void TestSelectNextWrapsToTheFirstItem()
+{
+	std::set<uint32_t> visited{10, 20, 30};
+	uint32_t selected = 20;
+	int pos = 1;
+
+	CHECK(hunting::SelectNext(visited, selected, pos, false) == hunting::CycleOutcome::TRAVERSED);
+	CHECK(selected == 30 && pos == 2);
+
+	CHECK(hunting::SelectNext(visited, selected, pos, false) == hunting::CycleOutcome::TRAVERSED);
+	CHECK(selected == 10 && pos == 0);
+}
+
+static void TestSelectPrevWrapsToTheLastItem()
+{
+	std::set<uint32_t> visited{10, 20, 30};
+	uint32_t selected = 20;
+	int pos = 1;
+
+	CHECK(hunting::SelectPrev(visited, selected, pos, false) == hunting::CycleOutcome::TRAVERSED);
+	CHECK(selected == 10 && pos == 0);
+
+	CHECK(hunting::SelectPrev(visited, selected, pos, false) == hunting::CycleOutcome::TRAVERSED);
+	CHECK(selected == 30 && pos == 2);
+}
+
+static void TestSelectEmptySetLeavesTheSelection()
+{
+	std::set<uint32_t> visited;
+	uint32_t selected = 7;
+	int pos = 3;
+
+	CHECK(hunting::SelectNext(visited, selected, pos, true) == hunting::CycleOutcome::EMPTY);
+	CHECK(hunting::SelectPrev(visited, selected, pos, true) == hunting::CycleOutcome::EMPTY);
+	CHECK(selected == 7 && pos == 3);
+}
+
+static void TestSelectMissingSelectionStartsAtTheEnds()
+{
+	std::set<uint32_t> visited{10, 20, 30};
+	uint32_t selected = 25;
+	int pos = 99;
+
+	CHECK(hunting::SelectNext(visited, selected, pos, false) == hunting::CycleOutcome::STARTED);
+	CHECK(selected == 10 && pos == 0);
+
+	selected = 25;
+	CHECK(hunting::SelectPrev(visited, selected, pos, false) == hunting::CycleOutcome::STARTED);
+	CHECK(selected == 30 && pos == 2);
+}
+
+static void TestSelectMissingSelectionSeeksTheNearestItem()
+{
+	std::set<uint32_t> visited{10, 20, 30};
+	uint32_t selected = 25;
+	int pos = 99;
+
+	CHECK(hunting::SelectNext(visited, selected, pos, true) == hunting::CycleOutcome::SEEKED);
+	CHECK(selected == 30 && pos == 2);
+
+	selected = 25;
+	CHECK(hunting::SelectPrev(visited, selected, pos, true) == hunting::CycleOutcome::SEEKED);
+	CHECK(selected == 20 && pos == 1);
+}
+
+static void TestSelectSeekWrapsPastTheEnds()
+{
+	std::set<uint32_t> visited{10, 20, 30};
+	uint32_t selected = 40;
+	int pos = 99;
+
+	CHECK(hunting::SelectNext(visited, selected, pos, true) == hunting::CycleOutcome::SEEKED);
+	CHECK(selected == 10 && pos == 0);
+
+	selected = 5;
+	CHECK(hunting::SelectPrev(visited, selected, pos, true) == hunting::CycleOutcome::SEEKED);
+	CHECK(selected == 30 && pos == 2);
+}
+
+static void TestSelectSingleItemStaysPut()
+{
+	std::set<uint32_t> visited{10};
+	uint32_t selected = 10;
+	int pos = 0;
+
+	CHECK(hunting::SelectNext(visited, selected, pos, false) == hunting::CycleOutcome::TRAVERSED);
+	CHECK(selected == 10 && pos == 0);
+
+	CHECK(hunting::SelectPrev(visited, selected, pos, false) == hunting::CycleOutcome::TRAVERSED);
+	CHECK(selected == 10 && pos == 0);
+}
+
+static void TestSelectCyclesPointerItems()
+{
+	int resources[3] = {};
+	std::set<int *> visited{&resources[0], &resources[1], &resources[2]};
+	int *selected = &resources[2];
+	int pos = 2;
+
+	CHECK(hunting::SelectNext(visited, selected, pos, false) == hunting::CycleOutcome::TRAVERSED);
+	CHECK(selected == &resources[0] && pos == 0);
+
+	CHECK(hunting::SelectPrev(visited, selected, pos, false) == hunting::CycleOutcome::TRAVERSED);
+	CHECK(selected == &resources[2] && pos == 2);
+
+	selected = nullptr;
+	CHECK(hunting::SelectNext(visited, selected, pos, false) == hunting::CycleOutcome::STARTED);
+	CHECK(selected == &resources[0] && pos == 0);
+}
+
 int main()
 {
 	TestNextMarkingModeCyclesInEnumOrder();
@@ -333,6 +444,14 @@ int main()
 	TestRegisterVertexBufferSkipsUnsetHashes();
 	TestRegisterVertexBufferAcceptsEverySlotByDefault();
 	TestRegisterVertexBufferFiltersBySelectedSlot();
+	TestSelectNextWrapsToTheFirstItem();
+	TestSelectPrevWrapsToTheLastItem();
+	TestSelectEmptySetLeavesTheSelection();
+	TestSelectMissingSelectionStartsAtTheEnds();
+	TestSelectMissingSelectionSeeksTheNearestItem();
+	TestSelectSeekWrapsPastTheEnds();
+	TestSelectSingleItemStaysPut();
+	TestSelectCyclesPointerItems();
 
 	if (failures) {
 		std::fprintf(stderr, "%d check(s) failed\n", failures);

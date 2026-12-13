@@ -446,6 +446,7 @@
     <ClInclude Include="..\..\Core\Hunting\TuneValues.h" />
     <ClInclude Include="..\..\Core\Hunting\MarkingModeCycle.h" />
     <ClInclude Include="..\..\Core\Hunting\HuntingBuffers.h" />
+    <ClInclude Include="..\..\Core\Hunting\SelectionCycle.h" />
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h" />
     <ClInclude Include="..\..\Core\Threading\BackgroundWorker.h" />
     <ClInclude Include="..\..\Core\Threading\PendingGroup.h" />

@@ -16,6 +16,7 @@
 #include "../../../Core/Hunting/HuntingBuffers.h"
 #include "../../../Core/Hunting/HuntingToggles.h"
 #include "../../../Core/Hunting/MarkingModeCycle.h"
+#include "../../../Core/Hunting/SelectionCycle.h"
 #include "../../../Core/Hunting/TuneValues.h"
 #include "../../../Core/Hunting/VisitedBuffers.h"
 #include "../IniHandler.h"
@@ -1329,6 +1330,13 @@ static void FreezePerf(void *private_data)
 		LogInfoW(L"%s", Profiling::text.c_str());
 }
 
+// Lost buffer hashes age out of the visited set, so a stale selection seeks the nearest remaining one.
+template <typename ItemType>
+static bool SeeksNearestBuffer(const char *type, ItemType selected)
+{
+	return G->hunting.overlay_buffer_hash_lifetime >= 0 && selected && (strcmp(type, "vertex buffer") == 0 || strcmp(type, "index buffer") == 0);
+}
+
 template <typename ItemType>
 static void HuntNext(const char *type, std::set<ItemType> *visited,
 	ItemType *selected, int *selectedPos)
@@ -1337,43 +1345,21 @@ static void HuntNext(const char *type, std::set<ItemType> *visited,
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	{
-		typename std::set<ItemType>::iterator loc = visited->find(*selected);
-		typename std::set<ItemType>::iterator end = visited->end();
-		bool found = (loc != end);
-		int size = (int) visited->size();
 
-		if (size == 0)
-			goto out;
-
-		if (found) {
-			loc++;
-			if (loc != end) {
-				(*selectedPos)++;
-				*selected = *loc;
-			} else {
-				*selectedPos = 0;
-				*selected = *visited->begin();
-			}
-			LogInfo("> traversing to next %s #%d. Number of %ss in frame: %d\n",
-				type, *selectedPos, type, size);
-		} else if (G->hunting.overlay_buffer_hash_lifetime >= 0 && *selected && (strcmp(type, "vertex buffer") == 0 || strcmp(type, "index buffer") == 0)) {
-			auto it = visited->lower_bound(*selected);
-			if (it == visited->end()) {
-				it = visited->begin();
-				*selectedPos = 0;
-			} else {
-				*selectedPos = (int)std::distance(visited->begin(), it);
-			}
-			*selected = *it;
-		} else {
-			*selectedPos = 0;
-			*selected = *visited->begin();
-			LogInfo("> starting at %s #%d. Number of %ss in frame: %d\n",
-				type, *selectedPos, type, size);
-		}
+	int size = (int) visited->size();
+	switch (xxmi::hunting::SelectNext(*visited, *selected, *selectedPos, SeeksNearestBuffer(type, *selected))) {
+	case xxmi::hunting::CycleOutcome::TRAVERSED:
+		LogInfo("> traversing to next %s #%d. Number of %ss in frame: %d\n",
+			type, *selectedPos, type, size);
+		break;
+	case xxmi::hunting::CycleOutcome::STARTED:
+		LogInfo("> starting at %s #%d. Number of %ss in frame: %d\n",
+			type, *selectedPos, type, size);
+		break;
+	default:
+		break;
 	}
-out:
+
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
@@ -1464,45 +1450,21 @@ static void HuntPrev(const char *type, std::set<ItemType> *visited,
 		return;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	{
-		typename std::set<ItemType>::iterator loc = visited->find(*selected);
-		typename std::set<ItemType>::iterator end = visited->end();
-		typename std::set<ItemType>::iterator front = visited->begin();
-		bool found = (loc != end);
-		int size = (int) visited->size();
 
-		if (size == 0)
-			goto out;
-
-		if (found) {
-			if (loc != front) {
-				(*selectedPos)--;
-				loc--;
-				*selected = *loc;
-			} else {
-				*selectedPos = size - 1;
-				*selected = *std::prev(end);
-			}
-			LogInfo("> traversing to previous %s shader #%d. Number of %s shaders in frame: %d\n",
-					type, *selectedPos, type, size);
-		} else if (G->hunting.overlay_buffer_hash_lifetime >= 0 && *selected && (strcmp(type, "vertex buffer") == 0 || strcmp(type, "index buffer") == 0)) {
-			auto it = visited->lower_bound(*selected);
-			if (it == visited->begin()) {
-				it = std::prev(visited->end());
-				*selectedPos = size - 1;
-			} else {
-				--it;
-				*selectedPos = (int)std::distance(visited->begin(), it);
-			}
-			*selected = *it;
-		} else {
-			*selectedPos = size - 1;
-			*selected = *std::prev(end);
-			LogInfo("> starting at %s shader #%d. Number of %s shaders in frame: %d\n",
-					type, *selectedPos, type, size);
-		}
+	int size = (int) visited->size();
+	switch (xxmi::hunting::SelectPrev(*visited, *selected, *selectedPos, SeeksNearestBuffer(type, *selected))) {
+	case xxmi::hunting::CycleOutcome::TRAVERSED:
+		LogInfo("> traversing to previous %s shader #%d. Number of %s shaders in frame: %d\n",
+				type, *selectedPos, type, size);
+		break;
+	case xxmi::hunting::CycleOutcome::STARTED:
+		LogInfo("> starting at %s shader #%d. Number of %s shaders in frame: %d\n",
+				type, *selectedPos, type, size);
+		break;
+	default:
+		break;
 	}
-out:
+
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
