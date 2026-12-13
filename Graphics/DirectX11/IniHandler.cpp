@@ -4765,6 +4765,7 @@ static bool ReadEarlyIniBool(const wchar_t *section, const wchar_t *key, bool de
 	return xxmi::host::GetIniBool(early_sections, section, key, def, nullptr, false);
 }
 
+// The only place that raises gLogVerbosity: an enabled level is never visible while LogFile is null.
 // The header, banner and buffering belong to opening the file, so a later level change leaves them alone.
 static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bool unbuffered)
 {
@@ -4791,6 +4792,7 @@ static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bo
 		}
 	}
 
+	// Published only after the open and setvbuf, so a thread that sees the level also sees a usable stream.
 	gLogVerbosity = level;
 
 	if (opened)
@@ -4849,7 +4851,7 @@ void LoadConfigFile()
 
 	// [Logging]
 
-	gLogVerbosity = LogVerbosity::INVALID;
+	LogVerbosity early_level = LogVerbosity::INVALID;
 
 	// GetPrivateProfileString is used because we need to initialize LogFile before using GetIni* helpers.
 	static wchar_t log_level[MAX_PATH] = { 0 };
@@ -4859,28 +4861,30 @@ void LoadConfigFile()
 	if (log_level_specified)
 	{
 		// New: `log_level` takes precedence over legacy options.
-		gLogVerbosity = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
+		early_level = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
 	}
 
-	if (gLogVerbosity == LogVerbosity::INVALID)
+	if (early_level == LogVerbosity::INVALID)
 	{
 		// Handle legacy `calls` option.
 		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile);
 		if (log_calls)
 		{
-			gLogVerbosity = LogVerbosity::INFO;  // `calls` option historically toggles logging.
+			early_level = LogVerbosity::INFO;  // `calls` option historically toggles logging.
 		}
 
 		// Handle legacy `debug` option.
 		const bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile);
 		if (log_debug && log_calls)  // `debug` option historically relies on `calls = 1` set.
 		{
-			gLogVerbosity = LogVerbosity::DEBUG;
+			early_level = LogVerbosity::DEBUG;
 		}
 	}
 
 	// Only d3dx.ini is readable before the ini is parsed.
-	ApplyLogVerbosity(gLogVerbosity, logFilename, ReadEarlyIniBool(L"Logging", L"unbuffered", false, iniFile));
+	// gLogVerbosity still has its old value here, which is only enabled while the file is open,
+	// so the log policy behind the bool read cannot write to a null file.
+	ApplyLogVerbosity(early_level, logFilename, ReadEarlyIniBool(L"Logging", L"unbuffered", false, iniFile));
 
 	// emplace() destroys the previous timer first, so phases log back to back.
 	std::optional<ScopedPhaseTimer> phase;
