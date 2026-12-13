@@ -261,6 +261,13 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 		for (auto &parse_error : parse_errors)
 			LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: %S\n",
 					hash, shader_type, tagline->c_str(), parse_error.what());
+
+		// A dropped line makes the bytecode a partial patch:
+		// caching it would make every later run trust it.
+		if (!parse_errors.empty()) {
+			LogOverlayW(LOG_NOTICE, L"%016I64x-%ls: patch not cached because of the parse errors\n", hash, shader_type);
+			return true;
+		}
 	} catch (const exception &e) {
 		LogOverlayW(LOG_WARNING, L"Error assembling ShaderRegex patched %016I64x-%ls\n%ls\n%S\n",
 				hash, shader_type, tagline->c_str(), e.what());
