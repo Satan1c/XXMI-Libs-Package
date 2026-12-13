@@ -18,6 +18,7 @@
 #include <sstream>
 #include <system_error>
 #include <memory>
+#include <optional>
 #include <pcre2.h>
 
 #include "../Common/log.h"
@@ -32,6 +33,7 @@
 #include "Shaders/ShaderFixesIndex.h"
 #include "Shaders/ShaderBytecodeRecord.h"
 #include "Shaders/BlobStore.h"
+#include "Diagnostics/ScopedPhaseTimer.h"
 #include "../../Platform/Windows/Os/cursor.h"
 #include <chrono>
 
@@ -611,6 +613,9 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 	search_path = wstring(migoto_path) + rel_path + L"\\*";
 	LogInfo("    Searching \"%S\"\n", search_path.c_str());
 
+	std::optional<ScopedPhaseTimer> walk_timer;
+	walk_timer.emplace("directory walk");
+
 	// We want to make sure the order will be consistent in case of any
 	// interactions between mods, so we read the entire directory, sort it
 	// in a case insensitive manner, then process the matching files &
@@ -639,6 +644,7 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 	} while (FindNextFile(hFind, &find_data));
 
 	FindClose(hFind);
+	walk_timer.reset();
 
 	for (wstring i: ini_files) {
 		ini_namespace = rel_path + wstring(L"\\") + i;
@@ -4491,6 +4497,7 @@ static void LoadRenderingGlobals()
 		}
 		// Create directory?
 		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
+		ScopedPhaseTimer index_timer("ShaderFixes index");
 		RebuildShaderFixesIndex();
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
@@ -4804,7 +4811,13 @@ void LoadConfigFile()
 
 	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
 
+	// emplace() destroys the previous timer first, so phases log back to back.
+	std::optional<ScopedPhaseTimer> phase;
+
+	phase.emplace("ini file read (d3dx.ini)");
 	ParseIniFile(iniFile);
+	phase.reset();
+
 	InsertBuiltInIniSections();
 
 	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
@@ -4847,10 +4860,14 @@ void LoadConfigFile()
 	LoadSystemInitGlobals();
 
 	if (G->config.gConfigInitialized || !G->config.gSkipEarlyIncludesLoad) {
+		phase.emplace("ini file read (includes and user config)");
 		ParseIncludedIniFiles();
 		// User config is loaded very last to allow it to override all other ini files.
 		ParsePersistentSettings();
+		phase.reset();
 	}
+
+	phase.emplace("globals and Constants");
 
 	// [System]
 	LogInfo("[System]\n");
@@ -4919,11 +4936,18 @@ void LoadConfigFile()
 	// so we parse it before all other command lists, key bindings and
 	// presets that may use those variables.
 	ParseConstantsSection();
+	phase.reset();
 
 	// Must be done before any command lists that may refer to them:
 	ParseFilterSections();
+
+	phase.emplace("Resource sections");
 	ParseResourceSections();
+	phase.reset();
+
 	ParseSoundSections();
+
+	phase.emplace("command list sections");
 
 	// Second pass for the Constants command list:
 	LoadCommandListGlobals();
@@ -4938,14 +4962,21 @@ void LoadConfigFile()
 	ParseCustomShaderSections();
 	ParseExplicitCommandListSections();
 
+	phase.emplace("ShaderOverride");
 	ParseShaderOverrideSections();
+
+	phase.emplace("ShaderRegex");
 	ParseShaderRegexSections();
+
+	phase.emplace("TextureOverride");
 	ParseTextureOverrideSections();
+	phase.reset();
 
 	// Build match_index_cound and match_vertex_count based cache for TextureOverride's
 	if (G->resources.track_region_hashes)
 		BuildTextureOverrideDrawMaps();
 
+	phase.emplace("present and clear command lists");
 	LogInfo("[Present]\n");
 	LoadPresentCommandListGlobals();
 	ParseCommandList(L"Present", &G->runtime_d3d11.present_command_list, &G->runtime_d3d11.post_present_command_list, nullptr);
@@ -4965,6 +4996,7 @@ void LoadConfigFile()
 	LogInfo("[ClearUnorderedAccessViewFloat]\n");
 	LoadClearUavFloatCommandListGlobals();
 	ParseCommandList(L"ClearUnorderedAccessViewFloat", &G->runtime_d3d11.clear_uav_float_command_list, &G->runtime_d3d11.post_clear_uav_float_command_list, nullptr);
+	phase.reset();
 
 	// Every command list is parsed now, so bind flags can be resolved
 	// through chains of custom resource references:
@@ -5208,6 +5240,9 @@ static void MarkAllShadersDeferredUnprocessed()
 
 void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 {
+	ScopedPhaseTimer total_timer("total");
+	std::optional<ScopedPhaseTimer> phase;
+
 	auto start = std::chrono::high_resolution_clock::now();
 
 	xxmi::d3d11::D3D11Context *context = device->GetD3D11Context();
@@ -5216,7 +5251,10 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		// Serialize config reload against other threads that may access the global
 		// configuration state. ReloadConfig() replaces/clears many global structures,
 		// so they must not be observed in a partially reloaded state.
+		phase.emplace("lock wait");
 		CriticalSectionGuard(&G->locks.mCriticalSection);
+
+		phase.emplace("free and clear");
 
 		// Clears any notices currently displayed on the overlay. This ensures
 		// that any notices that haven't timed out yet (e.g. from a previous
@@ -5260,6 +5298,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 
 		// Reset unknown variables map, so LoadConfigFile() could detect them from scratch.
 		ResetUnknownSettingsCache();
+		phase.reset();
 
 		// Parse d3dx.ini and all includes.
 		LoadConfigFile();
@@ -5270,15 +5309,20 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 
 		optimise_command_lists(device);
 
+		phase.emplace("MarkAll");
 		MarkAllShadersDeferredUnprocessed();
+		phase.reset();
 	}
 
 	// Make any deferred ShaderRegex cache metadata writes durable before the reload finishes,
 	// so a subsequent (non-generation-changing) reload doesn't lose records that were still sitting in the dirty buffer:
+	phase.emplace("regex and bytecode cache flush");
 	if (!shader_regex_cache_flush())
 		LogWarning("ShaderRegexCache: reload flush FAILED\n");
 	if (!shader_bytecode_record_flush())
 		LogWarning("ShaderBytecodeRecord: reload flush FAILED\n");
+
+	phase.emplace("[Constants] run");
 
 	// Execute the [Constants] command list in the immediate context to
 	// initialise iniParams and perform any other custom initialisation the
@@ -5301,6 +5345,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		// D3D11Context doesn't exist.
 		LogOverlay(LOG_DIRE, "BUG: No D3D11Context at ReloadConfig - please report this\n");
 	}
+	phase.reset();
 
 	// Handle unknown persistent variables discovered by LoadConfigFile().
 	// This is done after [Constants] initialization so that the current reload

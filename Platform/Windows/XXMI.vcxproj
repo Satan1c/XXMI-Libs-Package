@@ -272,6 +272,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\ScopedPhaseTimer.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindHazards.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h" />
