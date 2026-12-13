@@ -4739,11 +4739,13 @@ static void WarnLogOpenFailed(const wchar_t *logFilename, int err)
 	OutputDebugStringW(debug_line);
 }
 
-static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename)
+// The header, banner and buffering belong to opening the file, so a later level change leaves them alone.
+static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bool unbuffered)
 {
 	if (level == LogVerbosity::INVALID)
 		level = LogVerbosity::DISABLED;
 
+	bool opened = false;
 	if (level != LogVerbosity::DISABLED && !LogFile)
 	{
 		LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
@@ -4752,11 +4754,13 @@ static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename)
 			WarnLogOpenFailed(logFilename, errno);
 			level = LogVerbosity::DISABLED;
 		}
+		else
+			opened = true;
 	}
 
 	gLogVerbosity = level;
 
-	if (gLogVerbosity != LogVerbosity::DISABLED)
+	if (opened)
 	{
 		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
 
@@ -4771,6 +4775,13 @@ static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename)
 
 		LogInfo("[Logging]\n");
 		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
+
+		// Unbuffered logging removes the need for fflush calls and makes active files easy to open.
+		if (unbuffered)
+		{
+			const int result = setvbuf(LogFile, nullptr, _IONBF, 0);
+			LogInfo("    unbuffered return: %d\n", result);
+		}
 	}
 
 	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
@@ -4783,7 +4794,7 @@ static void ApplyIncludedLogLevel(const wchar_t *logFilename)
 	const LogVerbosity level = GetIniEnumClass(L"Logging", L"log_level", LogVerbosity::INVALID, &found, LogVerbosityNames);
 
 	if (found && level != gLogVerbosity)
-		ApplyLogVerbosity(level, logFilename);
+		ApplyLogVerbosity(level, logFilename, GetIniBool(L"Logging", L"unbuffered", false, nullptr));
 }
 
 void LoadConfigFile()
@@ -4836,7 +4847,8 @@ void LoadConfigFile()
 		}
 	}
 
-	ApplyLogVerbosity(gLogVerbosity, logFilename);
+	// Only d3dx.ini is readable before the ini is parsed.
+	ApplyLogVerbosity(gLogVerbosity, logFilename, GetPrivateProfileInt(L"Logging", L"unbuffered", 0, iniFile) != 0);
 
 	// emplace() destroys the previous timer first, so phases log back to back.
 	std::optional<ScopedPhaseTimer> phase;
@@ -4846,14 +4858,6 @@ void LoadConfigFile()
 	phase.reset();
 
 	InsertBuiltInIniSections();
-
-	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
-	// to open active files.
-	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, nullptr))
-	{
-		const int unbuffered = setvbuf(LogFile, nullptr, _IONBF, 0);
-		LogInfo("    unbuffered return: %d\n", unbuffered);
-	}
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
 	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, nullptr))
