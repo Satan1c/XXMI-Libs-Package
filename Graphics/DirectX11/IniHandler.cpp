@@ -603,7 +603,8 @@ static bool matches_globbing_vector(wchar_t *filename, vector<pcre2_code*> &patt
 	return false;
 }
 
-static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude)
+static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude,
+	AccumulatedPhaseTimer &walk_timer)
 {
 	std::set<wstring, WStringInsensitiveLess> ini_files, directories;
 	WIN32_FIND_DATA find_data;
@@ -613,8 +614,8 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 	search_path = wstring(migoto_path) + rel_path + L"\\*";
 	LogInfo("    Searching \"%S\"\n", search_path.c_str());
 
-	std::optional<ScopedPhaseTimer> walk_timer;
-	walk_timer.emplace("directory walk");
+	std::optional<AccumulatedPhaseTimer::Slice> walk_slice;
+	walk_slice.emplace(walk_timer);
 
 	// We want to make sure the order will be consistent in case of any
 	// interactions between mods, so we read the entire directory, sort it
@@ -644,7 +645,7 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 	} while (FindNextFile(hFind, &find_data));
 
 	FindClose(hFind);
-	walk_timer.reset();
+	walk_slice.reset();
 
 	for (wstring i: ini_files) {
 		ini_namespace = rel_path + wstring(L"\\") + i;
@@ -655,7 +656,7 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 
 	for (wstring i: directories) {
 		ini_namespace = rel_path + wstring(L"\\") + i;
-		ParseIniFilesRecursive(migoto_path, ini_namespace, exclude);
+		ParseIniFilesRecursive(migoto_path, ini_namespace, exclude, walk_timer);
 	}
 }
 
@@ -1275,6 +1276,7 @@ static void ParseIncludedIniFiles()
 	wstring namespace_path, rel_path, ini_path;
 	wchar_t migoto_path[MAX_PATH];
 	vector<pcre2_code*> exclude;
+	AccumulatedPhaseTimer walk_timer("directory walk");
 
 	recursive_includes.clear();
 
@@ -1348,7 +1350,7 @@ static void ParseIncludedIniFiles()
 				case 17: // include_recursive / exclude_recursive
 					if (key->c_str()[0] == L'i') {
 						if (!wcscmp(key->c_str(), L"include_recursive")) {
-							ParseIniFilesRecursive(migoto_path, rel_path, exclude);
+							ParseIniFilesRecursive(migoto_path, rel_path, exclude, walk_timer);
 							continue;
 						}
 					}
@@ -1368,6 +1370,7 @@ static void ParseIncludedIniFiles()
 	} while (!include_sections.empty());
 
 	free_globbing_vector(exclude);
+	walk_timer.Log();
 }
 
 static void ParsePersistentSettings()
