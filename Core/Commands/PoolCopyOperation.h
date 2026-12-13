@@ -1,8 +1,8 @@
 #pragma once
 
 // Portable pool copy moved from Graphics/DirectX11/Commands/CommandList.cpp
-// (PoolCopyOperation:4799, CopyPoolToPool:4750). Pool operations are injected
-// as callbacks because CustomResourcePool is a backend type (F25).
+// (PoolCopyOperation, CopyPoolToPool).
+// Pool operations are injected as callbacks because CustomResourcePool is a backend type (F25).
 
 #include "ScriptCommand.h"
 #include "../Runtime/ExecutionContext.h"

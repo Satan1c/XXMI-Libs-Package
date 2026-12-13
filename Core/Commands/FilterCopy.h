@@ -1,7 +1,7 @@
 #pragma once
 
 // Portable filter copy dispatch moved from
-// Graphics/DirectX11/Commands/CommandList.cpp (ResourceFilterCopyOperation:3676).
+// Graphics/DirectX11/Commands/CommandList.cpp (ResourceFilterCopyOperation).
 // The ResourceFilter payload stays backend; the dispatch shape is injected.
 
 #include "ScriptCommand.h"

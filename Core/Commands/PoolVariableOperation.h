@@ -1,9 +1,10 @@
 #pragma once
 
 // Portable pool variable assignment moved from
-// Graphics/DirectX11/Commands/CommandList.cpp (PoolVariableOperation:5558,
-// SetVariableValue:5534, SetAllPoolVariables:5549). The backend resolves the
-// ResourceCopyTarget at parse time and injects a pool-variable accessor.
+// Graphics/DirectX11/Commands/CommandList.cpp (PoolVariableOperation,
+// SetVariableValue, SetAllPoolVariables).
+// The backend resolves the ResourceCopyTarget at parse time,
+// and injects a pool-variable accessor.
 
 #include "ScriptCommand.h"
 #include "ContextAction.h"
@@ -43,8 +44,7 @@ public:
 	// Value formatter for the analyse_frame log line (backend log_float):
 	std::function<std::wstring(float)> format_value;
 
-	// The resolved variable, the pool size and analyse_frame are per-run inputs,
-	// so one instance is safe on several threads and under recursion:
+	// Injected variable, pool size and analyse flag are called on each run, so one instance is thread-safe:
 	void run(ExecutionContext &context) override
 	{
 		if (enter_command)
