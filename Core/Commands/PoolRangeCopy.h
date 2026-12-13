@@ -1,7 +1,7 @@
 #pragma once
 
 // Pure ring-order math for pool range copies, moved from
-// Graphics/DirectX11/Commands/CommandList.cpp (PoolRangeCopyOperation::CopyOrder:10262).
+// Graphics/DirectX11/Commands/CommandList.cpp (PoolRangeCopyOperation::CopyOrder).
 // The command itself stays in the backend: it drives per-element copies
 // through ResourceCopyOperation (J-2).
 

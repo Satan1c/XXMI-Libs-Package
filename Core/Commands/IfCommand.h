@@ -1,7 +1,7 @@
 #pragma once
 
 // Portable if/else command moved from Graphics/DirectX11/Commands/CommandList.cpp
-// (IfCommand:5875). The condition is a portable xxmi::Expression the command owns.
+// (IfCommand). The condition is a portable xxmi::Expression the command owns.
 
 #include "ScriptCommand.h"
 #include "../Runtime/ExecutionContext.h"

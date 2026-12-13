@@ -1,8 +1,8 @@
 #pragma once
 
 // Portable command-list execution commands moved from
-// Graphics/DirectX11/Commands/CommandList.cpp (RunExplicitCommandList:2134,
-// RunLinkedCommandList:2174).
+// Graphics/DirectX11/Commands/CommandList.cpp (RunExplicitCommandList,
+// RunLinkedCommandList).
 // The nested lists run through RunScriptProgram with the backend observer, so profiling sees them.
 
 #include "ScriptCommand.h"
@@ -36,8 +36,8 @@ public:
 	{
 		bool saved_post;
 
-		// The original logged "%S\n" (CommandList.cpp:2138); ScriptLog carries
-		// the whole line, so the newline belongs to the string:
+		// The original logged "%S\n" (CommandList.cpp);
+		// ScriptLog carries the whole line, so the newline belongs to the string:
 		context.ScriptLogLine(ini_line);
 
 		if (run_pre_and_post_together) {

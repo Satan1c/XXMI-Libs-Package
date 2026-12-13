@@ -33,7 +33,7 @@ public:
 		if (enter_command)
 			enter_command(context);
 
-		// The original logged "%S\n" (CommandList.cpp:3714):
+		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 
 		switch (src_kind)

@@ -1,8 +1,9 @@
 #pragma once
 
 // Portable control-flow commands moved from Graphics/DirectX11/Commands/CommandList.cpp
-// (SkipCommand:1578, AbortCommand:1586). Logging routes through the
-// ExecutionContext::ScriptLog hook (wide string) so no D3D context is required.
+// (SkipCommand, AbortCommand).
+// Logging routes through the ExecutionContext::ScriptLog hook
+// (wide string) so no D3D context is required.
 
 #include "ScriptCommand.h"
 #include "../Runtime/ExecutionContext.h"

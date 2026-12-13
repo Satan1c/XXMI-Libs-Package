@@ -1,8 +1,8 @@
 #pragma once
 
 // Portable command-list copy moved from Graphics/DirectX11/Commands/CommandList.cpp
-// (CopyCommandListCommand:1881). Cycle detection is pure; the cycle warning is
-// injected (the DX11 adapter routes it to LogOverlayW).
+// (CopyCommandListCommand). Cycle detection is pure;
+// the cycle warning is injected (the DX11 adapter routes it to LogOverlayW).
 
 #include "ScriptCommand.h"
 #include "../Runtime/ExecutionContext.h"

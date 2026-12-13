@@ -1,7 +1,7 @@
 #pragma once
 
 // Portable assignment commands moved from Graphics/DirectX11/Commands/CommandList.cpp
-// (ParamOverride:3121, VariableAssignment:3136).
+// (ParamOverride, VariableAssignment).
 // The param storage comes from the backend seam (RuntimeBackend.h) and the flags from core_state().
 
 #include "ScriptCommand.h"
@@ -25,7 +25,7 @@ public:
 	std::size_t slot = 0;    // Core IniParamRef::slot()
 
 	// Value formatter for the analyse_frame log lines.
-	// The original used the backend log_float (CommandList.cpp:3131, 3145), which the DX11 parser supplies.
+	// The original used the backend log_float (CommandList.cpp), which the DX11 parser supplies.
 	std::function<std::wstring(float)> format_value;
 
 	void run(ExecutionContext &context) override
@@ -34,8 +34,8 @@ public:
 		float *dest = IniParamSlot(slot);
 		const float orig = *dest;
 
-		// The original logged "%S\n" (CommandList.cpp:3135); ScriptLog carries
-		// the whole line, so the newline belongs to the string:
+		// The original logged "%S\n" (CommandList.cpp);
+		// ScriptLog carries the whole line, so the newline belongs to the string:
 		context.ScriptLogLine(ini_line);
 
 		float value;
@@ -62,7 +62,7 @@ public:
 	{
 		const float orig = var->fval;
 
-		// The original logged "%S\n" (CommandList.cpp:3150):
+		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 
 		var->fval = expression->evaluate(context);

@@ -1,7 +1,7 @@
 #pragma once
 
 // Portable per-frame limit reset moved from
-// Graphics/DirectX11/Commands/CommandList.cpp (ResetPerFrameLimitsCommand:1107).
+// Graphics/DirectX11/Commands/CommandList.cpp (ResetPerFrameLimitsCommand).
 // The backend injects pointers to the shader/resource counters.
 
 #include "ScriptCommand.h"
@@ -23,7 +23,7 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		// The original logged "%S\n" (CommandList.cpp:1109):
+		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 
 		if (shader_executions)

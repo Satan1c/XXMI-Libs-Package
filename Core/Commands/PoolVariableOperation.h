@@ -73,7 +73,7 @@ private:
 	{
 		const float orig = dst->fval;
 
-		// The original logged "%S\n" (CommandList.cpp:5547):
+		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 
 		dst->fval = value;

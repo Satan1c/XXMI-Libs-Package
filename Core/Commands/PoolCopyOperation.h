@@ -41,7 +41,7 @@ public:
 		if (enter_command)
 			enter_command(context);
 
-		// The original logged "%S\n" (CommandList.cpp:4810):
+		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 
 		// Pools change without going through SetResource():
