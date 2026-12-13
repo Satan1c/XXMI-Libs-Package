@@ -325,15 +325,19 @@ DirectX::DDS_LOADER_FLAGS CustomResource::GetDDSFlags()
 	}
 }
 
-static HRESULT ReadFileToMemory(const wstring &filename, std::vector<uint8_t> &data)
+// open_failed tells a missing file from a failed read, which the buffer loaders word differently.
+static HRESULT ReadFileToMemory(const wstring &filename, std::vector<uint8_t> &data, bool *open_failed = nullptr)
 {
 	LARGE_INTEGER size;
 	DWORD read_size;
 	HRESULT hr = S_OK;
 
 	HANDLE f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (f == INVALID_HANDLE_VALUE)
+	if (f == INVALID_HANDLE_VALUE) {
+		if (open_failed)
+			*open_failed = true;
 		return HRESULT_FROM_WIN32(GetLastError());
+	}
 
 	if (!GetFileSizeEx(f, &size))
 		hr = HRESULT_FROM_WIN32(GetLastError());
@@ -458,7 +462,7 @@ static std::shared_ptr<CustomResourceFileSlot> post_file_read(const wstring &fil
 		// An escaped exception still completes the slot, as a failed read, or the resource would stay pending for good.
 		// It then goes on to the worker's error logger:
 		try {
-			file.hr = ReadFileToMemory(filename, file.data);
+			file.hr = ReadFileToMemory(filename, file.data, &file.open_failed);
 		} catch (...) {
 			slot->Complete(FILE_READ_EPOCH, CustomResourceFileData());
 			throw;
@@ -485,12 +489,14 @@ static bool is_buffer_type(CustomResourceType type)
 }
 
 // Same warnings as the synchronous loaders give for a file that could not be read.
-static void report_file_read_failure(CustomResourceType type, const wstring &filename, HRESULT hr)
+static void report_file_read_failure(CustomResourceType type, const wstring &filename, const CustomResourceFileData &file)
 {
-	if (is_buffer_type(type))
-		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", filename.c_str(), HRESULT_CODE(hr));
+	if (!is_buffer_type(type))
+		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", filename.c_str(), file.hr);
+	else if (file.open_failed)
+		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", filename.c_str(), HRESULT_CODE(file.hr));
 	else
-		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", filename.c_str(), hr);
+		LogOverlayW(LOG_WARNING, L"Error reading custom buffer from file %ls\n", filename.c_str());
 }
 
 void CustomResource::CreateBufferFromData(ID3D11Device *mOrigDevice1, const std::vector<uint8_t> &data)
@@ -527,7 +533,7 @@ void CustomResource::FinishFileRead(ID3D11Device *mOrigDevice1)
 		return;
 
 	if (FAILED(file.hr)) {
-		report_file_read_failure(override_type, filename, file.hr);
+		report_file_read_failure(override_type, filename, file);
 		return;
 	}
 

@@ -354,6 +354,7 @@ class CustomResourcePool;
 // What a background read of a custom resource's file produced.
 struct CustomResourceFileData {
 	HRESULT hr = E_FAIL;
+	bool open_failed = false;
 	std::vector<uint8_t> data;
 };
 using CustomResourceFileSlot = xxmi::core::PendingResult<CustomResourceFileData>;
