@@ -2744,6 +2744,10 @@ static void ParseShaderRegexSections()
 	hash = crc32c_hw(hash, &G->shaders.disassemble_undecipherable_custom_data, sizeof(G->shaders.disassemble_undecipherable_custom_data));
 	hash = crc32c_hw(hash, &G->shaders.patch_cb_offsets, sizeof(G->shaders.patch_cb_offsets));
 
+	// The assembler and the regex code produce the cached patches too,
+	// so a new build must not trust what an older one stored.
+	hash = crc32c_hw(hash, VER_FILE_VERSION_STR, sizeof(VER_FILE_VERSION_STR));
+
 	lower = ini_sections.lower_bound(wstring(L"ShaderRegex"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderRegex"));
 	for (i = lower; i != upper; i++) {
