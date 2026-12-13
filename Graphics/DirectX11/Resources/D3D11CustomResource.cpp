@@ -552,9 +552,6 @@ void CustomResource::FinishFileRead(ID3D11Device *mOrigDevice1)
 	if (!reads.AllComplete() || !G->async_apply_budget.begin(reads.Admission()))
 		return;
 
-	xxmi::core::AsyncApplyBudget::Timer apply_timer;
-	apply_timer.start(&G->async_apply_budget);
-
 	if (reads.Take(file_group_index, FILE_READ_EPOCH, &file) == CustomResourceFileReads::TakeStatus::PENDING)
 		return;
 	file_group.reset();

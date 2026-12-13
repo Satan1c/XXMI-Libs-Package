@@ -344,7 +344,7 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    L"     Injected draw/dispatch calls: %4u/frame\n"
 			    L"               Skipped draw calls: %4u/frame (Cost saving)\n"
 			    L"max_executions_per_frame exceeded: %4u/frame (Cost saving)\n"
-			    L"   Async results applied/deferred: %4u/frame, %4u/frame\n"
+			    L"    Async applied/deferred checks: %4u/frame, %4u/frame\n"
 			    ,
 			    Profiling::iniparams_updates / frames, G->config_d3d11.iniParams.size() * sizeof(DirectX::XMFLOAT4),
 			    Profiling::resource_full_copies / frames,

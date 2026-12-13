@@ -4525,12 +4525,12 @@ static void LoadRenderingGlobals()
 	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
 
 	// An unparsable value is warned about by the getter and reads as the default.
-	float async_frame_budget = GetIniFloat(L"Rendering", L"async_frame_budget", 0, nullptr);
-	if (!(async_frame_budget >= 0) || std::isinf(async_frame_budget)) {
-		IniWarning("async_frame_budget: %f is not a finite, non-negative number of milliseconds, using 0 (unlimited)\n", async_frame_budget);
+	int async_frame_budget = GetIniInt(L"Rendering", L"async_frame_budget", 0, nullptr);
+	if (async_frame_budget < 0) {
+		IniWarning("async_frame_budget: %d is negative, using 0 (unlimited)\n", async_frame_budget);
 		async_frame_budget = 0;
 	}
-	G->async_apply_budget.set_limit_ms(async_frame_budget);
+	G->async_apply_budget.set_limit((unsigned)async_frame_budget);
 
 	// Read-ahead target for the packed cache blob, in bytes. 0 disables it.
 	// Clamped here as well as at the read site so a bad value is rejected once, rather than silently on every read.
