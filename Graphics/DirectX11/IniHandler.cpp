@@ -4772,6 +4772,7 @@ static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bo
 		level = LogVerbosity::DISABLED;
 
 	bool opened = false;
+	int unbuffered_result = 0;
 	if (level != LogVerbosity::DISABLED && !LogFile)
 	{
 		LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
@@ -4781,7 +4782,13 @@ static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bo
 			level = LogVerbosity::DISABLED;
 		}
 		else
+		{
 			opened = true;
+
+			// setvbuf is only defined before the first write to the stream.
+			if (unbuffered)
+				unbuffered_result = setvbuf(LogFile, nullptr, _IONBF, 0);
+		}
 	}
 
 	gLogVerbosity = level;
@@ -4805,8 +4812,7 @@ static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bo
 		// Unbuffered logging removes the need for fflush calls and makes active files easy to open.
 		if (unbuffered)
 		{
-			const int result = setvbuf(LogFile, nullptr, _IONBF, 0);
-			LogInfo("    unbuffered return: %d\n", result);
+			LogInfo("    unbuffered return: %d\n", unbuffered_result);
 		}
 	}
 
