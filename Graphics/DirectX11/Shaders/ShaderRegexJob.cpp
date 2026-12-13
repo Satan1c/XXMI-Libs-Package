@@ -39,7 +39,7 @@ static void assemble_patched_shader(const ShaderRegexJobInput &input, ShaderRege
 				input.hash, input.shader_type.c_str(), result->tagline.c_str(), parse_error.what());
 
 	if (!parse_errors.empty()) {
-		LogOverlayW(LOG_NOTICE, L"%016I64x-%ls: patch not cached because of the parse errors\n", input.hash, input.shader_type.c_str());
+		log_shader_regex_not_cached(input.hash, input.shader_type.c_str(), result->tagline);
 		return;
 	}
 

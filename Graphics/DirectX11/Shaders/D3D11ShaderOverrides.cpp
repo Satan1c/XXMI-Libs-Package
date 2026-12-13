@@ -313,7 +313,7 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 		// A dropped line makes the bytecode a partial patch:
 		// caching it would make every later run trust it.
 		if (!parse_errors.empty()) {
-			LogOverlayW(LOG_NOTICE, L"%016I64x-%ls: patch not cached because of the parse errors\n", hash, shader_type);
+			log_shader_regex_not_cached(hash, shader_type, *tagline);
 			return true;
 		}
 	} catch (const exception &e) {

@@ -552,6 +552,11 @@ static bool match_shader_regex_rule(const ShaderRegexRule &rule, std::string *as
 	return true;
 }
 
+void log_shader_regex_not_cached(UINT64 hash, const wchar_t *shader_type, const std::wstring &tagline)
+{
+	LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: patch not cached because of the parse errors\n", hash, shader_type, tagline.c_str());
+}
+
 bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result)
 {
 	ShaderRegexGroups::iterator i;
