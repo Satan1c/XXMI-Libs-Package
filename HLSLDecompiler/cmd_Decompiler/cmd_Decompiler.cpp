@@ -413,7 +413,7 @@ static HRESULT Decompile(const void *pShaderBytecode, size_t BytecodeLength, str
 
 	p.bytecode = pShaderBytecode;
 	p.bytecodeSize = BytecodeLength;
-	p.asmText = disassembly.c_str(); // XXX: Why do we call this "asmText" when it's actually disassembled?
+	p.asmText = disassembly.c_str();
 	p.asmTextSize = disassembly.size();
 	p.G = &d;
 

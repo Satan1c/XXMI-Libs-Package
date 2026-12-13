@@ -892,7 +892,7 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 	return ReloadShader(G->shaders.SHADER_PATH, fileName, device, nullptr);
 }
 
-// Write the asmText text as HLSL source code to the txt file.
+// Write the decompiled text as HLSL source code to the txt file.
 // Now also writing the ASM text to the bottom of the file, commented out.
 // This keeps the ASM with the HLSL for reference and should be more convenient.
 //
@@ -1068,7 +1068,7 @@ static void CopyToFixes(UINT64 hash)
 				if (asmText.empty())
 					break;
 
-				// Save the asmText text, and ASM text into the HLSL .txt source file:
+				// Save the decompiled text, and ASM text into the HLSL .txt source file:
 				success = WriteHLSL(&asmText, &hlslText, &errText, hash, iter.second, device, asm_enabled);
 				if (success)
 					break;
