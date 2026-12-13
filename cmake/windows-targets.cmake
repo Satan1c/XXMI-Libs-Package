@@ -276,6 +276,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Hunting/TuneValues.cpp"
   "Core/Hunting/MarkingModeCycle.cpp"
   "Core/Hunting/HuntingBuffers.cpp"
+  "Core/Threading/BackgroundWorker.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES

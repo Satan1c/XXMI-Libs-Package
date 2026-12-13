@@ -418,6 +418,9 @@
     <ClCompile Include="..\..\Core\Hunting\HuntingBuffers.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Threading\BackgroundWorker.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\BindHazardBarrier.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -1025,6 +1028,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\BackgroundWorker.h">
       <Filter>Core</Filter>
     </ClInclude>
   </ItemGroup>

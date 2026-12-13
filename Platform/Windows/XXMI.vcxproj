@@ -238,6 +238,7 @@
     <ClCompile Include="..\..\Core\Hunting\TuneValues.cpp" />
     <ClCompile Include="..\..\Core\Hunting\MarkingModeCycle.cpp" />
     <ClCompile Include="..\..\Core\Hunting\HuntingBuffers.cpp" />
+    <ClCompile Include="..\..\Core\Threading\BackgroundWorker.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -442,6 +443,7 @@
     <ClInclude Include="..\..\Core\Hunting\MarkingModeCycle.h" />
     <ClInclude Include="..\..\Core\Hunting\HuntingBuffers.h" />
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h" />
+    <ClInclude Include="..\..\Core\Threading\BackgroundWorker.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Root\DirectX11.rc" />

@@ -235,3 +235,7 @@ xxmi_add_test(SoundMathTests
 xxmi_add_test(WavDiagnosisTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavDiagnosisTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Sound/WavDiagnosis.cpp)
+xxmi_add_test(BackgroundWorkerTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BackgroundWorkerTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Threading/BackgroundWorker.cpp
+    LIBS Threads::Threads)
