@@ -24,7 +24,7 @@
 #include "../../../Core/UavCounter.h"
 #include "../../../Core/IniParam.h"
 #include "../../../Core/State/ResourceState.h"
-#include "../../../Core/Threading/PendingResult.h"
+#include "../../../Core/Threading/PendingGroup.h"
 #include "../../../Core/Commands/FlowCommands.h"
 #include "../../../Core/Commands/RunCommands.h"
 #include "../../../Core/Commands/IfCommand.h"
@@ -358,7 +358,16 @@ struct CustomResourceFileData {
 	bool open_failed = false;
 	std::vector<uint8_t> data;
 };
-using CustomResourceFileSlot = xxmi::core::PendingResult<CustomResourceFileData>;
+using CustomResourceFileReads = xxmi::core::PendingGroup<CustomResourceFileData>;
+
+// The reads of the files of one mod's buffers, or of its textures, that become ready together.
+// The jobs capture the group, so they outlive a reload that drops the resources.
+struct CustomResourceFileGroup {
+	explicit CustomResourceFileGroup(std::vector<wstring> names) : filenames(std::move(names)), reads(filenames.size()) {}
+
+	std::vector<wstring> filenames;
+	CustomResourceFileReads reads;
+};
 
 class CustomResource
 {
@@ -396,9 +405,12 @@ public:
 	wstring filename;
 	bool substantiated;
 
-	// The background read of the file in flight (async_resource_load), if any.
-	// Dropping it orphans the job, which then completes into nobody.
-	std::shared_ptr<CustomResourceFileSlot> file_read;
+	// The background reads (async_resource_load) this resource's file belongs to, and its place in them.
+	// Dropping the group orphans its jobs, which then complete into nobody.
+	// file_requested is set once this resource has joined the reads, whoever posted them.
+	std::shared_ptr<CustomResourceFileGroup> file_group;
+	size_t file_group_index = 0;
+	bool file_requested = false;
 
 	// Used to override description when copying or synthesise resources
 	// from scratch:
@@ -426,6 +438,7 @@ public:
 	CustomResource();
 	~CustomResource();
 
+	bool IsBuffer() const;
 	bool AddFlags(D3D11_BIND_FLAG extra_bind_flags, D3D11_RESOURCE_MISC_FLAG extra_misc_flags, bool recursive = true);
 	void InitializeHandleInfo(void* data, size_t data_size);
 	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size);
@@ -455,6 +468,9 @@ private:
 	void SubstantiateTexture2D(ID3D11Device *mOrigDevice);
 	void SubstantiateTexture3D(ID3D11Device *mOrigDevice);
 };
+
+// Makes the resources' file reads land together; they must outlive the group.
+void group_custom_resource_reads(const std::vector<CustomResource*> &members);
 
 typedef std::unordered_map<std::wstring, class CustomResource> CustomResources;
 extern CustomResources customResources;

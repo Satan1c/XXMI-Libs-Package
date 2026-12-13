@@ -2007,6 +2007,16 @@ static void ParseSoundSections()
 	}
 }
 
+// A mod's buffers load as one group and its textures as another:
+// the declaring ini (its namespace) plus whether the file becomes a buffer.
+static wstring file_group_key(const wchar_t* section_name, const CustomResource* custom_resource)
+{
+	wstring ini_namespace;
+	get_section_namespace(section_name, &ini_namespace);
+
+	return ini_namespace + (custom_resource->IsBuffer() ? L"|buffer" : L"|texture");
+}
+
 static void ParseResourceSections()
 {
 	// Edges point at entries of the maps cleared below:
@@ -2028,13 +2038,20 @@ static void ParseResourceSections()
 	lower = ini_sections.lower_bound(wstring(L"Resource"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"Resource"));
 
+	std::map<wstring, std::vector<CustomResource*>> file_groups;
+
 	for (IniSections::iterator i = lower; i != upper; i++) {
 		wstring section_name = i->first;
 
 		LogInfoW(L"[%s]\n", section_name.c_str());
 
-		ParseResourceSection(section_name.c_str(), nullptr);
+		CustomResource *custom_resource = ParseResourceSection(section_name.c_str(), nullptr);
+		if (G->resources.async_resource_load && !custom_resource->filename.empty())
+			file_groups[file_group_key(section_name.c_str(), custom_resource)].push_back(custom_resource);
 	}
+
+	for (const auto &group : file_groups)
+		group_custom_resource_reads(group.second);
 }
 
 static ResourceFilter* ParseFilterSection(const wchar_t* section_name)

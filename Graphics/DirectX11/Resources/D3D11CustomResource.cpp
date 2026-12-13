@@ -152,14 +152,14 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	if (substantiated)
 		return;
 
-	// A background read is in flight: the resource stays unbound until it lands.
-	if (file_read) {
+	// A background read is in flight: the resource stays unbound until its whole group has landed.
+	if (file_requested) {
 		FinishFileRead(mOrigDevice1);
 		return;
 	}
 
 	// An asynchronous load is only substantiated once its read is consumed,
-	// so the slot, not this flag, tells that the read is already posted:
+	// so file_requested, not this flag, tells that the read is already posted:
 	const bool background_load = G->resources.async_resource_load && !filename.empty() && !resource && !view;
 	if (!background_load)
 		substantiated = true;
@@ -443,39 +443,61 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1, std::vector<uint8_
 		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", filename.c_str(), hr);
 }
 
-// Any epoch will do: a reload drops the slot instead of invalidating it.
+// Any epoch will do: a reload drops the group instead of invalidating it.
 static const uint64_t FILE_READ_EPOCH = 0;
 
-static std::shared_ptr<CustomResourceFileSlot> post_file_read(const wstring &filename)
+// Captures the group, never a resource, which a reload may free first.
+static void read_group_member(const std::shared_ptr<CustomResourceFileGroup> &group, size_t member)
 {
-	auto slot = std::make_shared<CustomResourceFileSlot>();
+	CustomResourceFileData file;
 
+	// An escaped exception still completes the member, as a failed read, or its whole group would stay pending for good.
+	// It then goes on to the worker's error logger:
+	try {
+		file.hr = ReadFileToMemory(group->filenames[member], file.data, &file.open_failed);
+	} catch (...) {
+		group->reads.Complete(member, FILE_READ_EPOCH, CustomResourceFileData());
+		throw;
+	}
+
+	group->reads.Complete(member, FILE_READ_EPOCH, std::move(file));
+}
+
+static void post_group_reads(const std::shared_ptr<CustomResourceFileGroup> &group)
+{
 	install_background_job_error_logger();
 
-	// Captures a copy of the name and the slot, never the resource, which a reload may free first.
-	xxmi::core::background_worker().Post([slot, filename] {
-		CustomResourceFileData file;
+	for (size_t member = 0; member < group->filenames.size(); member++)
+		xxmi::core::background_worker().Post([group, member] { read_group_member(group, member); });
+}
 
-		// An escaped exception still completes the slot, as a failed read, or the resource would stay pending for good.
-		// It then goes on to the worker's error logger:
-		try {
-			file.hr = ReadFileToMemory(filename, file.data, &file.open_failed);
-		} catch (...) {
-			slot->Complete(FILE_READ_EPOCH, CustomResourceFileData());
-			throw;
-		}
+void group_custom_resource_reads(const std::vector<CustomResource*> &members)
+{
+	std::vector<wstring> names;
 
-		slot->Complete(FILE_READ_EPOCH, std::move(file));
-	});
+	for (const CustomResource *member : members)
+		names.push_back(member->filename);
 
-	return slot;
+	auto group = std::make_shared<CustomResourceFileGroup>(std::move(names));
+	for (size_t i = 0; i < members.size(); i++) {
+		members[i]->file_group = group;
+		members[i]->file_group_index = i;
+	}
 }
 
 void CustomResource::StartFileRead()
 {
 	LogInfoW(L"Reading custom resource %s in the background\n", filename.c_str());
 
-	file_read = post_file_read(filename);
+	// Not part of a mod's group (a pool element, or reset since): reads alone.
+	if (!file_group)
+		group_custom_resource_reads({this});
+
+	file_requested = true;
+
+	// The first member to ask reads for all of them, so the group lands in one go:
+	if (file_group->reads.TryStart())
+		post_group_reads(file_group);
 }
 
 static bool is_buffer_type(CustomResourceType type)
@@ -483,6 +505,11 @@ static bool is_buffer_type(CustomResourceType type)
 	return type == CustomResourceType::BUFFER
 		|| type == CustomResourceType::STRUCTURED_BUFFER
 		|| type == CustomResourceType::RAW_BUFFER;
+}
+
+bool CustomResource::IsBuffer() const
+{
+	return is_buffer_type(override_type);
 }
 
 // Same warnings as the synchronous loaders give for a file that could not be read.
@@ -519,9 +546,10 @@ void CustomResource::FinishFileRead(ID3D11Device *mOrigDevice1)
 {
 	CustomResourceFileData file;
 
-	if (file_read->Take(FILE_READ_EPOCH, &file) == CustomResourceFileSlot::TakeStatus::PENDING)
+	if (file_group->reads.Take(file_group_index, FILE_READ_EPOCH, &file) == CustomResourceFileReads::TakeStatus::PENDING)
 		return;
-	file_read.reset();
+	file_group.reset();
+	file_requested = false;
 
 	substantiated = true;
 
@@ -813,7 +841,8 @@ void CustomResource::ResetRuntimeState()
 	device = nullptr;
 
 	// An unfinished read must not land in the reset resource:
-	file_read.reset();
+	file_group.reset();
+	file_requested = false;
 
 	is_null = false;
 	substantiated = false;
