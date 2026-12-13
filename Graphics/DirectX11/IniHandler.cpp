@@ -581,7 +581,43 @@ static string to_utf8(const wstring& wstr) {
 	return utf8_str;
 }
 
+// Reset when a config load starts and logged when it ends,
+// so each reload reports its own sub-phases.
+struct ReloadSubPhaseTimers {
+	AccumulatedPhaseTimer include_find_calls{"include find calls", "calls"};
+	AccumulatedPhaseTimer include_exclude_match{"include exclude matching", "entries"};
+	AccumulatedPhaseTimer resource_file_lookup{"Resource file lookup", "files"};
+	AccumulatedPhaseTimer resource_parse{"Resource parse excluding file lookup", "sections"};
+	AccumulatedPhaseTimer texture_override_hash{"TextureOverride hash and fuzzy key check", "calls"};
+	AccumulatedPhaseTimer texture_override_getters{"TextureOverride common getters", "calls"};
+	AccumulatedPhaseTimer texture_override_command_list{"TextureOverride command list", "calls"};
+	AccumulatedPhaseTimer texture_override_register{"TextureOverride registration", "calls"};
+	AccumulatedPhaseTimer texture_override_finish{"TextureOverride sort and register lists", "calls"};
+	AccumulatedPhaseTimer command_list_parse{"command list parse", "lists"};
+	AccumulatedPhaseTimer command_list_compile{"command list parser chain", "lists"};
+
+	void Log()
+	{
+		resource_parse.Exclude(resource_file_lookup);
+
+		include_find_calls.Log();
+		include_exclude_match.Log();
+		resource_file_lookup.Log();
+		resource_parse.Log();
+		texture_override_hash.Log();
+		texture_override_getters.Log();
+		texture_override_command_list.Log();
+		texture_override_register.Log();
+		texture_override_finish.Log();
+		command_list_parse.Log();
+		command_list_compile.Log();
+	}
+};
+
+static ReloadSubPhaseTimers reload_sub_timers;
+
 static bool matches_globbing_vector(wchar_t *filename, vector<pcre2_code*> &patterns) {
+	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.include_exclude_match);
 	string afilename;
 	pcre2_match_data *md;
 	int rc;
@@ -604,6 +640,20 @@ static bool matches_globbing_vector(wchar_t *filename, vector<pcre2_code*> &patt
 	return false;
 }
 
+static HANDLE timed_find_first_file(const wstring &search_path, WIN32_FIND_DATA *find_data)
+{
+	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.include_find_calls);
+
+	return FindFirstFile(search_path.c_str(), find_data);
+}
+
+static BOOL timed_find_next_file(HANDLE hFind, WIN32_FIND_DATA *find_data)
+{
+	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.include_find_calls);
+
+	return FindNextFile(hFind, find_data);
+}
+
 static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude,
 	AccumulatedPhaseTimer &walk_timer)
 {
@@ -623,7 +673,7 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 	// in a case insensitive manner, then process the matching files &
 	// directories in the same order every time
 
-	hFind = FindFirstFile(search_path.c_str(), &find_data);
+	hFind = timed_find_first_file(search_path, &find_data);
 	if (hFind == INVALID_HANDLE_VALUE) {
 		LogInfo("    Recursive include path \"%S\" not found\n", search_path.c_str());
 		return;
@@ -643,7 +693,7 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 		} else {
 			LogDebug("    Not a directory or ini file: \"%S\"\n", find_data.cFileName);
 		}
-	} while (FindNextFile(hFind, &find_data));
+	} while (timed_find_next_file(hFind, &find_data));
 
 	FindClose(hFind);
 	walk_slice.reset();
@@ -1277,7 +1327,7 @@ static void ParseIncludedIniFiles()
 	wstring namespace_path, rel_path, ini_path;
 	wchar_t migoto_path[MAX_PATH];
 	vector<pcre2_code*> exclude;
-	AccumulatedPhaseTimer walk_timer("directory walk");
+	AccumulatedPhaseTimer walk_timer("directory walk", "directories");
 
 	recursive_includes.clear();
 
@@ -1826,6 +1876,8 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 		wcscat(path, namespace_path.c_str());
 		wcscat(path, filename);
 
+		AccumulatedPhaseTimer::Slice slice(reload_sub_timers.resource_file_lookup);
+
 		if (GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES)
 			found = true;
 	}
@@ -1841,6 +1893,7 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 
 static CustomResource* ParseResourceSection(const wchar_t* section_name, const wchar_t* resource_id_suffix)
 {
+	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.resource_parse);
 	wchar_t setting[MAX_PATH];
 
 	wstring resource_id(section_name);
@@ -2196,6 +2249,8 @@ static void ParseCommandList(const wchar_t *id,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wchar_t *whitelist[], bool register_command_lists=true)
 {
+	AccumulatedPhaseTimer::Slice parse_slice(reload_sub_timers.command_list_parse);
+
 	// Catch command-list section names missing from CommandListSections.
 	if (!IsCommandListSection(id)) {
 		LogInfoW(L"BUG: ParseCommandList() called on a section not in the CommandListSections list: %s\n", id);
@@ -2213,6 +2268,7 @@ static void ParseCommandList(const wchar_t *id,
 	GetIniSection(&section, id);
 	BindHazardTracker pre_hazards, post_hazards;
 
+	AccumulatedPhaseTimer::Slice compile_slice(reload_sub_timers.command_list_compile);
 	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->config.user_config,
 		[&](const xxmi::IniCommandLine &line) {
 			const size_t command_count = line.destination->commands.size();
@@ -3046,6 +3102,8 @@ static void parse_fuzzy_numeric_match_expression(const wchar_t *setting, FuzzyMa
 
 static void parse_texture_override_common(const wchar_t *id, TextureOverride *override, bool register_command_lists)
 {
+	std::optional<AccumulatedPhaseTimer::Slice> getters_slice;
+	getters_slice.emplace(reload_sub_timers.texture_override_getters);
 	wchar_t setting[MAX_PATH];
 	bool found;
 
@@ -3145,11 +3203,15 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 		override->has_draw_context_match = true;
 	}
 
+	getters_slice.reset();
+
+	AccumulatedPhaseTimer::Slice command_list_slice(reload_sub_timers.texture_override_command_list);
 	ParseCommandList(id, &override->command_list, &override->post_command_list, TextureOverrideIniKeys, register_command_lists);
 }
 
 static bool texture_override_section_has_fuzzy_match_keys(const wchar_t *section)
 {
+	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
 	int i;
 
 	for (i = 0; TextureOverrideFuzzyMatchesIniKeys[i]; i++) {
@@ -3418,7 +3480,10 @@ static void ParseTextureOverrideSections()
 
 		LogInfo("[%S]\n", id);
 
-		hash = (uint32_t)GetIniHash(id, L"Hash", 0, &found);
+		{
+			AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
+			hash = (uint32_t)GetIniHash(id, L"Hash", 0, &found);
+		}
 		if (!found) {
 			if (texture_override_section_has_fuzzy_match_keys(id)) {
 				parse_texture_override_fuzzy_match(id);
@@ -3432,22 +3497,30 @@ static void ParseTextureOverrideSections()
 		if (texture_override_section_has_fuzzy_match_keys(id))
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);
 
-		G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
-		override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
-		override->ini_section = id;
+		{
+			AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_register);
+			G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
+			override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
+			override->ini_section = id;
+		}
 
 		// Important that we do *not* register the command lists yet:
 		parse_texture_override_common(id, override, false);
 
-		// Warn if same hash is used two or more times in sections that
-		// do not have a draw context match or match_priority:
-		warn_if_duplicate_texture_hash(override, hash);
+		{
+			AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_register);
 
-		// Record the largest `override_byte_width` value for the hash.
-		if (override->override_byte_width != -1) {
-			index_byte_width_override(override, hash, max_byte_width_map);
+			// Warn if same hash is used two or more times in sections that do not have a draw context match or match_priority:
+			warn_if_duplicate_texture_hash(override, hash);
+
+			// Record the largest `override_byte_width` value for the hash.
+			if (override->override_byte_width != -1) {
+				index_byte_width_override(override, hash, max_byte_width_map);
+			}
 		}
 	}
+
+	AccumulatedPhaseTimer::Slice finish_slice(reload_sub_timers.texture_override_finish);
 
 	// Apply the largest per-hash buffer size overridesto all relevant TextureOverride sections.
 	update_byte_width_overrides(max_byte_width_map);
@@ -4836,6 +4909,8 @@ void LoadConfigFile()
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 	wchar_t setting[MAX_PATH];
 
+	reload_sub_timers = ReloadSubPhaseTimers();
+
 	setlocale(LC_CTYPE, "en_US.UTF-8");
 
 	if (!GetModuleFileName(migoto_handle, iniFile, MAX_PATH))
@@ -5071,6 +5146,8 @@ void LoadConfigFile()
 	// through chains of custom resource references:
 	PropagateDeferredBindFlags();
 	apply_cache_resource_data();
+
+	reload_sub_timers.Log();
 
 	LogInfo("\n");
 
@@ -5314,6 +5391,8 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 
 	auto start = std::chrono::high_resolution_clock::now();
 
+	StartLogWriteTiming();
+
 	xxmi::d3d11::D3D11Context *context = device->GetD3D11Context();
 
 	{
@@ -5423,6 +5502,8 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	const std::chrono::duration<float> duration = stop - start;
 
 	LogOverlayW(LOG_INFO, L"> Reloaded config in %.3fs\n", duration.count());
+
+	LogLogWriteTiming();
 
 	// Disk IO, so it stays out of the reported reload time.
 	// Make any deferred ShaderRegex cache metadata writes durable before the reload finishes,

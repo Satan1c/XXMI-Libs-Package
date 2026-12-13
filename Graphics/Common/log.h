@@ -4,6 +4,7 @@ using namespace std;
 
 #include <string>
 #include <ctime>
+#include <chrono>
 
 // Wrappers to make logging cleaner.
 
@@ -25,32 +26,66 @@ extern bool gLogDebug;
 // probably not worth doing so unless we were switching to use a central
 // logging framework.
 
+// Sums the time the log macros spend writing on the one thread that turned it on,
+// so the config reload can report how much of its time is log output.
+struct LogWriteStats {
+	bool active = false;
+	std::chrono::steady_clock::duration total{};
+	unsigned writes = 0;
+};
+inline thread_local LogWriteStats gLogWriteStats;
+
+class LogWriteSlice {
+public:
+	LogWriteSlice() : counting(gLogWriteStats.active)
+	{
+		if (counting)
+			start = std::chrono::steady_clock::now();
+	}
+
+	~LogWriteSlice()
+	{
+		if (!counting)
+			return;
+
+		gLogWriteStats.total += std::chrono::steady_clock::now() - start;
+		gLogWriteStats.writes++;
+	}
+
+	LogWriteSlice(const LogWriteSlice &) = delete;
+	LogWriteSlice &operator=(const LogWriteSlice &) = delete;
+
+private:
+	const bool counting;
+	std::chrono::steady_clock::time_point start;
+};
+
 #define LogWarning(fmt, ...) \
-	do { if (gLogVerbosity >= LogVerbosity::WARNING) fprintf(LogFile, fmt, __VA_ARGS__); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::WARNING) { LogWriteSlice logWrite_; fprintf(LogFile, fmt, __VA_ARGS__); } } while (0)
 #define vLogWarning(fmt, va_args) \
-	do { if (gLogVerbosity >= LogVerbosity::WARNING) vfprintf(LogFile, fmt, va_args); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::WARNING) { LogWriteSlice logWrite_; vfprintf(LogFile, fmt, va_args); } } while (0)
 #define LogWarningW(fmt, ...) \
-	do { if (gLogVerbosity >= LogVerbosity::WARNING) fwprintf(LogFile, fmt, __VA_ARGS__); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::WARNING) { LogWriteSlice logWrite_; fwprintf(LogFile, fmt, __VA_ARGS__); } } while (0)
 #define vLogWarningW(fmt, va_args) \
-	do { if (gLogVerbosity >= LogVerbosity::WARNING) vfwprintf(LogFile, fmt, va_args); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::WARNING) { LogWriteSlice logWrite_; vfwprintf(LogFile, fmt, va_args); } } while (0)
 
 #define LogInfo(fmt, ...) \
-	do { if (gLogVerbosity >= LogVerbosity::INFO) fprintf(LogFile, fmt, __VA_ARGS__); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::INFO) { LogWriteSlice logWrite_; fprintf(LogFile, fmt, __VA_ARGS__); } } while (0)
 #define vLogInfo(fmt, va_args) \
-	do { if (gLogVerbosity >= LogVerbosity::INFO) vfprintf(LogFile, fmt, va_args); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::INFO) { LogWriteSlice logWrite_; vfprintf(LogFile, fmt, va_args); } } while (0)
 #define LogInfoW(fmt, ...) \
-	do { if (gLogVerbosity >= LogVerbosity::INFO) fwprintf(LogFile, fmt, __VA_ARGS__); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::INFO) { LogWriteSlice logWrite_; fwprintf(LogFile, fmt, __VA_ARGS__); } } while (0)
 #define vLogInfoW(fmt, va_args) \
-	do { if (gLogVerbosity >= LogVerbosity::INFO) vfwprintf(LogFile, fmt, va_args); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::INFO) { LogWriteSlice logWrite_; vfwprintf(LogFile, fmt, va_args); } } while (0)
 
 #define LogDebug(fmt, ...) \
-	do { if (gLogVerbosity >= LogVerbosity::DEBUG) fprintf(LogFile, fmt, __VA_ARGS__); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::DEBUG) { LogWriteSlice logWrite_; fprintf(LogFile, fmt, __VA_ARGS__); } } while (0)
 #define vLogDebug(fmt, va_args) \
-	do { if (gLogVerbosity >= LogVerbosity::DEBUG) vfprintf(LogFile, fmt, va_args); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::DEBUG) { LogWriteSlice logWrite_; vfprintf(LogFile, fmt, va_args); } } while (0)
 #define LogDebugW(fmt, ...) \
-	do { if (gLogVerbosity >= LogVerbosity::DEBUG) fwprintf(LogFile, fmt, __VA_ARGS__); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::DEBUG) { LogWriteSlice logWrite_; fwprintf(LogFile, fmt, __VA_ARGS__); } } while (0)
 #define vLogDebugW(fmt, va_args) \
-	do { if (gLogVerbosity >= LogVerbosity::DEBUG) vfwprintf(LogFile, fmt, va_args); } while (0)
+	do { if (gLogVerbosity >= LogVerbosity::DEBUG) { LogWriteSlice logWrite_; vfwprintf(LogFile, fmt, va_args); } } while (0)
 
 // Aliases for the above functions that we use to denote that omitting the
 // newline was done intentionally. For now this is just for our reference, but

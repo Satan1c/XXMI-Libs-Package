@@ -37,7 +37,7 @@ private:
 // For steps repeated per item of a recursive walk.
 class AccumulatedPhaseTimer {
 public:
-	explicit AccumulatedPhaseTimer(const char *name) : name(name) {}
+	AccumulatedPhaseTimer(const char *name, const char *unit) : name(name), unit(unit) {}
 
 	class Slice {
 	public:
@@ -63,6 +63,12 @@ public:
 		LARGE_INTEGER start;
 	};
 
+	// For a slice that runs inside another one: keeps the two from double counting.
+	void Exclude(const AccumulatedPhaseTimer &inner)
+	{
+		ticks -= inner.ticks;
+	}
+
 	void Log() const
 	{
 		LARGE_INTEGER frequency;
@@ -70,11 +76,27 @@ public:
 		QueryPerformanceFrequency(&frequency);
 
 		const double ms = ticks * 1000.0 / frequency.QuadPart;
-		LogInfo("Reload phase %s: %.3f ms (%u directories)\n", name, ms, slices);
+		LogInfo("Reload phase %s: %.3f ms (%u %s)\n", name, ms, slices, unit);
 	}
 
 private:
 	const char *name;
+	const char *unit;
 	LONGLONG ticks = 0;
 	unsigned slices = 0;
 };
+
+// Times the log writes of the calling thread between the two calls.
+inline void StartLogWriteTiming()
+{
+	gLogWriteStats = LogWriteStats{};
+	gLogWriteStats.active = true;
+}
+
+inline void LogLogWriteTiming()
+{
+	gLogWriteStats.active = false;
+
+	const double ms = std::chrono::duration<double, std::milli>(gLogWriteStats.total).count();
+	LogInfo("Reload phase log writes: %.3f ms (%u writes)\n", ms, gLogWriteStats.writes);
+}
