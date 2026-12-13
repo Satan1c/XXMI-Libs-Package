@@ -7,7 +7,7 @@
 #include "dxgi_swapchain.hpp"
 //#include "d3d10/d3d10_device.hpp"
 #include "d3d11/d3d11_device.hpp"
-#include "../DirectX12/D3D12CommandQueue.h"
+#include <d3d12.h>
 #include "dll_log.hpp" // Include late to get 'hr_to_string' helper function
 #include "com_utils.hpp"
 #include "hook_manager.hpp"
@@ -18,6 +18,7 @@
 #include "../DirectX11/InitializeDLL.h"
 
 extern bool is_windows7();
+extern void WarnD3D12Unsupported();
 
 // Needs to be set whenever a DXGI call can end up in 'CDXGISwapChain::EnsureChildDeviceInternal', to avoid hooking internal D3D device creation
 extern thread_local bool g_in_dxgi_runtime;
@@ -494,6 +495,12 @@ static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device
 #endif
 }
 
+static bool IsD3D12CommandQueue(IUnknown *device)
+{
+	com_ptr<ID3D12CommandQueue> command_queue;
+	return SUCCEEDED(device->QueryInterface(&command_queue));
+}
+
 reshade::api::device_api get_device_proxy_d3dx(IUnknown*& device, com_ptr<IUnknown>& device_proxy)
 {
 	//if (com_ptr<D3D10Device> device_d3d10;
@@ -519,8 +526,11 @@ reshade::api::device_api get_device_proxy_d3dx(IUnknown*& device, com_ptr<IUnkno
 		device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(device_d3d11));
 		return reshade::api::device_api::d3d11;
 	}
-	if (TryUnwrapD3D12CommandQueue(device, device_proxy))
-		return reshade::api::device_api::d3d12;
+	if (IsD3D12CommandQueue(device))
+	{
+		WarnD3D12Unsupported();
+		return static_cast<reshade::api::device_api>(0);
+	}
 
 	//// Fall back to checking private data in case original device pointer was passed in (e.g. because D3D11 device was created with video support and then queried though 'D3D11Device::QueryInterface')
 	//// Note that D3D11 devices can expose the 'ID3D10Device' interface too, if 'ID3D11Device::CreateDeviceContextState' has been called
@@ -629,11 +639,6 @@ static void init_swapchain_proxy(IDXGIFactory *factory, reshade::api::device_api
 			}
 		}
 	}
-
-	else if (direct3d_version == reshade::api::device_api::d3d12)
-	{
-		swapchain_proxy = CreateD3D12SwapChainProxy(factory, device_proxy, swapchain);
-	}
 	else
 	{
 		reshade::log::message(reshade::log::level::warning, "Skipping swap chain because it was created without a proxy Direct3D device.");
@@ -730,10 +735,6 @@ HRESULT STDMETHODCALLTYPE IDXGIFactory2_CreateSwapChainForHwnd_Impl(IDXGIFactory
 	else
 		fullscreen_desc.Windowed = TRUE;
 	const bool modified = dump_and_modify_swapchain_desc(direct3d_version, desc, sync_interval, &fullscreen_desc, hWnd);
-
-	// Space Engineers 2 does not set any usage flags, change default to at least include render target output support
-	if (0 == desc.BufferUsage && direct3d_version == reshade::api::device_api::d3d12)
-		desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
 
 	g_in_dxgi_runtime = true;
 	const HRESULT hr = trampoline(pFactory, pDevice, hWnd, &desc, &fullscreen_desc, pRestrictToOutput, ppSwapChain);
