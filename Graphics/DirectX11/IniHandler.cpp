@@ -4494,6 +4494,7 @@ static void LoadRenderingGlobals()
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
 	G->shaders.DISABLE_REGEX_CACHE = GetIniBool(L"Rendering", L"disable_shader_regex_cache", false, nullptr);
 	G->shaders.async_shader_regex = GetIniBool(L"Rendering", L"async_shader_regex", false, nullptr);
+	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
 
 	// Read-ahead target for the packed cache blob, in bytes. 0 disables it.
 	// Clamped here as well as at the read site so a bad value is rejected once, rather than silently on every read.

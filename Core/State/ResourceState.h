@@ -46,6 +46,7 @@ struct ResourceState
 
 	ShaderHashType shader_hash_type = ShaderHashType::FNV;
 	bool track_region_hashes = false;
+	bool async_resource_load = false;
 	DataCacheBindFlags cache_resource_data = (DataCacheBindFlags)0;
 	bool track_implicit_index_buffers = false;
 	bool allow_buffer_resize = true;
