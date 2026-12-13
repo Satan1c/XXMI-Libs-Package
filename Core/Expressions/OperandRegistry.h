@@ -37,8 +37,7 @@ using OperandResolver = std::shared_ptr<OperandNode> (*)(const std::wstring &tok
 using OperandFactory = std::shared_ptr<OperandNode> (*)(uint32_t kind);
 
 // A row of a keyword table: constexpr data, one table per operand category.
-// order is the keyword's position in the original single table:
-// it picks the winner when a token is a prefix of several keywords.
+// order is the keyword's position in the original single table.
 template <typename Kind>
 struct KeywordRow {
 	const wchar_t *name;
@@ -53,8 +52,7 @@ class OperandRegistry {
 public:
 	void add_resolver(OperandStage stage, OperandResolver resolver);
 
-	// Matched case-insensitively in the Keyword stage:
-	// a token that is a prefix of a keyword resolves to the lowest order among them.
+	// Matched case-insensitively against a whole token in the Keyword stage.
 	void add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t order);
 
 	template <typename Kind, size_t Count>

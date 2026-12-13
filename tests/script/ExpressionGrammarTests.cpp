@@ -172,26 +172,52 @@ static void test_duplicate_keywords()
 	EXPECT_TRUE(result.node->evaluate(nullptr) == 1.0f);
 }
 
-// Abbreviations resolve as they did when the keywords were one table,
-// where the first of the original order wins a shared prefix.
-static void test_keyword_prefixes()
+static std::shared_ptr<OperandNode> resolve_resource_target(const std::wstring &token, const OperandContext &)
+{
+	if (token.compare(0, 9, L"resource\\"))
+		return nullptr;
+
+	return std::make_shared<ConstantNode>(9.0f);
+}
+
+// A keyword matches only a whole token: a token that is a prefix of a keyword,
+// or that the keyword is a prefix of, is not that keyword.
+static void test_keyword_whole_token()
 {
 	state.timing.gTime = 5;
 	state.timing.gFrameTime = 9;
-	state.timing.frame_no = 7;
-	state.analysis.analyse_frame = true;
 
-	EXPECT_TRUE(same_bits(value_of(L"tim"), value_of(L"time")));
-	EXPECT_TRUE(same_bits(value_of(L"tim"), 5.0f));
+	EXPECT_TRUE(value_of(L"time") == 5.0f);
+	EXPECT_TRUE(parse(L"tim").node == nullptr);
+	EXPECT_TRUE(parse(L"timer").node == nullptr);
+	EXPECT_TRUE(parse(L"frame_").node == nullptr);
 
-	// frame_time registers first, but frame_analysis came first in the original table:
+	// Keywords that are prefixes of each other keep their own value:
+	OperandRegistry nested;
+	RegisterCoreOperands(nested);
+	nested.add_keyword(L"resource_filter", make_kind_constant, 7, 100);
+	nested.add_keyword(L"resource_filter_x", make_kind_constant, 8, 101);
+	nested.add_resolver(OperandStage::Target, resolve_resource_target);
+
 	VariableScope scope;
 	scope.emplace_front();
-	ExpressionParseResult shared = parse(L"frame_", &scope);
-	EXPECT_TRUE(shared.node != nullptr);
-	EXPECT_TRUE(shared.node->evaluate(nullptr) == 1.0f);
+	OperandContext context{&state.config.gDefaultNamespace, &scope};
+	auto evaluate = [&](const wchar_t *expression) {
+		ExpressionParseResult result = ParseExpression(expression, nested, context);
 
-	EXPECT_TRUE(parse(L"timer").node == nullptr);
+		EXPECT_TRUE(result.node != nullptr);
+		return result.node->evaluate(nullptr);
+	};
+
+	EXPECT_TRUE(evaluate(L"resource_filter") == 7.0f);
+	EXPECT_TRUE(evaluate(L"resource_filter_x") == 8.0f);
+	EXPECT_TRUE(evaluate(L"time") == 5.0f);
+	EXPECT_TRUE(evaluate(L"frame_time") == 9.0f);
+
+	// `resource` is a prefix of the `resource_filter` keyword, but starts a custom resource:
+	EXPECT_TRUE(evaluate(L"resource\\ns\\name") == 9.0f);
+	EXPECT_TRUE(evaluate(L"resource\\ns\\name / 3") == 3.0f);
+	EXPECT_TRUE(evaluate(L"resource\\character\\gamepalette->size / 3") == 3.0f);
 }
 
 static void test_optimise_folding()
@@ -280,8 +306,8 @@ int main()
 	test_functions();
 	test_division_and_comparison_edges();
 	test_operands_and_context();
-	test_keyword_prefixes();
 	test_duplicate_keywords();
+	test_keyword_whole_token();
 	test_optimise_folding();
 	test_errors();
 

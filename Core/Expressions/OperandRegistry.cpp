@@ -48,10 +48,11 @@ std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const 
 	if (stage != OperandStage::Keyword)
 		return nullptr;
 
-	// Mirrors the base lookup, which compared only the token's length: kept for INI compatibility.
+	// Whole-token match, as the base lookup does:
+	// a token that is a prefix of a keyword (`resource` of `resource_filter`) must fall through to the targets.
 	const std::wstring lower = lowercase(token);
 	for (const Keyword &keyword : keywords) {
-		if (!keyword.name.compare(0, lower.size(), lower))
+		if (keyword.name == lower)
 			return keyword.factory(keyword.kind);
 	}
 
