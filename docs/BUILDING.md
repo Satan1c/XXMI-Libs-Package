@@ -123,4 +123,4 @@ The compiled DLL and supporting files are placed in the corresponding configurat
 | Release | `x64/Release/` |
 | Zip Release | `x64/Zip Release/` |
 
-The main Direct3D 11 library is named `d3d11.dll`. Each configuration directory also contains the corresponding import library. The DirectX 12 library is built into a `d3d12/` subdirectory of the configuration directory: `x64/<Config>/d3d12/`.
+The main Direct3D 11 library is named `d3d11.dll`. Each configuration directory also contains the corresponding import library. D3D12 and D3D11On12 rendering support was removed from `d3d11.dll`; restore it from branch `keep/d3d12-support` or by reverting the two removal commits.

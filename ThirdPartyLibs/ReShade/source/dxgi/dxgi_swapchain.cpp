@@ -11,9 +11,6 @@
 #include "d3d11/d3d11_device_context.hpp"
 // XXMI: Disable DX11 swapchain (implemented via HackerSwapchain).
 //#include "d3d11/d3d11_impl_swapchain.hpp"
-#include "d3d12/d3d12_device.hpp"
-#include "d3d12/d3d12_command_queue.hpp"
-#include "d3d12/d3d12_impl_swapchain.hpp"
 #include "dll_log.hpp" // Include late to get 'hr_to_string' helper function
 #include "com_utils.hpp"
 #include "addon_manager.hpp"
@@ -84,51 +81,12 @@ DXGISwapChain::DXGISwapChain(IDXGIFactory *factory, D3D11Device *device, IDXGISw
 }
 */
 
-DXGISwapChain::DXGISwapChain(IDXGIFactory *factory, D3D12CommandQueue *command_queue, IDXGISwapChain3 *original) :
-	_orig(original),
-	_interface_version(3),
-	_direct3d_device(static_cast<ID3D12Device *>(static_cast<D3D12Device *>(command_queue->_device))), // Get the device instead of the command queue, so that 'IDXGISwapChain::GetDevice' works
-	_direct3d_command_queue(command_queue),
-	_direct3d_version(reshade::api::device_api::d3d12),
-	_parent(factory),
-	_impl(new reshade::d3d12::swapchain_impl(command_queue->_device, original))
-{
-	assert(_orig != nullptr && _direct3d_device != nullptr && _direct3d_command_queue != nullptr && _parent != nullptr);
-	_parent->AddRef();
-	_direct3d_device->AddRef();
-	// Add reference to command queue as well to ensure it is kept alive for the lifetime of the effect runtime
-	_direct3d_command_queue->AddRef();
-
-	for (size_t i = 0; i < std::size(_direct3d_command_queue_per_back_buffer); ++i)
-		_direct3d_command_queue_per_back_buffer[i] = _direct3d_command_queue;
-
-	DXGISwapChain *const swapchain_proxy = this;
-	_orig->SetPrivateData(__uuidof(DXGISwapChain), sizeof(swapchain_proxy), &swapchain_proxy);
-
-	on_init(false);
-}
 DXGISwapChain::~DXGISwapChain()
 {
 	on_reset(false);
 
 	// Remove pointer to this proxy object from the private data of the swap chain (in case the swap chain unexpectedly survives)
 	_orig->SetPrivateData(__uuidof(DXGISwapChain), 0, nullptr);
-
-	// Destroy effect runtime first to release all internal references to device objects
-	switch (_direct3d_version)
-	{
-	// XXMI: Disable DX10 swapchain
-	//case reshade::api::device_api::d3d10:
-	//	delete static_cast<reshade::d3d10::swapchain_impl *>(_impl);
-	//	break;
-	// XXMI: Disable DX11 swapchain
-	//case reshade::api::device_api::d3d11:
-	//	delete static_cast<reshade::d3d11::swapchain_impl *>(_impl);
-	//	break;
-	case reshade::api::device_api::d3d12:
-		delete static_cast<reshade::d3d12::swapchain_impl *>(_impl);
-		break;
-	}
 
 	// Release the explicit reference to the device that was added in the 'DXGISwapChain' constructor above now that the effect runtime was destroyed and is longer referencing it
 	if (_direct3d_command_queue != nullptr)
@@ -908,12 +866,9 @@ void DXGISwapChain::on_init(bool resize)
 	case reshade::api::device_api::d3d11:
 		graphics_queue = static_cast<D3D11Device *>(static_cast<ID3D11Device *>(_direct3d_device))->_immediate_context;
 		break;
-	case reshade::api::device_api::d3d12:
-		graphics_queue = static_cast<D3D12CommandQueue *>(_direct3d_command_queue);
-		break;
 	}
 
-	const unique_direct3d_device_lock lock(_direct3d_device, _direct3d_version, _direct3d_version == reshade::api::device_api::d3d12 ? static_cast<D3D12CommandQueue *>(_direct3d_command_queue)->_mutex : _impl_mutex);
+	const unique_direct3d_device_lock lock(_direct3d_device, _direct3d_version, _impl_mutex);
 
 	// XXMI: Disable ReShade effect runtime traces
 	// Some games (like Mass Effect: Andromeda) use the D3D11 immediate device context in a worker thread while the main thread is creating a swap chain
@@ -947,7 +902,7 @@ void DXGISwapChain::on_init(bool resize)
 }
 void DXGISwapChain::on_reset(bool resize)
 {
-	const unique_direct3d_device_lock lock(_direct3d_device, _direct3d_version, _direct3d_version == reshade::api::device_api::d3d12 ? static_cast<D3D12CommandQueue *>(_direct3d_command_queue)->_mutex : _impl_mutex);
+	const unique_direct3d_device_lock lock(_direct3d_device, _direct3d_version, _impl_mutex);
 
 	if (_is_initialized)
 	{
@@ -982,8 +937,7 @@ void DXGISwapChain::on_present(UINT flags, [[maybe_unused]] const DXGI_PRESENT_P
 
 	// Synchronize access to effect runtime to avoid race conditions between 'load_effects' and 'destroy_effects' causing crashes
 	// This is necessary because Resident Evil 3 calls D3D11 and DXGI functions simultaneously from multiple threads
-	// In case of D3D12, also synchronize access to the command queue while events are invoked and the immediate command list may be accessed
-	const unique_direct3d_device_lock lock(_direct3d_device, _direct3d_version, _direct3d_version == reshade::api::device_api::d3d12 ? static_cast<D3D12CommandQueue *>(_direct3d_command_queue)->_mutex : _impl_mutex);
+	const unique_direct3d_device_lock lock(_direct3d_device, _direct3d_version, _impl_mutex);
 
 	switch (_direct3d_version)
 	{
@@ -1022,20 +976,6 @@ void DXGISwapChain::on_present(UINT flags, [[maybe_unused]] const DXGI_PRESENT_P
 		// XXMI: Disable ReShade effect runtime traces
 		//reshade::present_effect_runtime(_impl);
 		break;
-	case reshade::api::device_api::d3d12:
-#if RESHADE_ADDON
-		reshade::invoke_addon_event<reshade::addon_event::present>(
-			static_cast<D3D12CommandQueue *>(_direct3d_command_queue),
-			_impl,
-			nullptr,
-			nullptr,
-			params != nullptr ? params->DirtyRectsCount : 0,
-			params != nullptr ? reinterpret_cast<const reshade::api::rect *>(params->pDirtyRects) : nullptr);
-#endif
-		// XXMI: Disable ReShade effect runtime traces
-		//reshade::present_effect_runtime(_impl);
-		static_cast<D3D12CommandQueue *>(_direct3d_command_queue)->flush_immediate_command_list();
-		break;
 	}
 }
 
@@ -1061,9 +1001,6 @@ void DXGISwapChain::on_finish_present(HRESULT hr, UINT flags)
 			case reshade::api::device_api::d3d11:
 				reason = static_cast<ID3D11Device *>(_direct3d_device)->GetDeviceRemovedReason();
 				break;
-			case reshade::api::device_api::d3d12:
-				reason = static_cast<ID3D12Device *>(_direct3d_device)->GetDeviceRemovedReason();
-				break;
 			}
 
 			reshade::log::message(reshade::log::level::error, "> Device removal reason is %s.", reshade::log::hr_to_string(reason).c_str());
@@ -1079,9 +1016,6 @@ void DXGISwapChain::on_finish_present(HRESULT hr, UINT flags)
 			break;
 		case reshade::api::device_api::d3d11:
 			reshade::invoke_addon_event<reshade::addon_event::finish_present>(static_cast<D3D11Device *>(static_cast<ID3D11Device *>(_direct3d_device))->_immediate_context, _impl);
-			break;
-		case reshade::api::device_api::d3d12:
-			reshade::invoke_addon_event<reshade::addon_event::finish_present>(static_cast<D3D12CommandQueue *>(_direct3d_command_queue), _impl);
 			break;
 		}
 	}

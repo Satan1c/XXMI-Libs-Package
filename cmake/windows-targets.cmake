@@ -65,7 +65,6 @@ set(XXMI_INCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler"
   "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/d3d12/include/directx"
-  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/d3d911on12/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/vcpkg-installed/x64-windows-static/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/vcpkg-installed/x64-windows-static/include/directxtk"
   "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/WindowsSDK"
@@ -75,7 +74,6 @@ set(XXMI_INCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/ReShade/res"
   "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/ReShade/source"
   "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/ReShade/source/d3d11"
-  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/ReShade/source/d3d12"
   "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/ReShade/source/dxgi")
 
 # Link libraries (F7). Debug swaps minhook/pcre2 debug names; the other
@@ -230,21 +228,16 @@ endfunction()
 
 set(XXMI_D3D11_SOURCES
   "D3D_Shaders/Assembler.cpp"  "D3D_Shaders/SignatureParser.cpp"  "HLSLDecompiler/DecompileHLSL.cpp"
-  "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11on12_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
+  "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device_context.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_extensions.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_device.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_resource.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_command_list.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_descriptor_heap.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_device.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_device_extensions.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_list_immediate.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_swapchain.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_pipeline_library.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_pix.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_resource.cpp"  "ThirdPartyLibs/ReShade/source/dll_log.cpp"  "ThirdPartyLibs/ReShade/source/dll_main.cpp"
+  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_resource.cpp"  "ThirdPartyLibs/ReShade/source/dll_log.cpp"  "ThirdPartyLibs/ReShade/source/dll_main.cpp"
   "ThirdPartyLibs/ReShade/source/dll_resources.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_adapter.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_device.cpp"
   "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_swapchain.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"  "Graphics/DirectX11/Shaders/ByteCodeReader.cpp"
   "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/CommandListAssignmentParse.cpp"  "Graphics/DirectX11/Commands/BindPoolVariables.cpp"  "Graphics/DirectX11/Commands/SoundOperand.cpp"  "Graphics/DirectX11/Commands/SoundLookup.cpp"  "Graphics/DirectX11/Commands/PlaySoundCommand.cpp"  "Graphics/DirectX11/Commands/StopSoundCommand.cpp"  "Graphics/DirectX11/Commands/D3D11Expressions.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/iid.cpp"
   "Graphics/DirectX11/util.cpp"  "Graphics/DirectX11/BackgroundJobLog.cpp"  "Platform/Windows/Os/cursor.cpp"  "Platform/Windows/Os/ModuleHandle.cpp"  "Graphics/DirectX11/d3d11.cpp"
-  "Graphics/DirectX11/d3d11on12.cpp"  "Graphics/DirectX12/D3D12Device.cpp"  "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
+  "Graphics/DirectX11/d3d11on12.cpp"  "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
   "Platform/Windows/Root/DllMain.cpp"  "Platform/Windows/Root/DllMainCommon.cpp"  "Graphics/DXGI/dxgi.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp"
   "Graphics/DirectX11/D3D11Context.cpp"  "Graphics/DirectX11/D3D11Device.cpp"  "Graphics/DirectX11/D3D11SwapChain.cpp"
   "Graphics/DirectX11/Resources/D3D11InputLayout.cpp"  "Platform/Windows/Root/IniFile.cpp"
@@ -256,8 +249,7 @@ set(XXMI_D3D11_SOURCES
   "Script/Commands/CommandRegistry.cpp"  "Core/Runtime/FlowControl.cpp"  "Script/Expressions/ExpressionParser.cpp"  "Script/Expressions/ExpressionLexer.cpp"  "Script/Expressions/ExpressionGrammar.cpp"  "Script/Expressions/CompoundAssignment.cpp"  "Script/Expressions/IndexedIniParamText.cpp"  "Script/Expressions/IndexedIniParamParser.cpp"
   "Script/Ini/IniDocument.cpp"  "Script/Ini/IniParser.cpp"  "Core/Runtime/ScriptProgram.cpp"
   "Core/Runtime/ScriptRuntime.cpp"  "Core/Variables/ScriptVariable.cpp"  "Core/Variables/VariableStorage.cpp"  "Core/Expressions/ExpressionNode.cpp"  "Core/Expressions/OperandNode.cpp"  "Core/Expressions/OperandRegistry.cpp"  "Core/Expressions/CoreOperands.cpp"  "Core/Expressions/Operators.cpp"  "Core/Expressions/IndexedIniParam.cpp"  "Core/Expressions/OperatorDefinitions.cpp"
-  "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX12/D3D12CommandQueue.cpp"
-  "Graphics/DirectX11/Commands/D3D11DrawHooks.cpp"  "Graphics/DirectX11/Commands/D3D11ScriptResources.cpp"
+  "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX11/Commands/D3D11DrawHooks.cpp"  "Graphics/DirectX11/Commands/D3D11ScriptResources.cpp"
   "Graphics/DirectX11/Diagnostics/D3D11ContextHunting.cpp"  "Graphics/DirectX11/Resources/D3D11ContextResources.cpp"  "Graphics/DirectX11/Resources/D3D11CustomResource.cpp"
   "Graphics/DirectX11/Resources/D3D11CustomResourcePool.cpp"  "Graphics/DirectX11/Resources/D3D11InputLayoutCache.cpp"  "Graphics/DirectX11/Resources/D3D11ResourceCreation.cpp"
   "Graphics/DirectX11/Shaders/D3D11CustomShader.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderBindings.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderOverrides.cpp"
@@ -280,15 +272,10 @@ set(XXMI_D3D11_SOURCES
 )
 
 set(XXMI_STDCPP17_SOURCES
-  "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11on12_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
+  "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device_context.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_extensions.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_device.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_resource.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_command_list.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_descriptor_heap.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_device.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_device_extensions.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_list_immediate.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_swapchain.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_pipeline_library.cpp"  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_pix.cpp"
-  "ThirdPartyLibs/ReShade/source/d3d12/d3d12_resource.cpp"  "ThirdPartyLibs/ReShade/source/dll_log.cpp"  "ThirdPartyLibs/ReShade/source/dll_main.cpp"
+  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_resource.cpp"  "ThirdPartyLibs/ReShade/source/dll_log.cpp"  "ThirdPartyLibs/ReShade/source/dll_main.cpp"
   "ThirdPartyLibs/ReShade/source/dll_resources.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_adapter.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_device.cpp"
   "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_swapchain.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"

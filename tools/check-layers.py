@@ -19,7 +19,6 @@ INCLUDE_DIRS = [
     "BinaryDecompiler",
     "BinaryDecompiler/include",
     "ThirdPartyLibs/d3d12/include/directx",
-    "ThirdPartyLibs/d3d911on12/include",
     "vcpkg-installed/x64-windows-static/include",
     "vcpkg-installed/x64-windows-static/include/directxtk",
     "ThirdPartyLibs/WindowsSDK",
@@ -29,7 +28,6 @@ INCLUDE_DIRS = [
     "ThirdPartyLibs/ReShade/res",
     "ThirdPartyLibs/ReShade/source",
     "ThirdPartyLibs/ReShade/source/d3d11",
-    "ThirdPartyLibs/ReShade/source/d3d12",
     "ThirdPartyLibs/ReShade/source/dxgi",
 ]
 

@@ -10,7 +10,6 @@
 
 class D3D10Device;
 class D3D11Device;
-class D3D12CommandQueue;
 namespace reshade::api { enum class device_api; struct swapchain; }
 
 MIDL_INTERFACE("8C803E30-9E41-4DDF-B206-46F28E90E405") IDXGISwapChainTest : IUnknown
@@ -37,7 +36,6 @@ public:
 	// XXMI: Disable DX11 swapchain (implemented via HackerSwapchain).
 	//DXGISwapChain(IDXGIFactory *factory, D3D11Device *device, IDXGISwapChain  *original);
 	//DXGISwapChain(IDXGIFactory *factory, D3D11Device *device, IDXGISwapChain1 *original);
-	DXGISwapChain(IDXGIFactory *factory, D3D12CommandQueue *command_queue, IDXGISwapChain3 *original);
 	~DXGISwapChain();
 
 	DXGISwapChain(const DXGISwapChain &) = delete;

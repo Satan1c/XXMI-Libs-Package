@@ -12,7 +12,6 @@
 
 #ifdef NTDDI_WIN10
 // FIXME: Check if any of these require a minimum 10.x SDK version
-#include <d3d12.h>
 #include <dxgi1_5.h>
 #include <d3d11_4.h>
 #endif
@@ -170,27 +169,6 @@ static const struct IID_name known_interfaces[] = {
 	IID(ID3D11Query1),
 	IID(ID3D11RasterizerState2),
 
-	// D3D12 https://msdn.microsoft.com/en-us/library/windows/desktop/dn770457(v=vs.85).aspx
-	IID(ID3D12CommandAllocator),
-	IID(ID3D12CommandList),
-	IID(ID3D12CommandQueue),
-	IID(ID3D12CommandSignature),
-	IID(ID3D12DescriptorHeap),
-	IID(ID3D12Device),
-	IID(ID3D12Device1),
-	IID(ID3D12DeviceChild),
-	IID(ID3D12Fence),
-	IID(ID3D12GraphicsCommandList),
-	IID(ID3D12Heap),
-	IID(ID3D12Object),
-	IID(ID3D12Pageable),
-	IID(ID3D12PipelineLibrary),
-	IID(ID3D12PipelineState),
-	IID(ID3D12QueryHeap),
-	IID(ID3D12Resource),
-	IID(ID3D12RootSignature),
-	IID(ID3D12RootSignatureDeserializer),
-	IID(ID3D12VersionedRootSignatureDeserializer),
 #endif
 
 #ifdef NTDDI_WIN10_RS3
@@ -202,13 +180,6 @@ static const struct IID_name known_interfaces[] = {
 	IID(ID3D11Device5),
 	IID(ID3D11DeviceContext4),
 	IID(ID3D11Fence),
-	IID(ID3D12Device2),
-	IID(ID3D12Device3),
-	IID(ID3D12Fence1),
-	IID(ID3D12GraphicsCommandList1),
-	IID(ID3D12GraphicsCommandList2),
-	IID(ID3D12PipelineLibrary1),
-	IID(ID3D12Tools),
 #endif
 };
 
