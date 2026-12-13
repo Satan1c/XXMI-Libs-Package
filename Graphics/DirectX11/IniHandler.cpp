@@ -14,6 +14,7 @@
 #include <string>
 #include <strsafe.h>
 #include <share.h>
+#include <cerrno>
 #include <fstream>
 #include <sstream>
 #include <system_error>
@@ -4727,6 +4728,17 @@ static void apply_cache_resource_data()
 	ClearAllResourceDataCaches();
 }
 
+// The overlay is the only channel that works without a log file;
+// the debugger line covers a game that is run without one shown.
+static void WarnLogOpenFailed(const wchar_t *logFilename, int err)
+{
+	IniWarningW(L"Cannot open log file, logging disabled\n - %ls (errno %d)\n", logFilename, err);
+
+	wchar_t debug_line[MAX_PATH + 64];
+	swprintf_s(debug_line, ARRAYSIZE(debug_line), L"3DMigoto: cannot open log file %ls (errno %d)\n", logFilename, err);
+	OutputDebugStringW(debug_line);
+}
+
 static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename)
 {
 	if (level == LogVerbosity::INVALID)
@@ -4736,7 +4748,10 @@ static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename)
 	{
 		LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
 		if (!LogFile)
+		{
+			WarnLogOpenFailed(logFilename, errno);
 			level = LogVerbosity::DISABLED;
+		}
 	}
 
 	gLogVerbosity = level;
