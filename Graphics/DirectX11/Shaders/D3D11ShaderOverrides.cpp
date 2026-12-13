@@ -328,17 +328,17 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 }
 
 // Hands the disassembly, matching and assembly to the background worker.
-// Returns false: the original shader stays bound until the result is collected.
+// The original shader stays bound until the result is collected.
 // The shader is marked unprocessed again so that phase (a) keeps checking on it every draw,
 // and regex_job stops it being posted twice.
 // publish_shader_regex_rules() ran at config load, before any draw can get here.
-static bool start_background_analysis(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type)
+static void start_background_analysis(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type)
 {
 	ShaderRegexJobInput input;
 	const uint8_t *raw;
 
 	if (!prepare_deferred_analysis(orig_info, hash, shader_type))
-		return false;
+		return;
 
 	raw = (const uint8_t *)orig_info->byteCode->GetBufferPointer();
 	input.bytecode.assign(raw, raw + orig_info->byteCode->GetBufferSize());
@@ -351,8 +351,6 @@ static bool start_background_analysis(OriginalShaderInfo *orig_info, UINT64 hash
 
 	orig_info->regex_job = post_shader_regex_job(std::move(input));
 	orig_info->deferred_replacement_processed = false;
-
-	return false;
 }
 
 // Does what the matching and cache writes of analyse_deferred_shader() would have done on this thread,
@@ -402,8 +400,10 @@ static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegex
 
 		LogDebug("Performing deferred shader analysis on %S %016I64x (cache miss, reason %d)...\n",
 				shader_type, hash, (int)hit->reason);
-		if (G->shaders.async_shader_regex)
-			return start_background_analysis(orig_info, hash, shader_type);
+		if (G->shaders.async_shader_regex) {
+			start_background_analysis(orig_info, hash, shader_type);
+			return false;
+		}
 		return analyse_deferred_shader(orig_info, hash, shader_type, tagline, patched_bytecode);
 	}
 
