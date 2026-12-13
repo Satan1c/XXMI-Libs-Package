@@ -24,18 +24,16 @@ void OperandRegistry::add_resolver(OperandStage stage, OperandResolver resolver)
 	resolvers[static_cast<size_t>(stage)].push_back(resolver);
 }
 
-void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind, uint32_t order)
+void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind)
 {
-	Keyword keyword{lowercase(name), factory, kind, order};
+	Keyword keyword{lowercase(name), factory, kind};
 
 	if (has_keyword(keyword.name)) {
 		duplicates.push_back(keyword.name);
 		return;
 	}
 
-	auto after = std::upper_bound(keywords.begin(), keywords.end(), order,
-		[](uint32_t order, const Keyword &other) { return order < other.order; });
-	keywords.insert(after, std::move(keyword));
+	keywords.push_back(std::move(keyword));
 }
 
 std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const

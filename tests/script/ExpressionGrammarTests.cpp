@@ -160,8 +160,8 @@ static std::shared_ptr<OperandNode> make_kind_constant(uint32_t kind)
 static void test_duplicate_keywords()
 {
 	OperandRegistry duplicated;
-	duplicated.add_keyword(L"dup", make_kind_constant, 1, 0);
-	duplicated.add_keyword(L"DUP", make_kind_constant, 2, 1);
+	duplicated.add_keyword(L"dup", make_kind_constant, 1);
+	duplicated.add_keyword(L"DUP", make_kind_constant, 2);
 
 	EXPECT_EQ(duplicated.duplicate_keywords().size(), (size_t)1);
 
@@ -195,8 +195,8 @@ static void test_keyword_whole_token()
 	// Keywords that are prefixes of each other keep their own value:
 	OperandRegistry nested;
 	RegisterCoreOperands(nested);
-	nested.add_keyword(L"resource_filter", make_kind_constant, 7, 100);
-	nested.add_keyword(L"resource_filter_x", make_kind_constant, 8, 101);
+	nested.add_keyword(L"resource_filter", make_kind_constant, 7);
+	nested.add_keyword(L"resource_filter_x", make_kind_constant, 8);
 	nested.add_resolver(OperandStage::Target, resolve_resource_target);
 
 	VariableScope scope;
