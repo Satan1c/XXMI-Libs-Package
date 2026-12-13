@@ -4,7 +4,6 @@
  */
 
 #include "dxgi_factory.hpp"
-#include "dxgi_swapchain.hpp"
 //#include "d3d10/d3d10_device.hpp"
 #include "d3d11/d3d11_device.hpp"
 #include <d3d12.h>
@@ -21,7 +20,7 @@ extern bool is_windows7();
 extern void WarnD3D12Unsupported();
 
 // Needs to be set whenever a DXGI call can end up in 'CDXGISwapChain::EnsureChildDeviceInternal', to avoid hooking internal D3D device creation
-extern thread_local bool g_in_dxgi_runtime;
+thread_local bool g_in_dxgi_runtime = false;
 
 #if RESHADE_ADDON
 static auto floating_point_to_rational(float value) -> DXGI_RATIONAL

@@ -233,7 +233,7 @@ set(XXMI_D3D11_SOURCES
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_device.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_resource.cpp"  "ThirdPartyLibs/ReShade/source/dll_log.cpp"  "ThirdPartyLibs/ReShade/source/dll_main.cpp"
   "ThirdPartyLibs/ReShade/source/dll_resources.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_adapter.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_device.cpp"
-  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_swapchain.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
+  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"  "Graphics/DirectX11/Shaders/ByteCodeReader.cpp"
   "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/CommandListAssignmentParse.cpp"  "Graphics/DirectX11/Commands/BindPoolVariables.cpp"  "Graphics/DirectX11/Commands/SoundOperand.cpp"  "Graphics/DirectX11/Commands/SoundLookup.cpp"  "Graphics/DirectX11/Commands/PlaySoundCommand.cpp"  "Graphics/DirectX11/Commands/StopSoundCommand.cpp"  "Graphics/DirectX11/Commands/D3D11Expressions.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/iid.cpp"
   "Graphics/DirectX11/util.cpp"  "Graphics/DirectX11/BackgroundJobLog.cpp"  "Platform/Windows/Os/cursor.cpp"  "Platform/Windows/Os/ModuleHandle.cpp"  "Graphics/DirectX11/d3d11.cpp"
@@ -277,7 +277,7 @@ set(XXMI_STDCPP17_SOURCES
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_device.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_resource.cpp"  "ThirdPartyLibs/ReShade/source/dll_log.cpp"  "ThirdPartyLibs/ReShade/source/dll_main.cpp"
   "ThirdPartyLibs/ReShade/source/dll_resources.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_adapter.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_device.cpp"
-  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_swapchain.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
+  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"
 )
 

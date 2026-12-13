@@ -74,9 +74,6 @@
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\dxgi\dxgi_factory.cpp">
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
-    <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\dxgi\dxgi_swapchain.cpp">
-      <LanguageStandard>stdcpp17</LanguageStandard>
-    </ClCompile>
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\hook.cpp">
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
@@ -227,7 +224,6 @@
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\dxgi\dxgi_adapter.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\dxgi\dxgi_device.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\dxgi\dxgi_factory.hpp" />
-    <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\dxgi\dxgi_swapchain.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\hook.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\hook_manager.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\reshade_api_object_impl.hpp" />
