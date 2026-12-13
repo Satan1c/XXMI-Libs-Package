@@ -4727,6 +4727,50 @@ static void apply_cache_resource_data()
 	ClearAllResourceDataCaches();
 }
 
+static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename)
+{
+	if (level == LogVerbosity::INVALID)
+		level = LogVerbosity::DISABLED;
+
+	if (level != LogVerbosity::DISABLED && !LogFile)
+	{
+		LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+		if (!LogFile)
+			level = LogVerbosity::DISABLED;
+	}
+
+	gLogVerbosity = level;
+
+	if (gLogVerbosity != LogVerbosity::DISABLED)
+	{
+		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
+
+		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
+		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
+		GetModuleFileName(nullptr, exe_path, MAX_PATH);
+
+		LogWarning("Game path: %S\n", exe_path);
+		LogWarning("3DMigoto path: %S\n\n", our_path);
+
+		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+
+		LogInfo("[Logging]\n");
+		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
+	}
+
+	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
+}
+
+// The early read only sees d3dx.ini, so an included ini's override is applied here.
+static void ApplyIncludedLogLevel(const wchar_t *logFilename)
+{
+	bool found = false;
+	const LogVerbosity level = GetIniEnumClass(L"Logging", L"log_level", LogVerbosity::INVALID, &found, LogVerbosityNames);
+
+	if (found && level != gLogVerbosity)
+		ApplyLogVerbosity(level, logFilename);
+}
+
 void LoadConfigFile()
 {
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
@@ -4754,15 +4798,10 @@ void LoadConfigFile()
 	GetPrivateProfileString(L"Logging", L"log_level", L"", log_level, MAX_PATH, iniFile);
 	const bool log_level_specified = log_level[0] != L'\0';
 
-	bool init_log_file = false;
 	if (log_level_specified)
 	{
 		// New: `log_level` takes precedence over legacy options.
 		gLogVerbosity = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
-		if (gLogVerbosity != LogVerbosity::INVALID)
-		{
-			init_log_file = gLogVerbosity != LogVerbosity::DISABLED;
-		}
 	}
 
 	if (gLogVerbosity == LogVerbosity::INVALID)
@@ -4771,8 +4810,7 @@ void LoadConfigFile()
 		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile);
 		if (log_calls)
 		{
-			init_log_file = true;  // `calls` option historically toggles logging.
-			gLogVerbosity = LogVerbosity::INFO;
+			gLogVerbosity = LogVerbosity::INFO;  // `calls` option historically toggles logging.
 		}
 
 		// Handle legacy `debug` option.
@@ -4783,36 +4821,7 @@ void LoadConfigFile()
 		}
 	}
 
-	if (init_log_file)
-	{
-		if (!LogFile)
-			LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
-
-		if (!LogFile)
-			gLogVerbosity = LogVerbosity::DISABLED;
-	}
-
-	if (gLogVerbosity == LogVerbosity::INVALID)
-		gLogVerbosity = LogVerbosity::DISABLED;
-
-	if (gLogVerbosity != LogVerbosity::DISABLED)
-	{
-		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
-
-		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
-		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
-		GetModuleFileName(nullptr, exe_path, MAX_PATH);
-
-		LogWarning("Game path: %S\n", exe_path);
-		LogWarning("3DMigoto path: %S\n\n", our_path);
-
-		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
-
-		LogInfo("[Logging]\n");
-		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
-	}
-
-	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
+	ApplyLogVerbosity(gLogVerbosity, logFilename);
 
 	// emplace() destroys the previous timer first, so phases log back to back.
 	std::optional<ScopedPhaseTimer> phase;
@@ -4868,6 +4877,8 @@ void LoadConfigFile()
 		// User config is loaded very last to allow it to override all other ini files.
 		ParsePersistentSettings();
 		phase.reset();
+
+		ApplyIncludedLogLevel(logFilename);
 	}
 
 	phase.emplace("globals and Constants");
