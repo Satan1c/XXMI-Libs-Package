@@ -4464,6 +4464,90 @@ void PropagateDeferredBindFlags()
 
 #pragma region PoolCopyOperation
 
+// What the portable pool copy acts on, shared by the actions injected into it:
+struct PoolCopyTargets {
+	ResourceCopyTarget src;
+	ResourceCopyTarget dst;
+	ResourceCopyOptions options;
+	CustomResourcePool* failed_root = nullptr;
+};
+
+static void copy_pool_to_pool(PoolCopyTargets& targets, CommandListState* state)
+{
+	// Operation enters "failed" state when recursively resolved SRC root is DST.
+	// It allows to bail on cyclic reference to avoid runtime overhead from warnings spam.
+	if (targets.failed_root) {
+		if (targets.src.custom_resource_pool && targets.failed_root != targets.src.custom_resource_pool->ResolvePool())
+			targets.failed_root = nullptr;  // Recover from "failed" state if SRC root changed.
+		else
+			return;
+	}
+
+	if (targets.options & ResourceCopyOptions::COPY_MASK)
+	{
+		if (targets.options & ResourceCopyOptions::COPY_DESC) {
+			COMMAND_LIST_LOG(state, "  copying pool metadata\n");
+			targets.dst.custom_resource_pool->CopyMetadataFrom(*targets.src.custom_resource_pool);
+		}
+	}
+	else {
+		COMMAND_LIST_LOG(state, "  copying pool by reference\n");
+		if (!targets.dst.custom_resource_pool->SetSourcePool(targets.src.custom_resource_pool)) {
+			// Cyclic reference encountered. Enter "failed" state.
+			targets.failed_root = targets.src.custom_resource_pool->ResolvePool();
+		}
+	}
+}
+
+// The dispatch shape is portable (Core PoolCopyOperation.h):
+// it flushes the pending binds, logs the ini_line, invalidates the resolved resources,
+// then dispatches on the source kind. The bodies are the original ones:
+static void wire_pool_copy_operation(xxmi::PoolCopyOperation& portable, const std::shared_ptr<PoolCopyTargets>& targets)
+{
+	portable.enter_command = [](xxmi::ExecutionContext &context) {
+		EnterD3D11Command(context, false);
+	};
+	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
+		invalidate_resolved_resources(&as_d3d11_state(context));
+	};
+	portable.copy_pool_to_pool = [targets](xxmi::ExecutionContext &context) {
+		copy_pool_to_pool(*targets, &as_d3d11_state(context));
+	};
+
+	if (targets->src.type == ResourceCopyTargetType::POOL) {
+		portable.src_kind = xxmi::PoolCopyOperation::SourceKind::POOL;
+		return;
+	}
+
+	portable.src_kind = xxmi::PoolCopyOperation::SourceKind::EMPTY;
+	switch (targets->dst.evaluation_mode)
+	{
+	case ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_RESOURCE:
+		// Set all pool resourcers to null.
+		portable.empty_dst_mode = xxmi::PoolCopyOperation::EmptyDstMode::POOL_FULL_RANGE_RESOURCE;
+		portable.reset_elements_resource = [targets]() {
+			targets->dst.custom_resource_pool->ResetElements(PoolElement::ResetType::Resource);
+		};
+		break;
+
+	case ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_VARIABLE:
+		// Set all pool variables to `pool_variable_default_value`.
+		portable.empty_dst_mode = xxmi::PoolCopyOperation::EmptyDstMode::POOL_FULL_RANGE_VARIABLE;
+		portable.reset_elements_variable = [targets]() {
+			targets->dst.custom_resource_pool->ResetElements(PoolElement::ResetType::Variable);
+		};
+		break;
+
+	default:
+		// Reset pool index metadata and proxy state.
+		portable.empty_dst_mode = xxmi::PoolCopyOperation::EmptyDstMode::RESET_POOL;
+		portable.reset_pool = [targets]() {
+			targets->dst.custom_resource_pool->ResetPool(false);
+		};
+		break;
+	}
+}
+
 static CommandListCommand* parse_pool_copy_operation(
 	const wchar_t* section, ResourceCopyTarget& dst, ResourceCopyTarget& src, ResourceCopyOptions options, CommandList* command_list, const wstring* ini_namespace
 )
@@ -4490,105 +4574,15 @@ static CommandListCommand* parse_pool_copy_operation(
 		return nullptr;
 	}
 
-	PoolCopyOperation* operation = new PoolCopyOperation();
+	auto targets = std::make_shared<PoolCopyTargets>();
+	targets->src = std::move(src);
+	targets->dst = std::move(dst);
+	targets->options = options;
 
-	operation->src = std::move(src);
-	operation->dst = std::move(dst);
-	operation->options = options;
+	auto operation = std::make_unique<xxmi::PoolCopyOperation>();
+	wire_pool_copy_operation(*operation, targets);
 
-	return operation;
-}
-
-void PoolCopyOperation::CopyPoolToPool(CommandListState* state)
-{
-	// Operation enters "failed" state when recursively resolved SRC root is DST.
-	// It allows to bail on cyclic reference to avoid runtime overhead from warnings spam.
-	if (failed_root) {
-		if (src.custom_resource_pool && failed_root != src.custom_resource_pool->ResolvePool())
-			failed_root = nullptr;  // Recover from "failed" state if SRC root changed.
-		else
-			return;
-	}
-
-	if (options & ResourceCopyOptions::COPY_MASK)
-	{
-		if (options & ResourceCopyOptions::COPY_DESC) {
-			COMMAND_LIST_LOG(state, "  copying pool metadata\n");
-			dst.custom_resource_pool->CopyMetadataFrom(*src.custom_resource_pool);
-		}
-	}
-	else {
-		COMMAND_LIST_LOG(state, "  copying pool by reference\n");
-		if (!dst.custom_resource_pool->SetSourcePool(src.custom_resource_pool)) {
-			// Cyclic reference encountered. Enter "failed" state.
-			failed_root = src.custom_resource_pool->ResolvePool();
-		}
-	}
-}
-
-void PoolCopyOperation::finalise()
-{
-	// The dispatch shape is portable (PoolCopyOperation.h): the portable
-	// command logs the ini_line, invalidates the resolved resources, then
-	// dispatches on the source kind. The bodies are the original ones:
-	portable.ini_line = ini_line;
-	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
-		invalidate_resolved_resources(&as_d3d11_state(context));
-	};
-	portable.copy_pool_to_pool = [this](xxmi::ExecutionContext &context) {
-		CopyPoolToPool(&as_d3d11_state(context));
-	};
-
-	switch (src.type)
-	{
-	case ResourceCopyTargetType::POOL:
-		portable.src_kind = xxmi::PoolCopyOperation::SourceKind::POOL;
-		break;
-
-	case ResourceCopyTargetType::EMPTY:
-		portable.src_kind = xxmi::PoolCopyOperation::SourceKind::EMPTY;
-		switch (dst.evaluation_mode)
-		{
-		case ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_RESOURCE:
-			// Set all pool resourcers to null.
-			portable.empty_dst_mode = xxmi::PoolCopyOperation::EmptyDstMode::POOL_FULL_RANGE_RESOURCE;
-			portable.reset_elements_resource = [this]() {
-				dst.custom_resource_pool->ResetElements(PoolElement::ResetType::Resource);
-			};
-			break;
-
-		case ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_VARIABLE:
-			// Set all pool variables to `pool_variable_default_value`.
-			portable.empty_dst_mode = xxmi::PoolCopyOperation::EmptyDstMode::POOL_FULL_RANGE_VARIABLE;
-			portable.reset_elements_variable = [this]() {
-				dst.custom_resource_pool->ResetElements(PoolElement::ResetType::Variable);
-			};
-			break;
-
-		default:
-			// Reset pool index metadata and proxy state.
-			portable.empty_dst_mode = xxmi::PoolCopyOperation::EmptyDstMode::RESET_POOL;
-			portable.reset_pool = [this]() {
-				dst.custom_resource_pool->ResetPool(false);
-			};
-			break;
-		}
-		break;
-
-	default:
-		return;
-	}
-}
-
-void PoolCopyOperation::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = EnterD3D11Command(context, keeps_binds);
-
-	// finalise() leaves the callbacks unset for a source it does not dispatch:
-	if (src.type != ResourceCopyTargetType::POOL && src.type != ResourceCopyTargetType::EMPTY)
-		return;
-
-	portable.run(*state);
+	return operation.release();
 }
 
 #pragma endregion PoolCopyOperation

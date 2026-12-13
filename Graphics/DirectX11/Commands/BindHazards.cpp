@@ -62,7 +62,7 @@ std::optional<BindConflict> BindHazardTracker::OnCommand(CommandListCommand &com
 	// pool copies replace element resources or proxies behind their names.
 	if (dynamic_cast<SlotRangeCopyOperation*>(&command)
 			|| dynamic_cast<PoolRangeCopyOperation*>(&command)
-			|| dynamic_cast<PoolCopyOperation*>(&command)
+			|| dynamic_cast<xxmi::PoolCopyOperation*>(&command)
 			|| (dynamic_cast<ResourceCopyOperation*>(&command) && typeid(command) != typeid(ResourceCopyOperation))) {
 		Reset();
 		return std::nullopt;

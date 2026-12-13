@@ -1371,25 +1371,6 @@ private:
 	void CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index);
 };
 
-class PoolCopyOperation : public D3D11ScriptCommand {
-public:
-	ResourceCopyTarget src;
-	ResourceCopyTarget dst;
-	ResourceCopyOptions options;
-
-	void CopyPoolToPool(CommandListState* state);
-
-	void finalise() override;
-	void run(xxmi::ExecutionContext &context) override;
-
-private:
-	// The dispatch shape is portable (Core PoolCopyOperation.h); the pool
-	// actions and the failed_root cycle logic stay in the backend and are
-	// injected as callbacks:
-	xxmi::PoolCopyOperation portable;
-	CustomResourcePool* failed_root = nullptr;
-};
-
 class SnapshotInitialTexturesOperation : public D3D11ScriptCommand
 {
 public:

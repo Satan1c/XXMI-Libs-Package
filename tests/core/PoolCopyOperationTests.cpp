@@ -15,11 +15,16 @@ public:
 int main()
 {
 	LogContext ctx;
-	int invalidate = 0, copy_pool = 0, reset_res = 0, reset_var = 0, reset_pool = 0;
+	int enter = 0, invalidate = 0, copy_pool = 0, reset_res = 0, reset_var = 0, reset_pool = 0;
 
 	auto wire = [&]() {
 		PoolCopyOperation op;
-		op.invalidate_resolved = [&]() { invalidate++; };
+		op.enter_command = [&]() { enter++; };
+		op.invalidate_resolved = [&]() {
+			// The flush has to come before anything else the command does:
+			assert(enter == invalidate + 1);
+			invalidate++;
+		};
 		op.copy_pool_to_pool = [&]() { copy_pool++; };
 		op.reset_elements_resource = [&]() { reset_res++; };
 		op.reset_elements_variable = [&]() { reset_var++; };
@@ -31,7 +36,7 @@ int main()
 		auto op = wire();
 		op.src_kind = PoolCopyOperation::SourceKind::POOL;
 		op.run(ctx);
-		assert(invalidate == 1 && copy_pool == 1);
+		assert(enter == 1 && invalidate == 1 && copy_pool == 1);
 	}
 	{
 		auto op = wire();
