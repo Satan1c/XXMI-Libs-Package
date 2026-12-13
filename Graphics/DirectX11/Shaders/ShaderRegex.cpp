@@ -99,8 +99,9 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 		// Check whether pcre2 was built with JIT support and whether this pattern was actually JIT-compiled (JITSIZE non-zero),
 		// as there is no per-match signal without a JIT callback + stack:
 		pcre2_jit_compile(regex.get(), PCRE2_JIT_COMPLETE);
+		uint32_t jit_supported = 0;
 		uint32_t jitsize = 0;
-		if (pcre2_config(PCRE2_CONFIG_JIT, nullptr) &&
+		if (pcre2_config(PCRE2_CONFIG_JIT, &jit_supported) == 0 && jit_supported &&
 				pcre2_pattern_info(regex.get(), PCRE2_INFO_JITSIZE, &jitsize) == 0 &&
 				jitsize != 0)
 			LogInfo("  PCRE2 JIT compiled (%u bytes), matches will use JIT code\n", jitsize);
