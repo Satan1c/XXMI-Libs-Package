@@ -5,6 +5,7 @@
 #include "../../Common/log.h"
 #include "../../../Core/Threading/BackgroundWorker.h"
 
+#include <cassert>
 #include <exception>
 #include <utility>
 
@@ -50,6 +51,9 @@ static ShaderRegexJobResult analyse_shader(const ShaderRegexJobInput &input)
 	ShaderRegexJobResult result;
 	ShaderRegexMatches matches;
 	std::string asm_text;
+
+	// The poster does not post without a snapshot.
+	assert(input.rules);
 
 	asm_text = BinaryToAsmText(input.bytecode.data(), input.bytecode.size(),
 			input.patch_cb_offsets, input.disassemble_undecipherable_custom_data);

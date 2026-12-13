@@ -331,8 +331,8 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 // The original shader stays bound until the result is collected.
 // The shader is marked unprocessed again so that phase (a) keeps checking on it every draw,
 // and regex_job stops it being posted twice.
-// publish_shader_regex_rules() ran at config load, before any draw can get here.
-static void start_background_analysis(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type)
+static void start_background_analysis(OriginalShaderInfo *orig_info, UINT64 hash, const wchar_t *shader_type,
+		std::shared_ptr<const ShaderRegexRules> rules)
 {
 	ShaderRegexJobInput input;
 	const uint8_t *raw;
@@ -347,7 +347,7 @@ static void start_background_analysis(OriginalShaderInfo *orig_info, UINT64 hash
 	input.shader_model = orig_info->shaderModel;
 	input.patch_cb_offsets = G->shaders.patch_cb_offsets;
 	input.disassemble_undecipherable_custom_data = G->shaders.disassemble_undecipherable_custom_data;
-	input.rules = shader_regex_rules_snapshot();
+	input.rules = std::move(rules);
 
 	orig_info->regex_job = post_shader_regex_job(std::move(input));
 	orig_info->deferred_replacement_processed = false;
@@ -400,9 +400,13 @@ static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegex
 
 		LogDebug("Performing deferred shader analysis on %S %016I64x (cache miss, reason %d)...\n",
 				shader_type, hash, (int)hit->reason);
+		// No rules are published until a config has loaded: the job would have nothing to match, so analyse here instead.
 		if (G->shaders.async_shader_regex) {
-			start_background_analysis(orig_info, hash, shader_type);
-			return false;
+			auto rules = shader_regex_rules_snapshot();
+			if (rules) {
+				start_background_analysis(orig_info, hash, shader_type, std::move(rules));
+				return false;
+			}
 		}
 		return analyse_deferred_shader(orig_info, hash, shader_type, tagline, patched_bytecode);
 	}
