@@ -46,6 +46,18 @@ static void assemble_patched_shader(const ShaderRegexJobInput &input, ShaderRege
 	result->cacheable = true;
 }
 
+// A failed creation keeps the bytecode, so the render thread still caches the patch, but leaves shader null so nothing is published.
+static void create_patched_shader(const ShaderRegexJobInput &input, ShaderRegexJobResult *result)
+{
+	HRESULT hr = input.create_shader(input.device.Get(), result->bytecode.data(), result->bytecode.size(),
+			input.linkage.Get(), result->shader.ReleaseAndGetAddressOf());
+
+	if (FAILED(hr)) {
+		result->shader.Reset();
+		log_shader_regex_create_failed(input.hash, input.shader_type.c_str(), hr);
+	}
+}
+
 static ShaderRegexJobResult analyse_shader(const ShaderRegexJobInput &input)
 {
 	ShaderRegexJobResult result;
@@ -75,6 +87,9 @@ static ShaderRegexJobResult analyse_shader(const ShaderRegexJobInput &input)
 
 	if (result.patched)
 		assemble_patched_shader(input, &result);
+
+	if (!result.bytecode.empty())
+		create_patched_shader(input, &result);
 
 	return result;
 }

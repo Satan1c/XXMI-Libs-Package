@@ -115,6 +115,8 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 // The tagline names the matched ini sections, so the user can tell which mod's patch failed.
 void log_shader_regex_not_cached(UINT64 hash, const wchar_t *shader_type, const std::wstring &tagline);
 
+void log_shader_regex_create_failed(UINT64 hash, const wchar_t *shader_type, HRESULT hr);
+
 // What read_shader_regex_cache() found for one shader.
 // match_ids and bytecode are only filled for MATCH and PATCH;
 // reason is only meaningful for NO_CACHE:

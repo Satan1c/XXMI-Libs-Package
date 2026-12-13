@@ -2,6 +2,9 @@
 
 #include "../../../Core/Threading/PendingResult.h"
 
+#include <d3d11.h>
+#include <wrl/client.h>
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -11,7 +14,7 @@ struct ShaderRegexRules;
 
 // What a background analysis found.
 // The render thread applies it later, under mCriticalSection:
-// the job itself never links, writes the cache, or touches D3D.
+// the job itself never links or writes the cache, and touches D3D only to create the patched shader.
 struct ShaderRegexJobResult {
 	// False when the analysis could not run (disassembly failed or threw): there is nothing to link or cache.
 	bool analysed = false;
@@ -26,11 +29,19 @@ struct ShaderRegexJobResult {
 	// Empty unless the patched text assembled.
 	std::vector<uint8_t> bytecode;
 
+	// Created from bytecode on the worker; null when there was none or the creation failed.
+	// Owning the reference here releases it on every path that drops the result unpublished.
+	Microsoft::WRL::ComPtr<ID3D11DeviceChild> shader;
+
 	// False when the assembler dropped lines: such a partial patch must not be cached.
 	bool cacheable = false;
 };
 
 using ShaderRegexJobSlot = xxmi::core::PendingResult<ShaderRegexJobResult>;
+
+// Calls one stage's Create*Shader on the device.
+using ShaderCreateFn = HRESULT (*)(ID3D11Device *device, const void *bytecode, SIZE_T size,
+		ID3D11ClassLinkage *linkage, ID3D11DeviceChild **shader);
 
 // Everything the job reads, copied so the worker never reaches G or the live groups.
 struct ShaderRegexJobInput {
@@ -41,6 +52,12 @@ struct ShaderRegexJobInput {
 	bool patch_cb_offsets = false;
 	bool disassemble_undecipherable_custom_data = false;
 	std::shared_ptr<const ShaderRegexRules> rules;
+
+	// The unhooked device: its creation methods are free-threaded.
+	// The references live as long as the job, so the worker never uses a released device or linkage.
+	Microsoft::WRL::ComPtr<ID3D11Device> device;
+	Microsoft::WRL::ComPtr<ID3D11ClassLinkage> linkage;
+	ShaderCreateFn create_shader = nullptr;
 };
 
 // Queues the analysis on the shared background worker.
