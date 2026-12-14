@@ -158,6 +158,29 @@ size_t CustomResourcePool::GetPoolSize()
 	return ResolvePool()->pool_size;
 }
 
+// An element that does not exist yet starts from the template, so it is pending too.
+// An element the bind path's ExpireElements would reset this frame counts too.
+// Creates no element, starts no read and expires nothing.
+bool CustomResourcePool::MayHavePendingFile(int first, unsigned count)
+{
+	CustomResourcePool* pool = ResolvePool();
+
+	if (pool->resource_template->filename.empty())
+		return false;
+
+	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
+
+	for (unsigned i = 0; i < count; i++) {
+		const size_t pool_index = pool->RingIndex((float)(first + (int)i));
+		const CustomResource* resource = pool->elements[pool_index].resource;
+
+		if (!resource || !resource->substantiated || pool->index.WouldExpire(pool_index, env))
+			return true;
+	}
+
+	return false;
+}
+
 bool CustomResourcePool::SetSourcePool(CustomResourcePool* src)
 {
 	if (src == source_pool)

@@ -439,6 +439,8 @@ public:
 	~CustomResource();
 
 	bool IsBuffer() const;
+	// A failed read ends it too, so a missing file is not pending:
+	bool IsFileLoadPending() const { return file_requested; }
 	bool AddFlags(D3D11_BIND_FLAG extra_bind_flags, D3D11_RESOURCE_MISC_FLAG extra_misc_flags, bool recursive = true);
 	void InitializeHandleInfo(void* data, size_t data_size);
 	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size);
@@ -552,6 +554,7 @@ public:
 	CommandListVariable* GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	bool SnapshotVariableValues(std::vector<float>& values);
 	size_t GetPoolSize();
+	bool MayHavePendingFile(int first, unsigned count);
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index);
 
 	bool SetSourcePool(CustomResourcePool* source);

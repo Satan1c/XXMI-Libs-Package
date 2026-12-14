@@ -1090,6 +1090,33 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 static std::string slot_log_name(const ResourceCopyTarget &target, unsigned slot);
 static CustomResource* pool_element(CustomResourcePool *pool, int pool_first, unsigned index, bool is_assignment);
 
+// A pool element still loading its file is null, which an assignment from it must not copy over the destination.
+// Only meaningful after the source was resolved, since that is what starts the read.
+static bool pool_source_pending(const CustomResource *element)
+{
+	return element && element->IsFileLoadPending();
+}
+
+// Whether a source names a single pool element (PoolFoo[0], PoolFoo[$i]),
+// which the caller resolves once so that GetResource does not evaluate the index again.
+static bool names_pool_element(const ResourceCopyTarget &target)
+{
+	return target.custom_resource_pool && !target.IsRange() && target.type == ResourceCopyTargetType::CUSTOM_RESOURCE;
+}
+
+// Whether the fetch of the current slots is needed to keep the ones whose source may still be loading.
+// Cheap and free of side effects, so that pools without a file take the old path untouched.
+static bool may_keep_pending_slots(const ResourceCopyTarget &src, CustomResource *single_source, int pool_first, unsigned count)
+{
+	if (!G->resources.async_resource_load || !src.custom_resource_pool)
+		return false;
+
+	if (src.type == ResourceCopyTargetType::POOL)
+		return src.custom_resource_pool->MayHavePendingFile(pool_first, count);
+
+	return single_source && !single_source->filename.empty() && !single_source->substantiated;
+}
+
 void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 {
 	CommandListState *state = EnterD3D11Command(context, keeps_binds);
@@ -9014,7 +9041,18 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 
 	ResourceCopyInfo src_info;
 
-	src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : nullptr);
+	bool named = names_pool_element(src);
+	CustomResource *named_element = named ? src.GetCustomResource(state) : nullptr;
+
+	// A named element that resolved to null is a null source, as GetResource would find it:
+	// asking it again would evaluate the index a second time.
+	if (!named || named_element)
+		src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : nullptr, named_element);
+
+	if (pool_source_pending(named_element)) {
+		COMMAND_LIST_LOG(state, "  Source is still loading, keeping the destination\n");
+		return;
+	}
 
 	CopyResolvedSource(state, src_info);
 }
@@ -9406,6 +9444,14 @@ void SlotRangeCopyOperation::BindSlotOp(CommandListState *state, SlotRangeBindin
 	// Same as ResourceCopyOperation::run() without the log line;
 	// its own lines are nested under the one above:
 	src_info.resource = op->src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &op->dst : nullptr);
+
+	// The slot keeps what it was bound to, as for unless_null:
+	if (src.custom_resource_pool && pool_source_pending(source)) {
+		SLOT_RANGE_LOG(state, "    source is still loading, keeping current binding\n");
+		op->deferred = nullptr;
+		return;
+	}
+
 	state->extra_indent += 2;
 	op->CopyResourceToResource(state, src_info);
 	state->extra_indent -= 2;
@@ -9439,13 +9485,17 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 		uav_counter = element_info.uav_counter;
 	}
 
+	// A source still loading keeps the slot's binding, as unless_null does:
+	bool keep_binding = (options & ResourceCopyOptions::UNLESS_NULL)
+		|| (src.custom_resource_pool && pool_source_pending(source));
+
 	if (!resource) {
 		if (src.type == ResourceCopyTargetType::EMPTY)
 			SLOT_RANGE_LOG(state, "  %s = null\n", slot_log_name(dst, slot).c_str());
 		else
 			SLOT_RANGE_LOG(state, "  %s = %s %S: source is NULL%s\n", slot_log_name(dst, slot).c_str(), copy_type_name(options),
-				source ? source->name.c_str() : L"null", (options & ResourceCopyOptions::UNLESS_NULL) ? ", keeping current binding" : "");
-		if (!(options & ResourceCopyOptions::UNLESS_NULL))
+				source ? source->name.c_str() : L"null", keep_binding ? ", keeping current binding" : "");
+		if (!keep_binding)
 			bindings.Release(index);
 		return;
 	}
@@ -9473,15 +9523,16 @@ void SlotRangeCopyOperation::RunBind(CommandListState *state, unsigned first, un
 	SlotRangeBindings bindings(dst.type == ResourceCopyTargetType::CONSTANT_BUFFER);
 	bool use_slot_ops = UsesSlotOps();
 
-	// Slots kept by unless_null are rebound exactly as fetched, including a
-	// cb region the game bound with XXSetConstantBuffers1:
-	if (options & ResourceCopyOptions::UNLESS_NULL)
-		GetSlotRange(state, dst, first, count, bindings);
-
 	// A single custom resource (ResourceFoo or PoolFoo[$i]) goes to every slot:
 	CustomResource *single_source = nullptr;
 	if (src.type == ResourceCopyTargetType::CUSTOM_RESOURCE)
 		single_source = src.GetCustomResource(state);
+
+	// Slots kept by unless_null are rebound exactly as fetched, including a
+	// cb region the game bound with XXSetConstantBuffers1.
+	// Slots kept for a pending source need the fetch too, so the source is resolved before it:
+	if ((options & ResourceCopyOptions::UNLESS_NULL) || may_keep_pending_slots(src, single_source, pool_first, count))
+		GetSlotRange(state, dst, first, count, bindings);
 
 	for (unsigned i = 0; i < count; i++) {
 		CustomResource *source = src.type == ResourceCopyTargetType::POOL
@@ -9674,17 +9725,20 @@ void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOp
 		src_name = pool_element_log_name(src, src_first, index);
 	}
 
-	element_op.src.SetCustomResource(pool_element(src.custom_resource_pool, src_first, index, false));
+	CustomResource *source = pool_element(src.custom_resource_pool, src_first, index, false);
+	element_op.src.SetCustomResource(source);
 	// Only read for its bind flags, which come from the pool's template:
 	// the real destination waits until the source is known to be copied.
 	element_op.dst.SetCustomResource(dst.custom_resource_pool->ResolvePool()->resource_template);
 	src_info.resource = element_op.src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &element_op.dst : nullptr);
 
 	// unless_null must leave the element exactly as it was,
-	// so bail before resolving it as an assignment, which postpones its expiration:
-	if (!src_info.resource && (options & ResourceCopyOptions::UNLESS_NULL)) {
-		SLOT_RANGE_LOG(state, "  %S = %s %S: source is NULL, keeping current resource\n",
-			dst_name.c_str(), copy_type_name(options), src_name.c_str());
+	// so bail before resolving it as an assignment, which postpones its expiration.
+	// A source still loading its file is left out the same way:
+	bool pending = pool_source_pending(source);
+	if (pending || (!src_info.resource && (options & ResourceCopyOptions::UNLESS_NULL))) {
+		SLOT_RANGE_LOG(state, "  %S = %s %S: source is %s, keeping current resource\n",
+			dst_name.c_str(), copy_type_name(options), src_name.c_str(), pending ? "still loading" : "NULL");
 		if (src_info.view)
 			src_info.view->Release();
 		return;

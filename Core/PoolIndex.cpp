@@ -261,6 +261,19 @@ void PoolIndex::PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, cons
 	pool_slot.last_update_frame = env.frame_no;
 }
 
+bool PoolIndex::WouldExpire(size_t slot, const PoolIndexEnv &env) const
+{
+	if (expiration_timeout_frames == UINT32_MAX)
+		return false;
+
+	const PoolSlot& pool_slot = index_table[slot];
+
+	if (pool_slot.last_update_frame == UINT32_MAX)
+		return false;
+
+	return env.frame_no - pool_slot.last_update_frame > expiration_timeout_frames;
+}
+
 void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 {
 	if (expiration_timeout_frames == UINT32_MAX)
@@ -275,10 +288,7 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 	{
 		PoolSlot& pool_slot = index_table[i];
 
-		if (pool_slot.last_update_frame == UINT32_MAX)
-			continue;
-
-		if (env.frame_no - pool_slot.last_update_frame > expiration_timeout_frames)
+		if (WouldExpire(i, env))
 		{
 			pool_slot.last_update_frame = UINT32_MAX;
 

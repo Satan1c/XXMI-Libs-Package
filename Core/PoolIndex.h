@@ -83,6 +83,9 @@ public:
 	// Run by every lookup; public so a caller that reads slots without a lookup can expire them first:
 	void ExpireElements(const PoolIndexEnv &env);
 
+	// Whether ExpireElements run now would expire the slot, without expiring it:
+	bool WouldExpire(size_t slot, const PoolIndexEnv &env) const;
+
 private:
 	size_t pool_size = 0;
 	bool initialized = false;
