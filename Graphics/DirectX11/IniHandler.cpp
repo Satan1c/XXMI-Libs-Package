@@ -27,6 +27,7 @@
 #include "Commands/Override.h"
 #include "Commands/CommandList.h"
 #include "Commands/BindHazards.h"
+#include "Commands/PartitionedListGates.h"
 #include "D3D11DispatchDevice.h"
 #include "Diagnostics/Hunting.h"
 #include "Sound/SoundEngine.h"
@@ -2292,9 +2293,11 @@ static void ParseCommandList(const wchar_t *id,
 	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->config.user_config,
 		[&](const xxmi::IniCommandLine &line) {
 			const size_t command_count = line.destination->commands.size();
+			CommandNamespaceRecorder namespaces(id, line.pre, line.post);
 			if (!ParseCommandListLine(line.section, line.key, line.value, line.raw,
 					line.destination, line.explicit_destination, line.pre, line.post, line.name_space))
 				return false;
+			namespaces.Record(*line.name_space);
 
 			LogInfoW(L"  %ls\n", line.raw->c_str());
 			if (xxmi::IsBindHazardBarrier(line.key, *line.raw)) {

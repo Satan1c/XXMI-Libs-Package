@@ -88,6 +88,18 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListAssignmentParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -484,6 +496,18 @@
     <ClInclude Include="Os\vkeys.h">
       <Filter>OS Services</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
@@ -677,6 +701,9 @@
       <Filter>Configuration</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Runtime\ExecutionContext.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Runtime\LoadGate.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Runtime\ScriptProgram.h">

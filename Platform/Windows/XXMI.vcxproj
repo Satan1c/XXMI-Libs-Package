@@ -85,6 +85,10 @@
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListAssignmentParse.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundOperand.cpp" />
@@ -254,6 +258,10 @@
     <ClInclude Include="Os\ModuleHandle.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListAssignmentParse.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundOperand.h" />
@@ -294,6 +302,7 @@
     <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
     <ClInclude Include="..\..\Script\Ini\IniParser.h" />
     <ClInclude Include="..\..\Core\Runtime\ExecutionContext.h" />
+    <ClInclude Include="..\..\Core\Runtime\LoadGate.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptProgram.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptRuntime.h" />
     <ClInclude Include="..\..\Core\Runtime\RuntimeBackend.h" />

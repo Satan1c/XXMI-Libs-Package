@@ -444,6 +444,7 @@ public:
 	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size);
 	ResourceHandleInfo* GetHandleInfo();
 	void Substantiate(ID3D11Device *mOrigDevice, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
+	bool AdvanceFileLoad(ID3D11Device *mOrigDevice1, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
 	void OverrideBufferDesc(D3D11_BUFFER_DESC *desc);
 	void OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc);
 	void OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc);
@@ -1310,6 +1311,7 @@ public:
 
 	void run(xxmi::ExecutionContext &context) override;
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
+	bool UsesSlotOps() const;
 
 private:
 	// One cached view per slot for binds that need a view of the slot's
@@ -1319,7 +1321,6 @@ private:
 	// single slot operation per slot and only shares the bind call:
 	std::vector<std::unique_ptr<ResourceCopyOperation>> slot_ops;
 
-	bool UsesSlotOps() const;
 	ResourceCopyOperation* SlotOp(unsigned index, unsigned slot);
 	void RunBind(CommandListState *state, unsigned first, unsigned count, int pool_first);
 	void RunFetch(CommandListState *state, unsigned first, unsigned count, int pool_first);

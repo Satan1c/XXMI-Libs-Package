@@ -1,6 +1,7 @@
 #include "../../../Platform/Windows/Os/lock.h"
 
 #include "../Commands/CommandList.h"
+#include "../Commands/SectionLoadGate.h"
 #include "../globals.h"
 #include "../BackgroundJobLog.h"
 #include "../../../Core/Threading/BackgroundWorker.h"
@@ -485,6 +486,17 @@ void group_custom_resource_reads(const std::vector<CustomResource*> &members)
 	}
 }
 
+// Starts the file's read and applies it within the frame budget, as a first use would.
+// A finished read counts, whether or not it produced a resource: a missing file must not hold anything back.
+bool CustomResource::AdvanceFileLoad(ID3D11Device *mOrigDevice1, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags)
+{
+	if (filename.empty())
+		return true;
+
+	Substantiate(mOrigDevice1, bind_flags, misc_flags);
+	return substantiated;
+}
+
 void CustomResource::StartFileRead()
 {
 	LogInfoW(L"Reading custom resource %s in the background\n", filename.c_str());
@@ -852,6 +864,8 @@ void CustomResource::ResetRuntimeState()
 
 	is_null = false;
 	substantiated = false;
+
+	BumpLoadGateGeneration();
 
 	copies_this_frame = 0;
 	frame_no = 0;

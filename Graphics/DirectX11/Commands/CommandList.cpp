@@ -8,6 +8,7 @@
 #include "StopSoundCommand.h"
 #include "CommandListAssignmentParse.h"
 #include "CommandListLog.h"
+#include "SectionGateInstaller.h"
 #include "../../../Core/Runtime/FlowControl.h"
 #include "../../../Core/Commands/IndexedParamOverride.h"
 #include "../../../Core/Expressions/Operators.h"
@@ -302,6 +303,8 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 	} while (making_progress);
 
 	Profiling::update_cto_warning(!ignore_cto_post);
+
+	BuildSectionLoadGates();
 
 	registered_command_lists.clear();
 	dynamically_allocated_command_lists.clear();

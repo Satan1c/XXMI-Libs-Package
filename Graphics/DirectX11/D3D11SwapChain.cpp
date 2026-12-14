@@ -10,6 +10,7 @@
 #include "globals.h"
 #include "Diagnostics/Hunting.h"
 #include "Commands/Override.h"
+#include "Commands/PartitionedListGates.h"
 #include "IniHandler.h"
 #include "Shaders/ShaderRegex.h"
 #include "Shaders/ShaderBytecodeRecord.h"
@@ -242,6 +243,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// a pre-present command list. We have a separate post-present command
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
+	RetryPendingConstants(mDevice, mContext);
 	RunCommandList(mDevice, mContext, &G->runtime_d3d11.present_command_list, nullptr, false, xxmi::GraphicsEventType::Present);
 
 	if (G->analysis.analyse_frame) {

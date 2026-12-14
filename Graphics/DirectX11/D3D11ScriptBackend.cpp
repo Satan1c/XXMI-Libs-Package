@@ -3,6 +3,7 @@
 #include "D3D11ScriptBackend.h"
 #include "Commands/CommandList.h"
 #include "Commands/CommandListLog.h"
+#include "Commands/SectionLoadGate.h"
 #include "D3D11Context.h"
 #include "D3D11Device.h"
 #include "D3D11DispatchDevice.h"
@@ -440,6 +441,8 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	state.resource = resource;
 	state.view = view;
 	state.post = post;
+
+	SetLoadGateDevice(state.mOrigDevice1);
 
 	PendingBindsRun run(context->mPendingBinds);
 
