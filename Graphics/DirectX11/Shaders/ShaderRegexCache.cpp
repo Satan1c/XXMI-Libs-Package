@@ -271,7 +271,7 @@ bool ShaderRegexCacheStore::ensure_valid(const ShaderCacheConfig &cfg, bool crea
 	return create_metadata();
 }
 
-static void link_group(uint32_t match_id, UINT64 hash, const wchar_t *shader_type, bool patched, std::wstring *tagline)
+static void link_group(uint32_t match_id, UINT64 hash, const wchar_t *shader_type, bool patched, std::wstring *tagline, bool link_now)
 {
 	// The ShaderRegex groups are sorted and since the cached hash already matched the map should be identical to when the cache was made,
 	// so we can use that to find the matching groups without having to do an expensive lookup by name:
@@ -283,7 +283,8 @@ static void link_group(uint32_t match_id, UINT64 hash, const wchar_t *shader_typ
 	if (patched && tagline)
 		tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
 
-	group->link_command_lists_and_filter_index(hash);
+	if (link_now)
+		group->link_command_lists_and_filter_index(hash);
 }
 
 // Looks up one shader and reads its patched bytecode, if any, without touching G or the ShaderRegex groups:
@@ -359,10 +360,11 @@ ShaderRegexCacheHit ShaderRegexCacheStore::read(const ShaderCacheConfig &cfg, UI
 // it appends each matched group's ini section to tagline,
 // and it re-links the matched groups' command lists into G->mShaderOverrideMap via link_command_lists_and_filter_index() so the shader draws as if its [ShaderOverride] had been parsed.
 // The caller holds mCriticalSection for these global command-list edits.
-void link_shader_regex_cache_hit(const ShaderRegexCacheHit &hit, UINT64 hash, const wchar_t *shader_type, std::wstring *tagline)
+// With link_now false only the tagline is built, and the caller links later.
+void link_shader_regex_cache_hit(const ShaderRegexCacheHit &hit, UINT64 hash, const wchar_t *shader_type, std::wstring *tagline, bool link_now)
 {
 	for (uint32_t match_id : hit.match_ids)
-		link_group(match_id, hash, shader_type, hit.patched, tagline);
+		link_group(match_id, hash, shader_type, hit.patched, tagline, link_now);
 }
 
 static void export_fixed_assembly(UINT64 hash, const wchar_t *shader_type, bool patched, std::string *asm_text, std::wstring *tagline)

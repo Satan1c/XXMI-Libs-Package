@@ -131,7 +131,7 @@ struct ShaderRegexCacheHit {
 // Takes the store's own mutex only, so the caller need not hold mCriticalSection.
 // Linking the result needs it:
 ShaderRegexCacheHit read_shader_regex_cache(const ShaderCacheConfig &cfg, UINT64 hash, const wchar_t *shader_type);
-void link_shader_regex_cache_hit(const ShaderRegexCacheHit &hit, UINT64 hash, const wchar_t *shader_type, std::wstring *tagline);
+void link_shader_regex_cache_hit(const ShaderRegexCacheHit &hit, UINT64 hash, const wchar_t *shader_type, std::wstring *tagline, bool link_now = true);
 void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type, vector<uint32_t> *match_ids,
 		bool patched, std::string *asm_text, std::wstring *tagline);
 void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode);

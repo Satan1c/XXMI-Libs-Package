@@ -112,6 +112,9 @@ struct DeferredReplacementSnapshot {
 	// It owns the shader the worker created, so dropping the snapshot releases an unpublished one.
 	std::optional<ShaderRegexJobResult> background_result;
 
+	// Async mode only: the groups to link once the patch is published, so the links never outlive a dropped patch.
+	vector<uint32_t> deferred_links;
+
 	// What a background job creates its shader with, set by DeferredShaderReplacement().
 	ID3D11Device *device = nullptr;
 	ShaderCreateFn create_shader = nullptr;
@@ -383,6 +386,9 @@ static void start_background_analysis(OriginalShaderInfo *orig_info, const Defer
 // Does what the matching and cache writes of analyse_deferred_shader() would have done on this thread,
 // from a result the worker computed.
 // Returns true when the result holds the shader the worker created.
+// The links of a patched result wait for publish_deferred_replacement():
+// until the patch is bound, the original shader would run the groups' command lists meant for the patched one.
+// The same holds for a cache hit in async mode.
 static bool apply_background_result(ShaderRegexJobResult *result, UINT64 hash, const wchar_t *shader_type, wstring *tagline)
 {
 	if (!result->analysed)
@@ -390,9 +396,13 @@ static bool apply_background_result(ShaderRegexJobResult *result, UINT64 hash, c
 
 	tagline->append(result->tagline);
 	save_shader_regex_cache_meta(hash, shader_type, &result->match_ids, result->patched, &result->asm_text, tagline);
-	link_shader_regex_matches(result->match_ids, hash);
 
-	if (!result->patched || result->bytecode.empty())
+	if (!result->patched) {
+		link_shader_regex_matches(result->match_ids, hash);
+		return false;
+	}
+
+	if (result->bytecode.empty())
 		return false;
 
 	if (result->cacheable)
@@ -402,7 +412,7 @@ static bool apply_background_result(ShaderRegexJobResult *result, UINT64 hash, c
 	return result->shader != nullptr;
 }
 
-// Turns the cache verdict into replacement bytecode, linking the matched groups on the way.
+// Turns the cache verdict into replacement bytecode, linking the matched groups now in sync mode, or at publish in async mode.
 // Returns true when patched_bytecode holds a shader to create, or a background result holds a created one.
 // A background result arrives as a miss, because the cache is not read for it.
 static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegexCacheHit *hit, DeferredReplacementSnapshot *snapshot,
@@ -415,14 +425,26 @@ static bool resolve_deferred_bytecode(OriginalShaderInfo *orig_info, ShaderRegex
 		link_shader_regex_cache_hit(*hit, hash, shader_type, tagline);
 		LogDebug("Loaded %S %016I64x command list from ShaderRegex cache\n", shader_type, hash);
 		return false;
-	case ShaderRegexCache::PATCH:
-		link_shader_regex_cache_hit(*hit, hash, shader_type, tagline);
+	case ShaderRegexCache::PATCH: {
+		const bool async_regex = G->shaders.async_shader_regex;
+
+		link_shader_regex_cache_hit(*hit, hash, shader_type, tagline, !async_regex);
 		LogDebug("Loaded %S %016I64x bytecode from ShaderRegex cache\n", shader_type, hash);
+
+		if (async_regex)
+			snapshot->deferred_links = std::move(hit->match_ids);
+
 		*patched_bytecode = std::move(hit->bytecode);
 		return true;
+	}
 	case ShaderRegexCache::NO_CACHE:
-		if (snapshot->background_result)
-			return apply_background_result(&*snapshot->background_result, hash, shader_type, tagline);
+		if (snapshot->background_result) {
+			if (!apply_background_result(&*snapshot->background_result, hash, shader_type, tagline))
+				return false;
+
+			snapshot->deferred_links = std::move(snapshot->background_result->match_ids);
+			return true;
+		}
 
 		LogDebug("Performing deferred shader analysis on %S %016I64x (cache miss, reason %d)...\n",
 				shader_type, hash, (int)hit->reason);
@@ -469,6 +491,12 @@ static ID3D11DeviceChild *publish_deferred_replacement(ID3D11DeviceChild *shader
 	// The map keeps owning that reference, as it does for ours below.
 	if (orig_info->replacement && !is_reverted_replacement(orig_info, shader)) {
 		created->Release();
+
+		// A config reload clears the links but keeps the patch it made, so reanalysis lands here:
+		// relink for that regex patch, but not for a ShaderFixes shader, which ends candidacy.
+		if (orig_info->deferred_replacement_candidate)
+			link_shader_regex_matches(snapshot.deferred_links, hash);
+
 		return orig_info->replacement;
 	}
 
@@ -482,6 +510,8 @@ static ID3D11DeviceChild *publish_deferred_replacement(ID3D11DeviceChild *shader
 	// Need to untangle that first.
 	orig_info->replacement = created;
 	orig_info->infoText = tagline;
+
+	link_shader_regex_matches(snapshot.deferred_links, hash);
 
 	return created;
 }
@@ -548,7 +578,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	// and the analysis case brings the freshly assembled bytecode.
 	// So the bind logic below is shared rather than duplicated per verdict.
 
-	// Linking our own ShaderOverride bumped the generation: take it again while still locked,
+	// Linking our own ShaderOverride bumped the generation in sync mode: take it again while still locked,
 	// so the publish recheck only reacts to a reload that happens while we are unlocked.
 	snapshot.override_generation = G->shaders_d3d11.shader_override_generation;
 
