@@ -58,7 +58,7 @@ void SectionResourceCollector::AddCommand(xxmi::ScriptCommand &command)
 
 	// The elements of a pool range are picked at run time, so it adds nothing:
 	if (auto *copy = dynamic_cast<PoolRangeCopyOperation*>(&command))
-		return AddTargets({&copy->src, &copy->dst});
+		return AddTargets({&copy->src});
 	if (auto *layout = dynamic_cast<LayoutElementOperation*>(&command))
 		return AddTargets({&layout->dst});
 	if (auto *draw = dynamic_cast<DrawCommand*>(&command))
@@ -109,10 +109,10 @@ void SectionResourceCollector::AddTargets(std::initializer_list<ResourceCopyTarg
 
 // GetResource() only gets the destination for a reference copy:
 // any other copy substantiates its source with no flags.
+// The destination is never substantiated at the assignment, so it is not loaded here.
 void SectionResourceCollector::AddCopy(ResourceCopyTarget &src, ResourceCopyTarget &dst, bool src_takes_dst_flags)
 {
 	AddTarget(src, src_takes_dst_flags ? &dst : nullptr);
-	AddTarget(dst);
 }
 
 void SectionResourceCollector::AddBranch(const std::shared_ptr<xxmi::ScriptProgram> &branch)
