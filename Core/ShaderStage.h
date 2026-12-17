@@ -46,7 +46,7 @@ static_assert(std::size(shader_stage_info) == static_cast<size_t>(ShaderStage::C
 inline const ShaderStageInfo &shader_stage_info_at(ShaderStage stage)
 {
 	static constexpr ShaderStageInfo invalid = {.label = L"xx", .letter = 0, .model_prefix = "xx", .dxbc_type = 0xffffffff};
-	const size_t i = static_cast<size_t>(stage);
+	const auto i = static_cast<size_t>(stage);
 	return i < static_cast<size_t>(ShaderStage::COUNT) ? shader_stage_info[i] : invalid;
 }
 

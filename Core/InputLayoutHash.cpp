@@ -15,25 +15,25 @@ uint64_t CalculateInputLayoutHash(const InputElementDesc *pElements, const unsig
 
 	for (unsigned i = 0; i < numElements; ++i)
 	{
-		const InputElementDesc &element = pElements[i];
+		const auto &[semanticName, semanticIndex, format, inputSlot, alignedByteOffset, inputSlotClass, instanceDataStepRate] = pElements[i];
 
-		if (element.SemanticName)
+		if (semanticName)
 		{
 			// Normalize semantic name the same way D3D11InputLayout does
 			// (case-insensitive comparison):
-			for (const char *p = element.SemanticName; *p; ++p)
+			for (const char *p = semanticName; *p; ++p)
 			{
 				char c = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
 				layoutHash = core::crc32c(layoutHash, &c, sizeof(c));
 			}
 		}
 
-		layoutHash = core::crc32c(layoutHash, &element.SemanticIndex, sizeof(element.SemanticIndex));
-		layoutHash = core::crc32c(layoutHash, &element.Format, sizeof(element.Format));
-		layoutHash = core::crc32c(layoutHash, &element.InputSlot, sizeof(element.InputSlot));
-		layoutHash = core::crc32c(layoutHash, &element.AlignedByteOffset, sizeof(element.AlignedByteOffset));
-		layoutHash = core::crc32c(layoutHash, &element.InputSlotClass, sizeof(element.InputSlotClass));
-		layoutHash = core::crc32c(layoutHash, &element.InstanceDataStepRate, sizeof(element.InstanceDataStepRate));
+		layoutHash = core::crc32c(layoutHash, &semanticIndex, sizeof(semanticIndex));
+		layoutHash = core::crc32c(layoutHash, &format, sizeof(format));
+		layoutHash = core::crc32c(layoutHash, &inputSlot, sizeof(inputSlot));
+		layoutHash = core::crc32c(layoutHash, &alignedByteOffset, sizeof(alignedByteOffset));
+		layoutHash = core::crc32c(layoutHash, &inputSlotClass, sizeof(inputSlotClass));
+		layoutHash = core::crc32c(layoutHash, &instanceDataStepRate, sizeof(instanceDataStepRate));
 	}
 
 	uint32_t signatureHash = 0;

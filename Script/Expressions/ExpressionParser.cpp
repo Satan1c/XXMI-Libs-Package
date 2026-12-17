@@ -116,7 +116,7 @@ static bool TryParsePlainDecimal(const std::wstring_view input, float& out, size
 
 	float value;
 	const auto [ptr, ec] = std::from_chars(first, last, value);
-	const size_t parsed = static_cast<size_t>(ptr - narrow);
+	const auto parsed = static_cast<size_t>(ptr - narrow);
 	if (ec != std::errc() || !FromCharsResultMatchesWcstof(value, first, ptr) || (parsed < input.size() && input[parsed] == L'#'))
 		return false;
 

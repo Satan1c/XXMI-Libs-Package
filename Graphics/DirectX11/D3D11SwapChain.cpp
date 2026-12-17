@@ -279,7 +279,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	{
 		xxmi::d3d11::DispatchDeviceScope device_scope(mDevice);
 
-		CurrentTransition.UpdatePresets();
+		OverrideTransition::UpdatePresets();
 		CurrentTransition.UpdateTransitions();
 	}
 

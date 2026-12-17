@@ -45,7 +45,7 @@ float EncodeFloat30(const uint32_t hash)
 
 uint64_t HashPointer(const void *p)
 {
-	uint64_t x = reinterpret_cast<uint64_t>(p);
+	auto x = reinterpret_cast<uint64_t>(p);
 
 	x ^= x >> 33;
 	x *= 0xff51afd7ed558ccdULL;  // Murmur finalizer for better bit-mixing
@@ -97,7 +97,7 @@ uint32_t crc32c(uint32_t seed, const void *buffer, const size_t length)
 uint64_t fnv_64_buf(const void *buf, const size_t len)
 {
 	uint64_t hval = 0;
-	const unsigned char *bp = static_cast<const unsigned char*>(buf);
+	const auto *bp = static_cast<const unsigned char*>(buf);
 	const auto *be = bp + len;
 
 	// FNV-1 hash each octet of the buffer

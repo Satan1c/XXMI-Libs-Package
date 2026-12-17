@@ -385,7 +385,7 @@ void TestIniHost()
 	IniSections sections;
 	sections[L"settings"].kv_map[L"count"] = L"42";
 	std::wstring key = L"count", val = L"42", raw = L"count = 42";
-	sections[L"settings"].kv_vec.push_back(IniLine(key, val, raw, key));
+	sections[L"settings"].kv_vec.emplace_back(key, val, raw, key);
 
 	bool found = false;
 	EXPECT_TRUE(host::GetIniInt(sections, L"settings", L"count", 0, &found) == 42);

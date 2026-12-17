@@ -39,7 +39,7 @@ public:
 	void Initialize(const size_t buffer_size)
 	{
 		if (data_size != buffer_size) {
-			const uint32_t num_pages = static_cast<uint32_t>((buffer_size + PAGE_SIZE - 1) / PAGE_SIZE);
+			const auto num_pages = static_cast<uint32_t>((buffer_size + PAGE_SIZE - 1) / PAGE_SIZE);
 			page_versions.assign(num_pages, 0);
 			if (cache)
 				cache->clear();

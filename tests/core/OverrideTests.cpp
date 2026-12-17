@@ -62,15 +62,15 @@ KeyOverride make_key(const KeyOverrideType type, float target, const int transit
 	OverrideParams params{{kX, target}};
 	OverrideVars vars;
 
-	return KeyOverride(type, &params, &vars, transition, release_transition,
+	return {type, &params, &vars, transition, release_transition,
 			transition_type, transition_type, condition != nullptr, condition,
-			ScriptProgram(), ScriptProgram());
+			ScriptProgram(), ScriptProgram()};
 }
 
 // The order the swap chain runs them on present:
 void present()
 {
-	CurrentTransition.UpdatePresets();
+	OverrideTransition::UpdatePresets();
 	CurrentTransition.UpdateTransitions();
 }
 

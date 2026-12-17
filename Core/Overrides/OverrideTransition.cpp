@@ -40,18 +40,18 @@ void OverrideTransition::ScheduleTransition(
 			core::lookup_enum_name<const char *, TransitionType>(TransitionTypeNames, transition_type));
 	}
 
-	for (auto i = targets->begin(); i != targets->end(); ++i) {
-		const float current = ini_param_value(i->first);
+	for (const auto &[param, target] : *targets) {
+		const float current = ini_param_value(param);
 
-		snprintf(buf, sizeof(buf), "%c%.0i", i->first.chr(), i->first.idx);
-		LogInfoMessage(" %s: %#.2g -> %#.2g", buf, current, i->second);
-		set_transition(params[i->first], current, i->second, now, time, transition_type);
+		snprintf(buf, sizeof(buf), "%c%.0i", param.chr(), param.idx);
+		LogInfoMessage(" %s: %#.2g -> %#.2g", buf, current, target);
+		set_transition(params[param], current, target, now, time, transition_type);
 	}
-	for (auto j = var_targets->begin(); j != var_targets->end(); ++j) {
-		const float current = j->first->fval;
+	for (const auto &[variable, target] : *var_targets) {
+		const float current = variable->fval;
 
-		LogInfoMessage(" %S: %#.2g -> %#.2g", j->first->name.c_str(), current, j->second);
-		set_transition(vars[j->first], current, j->second, now, time, transition_type);
+		LogInfoMessage(" %S: %#.2g -> %#.2g", variable->name.c_str(), current, target);
+		set_transition(vars[variable], current, target, now, time, transition_type);
 	}
 	LogInfoMessage("\n");
 }
@@ -59,8 +59,8 @@ void OverrideTransition::ScheduleTransition(
 void OverrideTransition::UpdatePresets()
 {
 	// Deactivate any presets that were not triggered this frame:
-	for (auto i = presetOverrides.begin(); i != presetOverrides.end(); ++i)
-		i->second.Update();
+	for (auto &preset : presetOverrides)
+		preset.second.Update();
 }
 
 static float UpdateTransition(OverrideTransitionParam *transition, const std::uint64_t now)

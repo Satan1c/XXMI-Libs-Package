@@ -13,7 +13,7 @@ namespace {
 void Tune(void *private_data, const float direction)
 {
 	CoreState &state = core_state();
-	const std::intptr_t index = reinterpret_cast<std::intptr_t>(private_data);
+	const auto index = reinterpret_cast<std::intptr_t>(private_data);
 
 	if (!HuntingEnabled(state.hunting))
 		return;

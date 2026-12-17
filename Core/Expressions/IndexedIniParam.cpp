@@ -70,7 +70,7 @@ bool IndexedIniParam::Resolve(ExecutionContext *context, int *start, int *end)
 
 float &IndexedIniParam::At(const int index) const
 {
-	size_t slot = static_cast<size_t>(index);
+	auto slot = static_cast<size_t>(index);
 
 	if (component != core::IniParamComponent::Type::INVALID)
 		slot = static_cast<size_t>(index) * FLOATS_PER_ROW + core::IniParamComponent::IndexOf(component);

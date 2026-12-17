@@ -45,9 +45,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 	size_t pool_index;
 
 	// Treat pool index as RING to directly get underlying custom resource.
-	const PoolIndexType pool_index_type = use_ring_index ? PoolIndexType::RING : index_type;
-
-	switch (pool_index_type) {
+	switch (use_ring_index ? PoolIndexType::RING : index_type) {
 	case PoolIndexType::RING:
 	case PoolIndexType::STATIC:
 	{
@@ -176,7 +174,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 		// `spatial_radius` is defined relative to a 120 FPS reference frame.
 		// A longer frame therefore permits a proportionally larger cell distance.
 		// The backend passes G->gFrameTime * 120.0f as env.frame_scale.
-		const uint32_t effective_radius = static_cast<uint32_t>(std::ceil(spatial_radius * env.frame_scale));
+		const auto effective_radius = static_cast<uint32_t>(std::ceil(spatial_radius * env.frame_scale));
 
 		// Existing nearby spatial entry is a valid lookup hit.
 		if (closest_distance <= effective_radius && nearest_slot != SIZE_MAX)

@@ -35,7 +35,7 @@ static void ParseIniSectionLine(IniSections &ini_sections, const IniParsePolicy 
 	// the first ] as the section name. If there is no ] character, we use
 	// the rest of the line.
 	size_t last = wline->find(L']');
-	if (last == wline->npos)
+	if (last == std::wstring::npos)
 		last = wline->length();
 
 	// Strip whitespace:
@@ -116,13 +116,13 @@ static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, con
 	if (wline->find(L'[') < delim && policy.is_command_list_section(section->c_str()))
 		delim = FindIndexedIniParamAssignmentDelimiter(*wline, delim);
 
-	if (delim != wline->npos) {
+	if (delim != std::wstring::npos) {
 		// Strip whitespace around delimiter:
 		size_t last = wline->find_last_not_of(L" \t", delim - 1);
 		key = wline->substr(0, last + 1);
 		size_t first = wline->find_first_not_of(L" \t", delim + 1);
 
-		if (first != wline->npos)
+		if (first != std::wstring::npos)
 			val = wline->substr(first);
 		else {
 			policy.warn(L"No value found for: \"" + *wline + L"\"\n - [" + *section + L"] @ [" + *ini_namespace + L"]\n");
@@ -174,7 +174,7 @@ void ParseIniStream(IniSections &sections, wistream &stream, const wstring *sour
 		const auto first = wline.find_first_not_of(L" \t");
 		const auto last = wline.find_last_not_of(L" \t");
 
-		if (first == wline.npos)
+		if (first == std::wstring::npos)
 			continue;
 
 		wline = wline.substr(first, last - first + 1);

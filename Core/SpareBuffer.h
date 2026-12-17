@@ -58,7 +58,7 @@ public:
 	// Shared snapshots (use_count > 1) and buffers not made with DataCacheDeleter are left alone.
 	void Recycle(const std::shared_ptr<uint8_t[]> &snapshot)
 	{
-		DataCacheDeleter *deleter = std::get_deleter<DataCacheDeleter>(snapshot);
+		auto *deleter = std::get_deleter<DataCacheDeleter>(snapshot);
 
 		if (!deleter || snapshot.use_count() != 1)
 			return;

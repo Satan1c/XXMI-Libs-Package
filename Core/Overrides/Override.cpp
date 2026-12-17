@@ -42,25 +42,25 @@ bool Override::MatchesCurrent()
 {
 	float val;
 
-	for (auto i = mOverrideParams.begin(); i != mOverrideParams.end(); ++i) {
-		auto pending = CurrentTransition.params.find(i->first);
+	for (const auto &[param, expected] : mOverrideParams) {
+		auto pending = CurrentTransition.params.find(param);
 		if (pending != CurrentTransition.params.end() && pending->second.time != -1)
 			val = pending->second.target;
 		else
-			val = ini_param_value(i->first);
+			val = ini_param_value(param);
 
-		if (i->second != val)
+		if (expected != val)
 			return false;
 	}
 
-	for (auto j = mOverrideVars.begin(); j != mOverrideVars.end(); ++j) {
-		auto pending = CurrentTransition.vars.find(j->first);
+	for (const auto &[variable, expected] : mOverrideVars) {
+		auto pending = CurrentTransition.vars.find(variable);
 		if (pending != CurrentTransition.vars.end() && pending->second.time != -1)
 			val = pending->second.target;
 		else
-			val = j->first->fval;
+			val = variable->fval;
 
-		if (j->second != val)
+		if (expected != val)
 			return false;
 	}
 
