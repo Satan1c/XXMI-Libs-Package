@@ -2,6 +2,7 @@
 
 #include "D3D11Objects.h"
 
+#include <cassert>
 #include <vector>
 #include <d3d11_1.h>
 
@@ -94,7 +95,16 @@ public:
 	~CommandListState() override;
 	bool SkipDraw() override;
 	void ScriptLog(const wchar_t *msg) override;
+	bool ScriptLogEnabled() const override;
 };
+
+// The DX11 backend creates every context its commands and expressions run on,
+// so the downcast is only checked in debug builds, off the per-command path:
+inline CommandListState &as_d3d11_state(xxmi::ExecutionContext &context)
+{
+	assert(dynamic_cast<CommandListState *>(&context));
+	return static_cast<CommandListState &>(context);
+}
 
 class D3D11ScriptCommand : public CommandListCommand {
 public:

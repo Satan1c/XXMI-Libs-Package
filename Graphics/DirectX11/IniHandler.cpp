@@ -248,13 +248,14 @@ static bool ReadIncludeDirectory(const wchar_t *migoto_path, const wstring &rel_
 	LogInfo("    Searching \"%S\"\n", search_path.c_str());
 
 	AccumulatedPhaseTimer::Slice walk_slice(walk_timer);
+	xxmi::ExcludeMatchData match_data(exclude);
 
 	const bool found = EnumerateDirectoryEntries(search_path, reload_sub_timers.include_find_calls,
 		[&](const wchar_t *filename, bool directory) {
 			bool excluded;
 			{
 				AccumulatedPhaseTimer::Slice slice(reload_sub_timers.include_exclude_match);
-				excluded = xxmi::matches_globbing_vector(to_utf8(filename), exclude);
+				excluded = match_data.Matches(to_utf8(filename), exclude);
 			}
 			if (excluded) {
 				LogInfo("    Excluding \"%S\"\n", filename);
