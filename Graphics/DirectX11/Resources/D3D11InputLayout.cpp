@@ -1,0 +1,154 @@
+#include <algorithm>
+
+#include "../../../Core/InputLayoutHash.h"
+
+#include "../util.h"
+
+#include "D3D11InputLayout.h"
+
+namespace xxmi::d3d11 {
+
+uint64_t CalculateInputLayoutHash(const D3D11_INPUT_ELEMENT_DESC* pElements, UINT numElements, const void* shaderSignature, SIZE_T signatureSize)
+{
+	// D3D11_INPUT_ELEMENT_DESC and xxmi::InputElementDesc are binary-identical
+	// PODs (same field order and types), so the cast is safe:
+	return xxmi::CalculateInputLayoutHash(
+		reinterpret_cast<const xxmi::InputElementDesc*>(pElements), numElements, shaderSignature, signatureSize);
+}
+
+D3D11InputLayout::D3D11InputLayout(
+	ID3D11InputLayout* orig, const D3D11_INPUT_ELEMENT_DESC* pElements, UINT numElements, const void* shaderSignature, SIZE_T signatureSize, uint64_t hash
+) : mOrigLayout(orig)
+{
+	mElements.resize(numElements);
+	mSemanticNames.resize(numElements);
+
+	for (UINT i = 0; i < numElements; ++i)
+	{
+		mElements[i] = pElements[i];
+
+		if (pElements[i].SemanticName)
+		{
+			mSemanticNames[i] = pElements[i].SemanticName;
+			std::transform(mSemanticNames[i].begin(), mSemanticNames[i].end(), mSemanticNames[i].begin(), ::toupper);
+			mElements[i].SemanticName = mSemanticNames[i].c_str();
+		}
+		else
+		{
+			mElements[i].SemanticName = nullptr;
+		}
+	}
+
+	mShaderSignature.resize(signatureSize);
+	if (signatureSize)
+		memcpy(mShaderSignature.data(), shaderSignature, signatureSize);
+
+	mLayoutHash = hash ? hash : CalculateInputLayoutHash(pElements, numElements, shaderSignature, signatureSize);
+}
+
+D3D11InputLayout::~D3D11InputLayout()
+{
+}
+
+ID3D11InputLayout* D3D11InputLayout::GetOrigInputLayout() const
+{
+	return mOrigLayout;
+}
+
+const void* D3D11InputLayout::GetShaderSignature() const
+{
+	return mShaderSignature.empty() ? nullptr : mShaderSignature.data();
+}
+
+SIZE_T D3D11InputLayout::GetShaderSignatureSize() const
+{
+	return static_cast<SIZE_T>(mShaderSignature.size());
+}
+
+UINT D3D11InputLayout::GetElementCount() const
+{
+	return static_cast<UINT>(mElements.size());
+}
+
+const D3D11_INPUT_ELEMENT_DESC* D3D11InputLayout::GetElements() const
+{
+	return mElements.data();
+}
+
+uint64_t D3D11InputLayout::GetLayoutHash() const
+{
+	return mLayoutHash;
+}
+
+#pragma region IUnknown
+HRESULT STDMETHODCALLTYPE D3D11InputLayout::QueryInterface(REFIID riid, void** ppvObject)
+{
+	if (!ppvObject)
+		return E_POINTER;
+
+	*ppvObject = nullptr;
+
+	if (riid == __uuidof(IUnknown))
+	{
+		*ppvObject = static_cast<IUnknown*>(static_cast<ID3D11InputLayout*>(this));
+	}
+	else if (riid == __uuidof(ID3D11DeviceChild))
+	{
+		*ppvObject = static_cast<ID3D11DeviceChild*>(this);
+	}
+	else if (riid == __uuidof(ID3D11InputLayout))
+	{
+		*ppvObject = static_cast<ID3D11InputLayout*>(this);
+	}
+	else
+	{
+		return E_NOINTERFACE;
+	}
+
+	AddRef();
+	return S_OK;
+}
+
+ULONG STDMETHODCALLTYPE D3D11InputLayout::AddRef()
+{
+	return ++mRefCount;
+}
+
+ULONG STDMETHODCALLTYPE D3D11InputLayout::Release()
+{
+	ULONG ref = --mRefCount;
+
+	if (ref == 0)
+	{
+		if (mOrigLayout)
+			mOrigLayout->Release();
+		delete this;
+	}
+
+	return ref;
+}
+#pragma endregion IUnknown
+
+#pragma region ID3D11DeviceChild
+void STDMETHODCALLTYPE D3D11InputLayout::GetDevice(ID3D11Device** ppDevice)
+{
+	mOrigLayout->GetDevice(ppDevice);
+}
+
+HRESULT STDMETHODCALLTYPE D3D11InputLayout::GetPrivateData(REFGUID guid, UINT* pDataSize, void* pData)
+{
+	return mOrigLayout->GetPrivateData(guid, pDataSize, pData);
+}
+
+HRESULT STDMETHODCALLTYPE D3D11InputLayout::SetPrivateData(REFGUID guid, UINT DataSize, const void* pData)
+{
+	return mOrigLayout->SetPrivateData(guid, DataSize, pData);
+}
+
+HRESULT STDMETHODCALLTYPE D3D11InputLayout::SetPrivateDataInterface(REFGUID guid, const IUnknown* pData)
+{
+	return mOrigLayout->SetPrivateDataInterface(guid, pData);
+}
+#pragma endregion ID3D11DeviceChild
+
+} // namespace xxmi::d3d11

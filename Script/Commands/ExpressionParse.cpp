@@ -1,0 +1,65 @@
+#include "ExpressionParse.h"
+
+#include "../Expressions/ExpressionParser.h"
+
+using std::wstring;
+
+namespace xxmi {
+
+namespace {
+
+constexpr size_t SYNTAX_ERROR_CARET_INDENT = 14;
+
+// The caret sits under the character the error points at, in the monospace overlay.
+void WarnSyntaxError(ParseEnvironment &environment, const wstring &text, const ExpressionParseResult &result)
+{
+	wstring message = L"Syntax Error: " + text + L"\n";
+
+	message += wstring(SYNTAX_ERROR_CARET_INDENT + result.error_pos, L' ') + L"^: " + result.error + L"\n";
+
+	environment.Warn(message, true);
+}
+
+std::unique_ptr<CommandListExpression> Finish(ParseEnvironment &environment, const wstring &text,
+		ExpressionParseResult &result)
+{
+	if (!result.node) {
+		WarnSyntaxError(environment, text, result);
+		return nullptr;
+	}
+
+	auto expression = std::make_unique<CommandListExpression>();
+	expression->evaluatable = std::move(result.node);
+
+	return expression;
+}
+
+}
+
+std::unique_ptr<CommandListExpression> ParseCommandExpression(ParseEnvironment &environment, const wstring &text,
+		const wstring *ini_namespace, VariableScope *scope)
+{
+	const OperandRegistry *operands = environment.Operands("CommandListExpression::parse");
+
+	if (!operands)
+		return nullptr;
+
+	ExpressionParseResult result = ParseExpression(text, *operands, OperandContext{ini_namespace, scope});
+
+	return Finish(environment, text, result);
+}
+
+bool ParseOverrideCondition(ParseEnvironment &environment, const wstring &text, const wstring *ini_namespace,
+		ExpressionNodePtr *condition)
+{
+	// Parsed through CommandListExpression, so that conditions share its grammar.
+	std::unique_ptr<CommandListExpression> expression = ParseCommandExpression(environment, text, ini_namespace, nullptr);
+
+	if (!expression)
+		return false;
+
+	*condition = expression->evaluatable;
+	return true;
+}
+
+}

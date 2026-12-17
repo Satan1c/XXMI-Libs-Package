@@ -290,7 +290,8 @@ reconstruct_shader_binary()
 		# Extract original assembly from comment, if present:
 		if ! grep '\/\*~' "$hlsl_filename" > /dev/null; then
 			echo "$hlsl_filename does not contain original assembly"
-			continue
+			# Not a loop; return with failure so the caller can decide.
+			return 1
 		fi
 		sed -E '0,/\/\*~+( Original ASM )?~+/d; /\*\//,$d' "$hlsl_filename" > "$asm_filename"
 		rm_asm=1

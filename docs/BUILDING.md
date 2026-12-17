@@ -23,7 +23,9 @@ cd XXMI-Libs-Package
 
 The `master` branch is the recommended starting point for a standard build. Use another branch only when you specifically intend to build that branch's development state.
 
-## Build in Visual Studio
+## Build in Visual Studio (kept, not used by CI)
+
+> **Note:** CI builds with the CMake presets below; this solution is kept for manual use.
 
 1. Open `StereovisionHacks.sln` in Visual Studio 2022.
 2. Select the `x64` platform.
@@ -52,29 +54,36 @@ Dependencies are installed locally in `vcpkg-installed/`, while the vcpkg checko
 
 Subsequent builds check the dependency state and skip restoration when the pinned inputs and installed libraries are already up to date.
 
-## Command-Line Build
+## Build with make (CMake presets)
 
-Open **Developer PowerShell for Visual Studio 2022**, navigate to the repository root, and run the desired build command.
+Requires CMake 3.21+, GNU make and Visual Studio 2022 (or Build Tools) — the
+CMake Visual Studio generator selects the toolset itself; no Developer prompt
+needed.
 
-Release:
-
-```powershell
-.\tools\build.ps1 -Configuration Release -Rebuild
-```
-
-Zip Release:
+Build (choose one configuration; each target configures its preset first):
 
 ```powershell
-.\tools\build.ps1 -Configuration "Zip Release" -Rebuild
+make windows-debug
+make windows-release
+make windows-zip-release
 ```
 
-Debug:
+The release zip also ships `3dmloader.dll` (InjectorLib), which the
+`.vcxproj` builds with the ClangCL toolset. The toolset is fixed per configure,
+so it has its own preset: `make zip-release` builds both, or run
+`make windows-zip-release-injector` for the loader alone.
+
+Dependencies and the version header are restored/generated automatically
+before the first compile of each target (same fingerprint-cached logic as
+the Visual Studio path). To skip both (e.g. in CI after a one-time
+restore), pass the flags to the `d3d11` target:
 
 ```powershell
-.\tools\build.ps1 -Configuration Debug -Rebuild
+make d3d11 WIN_FLAGS="-DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON"
 ```
 
-The build script invokes MSBuild and performs dependency restoration automatically.
+Outputs land in the same directories as the Visual Studio/MSBuild path
+(see Build Output below).
 
 To restore dependencies without compiling:
 
@@ -82,14 +91,13 @@ To restore dependencies without compiling:
 .\tools\restore-deps.ps1
 ```
 
-This step is optional when building through Visual Studio or `tools/build.ps1`, because dependency restoration is already integrated into the normal build process.
+This step is optional when building through Visual Studio or the CMake presets, because dependency restoration is already integrated into the normal build process.
+
+On Linux, `make test` builds and runs the portable test suite with the `portable-gcc` preset; set `PRESET=portable-clang` to use clang++. CI runs the same make targets.
 
 ## Dependencies
 
-The project uses two Git submodules:
-
-- **DirectX-Headers** — Microsoft DirectX headers.
-- **utfcpp** — UTF-8 conversion and string handling.
+The project uses the **utfcpp** Git submodule for UTF-8 conversion and string handling.
 
 Native package dependencies are managed through the pinned vcpkg manifest:
 
@@ -112,4 +120,4 @@ The compiled DLL and supporting files are placed in the corresponding configurat
 | Release | `x64/Release/` |
 | Zip Release | `x64/Zip Release/` |
 
-The main Direct3D 11 library is named `d3d11.dll`.
+The main Direct3D 11 library is named `d3d11.dll`. Each configuration directory also contains the corresponding import library. The `D3D11On12CreateDevice` export forwards to the system runtime for application compatibility. Rendering interception supports native Direct3D 11.

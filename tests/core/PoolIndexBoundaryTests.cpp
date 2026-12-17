@@ -1,0 +1,139 @@
+// PoolIndex boundary surface not covered by PoolIndexTests.cpp: pool-size
+// contracts before/around Initialize, frame-based expiration with the reset
+// callback, GetLastUpdateFrame tracking, ResetSlotMetadata, and SPATIAL
+// nearby-cell reuse with frame-scale radius scaling. The UINT32_MAX hash
+// collides with the empty-slot sentinel (indistinguishable state) - only
+// reachable behavior is pinned here, never the sentinel itself.
+#include "../../Core/PoolIndex.h"
+#include "tests/test_support.h"
+
+#include <cstddef>
+
+using namespace xxmi::core;
+
+int main()
+{
+	// Pool size before initialization, and Initialize(0) as a no-op:
+	{
+		PoolIndex pool;
+		EXPECT_EQ(pool.GetPoolSize(), SIZE_MAX); // never initialized
+		pool.Initialize(0); // no-op: pool_size 0 returns early
+		EXPECT_EQ(pool.GetPoolSize(), SIZE_MAX);
+		pool.Initialize(3);
+		EXPECT_EQ(pool.GetPoolSize(), (size_t)3);
+	}
+
+	// Expiration: FIFO pool with a 2-frame timeout. Key 11 is assigned at
+	// frame 0; at frame 3 the expiration scan evicts it and fires the reset
+	// callback; a subsequent read of key 11 misses:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = true;
+		pool.expiration_timeout_frames = 2;
+		pool.reset_expired_elements = true;
+		int resets = 0;
+		pool.reset_element = [&](size_t) { resets++; };
+		pool.Initialize(2);
+
+		PoolIndexEnv env; // frame_no = 0
+		size_t s0 = pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		EXPECT_TRUE(s0 != SIZE_MAX);
+
+		env.frame_no = 3; // 3 - 0 > 2: key 11 expires on the next call
+		size_t s1 = pool.GetElementIndex(BitCastToFloat(22), false, true, env);
+		EXPECT_TRUE(resets >= 1);
+		EXPECT_TRUE(s1 != SIZE_MAX);
+
+		// Key 11 is gone: a read (no allocation) misses:
+		pool.allocate_slot_on_missing = false;
+		EXPECT_EQ(pool.GetElementIndex(BitCastToFloat(11), false, false, env), SIZE_MAX);
+	}
+
+	// GetLastUpdateFrame tracks the assigning frame; reads do NOT refresh
+	// it (read_refreshes_expiration defaults to false):
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = true;
+		pool.expiration_timeout_frames = 10;
+		pool.Initialize(2);
+
+		PoolIndexEnv env;
+		env.frame_no = 5;
+		size_t s = pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		EXPECT_TRUE(s != SIZE_MAX);
+		EXPECT_EQ(pool.GetLastUpdateFrame(BitCastToFloat(11), false, env), 5u);
+
+		env.frame_no = 7;
+		pool.GetElementIndex(BitCastToFloat(11), false, false, env); // read
+		EXPECT_EQ(pool.GetLastUpdateFrame(BitCastToFloat(11), false, env), 5u); // unchanged
+	}
+
+	// ResetSlotMetadata clears the map and slot metadata:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = true;
+		pool.Initialize(2);
+
+		PoolIndexEnv env;
+		size_t s0 = pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		EXPECT_TRUE(s0 != SIZE_MAX);
+
+		pool.ResetSlotMetadata();
+		pool.allocate_slot_on_missing = false;
+		EXPECT_EQ(pool.GetElementIndex(BitCastToFloat(11), false, false, env), SIZE_MAX);
+	}
+
+	// SPATIAL: exact-cell hit, nearby-cell reuse within the radius, and a
+	// beyond-radius cell getting its own slot. frame_scale scales the radius
+	// relative to the 120 FPS reference (effective = ceil(radius * scale)):
+	{
+		uint32_t cell000 = PackCellCoords(0.0f, 0.0f, 0.0f, 1.0f);
+		uint32_t cell100 = PackCellCoords(1.0f, 0.0f, 0.0f, 1.0f);
+		uint32_t cell300 = PackCellCoords(3.0f, 0.0f, 0.0f, 1.0f);
+
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::SPATIAL;
+		pool.allocate_slot_on_missing = true;
+		pool.spatial_radius = 1;
+		pool.Initialize(4);
+
+		PoolIndexEnv env;
+		env.frame_scale = 1.0f; // effective radius 1
+
+		size_t s0 = pool.GetElementIndex(BitCastToFloat(cell000), false, true, env);
+		EXPECT_TRUE(s0 != SIZE_MAX);
+
+		// Distance 1 <= radius: reuse the slot:
+		size_t s1 = pool.GetElementIndex(BitCastToFloat(cell100), false, true, env);
+		EXPECT_EQ(s1, s0);
+
+		// Distance 2 from the (re-keyed) cell (1,0,0) > radius: new slot:
+		size_t s3 = pool.GetElementIndex(BitCastToFloat(cell300), false, true, env);
+		EXPECT_TRUE(s3 != s0);
+	}
+
+	// frame_scale 2.0 doubles the effective radius to 2: a distance-2 cell
+	// now reuses instead of allocating:
+	{
+		uint32_t cell000 = PackCellCoords(0.0f, 0.0f, 0.0f, 1.0f);
+		uint32_t cell020 = PackCellCoords(0.0f, 2.0f, 0.0f, 1.0f);
+
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::SPATIAL;
+		pool.allocate_slot_on_missing = true;
+		pool.spatial_radius = 1;
+		pool.Initialize(4);
+
+		PoolIndexEnv env;
+		env.frame_scale = 2.0f; // effective radius 2
+
+		size_t a = pool.GetElementIndex(BitCastToFloat(cell000), false, true, env);
+		size_t b = pool.GetElementIndex(BitCastToFloat(cell020), false, true, env);
+		EXPECT_EQ(b, a); // distance 2 <= radius 2: reuse
+	}
+
+	return 0;
+}
