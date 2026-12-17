@@ -1114,6 +1114,9 @@
     <ClInclude Include="..\..\Core\CacheReadTypes.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\ResourceRegionCache.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h">
       <Filter>Core</Filter>
     </ClInclude>

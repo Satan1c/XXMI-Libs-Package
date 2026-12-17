@@ -16,6 +16,7 @@
 #include "../../../Core/FuzzyMatch.h"
 #include "../../../Core/Hash.h"
 #include "../../../Core/PageVersionedCache.h"
+#include "../../../Core/ResourceRegionCache.h"
 #include "../../../Core/SpareBuffer.h"
 #include "../../../Core/SubresourceTracking.h"
 #include "../../../Script/Ini/CustomResourceDesc.h"
@@ -591,3 +592,9 @@ void InvalidateTextureOverrideCandidates();
 
 void ClearRegionHashesGlobalCache();
 void ClearAllResourceDataCaches();
+
+// Drops L3 region-hash cache entries for `buffer` that overlap
+// [offset, offset + region_size); region_size == UINT_MAX drops all of them.
+// Must be called with G->locks.mCriticalSection held whenever cached buffer
+// contents change.
+void InvalidateRegionHashesForDataChange(ID3D11Resource* buffer, UINT offset, UINT region_size);
