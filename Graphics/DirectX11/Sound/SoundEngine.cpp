@@ -1,4 +1,5 @@
 #include "SoundEngine.h"
+#include "SoundFile.h"
 #include "Platform/Windows/Sound/SoundWav.h"
 
 #include "../../../Core/Sound/SoundOffset.h"
@@ -95,6 +96,16 @@ namespace SoundEngine {
 		return !!engine;
 	}
 
+	static std::wstring sound_extension(const std::wstring &path)
+	{
+		const auto dot = path.find_last_of(L'.');
+		const auto separator = path.find_last_of(L"\\/");
+		if (dot == std::wstring::npos || (separator != std::wstring::npos && dot < separator))
+			return {};
+
+		return path.substr(dot);
+	}
+
 	// The wav at this path, loaded on the first ask and cached.
 	// NULL with a logged reason if it will not load,
 	// so that a missing file is a silent sound rather than a dead mod.
@@ -113,11 +124,22 @@ namespace SoundEngine {
 
 		QueryPerformanceCounter(&before);
 
+		const std::wstring extension = sound_extension(key);
+		const bool compressed = is_compressed_sound(extension);
+
 		std::unique_ptr<DirectX::SoundEffect> effect;
 		try {
-			effect = std::make_unique<DirectX::SoundEffect>(audio, path.c_str());
+			if (compressed)
+				effect = load_compressed_sound(audio, path, extension);
+			else
+				effect = std::make_unique<DirectX::SoundEffect>(audio, path.c_str());
 		} catch (const std::exception &e) {
-			LogOverlayW(LOG_NOTICE, L"Sound: cannot load %ls: %ls\n", path.c_str(), wav_problem(path).c_str());
+			if (compressed)
+				LogOverlayW(LOG_NOTICE, L"Sound: cannot load %ls: %hs\n",
+						path.c_str(), e.what());
+			else
+				LogOverlayW(LOG_NOTICE, L"Sound: cannot load %ls: %ls\n",
+						path.c_str(), wav_problem(path).c_str());
 			LogInfo("Sound: %s\n", e.what());
 			// Remembered as unloadable:
 			// a per draw call sound must not open a missing file every frame.

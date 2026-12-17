@@ -29,6 +29,7 @@
     <ClCompile Include="..\..\ThirdPartyLibs\CRC32C\crc32c.cpp">
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
+    <ClCompile Include="..\..\ThirdPartyLibs\dr_libs\dr_mp3.cpp" />
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_command_list.cpp">
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
@@ -93,6 +94,7 @@
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundWav.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandArgumentReader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11OperandRegistry.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundFile.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11CursorState.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
@@ -235,6 +237,7 @@
     <ClInclude Include="..\..\Core\Logging\log.h" />
     <ClInclude Include="..\..\Core\shader.h" />
     <ClInclude Include="..\..\ThirdPartyLibs\CRC32C\crc32c.h" />
+    <ClInclude Include="..\..\ThirdPartyLibs\dr_libs\dr_mp3.h" />
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\include\reshade_api.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\include\reshade_api_device.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\include\reshade_api_format.hpp" />
@@ -295,6 +298,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundEngine.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundWav.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundFile.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\InitialTexturesSnapshot.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />

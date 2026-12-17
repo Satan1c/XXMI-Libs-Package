@@ -43,6 +43,9 @@
     <ClCompile Include="..\..\ThirdPartyLibs\CRC32C\crc32c.cpp">
       <Filter>Third-Party Dependencies\CRC32C</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\ThirdPartyLibs\dr_libs\dr_mp3.cpp">
+      <Filter>Third-Party Dependencies\dr_libs</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
@@ -87,6 +90,9 @@
     </ClCompile>
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundWav.cpp">
       <Filter>Platform\Windows\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundFile.cpp">
+      <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandArgumentReader.cpp">
       <Filter>INI Runtime</Filter>
@@ -544,6 +550,9 @@
     <ClInclude Include="..\..\ThirdPartyLibs\CRC32C\crc32c.h">
       <Filter>Third-Party Dependencies\CRC32C</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\ThirdPartyLibs\dr_libs\dr_mp3.h">
+      <Filter>Third-Party Dependencies\dr_libs</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\ThirdPartyLibs\WindowsSDK\um\d3d11TokenizedProgramFormat.hpp">
       <Filter>Third-Party Dependencies\WindowsSDK</Filter>
     </ClInclude>
@@ -588,6 +597,9 @@
     </ClInclude>
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundWav.h">
       <Filter>Platform\Windows\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundFile.h">
+      <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">
       <Filter>INI Runtime</Filter>
