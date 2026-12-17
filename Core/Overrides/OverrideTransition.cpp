@@ -63,7 +63,7 @@ void OverrideTransition::UpdatePresets()
 		i->second.Update();
 }
 
-static float _UpdateTransition(OverrideTransitionParam *transition, std::uint64_t now)
+static float UpdateTransition(OverrideTransitionParam *transition, std::uint64_t now)
 {
 	std::uint64_t time;
 	float percent;
@@ -96,7 +96,7 @@ static void update_param_transitions(std::map<OverrideParam, OverrideTransitionP
 {
 	LogDebugMessage(" IniParams remapped to ");
 	for (auto i = params.begin(); i != params.end();) {
-		float val = _UpdateTransition(&i->second, now);
+		float val = UpdateTransition(&i->second, now);
 
 		ini_param_value(i->first) = val;
 		LogDebugMessage("%c%.0i=%#.2g, ", i->first.chr(), i->first.idx, val);
@@ -114,7 +114,7 @@ static void update_var_transitions(std::map<ScriptVariable*, OverrideTransitionP
 {
 	LogDebugMessage(" Variables remapped to ");
 	for (auto j = vars.begin(); j != vars.end();) {
-		float val = _UpdateTransition(&j->second, now);
+		float val = UpdateTransition(&j->second, now);
 
 		if (j->first->fval != val) {
 			j->first->fval = val;

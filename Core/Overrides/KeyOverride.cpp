@@ -36,7 +36,7 @@ void KeyOverrideCycle::UpdateCurrent()
 	for (unsigned i = 0; i < presets.size(); i++) {
 		if ((int)i != current && presets[i].MatchesCurrent()) {
 			LogInfoMessage("Resynced key cycle: %i -> %i\n", current, i);
-			current = i;
+			current = static_cast<int>(i);
 			return;
 		}
 	}
@@ -53,7 +53,7 @@ void KeyOverrideCycle::DownEvent()
 	if (current == -1)
 		current = 0;
 	else if (wrap)
-		current = (current + 1) % presets.size();
+		current = static_cast<int>((current + 1) % presets.size());
 	else if ((unsigned)current < presets.size() - 1)
 		current++;
 	else

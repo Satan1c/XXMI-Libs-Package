@@ -1,6 +1,7 @@
 #include "VariableStorage.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cwctype>
 
 namespace xxmi {
@@ -39,7 +40,7 @@ std::wstring get_namespaced_var_name_lower(const std::wstring& low_name, const s
 {
 	std::wstring ret = L"$\\" + *ini_namespace + L'\\';
 	const auto namespace_begin = ret.begin() + 2;  // Skip "$\\"
-	std::transform(namespace_begin, namespace_begin + ini_namespace->size(), namespace_begin, ::towlower);
+	std::transform(namespace_begin, namespace_begin + static_cast<std::ptrdiff_t>(ini_namespace->size()), namespace_begin, ::towlower);
 	ret.append(low_name, 1, std::wstring::npos);
 	return ret;
 }
