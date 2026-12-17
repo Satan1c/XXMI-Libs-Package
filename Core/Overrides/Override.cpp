@@ -10,7 +10,6 @@ namespace xxmi {
 std::vector<ScriptProgram*> pending_post_command_lists;
 
 Override::Override() :
-	is_conditional(false),
 	active(false)
 {
 }
