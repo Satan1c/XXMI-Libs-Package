@@ -8,6 +8,7 @@
 #include "D3D11Device.h"
 #include "D3D11DispatchDevice.h"
 #include "Diagnostics/profiling.h"
+#include "../../Core/Expressions/IndexedIniParam.h"
 #include "../../Core/Runtime/RuntimeBackend.h"
 #include "../../Core/Runtime/ScriptRuntime.h"
 
@@ -144,6 +145,18 @@ xxmi::ScriptRunObserver *xxmi::ScriptObserver()
 float *xxmi::IniParamSlot(std::size_t slot)
 {
 	return &reinterpret_cast<float*>(G->config_d3d11.iniParams.data())[slot];
+}
+
+static_assert(xxmi::MAX_INI_PARAM_ROWS == D3D11_REQ_TEXTURE1D_U_DIMENSION);
+
+std::size_t xxmi::IniParamRows()
+{
+	return G->config_d3d11.iniParams.size();
+}
+
+void xxmi::LogOverlayWarning(const std::wstring &message)
+{
+	LogOverlayW(LOG_WARNING, L"%ls", message.c_str());
 }
 
 std::uint64_t xxmi::MonotonicMs()
