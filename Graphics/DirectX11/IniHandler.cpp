@@ -25,6 +25,7 @@
 #include "Commands/D3D11CommandFactory.h"
 #include "Commands/D3D11ParseEnvironment.h"
 #include "../../Core/BindHazardBarrier.h"
+#include "../../Core/UavCounter.h"
 
 #include <algorithm>
 #include <iterator>
@@ -499,7 +500,6 @@ static void ParsePresetOverrideSections()
 	}
 }
 
-}
 
 // If this section was not in the main d3dx.ini,
 // look for a file relative to the config it came from first,
@@ -1111,7 +1111,6 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 		return;
 
 	ParseCommandList(id, &override->command_list, &override->post_command_list, xxmi::TextureOverrideIniKeys, register_command_lists);
-}
 }
 
 static void parse_texture_override_fuzzy_match(const wchar_t *section)
