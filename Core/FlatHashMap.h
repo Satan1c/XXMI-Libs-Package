@@ -86,7 +86,7 @@ public:
 				return;
 			}
 
-			idx = idx + 1 & mask;
+			idx = (idx + 1) & mask;
 		}
 	}
 
@@ -116,7 +116,7 @@ public:
 				return true;
 			}
 
-			idx = idx + 1 & mask;
+			idx = (idx + 1) & mask;
 		}
 	}
 
@@ -135,7 +135,7 @@ public:
 			if (e.key == key)
 				return &e.value;
 
-			idx = idx + 1 & mask;
+			idx = (idx + 1) & mask;
 		}
 	}
 
@@ -163,12 +163,12 @@ public:
 			if (e.key == key)
 				break;
 
-			idx = idx + 1 & mask;
+			idx = (idx + 1) & mask;
 		}
 
 		// Remove and compact the cluster
 		size_t hole = idx;
-		size_t next = hole + 1 & mask;
+		size_t next = (hole + 1) & mask;
 
 		while (true)
 		{
@@ -207,7 +207,7 @@ public:
 				hole = next;
 			}
 
-			next = next + 1 & mask;
+			next = (next + 1) & mask;
 		}
 
 		--count;
