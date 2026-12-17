@@ -142,6 +142,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceTargetCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundCommands.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundEngine.cpp" />
+    <ClCompile Include="..\..\Platform\Windows\Sound\SoundFile.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp" />
@@ -307,6 +308,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListInternal.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundCommands.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundEngine.h" />
+    <ClInclude Include="..\..\Platform\Windows\Sound\SoundFile.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
@@ -482,6 +484,7 @@
         DXGI.lib;
         Shlwapi.lib;
         Dbghelp.lib;
+        mfuuid.lib;
         %(AdditionalDependencies)
       </AdditionalDependencies>
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
@@ -547,6 +550,7 @@
         DXGI.lib;
         Shlwapi.lib;
         Dbghelp.lib;
+        mfuuid.lib;
         %(AdditionalDependencies)
       </AdditionalDependencies>
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>
@@ -612,6 +616,7 @@
         DXGI.lib;
         Shlwapi.lib;
         Dbghelp.lib;
+        mfuuid.lib;
         %(AdditionalDependencies)
       </AdditionalDependencies>
       <ForceSymbolReferences>CreateDXGIFactory</ForceSymbolReferences>

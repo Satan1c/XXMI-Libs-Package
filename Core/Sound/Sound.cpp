@@ -1,5 +1,7 @@
 #include "Core/Sound/Sound.h"
+#include <algorithm>
 #include <cstring>
+#include <cwctype>
 
 namespace xxmi::core {
 
@@ -125,6 +127,20 @@ bool is_format_directxtk_takes(const uint16_t format)
 	return format == format_pcm || format == format_ms_adpcm || format == format_ieee_float;
 }
 
+// In lower case with its dot, or empty for a file name without one.
+std::wstring extension_of(const std::wstring &path)
+{
+	const size_t dot = path.find_last_of(L"./\\");
+
+	if (dot == std::wstring::npos || path[dot] != L'.')
+		return {};
+
+	std::wstring extension = path.substr(dot);
+	std::transform(extension.begin(), extension.end(), extension.begin(), ::towlower);
+
+	return extension;
+}
+
 }
 
 std::wstring DescribeWavProblem(const std::vector<uint8_t> &head)
@@ -158,6 +174,19 @@ std::wstring DescribeWavProblem(const std::vector<uint8_t> &head)
 
 	return L"its format tag " + std::to_wstring(format) +
 		L" is not one XAudio2 takes - convert it to 16-bit PCM";
+}
+
+SoundDecoder SoundDecoderFor(const std::wstring &path)
+{
+	const std::wstring extension = extension_of(path);
+
+	if (extension == L".mp3")
+		return SoundDecoder::MP3;
+
+	if (extension == L".aac" || extension == L".m4a" || extension == L".wma")
+		return SoundDecoder::MEDIA_FOUNDATION;
+
+	return SoundDecoder::WAV;
 }
 
 }

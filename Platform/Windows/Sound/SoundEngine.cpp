@@ -1,8 +1,10 @@
 #include "Platform/Windows/Sound/SoundEngine.h"
+#include "Platform/Windows/Sound/SoundFile.h"
 #include "Core/Sound/Sound.h"
 #include <windows.h>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 #include "Core/Logging/log.h"
 #include <algorithm>
@@ -36,7 +38,7 @@ namespace SoundEngine {
 		return !*error;
 	}
 
-	std::wstring wav_problem(const std::wstring &path)
+	std::wstring load_problem(const std::wstring &path, const xxmi::core::SoundDecoder decoder, const char *reason)
 	{
 		std::vector<uint8_t> head;
 		DWORD error = 0;
@@ -47,7 +49,10 @@ namespace SoundEngine {
 			return detail;
 		}
 
-		return xxmi::core::DescribeWavProblem(head);
+		if (decoder == xxmi::core::SoundDecoder::WAV)
+			return xxmi::core::DescribeWavProblem(head);
+
+		return std::wstring(reason, reason + std::strlen(reason));
 	}
 }
 
@@ -141,7 +146,18 @@ namespace SoundEngine {
 		return !!engine;
 	}
 
-	// The wav at this path, loaded on the first ask and cached.
+	// SoundEffect takes the decoded buffer over, with the format and samples inside it.
+	static std::unique_ptr<DirectX::SoundEffect> load_effect(
+			DirectX::AudioEngine *audio, const std::wstring &path, const xxmi::core::SoundDecoder decoder)
+	{
+		if (decoder == xxmi::core::SoundDecoder::WAV)
+			return std::make_unique<DirectX::SoundEffect>(audio, path.c_str());
+
+		DecodedSound sound = decode_sound_file(path, decoder);
+		return std::make_unique<DirectX::SoundEffect>(audio, sound.buffer, sound.format, sound.samples, sound.sample_bytes);
+	}
+
+	// The sound at this path, loaded on the first ask and cached.
 	// nullptr with a logged reason if it will not load,
 	// so that a missing file is a silent sound rather than a dead mod.
 	static Sound *load_locked(const std::wstring &path)
@@ -159,11 +175,12 @@ namespace SoundEngine {
 
 		QueryPerformanceCounter(&before);
 
+		const xxmi::core::SoundDecoder decoder = xxmi::core::SoundDecoderFor(path);
 		std::unique_ptr<DirectX::SoundEffect> effect;
 		try {
-			effect = std::make_unique<DirectX::SoundEffect>(audio, path.c_str());
+			effect = load_effect(audio, path, decoder);
 		} catch (const std::exception &e) {
-			LogOverlayW(LOG_NOTICE, L"Sound: cannot load %ls: %ls\n", path.c_str(), wav_problem(path).c_str());
+			LogOverlayW(LOG_NOTICE, L"Sound: cannot load %ls: %ls\n", path.c_str(), load_problem(path, decoder, e.what()).c_str());
 			LogInfo("Sound: %s\n", e.what());
 			// Remembered as unloadable:
 			// a per draw call sound must not open a missing file every frame.
@@ -340,7 +357,7 @@ namespace SoundEngine {
 
 		// A one shot has no voice of its own to ask,
 		// so the engine's count of the plays still sounding stands in.
-		// That count belongs to the wav rather than to this section,
+		// That count belongs to the file rather than to this section,
 		// so two sections naming one file answer for each other.
 		if (overlap)
 			return sound && sound->InUse();

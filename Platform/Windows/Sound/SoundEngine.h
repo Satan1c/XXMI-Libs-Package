@@ -3,14 +3,16 @@
 #include <string>
 #include <memory>
 #include <Audio.h>
+#include "Core/Sound/Sound.h"
 #include "Script/Commands/TargetSpecs.h"
 
 namespace SoundEngine {
 
-	// Why DirectXTK refused this file, in words a mod author can act on.
+	// Why this file did not load, in words a mod author can act on.
 	// DirectXTK reports its own reason through OutputDebugString only,
 	// which a release build drops, so the file is read again here.
-	std::wstring wav_problem(const std::wstring &path);
+	// The other decoders give theirs in `reason`.
+	std::wstring load_problem(const std::wstring &path, xxmi::core::SoundDecoder decoder, const char *reason);
 }
 
 // Sound playback for the command list, over DirectXTK's XAudio2 wrapper.
@@ -41,7 +43,7 @@ namespace SoundEngine {
 	// Volume is a multiplier, and this is as loud as XAudio2 will take:
 	const float max_volume = XAUDIO2_MAX_VOLUME_LEVEL;
 
-	// A decoded wav, held once per path however many ini sections name it.
+	// A sound file in memory, held once per path however many ini sections name it.
 	class Sound {
 	public:
 		explicit Sound(std::unique_ptr<DirectX::SoundEffect> effect) : effect(std::move(effect)) {}
@@ -78,7 +80,7 @@ namespace SoundEngine {
 		// start_ms is where in the sound to begin,
 		// which is what `play = SoundFoo, 500` asks for.
 		// A looping track plays the first pass from there,
-		// and then repeats the wav's own loop region,
+		// and then repeats the file's own loop region,
 		// or the whole sound if it has none or the offset is past it.
 		bool Start(Sound *sound, bool loop, float volume, float speed, double start_ms);
 		void Stop();
@@ -107,7 +109,7 @@ namespace SoundEngine {
 		void DropStale();
 	};
 
-	// A [Sound*] section: the wav it names, and how the ini wants it played.
+	// A [Sound*] section: the file it names, and how the ini wants it played.
 	class SoundSection : public xxmi::BackendObject {
 	public:
 		SoundSection(const std::wstring &name, const std::wstring &path,
@@ -127,7 +129,7 @@ namespace SoundEngine {
 		float Volume() const { return volume; }
 		bool Overlaps() const { return overlap; }
 
-		// Loads the wav up front, so that no play has to read it in a frame.
+		// Loads the file up front, so that no play has to read it in a frame.
 		// Called by Declare() with the lock held.
 		bool Preload();
 
@@ -149,7 +151,7 @@ namespace SoundEngine {
 		bool load_failed = false;
 		Track track; // Unused while overlap is set
 
-		// The wav, read on the first ask.
+		// The file, read on the first ask.
 		// Preload() makes that the ini being read;
 		// a section whose file would not load plays silently.
 		Sound *Loaded();

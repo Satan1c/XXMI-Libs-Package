@@ -80,11 +80,11 @@ set(XXMI_INCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/ReShade/source/dxgi")
 
 # Link libraries (F7). Debug swaps minhook/pcre2 debug names; the other
-# seven libs are identical in all configs. Split into common vs per-config
+# eight libs are identical in all configs. Split into common vs per-config
 # so each target_link_libraries item is a single scalar inside a genex (E9).
 set(XXMI_LINK_LIBS_COMMON
   DirectXTex.lib DirectXTK.lib XINPUT9_1_0.lib
-  d3dcompiler.lib DXGI.lib Shlwapi.lib Dbghelp.lib)
+  d3dcompiler.lib DXGI.lib Shlwapi.lib Dbghelp.lib mfuuid.lib)
 set(XXMI_LINK_LIBS_RELEASE_ONLY minhook.x64.lib pcre2-8.lib)
 set(XXMI_LINK_LIBS_DEBUG_ONLY   minhook.x64d.lib pcre2-8d.lib)
 # d3d12.lib is NEVER linked (F8).
@@ -281,6 +281,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Sound/Sound.cpp"
   "Graphics/DirectX11/Commands/SoundCommands.cpp"
   "Platform/Windows/Sound/SoundEngine.cpp"
+  "Platform/Windows/Sound/SoundFile.cpp"
   "Script/Commands/SoundParse.cpp"
 )
 
