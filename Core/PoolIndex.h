@@ -80,6 +80,9 @@ public:
 
 	void ResetSlotMetadata();
 
+	// Run by every lookup; public so a caller that reads slots without a lookup can expire them first:
+	void ExpireElements(const PoolIndexEnv &env);
+
 	// Whether ExpireElements run now would expire the slot, without expiring it:
 	bool WouldExpire(size_t slot, const PoolIndexEnv &env) const;
 
@@ -93,7 +96,6 @@ private:
 	unsigned last_expiration_run = UINT32_MAX;
 
 	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env);
-	void ExpireElements(const PoolIndexEnv &env);
 	void AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
 };
 

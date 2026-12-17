@@ -29,6 +29,20 @@ float *IniParamSlot(std::size_t slot)
 	return &params.at(slot);
 }
 
+static constexpr std::size_t STUB_INI_PARAM_ROWS = 16;
+static std::size_t ini_param_rows = STUB_INI_PARAM_ROWS;
+static std::vector<std::wstring> overlay_warnings;
+
+std::size_t IniParamRows()
+{
+	return ini_param_rows;
+}
+
+void LogOverlayWarning(const std::wstring &message)
+{
+	overlay_warnings.push_back(message);
+}
+
 static std::uint64_t monotonic_ms = 0;
 
 std::uint64_t MonotonicMs()
@@ -74,10 +88,22 @@ unsigned IniParamUploads()
 	return ini_param_uploads;
 }
 
+void SetIniParamRows(std::size_t rows)
+{
+	ini_param_rows = rows;
+}
+
+const std::vector<std::wstring> &OverlayWarnings()
+{
+	return overlay_warnings;
+}
+
 void ResetOverrideStubs()
 {
 	override_runs.clear();
 	ini_param_uploads = 0;
+	ini_param_rows = STUB_INI_PARAM_ROWS;
+	overlay_warnings.clear();
 }
 
 }

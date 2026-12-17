@@ -21,6 +21,7 @@ CustomResource::CustomResource() :
 	offset(0),
 	buf_size(0),
 	format(DXGI_FORMAT_UNKNOWN),
+	uav_counter(xxmi::UAV_COUNT_KEEP),
 	source_stride(0),
 	frame_no(0),
 	copies_this_frame(0),
@@ -865,6 +866,7 @@ void CustomResource::CopyMetadataFrom(const CustomResource& src)
 
 	bind_flags = src.bind_flags;
 	misc_flags = src.misc_flags;
+	uav_counter = src.uav_counter;
 }
 
 // Returns 1 for definite dsv formats
