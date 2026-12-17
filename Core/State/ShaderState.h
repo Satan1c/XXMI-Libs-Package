@@ -20,6 +20,7 @@ struct ShaderState
 	bool EXPORT_FIXED = false;
 	bool EXPORT_BINARY = false;
 	bool CACHE_SHADERS = false;
+	uint64_t SHADER_CACHE_READ_AHEAD = DEFAULT_SHADER_CACHE_READ_AHEAD;	// bytes; the ini loader always sets it
 	bool DISABLE_REGEX_CACHE = false;
 	bool DumpUsage = false;
 	bool assemble_signature_comments{};
