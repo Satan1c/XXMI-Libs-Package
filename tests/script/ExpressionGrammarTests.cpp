@@ -17,7 +17,7 @@ static OperandRegistry registry;
 
 static ExpressionParseResult parse(const std::wstring &expression, VariableScope *scope = nullptr)
 {
-	OperandContext context{&state.config.gDefaultNamespace, scope};
+	OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = scope};
 
 	return ParseExpression(expression, registry, context);
 }
@@ -43,39 +43,39 @@ static void test_precedence_and_associativity()
 	};
 
 	const Case cases[] = {
-		{L"1 + 2 * 3", 7},
-		{L"(1 + 2) * 3", 9},
-		{L"2 * (3 + 4)", 14},
-		{L"((1))", 1},
+		{.expression = L"1 + 2 * 3", .expected = 7},
+		{.expression = L"(1 + 2) * 3", .expected = 9},
+		{.expression = L"2 * (3 + 4)", .expected = 14},
+		{.expression = L"((1))", .expected = 1},
 		// Left-associative binary operators:
-		{L"10 - 4 - 3", 3},
-		{L"100 / 10 / 5", 2},
-		{L"5 > 3 > 1", 0},
+		{.expression = L"10 - 4 - 3", .expected = 3},
+		{.expression = L"100 / 10 / 5", .expected = 2},
+		{.expression = L"5 > 3 > 1", .expected = 0},
 		// The exponent is right-associative:
-		{L"2 ** 3 ** 2", 512},
+		{.expression = L"2 ** 3 ** 2", .expected = 512},
 		// Unary operators bind tighter than the exponent, so 4**-1 works:
-		{L"4 ** -1", 0.25f},
-		{L"-2 ** 2", 4},
-		{L"2 * -3", -6},
-		{L"- - 3", 3},
-		{L"!0 + 1", 2},
-		{L"~0", -1},
-		{L"7 % 4", 3},
-		{L"7 // 2", 3},
+		{.expression = L"4 ** -1", .expected = 0.25f},
+		{.expression = L"-2 ** 2", .expected = 4},
+		{.expression = L"2 * -3", .expected = -6},
+		{.expression = L"- - 3", .expected = 3},
+		{.expression = L"!0 + 1", .expected = 2},
+		{.expression = L"~0", .expected = -1},
+		{.expression = L"7 % 4", .expected = 3},
+		{.expression = L"7 // 2", .expected = 3},
 		// Additive binds tighter than shift, shift tighter than relational:
-		{L"1 + 2 << 1", 6},
-		{L"1 << 2 < 5", 1},
-		{L"1 < 2 == 1", 1},
-		{L"6 & 3", 2},
-		{L"6 | 1", 7},
-		{L"6 ^ 3", 5},
+		{.expression = L"1 + 2 << 1", .expected = 6},
+		{.expression = L"1 << 2 < 5", .expected = 1},
+		{.expression = L"1 < 2 == 1", .expected = 1},
+		{.expression = L"6 & 3", .expected = 2},
+		{.expression = L"6 | 1", .expected = 7},
+		{.expression = L"6 ^ 3", .expected = 5},
 		// Bitwise and binds tighter than xor, xor than or:
-		{L"1 | 6 ^ 3 & 2", 5},
+		{.expression = L"1 | 6 ^ 3 & 2", .expected = 5},
 		// Logical and binds tighter than or:
-		{L"1 || 0 && 0", 1},
-		{L"(1 || 0) && 0", 0},
-		{L"3 == 3.0", 1},
-		{L"3 != 3", 0},
+		{.expression = L"1 || 0 && 0", .expected = 1},
+		{.expression = L"(1 || 0) && 0", .expected = 0},
+		{.expression = L"3 == 3.0", .expected = 1},
+		{.expression = L"3 != 3", .expected = 0},
 	};
 
 	for (const Case &c : cases) {
@@ -166,7 +166,7 @@ static void test_duplicate_keywords()
 	EXPECT_EQ(duplicated.duplicate_keywords().size(), static_cast<size_t>(1));
 
 	// The first registration is the one kept:
-	OperandContext context{&state.config.gDefaultNamespace, nullptr};
+	OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
 	ExpressionParseResult result = ParseExpression(L"dup", duplicated, context);
 	EXPECT_TRUE(result.node != nullptr);
 	EXPECT_TRUE(result.node->evaluate(nullptr) == 1.0f);
@@ -201,7 +201,7 @@ static void test_keyword_whole_token()
 
 	VariableScope scope;
 	scope.emplace_front();
-	OperandContext context{&state.config.gDefaultNamespace, &scope};
+	OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = &scope};
 	auto evaluate = [&](const wchar_t *expression) {
 		ExpressionParseResult result = ParseExpression(expression, nested, context);
 
@@ -313,7 +313,7 @@ int main()
 
 	// A registry nobody registered in knows no operands at all:
 	OperandRegistry empty;
-	OperandContext context{&state.config.gDefaultNamespace, nullptr};
+	OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
 	EXPECT_TRUE(ParseExpression(L"time", empty, context).node == nullptr);
 
 	return 0;

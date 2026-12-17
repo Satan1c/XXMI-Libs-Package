@@ -42,7 +42,7 @@ static ScriptVariable variable(L"$i", 0.0f, VariableFlags::NONE);
 
 static OperandContext context()
 {
-	return OperandContext{&core_state().config.gDefaultNamespace, &scope};
+	return OperandContext{.ini_namespace = &core_state().config.gDefaultNamespace, .scope = &scope};
 }
 
 static ExpressionNodePtr parse_node(const std::wstring &text)

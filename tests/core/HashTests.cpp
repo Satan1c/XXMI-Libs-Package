@@ -42,9 +42,9 @@ int main()
 
 	// Torus wrap distance:
 	assert(SpatialDistanceChebyshev(g, UnpackCellCoords(packed)) == 0);
-	const GridPos far = { 4095, 255, 4095 };
+	const GridPos far = { .x = 4095, .y = 255, .z = 4095 };
 	assert(SpatialDistanceChebyshev(far, far) == 0);
-	const GridPos near0 = { 1, 1, 1 };
+	const GridPos near0 = { .x = 1, .y = 1, .z = 1 };
 	assert(SpatialDistanceChebyshev(near0, far) == 2); // (2, 2, 2) wrapped
 
 	// Hamming:

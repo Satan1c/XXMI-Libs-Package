@@ -14,10 +14,10 @@ enum class TestFlags {
 SENSIBLE_ENUM(TestFlags)
 
 static const EnumName_t<const wchar_t*, TestFlags> TestFlagNames[] = {
-	{ L"a", TestFlags::A },
-	{ L"b", TestFlags::B },
-	{ L"c", TestFlags::C },
-	{ nullptr, TestFlags::INVALID },
+	{ .name = L"a", .val = TestFlags::A },
+	{ .name = L"b", .val = TestFlags::B },
+	{ .name = L"c", .val = TestFlags::C },
+	{ .name = nullptr, .val = TestFlags::INVALID },
 };
 
 int main()
@@ -50,9 +50,9 @@ int main()
 	// path in IniHandler.cpp): full-string, case-insensitive and miss.
 	{
 		static const EnumName_t<const char *, TestFlags> NarrowNames[] = {
-			{ "a", TestFlags::A },
-			{ "b", TestFlags::B },
-			{ nullptr, TestFlags::INVALID },
+			{ .name = "a", .val = TestFlags::A },
+			{ .name = "b", .val = TestFlags::B },
+			{ .name = nullptr, .val = TestFlags::INVALID },
 		};
 		assert(lookup_enum_val(NarrowNames, "b", TestFlags::INVALID) == TestFlags::B);
 		assert(lookup_enum_val(NarrowNames, "B", TestFlags::INVALID) == TestFlags::B);

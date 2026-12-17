@@ -55,7 +55,7 @@ static unsigned ini_param_uploads = 0;
 
 void RunOverrideProgram(ScriptProgram &program, bool post)
 {
-	override_runs.push_back({&program, post});
+	override_runs.push_back({.program = &program, .post = post});
 }
 
 void UploadIniParams()

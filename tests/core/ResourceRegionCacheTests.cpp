@@ -23,67 +23,67 @@ int main()
 	// No write: the entry is a hit.
 	{
 		Cache cache(16);
-		cache.insert({ 1, 0, 64 }, 0xAAAA);
-		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) != nullptr);
-		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), static_cast<uint32_t>(0xAAAA));
+		cache.insert({ .ptr = 1, .offset = 0, .size = 64 }, 0xAAAA);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }) != nullptr);
+		EXPECT_EQ(*cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }), static_cast<uint32_t>(0xAAAA));
 	}
 
 	// A write over the region is a miss; other resources and disjoint regions survive:
 	{
 		Cache cache(16);
-		cache.insert({ 1, 0, 64 }, 1);
-		cache.insert({ 1, 64, 64 }, 2);
-		cache.insert({ 2, 0, 64 }, 3);
+		cache.insert({ .ptr = 1, .offset = 0, .size = 64 }, 1);
+		cache.insert({ .ptr = 1, .offset = 64, .size = 64 }, 2);
+		cache.insert({ .ptr = 2, .offset = 0, .size = 64 }, 3);
 
 		cache.invalidate(1, 32, 16);
-		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) == nullptr);
-		EXPECT_TRUE(cache.find_ptr({ 1, 64, 64 }) != nullptr);
-		EXPECT_TRUE(cache.find_ptr({ 2, 0, 64 }) != nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }) == nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 64, .size = 64 }) != nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 2, .offset = 0, .size = 64 }) != nullptr);
 
 		// Adjacent bytes do not overlap (half-open interval):
 		cache.invalidate(1, 128, 16);
-		EXPECT_TRUE(cache.find_ptr({ 1, 64, 64 }) != nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 64, .size = 64 }) != nullptr);
 	}
 
 	// ALL_REGIONS drops the whole resource, and it can be cached again afterwards:
 	{
 		Cache cache(16);
-		cache.insert({ 1, 0, 64 }, 1);
-		cache.insert({ 1, 64, 64 }, 2);
-		cache.insert({ 2, 0, 64 }, 3);
+		cache.insert({ .ptr = 1, .offset = 0, .size = 64 }, 1);
+		cache.insert({ .ptr = 1, .offset = 64, .size = 64 }, 2);
+		cache.insert({ .ptr = 2, .offset = 0, .size = 64 }, 3);
 
 		cache.invalidate(1, 0, Cache::ALL_REGIONS);
-		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) == nullptr);
-		EXPECT_TRUE(cache.find_ptr({ 1, 64, 64 }) == nullptr);
-		EXPECT_TRUE(cache.find_ptr({ 2, 0, 64 }) != nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }) == nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 64, .size = 64 }) == nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 2, .offset = 0, .size = 64 }) != nullptr);
 
-		cache.insert({ 1, 0, 64 }, 9);
-		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), static_cast<uint32_t>(9));
+		cache.insert({ .ptr = 1, .offset = 0, .size = 64 }, 9);
+		EXPECT_EQ(*cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }), static_cast<uint32_t>(9));
 	}
 
 	// Re-inserting a key updates it, and clear() empties everything:
 	{
 		Cache cache(16);
-		cache.insert({ 1, 0, 64 }, 1);
-		cache.insert({ 1, 0, 64 }, 2);
-		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), static_cast<uint32_t>(2));
+		cache.insert({ .ptr = 1, .offset = 0, .size = 64 }, 1);
+		cache.insert({ .ptr = 1, .offset = 0, .size = 64 }, 2);
+		EXPECT_EQ(*cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }), static_cast<uint32_t>(2));
 
 		cache.clear();
-		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) == nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }) == nullptr);
 	}
 
 	// clear() also drops the per-resource index, so a stale key cannot erase a re-inserted entry:
 	{
 		Cache cache(16);
-		cache.insert({ 1, 0, 64 }, 1);
+		cache.insert({ .ptr = 1, .offset = 0, .size = 64 }, 1);
 		cache.clear();
 
-		cache.insert({ 1, 0, 64 }, 2);
+		cache.insert({ .ptr = 1, .offset = 0, .size = 64 }, 2);
 		cache.invalidate(1, 128, 16);
-		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), static_cast<uint32_t>(2));
+		EXPECT_EQ(*cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }), static_cast<uint32_t>(2));
 
 		cache.invalidate(1, 0, Cache::ALL_REGIONS);
-		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) == nullptr);
+		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }) == nullptr);
 	}
 
 	return 0;

@@ -6,8 +6,8 @@ using namespace xxmi;
 
 int main()
 {
-	const InputElementDesc pos = { "POSITION", 0, 35 /*R32G32B32_FLOAT*/, 0, 0, 0 /*per-vertex*/, 0 };
-	const InputElementDesc uv  = { "TEXCOORD", 0, 35, 0, 12, 0, 0 };
+	const InputElementDesc pos = { .SemanticName = "POSITION", .SemanticIndex = 0, .Format = 35 /*R32G32B32_FLOAT*/, .InputSlot = 0, .AlignedByteOffset = 0, .InputSlotClass = 0 /*per-vertex*/, .InstanceDataStepRate = 0 };
+	const InputElementDesc uv  = { .SemanticName = "TEXCOORD", .SemanticIndex = 0, .Format = 35, .InputSlot = 0, .AlignedByteOffset = 12, .InputSlotClass = 0, .InstanceDataStepRate = 0 };
 	const InputElementDesc elements[] = { pos, uv };
 
 	const uint64_t h1 = CalculateInputLayoutHash(elements, 2, nullptr, 0);
@@ -16,12 +16,12 @@ int main()
 	EXPECT_TRUE(h1 != 0);
 
 	// Semantic-name case normalization: "position" and "POSITION" hash equal:
-	const InputElementDesc pos_lower = { "position", 0, 35, 0, 0, 0, 0 };
+	const InputElementDesc pos_lower = { .SemanticName = "position", .SemanticIndex = 0, .Format = 35, .InputSlot = 0, .AlignedByteOffset = 0, .InputSlotClass = 0, .InstanceDataStepRate = 0 };
 	const InputElementDesc elements_lower[] = { pos_lower, uv };
 	EXPECT_EQ(CalculateInputLayoutHash(elements_lower, 2, nullptr, 0), h1);
 
 	// A different semantic changes the hash:
-	const InputElementDesc pos_color = { "COLOR", 0, 35, 0, 0, 0, 0 };
+	const InputElementDesc pos_color = { .SemanticName = "COLOR", .SemanticIndex = 0, .Format = 35, .InputSlot = 0, .AlignedByteOffset = 0, .InputSlotClass = 0, .InstanceDataStepRate = 0 };
 	const InputElementDesc elements_color[] = { pos_color, uv };
 	EXPECT_TRUE(CalculateInputLayoutHash(elements_color, 2, nullptr, 0) != h1);
 

@@ -16,18 +16,18 @@ enum class EdgeFlags {
 SENSIBLE_ENUM(EdgeFlags)
 
 static const EnumName_t<const wchar_t*, EdgeFlags> EdgeFlagNames[] = {
-	{ L"alpha", EdgeFlags::A },
-	{ L"beta", EdgeFlags::B },
-	{ L"gamma", EdgeFlags::C },
-	{ nullptr, EdgeFlags::INVALID },
+	{ .name = L"alpha", .val = EdgeFlags::A },
+	{ .name = L"beta", .val = EdgeFlags::B },
+	{ .name = L"gamma", .val = EdgeFlags::C },
+	{ .name = nullptr, .val = EdgeFlags::INVALID },
 };
 
 // Sentinel-less constexpr table: the size-based span API is what lets
 // tables drop the { nullptr, INVALID } terminator.
 static constexpr EnumName_t<const wchar_t*, EdgeFlags> EdgeFlagNoSentinel[] = {
-	{ L"alpha", EdgeFlags::A },
-	{ L"beta", EdgeFlags::B },
-	{ L"gamma", EdgeFlags::C },
+	{ .name = L"alpha", .val = EdgeFlags::A },
+	{ .name = L"beta", .val = EdgeFlags::B },
+	{ .name = L"gamma", .val = EdgeFlags::C },
 };
 
 int main()

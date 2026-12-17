@@ -51,7 +51,7 @@ int main()
 	{
 		SpareBuffer spare;
 		uint8_t *buf = Alloc(48);
-		std::shared_ptr<uint8_t[]> snapshot(buf, DataCacheDeleter{48});
+		std::shared_ptr<uint8_t[]> snapshot(buf, DataCacheDeleter{.capacity = 48});
 
 		spare.Recycle(snapshot);
 		snapshot.reset();
@@ -62,7 +62,7 @@ int main()
 	// A shared snapshot stays with its readers:
 	{
 		SpareBuffer spare;
-		std::shared_ptr<uint8_t[]> snapshot(Alloc(48), DataCacheDeleter{48});
+		std::shared_ptr<uint8_t[]> snapshot(Alloc(48), DataCacheDeleter{.capacity = 48});
 		std::shared_ptr<uint8_t[]> reader = snapshot;
 
 		spare.Recycle(snapshot);

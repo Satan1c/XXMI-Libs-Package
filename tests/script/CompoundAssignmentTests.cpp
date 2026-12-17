@@ -51,7 +51,7 @@ static ScriptVariable variable(L"$x", 0.0f, VariableFlags::NONE);
 
 static OperandContext context()
 {
-	return OperandContext{&core_state().config.gDefaultNamespace, &scope};
+	return OperandContext{.ini_namespace = &core_state().config.gDefaultNamespace, .scope = &scope};
 }
 
 static ExpressionParseResult compound(const std::wstring &target, const std::wstring &op, const std::wstring &rhs)
@@ -153,8 +153,8 @@ static void test_operators()
 
 	// With $x = 7 and a right hand side of 3:
 	const Case int_cases[] = {
-		{L"+", 10}, {L"-", 4}, {L"*", 21}, {L"/", 7.0f / 3.0f}, {L"//", 2}, {L"%", 1}, {L"**", 343},
-		{L"<<", 56}, {L">>", 0}, {L"&", 3}, {L"|", 7}, {L"^", 4}, {L"&&", 1}, {L"||", 1},
+		{.op = L"+", .expected_int = 10}, {.op = L"-", .expected_int = 4}, {.op = L"*", .expected_int = 21}, {.op = L"/", .expected_int = 7.0f / 3.0f}, {.op = L"//", .expected_int = 2}, {.op = L"%", .expected_int = 1}, {.op = L"**", .expected_int = 343},
+		{.op = L"<<", .expected_int = 56}, {.op = L">>", .expected_int = 0}, {.op = L"&", .expected_int = 3}, {.op = L"|", .expected_int = 7}, {.op = L"^", .expected_int = 4}, {.op = L"&&", .expected_int = 1}, {.op = L"||", .expected_int = 1},
 	};
 
 	for (const Case &c : int_cases) {

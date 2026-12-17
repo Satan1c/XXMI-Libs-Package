@@ -267,7 +267,7 @@ private:
 			throw ExpressionSyntaxError(L"Float not recognized: " + std::wstring(remain), pos);
 
 		token.assign(remain.substr(0, length));
-		return {std::make_shared<ConstantNode>(value), length};
+		return {.node = std::make_shared<ConstantNode>(value), .length = length};
 	}
 
 	LexedOperand lex_variable(std::wstring_view remain, size_t pos)
@@ -283,7 +283,7 @@ private:
 				token.assign(remain.substr(0, pool_length));
 
 				if (ExpressionNodePtr node = resolve(OperandStage::Target))
-					return {node, pool_length};
+					return {.node = node, .length = pool_length};
 			}
 		}
 
@@ -293,7 +293,7 @@ private:
 			token.assign(remain.substr(0, variable_length));
 
 			if (ExpressionNodePtr node = resolve(OperandStage::Variable))
-				return {node, variable_length};
+				return {.node = node, .length = variable_length};
 		}
 
 		throw ExpressionSyntaxError(L"Variable not recognized: " + std::wstring(remain), pos);
@@ -328,7 +328,7 @@ private:
 
 		node->param.Reserve();
 		token.assign(remain.substr(0, end));
-		return {node, end};
+		return {.node = node, .length = end};
 	}
 
 	LexedOperand lex_identifier(std::wstring_view remain)
@@ -349,19 +349,19 @@ private:
 		// Keyword getters (e.g. `TIME`, `INDEX_COUNT`).
 		for (OperandStage stage : {OperandStage::Slot, OperandStage::IniParam, OperandStage::Keyword}) {
 			if (ExpressionNodePtr node = resolve(stage))
-				return {node, length};
+				return {.node = node, .length = length};
 		}
 
 		// Special float (e.g. `inf`, `NaN`). Hyphen before `inf` is handled by operator.
 		float value;
 		if (ParseFloatToken(remain, value, length)) {
 			token.assign(remain.substr(0, length));
-			return {std::make_shared<ConstantNode>(value), length};
+			return {.node = std::make_shared<ConstantNode>(value), .length = length};
 		}
 
 		// Scissor (e.g. `scissor0_top`).
 		if (ExpressionNodePtr node = resolve(OperandStage::Scissor))
-			return {node, length};
+			return {.node = node, .length = length};
 
 		return {};
 	}
@@ -382,13 +382,13 @@ private:
 		// then Sound properties (e.g. `SoundFoo->Position`).
 		for (OperandStage stage : {OperandStage::Target, OperandStage::Filter, OperandStage::Sound}) {
 			if (ExpressionNodePtr node = resolve(stage))
-				return {node, length};
+				return {.node = node, .length = length};
 		}
 
 		// Must be attempted after target, otherwise it'll win over slots (e.g. `vs` over `vs-cb0`).
 		if (!has_prefix) {
 			if (ExpressionNodePtr node = resolve(OperandStage::Shader))
-				return {node, length};
+				return {.node = node, .length = length};
 		}
 
 		return {};

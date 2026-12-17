@@ -19,13 +19,13 @@ std::vector<std::wstring> warnings;
 // Policy stub: everything is a Settings section, values parse, preamble is
 // not a preamble, everything is a key line. Mirrors a permissive host.
 const IniParsePolicy policy = {
-	[](const std::wstring *, const std::wstring *, std::wstring *) { return false; },
-	[](const wchar_t *) { return false; },
-	[](const wchar_t *s) { return std::wstring_view(s) == L"Settings"; },
-	[](const wchar_t *) { return false; },
-	[](const wchar_t *, const wchar_t *) { return false; },
-	[](std::wstring *, std::wstring *) { return true; },
-	[](const std::wstring &message) { warnings.push_back(message); },
+	.namespace_section = [](const std::wstring *, const std::wstring *, std::wstring *) { return false; },
+	.is_command_list_section = [](const wchar_t *) { return false; },
+	.is_regular_section = [](const wchar_t *s) { return std::wstring_view(s) == L"Settings"; },
+	.allow_lines_without_equals = [](const wchar_t *) { return false; },
+	.allow_duplicate_key = [](const wchar_t *, const wchar_t *) { return false; },
+	.parse_preamble = [](std::wstring *, std::wstring *) { return true; },
+	.warn = [](const std::wstring &message) { warnings.push_back(message); },
 };
 }
 

@@ -106,25 +106,25 @@ bool IsSettings(const wchar_t *section)
 void TestIniParsing()
 {
 	const IniParsePolicy policy = {
-		[](const std::wstring *section, const std::wstring *source, std::wstring *out) {
+		.namespace_section = [](const std::wstring *section, const std::wstring *source, std::wstring *out) {
 			if (!IsCommandList(section->c_str()))
 				return false;
 
 			*out = L"CommandList\\" + *source + L"\\" + section->substr(11);
 			return true;
 		},
-		IsCommandList,
-		IsSettings,
-		IsCommandList,
-		[](const wchar_t *, const wchar_t *) { return false; },
-		[](std::wstring *line, std::wstring *source) {
+		.is_command_list_section = IsCommandList,
+		.is_regular_section = IsSettings,
+		.allow_lines_without_equals = IsCommandList,
+		.allow_duplicate_key = [](const wchar_t *, const wchar_t *) { return false; },
+		.parse_preamble = [](std::wstring *line, std::wstring *source) {
 			if (*line == L"condition = 0")
 				return false;
 			if (*line == L"namespace = renamed")
 				*source = L"renamed";
 			return true;
 		},
-		[](const std::wstring &message) { warnings.push_back(message); },
+		.warn = [](const std::wstring &message) { warnings.push_back(message); },
 	};
 
 	IniSections sections;
@@ -371,13 +371,13 @@ void TestIniHost()
 	};
 
 	const IniCommandLine line = {
-		L"CommandListMain", L"run", nullptr, nullptr, nullptr, nullptr,
-		nullptr, nullptr, nullptr,
+		.section = L"CommandListMain", .key = L"run", .value = nullptr, .raw = nullptr, .destination = nullptr, .explicit_destination = nullptr,
+		.pre = nullptr, .post = nullptr, .name_space = nullptr,
 	};
 	EXPECT_TRUE(host::ParseCommandListLine(line, table));
 	EXPECT_TRUE(!host::ParseCommandListLine(
-			{L"CommandListMain", L"other", nullptr, nullptr, nullptr,
-			 nullptr, nullptr, nullptr, nullptr}, table));
+			{.section = L"CommandListMain", .key = L"other", .value = nullptr, .raw = nullptr, .destination = nullptr,
+			 .explicit_destination = nullptr, .pre = nullptr, .post = nullptr, .name_space = nullptr}, table));
 	EXPECT_TRUE(host_hits.size() == 1);
 
 	// Settings getters over a hand-built section. GetIniInt/Bool/Float read

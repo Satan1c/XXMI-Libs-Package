@@ -58,8 +58,8 @@ void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptPr
 			}
 		}
 
-		if (parse({section, command_key, &value, &raw, destination, explicit_destination,
-				&pre, post, &entry.ini_namespace}))
+		if (parse({.section = section, .key = command_key, .value = &value, .raw = &raw, .destination = destination, .explicit_destination = explicit_destination,
+				.pre = &pre, .post = post, .name_space = &entry.ini_namespace}))
 			continue;
 
 		// Unknown persistent entries are reported separately by the host.

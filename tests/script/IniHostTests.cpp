@@ -74,9 +74,9 @@ int main()
 	// ever reaching the evaluator:
 	eval_calls = 0;
 	struct KW { const wchar_t *text; bool expect; } keywords[] = {
-		{L"1", true}, {L"true", true}, {L"on", true}, {L"yes", true},
-		{L"0", false}, {L"false", false}, {L"off", false}, {L"no", false},
-		{L"TRUE", true}, {L"On", true}, {L"NO", false}, {L"Off", false},
+		{.text = L"1", .expect = true}, {.text = L"true", .expect = true}, {.text = L"on", .expect = true}, {.text = L"yes", .expect = true},
+		{.text = L"0", .expect = false}, {.text = L"false", .expect = false}, {.text = L"off", .expect = false}, {.text = L"no", .expect = false},
+		{.text = L"TRUE", .expect = true}, {.text = L"On", .expect = true}, {.text = L"NO", .expect = false}, {.text = L"Off", .expect = false},
 	};
 	for (const auto &kw : keywords) {
 		sections[L"s"].kv_map[L"b"] = kw.text;
