@@ -103,7 +103,6 @@ private:
 		return true;
 	}
 
-private:
 	NamespaceState state_ = NamespaceState::Waiting;
 };
 

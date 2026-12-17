@@ -14,7 +14,6 @@ class Override;
 // The local saves in each individual override do not guarantee this.
 class OverrideGlobalSaveParam
 {
-private:
 	float save;
 	int refcount;
 public:

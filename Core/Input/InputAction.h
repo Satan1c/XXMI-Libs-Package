@@ -25,7 +25,6 @@ public:
 
 // Adds auto-repeat to a key binding.
 class RepeatingInputAction : public virtual InputAction {
-private:
 	int repeatRate = 8;			// repeats per second
 	std::uint64_t lastTick = 0;
 
@@ -36,7 +35,6 @@ public:
 
 // Adds delays to the activation of a key binding.
 class DelayedInputAction : public virtual InputAction {
-private:
 	int delay_down, delay_up;
 	bool effective_state;
 	std::uint64_t state_change_time;
