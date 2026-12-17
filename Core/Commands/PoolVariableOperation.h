@@ -26,6 +26,8 @@ public:
 	enum class TargetKind { VARIABLE, POOL };
 	TargetKind target_kind = TargetKind::VARIABLE;
 
+	ContextAction enter_command;  // EnterD3D11Command(context, false): flush the pending binds
+
 	// For VARIABLE: the single variable to set,
 	// resolved on each run (dst.GetPoolVariable(state, true)):
 	std::function<ScriptVariable*(ExecutionContext &)> resolve_variable;
@@ -45,6 +47,9 @@ public:
 	// Injected variable, pool size and analyse flag are called on each run, so one instance is thread-safe:
 	void run(ExecutionContext &context) override
 	{
+		if (enter_command)
+			enter_command(context);
+
 		const bool analyse = analyse_frame();
 
 		// The target is resolved before the expression runs, as the original did:

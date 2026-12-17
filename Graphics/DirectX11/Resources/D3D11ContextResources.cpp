@@ -62,7 +62,11 @@ HRESULT xxmi::d3d11::D3D11Context::ComputeDHash(ID3D11Texture2D* texture, UINT m
 	if (!mDHasher.IsInitialized())
 		return E_FAIL;
 
-	return mDHasher.ComputeHash(GetPassThroughOrigContext1(), texture, mipLevel, srvFormat, outHash);
+	// The hasher restores the compute stage itself, but it binds on the original context, so the mirror is not told.
+	const HRESULT hr = mDHasher.ComputeHash(GetPassThroughOrigContext1(), texture, mipLevel, srvFormat, outHash);
+	mTracker.MarkStageUnknown(Stage::CS);
+
+	return hr;
 }
 
 bool xxmi::d3d11::D3D11Context::MapDenyCPURead(

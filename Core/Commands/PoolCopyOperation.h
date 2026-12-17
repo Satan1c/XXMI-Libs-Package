@@ -20,6 +20,7 @@ public:
 	SourceKind src_kind;
 
 	// Injected pool actions (backend resolves the ResourceCopyTarget):
+	ContextAction enter_command;            // EnterD3D11Command(context, false): flush the pending binds
 	ContextAction invalidate_resolved;      // invalidate_resolved_resources(state)
 	ContextAction copy_pool_to_pool;        // CopyPoolToPool body (metadata/ref + failed_root)
 	ContextAction reset_elements_resource;  // ResetElements(ResetType::Resource)
@@ -37,6 +38,9 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
+		if (enter_command)
+			enter_command(context);
+
 		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 

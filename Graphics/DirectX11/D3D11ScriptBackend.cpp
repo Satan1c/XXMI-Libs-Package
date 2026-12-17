@@ -397,9 +397,10 @@ void FlushD3D11ScriptState(CommandListState* state)
 
 // An empty list leaves the context exactly as it found it:
 // no state to set up, nothing to resolve, nothing to flush.
-static bool RunHasNothingToDo(CommandList *command_list)
+// Binds pending on the context are the exception, since a run flushes them on its way out.
+static bool RunHasNothingToDo(xxmi::d3d11::D3D11Context *context, CommandList *command_list)
 {
-	return command_list->empty();
+	return command_list->empty() && context->mPendingBinds.Empty();
 }
 
 static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
@@ -411,7 +412,7 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		bool post,
 		xxmi::GraphicsEventType event_type)
 {
-	if (RunHasNothingToDo(command_list))
+	if (RunHasNothingToDo(context, command_list))
 		return;
 
 	CommandListState state({xxmi::GraphicsApi::DirectX11, event_type, call_info});
@@ -425,6 +426,8 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	state.view = view;
 	state.post = post;
 
+	PendingBindsRun run(context->mPendingBinds);
+
 	// Every resource this run reads is resolved once,
 	// however many conditions and properties ask for it, until something binds:
 	ResolvedResourceScope resolved(&state);
@@ -433,6 +436,11 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		UpdateInputLayout(command_list->ini_section.c_str(), &state);
 
 	RunD3D11Script(command_list, &state);
+
+	// An aborted list and the recursion limit leave binds pending as well:
+	// nothing outside a run may find one, other than a draw that holds them for its next run.
+	if (!context->mPendingBinds.KeptAtRunEnd())
+		FlushD3D11ScriptSlots(&state);
 
 	FlushD3D11ScriptState(&state);
 }
@@ -489,7 +497,7 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 	ID3D11Resource *res = nullptr;
 
 	// Before GetResource(), whose AddRef and Release are the cost being skipped:
-	if (RunHasNothingToDo(command_list))
+	if (RunHasNothingToDo(context, command_list))
 		return;
 
 	if (view)
@@ -564,4 +572,14 @@ bool CommandListState::ScriptLogEnabled() const
 {
 	// FrameAnalysisLog only writes in these two cases, so anything else would be dropped:
 	return G->analysis.analyse_frame || gLogVerbosity >= LogVerbosity::DEBUG;
+}
+
+CommandListState *EnterD3D11Command(xxmi::ExecutionContext &context, bool keeps_binds)
+{
+	CommandListState *state = &as_d3d11_state(context);
+
+	if (!state->mContext->mPendingBinds.Empty() && !keeps_binds)
+		FlushD3D11ScriptSlots(state);
+
+	return state;
 }
