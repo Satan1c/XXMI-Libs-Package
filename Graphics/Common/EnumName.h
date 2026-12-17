@@ -43,7 +43,7 @@ namespace core {
 // read one char past the NUL of the shorter side, harmless for
 // NUL-terminated tables but not repeated here).
 template <class CharT>
-int enum_icmp_range(const CharT *a, const CharT *b, size_t len)
+int enum_icmp_range(const CharT *a, const CharT *b, const size_t len)
 {
 	for (size_t i = 0; i < len; i++) {
 		const int ca = towlower(a[i]);
@@ -118,7 +118,7 @@ T1 lookup_enum_name(const EnumName_t<T1, T2> *enum_names, T3 val)
 // for the existing call sites; new code should prefer these.
 
 template <class T1, class T2, class T3 = const wchar_t*>
-T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, size_t count, T3 name, size_t len, T2 def, bool *found = nullptr)
+T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, const size_t count, T3 name, size_t len, T2 def, bool *found = nullptr)
 {
 	for (size_t i = 0; i < count; i++) {
 		if (!enum_names[i].name)
@@ -147,7 +147,7 @@ T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, size_t count, T3 name, 
 }
 
 template <class T1, class T2, class T3 = int>
-T1 lookup_enum_name(const EnumName_t<T1, T2> *enum_names, size_t count, T3 val)
+T1 lookup_enum_name(const EnumName_t<T1, T2> *enum_names, const size_t count, T3 val)
 {
 	for (size_t i = 0; i < count; i++) {
 		if (!enum_names[i].name)
