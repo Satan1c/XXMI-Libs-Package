@@ -57,7 +57,7 @@ void reset_world()
 
 KeyOverride make_key(const KeyOverrideType type, float target, const int transition = 0, const int release_transition = 0,
 		const TransitionType transition_type = TransitionType::LINEAR,
-		ExpressionNodePtr condition = nullptr)
+		const ExpressionNodePtr &condition = nullptr)
 {
 	OverrideParams params{{kX, target}};
 	OverrideVars vars;

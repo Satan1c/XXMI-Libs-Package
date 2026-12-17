@@ -244,7 +244,7 @@ private:
 
 	// Outside a command list only some operands can be read:
 	// one that cannot is skipped, as if it did not match.
-	ExpressionNodePtr resolve(const OperandStage stage)
+	ExpressionNodePtr resolve(const OperandStage stage) const
 	{
 		std::shared_ptr<OperandNode> node = registry.resolve(stage, token, context);
 
