@@ -127,7 +127,7 @@ bool ShaderRegexPattern::named_group_overlaps(ShaderRegexTemps &other_set)
 	return intersection.size() != 0;
 }
 
-bool ShaderRegexPattern::matches(std::string *asm_text)
+bool ShaderRegexPattern::matches(std::string *asm_text) const
 {
 	pcre2_match_data *match_data = nullptr;
 	bool match = false;
@@ -167,9 +167,9 @@ static void replacement_search_and_replace(std::string &str, std::string *search
 	}
 }
 
-static void substitute_temp_regs(std::string &replacement, ShaderRegexTemps *temp_regs, unsigned dcl_temps)
+static void substitute_temp_regs(std::string &replacement, const ShaderRegexTemps *temp_regs, unsigned dcl_temps)
 {
-	ShaderRegexTemps::iterator i;
+	ShaderRegexTemps::const_iterator i;
 	unsigned tmp_reg = dcl_temps;
 	std::string search_str, repl_str;
 
@@ -184,7 +184,7 @@ static void substitute_temp_regs(std::string &replacement, ShaderRegexTemps *tem
 	}
 }
 
-bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_regs, unsigned dcl_temps)
+bool ShaderRegexPattern::patch(std::string *asm_text, const ShaderRegexTemps *temp_regs, unsigned dcl_temps) const
 {
 	pcre2_match_data *match_data = nullptr;
 	PCRE2_SIZE est_size, output_size;
@@ -256,10 +256,10 @@ out_free:
 	return patch;
 }
 
-void ShaderRegexGroup::apply_regex_patterns(std::string *asm_text, bool *match, bool *patch)
+void ShaderRegexRule::apply_regex_patterns(std::string *asm_text, bool *match, bool *patch) const
 {
-	ShaderRegexPatterns::iterator i;
-	ShaderRegexPattern *pattern;
+	ShaderRegexPatterns::const_iterator i;
+	const ShaderRegexPattern *pattern;
 	unsigned dcl_temps = 0;
 
 	// Match defaults to true so that if there are no patterns we can still
@@ -512,37 +512,49 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, std::
 	}
 }
 
+// Matches and patches asm_text with one rule, for both the groups and the snapshot of them.
+// Returns true when the rule matched.
+static bool match_shader_regex_rule(const ShaderRegexRule &rule, std::string *asm_text, const std::string &shader_model,
+		UINT64 hash, std::wstring *tagline, bool *patched)
+{
+	bool match, patch;
+
+	// Skip group without matching shader model.
+	if (!rule.shader_models.count(shader_model))
+		return false;
+
+	// Match/patch only ShaderRegEx with Pattern.
+	if (rule.patterns.empty())
+		return true;
+
+	// Run patch.
+	rule.apply_regex_patterns(asm_text, &match, &patch);
+	if (!match)
+		return false;
+
+	LogDebug("ShaderRegex: %s %016I64x matches [%S]\n", shader_model.c_str(), hash, rule.ini_section.c_str());
+	*patched = *patched || patch;
+
+	// Append section to patch sequence.
+	if (patch && tagline)
+		tagline->append(std::wstring(L"[") + rule.ini_section + std::wstring(L"]"));
+
+	return true;
+}
+
 bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result)
 {
 	ShaderRegexGroups::iterator i;
 	ShaderRegexGroup *group;
 	bool patched = false;
-	bool match, patch;
 	vector<uint32_t> match_ids;
 	uint32_t j;
 
 	for (i = shader_regex_groups.begin(), j = 0; i != shader_regex_groups.end(); i++, j++) {
 		group = &i->second;
 
-		// Skip group without matching shader model.
-		if (!group->shader_models.count(*shader_model)) {
+		if (!match_shader_regex_rule(*group, asm_text, *shader_model, hash, tagline, &patched))
 			continue;
-		}
-
-		// Match/patch only ShaderRegEx with Pattern.
-		if (!group->patterns.empty()) {
-			// Run patch.
-			group->apply_regex_patterns(asm_text, &match, &patch);
-			if (!match)
-				continue;
-
-			LogInfo("ShaderRegex: %s %016I64x matches [%S]\n", shader_model->c_str(), hash, group->ini_section.c_str());
-			patched = patched || patch;
-
-			// Append section to patch sequence.
-			if (patch && tagline)
-				tagline->append(std::wstring(L"[") + group->ini_section + std::wstring(L"]"));
-		}
 
 		match_ids.push_back(j);
 
@@ -560,4 +572,48 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 		save_shader_regex_cache_meta(hash, shader_type, &match_ids, patched, asm_text, tagline);
 
 	return patched;
+}
+
+ShaderRegexMatches match_shader_regex_rules(const ShaderRegexRules &rules, std::string *asm_text,
+		const std::string &shader_model, UINT64 hash)
+{
+	ShaderRegexMatches matches;
+	uint32_t j = 0;
+
+	for (const ShaderRegexRule &rule : rules.groups) {
+		if (match_shader_regex_rule(rule, asm_text, shader_model, hash, &matches.tagline, &matches.patched))
+			matches.match_ids.push_back(j);
+		j++;
+	}
+
+	return matches;
+}
+
+void link_shader_regex_matches(const std::vector<uint32_t> &match_ids, UINT64 hash)
+{
+	for (uint32_t match_id : match_ids)
+		shader_regex_group_index[match_id]->link_command_lists_and_filter_index(hash);
+}
+
+namespace {
+	// Guarded by G->locks.mCriticalSection: readers hold it and a reload publishes under it.
+	std::shared_ptr<const ShaderRegexRules> published_rules;
+	uint64_t published_rules_serial = 0;
+}
+
+std::shared_ptr<const ShaderRegexRules> shader_regex_rules_snapshot()
+{
+	return published_rules;
+}
+
+void publish_shader_regex_rules()
+{
+	auto rules = std::make_shared<ShaderRegexRules>();
+
+	rules->serial = ++published_rules_serial;
+	rules->groups.reserve(shader_regex_groups.size());
+	for (const auto &group : shader_regex_groups)
+		rules->groups.push_back(group.second);
+
+	published_rules = std::move(rules);
 }

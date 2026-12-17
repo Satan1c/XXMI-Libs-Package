@@ -44,7 +44,7 @@ inline bool find_dcl_end(std::string *asm_text, size_t *dcl_end_pos)
 	return true;
 }
 
-inline bool insert_declarations(std::string *asm_text, ShaderRegexDeclarations *declarations)
+inline bool insert_declarations(std::string *asm_text, const ShaderRegexDeclarations *declarations)
 {
 	std::string insert_str;
 	size_t dcl_end;
