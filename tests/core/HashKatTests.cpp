@@ -64,7 +64,7 @@ int main()
 
 	int floor64 = 64;
 	for (int b = 0; b < 32; b++) {
-		const int pc = PopCount64(HashPointer(reinterpret_cast<const void*>(1ull << b)) ^ HashPointer(0));
+		const int pc = PopCount64(HashPointer(reinterpret_cast<const void*>(1ull << b)) ^ HashPointer(nullptr));
 		if (pc < floor64) floor64 = pc;
 	}
 	EXPECT_TRUE(floor64 >= 36); // observed floor; do not "fix" to 16
