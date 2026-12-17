@@ -3,7 +3,6 @@
 #include "../../Core/Sound/SoundValues.h"
 #include "tests/test_support.h"
 
-#include <cmath>
 #include <limits>
 
 using namespace xxmi::core;

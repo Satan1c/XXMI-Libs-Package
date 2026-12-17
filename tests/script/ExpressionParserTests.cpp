@@ -4,7 +4,6 @@
 #include "tests/test_support.h"
 
 #include <cmath>
-#include <cfloat>
 #include <string>
 
 using namespace xxmi;

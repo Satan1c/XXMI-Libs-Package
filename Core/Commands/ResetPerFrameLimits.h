@@ -7,7 +7,6 @@
 #include "ScriptCommand.h"
 #include "../Runtime/ExecutionContext.h"
 
-#include <string>
 
 namespace xxmi {
 

@@ -2,7 +2,6 @@
 #include "../../Core/Sound/WavDiagnosis.h"
 #include "tests/test_support.h"
 
-#include <cstring>
 
 using namespace xxmi::core;
 

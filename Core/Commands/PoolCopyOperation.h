@@ -9,7 +9,6 @@
 
 #include "ContextAction.h"
 
-#include <string>
 
 namespace xxmi {
 

@@ -6,7 +6,6 @@
 #include "../support/RuntimeBackendStubs.h"
 
 #include <cassert>
-#include <cfloat>
 #include <cmath>
 
 using namespace xxmi;

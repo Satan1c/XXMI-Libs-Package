@@ -9,7 +9,6 @@
 #include "tests/test_support.h"
 
 #include <cstdint>
-#include <cstddef>
 #include <cstdio>
 
 using namespace xxmi::core;
