@@ -1059,7 +1059,7 @@ static bool parse_shader_regex_section_pattern(const std::wstring *section_id, c
 	{
 		uint32_t all_options = 0;
 		if (regex_pattern->regex &&
-				pcre2_pattern_info(regex_pattern->regex, PCRE2_INFO_ALLOPTIONS, &all_options) == 0)
+				pcre2_pattern_info(regex_pattern->regex.get(), PCRE2_INFO_ALLOPTIONS, &all_options) == 0)
 			LogInfoW(L"  final PCRE2 options for [%ls]: 0x%08x\n", section_id->c_str(), all_options);
 	}
 
@@ -1173,6 +1173,7 @@ static void ParseShaderRegexSections()
 	size_t namespace_endpos = 0;
 	uint32_t hash = 0;
 
+	begin_shader_regex_compile_cache_reload();
 	shader_regex_group_index.clear();
 	shader_regex_groups.clear();
 
@@ -1242,6 +1243,7 @@ static void ParseShaderRegexSections()
 		IniWarningW(L"Disabling entire shader regex group\n - [%ls]\n", subsection_names[0].c_str());
 		delete_regex_group(&subsection_names[0]);
 	}
+	finish_shader_regex_compile_cache_reload();
 
 	// When we load ShaderRegex metadata from the cache we need to look up
 	// the command lists and filter_index from the data structures. The
