@@ -96,7 +96,7 @@ static const Section AllowLinesWithoutEquals[] = {
 // section whose name starts with the prefix (the original if-chain matched
 // any section starting with "key", which also covered namespaced forms);
 // an exact entry matches the whole section name. Keys are compared
-// case-insensitively; a NULL key list allows any duplicate key.
+// case-insensitively; a null key list allows any duplicate key.
 struct DuplicateKeyWhitelist {
 	const wchar_t *section;
 	bool exact;
@@ -231,7 +231,7 @@ static bool get_section_path(const IniSections *custom_ini_sections, const wchar
 
 	try {
 		entry = &custom_ini_sections->at(wstring(section));
-	} catch (std::out_of_range) {
+	} catch (const std::out_of_range &) {
 		return false;
 	}
 

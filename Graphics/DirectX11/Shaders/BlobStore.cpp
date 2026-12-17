@@ -52,7 +52,7 @@ bool BlobStore::ensure_open(bool create)
 	f = CreateFile(path.c_str(),
 			GENERIC_READ | GENERIC_WRITE,
 			FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
-			create ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+			create ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		LogWarning("BlobStore: ensure_open(%S, create=%d) FAILED (last error %u)\n",
 				path.c_str(), (int)create, (unsigned)GetLastError());
@@ -68,7 +68,7 @@ bool BlobStore::validate(uint64_t expected_size) const
 	if (!expected_size)
 		return true;
 
-	HANDLE h = CreateFile(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	HANDLE h = CreateFile(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (h == INVALID_HANDLE_VALUE)
 		return false;
 
@@ -111,14 +111,14 @@ bool BlobStore::append(const uint8_t *data, size_t size, uint64_t *out_offset)
 
 	LARGE_INTEGER li;
 	li.QuadPart = (LONGLONG)offset;
-	if (!SetFilePointerEx(f, li, NULL, FILE_BEGIN)) {
+	if (!SetFilePointerEx(f, li, nullptr, FILE_BEGIN)) {
 		LogWarning("BlobStore: append SetFilePointerEx(%Iu) FAILED (last error %u)\n",
 				(uint64_t)offset, (unsigned)GetLastError());
 		return false;
 	}
 
 	DWORD wrote;
-	if (size && (!WriteFile(f, data, (DWORD)size, &wrote, NULL) || wrote != size)) {
+	if (size && (!WriteFile(f, data, (DWORD)size, &wrote, nullptr) || wrote != size)) {
 		LogWarning("BlobStore: append WriteFile(%Iu) FAILED (last error %u)\n",
 				(uint64_t)size, (unsigned)GetLastError());
 		return false;
@@ -126,7 +126,7 @@ bool BlobStore::append(const uint8_t *data, size_t size, uint64_t *out_offset)
 
 	while (pad) {
 		size_t chunk = (std::min)(pad, sizeof(zeros));
-		if (!WriteFile(f, zeros, (DWORD)chunk, &wrote, NULL) || wrote != chunk) {
+		if (!WriteFile(f, zeros, (DWORD)chunk, &wrote, nullptr) || wrote != chunk) {
 			LogWarning("BlobStore: append pad WriteFile FAILED (last error %u)\n",
 					(unsigned)GetLastError());
 			return false;
@@ -151,7 +151,7 @@ bool BlobStore::read_exact(uint64_t offset, uint32_t size, uint8_t *dst)
 
 	LARGE_INTEGER li;
 	li.QuadPart = (LONGLONG)offset;
-	if (!SetFilePointerEx(f, li, NULL, FILE_BEGIN)) {
+	if (!SetFilePointerEx(f, li, nullptr, FILE_BEGIN)) {
 		LogWarning("BlobStore: read SetFilePointerEx(%Iu) FAILED (last error %u)\n",
 				(uint64_t)offset, (unsigned)GetLastError());
 		return false;
@@ -161,7 +161,7 @@ bool BlobStore::read_exact(uint64_t offset, uint32_t size, uint8_t *dst)
 	while (done < size) {
 		DWORD chunk = (std::min<DWORD>)(size - done, exact_read_chunk_size());
 		DWORD got = 0;
-		BOOL ok = ReadFile(f, dst + done, chunk, &got, NULL);
+		BOOL ok = ReadFile(f, dst + done, chunk, &got, nullptr);
 		if (!ok || !got) {
 			DWORD error = ok ? ERROR_HANDLE_EOF : GetLastError();
 			LogWarning("BlobStore: exact read failed (%u bytes at %Iu, last error %u)\n",
@@ -200,7 +200,7 @@ bool BlobStore::read(uint64_t offset, uint32_t size, uint8_t *dst)
 
 	LARGE_INTEGER li;
 	li.QuadPart = (LONGLONG)offset;
-	if (!SetFilePointerEx(f, li, NULL, FILE_BEGIN)) {
+	if (!SetFilePointerEx(f, li, nullptr, FILE_BEGIN)) {
 		LogWarning("BlobStore: read SetFilePointerEx(%Iu) FAILED (last error %u)\n",
 				(uint64_t)offset, (unsigned)GetLastError());
 		return false;
@@ -223,7 +223,7 @@ bool BlobStore::read(uint64_t offset, uint32_t size, uint8_t *dst)
 	size_t to_read = (size_t)(std::min)(forward ? (std::max)(want, ahead) : want,
 			blob_logical_end - offset);
 	window.resize(to_read);
-	if (!ReadFile(f, window.data(), (DWORD)to_read, &got, NULL) || got != to_read) {
+	if (!ReadFile(f, window.data(), (DWORD)to_read, &got, nullptr) || got != to_read) {
 		LogWarning("BlobStore: read ReadFile(%Iu@%Iu) FAILED (last error %u)\n",
 				(uint64_t)to_read, (uint64_t)offset, (unsigned)GetLastError());
 		window_valid = false;
@@ -245,7 +245,7 @@ bool blob_store_metadata_write(const wchar_t *path, const void *data, size_t siz
 	std::wstring tmp(path);
 	tmp += L".tmp";
 
-	HANDLE f = CreateFile(tmp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+	HANDLE f = CreateFile(tmp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		LogWarning("BlobStore: metadata write create %S FAILED (last error %u)\n",
 				tmp.c_str(), (unsigned)GetLastError());
@@ -253,7 +253,7 @@ bool blob_store_metadata_write(const wchar_t *path, const void *data, size_t siz
 	}
 
 	DWORD written = 0;
-	bool ok = !size || (WriteFile(f, data, (DWORD)size, &written, NULL) && written == size);
+	bool ok = !size || (WriteFile(f, data, (DWORD)size, &written, nullptr) && written == size);
 	if (ok)
 		ok = !!FlushFileBuffers(f);
 	CloseHandle(f);
@@ -277,7 +277,7 @@ bool blob_store_metadata_read(const wchar_t *path, std::vector<uint8_t> *out)
 {
 	out->clear();
 
-	HANDLE f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	HANDLE f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE)
 		return false;
 
@@ -287,7 +287,7 @@ bool blob_store_metadata_read(const wchar_t *path, std::vector<uint8_t> *out)
 
 	if (GetFileSizeEx(f, &size) && size.QuadPart >= 0 && (uint64_t)size.QuadPart <= BLOB_STORE_METADATA_MAX) {
 		out->resize((size_t)size.QuadPart);
-		ok = out->empty() || (ReadFile(f, out->data(), (DWORD)out->size(), &read_bytes, NULL)
+		ok = out->empty() || (ReadFile(f, out->data(), (DWORD)out->size(), &read_bytes, nullptr)
 				&& read_bytes == out->size());
 	}
 

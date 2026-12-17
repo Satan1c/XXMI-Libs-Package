@@ -648,7 +648,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 	// so the ShaderHacker can edit the line and reload and have it live.
 	headerLine = utf8_first_line_to_wstring(std::span<const char>(srcData.data(), srcData.size()));
 
-	// pCode on return == NULL for error cases, valid if made it this far.
+	// pCode on return == nullptr for error cases, valid if made it this far.
 	*pCode = pByteCode;
 
 	return true;

@@ -611,7 +611,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopySubresourceRegion(THIS_
 	 UpdateTextureSubresourceStateFromCopy(pDstResource, DstSubresource, replaceDstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox);
 
 	// We only update the destination resource hash when the entire
-	// subresource 0 is updated and pSrcBox is NULL. We could check if the
+	// subresource 0 is updated and pSrcBox is nullptr. We could check if the
 	// pSrcBox fills the entire resource, but if the game is using pSrcBox
 	// it stands to reason that it won't always fill the entire resource
 	// and the hashes might be less predictable. Possibly something to
@@ -661,7 +661,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
 				0, 0,                   // DstY, DstZ (must be 0 for buffer)
 				pSrcResource,           // pSrcResource
 				0,                      // SrcSubresource (0 for buffers)
-				nullptr                    // pSrcBox (can be NULL to copy whole buffer)
+				nullptr                    // pSrcBox (can be nullptr to copy whole buffer)
 			);
 
 			if (G->resources.track_texture_updates == 1)
@@ -714,7 +714,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
 		 UpdateTextureSubresourceState(pDstResource, DstSubresource, pDstBox == nullptr, false);
 
 	// We only update the destination resource hash when the entire
-	// subresource 0 is updated and pDstBox is NULL. We could check if the
+	// subresource 0 is updated and pDstBox is nullptr. We could check if the
 	// pDstBox fills the entire resource, but if the game is using pDstBox
 	// it stands to reason that it won't always fill the entire resource
 	// and the hashes might be less predictable. Possibly something to

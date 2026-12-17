@@ -14,8 +14,8 @@ namespace SoundEngine {
 
 	static bool read_head(const std::wstring &path, std::vector<uint8_t> *head, DWORD *error)
 	{
-		HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
-				OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+				OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 		DWORD read = 0;
 
 		if (file == INVALID_HANDLE_VALUE) {
@@ -25,7 +25,7 @@ namespace SoundEngine {
 
 		head->resize(head_size);
 
-		if (!ReadFile(file, head->data(), (DWORD)head->size(), &read, NULL))
+		if (!ReadFile(file, head->data(), (DWORD)head->size(), &read, nullptr))
 			*error = GetLastError();
 
 		CloseHandle(file);

@@ -63,7 +63,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 	LogInfo("    IniParam texture created, handle = %p\n", mIniTexture);
 
 	// Since we need to bind the texture to a shader input, we also need a resource view.
-	// The pDesc is set to NULL so that it will simply use the desc format above.
+	// The pDesc is set to nullptr so that it will simply use the desc format above.
 	LogInfo("  creating IniParam resource view.\n");
 
 	D3D11_SHADER_RESOURCE_VIEW_DESC descRV;

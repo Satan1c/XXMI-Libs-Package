@@ -55,7 +55,7 @@ int enum_icmp_range(const CharT *a, const CharT *b, const size_t len)
 	return 0;
 }
 
-// To use this function be sure to terminate an EnumName_t list with {NULL, 0}
+// To use this function be sure to terminate an EnumName_t list with {nullptr, 0}
 // as it cannot use ArraySize on passed in arrays.
 // Two template parameters: call sites (and explicit instantiations) supply
 // the name and value types; T3 is always deduced from the argument.

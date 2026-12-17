@@ -77,7 +77,7 @@ namespace SoundEngine {
 			engine = std::make_unique<DirectX::AudioEngine>(flags);
 		} catch (const std::exception &e) {
 			LogInfo("Sound: audio engine unavailable: %s\n", e.what());
-			return NULL;
+			return nullptr;
 		}
 
 		// No audio device is not an error:
@@ -96,7 +96,7 @@ namespace SoundEngine {
 	}
 
 	// The wav at this path, loaded on the first ask and cached.
-	// NULL with a logged reason if it will not load,
+	// nullptr with a logged reason if it will not load,
 	// so that a missing file is a silent sound rather than a dead mod.
 	static Sound *load_locked(const std::wstring &path)
 	{
@@ -109,7 +109,7 @@ namespace SoundEngine {
 
 		DirectX::AudioEngine *audio = get_engine();
 		if (!audio)
-			return NULL;
+			return nullptr;
 
 		QueryPerformanceCounter(&before);
 
@@ -122,7 +122,7 @@ namespace SoundEngine {
 			// Remembered as unloadable:
 			// a per draw call sound must not open a missing file every frame.
 			sounds.emplace(key, nullptr);
-			return NULL;
+			return nullptr;
 		}
 
 		LogInfo("Sound: loaded %S: %zu ms of audio, read in %.1fms\n",
@@ -198,7 +198,7 @@ namespace SoundEngine {
 		std::lock_guard<std::mutex> held(lock());
 
 		auto found = sections.find(key_of(name));
-		return found == sections.end() ? NULL : found->second.get();
+		return found == sections.end() ? nullptr : found->second.get();
 	}
 
 	void forget_sounds()
@@ -401,7 +401,7 @@ namespace SoundEngine {
 		}
 		this->start_ms = start_ms;
 
-		HRESULT hr = voice->SubmitSourceBuffer(&buffer, have_wma ? &wma : NULL);
+		HRESULT hr = voice->SubmitSourceBuffer(&buffer, have_wma ? &wma : nullptr);
 		if (FAILED(hr)) {
 			LogInfo("Sound: cannot queue the sound: 0x%08x\n", (unsigned)hr);
 			return false;

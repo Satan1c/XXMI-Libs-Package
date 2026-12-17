@@ -4237,8 +4237,8 @@ static bool IsConversionToStructuredBufferRequired(ID3D11View *view, UINT stride
 
 static ID3D11Buffer *RecreateCompatibleBuffer(
 		wstring *ini_line,
-		ResourceCopyTarget *src, // May be NULL
-		ResourceCopyTarget *dst, // May be NULL
+		ResourceCopyTarget *src, // May be nullptr
+		ResourceCopyTarget *dst, // May be nullptr
 		ID3D11Buffer *src_resource,
 		ID3D11Buffer *dst_resource,
 		ResourcePool *resource_pool,
@@ -4575,7 +4575,7 @@ template <typename ResourceType,
 	>
 static ResourceType* RecreateCompatibleTexture(
 		wstring *ini_line,
-		ResourceCopyTarget *dst, // May be NULL
+		ResourceCopyTarget *dst, // May be nullptr
 		ResourceType *src_resource,
 		ResourceType *dst_resource,
 		ResourcePool *resource_pool,
@@ -4627,8 +4627,8 @@ static ResourceType* RecreateCompatibleTexture(
 
 static void RecreateCompatibleResource(
 		wstring *ini_line,
-		ResourceCopyTarget *src, // May be NULL
-		ResourceCopyTarget *dst, // May be NULL
+		ResourceCopyTarget *src, // May be nullptr
+		ResourceCopyTarget *dst, // May be nullptr
 		ID3D11Resource *src_resource,
 		ID3D11Resource **dst_resource,
 		ResourcePool *resource_pool,
@@ -5640,7 +5640,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 	if (!src_info.resource) {
 		COMMAND_LIST_LOG(state, "  Copy source was NULL\n");
 		if (!(options & ResourceCopyOptions::UNLESS_NULL)) {
-			// Still set destination to NULL - if we are copying a
+			// Still set destination to nullptr - if we are copying a
 			// resource we generally expect it to be there, and
 			// this will make errors more obvious if we copy
 			// something that doesn't exist. This behaviour can be
@@ -5871,7 +5871,7 @@ void ResourceCopyOperation::BindCopyResult(CommandListState* state, ResourceCopy
 		// a copy's destination resource was created to match it,
 		// and a reference is the source resource.
 		dst_info->view = CreateCompatibleView(&dst_target, dst_info->resource, state, src_info, options);
-		// Not checking for NULL return as view's are not applicable to
+		// Not checking for nullptr return as view's are not applicable to
 		// all types. Legitimate failures are logged.
 		*cache.view = dst_info->view;
 	}
@@ -6080,7 +6080,7 @@ struct SlotRangeBindings {
 	}
 
 	// The slot's contents as a copy from it needs them, matching what
-	// GetResource() hands a single slot operation. AddRef'd, may be NULL:
+	// GetResource() hands a single slot operation. AddRef'd, may be nullptr:
 	ID3D11Resource* Resource(unsigned index) const
 	{
 		ID3D11Resource *resource = nullptr;

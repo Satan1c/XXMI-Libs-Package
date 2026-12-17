@@ -242,7 +242,7 @@ static wstring lookup_enum_bit_names(EnumName_t<const wchar_t*, T2> const *enum_
 // Parses an option string of names given by enum_names. The enum used with
 // this function should have an INVALID entry, other flags declared as powers
 // of two, and the SENSIBLE_ENUM macro used to enable the bitwise and logical
-// operators. As above, the EnumName_t list must be terminated with {NULL, 0}
+// operators. As above, the EnumName_t list must be terminated with {nullptr, 0}
 //
 // If you wish to parse an option string that contains exactly one unrecognised
 // argument, provide a pointer to a pointer in the 'unrecognised' field and the
