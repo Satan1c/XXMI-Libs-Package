@@ -2144,6 +2144,102 @@ void find_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverri
 	}
 }
 
+// Counted like the match list lookups above, with a hit when any candidate matched.
+static void start_candidates_lookup_profiling(Profiling::State *profiling_state)
+{
+	if (Profiling::mode != Profiling::Mode::SUMMARY)
+		return;
+
+	Profiling::texture_override_candidates_lookup_overhead.count++;
+	Profiling::start(profiling_state);
+}
+
+static void end_candidates_lookup_profiling(Profiling::State *profiling_state, bool matched)
+{
+	if (Profiling::mode != Profiling::Mode::SUMMARY)
+		return;
+
+	Profiling::end(profiling_state, &Profiling::texture_override_candidates_lookup_overhead);
+	if (matched)
+		Profiling::texture_override_candidates_lookup_overhead.hits++;
+}
+
+static bool scan_fuzzy_filter_index(TextureOverrideCandidates *candidates, DrawCallInfo *call_info, xxmi::core::FilterIndexLookup *lookup)
+{
+	return lookup->ScanBackwards(candidates->fuzzy_matches,
+		[call_info](TextureOverride *to) { return matches_draw_info(to, call_info); },
+		[](const TextureOverride *to) { return to->filter_index; });
+}
+
+static bool scan_hash_filter_index(TextureOverrideCandidates *candidates, DrawCallInfo *call_info, xxmi::core::FilterIndexLookup *lookup)
+{
+	if (!candidates->hash_matches)
+		return false;
+
+	return lookup->ScanBackwards(*candidates->hash_matches,
+		[call_info](TextureOverride &to) { return matches_draw_info(&to, call_info); },
+		[](const TextureOverride &to) { return to.filter_index; });
+}
+
+xxmi::core::FilterIndexLookup find_texture_override_filter_index_for_resource(ID3D11Resource *resource, DrawCallInfo *call_info)
+{
+	xxmi::core::FilterIndexLookup lookup;
+
+	if (G->shaders_d3d11.mTextureOverrideMap.empty() && G->shaders_d3d11.mFuzzyTextureOverrides.empty())
+		return lookup;
+
+	Profiling::State profiling_state;
+	start_candidates_lookup_profiling(&profiling_state);
+
+	// Same candidates and same lock as find_texture_overrides_for_resource:
+	// resources without handle info match nothing.
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
+	if (candidates) {
+		lookup = xxmi::core::FindFilterIndex(
+			[&](xxmi::core::FilterIndexLookup &l) { return scan_fuzzy_filter_index(candidates, call_info, &l); },
+			[&](xxmi::core::FilterIndexLookup &l) { return scan_hash_filter_index(candidates, call_info, &l); });
+	}
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
+	end_candidates_lookup_profiling(&profiling_state, lookup.any_match);
+
+	return lookup;
+}
+
+bool find_fuzzy_filter_index_for_resource(ID3D11Resource *resource, DrawCallInfo *call_info, xxmi::core::FilterIndexLookup *lookup)
+{
+	if (G->shaders_d3d11.mFuzzyTextureOverrides.empty())
+		return false;
+
+	bool found = false;
+
+	Profiling::State profiling_state;
+	start_candidates_lookup_profiling(&profiling_state);
+
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
+	if (candidates)
+		found = scan_fuzzy_filter_index(candidates, call_info, lookup);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
+	end_candidates_lookup_profiling(&profiling_state, lookup->any_match);
+
+	return found;
+}
+
+bool find_filter_index_by_hash_from_fuzzy_matches(ID3D11Resource *resource, uint32_t region_hash, TextureOverrideFuzzyMatches *fuzzy_matches, DrawCallInfo *call_info, xxmi::core::FilterIndexLookup *lookup)
+{
+	// Same fallback as the full lookup: no region hash, match by the resource hash.
+	const uint32_t hash = region_hash ? region_hash : get_hash_for_resource(resource);
+	if (!hash)
+		return false;
+
+	return lookup->ScanBackwards(*fuzzy_matches,
+		[hash, call_info](const TextureOverrideFuzzyMatch &m) { return m.hash == hash && matches_draw_info(m.texture_override, call_info); },
+		[](const TextureOverrideFuzzyMatch &m) { return m.texture_override->filter_index; });
+}
+
 bool TextureOverrideLess(const struct TextureOverride &lhs, const struct TextureOverride &rhs)
 {
 	// For texture create time overrides we want the highest priority
