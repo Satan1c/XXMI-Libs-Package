@@ -31,7 +31,7 @@ public:
 	std::map<OverrideParam, OverrideTransitionParam> params;
 	std::map<ScriptVariable*, OverrideTransitionParam> vars;
 
-	void ScheduleTransition(OverrideParams *targets, OverrideVars *vars,
+	void ScheduleTransition(OverrideParams *targets, OverrideVars *var_targets,
 			int time, TransitionType transition_type);
 	static void UpdatePresets();
 	void UpdateTransitions();

@@ -39,7 +39,7 @@ class DelayedInputAction : public virtual InputAction {
 	bool effective_state;
 	std::uint64_t state_change_time;
 public:
-	DelayedInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int delayDown, int delayUp);
+	DelayedInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int delay_down, int delay_up);
 	bool Dispatch() override;
 };
 
