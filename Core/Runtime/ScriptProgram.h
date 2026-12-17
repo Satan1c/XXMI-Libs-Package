@@ -42,6 +42,8 @@ public:
 	bool SetSourceCommandList(ScriptProgram* source);
 	ScriptProgram* ResolveCommandList();
 	bool noop();
+	// What the runtime skips: a list that resolves to no commands, runtime populated or not.
+	bool empty();
 
 private:
 	ScriptProgram* source_command_list = nullptr;

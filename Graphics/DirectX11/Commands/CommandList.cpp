@@ -35,6 +35,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <sstream>
 #include <string_view>
 #include "../D3D11Device.h"
@@ -383,7 +384,7 @@ static CustomResource* pool_element(CustomResourcePool *pool, int pool_first, un
 
 void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	ResourceCopyTarget *saved_this = nullptr;
 	bool saved_post;
@@ -399,27 +400,33 @@ void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 		return;
 
 	saved_this = state->this_target;
+	TextureOverrideMatches matches;
+	std::optional<ResourceCopyTarget> range_target;
 	for (unsigned s = 0; s < count; s++) {
-		TextureOverrideMatches matches;
+		matches.clear();
+
 		// Each slot or element of a range is checked through a local target,
 		// rather than rewriting the command's own, which every context
 		// running it shares:
-		ResourceCopyTarget range_target;
-		ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
+		range_target.reset();
+		if (target.IsRange())
+			range_target.emplace();
+		ResourceCopyTarget &checked = target.IsRange() ? *range_target : target;
 
 		if (target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE) {
 			// Range bounds are element indices on every pool type, and
 			// checking an element does not count as updating it:
 			CustomResource *element = pool_element(target.custom_resource_pool, first, s, false);
 
-			range_target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
-			range_target.SetCustomResource(element);
+			range_target->spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
+			range_target->SetCustomResource(element);
 			COMMAND_LIST_LOG(state, "  checktextureoverride = %S\n", element ? element->name.c_str() : L"null");
 		} else if (target.IsRange()) {
-			range_target.spec.type = target.spec.type;
-			range_target.spec.shader_type = target.spec.shader_type;
-			range_target.spec.slot = (unsigned)first + s;
-			COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(range_target, range_target.spec.slot).c_str());
+			range_target->spec.type = target.spec.type;
+			range_target->spec.shader_type = target.spec.shader_type;
+			range_target->spec.slot = (unsigned)first + s;
+			if (G->analysis.analyse_frame || gLogDebug)
+				COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(*range_target, range_target->spec.slot).c_str());
 		}
 
 		// A "this" resolved for the previous target would answer for this one:
@@ -530,7 +537,7 @@ static bool UAVSupportsFloatClear(ID3D11UnorderedAccessView *uav)
 
 void PresetCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -627,7 +634,7 @@ void DrawCommand::eval_args(int nargs, INT result[5], CommandListState *state)
 
 void DrawCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	xxmi::d3d11::D3D11Context *mContext = state->mContext;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
@@ -788,7 +795,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 
 void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(execution_context);
+	CommandListState *state = &as_d3d11_state(execution_context);
 
 	xxmi::d3d11::D3D11Context* context = state->mContext;
 	ID3D11DeviceContext* orig_context = state->mOrigContext1;
@@ -996,7 +1003,7 @@ void StoreCommand::SetOutputValue(CommandListState* state, float value)
 
 void FrameAnalysisChangeOptionsCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -1191,7 +1198,7 @@ static void FillInMissingInfo(ResourceCopyTargetType type, ID3D11Resource *resou
 
 void FrameAnalysisDumpCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	ResourceCopyInfo info;
 
@@ -1259,7 +1266,7 @@ bool FrameAnalysisDumpCommand::noop(bool post, bool ignore_cto_pre, bool ignore_
 
 void Draw3DMigotoOverlayCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	COMMAND_LIST_LOG(state, "[%S] special = draw_3dmigoto_overlay\n", ini_section.c_str());
 
@@ -1297,7 +1304,7 @@ struct saved_shader_inst
 
 void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	ID3D11Device *mOrigDevice1 = state->mOrigDevice1;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
@@ -1703,7 +1710,7 @@ static void wire_filter_copy_operation(xxmi::ResourceFilterCopyOperation& portab
 		: xxmi::ResourceFilterCopyOperation::SourceKind::EMPTY;
 
 	portable.copy_filter_fields = [targets](xxmi::ExecutionContext &context) {
-		copy_filter_fields(*targets, &dynamic_cast<CommandListState &>(context));
+		copy_filter_fields(*targets, &as_d3d11_state(context));
 	};
 	portable.reset_filter = [targets]() {
 		// Reset filter proxy state.
@@ -1850,10 +1857,10 @@ static void copy_pool_to_pool(PoolCopyTargets& targets, CommandListState* state)
 static void wire_pool_copy_operation(xxmi::PoolCopyOperation& portable, const std::shared_ptr<PoolCopyTargets>& targets)
 {
 	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
-		invalidate_resolved_resources(&dynamic_cast<CommandListState &>(context));
+		invalidate_resolved_resources(&as_d3d11_state(context));
 	};
 	portable.copy_pool_to_pool = [targets](xxmi::ExecutionContext &context) {
-		copy_pool_to_pool(*targets, &dynamic_cast<CommandListState &>(context));
+		copy_pool_to_pool(*targets, &as_d3d11_state(context));
 	};
 
 	if (targets->src.spec.type == ResourceCopyTargetType::POOL) {
@@ -2060,7 +2067,7 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 // This snapshot is shared by all TextureOverrideOperations executed during the draw.
 void SnapshotInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	if (!state || !state->mContext)
 		return;
@@ -2089,7 +2096,7 @@ RestoreInitialTexturesOperation::RestoreInitialTexturesOperation()
 // Restore all initial pixel-shader SRV references captured by the current draw.
 void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	if (!state || !state->mContext)
 		return;
@@ -2300,7 +2307,7 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 
 void SlotFilterOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -2314,7 +2321,7 @@ void SlotFilterOperation::run(xxmi::ExecutionContext &context)
 
 void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -2355,7 +2362,7 @@ static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, 
 
 	portable.target_kind = xxmi::PoolVariableOperation::TargetKind::VARIABLE;
 	portable.resolve_variable = [target](xxmi::ExecutionContext &context) {
-		return target->dst.GetPoolVariable(&dynamic_cast<CommandListState &>(context), true);
+		return target->dst.GetPoolVariable(&as_d3d11_state(context), true);
 	};
 }
 
@@ -3420,15 +3427,15 @@ void ResolvedResource::Release()
 ResolvedResourceScope::ResolvedResourceScope(CommandListState *state) :
 	owner(state)
 {
-	owner->resolved_resources = resolved;
-	owner->resolved_capacity = ARRAYSIZE(resolved);
+	owner->resolved_resources = reinterpret_cast<ResolvedResource*>(storage);
+	owner->resolved_capacity = CAPACITY;
 	owner->resolved_count = 0;
 }
 
 ResolvedResourceScope::~ResolvedResourceScope()
 {
 	for (unsigned i = 0; i < owner->resolved_count; i++)
-		resolved[i].Release();
+		owner->resolved_resources[i].Release();
 
 	owner->resolved_resources = nullptr;
 	owner->resolved_capacity = 0;
@@ -3473,7 +3480,7 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 		}
 
 		if (state->resolved_count < state->resolved_capacity) {
-			entry = &state->resolved_resources[state->resolved_count++];
+			entry = new (&state->resolved_resources[state->resolved_count++]) ResolvedResource();
 			entry->key = key;
 		}
 	}
@@ -5126,7 +5133,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 
 void ClearViewCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	ResourceCopyInfo info;
 	ID3D11Resource *resource = nullptr;
@@ -5593,7 +5600,7 @@ void ResourceCopyOperation::RunWithSource(CommandListState *state, ID3D11Resourc
 
 void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -5636,7 +5643,7 @@ void ResourceCopyOperation::CopyResolvedSource(CommandListState *state, const Re
 
 void ShaderResourceBindBatch::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	ID3D11ShaderResourceView *views[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT] = {};
 
@@ -5682,7 +5689,7 @@ void ShaderResourceBindBatch::run(xxmi::ExecutionContext &context)
 
 void ShaderResourceFetchBatch::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	ID3D11ShaderResourceView *views[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT] = {};
 
@@ -5800,7 +5807,14 @@ void ConditionalSlotCopyOperation::finalise()
 		portable_branch.run_branch = [this, op](xxmi::ExecutionContext &context) {
 			// Hand our own deferred binding to whichever branch matched,
 			// and let its operation run with its own dst/src/options,
-			// exactly as if it had run standalone:
+			// exactly as if it had run standalone.
+			// Outside a batch there is nothing to hand over,
+			// so the shared branch op is left untouched:
+			if (!deferred) {
+				op->run(context);
+				return;
+			}
+
 			op->deferred = deferred;
 			op->run(context);
 			op->deferred = nullptr;
@@ -6572,7 +6586,7 @@ void SlotRangeCopyOperation::RunFetch(CommandListState *state, unsigned first, u
 
 void SlotRangeCopyOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -6696,7 +6710,7 @@ PoolRangeCopyOperation::Order PoolRangeCopyOperation::CopyOrder(int src_first, i
 
 void PoolRangeCopyOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = &as_d3d11_state(context);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
