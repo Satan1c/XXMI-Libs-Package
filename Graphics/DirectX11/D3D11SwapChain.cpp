@@ -12,6 +12,8 @@
 #include "Commands/Override.h"
 #include "Commands/PartitionedListGates.h"
 #include "IniHandler.h"
+#include "Shaders/ShaderRegex.h"
+#include "Shaders/ShaderBytecodeRecord.h"
 #include "Sound/SoundEngine.h"
 #include "Diagnostics/profiling.h"
 #include "../../Platform/Windows/Os/ReShadeRuntime.hpp"
@@ -212,6 +214,14 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// Regardless of log settings, since this runs every frame, let's flush the log
 	// so that the most lost will be one frame worth.  Tradeoff of performance to accuracy
 	if (LogFile) fflush(LogFile);
+
+	// Same idea for the ShaderRegex cache metadata:
+	// new records are written every time a shader is first analysed,
+	// so instead of blocking the draw thread with a full metadata rewrite per shader we defer to here:
+	if (!shader_regex_cache_flush())
+		LogWarning("ShaderRegexCache: per-frame flush FAILED\n");
+	if (!shader_bytecode_record_flush())
+		LogWarning("ShaderBytecodeRecord: per-frame flush FAILED\n");
 
 	uint64_t system_tick_count = GetSystemTicks();
 
