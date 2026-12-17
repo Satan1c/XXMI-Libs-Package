@@ -105,7 +105,6 @@
     <ClCompile Include="..\..\Core\Threading\BackgroundJobLog.cpp" />
     <ClCompile Include="Os\cursor.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\d3d11.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\d3d11on12.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.cpp" />
     <ClCompile Include="Root\DllMain.cpp" />
     <ClCompile Include="Root\DllMainCommon.cpp" />
@@ -176,6 +175,12 @@
     <ClCompile Include="..\..\Script\Ini\IniExpressions.cpp" />
     <ClCompile Include="..\..\Script\Ini\IncludeGlob.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniSettings.cpp" />
+    <ClCompile Include="..\..\Script\Ini\ResourceSectionParse.cpp" />
+    <ClCompile Include="..\..\Script\Ini\ResourceDataParse.cpp" />
+    <ClCompile Include="..\..\Script\Ini\ConstantsParse.cpp" />
+    <ClCompile Include="..\..\Script\Ini\ShaderOverrideParse.cpp" />
+    <ClCompile Include="..\..\Script\Ini\TextureOverrideParse.cpp" />
+    <ClCompile Include="..\..\Script\Ini\FilterSectionParse.cpp" />
     <ClCompile Include="..\..\Core\Runtime\FlowControl.cpp" />
     <ClCompile Include="..\..\Script\Expressions\ExpressionParser.cpp" />
     <ClCompile Include="..\..\Script\Expressions\ExpressionLexer.cpp" />
@@ -431,6 +436,14 @@
     <ClInclude Include="..\..\Script\Ini\IncludeGlob.h" />
     <ClInclude Include="..\..\Script\Ini\Utf8Bom.h" />
     <ClInclude Include="..\..\Script\Ini\IniSettings.h" />
+    <ClInclude Include="..\..\Script\Ini\ResourceDataParse.h" />
+    <ClInclude Include="..\..\Script\Ini\ResourceSectionParse.h" />
+    <ClInclude Include="..\..\Script\Ini\EnumOptionParse.h" />
+    <ClInclude Include="..\..\Script\Ini\ConstantsParse.h" />
+    <ClInclude Include="..\..\Script\Ini\ShaderOverrideParse.h" />
+    <ClInclude Include="..\..\Script\Ini\TextureOverrideParse.h" />
+    <ClInclude Include="..\..\Script\Ini\ResourceMatchNames.h" />
+    <ClInclude Include="..\..\Script\Ini\FilterSectionParse.h" />
     <ClInclude Include="..\..\Core\Hash.h" />
     <ClInclude Include="..\..\Core\FlatHashMap.h" />
     <ClInclude Include="..\..\Graphics\Common\EnumName.h" />
@@ -593,7 +606,6 @@
       <ExceptionHandling>Async</ExceptionHandling>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <AdditionalIncludeDirectories>
-        $(SolutionDir)ThirdPartyLibs\d3d12\include\directx;
         $(SolutionDir);
         $(SolutionDir)HLSLDecompiler;
         $(SolutionDir)vcpkg-installed\x64-windows-static\include;
@@ -653,7 +665,6 @@
       <ExceptionHandling>Async</ExceptionHandling>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <AdditionalIncludeDirectories>
-        $(SolutionDir)ThirdPartyLibs\d3d12\include\directx;
         $(SolutionDir);
         $(SolutionDir)HLSLDecompiler;
         $(SolutionDir)vcpkg-installed\x64-windows-static\include;
@@ -716,7 +727,6 @@
       <ExceptionHandling>Async</ExceptionHandling>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <AdditionalIncludeDirectories>
-        $(SolutionDir)ThirdPartyLibs\d3d12\include\directx;
         $(SolutionDir);
         $(SolutionDir)HLSLDecompiler;
         $(SolutionDir)vcpkg-installed\x64-windows-static\include;

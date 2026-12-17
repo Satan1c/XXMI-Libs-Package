@@ -143,6 +143,12 @@ xxmi_add_test(IniSettingsTests
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
+xxmi_add_test(IniSectionValueTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniSectionValueTests.cpp
+    LIBS xxmi_script)
+xxmi_add_test(ResourceDataParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ResourceDataParseTests.cpp
+    LIBS xxmi_script)
 # Sources shared by the expression parser tests.
 set(XXMI_EXPRESSION_TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp

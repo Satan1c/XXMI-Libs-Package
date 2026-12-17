@@ -18,7 +18,6 @@ INCLUDE_DIRS = [
     "D3D_Shaders",
     "BinaryDecompiler",
     "BinaryDecompiler/include",
-    "ThirdPartyLibs/d3d12/include/directx",
     "vcpkg-installed/x64-windows-static/include",
     "vcpkg-installed/x64-windows-static/include/directxtk",
     "ThirdPartyLibs/WindowsSDK",

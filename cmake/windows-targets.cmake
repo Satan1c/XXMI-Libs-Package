@@ -64,7 +64,6 @@ set(XXMI_INCLUDE_DIRS
   "${CMAKE_CURRENT_SOURCE_DIR}/D3D_Shaders"
   "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler"
   "${CMAKE_CURRENT_SOURCE_DIR}/BinaryDecompiler/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/d3d12/include/directx"
   "${CMAKE_CURRENT_SOURCE_DIR}/vcpkg-installed/x64-windows-static/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/vcpkg-installed/x64-windows-static/include/directxtk"
   "${CMAKE_CURRENT_SOURCE_DIR}/ThirdPartyLibs/WindowsSDK"
@@ -84,7 +83,6 @@ set(XXMI_LINK_LIBS_COMMON
   d3dcompiler.lib DXGI.lib Shlwapi.lib Dbghelp.lib)
 set(XXMI_LINK_LIBS_RELEASE_ONLY minhook.x64.lib pcre2-8.lib)
 set(XXMI_LINK_LIBS_DEBUG_ONLY   minhook.x64d.lib pcre2-8d.lib)
-# d3d12.lib is NEVER linked (F8).
 
 # MaxSpeed, IntrinsicFunctions and WholeProgramOptimization for Release and
 # Zip Release (D3/E6). The genex in INTERPROCEDURAL_OPTIMIZATION is never
@@ -193,7 +191,6 @@ function(xxmi_add_windows_dll)
   endforeach()
 
   # Outputs (D12/F9): x64/<Config>[OUTPUT_SUBDIR], TargetName mirror.
-  # (ARG_OUTPUT_SUBDIR is "/d3d12" for d3d12, unset for d3d11.)
   set_target_properties(${ARG_TARGET_NAME} PROPERTIES
     OUTPUT_NAME "${ARG_OUTPUT_NAME}"
     RUNTIME_OUTPUT_DIRECTORY "${XXMI_OUTPUT_ROOT}/$<CONFIG>${ARG_OUTPUT_SUBDIR}"
@@ -237,7 +234,7 @@ set(XXMI_D3D11_SOURCES
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"  "Graphics/DirectX11/Shaders/ByteCodeReader.cpp"
   "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/SectionLoadGate.cpp"  "Graphics/DirectX11/Commands/SectionResourceCollector.cpp"  "Graphics/DirectX11/Commands/SectionGateInstaller.cpp"  "Graphics/DirectX11/Commands/PartitionedListGates.cpp"  "Graphics/DirectX11/Commands/BindPoolVariables.cpp"  "Graphics/DirectX11/Commands/SoundOperand.cpp"  "Graphics/DirectX11/Commands/SoundLookup.cpp"  "Graphics/DirectX11/Commands/PlaySoundCommand.cpp"  "Graphics/DirectX11/Commands/StopSoundCommand.cpp"  "Graphics/DirectX11/Commands/CommandArgumentReader.cpp"  "Graphics/DirectX11/Commands/D3D11OperandRegistry.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/Commands/D3D11CursorState.cpp"  "Graphics/DirectX11/iid.cpp"
   "Graphics/DirectX11/util.cpp"  "Core/Threading/BackgroundJobLog.cpp"  "Platform/Windows/Os/cursor.cpp"  "Platform/Windows/Os/ModuleHandle.cpp"  "Graphics/DirectX11/d3d11.cpp"
-  "Graphics/DirectX11/d3d11on12.cpp"  "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
+  "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
   "Platform/Windows/Root/DllMain.cpp"  "Platform/Windows/Root/DllMainCommon.cpp"  "Graphics/DXGI/dxgi.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp"
   "Graphics/DirectX11/D3D11Context.cpp"  "Graphics/DirectX11/D3D11Device.cpp"  "Graphics/DirectX11/D3D11SwapChain.cpp"
   "Graphics/DirectX11/Resources/D3D11InputLayout.cpp"  "Platform/Windows/Root/IniFile.cpp"
@@ -246,7 +243,7 @@ set(XXMI_D3D11_SOURCES
   "Graphics/DirectX11/Sound/SoundEngine.cpp"  "Platform/Windows/Sound/SoundWav.cpp"
   "Graphics/DirectX11/Commands/Override.cpp"  "Graphics/DirectX11/Diagnostics/profiling.cpp"  "Graphics/DirectX11/Commands/PendingBinds.cpp"  "Graphics/DirectX11/State/D3D11StateTracker.cpp"
   "Graphics/DirectX11/Commands/BindHazards.cpp"  "Graphics/DirectX11/Resources/ResourceHash.cpp"  "Graphics/DirectX11/Shaders/ShaderRegex.cpp"  "Graphics/DirectX11/Shaders/ShaderRegexCache.cpp"  "Graphics/DirectX11/Shaders/ShaderRegexJob.cpp"  "Graphics/DirectX11/Shaders/ShaderBytecodeRecord.cpp"  "Graphics/DirectX11/Shaders/ShaderFixesIndex.cpp"  "Graphics/DirectX11/Shaders/BlobStore.cpp"
-  "Script/Commands/CommandRegistry.cpp"  "Script/Commands/ArgumentReader.cpp"  "Script/Commands/ExpressionParse.cpp"  "Script/Commands/ShaderTargetParse.cpp"  "Script/Commands/OperandTokenParse.cpp"  "Script/Commands/AssignmentParse.cpp"  "Script/Commands/SoundOperandParse.cpp"  "Graphics/DirectX11/Commands/D3D11TargetParse.cpp"  "Script/Commands/TargetMembers.cpp"  "Script/Commands/ResourceTargetParser.cpp"  "Script/Commands/ResourceCopyParse.cpp"  "Script/Commands/PoolParse.cpp"  "Script/Commands/TargetUsage.cpp"  "Script/Commands/FilterTargetParse.cpp"  "Script/Commands/FilterCopyParse.cpp"  "Script/Commands/SlotParse.cpp"  "Script/Commands/LayoutParse.cpp"  "Script/Commands/CommandListInsertion.cpp"  "Script/Commands/DrawParse.cpp"  "Script/Commands/StoreParse.cpp"  "Script/Commands/ClearViewParse.cpp"  "Script/Commands/RunShaderParse.cpp"  "Script/Commands/OptionParse.cpp"  "Script/Commands/CheckTextureOverrideParse.cpp"  "Script/Commands/ResetLimitsParse.cpp"  "Script/Commands/PresetParse.cpp"  "Script/Commands/FrameAnalysisParse.cpp"  "Script/Commands/RunCommandListParse.cpp"  "Script/Commands/ResourceDirectiveParse.cpp"  "Script/Commands/SoundParse.cpp"  "Script/Commands/FixedKeywordParse.cpp"  "Script/Commands/FlowControlParse.cpp"  "Script/Ini/SectionNamespace.cpp"  "Script/Ini/IniSectionRules.cpp"  "Script/Ini/IniIncludes.cpp"  "Script/Ini/IniExpressions.cpp"  "Script/Ini/IncludeGlob.cpp"  "Script/Ini/IniSettings.cpp"  "Core/Runtime/FlowControl.cpp"  "Script/Expressions/ExpressionParser.cpp"  "Script/Expressions/ExpressionLexer.cpp"  "Script/Expressions/ExpressionGrammar.cpp"  "Script/Expressions/CompoundAssignment.cpp"  "Script/Expressions/IndexedIniParamText.cpp"  "Script/Expressions/IndexedIniParamParser.cpp"
+  "Script/Commands/CommandRegistry.cpp"  "Script/Commands/ArgumentReader.cpp"  "Script/Commands/ExpressionParse.cpp"  "Script/Commands/ShaderTargetParse.cpp"  "Script/Commands/OperandTokenParse.cpp"  "Script/Commands/AssignmentParse.cpp"  "Script/Commands/SoundOperandParse.cpp"  "Graphics/DirectX11/Commands/D3D11TargetParse.cpp"  "Script/Commands/TargetMembers.cpp"  "Script/Commands/ResourceTargetParser.cpp"  "Script/Commands/ResourceCopyParse.cpp"  "Script/Commands/PoolParse.cpp"  "Script/Commands/TargetUsage.cpp"  "Script/Commands/FilterTargetParse.cpp"  "Script/Commands/FilterCopyParse.cpp"  "Script/Commands/SlotParse.cpp"  "Script/Commands/LayoutParse.cpp"  "Script/Commands/CommandListInsertion.cpp"  "Script/Commands/DrawParse.cpp"  "Script/Commands/StoreParse.cpp"  "Script/Commands/ClearViewParse.cpp"  "Script/Commands/RunShaderParse.cpp"  "Script/Commands/OptionParse.cpp"  "Script/Commands/CheckTextureOverrideParse.cpp"  "Script/Commands/ResetLimitsParse.cpp"  "Script/Commands/PresetParse.cpp"  "Script/Commands/FrameAnalysisParse.cpp"  "Script/Commands/RunCommandListParse.cpp"  "Script/Commands/ResourceDirectiveParse.cpp"  "Script/Commands/SoundParse.cpp"  "Script/Commands/FixedKeywordParse.cpp"  "Script/Commands/FlowControlParse.cpp"  "Script/Ini/SectionNamespace.cpp"  "Script/Ini/IniSectionRules.cpp"  "Script/Ini/IniIncludes.cpp"  "Script/Ini/IniExpressions.cpp"  "Script/Ini/IncludeGlob.cpp"  "Script/Ini/IniSettings.cpp"  "Script/Ini/ResourceSectionParse.cpp"  "Script/Ini/ResourceDataParse.cpp"  "Core/Runtime/FlowControl.cpp"  "Script/Expressions/ExpressionParser.cpp"  "Script/Expressions/ExpressionLexer.cpp"  "Script/Expressions/ExpressionGrammar.cpp"  "Script/Expressions/CompoundAssignment.cpp"  "Script/Expressions/IndexedIniParamText.cpp"  "Script/Expressions/IndexedIniParamParser.cpp"  "Script/Ini/ConstantsParse.cpp"  "Script/Ini/ShaderOverrideParse.cpp"  "Script/Ini/TextureOverrideParse.cpp"  "Script/Ini/FilterSectionParse.cpp"
   "Script/Ini/IniDocument.cpp"  "Script/Ini/IniParser.cpp"  "Core/Runtime/ScriptProgram.cpp"
   "Core/Runtime/ScriptRuntime.cpp"  "Core/Variables/ScriptVariable.cpp"  "Core/Variables/VariableStorage.cpp"  "Core/Expressions/ExpressionNode.cpp"  "Core/Expressions/OperandNode.cpp"  "Core/Expressions/OperandRegistry.cpp"  "Core/Expressions/CoreOperands.cpp"  "Core/Expressions/Operators.cpp"  "Core/Expressions/IndexedIniParam.cpp"  "Core/Expressions/OperatorDefinitions.cpp"  "Core/Expressions/CommandListExpression.cpp"
   "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX11/Commands/D3D11DrawHooks.cpp"  "Graphics/DirectX11/Commands/D3D11ScriptResources.cpp"

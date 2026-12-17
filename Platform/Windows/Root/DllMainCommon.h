@@ -12,8 +12,7 @@ extern std::filesystem::path gDllPath;
 extern std::filesystem::path gExePath;
 extern IniConfig gConfig;
 
-// What differs between the d3d11 and d3d12 images.
-// Everything else in DllMain is shared, and both callbacks are optional.
+// Optional graphics image initialization callbacks.
 struct DllImageHooks {
 	// Runs after InitializeGraphicsHooks() and before the target check.
 	void (*after_graphics_init)();

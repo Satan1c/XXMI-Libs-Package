@@ -302,7 +302,7 @@ float ProcessResourceFilter(CommandListState* state, ResourceFilterTarget &filte
 		return filter_target.GetFilterId(state);
 
 	case ResourceFilterTargetEvaluationMode::FORMAT:
-		return (float)resource_filter->match_format;
+		return (float)(DXGI_FORMAT)resource_filter->match_format;
 
 	case ResourceFilterTargetEvaluationMode::CONFIDENCE:
 		return (float)resource_filter->match_confidence;
