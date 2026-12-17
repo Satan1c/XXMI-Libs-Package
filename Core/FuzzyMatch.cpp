@@ -32,7 +32,7 @@ static uint32_t eval_field(FuzzyMatchOperandType type, uint32_t val,
 			return (uint32_t)resolution.width;
 		case FuzzyMatchOperandType::RES_HEIGHT:
 			return (uint32_t)resolution.height;
-	};
+	}
 
 	return val;
 }
@@ -91,7 +91,7 @@ bool FuzzyMatch::matches_common(uint32_t lhs, uint32_t effective) const
 			return lhs >= effective;
 		case FuzzyMatchOp::NOT_EQUAL:
 			return lhs != effective;
-	};
+	}
 
 	return false;
 }
