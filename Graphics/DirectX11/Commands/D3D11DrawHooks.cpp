@@ -259,45 +259,47 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 	// Override settings?
 	if (!G->shaders_d3d11.mShaderOverrideMap.empty()) {
-		ShaderOverrideMap::iterator i;
+		ShaderOverride *shader_override;
 
 		// One flush for the binds of all the runs below, before the draw:
 		PendingBindsHold hold(this);
 
-		i = lookup_shaderoverride(mCurrentVertexShader);
-		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
-			data.post_commands[0] = &i->second.post_command_list;
-			ProcessShaderOverride(&i->second, false, &data);
+		// Fetched right before each run, not up front:
+		// a run may reload the ini and leave earlier pointers dangling.
+		shader_override = GetBoundShaderOverride(mVertexShaderOverride, mCurrentVertexShader);
+		if (shader_override) {
+			data.post_commands[0] = &shader_override->post_command_list;
+			ProcessShaderOverride(shader_override, false, &data);
 		}
 
 		if (mCurrentHullShader) {
-			i = lookup_shaderoverride(mCurrentHullShader);
-			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
-				data.post_commands[1] = &i->second.post_command_list;
-				ProcessShaderOverride(&i->second, false, &data);
+			shader_override = GetBoundShaderOverride(mHullShaderOverride, mCurrentHullShader);
+			if (shader_override) {
+				data.post_commands[1] = &shader_override->post_command_list;
+				ProcessShaderOverride(shader_override, false, &data);
 			}
 		}
 
 		if (mCurrentDomainShader) {
-			i = lookup_shaderoverride(mCurrentDomainShader);
-			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
-				data.post_commands[2] = &i->second.post_command_list;
-				ProcessShaderOverride(&i->second, false, &data);
+			shader_override = GetBoundShaderOverride(mDomainShaderOverride, mCurrentDomainShader);
+			if (shader_override) {
+				data.post_commands[2] = &shader_override->post_command_list;
+				ProcessShaderOverride(shader_override, false, &data);
 			}
 		}
 
 		if (mCurrentGeometryShader) {
-			i = lookup_shaderoverride(mCurrentGeometryShader);
-			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
-				data.post_commands[3] = &i->second.post_command_list;
-				ProcessShaderOverride(&i->second, false, &data);
+			shader_override = GetBoundShaderOverride(mGeometryShaderOverride, mCurrentGeometryShader);
+			if (shader_override) {
+				data.post_commands[3] = &shader_override->post_command_list;
+				ProcessShaderOverride(shader_override, false, &data);
 			}
 		}
 
-		i = lookup_shaderoverride(mCurrentPixelShader);
-		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
-			data.post_commands[4] = &i->second.post_command_list;
-			ProcessShaderOverride(&i->second, true, &data);
+		shader_override = GetBoundShaderOverride(mPixelShaderOverride, mCurrentPixelShader);
+		if (shader_override) {
+			data.post_commands[4] = &shader_override->post_command_list;
+			ProcessShaderOverride(shader_override, true, &data);
 		}
 
 		OverrideInputLayout();
@@ -489,16 +491,14 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 
 	// Override settings?
 	if (!G->shaders_d3d11.mShaderOverrideMap.empty()) {
-		ShaderOverrideMap::iterator i;
-
-		i = lookup_shaderoverride(mCurrentComputeShader);
-		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
-			context->post_commands = &i->second.post_command_list;
+		ShaderOverride *shader_override = GetBoundShaderOverride(mComputeShaderOverride, mCurrentComputeShader);
+		if (shader_override) {
+			context->post_commands = &shader_override->post_command_list;
 			// XXX: Not using ProcessShaderOverride() as a
 			// lot of it's logic doesn't really apply to
 			// compute shaders. The main thing we care
 			// about is the command list, so just run that:
-			RunCommandListInScope(mDevice, this, &i->second.command_list, &context->call_info, false);
+			RunCommandListInScope(mDevice, this, &shader_override->command_list, &context->call_info, false);
 			return !context->call_info.skip;
 		}
 	}

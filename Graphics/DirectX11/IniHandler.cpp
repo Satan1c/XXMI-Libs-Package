@@ -900,6 +900,7 @@ static void ParseShaderOverrideSections()
 {
 	// The override map may be reloaded while the game is running.
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	G->shaders_d3d11.shader_override_generation++;
 
 	xxmi::ParseShaderOverrideSections(ini_sections, G->shaders_d3d11.mShaderOverrideMap,
 		[](const wchar_t *id, CommandList *pre, CommandList *post, const wchar_t *keys[]) {
@@ -911,6 +912,7 @@ static void ParseShaderOverrideSections()
 		LogIniHostInfo, WarnIniParser,
 		[](const wstring &message) { LogOverlay(LOG_NOTICE, "%S", message.c_str()); });
 
+	G->shaders_d3d11.shader_override_generation++;
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
