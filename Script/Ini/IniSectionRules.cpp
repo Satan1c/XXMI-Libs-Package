@@ -1,0 +1,311 @@
+#include "IniSectionRules.h"
+#include "SectionNamespace.h"
+
+#include <cwchar>
+#include <iterator>
+#include <stdexcept>
+
+namespace xxmi {
+
+using std::wstring;
+
+static int compare_nocase(const wchar_t *a, const wchar_t *b)
+{
+#ifdef _WIN32
+	return _wcsicmp(a, b);
+#else
+	return wcscasecmp(a, b);
+#endif
+}
+
+static int compare_nocase(const wchar_t *a, const wchar_t *b, size_t n)
+{
+#ifdef _WIN32
+	return _wcsnicmp(a, b, n);
+#else
+	return wcsncasecmp(a, b, n);
+#endif
+}
+
+// List all the section prefixes which may contain a command list here and
+// whether they are a prefix or an exact match. Listing a section here will not
+// automatically treat it as a command list (call ParseCommandList on it to do
+// that), but will mean that it will not be checked for duplicate keys (since
+// it is legal for a command list to contain duplicate keys).
+//
+// Keys within these sections that are not part of the command list must be
+// explicitly whitelisted, and these keys will be checked for duplicates by
+// ParseCommandList.
+//
+// ParseCommandList will terminate the program if it is called on a section not
+// listed here to make sure we never forget to update this.
+struct Section {
+	const wchar_t *section;
+	bool prefix;
+};
+static const Section CommandListSections[] = {
+	{L"TextureOverride", true},
+	{L"CommandList", true},
+	{L"Constants", false},
+	{L"Present", false},
+	{L"ShaderOverride", true},
+	{L"CustomShader", true},
+	{L"ShaderRegex", true},
+	{L"BuiltInCommandList", true},
+	{L"BuiltInCustomShader", true},
+	{L"ClearRenderTargetView", false},
+	{L"ClearDepthStencilView", false},
+	{L"ClearUnorderedAccessViewUint", false},
+	{L"ClearUnorderedAccessViewFloat", false},
+};
+
+// List all remaining sections so we can verify that every section listed in
+// the d3dx.ini is valid and warn about any typos. As above, the boolean value
+// indicates that this is a prefix, false if it is an exact match. No need to
+// list a section in both lists - put it above if it is a command list section,
+// and in this list if it is not:
+static const Section RegularSections[] = {
+	{L"Pool", true},
+	{L"Resource", true},
+	{L"Filter", true},
+	{L"Key", true},
+	{L"Include", true}, // Prefix so that it may be namespaced to allow included files to include more files with relative paths
+	{L"Preset", true},
+	{L"Hunting", false},
+	{L"Logging", false},
+	{L"System", false},
+	{L"Input", false},
+	{L"Device", false},
+	{L"Rendering", false},
+	{L"Loader", false},
+	{L"Profile", false},
+	{L"Stereo", false},
+	{L"ConvergenceMap", false},
+};
+
+// List of sections that will not trigger a warning if they contain a line
+// without an equals sign. All command lists are also permitted this privilege
+// to allow for cleaner flow control syntax (if/else/endif)
+static const Section AllowLinesWithoutEquals[] = {
+	{L"ShaderRegex", true},
+	{L"Profile", false},
+};
+
+// Sections whose duplicate keys are allowed. A prefix entry matches any
+// section whose name starts with the prefix (the original if-chain matched
+// any section starting with "key", which also covered namespaced forms);
+// an exact entry matches the whole section name. Keys are compared
+// case-insensitively; a NULL key list allows any duplicate key.
+struct DuplicateKeyWhitelist {
+	const wchar_t *section;
+	bool exact;
+	const wchar_t *keys[4]; // NULL-terminated
+};
+
+static const DuplicateKeyWhitelist duplicate_key_whitelist[] = {
+	{ L"key", false, { L"key", L"back", nullptr } },
+	{ L"include", true, { nullptr } },
+};
+
+bool whitelisted_duplicate_key(const wchar_t *section, const wchar_t *key)
+{
+	for (const auto &entry : duplicate_key_whitelist) {
+		const bool section_matches = entry.exact
+			? !compare_nocase(section, entry.section)
+			: !compare_nocase(section, entry.section, wcslen(entry.section));
+		if (!section_matches)
+			continue;
+
+		if (!entry.keys[0])
+			return true;
+		for (int i = 0; entry.keys[i]; i++) {
+			if (!compare_nocase(key, entry.keys[i]))
+				return true;
+		}
+	}
+
+	return false;
+}
+
+static bool SectionInList(const wchar_t *section, const Section section_list[], size_t list_size)
+{
+	size_t len;
+	size_t i;
+
+	for (i = 0; i < list_size; i++) {
+		if (section_list[i].prefix) {
+			len = wcslen(section_list[i].section);
+			if (!compare_nocase(section, section_list[i].section, len))
+				return true;
+		} else {
+			if (!compare_nocase(section, section_list[i].section))
+				return true;
+		}
+	}
+
+	return false;
+}
+
+bool IsCommandListSection(const wchar_t *section)
+{
+	return SectionInList(section, CommandListSections, std::size(CommandListSections));
+}
+
+bool IsRegularSection(const wchar_t *section)
+{
+	return SectionInList(section, RegularSections, std::size(RegularSections));
+}
+
+bool DoesSectionAllowLinesWithoutEquals(const wchar_t *section)
+{
+	return SectionInList(section, AllowLinesWithoutEquals, std::size(AllowLinesWithoutEquals))
+		|| IsCommandListSection(section);
+}
+
+static const wchar_t* SectionPrefixFromList(const wchar_t *section, const Section section_list[], size_t list_size)
+{
+	size_t len;
+	size_t i;
+
+	for (i = 0; i < list_size; i++) {
+		if (section_list[i].prefix) {
+			len = wcslen(section_list[i].section);
+			if (!compare_nocase(section, section_list[i].section, len))
+				return section_list[i].section;
+		}
+	}
+
+	return nullptr;
+}
+
+const wchar_t* SectionPrefix(const wchar_t *section)
+{
+	const wchar_t *ret;
+
+	ret = SectionPrefixFromList(section, CommandListSections, std::size(CommandListSections));
+	if (!ret)
+		ret = SectionPrefixFromList(section, RegularSections, std::size(RegularSections));
+	return ret;
+}
+
+// Returns an iterator to the first element in a set that does not begin with
+// prefix in a case insensitive way. Combined with set::lower_bound, this can
+// be used to iterate over all elements in the sections set that begin with a
+// given prefix.
+IniSections::iterator prefix_upper_bound(IniSections &sections, const wstring &prefix)
+{
+	IniSections::iterator i;
+
+	for (i = sections.lower_bound(prefix); i != sections.end(); i++) {
+		if (compare_nocase(i->first.c_str(), prefix.c_str(), prefix.length()) > 0)
+			return i;
+	}
+
+	return sections.end();
+}
+
+bool get_namespaced_section_name(const wstring *section, const wstring *ini_namespace, wstring *ret)
+{
+	const wchar_t *section_prefix = SectionPrefix(section->c_str());
+	if (!section_prefix)
+		return false;
+
+	*ret = xxmi::NamespacedSectionName(section_prefix, *ini_namespace, *section);
+	return true;
+}
+
+bool get_namespaced_section_name_lower(const wstring *section, const wstring *ini_namespace, wstring *ret)
+{
+	const wchar_t *section_prefix = SectionPrefix(section->c_str());
+	if (!section_prefix)
+		return false;
+
+	*ret = xxmi::NamespacedSectionNameLower(section_prefix, *ini_namespace, *section);
+	return true;
+}
+
+static bool get_section_path(const IniSections *custom_ini_sections, const wchar_t *section, wstring *ret)
+{
+	const IniSection *entry;
+
+	try {
+		entry = &custom_ini_sections->at(wstring(section));
+	} catch (const std::out_of_range &) {
+		return false;
+	}
+
+	if (entry->ini_path.empty())
+		*ret = entry->ini_namespace;
+	else
+		*ret = entry->ini_path;
+
+	return (!ret->empty());
+}
+
+size_t get_section_namespace_endpos(const IniSections &sections, const wchar_t *section)
+{
+	const wchar_t *section_prefix;
+
+	section_prefix = SectionPrefix(section);
+	if (!section_prefix)
+		return 0;
+
+	auto it = sections.find(section);
+	if (it == sections.end() || it->second.ini_namespace.empty())
+		return wcslen(section_prefix);
+
+	return wcslen(section_prefix) + it->second.ini_namespace.length() + 2;
+}
+
+bool get_namespaced_section_path(const IniSections *custom_ini_sections, const wchar_t *section, wstring *ret)
+{
+	wstring::size_type pos;
+
+	if (!get_section_path(custom_ini_sections, section, ret))
+		return false;
+
+	// Strip the ini name from the end of the namespace leaving the relative path:
+	pos = ret->rfind(L"\\");
+	if (pos != ret->npos)
+		ret->resize(pos + 1);
+	else
+		*ret = L"";
+	return true;
+}
+
+bool ParseIniPreamble(wstring *wline, wstring *ini_namespace,
+		bool (*check_condition)(wstring *, const wstring *),
+		void (*log_info)(const wstring &), void (*warn)(const wstring &))
+{
+	size_t first, last, delim;
+	wstring key, val;
+
+	log_info(L"      " + *wline + L"\n");
+
+	// Key / Val pair
+	delim = wline->find(L"=");
+	if (delim != wline->npos) {
+		// Strip whitespace around delimiter:
+		last = wline->find_last_not_of(L" \t", delim - 1);
+		key = wline->substr(0, last + 1);
+		first = wline->find_first_not_of(L" \t", delim + 1);
+		if (first != wline->npos)
+			val = wline->substr(first);
+
+		if (!compare_nocase(key.c_str(), L"condition")) {
+			return check_condition(&val, ini_namespace);
+		}
+
+		if (!compare_nocase(key.c_str(), L"namespace")) {
+			log_info(L"        Renaming namespace \"" + *ini_namespace + L"\" -> \"" + val + L"\"\n");
+			*ini_namespace = val;
+			return true;
+		}
+	}
+
+	warn(L"Entry outside of section: " + *wline + L"\n - [" + *ini_namespace + L"]\n");
+	return true;
+}
+
+
+}

@@ -32,8 +32,8 @@
 #include <excpt.h>
 
 #include "assert.h"
-#include "log.h"
-#include "version.h"
+#include "Core/Logging/log.h"
+#include "Graphics/Common/version.h"
 
 // MSVC insists we use MS's secure version of scanf, which in turn insists we
 // pass the size of each string/char array as an unsigned integer. We want to
@@ -1620,7 +1620,9 @@ public:
 		}
 	}
 
-	// TODO: Convert other parsers to use this helper
+	// The other parsers use sscanf_s-based list loops (input/output
+	// signature parsing at ~455/546/655) rather than header scans, so
+	// this helper does not apply to them.
 	static size_t find_next_header(const char *headerid, const char *c, size_t pos, size_t size)
 	{
 		size_t header_len = strlen(headerid);
@@ -1893,7 +1895,7 @@ public:
 			// FIXME: Refactor this into a dedicated function
 
 			char * result = strrchr(right, '.');
-			if (result == NULL)		//if don't have swizzle info，add .xyzw
+			if (result == nullptr)		//if don't have swizzle info，add .xyzw
 			{
 				strcat_s(right, opcodeSize, ".xyzw");
 			}
@@ -1921,7 +1923,7 @@ public:
 			char buff[opcodeSize];
 			char suffix[opcodeSize];
 			char * pos = strchr(right2, '.');
-			if (pos != NULL)
+			if (pos != nullptr)
 			{
 				strncpy(buff, right2, pos - right2);
 				buff[pos - right2] = 0;
@@ -1984,7 +1986,7 @@ public:
 		{
 			//dx9
 			char * result = strrchr(right, '.');
-			if (result == NULL)		//if don't have swizzle info，add .xyzw
+			if (result == nullptr)		//if don't have swizzle info，add .xyzw
 			{
 				strcat_s(right, opcodeSize, ".xyzw");
 			}
@@ -3222,7 +3224,7 @@ public:
 				// It seems to be fine, if not exactly correct, to have it as first parameter.
 
 				while (*++pos != '\n');
-				assert(pos != NULL);
+				assert(pos != nullptr);
 
 				const char *PARAM_HEADER = "\nfloat4 injectedScreenPos : SV_Position,";
 				mOutput.insert(mOutput.begin() + (pos - mOutput.data()), PARAM_HEADER, PARAM_HEADER + strlen(PARAM_HEADER));
@@ -3451,7 +3453,7 @@ public:
 								char *posParam1 = strstr(mOutput.data(), ParamPos1);
 								char *posParam2 = strstr(mOutput.data(), ParamPos2);
 								char *posParam = posParam1 ? posParam1 : posParam2;
-								if (posParam != NULL)
+								if (posParam != nullptr)
 								{
 									while (*posParam != '\n') --posParam;
 									mOutput.insert(mOutput.begin() + (posParam - mOutput.data()), NewParam, NewParam + strlen(NewParam));
@@ -3493,8 +3495,8 @@ public:
 	// When we see a '{' or '}' we'll increase or decrease the indent.
 	void appendOutput(char* line)
 	{
-		bool open = (strchr(line, '{') != NULL);
-		bool close = (strchr(line, '}') != NULL);
+		bool open = (strchr(line, '{') != nullptr);
+		bool close = (strchr(line, '}') != nullptr);
 
 		if (close)
 			nestCount--;
@@ -3702,7 +3704,7 @@ public:
 				if (sscanf_s(off, "%d", &swiz_offset) == 1)
 				{
 					// Static offset:
-					ConstantBuffer *bufInfo = NULL;
+					ConstantBuffer *bufInfo = nullptr;
 					GetConstantBufferFromBindingPoint(group, texture->ui32RegisterNumber, shader->sInfo, &bufInfo);
 					if (!bufInfo) {
 						sprintf(buffer, "// BUG: Cannot locate struct layout:\n");
@@ -3713,7 +3715,7 @@ public:
 
 					for (uint32_t component = 0; component < 4; component++)
 					{
-						ShaderVarType *var = NULL;
+						ShaderVarType *var = nullptr;
 						int32_t byte_offset = swiz_offsets[component] + swiz_offset;
 						uint32_t swiz = byte_offset % 16 / 4;
 						int32_t index = -1;
@@ -3950,7 +3952,7 @@ public:
 	//get component from Instruction
 	string GetComponentStrFromInstruction(Instruction * instr, int opIndex)
 	{
-		assert(instr != NULL);
+		assert(instr != nullptr);
 		const char * componentX = "x";
 		const char * componentY = "y";
 		const char * componentZ = "z";
@@ -4000,7 +4002,7 @@ public:
 	}
 
 	//0 different, 1 same, 2 same but sign different
-	int IsInstructionOperandSame(Instruction * instr1, int opIndex1, Instruction * instr2, int opIndex2, const char * instr1Op1 = NULL, const char * instr2Op1 = NULL)
+	int IsInstructionOperandSame(Instruction * instr1, int opIndex1, Instruction * instr2, int opIndex2, const char * instr1Op1 = nullptr, const char * instr2Op1 = nullptr)
 	{
 		Operand & op1 = instr1->asOperands[opIndex1];
 		Operand & op2 = instr2->asOperands[opIndex2];
@@ -4014,16 +4016,16 @@ public:
 		sprintf_s(buff2, opcodeSize, "r%d.%s", op2.ui32RegisterNumber, component2.c_str());
 
 
-		if (instr1Op1 != NULL)
+		if (instr1Op1 != nullptr)
 		{
 			char buff3[opcodeSize];
 			sprintf_s(buff3, opcodeSize, ".%s", instr1Op1);
 			applySwizzle(buff3, buff1);
 		}
 
-		if (instr2Op1 != NULL)
+		if (instr2Op1 != nullptr)
 		{
-			if (instr1Op1 == NULL)
+			if (instr1Op1 == nullptr)
 			{
 				applySwizzle(".xyz", buff1);
 			}
@@ -5323,7 +5325,7 @@ public:
 							Instruction * nextIns = &(*instructions)[iNr + 1];
 							if (nextIns->eOpcode == OPCODE_MAD &&
 								IsInstructionOperandSame(instr, 3, nextIns, 3, GetComponentStrFromInstruction(instr, 0).c_str(), GetComponentStrFromInstruction(nextIns, 0).c_str()) == 2 &&
-								IsInstructionOperandSame(instr, 0, nextIns, 2, NULL, GetComponentStrFromInstruction(nextIns, 0).c_str()) == 1)
+								IsInstructionOperandSame(instr, 0, nextIns, 2, nullptr, GetComponentStrFromInstruction(nextIns, 0).c_str()) == 1)
 							{
 								applySwizzle(op1, op2);
 								applySwizzle(op1, op3);
@@ -5457,7 +5459,7 @@ public:
 							if (nextIns[0]->eOpcode == OPCODE_ADD && nextIns[1]->eOpcode == OPCODE_MAD &&
 								IsInstructionOperandSame(instr, 0, nextIns[0], 1) == 1 && IsInstructionOperandSame(instr, 0, nextIns[0], 2) == 1 &&
 								IsInstructionOperandSame(nextIns[0], 0, nextIns[1], 2) == 2 &&
-								IsInstructionOperandSame(instr, 1, nextIns[1], 3, NULL, outputOp1.c_str()) == 1 && IsInstructionOperandSame(instr, 2, nextIns[1], 1, NULL, outputOp1.c_str()) == 1)
+								IsInstructionOperandSame(instr, 1, nextIns[1], 3, nullptr, outputOp1.c_str()) == 1 && IsInstructionOperandSame(instr, 2, nextIns[1], 1, nullptr, outputOp1.c_str()) == 1)
 							{
 								//read next instruction
 								for (int i = 0; i < lookahead; i++)
@@ -5720,20 +5722,6 @@ public:
 							sprintf(buffer, "  %s = saturate(%s ? %s : %s);\n", writeTarget(op1), ci(op2).c_str(), ci(op3).c_str(), ci(op4).c_str());
 						appendOutput(buffer);
 
-						//int idx = 0;
-						//char *pop1 = strrchr(op1, '.'); *pop1 = 0;
-						//char *pop2 = strrchr(op2, '.'); if (pop2) *pop2 = 0;
-						//while (*++pop1)
-						//{
-						//if (pop1) sprintf(op5, "%s.%c", op1, *pop1); else sprintf(op5, "%s", op1);
-						//if (pop2) sprintf(op6, "%s.%c", op2, *++pop2); else sprintf(op6, "%s", op2);
-						//if (!instr->bSaturate)
-						//	sprintf(buffer, "  %s = %s ? %s : %s;\n", writeTarget(op5), ci(op6).c_str(), ci(GetSuffix(op3, idx)).c_str(), ci(GetSuffix(op4, idx)).c_str());
-						//else
-						//	sprintf(buffer, "  %s = saturate(%s ? %s : %s);\n", writeTarget(op5), ci(op6).c_str(), ci(GetSuffix(op3, idx)).c_str(), ci(GetSuffix(op4, idx)).c_str());
-						//appendOutput(buffer);
-						//	++idx;
-						//}
 						removeBoolean(op1);
 						break;
 					}
@@ -6799,27 +6787,27 @@ const string DecompileBinaryHLSL(ParseParameters &params, bool &patched, std::st
 
 		if (shader->dx9Shader)
 		{
-			d.ReadResourceBindingsDX9(params.decompiled, params.decompiledSize);
+			d.ReadResourceBindingsDX9(params.asmText, params.asmTextSize);
 		}
 		else
 		{
-			d.ParseStructureDefinitions(shader, params.decompiled, params.decompiledSize);
-			d.ReadResourceBindings(params.decompiled, params.decompiledSize);
+			d.ParseStructureDefinitions(shader, params.asmText, params.asmTextSize);
+			d.ReadResourceBindings(params.asmText, params.asmTextSize);
 		}
 
-		d.ParseBufferDefinitions(shader, params.decompiled, params.decompiledSize);
+		d.ParseBufferDefinitions(shader, params.asmText, params.asmTextSize);
 		d.WriteResourceDefinitions();
 		d.WriteAddOnDeclarations();
-		d.ParseInputSignature(shader, params.decompiled, params.decompiledSize);
-		d.ParseOutputSignature(params.decompiled, params.decompiledSize);
+		d.ParseInputSignature(shader, params.asmText, params.asmTextSize);
+		d.ParseOutputSignature(params.asmText, params.asmTextSize);
 		if (!params.ZeroOutput)
 		{
-			d.ParseCode(shader, params.decompiled, params.decompiledSize);
+			d.ParseCode(shader, params.asmText, params.asmTextSize);
 		}
 		else
 		{
-			d.ParseCodeOnlyShaderType(shader, params.decompiled, params.decompiledSize);
-			d.WriteZeroOutputSignature(params.decompiled, params.decompiledSize);
+			d.ParseCodeOnlyShaderType(shader, params.asmText, params.asmTextSize);
+			d.WriteZeroOutputSignature(params.asmText, params.asmTextSize);
 		}
 		d.mOutput.push_back('}');
 		d.WriteHeaderDeclarations();

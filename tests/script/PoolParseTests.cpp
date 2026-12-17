@@ -1,0 +1,171 @@
+#include "../../Core/State/CoreState.h"
+#include "../../Core/Variables/VariableStorage.h"
+#include "../../Script/Commands/PoolParse.h"
+#include "../../Script/Commands/ResourceCopyParse.h"
+#include "RecordingCommandFactory.h"
+#include "RecordingParseEnvironment.h"
+#include "tests/test_support.h"
+
+#include <string>
+
+using namespace xxmi;
+
+static CoreState &state = core_state();
+
+namespace {
+
+const std::wstring ini_namespace = L"mod";
+
+const wchar_t *const section = L"CommandListTest";
+
+bool ParseTarget(RecordingParseEnvironment &env, const std::wstring &text, ParsedResourceTarget *out)
+{
+	return ParseResourceTarget(text.c_str(), false, &ini_namespace, nullptr, true, true, env, out);
+}
+
+// Parses both sides of "<dst> = <value>" the way the directive does, then builds the pool copy.
+bool ParseCopyLine(RecordingParseEnvironment &env, RecordingCommandFactory &factory, const std::wstring &dst_text,
+		const std::wstring &value)
+{
+	ParsedResourceTarget dst;
+	ParsedResourceTarget src;
+	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
+
+	if (!ParseTarget(env, dst_text, &dst))
+		return false;
+	if (!ParseResourceCopySource(section, dst_text.c_str(), value, &ini_namespace, nullptr, env, &src, &options))
+		return false;
+
+	return ParsePoolCopyOperation(section, &ini_namespace, std::move(dst), std::move(src), options, env, factory) != nullptr;
+}
+
+bool ParseVariableLine(RecordingParseEnvironment &env, RecordingCommandFactory &factory, const std::wstring &key,
+		const std::wstring &value)
+{
+	ParsedResourceTarget dst;
+	ParseTarget(env, key, &dst);
+
+	return ParsePoolVariableOperation(section, key.c_str(), value, &ini_namespace, nullptr, std::move(dst), env,
+			factory) != nullptr;
+}
+
+void AddPools(RecordingParseEnvironment &env)
+{
+	env.pools[L"poolfoo"].name = L"PoolFoo";
+	env.pools[L"poolbar"].name = L"PoolBar";
+}
+
+}
+
+static void TestPoolReferenceAndNull()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+
+	EXPECT_TRUE(ParseCopyLine(env, factory, L"poolbar", L"poolfoo"));
+	EXPECT_EQ(factory.pool_copies.size(), 1u);
+	EXPECT_TRUE(factory.pool_copies[0].options == ResourceCopyOptions::REFERENCE);
+	EXPECT_TRUE(factory.pool_copies[0].src.pool == &env.pools[L"poolfoo"]);
+	EXPECT_TRUE(factory.pool_copies[0].dst.pool == &env.pools[L"poolbar"]);
+
+	EXPECT_TRUE(ParseCopyLine(env, factory, L"poolbar", L"null"));
+	EXPECT_EQ(factory.pool_copies.size(), 2u);
+	EXPECT_TRUE(factory.pool_copies[1].src.spec.type == ResourceCopyTargetType::EMPTY);
+	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestPoolReferenceLinksFlags()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+
+	EXPECT_TRUE(ParseCopyLine(env, factory, L"poolbar", L"ref poolfoo"));
+	EXPECT_EQ(env.propagated_pools.size(), 1u);
+	EXPECT_TRUE(env.propagated_pools[0] == L"PoolFoo");
+	EXPECT_EQ(env.deferred_flags.size(), 1u);
+	EXPECT_TRUE(env.deferred_flags[0].src == &env.pool_template);
+}
+
+static void TestDeepPoolCopyWarns()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+
+	EXPECT_TRUE(!ParseCopyLine(env, factory, L"poolbar", L"copy poolfoo"));
+	EXPECT_TRUE(factory.pool_copies.empty());
+	EXPECT_TRUE(env.propagated_pools.empty());
+	EXPECT_TRUE(env.deferred_flags.empty());
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].message
+			== L"Cannot copy `PoolFoo` to `PoolBar` (deep `copy` is not supported)\n - [CommandListTest] @[mod]\n");
+	EXPECT_TRUE(!env.warnings[0].monospace);
+}
+
+static void TestPoolCopyRejected()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	env.resources[L"resourcefoo"];
+
+	EXPECT_TRUE(!ParseCopyLine(env, factory, L"poolbar", L"resourcefoo"));
+	EXPECT_TRUE(!ParseCopyLine(env, factory, L"poolbar", L"poolmissing"));
+	EXPECT_TRUE(!ParseCopyLine(env, factory, L"poolmissing", L"poolfoo"));
+
+	env.pool_has_template = false;
+	EXPECT_TRUE(!ParseCopyLine(env, factory, L"poolbar", L"poolfoo"));
+	EXPECT_TRUE(factory.pool_copies.empty());
+	EXPECT_TRUE(env.deferred_flags.empty());
+}
+
+static void TestPoolVariableOperation()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	state.config.user_config = L"user";
+
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[$i]", L"1 + 2"));
+	EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
+	EXPECT_EQ(EvaluateParsed(*factory.pool_variable_operations[0].expression), 3.0f);
+	EXPECT_TRUE(factory.pool_variable_operations[0].dst.pool == &env.pools[L"poolfoo"]);
+
+	EXPECT_TRUE(!ParseVariableLine(env, factory, L"$poolfoo[$i]", L""));
+	EXPECT_TRUE(!ParseVariableLine(env, factory, L"$poolfoo[$i]", L"bad"));
+	EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].monospace);
+}
+
+static void TestUnknownPoolVariableInUserConfig()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	state.config.user_config = ini_namespace;
+	unknown_variables.clear();
+
+	EXPECT_TRUE(!ParseVariableLine(env, factory, L"$poolfoo[$i]", L"2.5"));
+	EXPECT_EQ(unknown_variables.size(), 1u);
+	EXPECT_EQ(unknown_variables.at(L"$poolfoo[$i]"), 2.5f);
+
+	env.persistent_pools.insert(L"PoolFoo");
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[$i]", L"2.5"));
+	EXPECT_EQ(unknown_variables.size(), 1u);
+	EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
+	state.config.user_config.clear();
+}
+
+int main()
+{
+	TestPoolReferenceAndNull();
+	TestPoolReferenceLinksFlags();
+	TestDeepPoolCopyWarns();
+	TestPoolCopyRejected();
+	TestPoolVariableOperation();
+	TestUnknownPoolVariableInUserConfig();
+	return 0;
+}

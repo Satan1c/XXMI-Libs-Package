@@ -1,0 +1,217 @@
+// Hostile INI parser corpus: malformed lines, duplicate sections, CRLF
+// values that keep the \r (trim set is " \t" only), and the "=value"
+// line where the = is at position 0. Each quirk is pinned exactly so a
+// future "fix" has to update the test deliberately.
+#include "../../Script/Ini/IniParser.h"
+#include "../../Script/Ini/IniSectionRules.h"
+#include "../../Script/Ini/IniIncludes.h"
+#include "tests/test_support.h"
+
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace xxmi;
+
+namespace {
+std::vector<std::wstring> warnings;
+
+// Policy stub: everything is a Settings section, values parse, preamble is
+// not a preamble, everything is a key line. Mirrors a permissive host.
+const IniParsePolicy policy = {
+	[](const std::wstring *, const std::wstring *, std::wstring *) { return false; },
+	[](const wchar_t *) { return false; },
+	[](const wchar_t *s) { return std::wstring_view(s) == L"Settings"; },
+	[](const wchar_t *) { return false; },
+	[](const wchar_t *, const wchar_t *) { return false; },
+	[](std::wstring *, std::wstring *) { return true; },
+	[](const std::wstring &message) { warnings.push_back(message); },
+};
+}
+
+int main()
+{
+	// One stream, exact warning order asserted:
+	warnings.clear();
+	IniSections sections;
+	std::wistringstream s(
+		L"; leading comment\n"
+		L"   [Settings]   \n"
+		L"   key   =   value   \n"
+		L"key = second\n"
+		L"[unclosed\n"
+		L"novalue\n"
+		L"empty =\n"
+		L"[Settings]\n");
+	ParseIniStream(sections, s, nullptr, policy);
+
+	EXPECT_EQ(warnings.size(), (size_t)5);
+	EXPECT_EQ(warnings[0], std::wstring(L"Duplicate key found: key\n - [Settings] @ []\n"));
+	EXPECT_EQ(warnings[1], std::wstring(L"Unknown section type\n - [unclosed] @ []\n"));
+	EXPECT_EQ(warnings[2], std::wstring(L"Malformed line: \"novalue\"\n - [unclosed] @ []\n"));
+	EXPECT_EQ(warnings[3], std::wstring(L"No value found for: \"empty =\"\n - [unclosed] @ []\n"));
+	EXPECT_EQ(warnings[4], std::wstring(L"Duplicate section found\n - [Settings]\n"));
+
+	EXPECT_EQ(sections.size(), (size_t)2);
+	const auto &sec = sections.at(L"settings");
+	EXPECT_EQ(sec.kv_map.size(), (size_t)1);
+	EXPECT_EQ(sec.kv_map.at(L"key"), std::wstring(L"value")); // first definition wins
+	EXPECT_EQ(sec.kv_vec.size(), (size_t)2); // dup-key line and no-= line skipped
+	EXPECT_EQ(sections.count(L"unclosed"), (size_t)1); // section created before type warning
+	EXPECT_TRUE(sections.at(L"unclosed").kv_map.empty());
+
+	// CRLF: the value keeps the trailing \r. The trim set at IniParser.cpp
+	// is " \t" only, so a CRLF file's values carry the carriage return
+	// through to callers. Pin the latent behaviour:
+	warnings.clear();
+	IniSections crlf;
+	std::wistringstream cs(L"[Settings]\r\nkey = value\r\n");
+	ParseIniStream(crlf, cs, nullptr, policy);
+	const auto &ckv = crlf.at(L"settings").kv_map;
+	EXPECT_EQ(ckv.at(L"key"), std::wstring(L"value\r"));
+
+	// Duplicate-section path clears the section; the next key line then
+	// reports "Entry outside of section":
+	warnings.clear();
+	IniSections dup;
+	std::wistringstream ds(L"[Settings]\nkey = v\n[Settings]\nkey2 = v2\n");
+	ParseIniStream(dup, ds, nullptr, policy);
+	EXPECT_EQ(warnings.size(), (size_t)2);
+	EXPECT_EQ(warnings[0], std::wstring(L"Duplicate section found\n - [Settings]\n"));
+	EXPECT_EQ(warnings[1], std::wstring(L"Entry outside of section: key2 = v2\n - []\n"));
+
+	// A whitespace-only line between sections is skipped silently:
+	warnings.clear();
+	IniSections ws;
+	std::wistringstream wss(L"[Settings]\n   \nkey = v\n");
+	ParseIniStream(ws, wss, nullptr, policy);
+	EXPECT_TRUE(warnings.empty());
+
+	// "=value": the = sits at position 0, so find_last_not_of(" \t",
+	// SIZE_MAX) returns npos and the whole line becomes the key. The value
+	// is still split off. Pin the exact storage:
+	warnings.clear();
+	IniSections eq;
+	std::wistringstream es(L"[Settings]\n=value\n");
+	ParseIniStream(eq, es, nullptr, policy);
+	const auto &eqkv = eq.at(L"settings").kv_map;
+	EXPECT_EQ(eqkv.size(), (size_t)1);
+	EXPECT_EQ(eqkv.begin()->first, std::wstring(L"=value"));
+	EXPECT_EQ(eqkv.begin()->second, std::wstring(L"value"));
+
+	// Exercise the actual shared XXMI rules (not just the permissive test policy).
+	IniParsePolicy xxmi_policy = policy;
+	xxmi_policy.namespace_section = get_namespaced_section_name;
+	xxmi_policy.is_command_list_section = IsCommandListSection;
+	xxmi_policy.is_regular_section = IsRegularSection;
+	xxmi_policy.allow_lines_without_equals = DoesSectionAllowLinesWithoutEquals;
+	xxmi_policy.allow_duplicate_key = whitelisted_duplicate_key;
+
+	warnings.clear();
+	IniSections xxmi_sections;
+	const std::wstring source = L"mods\\test.ini";
+	std::wistringstream xs(
+		L"[TextureOverrideExample]\n"
+		L"run = a\n"
+		L"run = b\n"
+		L"endif\n"
+		L"[KeyExample]\n"
+		L"key = a\n"
+		L"key = b\n"
+		L"[ResourceExample]\n"
+		L"filename = a\n"
+		L"filename = b\n"
+		L"[Present]\n"
+		L"run = c\n"
+		L"[NotASection]\n");
+	ParseIniStream(xxmi_sections, xs, &source, xxmi_policy);
+	const std::wstring texture_name = L"TextureOverride\\mods\\test.ini\\Example";
+	EXPECT_EQ(xxmi_sections.at(texture_name).kv_vec.size(), static_cast<size_t>(3));
+	EXPECT_EQ(xxmi_sections.at(L"Key\\mods\\test.ini\\Example").kv_vec.size(), static_cast<size_t>(2));
+	EXPECT_EQ(xxmi_sections.at(L"Present").kv_map.at(L"run"), std::wstring(L"c"));
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
+	EXPECT_EQ(warnings[0], std::wstring(L"Duplicate key found: filename\n - [Resource\\mods\\test.ini\\Example] @ [mods\\test.ini]\n"));
+	EXPECT_EQ(warnings[1], std::wstring(L"Unknown section type\n - [NotASection] @ [mods\\test.ini]\n"));
+	EXPECT_EQ(std::wstring(SectionPrefix(L"shaderregexTest")), std::wstring(L"ShaderRegex"));
+	EXPECT_TRUE(SectionPrefix(L"Present") == nullptr);
+	EXPECT_TRUE(DoesSectionAllowLinesWithoutEquals(L"Profile"));
+	EXPECT_TRUE(!IsRegularSection(L"ProfileOther"));
+	const std::wstring key_prefix = L"Key";
+	EXPECT_EQ(prefix_upper_bound(xxmi_sections, key_prefix)->first, std::wstring(L"NotASection"));
+	std::wstring directory;
+	EXPECT_TRUE(get_namespaced_section_path(&xxmi_sections, texture_name.c_str(), &directory));
+	EXPECT_EQ(directory, std::wstring(L"mods\\"));
+	EXPECT_EQ(get_section_namespace_endpos(xxmi_sections, texture_name.c_str()), texture_name.size() - 7);
+
+	warnings.clear();
+	xxmi_policy.parse_preamble = [](std::wstring *line, std::wstring *ini_namespace) {
+		return ParseIniPreamble(line, ini_namespace,
+			[](std::wstring *value, const std::wstring *) { return *value == L"true"; },
+			[](const std::wstring &) {}, [](const std::wstring &message) { warnings.push_back(message); });
+	};
+	IniSections renamed;
+	std::wistringstream rs(L"namespace = custom\ncondition = true\n[ResourceA]\nfilename = test.dds\n");
+	ParseIniStream(renamed, rs, &source, xxmi_policy);
+	EXPECT_TRUE(warnings.empty());
+	const auto &renamed_section = renamed.at(L"Resource\\custom\\A");
+	EXPECT_EQ(renamed_section.ini_namespace, std::wstring(L"custom"));
+	EXPECT_EQ(renamed_section.ini_path, source);
+	EXPECT_TRUE(get_namespaced_section_path(&renamed, L"Resource\\custom\\A", &directory));
+	EXPECT_EQ(directory, std::wstring(L"mods\\"));
+
+	IniSections skipped;
+	std::wistringstream ss(L"condition = false\n[ResourceA]\nfilename = test.dds\n");
+	ParseIniStream(skipped, ss, &source, xxmi_policy);
+	EXPECT_TRUE(skipped.empty());
+
+	// Includes are consumed iteratively, with namespace-relative paths and
+	// duplicate suppression across passes.
+	warnings.clear();
+	IniSections includes;
+	std::wistringstream root_ini(L"[Include]\ninclude = mods\\a.ini\ninclude_recursive = folders\n");
+	ParseIniStream(includes, root_ini, nullptr, xxmi_policy);
+	std::vector<std::wstring> loaded;
+	ParseIncludedIniFiles(includes,
+		[&](const std::wstring &filename) {
+			loaded.push_back(filename);
+			if (filename == L"mods\\a.ini") {
+				std::wistringstream nested(L"[Include]\ninclude = b.ini\ninclude = b.ini\n[ResourceA]\nfilename = data.dds\n");
+				ParseIniStream(includes, nested, &filename, xxmi_policy);
+			}
+		},
+		[&](const std::wstring &directory) { loaded.push_back(directory); },
+		[](const std::wstring &) {}, [](const std::wstring &message) { warnings.push_back(message); });
+	EXPECT_EQ(loaded.size(), static_cast<size_t>(3));
+	EXPECT_EQ(loaded[0], std::wstring(L"mods\\a.ini"));
+	EXPECT_EQ(loaded[1], std::wstring(L"folders"));
+	EXPECT_EQ(loaded[2], std::wstring(L"mods\\b.ini"));
+	EXPECT_EQ(includes.size(), static_cast<size_t>(1));
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2)); // duplicate key and repeated file
+	EXPECT_EQ(warnings.back(), std::wstring(L"File included multiple times: mods\\b.ini\n - [Include\\mods\\a.ini\\]\n"));
+
+	// Files sort before directories, with case-insensitive order within each group.
+	loaded.clear();
+	WalkIncludedIniFiles(L"mods",
+		[](const std::wstring &path, IniDirectoryEntries &entries) {
+			if (path == L"mods") {
+				EXPECT_TRUE(entries.AddEntry(L"b.ini", false));
+				EXPECT_TRUE(entries.AddEntry(L"A.ini", false));
+				EXPECT_TRUE(entries.AddEntry(L"c", true));
+				EXPECT_TRUE(entries.AddEntry(L"B", true));
+				EXPECT_TRUE(entries.AddEntry(L".", true));
+				EXPECT_TRUE(entries.AddEntry(L"..", true));
+				EXPECT_FALSE(entries.AddEntry(L"n", false));
+				EXPECT_FALSE(entries.AddEntry(L"upper.INI", false));
+			} else {
+				EXPECT_TRUE(entries.AddEntry(L"nested.ini", false));
+			}
+			return true;
+		}, [&](const std::wstring &file) { loaded.push_back(file); });
+	EXPECT_EQ(loaded.size(), static_cast<size_t>(4));
+	EXPECT_EQ(loaded[0], std::wstring(L"mods\\A.ini"));
+	EXPECT_EQ(loaded[1], std::wstring(L"mods\\b.ini"));
+	EXPECT_EQ(loaded[2], std::wstring(L"mods\\B\\nested.ini"));
+	EXPECT_EQ(loaded[3], std::wstring(L"mods\\c\\nested.ini"));
+
+	return 0;
+}

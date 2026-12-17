@@ -552,7 +552,7 @@ uint32_t ShaderVarSize(ShaderVarType* psType, uint32_t* singularSize)
 	if(psType->Class == SVC_STRUCT)
 	{
 		for(m=0; m < psType->MemberCount; ++m)
-			thisSize += ShaderVarSize(psType->Members + m, NULL);
+			thisSize += ShaderVarSize(psType->Members + m, nullptr);
 	}
 	else
 		thisSize = psType->Columns * psType->Rows * 4;
@@ -598,7 +598,7 @@ static int IsOffsetInType(ShaderVarType* psType,
 {
 	uint32_t thisOffset = parentOffset + psType->Offset;
 	// DarkStarSword: Changed this line to calculate arrays and nested struct sizes properly:
-	uint32_t thisSize = ShaderVarSize(psType, NULL);
+	uint32_t thisSize = ShaderVarSize(psType, nullptr);
 
 	if((offsetToFind >= thisOffset) &&
 		offsetToFind < (thisOffset + thisSize))

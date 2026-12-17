@@ -1,0 +1,17 @@
+[unresolved]
+# Quoted includes that resolve to no file in this checkout: vcpkg
+# (DirectXTK, DirectXMath) and Windows SDK headers, the generated
+# version.generated.h, and the system header "vector" in IniHandler.cpp.
+Graphics/Common/version.h -> version.generated.h
+Graphics/DirectX11/Diagnostics/Hunting.cpp -> ScreenGrab.h
+Graphics/DirectX11/Diagnostics/Hunting.cpp -> wincodec.h
+Graphics/DirectX11/Diagnostics/Overlay.cpp -> SimpleMath.h
+Graphics/DirectX11/Diagnostics/Overlay.cpp -> SpriteBatch.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> CommonStates.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> Effects.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> PrimitiveBatch.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> SpriteBatch.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> SpriteFont.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> VertexTypes.h
+Graphics/DirectX11/IniHandler.cpp -> vector
+Graphics/DirectX11/globals.h -> DirectXMath.h

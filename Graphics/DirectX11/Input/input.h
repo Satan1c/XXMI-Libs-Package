@@ -1,0 +1,130 @@
+#pragma once
+
+#include <windows.h>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../../../Core/Input/InputActions.h"
+#include "../../../Core/Input/InputCallback.h"
+#include "../../../Graphics/DirectX11/D3D11Objects.h"
+#include "../../../Graphics/Common/util_min.h"
+
+using xxmi::InputAction;
+using xxmi::InputButton;
+using xxmi::InputCallback;
+using xxmi::InputDisableScope;
+using xxmi::InputDisableScopeNames;
+using xxmi::InputListener;
+
+// The "input" files are a set of objects to handle user input for both gaming 
+// purposes and for tool purposes, like hunting for shaders.
+//
+// The hunting usage is presently built using a call-back mechanism, to call
+// the older routines in the d3d11Wrapper.cpp to actually track and disable shaders.
+//
+// For gameplay purposes, like aiming override, HUD movement, menu adjustments
+// based on keys- the VKInputAction objects are used.
+
+
+// -----------------------------------------------------------------------------
+// The InputListener interface (Core/Input) receives key events.
+// Subclass it and override DownEvent and/or UpEvent to add input handling,
+// and register that object to a key binding with RegisterKeyBinding().
+// e.g. the KeyOverride class implements this interface.
+// Once registered, the input subsystem will be responsible for freeing it
+// (though at the moment the input events are never freed).
+
+struct InputSettings {
+	std::wstring additional_foreground_window_title;
+	bool check_foreground_window = false;
+	bool disable_input = false;
+	InputDisableScope disable_scope = InputDisableScope::INVALID;
+};
+
+extern InputSettings input_settings;
+
+// -----------------------------------------------------------------------------
+// Callbacks (xxmi::InputCallback) are registered via RegisterIniKeyBinding.
+
+// -----------------------------------------------------------------------------
+// InputCallbacks is a key descendant of InputListener, and is used primarily
+// for the shader hunting mechanism.  
+//
+// TODO: remove use of callbacks by making them InputAction subclasses.
+
+class InputCallbacks : public InputListener {
+private:
+	InputCallback down_cb;
+	InputCallback up_cb;
+	void *private_data;
+
+public:
+	InputCallbacks(InputCallback down_cb, InputCallback up_cb, void *private_data);
+
+	void DownEvent() override;
+	void UpEvent() override;
+};
+
+// -----------------------------------------------------------------------------
+// VKInputButton is the primary object used for game input from the users, for
+// changing iniParams.
+//
+// The keybindings are oriented around the use of GetAsyncKeyState, and numerous
+// convenience aliases are defined in vkeys.h.
+
+class VKInputButton : public InputButton {
+public:
+	int vkey;
+	bool invert;
+
+	VKInputButton(const wchar_t *keyName);
+	bool CheckState() override;
+};
+
+// -----------------------------------------------------------------------------
+// XInputButton serves much the same purpose as VKInputButton, but implements
+// XInputButton to support xbox controllers
+class XInputButton : public InputButton {
+private:
+	int controller;
+	WORD button;
+	BYTE left_trigger;
+	BYTE right_trigger;
+	bool invert;
+
+	bool _CheckState(int controller);
+public:
+	XInputButton(const wchar_t *keyName);
+	bool CheckState() override;
+};
+
+// -----------------------------------------------------------------------------
+// InputButtonList allows multiple InputButtons to be combined:
+class InputButtonList : public InputButton {
+	std::vector<InputButton*> buttons;
+	void clear();
+
+public:
+	InputButtonList(const wchar_t *keyName);
+	~InputButtonList();
+	bool CheckState() override;
+};
+
+
+// -----------------------------------------------------------------------------
+// At the moment RegisterKeyBinding takes a class implementing InputListener,
+// while RegisterIniKeyBinding takes a pair of callbacks and private_data.
+// Right now these are the only two combinations we need, but feel free to add 
+// more variants as needed.
+
+void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
+		std::shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
+		int up_delay, InputDisableScope input_disable_scope = InputDisableScope::INVALID);
+
+// Clears all current key bindings in preparation for reloading the config.
+// Note - this is not safe to call from within an input callback!
+void ClearKeyBindings();
+
+bool DispatchInputEvents(xxmi::d3d11::D3D11Device *device);
