@@ -26,59 +26,14 @@ static void log_pcre2_error_nonl(int err, const char *fmt, ...)
 
 // The std::string-only text transforms (get_shader_model, find_dcl_end,
 // insert_declarations, find_dcl_temps, get_dcl_temps, update_dcl_temps)
-// live in Core/ShaderRegexText.h, which ShaderRegex.h includes. The portable
-// header cannot log, so the wrappers below keep the LogInfo lines the
-// originals printed.
+// moved to Core/ShaderRegexText.h, which ShaderRegex.h now includes. The
+// LogInfo lines the originals printed are dropped there (they described
+// parse-time state the portable header must not reach for).
+using xxmi::core::find_dcl_end;
 using xxmi::core::find_dcl_temps;
-
-static bool find_dcl_end(std::string *asm_text, size_t *dcl_end_pos)
-{
-	if (xxmi::core::find_dcl_end(asm_text, dcl_end_pos))
-		return true;
-
-	LogInfo("WARNING: Unable to locate end of shader declarations!\n");
-	return false;
-}
-
-static bool insert_declarations(std::string *asm_text, ShaderRegexDeclarations *declarations)
-{
-	size_t dcl_end;
-
-	if (!find_dcl_end(asm_text, &dcl_end))
-		return false;
-
-	return xxmi::core::insert_declarations(asm_text, declarations);
-}
-
-static unsigned get_dcl_temps(std::string *asm_text)
-{
-	size_t dcl_temps;
-	unsigned tmp_regs;
-
-	if (!find_dcl_temps(asm_text, &dcl_temps))
-		return 0;
-
-	tmp_regs = xxmi::core::get_dcl_temps(asm_text);
-	LogInfo("Found dcl_temps %d\n", tmp_regs);
-
-	return tmp_regs;
-}
-
-static bool update_dcl_temps(std::string *asm_text, size_t new_val)
-{
-	size_t dcl_temps, dcl_end;
-
-	if (find_dcl_temps(asm_text, &dcl_temps)) {
-		LogInfo("Updating dcl_temps %Iu\n", new_val);
-		return xxmi::core::update_dcl_temps(asm_text, new_val);
-	}
-
-	if (!find_dcl_end(asm_text, &dcl_end))
-		return false;
-
-	LogInfo("Inserting dcl_temps %Iu\n", new_val);
-	return xxmi::core::update_dcl_temps(asm_text, new_val);
-}
+using xxmi::core::get_dcl_temps;
+using xxmi::core::insert_declarations;
+using xxmi::core::update_dcl_temps;
 
 ShaderRegexPattern::ShaderRegexPattern() :
 	regex(nullptr),
