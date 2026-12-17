@@ -70,12 +70,12 @@ public:
 
 	void Initialize(size_t pool_size);
 
-	size_t RingIndex(float id) const;
+	[[nodiscard]] size_t RingIndex(float id) const;
 	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment,
 			const PoolIndexEnv &env);
 
 	// Pool size or SIZE_MAX when never initialized:
-	size_t GetPoolSize() const { return initialized ? pool_size : SIZE_MAX; }
+	[[nodiscard]] size_t GetPoolSize() const { return initialized ? pool_size : SIZE_MAX; }
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index, const PoolIndexEnv &env);
 
 	void ResetSlotMetadata();
@@ -84,7 +84,7 @@ public:
 	void ExpireElements(const PoolIndexEnv &env);
 
 	// Whether ExpireElements run now would expire the slot, without expiring it:
-	bool WouldExpire(size_t slot, const PoolIndexEnv &env) const;
+	[[nodiscard]] bool WouldExpire(size_t slot, const PoolIndexEnv &env) const;
 
 private:
 	size_t pool_size = 0;

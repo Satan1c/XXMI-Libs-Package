@@ -300,7 +300,7 @@ struct RecordCommand : ScriptCommand {
 
 struct Observer : ScriptRunObserver {
 	std::string order;
-	bool ProfileCommands() const override { return true; }
+	[[nodiscard]] bool ProfileCommands() const override { return true; }
 	void RecursionLimit(const ScriptProgram &) override { order += '!'; }
 	void BeginBlock(const ExecutionContext &) override { order += '{'; }
 	void EndBlock(const ExecutionContext &) override { order += '}'; }

@@ -53,7 +53,7 @@ public:
 			RunScriptProgram(command_list_section->command_list, context, true, ScriptObserver());
 	}
 
-	bool noop(bool post) const
+	[[nodiscard]] bool noop(bool post) const
 	{
 		if (run_pre_and_post_together)
 			return command_list_section->command_list.noop()
@@ -78,7 +78,7 @@ public:
 		RunScriptProgram(*link, context, false, ScriptObserver());
 	}
 
-	bool noop() const
+	[[nodiscard]] bool noop() const
 	{
 		return link->noop();
 	}

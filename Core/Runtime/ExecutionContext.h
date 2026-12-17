@@ -20,7 +20,7 @@ public:
 	// Commands check this before building a log line:
 	// a run with logging off must not allocate for text nobody reads.
 	// True by default so a portable context that captures ScriptLog sees every line.
-	virtual bool ScriptLogEnabled() const { return true; }
+	[[nodiscard]] virtual bool ScriptLogEnabled() const { return true; }
 
 	void ScriptLogLine(const std::wstring &line)
 	{

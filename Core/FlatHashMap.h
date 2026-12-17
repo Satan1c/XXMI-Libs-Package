@@ -238,13 +238,13 @@ public:
 	}
 
 	// Returns the number of active entries.
-	size_t size() const
+	[[nodiscard]] size_t size() const
 	{
 		return count;
 	}
 
 	// Returns the total capacity of the table.
-	size_t capacity() const
+	[[nodiscard]] size_t capacity() const
 	{
 		return table.size();
 	}

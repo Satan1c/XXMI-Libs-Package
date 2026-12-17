@@ -23,7 +23,7 @@ public:
 	virtual void EndBlock(const ExecutionContext &) {}
 	virtual void BeginProgram(ScriptProgram &, ExecutionContext &, ScriptRunTiming &) {}
 	virtual void EndProgram(ScriptProgram &, ExecutionContext &, const ScriptRunTiming &) {}
-	virtual bool ProfileCommands() const { return false; }
+	[[nodiscard]] virtual bool ProfileCommands() const { return false; }
 	virtual void BeginCommand(ScriptCommand &, ScriptRunTiming &) {}
 	virtual void EndCommand(ScriptCommand &, const ExecutionContext &, const ScriptRunTiming &) {}
 };

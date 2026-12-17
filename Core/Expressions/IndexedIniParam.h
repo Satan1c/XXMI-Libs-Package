@@ -39,15 +39,15 @@ struct IndexedIniParam {
 	// Resolve() runs every time the command list does, so it warns only once.
 	bool warned = false;
 
-	int Row(int index) const;
-	int Limit(int rows) const;
+	[[nodiscard]] int Row(int index) const;
+	[[nodiscard]] int Limit(int rows) const;
 
 	// Literal indices and bounds reserve their rows when the INI loads.
 	void Reserve() const;
 
 	// False when an index is out of range, a range is reversed, or a nested read failed.
 	bool Resolve(ExecutionContext *context, int *start, int *end);
-	float &At(int index) const;
+	[[nodiscard]] float &At(int index) const;
 	float Read(ExecutionContext *context);
 };
 
@@ -56,7 +56,7 @@ class IndexedIniParamOperand final : public OperandNode {
 public:
 	IndexedIniParam param;
 
-	bool allowed_outside_command_list() const override { return true; }
+	[[nodiscard]] bool allowed_outside_command_list() const override { return true; }
 	float evaluate(ExecutionContext *context) override { return param.Read(context); }
 };
 

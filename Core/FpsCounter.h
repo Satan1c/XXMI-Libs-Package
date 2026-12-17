@@ -12,7 +12,7 @@ public:
 	{}
 
 	void Update(uint64_t system_tick_count);
-	float GetFPS() const;
+	[[nodiscard]] float GetFPS() const;
 
 private:
 	float m_smoothing;

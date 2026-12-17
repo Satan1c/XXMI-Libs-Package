@@ -61,13 +61,13 @@ public:
 			add_keyword(row.name, factory, static_cast<uint32_t>(row.kind));
 	}
 
-	std::shared_ptr<OperandNode> resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const;
+	[[nodiscard]] std::shared_ptr<OperandNode> resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const;
 
 	// Keywords registered twice: the first registration is kept, and the caller reports the rest.
-	const std::vector<std::wstring> &duplicate_keywords() const { return duplicates; }
+	[[nodiscard]] const std::vector<std::wstring> &duplicate_keywords() const { return duplicates; }
 
 private:
-	bool has_keyword(const std::wstring &name) const;
+	[[nodiscard]] bool has_keyword(const std::wstring &name) const;
 
 	static constexpr size_t stage_count = static_cast<size_t>(OperandStage::Count);
 

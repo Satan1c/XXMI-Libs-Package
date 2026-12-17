@@ -46,8 +46,8 @@ public:
 		Clear(GpuWriteCategory::STREAM_OUTPUT);
 	}
 
-	bool Any() const { return (mCounts[0] | mCounts[1] | mCounts[2]) != 0; }
-	bool Any(GpuWriteCategory category) const { return mCounts[Index(category)] != 0; }
+	[[nodiscard]] bool Any() const { return (mCounts[0] | mCounts[1] | mCounts[2]) != 0; }
+	[[nodiscard]] bool Any(GpuWriteCategory category) const { return mCounts[Index(category)] != 0; }
 
 	// Copies the non-null entries of a category into out, which holds kMaxSlots pointers, and returns how many.
 	unsigned Gather(GpuWriteCategory category, void **out) const

@@ -16,7 +16,7 @@ public:
 
 	explicit GatedContext(bool enabled) : enabled(enabled) {}
 
-	bool ScriptLogEnabled() const override { return enabled; }
+	[[nodiscard]] bool ScriptLogEnabled() const override { return enabled; }
 	void ScriptLog(const wchar_t *) override { log_calls++; }
 };
 

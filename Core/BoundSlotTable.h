@@ -27,10 +27,10 @@ class PointerSlots {
 public:
 	PointerSlots(void **value, uint64_t *known, unsigned slots) : mValue(value), mKnown(known), mSlots(slots) {}
 
-	unsigned Slots() const { return mSlots; }
+	[[nodiscard]] unsigned Slots() const { return mSlots; }
 
-	bool IsKnown(unsigned slot) const;
-	bool IsRangeKnown(unsigned first, unsigned num) const;
+	[[nodiscard]] bool IsKnown(unsigned slot) const;
+	[[nodiscard]] bool IsRangeKnown(unsigned first, unsigned num) const;
 
 	// Known, and holding exactly this item: an unknown slot never matches, whatever it may hold.
 	bool IsKnownAs(unsigned slot, const void *item) const;
@@ -104,7 +104,7 @@ class BoundValue {
 	bool known = false;
 
 public:
-	bool IsKnown() const { return known; }
+	[[nodiscard]] bool IsKnown() const { return known; }
 	void Set(const T &v) { value = v; known = true; }
 	void Reset() { Set(T()); }
 	void MarkUnknown() { known = false; }

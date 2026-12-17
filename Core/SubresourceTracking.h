@@ -144,12 +144,12 @@ public:
 		}
 	}
 
-	bool IsSubresourceUploaded(uint32_t subresource) const
+	[[nodiscard]] bool IsSubresourceUploaded(uint32_t subresource) const
 	{
 		return subresource < subresource_generations.size() && subresource_generations[subresource] != 0;
 	}
 
-	uint32_t GetSubresourceIndex(uint32_t mip, uint32_t arraySlice = 0) const
+	[[nodiscard]] uint32_t GetSubresourceIndex(uint32_t mip, uint32_t arraySlice = 0) const
 	{
 		// Out-of-range inputs return UINT_MAX.
 		if (mip >= mip_levels || arraySlice >= array_size)
@@ -158,7 +158,7 @@ public:
 		return CalcSubresource(mip, arraySlice, mip_levels);
 	}
 
-	uint64_t GetSubresourceGeneration(uint32_t subresource) const
+	[[nodiscard]] uint64_t GetSubresourceGeneration(uint32_t subresource) const
 	{
 		return subresource < subresource_generations.size() ? subresource_generations[subresource] : 0;
 	}

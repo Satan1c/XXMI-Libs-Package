@@ -42,7 +42,7 @@ public:
 
 	// Applies the operator to values the caller already has:
 	// a compound assignment over a range evaluates its right hand side once.
-	float combine(float lhs_value, float rhs_value) const { return apply(lhs_value, rhs_value); }
+	[[nodiscard]] float combine(float lhs_value, float rhs_value) const { return apply(lhs_value, rhs_value); }
 
 private:
 	OperatorFunction apply;

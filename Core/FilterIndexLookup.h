@@ -20,7 +20,7 @@ struct FilterIndexLookup {
 	float filter_index = kNoFilterIndex;
 	bool any_match = false;
 
-	bool Found() const { return filter_index != kNoFilterIndex; }
+	[[nodiscard]] bool Found() const { return filter_index != kNoFilterIndex; }
 
 	// Stops at the first candidate that matches and sets a filter_index.
 	// Candidates that match without one still count towards any_match.
@@ -45,7 +45,7 @@ struct FilterIndexLookup {
 	}
 
 	// 0.0 when nothing matched, 1.0 when matches set no filter_index.
-	float Value() const
+	[[nodiscard]] float Value() const
 	{
 		if (!any_match)
 			return 0.0f;

@@ -28,7 +28,7 @@ public:
 
 	// True for what is, or will become, an operand,
 	// which is what adjacent operators bind to.
-	virtual bool is_operand() const { return false; }
+	[[nodiscard]] virtual bool is_operand() const { return false; }
 
 	// Returns the operand this token reduces to, or null when it needs no reducing.
 	virtual std::shared_ptr<OperandToken> finalise() { return nullptr; }
@@ -44,7 +44,7 @@ public:
 		Token(pos, std::move(text)), node(std::move(node))
 	{}
 
-	bool is_operand() const override { return true; }
+	[[nodiscard]] bool is_operand() const override { return true; }
 };
 
 // An operator that has not been bound to its operands yet.
@@ -71,7 +71,7 @@ public:
 
 	explicit SyntaxTree(size_t pos) : Token(pos) {}
 
-	bool is_operand() const override { return true; }
+	[[nodiscard]] bool is_operand() const override { return true; }
 
 	// A valid tree reduces to one operand, which replaces the tree.
 	std::shared_ptr<OperandToken> finalise() override
@@ -107,7 +107,7 @@ public:
 		OperatorToken(token), lhs_tree(std::move(lhs)), rhs_tree(std::move(rhs)), definition(definition)
 	{}
 
-	bool is_operand() const override { return true; }
+	[[nodiscard]] bool is_operand() const override { return true; }
 
 	std::shared_ptr<OperandToken> finalise() override
 	{

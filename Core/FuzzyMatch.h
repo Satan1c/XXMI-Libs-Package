@@ -75,7 +75,7 @@ struct FuzzyResourceDesc {
 };
 
 class FuzzyMatch {
-	bool matches_common(uint32_t lhs, uint32_t effective) const;
+	[[nodiscard]] bool matches_common(uint32_t lhs, uint32_t effective) const;
 public:
 	FuzzyMatchOp op;
 	FuzzyMatchOperandType rhs_type1;
@@ -92,8 +92,8 @@ public:
 	uint32_t denominator;
 
 	FuzzyMatch();
-	bool matches(uint32_t lhs, const FuzzyResourceDesc &desc, const FuzzyResolution &resolution) const;
-	bool matches_uint(uint32_t lhs) const;
+	[[nodiscard]] bool matches(uint32_t lhs, const FuzzyResourceDesc &desc, const FuzzyResolution &resolution) const;
+	[[nodiscard]] bool matches_uint(uint32_t lhs) const;
 };
 
 } // namespace xxmi

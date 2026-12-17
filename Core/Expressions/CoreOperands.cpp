@@ -12,7 +12,7 @@ class VariableNode final : public OperandNode {
 public:
 	explicit VariableNode(float *target) : target(target) {}
 
-	bool allowed_outside_command_list() const override { return true; }
+	[[nodiscard]] bool allowed_outside_command_list() const override { return true; }
 	float evaluate(ExecutionContext *) override { return *target; }
 
 	bool static_evaluate(float *ret, bool evaluate_variables) override
@@ -47,7 +47,7 @@ class CoreValueOperand final : public OperandNode {
 public:
 	explicit CoreValueOperand(CoreValue kind) : kind(kind), state(core_state()) {}
 
-	bool allowed_outside_command_list() const override
+	[[nodiscard]] bool allowed_outside_command_list() const override
 	{
 		switch (kind) {
 		case CoreValue::FrameTime:
@@ -92,7 +92,7 @@ private:
 	CoreValue kind;
 	CoreState &state;
 
-	float read() const
+	[[nodiscard]] float read() const
 	{
 		switch (kind) {
 		case CoreValue::ResolutionWidth:

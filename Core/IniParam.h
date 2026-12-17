@@ -43,14 +43,14 @@ struct IniParamRef
 		component(component)
 	{}
 
-	char chr() const
+	[[nodiscard]] char chr() const
 	{
 		return IniParamComponent::CharOf(component);
 	}
 
 	// Flat index into std::vector<float> storage laid out XMFLOAT4-style
 	// (4 components per param):
-	size_t slot() const
+	[[nodiscard]] size_t slot() const
 	{
 		return (size_t)idx * 4 + (size_t)IniParamComponent::IndexOf(component);
 	}

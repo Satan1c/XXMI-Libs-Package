@@ -15,7 +15,7 @@ public:
 	// The draw time consumers of region hashes only hash vertex and index buffers:
 	// the TextureOverride match, the hunting overlay and frame analysis.
 	// The last two can be switched on after load, so these two types are always included.
-	DataCacheBindFlags Types() const
+	[[nodiscard]] DataCacheBindFlags Types() const
 	{
 		DataCacheBindFlags types = mTypes;
 
