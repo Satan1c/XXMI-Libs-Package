@@ -98,7 +98,7 @@ inline bool ParseIniParamName(const wchar_t *name, IniParamRef *out)
 	for (; *p; p++) {
 		if (*p < L'0' || *p > L'9')
 			return false;
-		idx = idx * 10 + (uint32_t)(*p - L'0');
+		idx = idx * 10 + (*p - L'0');
 	}
 
 	*out = IniParamRef((int)idx, t);

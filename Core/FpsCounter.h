@@ -47,7 +47,7 @@ inline void FPSCounter::Update(uint64_t system_tick_count)
 	else
 		m_average_frame_time += (frame_time - m_average_frame_time) * m_smoothing;
 
-	m_fps = static_cast<float>(1.0f / m_average_frame_time);
+	m_fps = 1.0f / m_average_frame_time;
 }
 
 inline float FPSCounter::GetFPS() const
