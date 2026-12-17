@@ -35,11 +35,11 @@ int main()
 	CHECK(state.hunting.hunting == HUNTING_MODE_DISABLED);
 	CHECK(state.hunting.marking_mode == MarkingMode::INVALID);
 	CHECK(state.hunting.fix_enabled);
-	CHECK(state.hunting.mSelectedVertexShader == (uint64_t)-1);
-	CHECK(state.hunting.mSelectedIndexBuffer == (uint32_t)-1);
+	CHECK(state.hunting.mSelectedVertexShader == static_cast<uint64_t>(-1));
+	CHECK(state.hunting.mSelectedIndexBuffer == static_cast<uint32_t>(-1));
 
 	CHECK(state.resources.shader_hash_type == ShaderHashType::FNV);
-	CHECK(state.resources.cache_resource_data == (DataCacheBindFlags)0);
+	CHECK(state.resources.cache_resource_data == static_cast<DataCacheBindFlags>(0));
 	CHECK(state.resources.allow_buffer_resize);
 
 	CHECK(state.shaders.SHADER_PATH[0] == 0);

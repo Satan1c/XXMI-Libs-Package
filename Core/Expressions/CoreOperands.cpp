@@ -96,9 +96,9 @@ private:
 	{
 		switch (kind) {
 		case CoreValue::ResolutionWidth:
-			return (float)state.runtime.mResolutionInfo.width;
+			return static_cast<float>(state.runtime.mResolutionInfo.width);
 		case CoreValue::ResolutionHeight:
-			return (float)state.runtime.mResolutionInfo.height;
+			return static_cast<float>(state.runtime.mResolutionInfo.height);
 		case CoreValue::Time:
 			return state.timing.gTime;
 		case CoreValue::FrameTime:
@@ -106,9 +106,9 @@ private:
 		case CoreValue::Fps:
 			return state.timing.gFPSCounter.GetFPS();
 		case CoreValue::FrameNumber:
-			return (float)state.timing.frame_no;
+			return static_cast<float>(state.timing.frame_no);
 		case CoreValue::Hunting:
-			return (float)state.hunting.hunting;
+			return static_cast<float>(state.hunting.hunting);
 		case CoreValue::FrameAnalysis:
 			return state.analysis.analyse_frame;
 		case CoreValue::Unsupported:

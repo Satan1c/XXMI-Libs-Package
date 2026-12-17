@@ -7,13 +7,13 @@ using namespace xxmi;
 int main()
 {
 	// CalcSubresource matches D3D11CalcSubresource:
-	EXPECT_EQ(SubresourceTracking::CalcSubresource(2, 3, 4), (uint32_t)(2 + 3 * 4)); // 14
+	EXPECT_EQ(SubresourceTracking::CalcSubresource(2, 3, 4), static_cast<uint32_t>(2 + 3 * 4)); // 14
 
 	// GetSubresourceIndex: out-of-range inputs return UINT_MAX:
 	{
 		SubresourceTracking t;
 		t.InitializeSubresourceTracking(4, 2, false);
-		EXPECT_EQ(t.GetSubresourceIndex(2, 1), (uint32_t)(2 + 1 * 4)); // 6
+		EXPECT_EQ(t.GetSubresourceIndex(2, 1), static_cast<uint32_t>(2 + 1 * 4)); // 6
 		EXPECT_EQ(t.GetSubresourceIndex(4, 0), UINT32_MAX);  // mip >= mip_levels
 		EXPECT_EQ(t.GetSubresourceIndex(0, 2), UINT32_MAX);  // slice >= array_size
 	}
@@ -22,7 +22,7 @@ int main()
 	{
 		SubresourceTracking t;
 		t.InitializeSubresourceTracking(2, 2, true); // 4 subresources
-		EXPECT_EQ(t.subresource_generations.size(), (size_t)4);
+		EXPECT_EQ(t.subresource_generations.size(), static_cast<size_t>(4));
 		for (uint32_t i = 0; i < 4; i++)
 			EXPECT_TRUE(t.IsSubresourceUploaded(i));
 	}

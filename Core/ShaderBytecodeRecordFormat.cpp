@@ -118,7 +118,7 @@ bool ShaderBytecodeRecordIndex::prune_oldest(size_t max_records)
 
 std::vector<uint8_t> ShaderBytecodeRecordIndex::serialize()
 {
-	header.record_count = (uint32_t)records.size();
+	header.record_count = static_cast<uint32_t>(records.size());
 
 	size_t records_bytes = records.size() * sizeof(ShaderBytecodeRecordEntry);
 	std::vector<uint8_t> out(sizeof(header) + records_bytes);
@@ -141,7 +141,7 @@ bool ShaderBytecodeRecordIndex::parse(const uint8_t *data, size_t size)
 	if (h.magic != SHADER_BYTECODE_RECORD_CACHE_MAGIC || h.version != SHADER_BYTECODE_RECORD_CACHE_VERSION)
 		return false;
 
-	size_t records_bytes = (size_t)h.record_count * sizeof(ShaderBytecodeRecordEntry);
+	size_t records_bytes = static_cast<size_t>(h.record_count) * sizeof(ShaderBytecodeRecordEntry);
 	if (size != sizeof(h) + records_bytes)
 		return false;
 

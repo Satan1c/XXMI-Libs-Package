@@ -19,7 +19,7 @@ static std::vector<uint8_t> build_dxbc(uint32_t version_token)
 	std::vector<uint8_t> out(chunk_offset + 8 + chunk_length, 0);
 
 	std::memcpy(out.data(), "DXBC", 4);
-	put_u32(out, 24, (uint32_t)out.size());
+	put_u32(out, 24, static_cast<uint32_t>(out.size()));
 	put_u32(out, 28, 1);
 	put_u32(out, 32, chunk_offset);
 	std::memcpy(out.data() + chunk_offset, "SHEX", 4);
@@ -58,7 +58,7 @@ static void test_rejects_malformed()
 
 	// The declared total size must match the buffer:
 	bad = good;
-	put_u32(bad, 24, (uint32_t)bad.size() + 4);
+	put_u32(bad, 24, static_cast<uint32_t>(bad.size()) + 4);
 	assert(!shader_bytecode_dxbc_version(bad.data(), bad.size(), &version));
 
 	// A chunk offset pointing back into the header:

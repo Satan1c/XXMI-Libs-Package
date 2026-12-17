@@ -59,12 +59,12 @@ public:
 			return;
 
 		std::vector<Key> &keys = it->second;
-		const uint64_t changed_end = (uint64_t)offset + size;
+		const uint64_t changed_end = static_cast<uint64_t>(offset) + size;
 
 		auto kept_end = std::remove_if(keys.begin(), keys.end(), [&](const Key &key) {
 			// Half-open interval overlap test:
 			const bool overlaps = size == ALL_REGIONS
-				|| ((uint64_t)key.offset < changed_end && offset < (uint64_t)key.offset + key.size);
+				|| (static_cast<uint64_t>(key.offset) < changed_end && offset < static_cast<uint64_t>(key.offset) + key.size);
 			if (overlaps)
 				entries.erase(key);
 			return overlaps;

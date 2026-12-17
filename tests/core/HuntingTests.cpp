@@ -76,9 +76,9 @@ static void TestTuneStepsTheSelectedValue()
 	state.hunting = HUNTING_MODE_ENABLED;
 	runtime.gTuneStep = 0.5f;
 
-	hunting::TuneUp((void *)(std::intptr_t)2);
-	hunting::TuneUp((void *)(std::intptr_t)2);
-	hunting::TuneDown((void *)(std::intptr_t)3);
+	hunting::TuneUp(reinterpret_cast<void *>(static_cast<std::intptr_t>(2)));
+	hunting::TuneUp(reinterpret_cast<void *>(static_cast<std::intptr_t>(2)));
+	hunting::TuneDown(reinterpret_cast<void *>(static_cast<std::intptr_t>(3)));
 
 	CHECK(runtime.gTuneValue[0] == 0.0f);
 	CHECK(runtime.gTuneValue[1] == 0.0f);
@@ -107,7 +107,7 @@ static void TestTuneNeedsEnabledHunting()
 
 	state.hunting = HUNTING_MODE_SOFT_DISABLED;
 	hunting::TuneUp(nullptr);
-	hunting::TuneDown((void *)(std::intptr_t)1);
+	hunting::TuneDown(reinterpret_cast<void *>(static_cast<std::intptr_t>(1)));
 
 	CHECK(runtime.gTuneValue[0] == 0.0f);
 	CHECK(runtime.gTuneValue[1] == 0.0f);

@@ -20,7 +20,7 @@ int main()
 		pool.Initialize(0); // no-op: pool_size 0 returns early
 		EXPECT_EQ(pool.GetPoolSize(), SIZE_MAX);
 		pool.Initialize(3);
-		EXPECT_EQ(pool.GetPoolSize(), (size_t)3);
+		EXPECT_EQ(pool.GetPoolSize(), static_cast<size_t>(3));
 	}
 
 	// Expiration: FIFO pool with a 2-frame timeout. Key 11 is assigned at

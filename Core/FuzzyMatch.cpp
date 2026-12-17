@@ -29,9 +29,9 @@ static uint32_t eval_field(FuzzyMatchOperandType type, uint32_t val,
 		case FuzzyMatchOperandType::ARRAY:
 			return desc.ArraySize;
 		case FuzzyMatchOperandType::RES_WIDTH:
-			return (uint32_t)resolution.width;
+			return static_cast<uint32_t>(resolution.width);
 		case FuzzyMatchOperandType::RES_HEIGHT:
-			return (uint32_t)resolution.height;
+			return static_cast<uint32_t>(resolution.height);
 	}
 
 	return val;

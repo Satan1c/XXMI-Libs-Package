@@ -54,7 +54,7 @@ enum class FrameAnalysisOptions {
 	DEFRD_CTX_DELAY = 0x00800000,
 	DEFRD_CTX_MASK  = 0x00c00000,
 	SYMLINK         = 0x01000000,
-	DEPRECATED      = (signed)0x80000000,
+	DEPRECATED      = static_cast<signed>(0x80000000),
 };
 SENSIBLE_ENUM(FrameAnalysisOptions);
 static constexpr xxmi::EnumName_t<const wchar_t *, FrameAnalysisOptions> FrameAnalysisOptionNames[] = {

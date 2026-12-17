@@ -24,7 +24,7 @@ int main()
 
 	// Index wrap at 32 bits: 2^31 stored as (int)0x80000000 == INT_MIN:
 	EXPECT_TRUE(ParseIniParamName(L"x2147483648", &ref));
-	EXPECT_EQ(ref.idx, (int)0x80000000u);
+	EXPECT_EQ(ref.idx, static_cast<int>(0x80000000u));
 	// 2^32 + 7 wraps to 7:
 	EXPECT_TRUE(ParseIniParamName(L"x4294967303", &ref));
 	EXPECT_EQ(ref.idx, 7);

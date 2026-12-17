@@ -60,7 +60,7 @@ public:
 			{
 				// Nested namespace path segments allow identifier characters plus periods.
 				// Hyphens are excluded because they may be interpreted as the minus operator.
-				return is_identifier_char(c, OptionalChars(OptionalChars::PERIOD));
+				return is_identifier_char(c, static_cast<OptionalChars>(OptionalChars::PERIOD));
 			}
 
 			// A separator may either start another namespace segment or precede the final identifier segment.

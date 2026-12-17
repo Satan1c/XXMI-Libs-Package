@@ -15,7 +15,7 @@ inline bool ParseUavCounter(int value, uint32_t *counter)
 	if (value < -1)
 		return false;
 
-	*counter = (uint32_t)value;
+	*counter = static_cast<uint32_t>(value);
 	return true;
 }
 

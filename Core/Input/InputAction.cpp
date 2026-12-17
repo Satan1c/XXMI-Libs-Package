@@ -86,12 +86,12 @@ bool DelayedInputAction::Dispatch()
 	last_state = state;
 
 	if (state != effective_state) {
-		if (state && now - state_change_time >= (std::uint64_t)delay_down) {
+		if (state && now - state_change_time >= static_cast<std::uint64_t>(delay_down)) {
 			effective_state = state;
 			listener->DownEvent();
 			return true;
 		}
-		if (!state && now - state_change_time >= (std::uint64_t)delay_up) {
+		if (!state && now - state_change_time >= static_cast<std::uint64_t>(delay_up)) {
 			effective_state = state;
 			listener->UpEvent();
 			return true;

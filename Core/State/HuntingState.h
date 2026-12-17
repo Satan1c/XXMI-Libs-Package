@@ -72,42 +72,42 @@ struct HuntingState
 	std::unordered_map<uint32_t, unsigned> mVisitedVertexBuffersLastSeenFrame;
 
 	std::set<uint32_t> mVisitedIndexBuffers;		        // std::set is sorted for consistent order while hunting
-	uint32_t mSelectedIndexBuffer = (uint32_t)-1;
+	uint32_t mSelectedIndexBuffer = static_cast<uint32_t>(-1);
 	int mSelectedIndexBufferPos = -1;
 	std::set<uint64_t> mSelectedIndexBuffer_VertexShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
 	std::set<uint64_t> mSelectedIndexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
 
 	std::set<uint32_t> mVisitedVertexBuffers;		        // std::set is sorted for consistent order while hunting
-	uint32_t mSelectedVertexBuffer = (uint32_t)-1;
+	uint32_t mSelectedVertexBuffer = static_cast<uint32_t>(-1);
 	int mSelectedVertexBufferPos = -1;
 	std::set<uint64_t> mSelectedVertexBuffer_VertexShader;	// std::set so that shaders used with an index buffer will be sorted in log when marked
 	std::set<uint64_t> mSelectedVertexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
 
 	std::set<uint64_t> mVisitedVertexShaders;					// Only shaders seen since last hunting timeout; std::set for consistent order while hunting
-	uint64_t mSelectedVertexShader = (uint64_t)-1;				 			// Hash.  -1 now for unselected state. The shader selected using Input object.
+	uint64_t mSelectedVertexShader = static_cast<uint64_t>(-1);				 			// Hash.  -1 now for unselected state. The shader selected using Input object.
 	int mSelectedVertexShaderPos = -1;							// -1 for unselected state.
 	std::set<uint32_t> mSelectedVertexShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 	std::set<uint32_t> mSelectedVertexShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 
 	std::set<uint64_t> mVisitedPixelShaders;					// std::set is sorted for consistent order while hunting
-	uint64_t mSelectedPixelShader = (uint64_t)-1;							// Hash.  -1 now for unselected state.
+	uint64_t mSelectedPixelShader = static_cast<uint64_t>(-1);							// Hash.  -1 now for unselected state.
 	int mSelectedPixelShaderPos = -1;							// -1 for unselected state.
 	std::set<uint32_t> mSelectedPixelShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 	std::set<uint32_t> mSelectedPixelShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
 	std::set<uint64_t> mVisitedComputeShaders;
-	uint64_t mSelectedComputeShader = (uint64_t)-1;
+	uint64_t mSelectedComputeShader = static_cast<uint64_t>(-1);
 	int mSelectedComputeShaderPos = -1;
 
 	std::set<uint64_t> mVisitedGeometryShaders;
-	uint64_t mSelectedGeometryShader = (uint64_t)-1;
+	uint64_t mSelectedGeometryShader = static_cast<uint64_t>(-1);
 	int mSelectedGeometryShaderPos = -1;
 
 	std::set<uint64_t> mVisitedDomainShaders;
-	uint64_t mSelectedDomainShader = (uint64_t)-1;
+	uint64_t mSelectedDomainShader = static_cast<uint64_t>(-1);
 	int mSelectedDomainShaderPos = -1;
 
 	std::set<uint64_t> mVisitedHullShaders;
-	uint64_t mSelectedHullShader = (uint64_t)-1;
+	uint64_t mSelectedHullShader = static_cast<uint64_t>(-1);
 	int mSelectedHullShaderPos = -1;
 	int mSelectedRenderTargetPos = -1;
 };

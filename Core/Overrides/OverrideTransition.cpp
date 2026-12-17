@@ -77,7 +77,7 @@ static float UpdateTransition(OverrideTransitionParam *transition, std::uint64_t
 	}
 
 	time = now - transition->activation_time;
-	percent = (float)time / transition->time;
+	percent = static_cast<float>(time) / transition->time;
 
 	if (percent >= 1.0f) {
 		transition->time = -1;
@@ -85,7 +85,7 @@ static float UpdateTransition(OverrideTransitionParam *transition, std::uint64_t
 	}
 
 	if (transition->transition_type == TransitionType::COSINE)
-		percent = (float)((1.0 - std::cos(percent * PI)) / 2.0);
+		percent = static_cast<float>((1.0 - std::cos(percent * PI)) / 2.0);
 
 	percent = transition->target * percent + transition->start * (1.0f - percent);
 

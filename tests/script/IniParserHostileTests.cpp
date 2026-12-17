@@ -45,19 +45,19 @@ int main()
 		L"[Settings]\n");
 	ParseIniStream(sections, s, nullptr, policy);
 
-	EXPECT_EQ(warnings.size(), (size_t)5);
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(5));
 	EXPECT_EQ(warnings[0], std::wstring(L"Duplicate key found: key\n - [Settings] @ []\n"));
 	EXPECT_EQ(warnings[1], std::wstring(L"Unknown section type\n - [unclosed] @ []\n"));
 	EXPECT_EQ(warnings[2], std::wstring(L"Malformed line: \"novalue\"\n - [unclosed] @ []\n"));
 	EXPECT_EQ(warnings[3], std::wstring(L"No value found for: \"empty =\"\n - [unclosed] @ []\n"));
 	EXPECT_EQ(warnings[4], std::wstring(L"Duplicate section found\n - [Settings]\n"));
 
-	EXPECT_EQ(sections.size(), (size_t)2);
+	EXPECT_EQ(sections.size(), static_cast<size_t>(2));
 	const auto &sec = sections.at(L"settings");
-	EXPECT_EQ(sec.kv_map.size(), (size_t)1);
+	EXPECT_EQ(sec.kv_map.size(), static_cast<size_t>(1));
 	EXPECT_EQ(sec.kv_map.at(L"key"), std::wstring(L"value")); // first definition wins
-	EXPECT_EQ(sec.kv_vec.size(), (size_t)2); // dup-key line and no-= line skipped
-	EXPECT_EQ(sections.count(L"unclosed"), (size_t)1); // section created before type warning
+	EXPECT_EQ(sec.kv_vec.size(), static_cast<size_t>(2)); // dup-key line and no-= line skipped
+	EXPECT_EQ(sections.count(L"unclosed"), static_cast<size_t>(1)); // section created before type warning
 	EXPECT_TRUE(sections.at(L"unclosed").kv_map.empty());
 
 	// CRLF: the value keeps the trailing \r. The trim set at IniParser.cpp
@@ -76,7 +76,7 @@ int main()
 	IniSections dup;
 	std::wistringstream ds(L"[Settings]\nkey = v\n[Settings]\nkey2 = v2\n");
 	ParseIniStream(dup, ds, nullptr, policy);
-	EXPECT_EQ(warnings.size(), (size_t)2);
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
 	EXPECT_EQ(warnings[0], std::wstring(L"Duplicate section found\n - [Settings]\n"));
 	EXPECT_EQ(warnings[1], std::wstring(L"Entry outside of section: key2 = v2\n - []\n"));
 
@@ -95,7 +95,7 @@ int main()
 	std::wistringstream es(L"[Settings]\n=value\n");
 	ParseIniStream(eq, es, nullptr, policy);
 	const auto &eqkv = eq.at(L"settings").kv_map;
-	EXPECT_EQ(eqkv.size(), (size_t)1);
+	EXPECT_EQ(eqkv.size(), static_cast<size_t>(1));
 	EXPECT_EQ(eqkv.begin()->first, std::wstring(L"=value"));
 	EXPECT_EQ(eqkv.begin()->second, std::wstring(L"value"));
 
@@ -107,7 +107,7 @@ int main()
 	IniSections bare;
 	std::wistringstream bs(L"[\nkey = v\n[Settings]\nkey = v\n");
 	ParseIniStream(bare, bs, nullptr, policy);
-	EXPECT_EQ(warnings.size(), (size_t)2);
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
 	EXPECT_EQ(warnings[0], std::wstring(L"Empty section name: \"[\"\n"));
 	EXPECT_EQ(warnings[1], std::wstring(L"Entry outside of section: key = v\n - []\n"));
 
@@ -115,7 +115,7 @@ int main()
 	IniSections bare2;
 	std::wistringstream bs2(L"[   \n[Settings]\nkey = v\n");
 	ParseIniStream(bare2, bs2, nullptr, policy);
-	EXPECT_EQ(warnings.size(), (size_t)1);
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
 	// The stream-level trim removes the trailing spaces, so the reported
 	// line is "[" either way:
 	EXPECT_EQ(warnings[0], std::wstring(L"Empty section name: \"[\"\n"));
@@ -126,7 +126,7 @@ int main()
 	IniSections empty_name;
 	std::wistringstream es2(L"[]\n");
 	ParseIniStream(empty_name, es2, nullptr, policy);
-	EXPECT_EQ(warnings.size(), (size_t)1);
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
 	EXPECT_EQ(warnings[0], std::wstring(L"Empty section name: \"[]\"\n"));
 	EXPECT_TRUE(empty_name.empty());
 

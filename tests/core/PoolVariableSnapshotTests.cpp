@@ -22,7 +22,7 @@ int main()
 
 	// Elements are written in physical index order:
 	std::vector<float> values;
-	assert(SnapshotPoolValues(3, [](size_t i) { return (float)i * 2.0f; }, values));
+	assert(SnapshotPoolValues(3, [](size_t i) { return static_cast<float>(i) * 2.0f; }, values));
 	assert(values.size() == 3);
 	assert(values[0] == 0.0f && values[1] == 2.0f && values[2] == 4.0f);
 

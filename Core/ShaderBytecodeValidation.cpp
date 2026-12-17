@@ -23,11 +23,11 @@ static bool chunk_valid(const uint8_t *bytes, size_t size, uint32_t offset, uint
 {
 	*is_code = false;
 
-	if (offset < DXBC_HEADER_SIZE + (uint64_t)count * 4 || !blob_store_range_valid(offset, 8, size))
+	if (offset < DXBC_HEADER_SIZE + static_cast<uint64_t>(count) * 4 || !blob_store_range_valid(offset, 8, size))
 		return false;
 
 	uint32_t length = read_u32(bytes, offset + 4);
-	if (!blob_store_range_valid((uint64_t)offset + 8, length, size))
+	if (!blob_store_range_valid(static_cast<uint64_t>(offset) + 8, length, size))
 		return false;
 
 	if (std::memcmp(bytes + offset, "SHEX", 4) && std::memcmp(bytes + offset, "SHDR", 4))
@@ -49,7 +49,7 @@ bool shader_bytecode_dxbc_version(const void *data, size_t size, uint32_t *versi
 	if (!data || size < DXBC_HEADER_SIZE || size > UINT32_MAX || std::memcmp(data, "DXBC", 4))
 		return false;
 
-	const uint8_t *bytes = (const uint8_t *)data;
+	const uint8_t *bytes = reinterpret_cast<const uint8_t *>(data);
 	uint32_t total = read_u32(bytes, DXBC_TOTAL_SIZE_OFFSET);
 	uint32_t count = read_u32(bytes, DXBC_CHUNK_COUNT_OFFSET);
 	if (total != size || !count || count > (size - DXBC_HEADER_SIZE) / 4)

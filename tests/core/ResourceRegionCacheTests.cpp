@@ -25,7 +25,7 @@ int main()
 		Cache cache(16);
 		cache.insert({ 1, 0, 64 }, 0xAAAA);
 		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) != nullptr);
-		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), (uint32_t)0xAAAA);
+		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), static_cast<uint32_t>(0xAAAA));
 	}
 
 	// A write over the region is a miss; other resources and disjoint regions survive:
@@ -58,7 +58,7 @@ int main()
 		EXPECT_TRUE(cache.find_ptr({ 2, 0, 64 }) != nullptr);
 
 		cache.insert({ 1, 0, 64 }, 9);
-		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), (uint32_t)9);
+		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), static_cast<uint32_t>(9));
 	}
 
 	// Re-inserting a key updates it, and clear() empties everything:
@@ -66,7 +66,7 @@ int main()
 		Cache cache(16);
 		cache.insert({ 1, 0, 64 }, 1);
 		cache.insert({ 1, 0, 64 }, 2);
-		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), (uint32_t)2);
+		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), static_cast<uint32_t>(2));
 
 		cache.clear();
 		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) == nullptr);
@@ -80,7 +80,7 @@ int main()
 
 		cache.insert({ 1, 0, 64 }, 2);
 		cache.invalidate(1, 128, 16);
-		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), (uint32_t)2);
+		EXPECT_EQ(*cache.find_ptr({ 1, 0, 64 }), static_cast<uint32_t>(2));
 
 		cache.invalidate(1, 0, Cache::ALL_REGIONS);
 		EXPECT_TRUE(cache.find_ptr({ 1, 0, 64 }) == nullptr);

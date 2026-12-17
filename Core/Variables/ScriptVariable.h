@@ -12,7 +12,7 @@ enum class VariableFlags {
 	GLOBAL          = 0x00000001,
 	PERSIST         = 0x00000002,
 	LOCKED          = 0x00000004,
-	INVALID         = (signed)0xffffffff,
+	INVALID         = static_cast<signed>(0xffffffff),
 };
 SENSIBLE_ENUM(VariableFlags);
 class ScriptVariable {

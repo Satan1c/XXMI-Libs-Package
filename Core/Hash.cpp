@@ -134,7 +134,7 @@ constexpr uint32_t Y_SHIFT = Z_BITS;
 // Quantizes XYZ coords to grid cells.
 static int32_t WorldToCell(float v, float cell_size)
 {
-	return (int32_t)std::floor(v / cell_size);
+	return static_cast<int32_t>(std::floor(v / cell_size));
 }
 
 // Wraps coordinate into the representable range for a given axis, forcing it
@@ -197,7 +197,7 @@ unsigned HammingDistance(uint64_t a, uint64_t b)
 	uint64_t x = a ^ b;
 	unsigned count = 0;
 	while (x) {
-		count += (unsigned)(x & 1u);
+		count += static_cast<unsigned>(x & 1u);
 		x >>= 1;
 	}
 	return count;

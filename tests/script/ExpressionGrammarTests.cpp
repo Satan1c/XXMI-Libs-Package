@@ -154,7 +154,7 @@ static void test_operands_and_context()
 
 static std::shared_ptr<OperandNode> make_kind_constant(uint32_t kind)
 {
-	return std::make_shared<ConstantNode>((float)kind);
+	return std::make_shared<ConstantNode>(static_cast<float>(kind));
 }
 
 static void test_duplicate_keywords()
@@ -163,7 +163,7 @@ static void test_duplicate_keywords()
 	duplicated.add_keyword(L"dup", make_kind_constant, 1);
 	duplicated.add_keyword(L"DUP", make_kind_constant, 2);
 
-	EXPECT_EQ(duplicated.duplicate_keywords().size(), (size_t)1);
+	EXPECT_EQ(duplicated.duplicate_keywords().size(), static_cast<size_t>(1));
 
 	// The first registration is the one kept:
 	OperandContext context{&state.config.gDefaultNamespace, nullptr};

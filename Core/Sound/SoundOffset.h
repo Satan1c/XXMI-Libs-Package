@@ -13,10 +13,10 @@ inline bool offset_to_sample(double start_ms, uint32_t rate, size_t length, uint
 {
 	double position = start_ms * rate / 1000.0;
 
-	if (!(position >= 0.0) || !(position < (double)length))
+	if (!(position >= 0.0) || !(position < static_cast<double>(length)))
 		return false;
 
-	*sample = (uint32_t)position;
+	*sample = static_cast<uint32_t>(position);
 	return true;
 }
 
@@ -25,7 +25,7 @@ inline bool offset_to_sample(double start_ms, uint32_t rate, size_t length, uint
 // since a voice counts across stops and starts.
 inline double track_position_ms(double start_ms, uint64_t samples_played, uint64_t samples_at_start, uint32_t rate)
 {
-	return start_ms + (double)(samples_played - samples_at_start) * 1000.0 / (double)rate;
+	return start_ms + static_cast<double>(samples_played - samples_at_start) * 1000.0 / static_cast<double>(rate);
 }
 
 }

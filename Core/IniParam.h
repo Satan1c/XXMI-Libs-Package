@@ -52,7 +52,7 @@ struct IniParamRef
 	// (4 components per param):
 	[[nodiscard]] size_t slot() const
 	{
-		return (size_t)idx * 4 + (size_t)IniParamComponent::IndexOf(component);
+		return static_cast<size_t>(idx) * 4 + static_cast<size_t>(IniParamComponent::IndexOf(component));
 	}
 };
 
@@ -101,7 +101,7 @@ inline bool ParseIniParamName(const wchar_t *name, IniParamRef *out)
 		idx = idx * 10 + (*p - L'0');
 	}
 
-	*out = IniParamRef((int)idx, t);
+	*out = IniParamRef(static_cast<int>(idx), t);
 	return true;
 }
 

@@ -44,7 +44,7 @@ int main()
 
 	// Name lookup:
 	assert(wcscmp(lookup_enum_name(TestFlagNames, TestFlags::B), L"b") == 0);
-	assert(lookup_enum_name(TestFlagNames, (TestFlags)0b1000) == nullptr);
+	assert(lookup_enum_name(TestFlagNames, static_cast<TestFlags>(0b1000)) == nullptr);
 
 	// Narrow (const char*) name tables instantiate too (the char* enum
 	// path in IniHandler.cpp): full-string, case-insensitive and miss.

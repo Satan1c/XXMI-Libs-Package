@@ -53,7 +53,7 @@ int main()
 	// Reverse lookup (lookup_enum_name): T3 must be the enum type itself
 	// (SENSIBLE_ENUM provides no int == enum-class operator):
 	EXPECT_EQ(lookup_enum_name(EdgeFlagNames, EdgeFlags::B), L"beta");
-	EXPECT_TRUE(lookup_enum_name(EdgeFlagNames, (EdgeFlags)0x200) == nullptr);
+	EXPECT_TRUE(lookup_enum_name(EdgeFlagNames, static_cast<EdgeFlags>(0x200)) == nullptr);
 
 	// Size-based span API on a sentinel-less constexpr table:
 	EXPECT_EQ(lookup_enum_val(EdgeFlagNoSentinel, 3, L"GAMMA", EdgeFlags::INVALID, &found), EdgeFlags::C);
@@ -68,7 +68,7 @@ int main()
 	EXPECT_TRUE(!found);
 	// Span reverse lookup:
 	EXPECT_EQ(lookup_enum_name(EdgeFlagNoSentinel, 3, EdgeFlags::C), L"gamma");
-	EXPECT_TRUE(lookup_enum_name(EdgeFlagNoSentinel, 3, (EdgeFlags)0x200) == nullptr);
+	EXPECT_TRUE(lookup_enum_name(EdgeFlagNoSentinel, 3, static_cast<EdgeFlags>(0x200)) == nullptr);
 
 	return 0;
 }

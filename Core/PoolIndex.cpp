@@ -32,9 +32,9 @@ void PoolIndex::Initialize(size_t pool_size)
 size_t PoolIndex::RingIndex(float id) const
 {
 	// Signed arithmetic: an unsigned pool_size makes a negative id huge.
-	const int size = (int)pool_size;
+	const int size = static_cast<int>(pool_size);
 
-	return (size_t)(((int)id % size + size) % size);
+	return static_cast<size_t>((static_cast<int>(id) % size + size) % size);
 }
 
 size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignment,

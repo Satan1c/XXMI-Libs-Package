@@ -92,7 +92,7 @@ int main()
 	IniSectionVector *out = nullptr;
 	EXPECT_FALSE(GetIniSection(sections, &out, L"missing"));
 	EXPECT_TRUE(out != nullptr && out->empty());
-	EXPECT_EQ(debug_logs.size(), (size_t)1);
+	EXPECT_EQ(debug_logs.size(), static_cast<size_t>(1));
 	EXPECT_EQ(debug_logs[0],
 		std::wstring(L"WARNING: GetIniSection() called on a section not in the ini_sections map: missing\n"));
 

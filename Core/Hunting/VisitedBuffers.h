@@ -24,7 +24,7 @@ inline void RegisterVisitedVertexBufferNoLock(HuntingState &hunting, unsigned fr
 	if (!hash || hash == UINT32_MAX)
 		return;
 
-	if (hunting.gSelectedVertexBufferSlotId != -1 && slot_id != (uint32_t)hunting.gSelectedVertexBufferSlotId)
+	if (hunting.gSelectedVertexBufferSlotId != -1 && slot_id != static_cast<uint32_t>(hunting.gSelectedVertexBufferSlotId))
 		return;
 
 	hunting.mVisitedVertexBuffers.insert(hash);

@@ -26,10 +26,10 @@ int main()
 		PageVersionedCache<TestKey, TestKeyHasher> small_cache;
 		small_cache.Initialize(32768); // 128 pages -> raw capacity 1, floored to 2
 		small_cache.Add({ 0, 64 }, 0xDDDD);
-		EXPECT_EQ(small_cache.Get({ 0, 64 }), (uint32_t)0xDDDD);
-		EXPECT_EQ(small_cache.Get({ 64, 64 }), (uint32_t)0); // miss must terminate
+		EXPECT_EQ(small_cache.Get({ 0, 64 }), static_cast<uint32_t>(0xDDDD));
+		EXPECT_EQ(small_cache.Get({ 64, 64 }), static_cast<uint32_t>(0)); // miss must terminate
 		small_cache.Add({ 1000, 64 }, 0xEEEE);
-		EXPECT_EQ(small_cache.Get({ 1000, 64 }), (uint32_t)0xEEEE);
+		EXPECT_EQ(small_cache.Get({ 1000, 64 }), static_cast<uint32_t>(0xEEEE));
 	}
 
 	PageVersionedCache<TestKey, TestKeyHasher> cache;
@@ -37,34 +37,34 @@ int main()
 
 	// Add + Get round-trip:
 	cache.Add({ 0, 64 }, 0xAAAA);
-	EXPECT_EQ(cache.Get({ 0, 64 }), (uint32_t)0xAAAA);
-	EXPECT_EQ(cache.Get({ 64, 64 }), (uint32_t)0); // different key
+	EXPECT_EQ(cache.Get({ 0, 64 }), static_cast<uint32_t>(0xAAAA));
+	EXPECT_EQ(cache.Get({ 64, 64 }), static_cast<uint32_t>(0)); // different key
 
 	// Out-of-range page is ignored:
 	cache.Add({ 100000, 64 }, 0xBBBB);
-	EXPECT_EQ(cache.Get({ 100000, 64 }), (uint32_t)0);
+	EXPECT_EQ(cache.Get({ 100000, 64 }), static_cast<uint32_t>(0));
 
 	// Invalidate a page bumps its version -> that page's entries go stale:
 	cache.Invalidate(0, 256);
-	EXPECT_EQ(cache.Get({ 0, 64 }), (uint32_t)0); // page 0 invalidated
+	EXPECT_EQ(cache.Get({ 0, 64 }), static_cast<uint32_t>(0)); // page 0 invalidated
 
 	// Entries in OTHER pages survive:
 	cache.Add({ 300, 64 }, 0xCCCC); // page 1
 	cache.Invalidate(0, 256);       // page 0 only
-	EXPECT_EQ(cache.Get({ 300, 64 }), (uint32_t)0xCCCC); // page 1 untouched
+	EXPECT_EQ(cache.Get({ 300, 64 }), static_cast<uint32_t>(0xCCCC)); // page 1 untouched
 
 	// Clear resets everything:
 	cache.Clear();
-	EXPECT_EQ(cache.GetSize(), (size_t)0);
-	EXPECT_EQ(cache.Get({ 300, 64 }), (uint32_t)0);
+	EXPECT_EQ(cache.GetSize(), static_cast<size_t>(0));
+	EXPECT_EQ(cache.Get({ 300, 64 }), static_cast<uint32_t>(0));
 
 	// Re-Initialize with the same size clears; with a new size re-pages:
 	cache.Initialize(65536);
 	cache.Add({ 0, 64 }, 0x1111);
 	cache.Initialize(131072); // new size -> re-page, cache cleared
-	EXPECT_EQ(cache.GetSize(), (size_t)0);
+	EXPECT_EQ(cache.GetSize(), static_cast<size_t>(0));
 	cache.Add({ 1500, 64 }, 0x2222); // page 5 now exists
-	EXPECT_EQ(cache.Get({ 1500, 64 }), (uint32_t)0x2222);
+	EXPECT_EQ(cache.Get({ 1500, 64 }), static_cast<uint32_t>(0x2222));
 
 	return 0;
 }

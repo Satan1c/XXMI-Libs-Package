@@ -132,7 +132,7 @@ void TestIniParsing()
 			L"[CommandListMain]\nif 1\nrun = first\nrun = second\nendif\n");
 	ParseIniStream(sections, main, nullptr, policy);
 	EXPECT_TRUE(sections.at(L"settings").kv_map.at(L"KEY") == L"first; inline");
-	EXPECT_EQ(sections.at(L"Settings").kv_vec.size(), (size_t)2);
+	EXPECT_EQ(sections.at(L"Settings").kv_vec.size(), static_cast<size_t>(2));
 	const auto &commands = sections.at(L"commandlistmain").kv_vec;
 	EXPECT_TRUE(commands.size() == 4 && commands.front().raw_line == L"if 1");
 	EXPECT_TRUE(commands[1].second == L"first" && commands[2].second == L"second");
@@ -150,7 +150,7 @@ void TestIniParsing()
 	std::wistringstream excluded(L"condition = 0\n[Settings]\nkey = ignored\n");
 	ParseIniStream(sections, excluded, &source, policy);
 	EXPECT_TRUE(sections.at(L"settings").kv_map.at(L"key") == L"included");
-	EXPECT_EQ(warnings.size(), (size_t)1);
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
 }
 
 void TestIniProgram()
@@ -196,7 +196,7 @@ void TestIniProgram()
 		[](const std::wstring &message) { warnings.push_back(message); });
 
 	EXPECT_TRUE(parsed == 3 && pre.scope == nullptr && post.scope == nullptr);
-	EXPECT_EQ(warnings.size(), (size_t)2);
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
 	EXPECT_TRUE(warnings[0] == L"Duplicate non-command list key found: mode\n - [Test]\n");
 	EXPECT_TRUE(warnings[1] == L"Unrecognised entry: unknown = no\n - [Test] @ [mod]\n");
 }

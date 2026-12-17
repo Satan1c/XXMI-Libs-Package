@@ -34,8 +34,8 @@ int main()
 		EXPECT_TRUE(CloseConditionalBranches(post, true));
 		EXPECT_TRUE(CloseConditionalBranches(pre, false));
 		EXPECT_TRUE(outer->pre_finalised && outer->post_finalised);
-		EXPECT_EQ(pre.commands.size(), (size_t)1);
-		EXPECT_EQ(post.commands.size(), (size_t)1);
+		EXPECT_EQ(pre.commands.size(), static_cast<size_t>(1));
+		EXPECT_EQ(post.commands.size(), static_cast<size_t>(1));
 		EXPECT_TRUE(outer->true_commands_pre->commands == ScriptProgram::Commands{true_cmd});
 		EXPECT_TRUE(outer->false_commands_pre->commands == ScriptProgram::Commands{false_cmd});
 	}
@@ -47,7 +47,7 @@ int main()
 		ScriptProgram pre;
 		pre.commands = {stray, marker};
 		EXPECT_FALSE(CloseConditionalBranches(pre, false));
-		EXPECT_EQ(pre.commands.size(), (size_t)2);
+		EXPECT_EQ(pre.commands.size(), static_cast<size_t>(2));
 	}
 
 	// Unclosed if: everything after becomes the true branch, list -> [if]:
@@ -58,7 +58,7 @@ int main()
 		ScriptProgram pre;
 		pre.commands = {outer, body};
 		EXPECT_TRUE(CloseConditionalBranches(pre, false));
-		EXPECT_EQ(pre.commands.size(), (size_t)1);
+		EXPECT_EQ(pre.commands.size(), static_cast<size_t>(1));
 		EXPECT_TRUE(outer->true_commands_pre->commands == ScriptProgram::Commands{body});
 		EXPECT_TRUE(outer->false_commands_pre->commands.empty());
 	}
@@ -75,7 +75,7 @@ int main()
 		pre.commands = {marker, outer};
 		bool closed = CloseConditionalBranches(pre, false);
 		EXPECT_TRUE(closed);
-		EXPECT_EQ(pre.commands.size(), (size_t)2);
+		EXPECT_EQ(pre.commands.size(), static_cast<size_t>(2));
 		EXPECT_TRUE(dynamic_cast<ElseMarker*>(pre.commands[0].get()) != nullptr);
 		EXPECT_TRUE(outer->true_commands_pre->commands.empty());
 	}
@@ -94,7 +94,7 @@ int main()
 
 		EXPECT_TRUE(CloseConditionalBranches(pre, false));
 		EXPECT_TRUE(outer->pre_finalised && inner->pre_finalised);
-		EXPECT_EQ(pre.commands.size(), (size_t)1);
+		EXPECT_EQ(pre.commands.size(), static_cast<size_t>(1));
 		EXPECT_TRUE(outer->false_commands_pre->commands == ScriptProgram::Commands{inner});
 		EXPECT_TRUE(inner->true_commands_pre->commands == ScriptProgram::Commands{body});
 		EXPECT_TRUE(inner->false_commands_pre->commands == ScriptProgram::Commands{fallback});

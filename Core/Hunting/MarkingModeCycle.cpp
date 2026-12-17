@@ -12,7 +12,7 @@ void NextMarkingMode(void *)
 	if (!HuntingEnabled(hunting))
 		return;
 
-	hunting.marking_mode = (MarkingMode)((int)hunting.marking_mode + 1);
+	hunting.marking_mode = static_cast<MarkingMode>(static_cast<int>(hunting.marking_mode) + 1);
 
 	if (hunting.marking_mode >= MarkingMode::INVALID)
 		hunting.marking_mode = MarkingMode::SKIP;

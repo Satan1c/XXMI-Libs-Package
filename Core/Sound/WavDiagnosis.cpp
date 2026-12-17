@@ -16,19 +16,19 @@ constexpr uint16_t format_extensible = 0xfffe;
 
 uint16_t read16(const std::vector<uint8_t> &buf, size_t pos)
 {
-	return (uint16_t)(buf[pos] | (buf[pos + 1] << 8));
+	return static_cast<uint16_t>(buf[pos] | (buf[pos + 1] << 8));
 }
 
 uint32_t read32(const std::vector<uint8_t> &buf, size_t pos)
 {
-	return (uint32_t)buf[pos] | ((uint32_t)buf[pos + 1] << 8) |
-		((uint32_t)buf[pos + 2] << 16) | ((uint32_t)buf[pos + 3] << 24);
+	return static_cast<uint32_t>(buf[pos]) | (static_cast<uint32_t>(buf[pos + 1]) << 8) |
+		(static_cast<uint32_t>(buf[pos + 2]) << 16) | (static_cast<uint32_t>(buf[pos + 3]) << 24);
 }
 
 constexpr uint32_t fourcc(char a, char b, char c, char d)
 {
-	return (uint32_t)(uint8_t)a | ((uint32_t)(uint8_t)b << 8) |
-		((uint32_t)(uint8_t)c << 16) | ((uint32_t)(uint8_t)d << 24);
+	return static_cast<uint32_t>(static_cast<uint8_t>(a)) | (static_cast<uint32_t>(static_cast<uint8_t>(b)) << 8) |
+		(static_cast<uint32_t>(static_cast<uint8_t>(c)) << 16) | (static_cast<uint32_t>(static_cast<uint8_t>(d)) << 24);
 }
 
 // As much of a wav header as judging the file needs.
@@ -65,11 +65,11 @@ WavHead scan_wav_chunks(const std::vector<uint8_t> &head)
 			// An extensible header names its real format elsewhere:
 			// the first field of the subformat GUID.
 			if (wav.format == format_extensible && pos + 28 <= head.size())
-				wav.format = (uint16_t)read32(head, pos + 24);
+				wav.format = static_cast<uint16_t>(read32(head, pos + 24));
 		}
 
 		// Widened first: a size of all ones would wrap the step to zero.
-		pos += (size_t)size + (size & 1);
+		pos += static_cast<size_t>(size) + (size & 1);
 	}
 
 	return wav;

@@ -15,7 +15,7 @@ int main()
 	FlatHashMap<uint32_t, size_t> map(4);
 	for (uint32_t i = 0; i < 8; i++)
 		map.insert(i, i * 10);
-	EXPECT_EQ(map.size(), (size_t)8);
+	EXPECT_EQ(map.size(), static_cast<size_t>(8));
 	EXPECT_TRUE(map.capacity() >= 16); // rehashed at least once past load 4
 	for (uint32_t i = 0; i < 8; i++) {
 		size_t out = 0;
@@ -45,7 +45,7 @@ int main()
 	// Clear keeps capacity and allows re-insert:
 	const size_t cap = collide.capacity();
 	collide.clear();
-	EXPECT_EQ(collide.size(), (size_t)0);
+	EXPECT_EQ(collide.size(), static_cast<size_t>(0));
 	EXPECT_FALSE(collide.find(4, v));
 	EXPECT_EQ(collide.capacity(), cap); // clear does not shrink
 	collide.insert(100, 1);

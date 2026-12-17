@@ -9,14 +9,14 @@ using Bytes = std::vector<uint8_t>;
 
 static void put16(Bytes &bytes, uint16_t value)
 {
-	bytes.push_back((uint8_t)value);
-	bytes.push_back((uint8_t)(value >> 8));
+	bytes.push_back(static_cast<uint8_t>(value));
+	bytes.push_back(static_cast<uint8_t>(value >> 8));
 }
 
 static void put32(Bytes &bytes, uint32_t value)
 {
-	put16(bytes, (uint16_t)value);
-	put16(bytes, (uint16_t)(value >> 16));
+	put16(bytes, static_cast<uint16_t>(value));
+	put16(bytes, static_cast<uint16_t>(value >> 16));
 }
 
 static void put_tag(Bytes &bytes, const char *tag)

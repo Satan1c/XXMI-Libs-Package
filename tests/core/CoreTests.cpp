@@ -162,7 +162,7 @@ static void TestEnumName()
 
 	// Reverse name lookup (folded from EnumNameTests.cpp):
 	assert(wcscmp(lookup_enum_name(TestFlagNames, TestFlags::B), L"b") == 0);
-	assert(lookup_enum_name(TestFlagNames, (TestFlags)0b1000) == nullptr);
+	assert(lookup_enum_name(TestFlagNames, static_cast<TestFlags>(0b1000)) == nullptr);
 }
 
 static void TestIniParam()

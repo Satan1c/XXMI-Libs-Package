@@ -203,7 +203,7 @@ static void test_right_hand_side_is_a_tree()
 static void expect_error(const ExpressionParseResult &result, const std::wstring &message, size_t pos, bool in_target)
 {
 	if (result.node || result.error != message || result.error_pos != pos || result.error_in_target != in_target)
-		std::fprintf(stderr, "got \"%ls\" at %zu (target: %d)\n", result.error.c_str(), result.error_pos, (int)result.error_in_target);
+		std::fprintf(stderr, "got \"%ls\" at %zu (target: %d)\n", result.error.c_str(), result.error_pos, static_cast<int>(result.error_in_target));
 
 	EXPECT_TRUE(result.node == nullptr);
 	EXPECT_TRUE(result.error == message);

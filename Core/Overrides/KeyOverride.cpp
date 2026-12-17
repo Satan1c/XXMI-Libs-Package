@@ -28,13 +28,13 @@ void KeyOverrideCycle::UpdateCurrent()
 {
 	// If everything in the current preset matches reality,
 	// or the current transition target, we are good:
-	if (current >= 0 && (size_t)current < presets.size() && presets[current].MatchesCurrent())
+	if (current >= 0 && static_cast<size_t>(current) < presets.size() && presets[current].MatchesCurrent())
 		return;
 
 	// The current preset doesn't match reality - we've got out of sync.
 	// Search for any other presets that do match:
 	for (unsigned i = 0; i < presets.size(); i++) {
-		if ((int)i != current && presets[i].MatchesCurrent()) {
+		if (static_cast<int>(i) != current && presets[i].MatchesCurrent()) {
 			LogInfoMessage("Resynced key cycle: %i -> %i\n", current, i);
 			current = static_cast<int>(i);
 			return;
@@ -54,7 +54,7 @@ void KeyOverrideCycle::DownEvent()
 		current = 0;
 	else if (wrap)
 		current = static_cast<int>((current + 1) % presets.size());
-	else if ((unsigned)current < presets.size() - 1)
+	else if (static_cast<unsigned>(current) < presets.size() - 1)
 		current++;
 	else
 		return;
@@ -71,9 +71,9 @@ void KeyOverrideCycle::BackEvent()
 		UpdateCurrent();
 
 	if (current == -1)
-		current = (int)presets.size() - 1;
+		current = static_cast<int>(presets.size()) - 1;
 	else if (wrap)
-		current = (int)(current ? current : presets.size()) - 1;
+		current = static_cast<int>(current ? current : presets.size()) - 1;
 	else if (current > 0)
 		current--;
 	else

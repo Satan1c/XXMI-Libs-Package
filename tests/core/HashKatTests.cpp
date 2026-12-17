@@ -19,14 +19,14 @@ using namespace xxmi::core;
 static int PopCount64(uint64_t v)
 {
 	int count = 0;
-	while (v) { count += (int)(v & 1); v >>= 1; }
+	while (v) { count += static_cast<int>(v & 1); v >>= 1; }
 	return count;
 }
 
 static int PopCount32(uint32_t v)
 {
 	int count = 0;
-	while (v) { count += (int)(v & 1); v >>= 1; }
+	while (v) { count += static_cast<int>(v & 1); v >>= 1; }
 	return count;
 }
 
@@ -34,22 +34,22 @@ int main()
 {
 	// FNV-1a KATs (starts at 0, not the standard offset basis; length-
 	// driven, so embedded NULs are hashed):
-	EXPECT_EQ(fnv_64_buf("", 0), (uint64_t)0);
-	EXPECT_EQ(fnv_64_buf("a", 1), (uint64_t)0x61);
+	EXPECT_EQ(fnv_64_buf("", 0), static_cast<uint64_t>(0));
+	EXPECT_EQ(fnv_64_buf("a", 1), static_cast<uint64_t>(0x61));
 	EXPECT_EQ(fnv_64_buf("ab", 2), 0x000061000000A4B1ull);
 	EXPECT_EQ(fnv_64_buf("abc", 3), 0x014984000117D8A0ull);
 	EXPECT_EQ(fnv_64_buf("\x00\x01\x02", 3), 0x00000100000001B1ull);
 
 	// Murmur finalizer KATs:
-	EXPECT_EQ(HashUnsigned32(0), (uint32_t)0);
+	EXPECT_EQ(HashUnsigned32(0), static_cast<uint32_t>(0));
 	EXPECT_EQ(HashUnsigned32(1), 0x85EFE535u);
 	EXPECT_EQ(HashUnsigned32(0xFFFFFFFFu), 0x3594ACA8u);
 	EXPECT_EQ(HashUnsigned32(0x80000000u), 0x6536A9ACu);
 
 	// Pointer hash KATs (fixed fake addresses; never dereferenced):
-	EXPECT_EQ(HashPointer((const void*)0x1000), 0x1AFD7ED555B26F6Aull);
-	EXPECT_EQ(HashPointer((const void*)0x1001), 0x1A4F2EAD4B05CB9Bull);
-	EXPECT_EQ(HashPointer((const void*)0xDEADBEEFCAFEBABEull), 0x4116BE7380CB32CCull);
+	EXPECT_EQ(HashPointer(reinterpret_cast<const void*>(0x1000)), 0x1AFD7ED555B26F6Aull);
+	EXPECT_EQ(HashPointer(reinterpret_cast<const void*>(0x1001)), 0x1A4F2EAD4B05CB9Bull);
+	EXPECT_EQ(HashPointer(reinterpret_cast<const void*>(0xDEADBEEFCAFEBABEull)), 0x4116BE7380CB32CCull);
 
 	// Avalanche floor: MIN single-bit output popcount over input bit
 	// positions (hu32(0) == 0 and hp(0) == 0, pinned above, so the XOR
@@ -64,7 +64,7 @@ int main()
 
 	int floor64 = 64;
 	for (int b = 0; b < 32; b++) {
-		const int pc = PopCount64(HashPointer((const void*)(1ull << b)) ^ HashPointer(0));
+		const int pc = PopCount64(HashPointer(reinterpret_cast<const void*>(1ull << b)) ^ HashPointer(0));
 		if (pc < floor64) floor64 = pc;
 	}
 	EXPECT_TRUE(floor64 >= 36); // observed floor; do not "fix" to 16
