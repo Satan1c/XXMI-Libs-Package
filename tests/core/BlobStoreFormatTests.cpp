@@ -28,7 +28,7 @@ static void test_range_valid_overflow()
 
 static void test_block_valid()
 {
-	const uint64_t a = BLOB_STORE_BLOCK_ALIGNMENT;
+	constexpr uint64_t a = BLOB_STORE_BLOCK_ALIGNMENT;
 
 	assert(blob_store_block_valid(0, 100, 2 * a));
 	assert(blob_store_block_valid(a, a, 2 * a));
@@ -41,7 +41,7 @@ static void test_block_valid()
 
 static void test_block_valid_zero_size()
 {
-	const uint64_t a = BLOB_STORE_BLOCK_ALIGNMENT;
+	constexpr uint64_t a = BLOB_STORE_BLOCK_ALIGNMENT;
 
 	// A zero-size record is tolerated whatever its offset, so it is not checked for alignment or range:
 	assert(blob_store_block_valid(0, 0, 0));

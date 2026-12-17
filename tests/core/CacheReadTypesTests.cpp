@@ -5,7 +5,7 @@ using namespace xxmi;
 
 namespace {
 
-const DataCacheBindFlags kVertexAndIndex = static_cast<DataCacheBindFlags>(
+constexpr DataCacheBindFlags kVertexAndIndex = static_cast<DataCacheBindFlags>(
 	static_cast<int>(DataCacheBindFlags::VERTEX_BUFFER) | static_cast<int>(DataCacheBindFlags::INDEX_BUFFER));
 
 }
@@ -35,7 +35,7 @@ int main()
 		read.Note(DataCacheBindFlags::UNORDERED_ACCESS);
 
 		const DataCacheBindFlags merged = EffectiveCacheTypes(DataCacheBindFlags::CONSTANT_BUFFER, true, read.Types());
-		const DataCacheBindFlags expected = DataCacheBindFlags::ALL_MASK;
+		constexpr DataCacheBindFlags expected = DataCacheBindFlags::ALL_MASK;
 
 		EXPECT_TRUE(merged == expected);
 	}

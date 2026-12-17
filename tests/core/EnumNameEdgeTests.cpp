@@ -15,7 +15,7 @@ enum class EdgeFlags {
 };
 SENSIBLE_ENUM(EdgeFlags)
 
-static const EnumName_t<const wchar_t*, EdgeFlags> EdgeFlagNames[] = {
+static constexpr EnumName_t<const wchar_t*, EdgeFlags> EdgeFlagNames[] = {
 	{ .name = L"alpha", .val = EdgeFlags::A },
 	{ .name = L"beta", .val = EdgeFlags::B },
 	{ .name = L"gamma", .val = EdgeFlags::C },

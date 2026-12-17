@@ -239,8 +239,8 @@ static void test_nested_index_error()
 
 static void test_checked_index()
 {
-	const float nan = std::numeric_limits<float>::quiet_NaN();
-	const float inf = std::numeric_limits<float>::infinity();
+	constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+	constexpr float inf = std::numeric_limits<float>::infinity();
 
 	EXPECT_EQ(CheckedIniParamIndex(0.0f, 4), 0);
 	EXPECT_EQ(CheckedIniParamIndex(3.9f, 4), 3);

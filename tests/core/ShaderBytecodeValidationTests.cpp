@@ -14,8 +14,8 @@ static void put_u32(std::vector<uint8_t> &out, const size_t at, const uint32_t v
 // One SHEX chunk holding just a version token and its length in words:
 static std::vector<uint8_t> build_dxbc(const uint32_t version_token)
 {
-	const uint32_t chunk_offset = 32 + 4;
-	const uint32_t chunk_length = 8;
+	constexpr uint32_t chunk_offset = 32 + 4;
+	constexpr uint32_t chunk_length = 8;
 	std::vector<uint8_t> out(chunk_offset + 8 + chunk_length, 0);
 
 	std::memcpy(out.data(), "DXBC", 4);

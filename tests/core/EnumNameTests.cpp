@@ -13,7 +13,7 @@ enum class TestFlags {
 };
 SENSIBLE_ENUM(TestFlags)
 
-static const EnumName_t<const wchar_t*, TestFlags> TestFlagNames[] = {
+static constexpr EnumName_t<const wchar_t*, TestFlags> TestFlagNames[] = {
 	{ .name = L"a", .val = TestFlags::A },
 	{ .name = L"b", .val = TestFlags::B },
 	{ .name = L"c", .val = TestFlags::C },
@@ -49,7 +49,7 @@ int main()
 	// Narrow (const char*) name tables instantiate too (the char* enum
 	// path in IniHandler.cpp): full-string, case-insensitive and miss.
 	{
-		static const EnumName_t<const char *, TestFlags> NarrowNames[] = {
+		static constexpr EnumName_t<const char *, TestFlags> NarrowNames[] = {
 			{ .name = "a", .val = TestFlags::A },
 			{ .name = "b", .val = TestFlags::B },
 			{ .name = nullptr, .val = TestFlags::INVALID },

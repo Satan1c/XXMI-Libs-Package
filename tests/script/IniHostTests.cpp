@@ -45,7 +45,7 @@ const std::wstring *StubNamespace(const wchar_t *section)
 
 int main()
 {
-	const IniHostPolicy policy = {
+	constexpr IniHostPolicy policy = {
 		.evaluate_expression = StubEvaluate, .warn = StubWarn, .log_debug = StubLogDebug, .log_int = StubLogInt, .log_bool = StubLogBool, .log_float = StubLogFloat, .section_namespace = StubNamespace,
 		.log_info = nullptr, .fatal = nullptr, .log_narrow_setting = nullptr, .warn_narrow_value = nullptr,
 	};

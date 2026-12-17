@@ -14,7 +14,7 @@ using Component = core::IniParamComponent::Type;
 namespace {
 
 const OverrideParam kX(0, Component::X);
-const std::uint64_t kStart = 1000;
+constexpr std::uint64_t kStart = 1000;
 
 class ConditionNode : public ExpressionNode {
 public:

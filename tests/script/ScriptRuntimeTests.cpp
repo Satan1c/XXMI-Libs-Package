@@ -167,7 +167,7 @@ void TestIniProgram()
 	add(L"Run", L"without phase", L"Run = without phase");
 	add(L"Unknown", L"No", L"Unknown = No");
 	add(L"Unknown", L"No", L"Unknown = No", L"user");
-	const wchar_t *const whitelist[] = {L"mode", nullptr};
+	constexpr const wchar_t *const whitelist[] = {L"mode", nullptr};
 	ScriptProgram pre, post;
 	int parsed = 0;
 	warnings.clear();
@@ -370,7 +370,7 @@ void TestIniHost()
 		},
 	};
 
-	const IniCommandLine line = {
+	constexpr IniCommandLine line = {
 		.section = L"CommandListMain", .key = L"run", .value = nullptr, .raw = nullptr, .destination = nullptr, .explicit_destination = nullptr,
 		.pre = nullptr, .post = nullptr, .name_space = nullptr,
 	};
@@ -396,7 +396,7 @@ void TestIniHost()
 
 	// Without a policy, a non-literal value silently falls back to the
 	// default and nothing is logged.
-	const host::IniHostPolicy default_policy{};
+	constexpr host::IniHostPolicy default_policy{};
 	host::SetIniHostPolicy(default_policy);
 
 	warnings.clear();
@@ -415,7 +415,7 @@ void TestIniHost()
 	// itself.
 	host_evaluated.clear();
 	host_logged.clear();
-	const host::IniHostPolicy policy = {
+	constexpr host::IniHostPolicy policy = {
 		.evaluate_expression = IniHostStubEvaluate,
 		.warn = IniHostStubWarn,
 		.log_debug = IniHostStubLogDebug,

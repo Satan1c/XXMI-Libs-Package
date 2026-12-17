@@ -56,9 +56,9 @@ static void TestHash()
 
 	// Torus wrap distance:
 	assert(SpatialDistanceChebyshev(g, UnpackCellCoords(packed)) == 0);
-	const GridPos far = { .x = 4095, .y = 255, .z = 4095 };
+	constexpr GridPos far = { .x = 4095, .y = 255, .z = 4095 };
 	assert(SpatialDistanceChebyshev(far, far) == 0);
-	const GridPos near0 = { .x = 1, .y = 1, .z = 1 };
+	constexpr GridPos near0 = { .x = 1, .y = 1, .z = 1 };
 	assert(SpatialDistanceChebyshev(near0, far) == 2); // (2, 2, 2) wrapped
 
 	// Hamming:
@@ -118,7 +118,7 @@ enum class TestFlags {
 };
 SENSIBLE_ENUM(TestFlags)
 
-static const EnumName_t<const wchar_t*, TestFlags> TestFlagNames[] = {
+static constexpr EnumName_t<const wchar_t*, TestFlags> TestFlagNames[] = {
 	{ .name = L"a", .val = TestFlags::A },
 	{ .name = L"b", .val = TestFlags::B },
 	{ .name = L"c", .val = TestFlags::C },
@@ -150,7 +150,7 @@ static void TestEnumName()
 	// Narrow (const char*) name tables instantiate too (folded from
 	// EnumNameTests.cpp; the char* enum path in IniHandler.cpp):
 	{
-		static const EnumName_t<const char *, TestFlags> NarrowNames[] = {
+		static constexpr EnumName_t<const char *, TestFlags> NarrowNames[] = {
 			{ .name = "a", .val = TestFlags::A },
 			{ .name = "b", .val = TestFlags::B },
 			{ .name = nullptr, .val = TestFlags::INVALID },
