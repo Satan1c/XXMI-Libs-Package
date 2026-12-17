@@ -1995,7 +1995,7 @@ public:
 			strPos = strrchr(right, '.') + 1;
 			if (strPos == (const char *)1) {
 				// If there's no '.' in the string, strrchr
-				// will have returned a NULL pointer. If we
+				// will have returned a null pointer. If we
 				// were to continue we would write a 0 to a
 				// random location since right2[1-right] will
 				// run off the start of the buffer.
