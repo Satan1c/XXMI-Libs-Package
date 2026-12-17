@@ -7,7 +7,7 @@ namespace xxmi {
 
 bool IsBindHazardBarrier(const wchar_t *key, const std::wstring &line)
 {
-	static const wchar_t *const flow_control_prefixes[] = { L"if ", L"elif ", L"else if " };
+	static constexpr const wchar_t *flow_control_prefixes[] = { L"if ", L"elif ", L"else if " };
 
 	for (const wchar_t *prefix : flow_control_prefixes) {
 		if (!line.compare(0, wcslen(prefix), prefix))
