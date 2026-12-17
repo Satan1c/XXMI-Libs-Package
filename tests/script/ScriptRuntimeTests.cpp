@@ -326,7 +326,7 @@ void TestRuntime()
 
 	Observer observer;
 	RunScriptProgram(destination, context, true, &observer);
-	EXPECT_TRUE(calls == std::vector<int>{1});
+	EXPECT_TRUE(calls == std::vector{1});
 	EXPECT_TRUE(observer.order == "{+-}");
 	EXPECT_TRUE(context.aborted && context.recursion == 0);
 

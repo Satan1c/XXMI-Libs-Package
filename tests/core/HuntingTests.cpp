@@ -223,10 +223,10 @@ static void TestPurgeDropsBuffersPastTheLifetime()
 
 	CHECK((state.mVisitedVertexBuffers == std::set<uint32_t>{2, 3}));
 	CHECK(state.mVisitedVertexBuffersLastSeenFrame.size() == 2);
-	CHECK(state.mVisitedVertexBuffersLastSeenFrame.count(1) == 0);
+	CHECK(!state.mVisitedVertexBuffersLastSeenFrame.contains(1));
 	CHECK(state.mVisitedIndexBuffers == std::set<uint32_t>{5});
 	CHECK(state.mVisitedIndexBuffersLastSeenFrame.size() == 1);
-	CHECK(state.mVisitedIndexBuffersLastSeenFrame.count(4) == 0);
+	CHECK(!state.mVisitedIndexBuffersLastSeenFrame.contains(4));
 }
 
 static void TestPurgeKeepsBuffersWithoutLastSeenFrame()
@@ -407,7 +407,7 @@ static void TestSelectSingleItemStaysPut()
 static void TestSelectCyclesPointerItems()
 {
 	int resources[3] = {};
-	const std::set<int *> visited{&resources[0], &resources[1], &resources[2]};
+	const std::set visited{&resources[0], &resources[1], &resources[2]};
 	int *selected = &resources[2];
 	int pos = 2;
 

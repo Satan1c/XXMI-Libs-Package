@@ -32,7 +32,7 @@ int main()
 	{
 		BackgroundWorker worker;
 		std::promise<void> started;
-		std::atomic<bool> finished{false};
+		std::atomic finished{false};
 		worker.Post([&] {
 			started.set_value();
 			std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -90,12 +90,12 @@ int main()
 			worker.Post([&] { order.push_back(2); });
 		});
 		worker.Drain();
-		assert((order == std::vector<int>{1, 2}));
+		assert((order == std::vector{1, 2}));
 	}
 
 	// The destructor runs the jobs still queued:
 	{
-		std::atomic<int> count{0};
+		std::atomic count{0};
 		{
 			BackgroundWorker worker;
 			for (int i = 0; i < 10; i++)

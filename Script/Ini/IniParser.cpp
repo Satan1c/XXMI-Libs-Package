@@ -62,15 +62,15 @@ static void ParseIniSectionLine(IniSections &ini_sections, const IniParsePolicy 
 	}
 
 	// Keep the first definition of a duplicate section to match GetPrivateProfileString.
-	const std::pair<IniSections::iterator, bool> result = ini_sections.emplace(*section, IniSection{});
+	const auto [pos, inserted] = ini_sections.emplace(*section, IniSection{});
 
-	if (!result.second && !allow_duplicate_sections) {
+	if (!inserted && !allow_duplicate_sections) {
 		policy.warn(L"Duplicate section found\n - [" + *section + L"]\n");
 		section->clear();
 		return;
 	}
 
-	IniSection* entry = &result.first->second;
+	IniSection* entry = &pos->second;
 	*section_entry = entry;
 
 	// Record the namespace so we can use it later when looking up any
@@ -159,7 +159,7 @@ void ParseIniStream(IniSections &sections, wistream &stream, const wstring *sour
 	wstring wline, section;
 	IniSection *section_entry = nullptr;
 
-	DuplicateKeys duplicate_keys = DuplicateKeys::KeepFirstAndWarn;
+	auto duplicate_keys = DuplicateKeys::KeepFirstAndWarn;
 	bool warn_lines_without_equals = true;
 	wstring ini_namespace = source_namespace ? *source_namespace : L"";
 	const wstring ini_path = ini_namespace;

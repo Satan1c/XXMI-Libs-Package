@@ -35,7 +35,7 @@ int main()
 		read.Note(DataCacheBindFlags::UNORDERED_ACCESS);
 
 		const DataCacheBindFlags merged = EffectiveCacheTypes(DataCacheBindFlags::CONSTANT_BUFFER, true, read.Types());
-		constexpr DataCacheBindFlags expected = DataCacheBindFlags::ALL_MASK;
+		constexpr auto expected = DataCacheBindFlags::ALL_MASK;
 
 		EXPECT_TRUE(merged == expected);
 	}

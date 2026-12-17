@@ -78,11 +78,11 @@ int main()
 		{.text = L"0", .expect = false}, {.text = L"false", .expect = false}, {.text = L"off", .expect = false}, {.text = L"no", .expect = false},
 		{.text = L"TRUE", .expect = true}, {.text = L"On", .expect = true}, {.text = L"NO", .expect = false}, {.text = L"Off", .expect = false},
 	};
-	for (const auto &kw : keywords) {
-		sections[L"s"].kv_map[L"b"] = kw.text;
+	for (const auto &[text, expect] : keywords) {
+		sections[L"s"].kv_map[L"b"] = text;
 		bool bfound = false;
-		const bool result = GetIniBool(sections, L"s", L"b", !kw.expect, &bfound);
-		EXPECT_TRUE(result == kw.expect);
+		const bool result = GetIniBool(sections, L"s", L"b", !expect, &bfound);
+		EXPECT_TRUE(result == expect);
 		EXPECT_TRUE(bfound);
 	}
 	EXPECT_EQ(eval_calls, 0); // keywords short-circuit before the evaluator

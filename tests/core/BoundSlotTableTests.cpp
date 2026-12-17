@@ -23,7 +23,7 @@ struct Context {
 
 void Answer(void *context, const unsigned first, const unsigned num, void **out)
 {
-	Context *ctx = static_cast<Context *>(context);
+	auto *ctx = static_cast<Context *>(context);
 	ctx->calls++;
 	ctx->first = first;
 	ctx->num = num;

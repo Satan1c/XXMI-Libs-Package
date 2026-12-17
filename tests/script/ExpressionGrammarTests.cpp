@@ -78,11 +78,11 @@ static void test_precedence_and_associativity()
 		{.expression = L"3 != 3", .expected = 0},
 	};
 
-	for (const Case &c : cases) {
-		const float actual = value_of(c.expression);
-		if (!(actual == c.expected))
-			std::fprintf(stderr, "expression %ls gave %f, expected %f\n", c.expression, actual, c.expected);
-		EXPECT_TRUE(actual == c.expected);
+	for (const auto &[expression, expected] : cases) {
+		const float actual = value_of(expression);
+		if (!(actual == expected))
+			std::fprintf(stderr, "expression %ls gave %f, expected %f\n", expression, actual, expected);
+		EXPECT_TRUE(actual == expected);
 	}
 }
 

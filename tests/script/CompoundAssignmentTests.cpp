@@ -157,14 +157,14 @@ static void test_operators()
 		{.op = L"<<", .expected_int = 56}, {.op = L">>", .expected_int = 0}, {.op = L"&", .expected_int = 3}, {.op = L"|", .expected_int = 7}, {.op = L"^", .expected_int = 4}, {.op = L"&&", .expected_int = 1}, {.op = L"||", .expected_int = 1},
 	};
 
-	for (const Case &c : int_cases) {
+	for (const auto &[op, expected_int] : int_cases) {
 		variable.fval = 7;
-		const float actual = compound_value(L"$x", c.op, L"3");
+		const float actual = compound_value(L"$x", op, L"3");
 
-		if (!same_bits(actual, c.expected_int))
-			std::fprintf(stderr, "7 %ls= 3 gave %f, expected %f\n", c.op, actual, c.expected_int);
-		EXPECT_TRUE(same_bits(actual, c.expected_int));
-		EXPECT_TRUE(same_bits(actual, plain_value(std::wstring(L"$x ") + c.op + L" (3)")));
+		if (!same_bits(actual, expected_int))
+			std::fprintf(stderr, "7 %ls= 3 gave %f, expected %f\n", op, actual, expected_int);
+		EXPECT_TRUE(same_bits(actual, expected_int));
+		EXPECT_TRUE(same_bits(actual, plain_value(std::wstring(L"$x ") + op + L" (3)")));
 	}
 
 	const wchar_t *operators[] = {L"+", L"-", L"*", L"/", L"//", L"%", L"**", L"<<", L">>", L"&", L"|", L"^", L"&&", L"||"};

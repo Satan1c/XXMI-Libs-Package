@@ -48,8 +48,8 @@ int main()
 	// A group counts once at admission; its other members follow without a check, even over the limit:
 	{
 		AsyncApplyBudget budget;
-		std::atomic<bool> group{false};
-		std::atomic<bool> other{false};
+		std::atomic group{false};
+		std::atomic other{false};
 		budget.set_limit(1);
 
 		assert(budget.begin(&group));
@@ -65,7 +65,7 @@ int main()
 	// A group refused for lack of budget is not admitted, and gets in on a later frame:
 	{
 		AsyncApplyBudget budget;
-		std::atomic<bool> group{false};
+		std::atomic group{false};
 		budget.set_limit(1);
 
 		assert(budget.begin());

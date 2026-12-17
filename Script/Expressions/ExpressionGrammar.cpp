@@ -411,13 +411,13 @@ void tokenise(const std::wstring &expr, SyntaxTree &tree, OperandLexer &lexer, u
 			continue;
 		}
 
-		LexedOperand lexed = lexer.lex(remain, pos);
-		tree.tokens.push_back(std::make_shared<OperandToken>(pos, std::wstring(remain.substr(0, lexed.length)), lexed.node));
+		auto [node, length] = lexer.lex(remain, pos);
+		tree.tokens.push_back(std::make_shared<OperandToken>(pos, std::wstring(remain.substr(0, length)), node));
 
 		if (last_was_operand)
 			throw ExpressionSyntaxError(L"Unexpected identifier", pos);
 
-		pos += lexed.length;
+		pos += length;
 		last_was_operand = true;
 	}
 }
@@ -517,7 +517,7 @@ void transform_right_associative(SyntaxTree &tree, const Pass &pass)
 	for (auto rit = tree.tokens.rbegin() + 1; rit < tree.tokens.rend() - skipped_at_end; ++rit) {
 		// C++ gotcha: reverse_iterator::base() points to the *next* element
 		auto i = transform_token(tree, rit.base() - 1, pass);
-		rit = std::reverse_iterator<Tokens::iterator>(i + 1);
+		rit = std::reverse_iterator(i + 1);
 	}
 }
 

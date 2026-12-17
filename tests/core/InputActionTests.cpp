@@ -146,11 +146,11 @@ void the_disable_scope_silences_actions_by_their_scope()
 	const auto user_listener = std::make_shared<CountingListener>();
 	const auto always_listener = std::make_shared<CountingListener>();
 
-	InputAction *mod_action = new InputAction(new FakeButton(&mod_key), mod_listener);
+	auto *mod_action = new InputAction(new FakeButton(&mod_key), mod_listener);
 	mod_action->disable_scope = InputDisableScope::MODS;
-	InputAction *user_action = new InputAction(new FakeButton(&key), user_listener);
+	auto *user_action = new InputAction(new FakeButton(&key), user_listener);
 	user_action->disable_scope = InputDisableScope::ALL;
-	InputAction *always_action = new InputAction(new FakeButton(&key), always_listener);
+	auto *always_action = new InputAction(new FakeButton(&key), always_listener);
 
 	AddInputAction(mod_action);
 	AddInputAction(user_action);

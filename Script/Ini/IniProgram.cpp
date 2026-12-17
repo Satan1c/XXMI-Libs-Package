@@ -31,9 +31,9 @@ void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptPr
 		auto &value = entry.second;
 		auto &raw = entry.raw_line;
 		// The ordered command lines are normalized independently of the key-value map.
-		std::transform(key.begin(), key.end(), key.begin(), towlower);
-		std::transform(value.begin(), value.end(), value.begin(), towlower);
-		std::transform(raw.begin(), raw.end(), raw.begin(), towlower);
+		std::ranges::transform(key, key.begin(), towlower);
+		std::ranges::transform(value, value.begin(), towlower);
+		std::ranges::transform(raw, raw.begin(), towlower);
 
 		if (whitelist) {
 			auto setting = whitelist;
