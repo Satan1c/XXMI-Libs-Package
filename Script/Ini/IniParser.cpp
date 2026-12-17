@@ -8,11 +8,15 @@ namespace xxmi {
 using std::wstring;
 using std::wistream;
 
+namespace {
+
 enum class DuplicateKeys {
 	KeepFirst,
 	KeepFirstAndWarn,
 	Replace,
 };
+
+}
 
 static void ParseIniSectionLine(IniSections &ini_sections, const IniParsePolicy &policy,
 		wstring *wline, wstring *section,
