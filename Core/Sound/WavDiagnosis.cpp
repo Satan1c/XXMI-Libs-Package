@@ -136,28 +136,28 @@ std::wstring DescribeWavProblem(const std::vector<uint8_t> &head)
 	if (read32(head, 0) != fourcc('R', 'I', 'F', 'F') || read32(head, 8) != fourcc('W', 'A', 'V', 'E'))
 		return std::wstring(L"it is not a RIFF WAVE file") + disguise(head);
 
-	WavHead wav = scan_wav_chunks(head);
+	auto [format, channels, bits, rate, fmt_chunk, data_chunk] = scan_wav_chunks(head);
 
-	if (!wav.fmt_chunk)
+	if (!fmt_chunk)
 		return L"it has no fmt chunk";
 
-	if (!wav.data_chunk)
+	if (!data_chunk)
 		return L"it has no data chunk";
 
-	const wchar_t *name = format_name(wav.format);
+	const wchar_t *name = format_name(format);
 
 	// A supported format and a rejected file leaves the data itself:
 	// truncated, or longer than the header says.
-	if (is_format_directxtk_takes(wav.format)) {
-		return std::wstring(L"its header reads as ") + name + L", " + std::to_wstring(wav.channels) +
-			L" channels, " + std::to_wstring(wav.bits) + L"-bit, " + std::to_wstring(wav.rate) +
+	if (is_format_directxtk_takes(format)) {
+		return std::wstring(L"its header reads as ") + name + L", " + std::to_wstring(channels) +
+			L" channels, " + std::to_wstring(bits) + L"-bit, " + std::to_wstring(rate) +
 			L" Hz, so the file itself is damaged";
 	}
 
 	if (name)
 		return std::wstring(L"it holds ") + name + L" data, which XAudio2 does not take - convert it to 16-bit PCM";
 
-	return L"its format tag " + std::to_wstring(wav.format) +
+	return L"its format tag " + std::to_wstring(format) +
 		L" is not one XAudio2 takes - convert it to 16-bit PCM";
 }
 

@@ -44,12 +44,11 @@ void ShaderRegexCacheIndex::clear()
 
 std::vector<ShaderRegexCacheRecord>::iterator ShaderRegexCacheIndex::lower_bound(const ShaderStage stage, const uint64_t hash)
 {
-	ShaderRegexCacheRecord key;
-	std::memset(&key, 0, sizeof(key));
+	ShaderRegexCacheRecord key{};
 	key.shader_type = stage;
 	key.hash = hash;
 
-	return std::lower_bound(records.begin(), records.end(), key, shader_regex_cache_record_less);
+	return std::ranges::lower_bound(records, key, shader_regex_cache_record_less);
 }
 
 ShaderRegexCacheRecord *ShaderRegexCacheIndex::find(const ShaderStage stage, const uint64_t hash)
@@ -68,8 +67,7 @@ ShaderRegexCacheRecord *ShaderRegexCacheIndex::find_or_insert(const ShaderStage 
 	if (i != records.end() && i->shader_type == stage && i->hash == hash)
 		return &*i;
 
-	ShaderRegexCacheRecord record;
-	std::memset(&record, 0, sizeof(record));
+	ShaderRegexCacheRecord record{};
 	record.hash = hash;
 	record.shader_type = stage;
 

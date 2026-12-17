@@ -16,7 +16,7 @@ static std::wstring lowercase(const std::wstring &name)
 
 bool OperandRegistry::has_keyword(const std::wstring &name) const
 {
-	return std::any_of(keywords.begin(), keywords.end(), [&](const Keyword &keyword) { return keyword.name == name; });
+	return std::ranges::any_of(keywords, [&](const Keyword &keyword) { return keyword.name == name; });
 }
 
 void OperandRegistry::add_resolver(OperandStage stage, const OperandResolver resolver)
@@ -49,9 +49,9 @@ std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const 
 	// Whole-token match, as the base lookup does:
 	// a token that is a prefix of a keyword (`resource` of `resource_filter`) must fall through to the targets.
 	const std::wstring lower = lowercase(token);
-	for (const Keyword &keyword : keywords) {
-		if (keyword.name == lower)
-			return keyword.factory(keyword.kind);
+	for (const auto &[name, factory, kind] : keywords) {
+		if (name == lower)
+			return factory(kind);
 	}
 
 	return nullptr;

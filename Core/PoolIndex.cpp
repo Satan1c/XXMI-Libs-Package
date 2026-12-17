@@ -237,10 +237,10 @@ void PoolIndex::ResetSlotMetadata()
 {
 	// Clear slot metadata.
 	if (index_type != PoolIndexType::RING || expiration_timeout_frames != UINT32_MAX) {
-		for (PoolSlot& slot : index_table)
+		for (auto &[key, last_update_frame] : index_table)
 		{
-			slot.key = UINT32_MAX;
-			slot.last_update_frame = 0;
+			key = UINT32_MAX;
+			last_update_frame = 0;
 		}
 	}
 
@@ -285,17 +285,17 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 
 	for (size_t i = 0; i < index_table.size(); ++i)
 	{
-		PoolSlot& pool_slot = index_table[i];
+		auto &[key, last_update_frame] = index_table[i];
 
 		if (WouldExpire(i, env))
 		{
-			pool_slot.last_update_frame = UINT32_MAX;
+			last_update_frame = UINT32_MAX;
 
 			if (index_type & PoolIndexType::INDEX_TABLE_MASK)
 			{
 				if (index_map) {
-					index_map->erase(pool_slot.key);
-					pool_slot.key = UINT32_MAX;
+					index_map->erase(key);
+					key = UINT32_MAX;
 				}
 			}
 

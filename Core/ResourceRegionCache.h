@@ -37,7 +37,7 @@ public:
 
 	void insert(const Key &key, uint32_t hash)
 	{
-		std::lock_guard<std::mutex> guard(writers);
+		std::lock_guard guard(writers);
 
 		if (uint32_t *existing = entries.find_ptr(key)) {
 			*existing = hash;
@@ -52,7 +52,7 @@ public:
 	// a stale hash must never outlive a write to those bytes.
 	void invalidate(uint64_t ptr, uint32_t offset, const uint32_t size)
 	{
-		std::lock_guard<std::mutex> guard(writers);
+		std::lock_guard guard(writers);
 
 		auto it = keys_by_resource.find(ptr);
 		if (it == keys_by_resource.end())
@@ -77,7 +77,7 @@ public:
 
 	void clear()
 	{
-		std::lock_guard<std::mutex> guard(writers);
+		std::lock_guard guard(writers);
 
 		entries.clear();
 		keys_by_resource.clear();

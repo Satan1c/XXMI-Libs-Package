@@ -62,7 +62,7 @@ bool valid_variable_name(const std::wstring &name)
 
 bool find_global_variable(const std::wstring &name, const std::wstring *ini_namespace, ScriptVariable **target)
 {
-	ScriptVariables::iterator var = command_list_globals.end();
+	auto var = command_list_globals.end();
 
 	if (name.length() < 2 || name[0] != L'$')
 		return false;

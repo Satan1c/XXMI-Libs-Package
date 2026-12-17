@@ -9,7 +9,7 @@ namespace xxmi::core {
 BackgroundWorker::~BackgroundWorker()
 {
 	{
-		std::lock_guard<std::mutex> lock(mutex);
+		std::lock_guard lock(mutex);
 		stopping = true;
 	}
 	work_ready.notify_one();
@@ -21,7 +21,7 @@ BackgroundWorker::~BackgroundWorker()
 void BackgroundWorker::Post(Job job)
 {
 	{
-		std::lock_guard<std::mutex> lock(mutex);
+		std::lock_guard lock(mutex);
 		queue.push_back(std::move(job));
 		if (!thread.joinable())
 			thread = std::thread(&BackgroundWorker::Run, this);
@@ -31,19 +31,19 @@ void BackgroundWorker::Post(Job job)
 
 void BackgroundWorker::Drain()
 {
-	std::unique_lock<std::mutex> lock(mutex);
+	std::unique_lock lock(mutex);
 	idle.wait(lock, [this] { return queue.empty() && !running_job; });
 }
 
 bool BackgroundWorker::Busy() const
 {
-	std::lock_guard<std::mutex> lock(mutex);
+	std::lock_guard lock(mutex);
 	return !queue.empty() || running_job;
 }
 
 void BackgroundWorker::Run()
 {
-	std::unique_lock<std::mutex> lock(mutex);
+	std::unique_lock lock(mutex);
 
 	for (;;)
 	{
@@ -92,7 +92,7 @@ void BackgroundWorker::ReportError(const std::string &message) const
 
 BackgroundWorker &background_worker()
 {
-	static BackgroundWorker *instance = new BackgroundWorker();
+	static auto *instance = new BackgroundWorker();
 	return *instance;
 }
 

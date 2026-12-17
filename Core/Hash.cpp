@@ -85,7 +85,7 @@ constinit std::array<uint32_t, 256> kCrc32cTable = BuildCrc32cTable();
 
 uint32_t crc32c(uint32_t seed, const void *buffer, const size_t length)
 {
-	const uint8_t *data = static_cast<const uint8_t*>(buffer);
+	const auto *data = static_cast<const uint8_t*>(buffer);
 
 	seed = ~seed;
 	for (size_t i = 0; i < length; i++)
@@ -98,7 +98,7 @@ uint64_t fnv_64_buf(const void *buf, const size_t len)
 {
 	uint64_t hval = 0;
 	const unsigned char *bp = static_cast<const unsigned char*>(buf);
-	const unsigned char *be = bp + len;
+	const auto *be = bp + len;
 
 	// FNV-1 hash each octet of the buffer
 	while (bp < be)

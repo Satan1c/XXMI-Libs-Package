@@ -119,7 +119,7 @@ public:
 	{
 		if (cache)
 			cache->clear();
-		std::fill(page_versions.begin(), page_versions.end(), 0);
+		std::ranges::fill(page_versions, 0);
 	}
 
 private:

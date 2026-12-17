@@ -30,7 +30,7 @@ public:
 		if (dataUploaded && subresource_count > 0) {
 			// Treat initial data as one resource-generation event:
 			++resource_generation;
-			std::fill(subresource_generations.begin(), subresource_generations.end(), resource_generation);
+			std::ranges::fill(subresource_generations, resource_generation);
 		}
 	}
 
@@ -46,7 +46,7 @@ public:
 
 		// With discard, previous contents are no longer guaranteed:
 		if (discard)
-			std::fill(subresource_generations.begin(), subresource_generations.end(), 0);
+			std::ranges::fill(subresource_generations, 0);
 
 		// A full upload initializes the destination subresource. A partial
 		// non-discard update preserves initialization only if the
@@ -72,7 +72,7 @@ public:
 			srcInfo->array_size != array_size ||
 			srcInfo->subresource_generations.size() != count)
 		{
-			std::fill(subresource_generations.begin(), subresource_generations.end(), 0);
+			std::ranges::fill(subresource_generations, 0);
 		}
 		else
 		{
@@ -96,7 +96,7 @@ public:
 
 		// Discard can invalidate contents outside the copied region:
 		if (discard)
-			std::fill(subresource_generations.begin(), subresource_generations.end(), 0);
+			std::ranges::fill(subresource_generations, 0);
 
 		if (sourceInitialized && (fullDestinationSubresource || (!discard && wasInitialized)))
 			subresource_generations[dstSubresource] = resource_generation;

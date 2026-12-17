@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 
 namespace xxmi::core {
 
@@ -38,7 +39,7 @@ inline constexpr ShaderStageInfo shader_stage_info[] = {
 	{.label = L"cs", .letter = L'c', .model_prefix = "cs", .dxbc_type = 5},
 };
 
-static_assert(sizeof(shader_stage_info) / sizeof(shader_stage_info[0]) == static_cast<size_t>(ShaderStage::COUNT),
+static_assert(std::size(shader_stage_info) == static_cast<size_t>(ShaderStage::COUNT),
 		"shader_stage_info must be indexed by ShaderStage");
 
 // Fallback row for ShaderStage::INVALID so callers can ask for metadata about an unknown stage without doing their own bounds checking:

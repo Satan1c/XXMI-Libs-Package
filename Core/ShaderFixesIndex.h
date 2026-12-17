@@ -21,7 +21,7 @@ public:
 	// Rebuilds are counted, so overlapping ones are safe.
 	void BeginRebuild()
 	{
-		std::lock_guard<std::mutex> lock(lock_);
+		std::lock_guard lock(lock_);
 		rebuilds_in_progress_++;
 	}
 
@@ -34,7 +34,7 @@ public:
 		for (const std::wstring &file_name : file_names)
 			names.insert(Key(file_name));
 
-		std::lock_guard<std::mutex> lock(lock_);
+		std::lock_guard lock(lock_);
 		valid_ = true;
 		names_ = std::move(names);
 		names_.insert(pending_adds_.begin(), pending_adds_.end());
@@ -44,7 +44,7 @@ public:
 	// Callers then probe the file system as before.
 	void Invalidate()
 	{
-		std::lock_guard<std::mutex> lock(lock_);
+		std::lock_guard lock(lock_);
 		valid_ = false;
 		names_.clear();
 		EndRebuildLocked();
@@ -52,7 +52,7 @@ public:
 
 	size_t Size() const
 	{
-		std::lock_guard<std::mutex> lock(lock_);
+		std::lock_guard lock(lock_);
 		return names_.size();
 	}
 
@@ -62,8 +62,8 @@ public:
 	{
 		const std::wstring key = Key(path);
 
-		std::lock_guard<std::mutex> lock(lock_);
-		return !valid_ || names_.count(key);
+		std::lock_guard lock(lock_);
+		return !valid_ || names_.contains(key);
 	}
 
 	// Record a file that was just written into the directory.
@@ -71,7 +71,7 @@ public:
 	{
 		std::wstring key = Key(path);
 
-		std::lock_guard<std::mutex> lock(lock_);
+		std::lock_guard lock(lock_);
 		if (rebuilds_in_progress_)
 			pending_adds_.push_back(key);
 		if (valid_)

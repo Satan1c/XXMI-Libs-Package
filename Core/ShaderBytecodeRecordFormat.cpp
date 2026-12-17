@@ -39,12 +39,11 @@ void ShaderBytecodeRecordIndex::clear()
 
 std::vector<ShaderBytecodeRecordEntry>::iterator ShaderBytecodeRecordIndex::lower_bound(const ShaderStage stage, const uint64_t hash)
 {
-	ShaderBytecodeRecordEntry key;
-	std::memset(&key, 0, sizeof(key));
+	ShaderBytecodeRecordEntry key{};
 	key.stage = stage;
 	key.hash = hash;
 
-	return std::lower_bound(records.begin(), records.end(), key, shader_bytecode_record_less);
+	return std::ranges::lower_bound(records, key, shader_bytecode_record_less);
 }
 
 ShaderBytecodeRecordEntry *ShaderBytecodeRecordIndex::find(const ShaderStage stage, const uint64_t hash)
@@ -63,8 +62,7 @@ ShaderBytecodeRecordEntry *ShaderBytecodeRecordIndex::find_or_insert(const Shade
 	if (i != records.end() && i->stage == stage && i->hash == hash)
 		return &*i;
 
-	ShaderBytecodeRecordEntry record;
-	std::memset(&record, 0, sizeof(record));
+	ShaderBytecodeRecordEntry record{};
 	record.hash = hash;
 	record.stage = stage;
 
@@ -76,7 +74,7 @@ void ShaderBytecodeRecordIndex::rebase_epochs_before_wrap()
 	if (header.next_epoch != UINT32_MAX)
 		return;
 
-	std::sort(records.begin(), records.end(),
+	std::ranges::sort(records,
 			[](const ShaderBytecodeRecordEntry &a, const ShaderBytecodeRecordEntry &b) {
 				return a.last_seen < b.last_seen;
 			});
@@ -85,7 +83,7 @@ void ShaderBytecodeRecordIndex::rebase_epochs_before_wrap()
 	for (ShaderBytecodeRecordEntry &r : records)
 		r.last_seen = ++header.next_epoch;
 
-	std::sort(records.begin(), records.end(), shader_bytecode_record_less);
+	std::ranges::sort(records, shader_bytecode_record_less);
 }
 
 bool ShaderBytecodeRecordIndex::prune_oldest(const size_t max_records)
@@ -96,7 +94,7 @@ bool ShaderBytecodeRecordIndex::prune_oldest(const size_t max_records)
 	// Steady-state insertion exceeds the cap by exactly one:
 	// one linear scan that keeps the key order beats sorting the whole ledger twice.
 	if (records.size() == max_records + 1) {
-		const auto oldest = std::min_element(records.begin(), records.end(),
+		const auto oldest = std::ranges::min_element(records,
 				[](const ShaderBytecodeRecordEntry &a, const ShaderBytecodeRecordEntry &b) {
 					return a.last_seen < b.last_seen;
 				});
@@ -104,7 +102,7 @@ bool ShaderBytecodeRecordIndex::prune_oldest(const size_t max_records)
 		return true;
 	}
 
-	std::sort(records.begin(), records.end(),
+	std::ranges::sort(records,
 			[](const ShaderBytecodeRecordEntry &a, const ShaderBytecodeRecordEntry &b) {
 				return a.last_seen > b.last_seen;
 			});
@@ -112,7 +110,7 @@ bool ShaderBytecodeRecordIndex::prune_oldest(const size_t max_records)
 	records.resize(max_records);
 
 	// Records must be back in (stage, hash) order for lower_bound() to work:
-	std::sort(records.begin(), records.end(), shader_bytecode_record_less);
+	std::ranges::sort(records, shader_bytecode_record_less);
 	return true;
 }
 

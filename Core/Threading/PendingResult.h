@@ -27,7 +27,7 @@ public:
 	// Called once, by the job.
 	void Complete(const uint64_t epoch, T value)
 	{
-		std::lock_guard<std::mutex> lock(mutex);
+		std::lock_guard lock(mutex);
 
 		result = std::move(value);
 		result_epoch = epoch;
@@ -37,14 +37,14 @@ public:
 	// True once the job has completed, until the result is taken.
 	bool Ready() const
 	{
-		std::lock_guard<std::mutex> lock(mutex);
+		std::lock_guard lock(mutex);
 
 		return state == State::READY;
 	}
 
 	TakeStatus Take(const uint64_t current_epoch, T *out)
 	{
-		std::lock_guard<std::mutex> lock(mutex);
+		std::lock_guard lock(mutex);
 
 		if (state == State::PENDING)
 			return TakeStatus::PENDING;

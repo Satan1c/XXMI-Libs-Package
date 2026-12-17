@@ -49,7 +49,7 @@ bool shader_bytecode_dxbc_version(const void *data, const size_t size, uint32_t 
 	if (!data || size < DXBC_HEADER_SIZE || size > UINT32_MAX || std::memcmp(data, "DXBC", 4))
 		return false;
 
-	const uint8_t *bytes = reinterpret_cast<const uint8_t *>(data);
+	const auto *bytes = reinterpret_cast<const uint8_t *>(data);
 	const uint32_t total = read_u32(bytes, DXBC_TOTAL_SIZE_OFFSET);
 	const uint32_t count = read_u32(bytes, DXBC_CHUNK_COUNT_OFFSET);
 	if (total != size || !count || count > (size - DXBC_HEADER_SIZE) / 4)
