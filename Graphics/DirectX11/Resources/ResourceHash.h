@@ -43,7 +43,13 @@ struct RegionHashKeyHasherL2
 {
 	size_t operator()(const RegionHashKeyL2& k) const
 	{
-		return (static_cast<uint64_t>(k.offset) << 32) | k.size;
+		// FlatHashMap probes with the low bits of the hash, so the entropy
+		// must land there: mixing both fields through a 64-bit multiply-high
+		// spreads same-offset/same-size-range keys across buckets instead of
+		// clustering them (a plain shift-or leaves the offset in the upper
+		// half and gives every key with equal size the same probe start).
+		const uint64_t v = (static_cast<uint64_t>(k.offset) << 32) | k.size;
+		return static_cast<size_t>((v * 0x9E3779B97F4A7C15ull) >> 32);
 	}
 };
 
