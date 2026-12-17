@@ -5,8 +5,9 @@
 #include "../../Script/Expressions/ExpressionParser.h"
 #include "tests/test_support.h"
 
+#include <bit>
 #include <cmath>
-#include <cstring>
+#include <cstdint>
 #include <string>
 
 using namespace xxmi;
@@ -32,7 +33,7 @@ static float value_of(const std::wstring &expression)
 
 static bool same_bits(const float a, const float b)
 {
-	return std::memcmp(&a, &b, sizeof(a)) == 0;
+	return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b);
 }
 
 static void test_precedence_and_associativity()

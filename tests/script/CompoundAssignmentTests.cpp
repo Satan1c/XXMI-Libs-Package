@@ -8,7 +8,8 @@
 #include "../../Script/Expressions/ExpressionParser.h"
 #include "tests/test_support.h"
 
-#include <cstring>
+#include <bit>
+#include <cstdint>
 #include <string>
 
 using namespace xxmi;
@@ -77,7 +78,7 @@ static float plain_value(const std::wstring &expression)
 
 static bool same_bits(const float a, const float b)
 {
-	return std::memcmp(&a, &b, sizeof(a)) == 0;
+	return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b);
 }
 
 static void expect_split(const wchar_t *key, const wchar_t *val, const wchar_t *target, const wchar_t *op, const wchar_t *rhs)

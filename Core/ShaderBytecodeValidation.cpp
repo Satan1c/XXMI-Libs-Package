@@ -30,7 +30,7 @@ static bool chunk_valid(const uint8_t *bytes, const size_t size, const uint32_t 
 	if (!blob_store_range_valid(static_cast<uint64_t>(offset) + 8, length, size))
 		return false;
 
-	if (std::memcmp(bytes + offset, "SHEX", 4) && std::memcmp(bytes + offset, "SHDR", 4))
+	if (std::memcmp(bytes + offset, "SHEX", 4) != 0 && std::memcmp(bytes + offset, "SHDR", 4) != 0)
 		return true;
 
 	if (length < 8 || length % 4)
@@ -46,7 +46,7 @@ static bool chunk_valid(const uint8_t *bytes, const size_t size, const uint32_t 
 
 bool shader_bytecode_dxbc_version(const void *data, const size_t size, uint32_t *version)
 {
-	if (!data || size < DXBC_HEADER_SIZE || size > UINT32_MAX || std::memcmp(data, "DXBC", 4))
+	if (!data || size < DXBC_HEADER_SIZE || size > UINT32_MAX || std::memcmp(data, "DXBC", 4) != 0)
 		return false;
 
 	const auto *bytes = reinterpret_cast<const uint8_t *>(data);
