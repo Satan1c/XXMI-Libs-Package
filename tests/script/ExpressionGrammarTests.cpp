@@ -266,7 +266,7 @@ static void test_optimise_folding()
 	// Time and variables only fold when the caller asks for it:
 	ExpressionNodePtr timed = parse(L"time * 2").node;
 	float result = 0;
-	EXPECT_FALSE(timed->static_evaluate(&result));
+	EXPECT_FALSE(timed->static_evaluate(&result, false));
 	EXPECT_TRUE(timed->static_evaluate(&result, true));
 	EXPECT_TRUE(result == 10.0f);
 	EXPECT_FALSE(optimise_expression(timed));

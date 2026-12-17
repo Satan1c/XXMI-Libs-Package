@@ -13,7 +13,7 @@ public:
 	virtual ~ExpressionNode() = default;
 
 	virtual float evaluate(ExecutionContext *context) = 0;
-	virtual bool static_evaluate(float *ret, bool evaluate_variables = false) = 0;
+	virtual bool static_evaluate(float *ret, bool evaluate_variables) = 0;
 	virtual bool optimise(std::shared_ptr<ExpressionNode> *replacement) = 0;
 };
 

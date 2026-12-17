@@ -59,7 +59,7 @@ bool OperatorNode::optimise(ExpressionNodePtr *replacement)
 	if (rhs_replacement)
 		rhs = rhs_replacement;
 
-	if (!static_evaluate(&static_value))
+	if (!static_evaluate(&static_value, false))
 		return making_progress;
 
 	*replacement = std::make_shared<ConstantNode>(static_value);

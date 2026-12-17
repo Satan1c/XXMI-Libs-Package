@@ -6,7 +6,7 @@ bool OperandNode::optimise(ExpressionNodePtr *replacement)
 {
 	float value;
 
-	if (!static_evaluate(&value))
+	if (!static_evaluate(&value, false))
 		return false;
 
 	*replacement = std::make_shared<ConstantNode>(value);

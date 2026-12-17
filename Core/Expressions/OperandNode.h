@@ -12,7 +12,7 @@ public:
 	// where no execution context exists.
 	[[nodiscard]] virtual bool allowed_outside_command_list() const { return false; }
 
-	bool static_evaluate(float *, bool = false) override { return false; }
+	bool static_evaluate(float *, bool) override { return false; }
 
 	// Folds into a constant when the operand is statically evaluable.
 	bool optimise(ExpressionNodePtr *replacement) override;
@@ -24,7 +24,7 @@ public:
 
 	[[nodiscard]] bool allowed_outside_command_list() const override { return true; }
 	float evaluate(ExecutionContext *) override { return value; }
-	bool static_evaluate(float *ret, bool evaluate_variables = false) override;
+	bool static_evaluate(float *ret, bool evaluate_variables) override;
 	bool optimise(ExpressionNodePtr *) override { return false; }
 
 private:

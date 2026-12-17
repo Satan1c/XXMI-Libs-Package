@@ -37,7 +37,7 @@ public:
 	{}
 
 	float evaluate(ExecutionContext *context) override;
-	bool static_evaluate(float *ret, bool evaluate_variables = false) override;
+	bool static_evaluate(float *ret, bool evaluate_variables) override;
 	bool optimise(ExpressionNodePtr *replacement) override;
 
 	// Applies the operator to values the caller already has:
