@@ -3,6 +3,7 @@
 #include "../Commands/CommandList.h"
 #include "../Diagnostics/Hunting.h"
 #include "../globals.h"
+#include "../../../Core/ShaderStage.h"
 
 #include <D3DCompiler.h>
 
@@ -139,33 +140,33 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 
 	LogInfo("  %cs=%S\n", type, filename);
 
-	switch(type) {
-		case 'v':
+	switch (xxmi::core::shader_stage_from_letter(type)) {
+		case xxmi::core::ShaderStage::VS:
 			ppBytecode = &vs_bytecode;
 			macros = vs_macros;
 			vs_override = true;
 			break;
-		case 'h':
+		case xxmi::core::ShaderStage::HS:
 			ppBytecode = &hs_bytecode;
 			macros = hs_macros;
 			hs_override = true;
 			break;
-		case 'd':
+		case xxmi::core::ShaderStage::DS:
 			ppBytecode = &ds_bytecode;
 			macros = ds_macros;
 			ds_override = true;
 			break;
-		case 'g':
+		case xxmi::core::ShaderStage::GS:
 			ppBytecode = &gs_bytecode;
 			macros = gs_macros;
 			gs_override = true;
 			break;
-		case 'p':
+		case xxmi::core::ShaderStage::PS:
 			ppBytecode = &ps_bytecode;
 			macros = ps_macros;
 			ps_override = true;
 			break;
-		case 'c':
+		case xxmi::core::ShaderStage::CS:
 			ppBytecode = &cs_bytecode;
 			macros = cs_macros;
 			cs_override = true;

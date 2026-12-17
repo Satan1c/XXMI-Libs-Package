@@ -47,6 +47,7 @@
 #include "Diagnostics/Hunting.h"
 #include "Sound/SoundEngine.h"
 #include "Shaders/ShaderRegex.h"
+#include "Shaders/ShaderBytecodeRecord.h"
 #include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
 #include "../../Platform/Windows/Os/cursor.h"
 #include <chrono>
@@ -3615,6 +3616,7 @@ static void LoadRenderingGlobals()
 	}
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
+	G->shaders.DISABLE_REGEX_CACHE = GetIniBool(L"Rendering", L"disable_shader_regex_cache", false, nullptr);
 	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
 
 	// An unparsable value is warned about by the getter and reads as the default.
@@ -4459,6 +4461,14 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		MarkAllShadersDeferredUnprocessed();
 		phase.reset();
 	}
+
+	// Make any deferred ShaderRegex cache metadata writes durable before the reload finishes,
+	// so a subsequent (non-generation-changing) reload doesn't lose records that were still sitting in the dirty buffer:
+	phase.emplace("regex and bytecode cache flush");
+	if (!shader_regex_cache_flush())
+		LogWarning("ShaderRegexCache: reload flush FAILED\n");
+	if (!shader_bytecode_record_flush())
+		LogWarning("ShaderBytecodeRecord: reload flush FAILED\n");
 
 	phase.emplace("[Constants] run");
 
