@@ -29,8 +29,8 @@ class PageVersionedCache
 {
 public:
 	struct Entry {
-		uint32_t hash;
-		uint32_t version;
+		uint32_t hash = 0;
+		uint32_t version = 0;
 	};
 
 	// Data cache invalidation step size in bytes (ResourceHash.h:76).

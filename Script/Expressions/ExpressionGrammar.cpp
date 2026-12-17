@@ -470,8 +470,8 @@ void group_parenthesis(SyntaxTree &tree)
 // The operators of one precedence level.
 struct Pass {
 	std::vector<const OperatorDefinition *> definitions;
-	bool right_associative;
-	bool unary;
+	bool right_associative = false;
+	bool unary = false;
 };
 
 Tokens::iterator transform_token(SyntaxTree &tree, Tokens::iterator i, const Pass &pass)

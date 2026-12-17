@@ -130,7 +130,7 @@ std::vector<uint8_t> ShaderBytecodeRecordIndex::serialize()
 
 bool ShaderBytecodeRecordIndex::parse(const uint8_t *data, const size_t size)
 {
-	ShaderBytecodeRecordFileHeader h;
+	ShaderBytecodeRecordFileHeader h{};
 
 	if (size < sizeof(h))
 		return false;

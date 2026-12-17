@@ -91,7 +91,7 @@ static void test_rejects_bad_files()
 static std::vector<uint8_t> with_record(void (*mutate)(ShaderRegexCacheRecord &))
 {
 	std::vector<uint8_t> bytes = build(1);
-	ShaderRegexCacheRecord r;
+	ShaderRegexCacheRecord r{};
 	std::memcpy(&r, bytes.data() + sizeof(ShaderRegexCacheHeader), sizeof(r));
 	mutate(r);
 	std::memcpy(bytes.data() + sizeof(ShaderRegexCacheHeader), &r, sizeof(r));

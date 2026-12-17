@@ -71,7 +71,7 @@ static void test_rejects_bad_files()
 static std::vector<uint8_t> with_entry(void (*mutate)(ShaderBytecodeRecordEntry &))
 {
 	std::vector<uint8_t> bytes = build();
-	ShaderBytecodeRecordEntry e;
+	ShaderBytecodeRecordEntry e{};
 	std::memcpy(&e, bytes.data() + sizeof(ShaderBytecodeRecordFileHeader), sizeof(e));
 	mutate(e);
 	std::memcpy(bytes.data() + sizeof(ShaderBytecodeRecordFileHeader), &e, sizeof(e));
@@ -108,7 +108,7 @@ static void test_rejects_bad_records()
 static void test_parse_recovers_epoch()
 {
 	std::vector<uint8_t> bytes = build();
-	ShaderBytecodeRecordFileHeader h;
+	ShaderBytecodeRecordFileHeader h{};
 	std::memcpy(&h, bytes.data(), sizeof(h));
 	h.next_epoch = 1;
 	h.reserved = 0xdeadbeef;

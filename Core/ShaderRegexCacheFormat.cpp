@@ -94,7 +94,7 @@ std::vector<uint8_t> ShaderRegexCacheIndex::serialize()
 
 bool ShaderRegexCacheIndex::parse(const uint8_t *data, const size_t size)
 {
-	ShaderRegexCacheHeader h;
+	ShaderRegexCacheHeader h{};
 
 	if (size < sizeof(h))
 		return false;

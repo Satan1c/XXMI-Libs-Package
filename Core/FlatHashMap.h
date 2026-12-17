@@ -19,8 +19,8 @@ public:
 	// 'occupied' indicates whether the slot contains a valid key-value pair.
 	// Empty slots are treated as termination points during probing.
 	struct Entry {
-		K key;
-		V value;
+		K key{};
+		V value{};
 		uint32_t generation = 0;
 	};
 
