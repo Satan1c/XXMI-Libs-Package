@@ -20,7 +20,7 @@ public:
 		if (!context)
 			return evaluate_outside_command_list();
 
-		return static_cast<Derived *>(this)->read(dynamic_cast<CommandListState &>(*context));
+		return static_cast<Derived *>(this)->read(as_d3d11_state(*context));
 	}
 
 private:

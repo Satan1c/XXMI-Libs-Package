@@ -35,11 +35,11 @@ public:
 
 		// The original logged "%S\n" (CommandList.cpp);
 		// ScriptLog carries the whole line, so the newline belongs to the string:
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		*dest = expression->evaluate(context);
 
-		if (core_state().analysis.analyse_frame)
+		if (core_state().analysis.analyse_frame && context.ScriptLogEnabled())
 			context.ScriptLog((L"  ini param override = " + format_value(*dest) + L"\n").c_str());
 
 		context.update_params |= (*dest != orig);
@@ -58,11 +58,11 @@ public:
 		const float orig = var->fval;
 
 		// The original logged "%S\n" (CommandList.cpp):
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		var->fval = expression->evaluate(context);
 
-		if (core_state().analysis.analyse_frame)
+		if (core_state().analysis.analyse_frame && context.ScriptLogEnabled())
 			context.ScriptLog((L"  = " + format_value(var->fval) + L"\n").c_str());
 
 		if ((var->flags & VariableFlags::PERSIST) && var->fval != orig)
