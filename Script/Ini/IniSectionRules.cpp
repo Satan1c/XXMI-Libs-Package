@@ -68,6 +68,7 @@ static const Section RegularSections[] = {
 	{L"Pool", true},
 	{L"Resource", true},
 	{L"Filter", true},
+	{L"Sound", true},
 	{L"Key", true},
 	{L"Include", true}, // Prefix so that it may be namespaced to allow included files to include more files with relative paths
 	{L"Preset", true},
@@ -230,7 +231,7 @@ static bool get_section_path(const IniSections *custom_ini_sections, const wchar
 
 	try {
 		entry = &custom_ini_sections->at(wstring(section));
-	} catch (std::out_of_range) {
+	} catch (const std::out_of_range &) {
 		return false;
 	}
 

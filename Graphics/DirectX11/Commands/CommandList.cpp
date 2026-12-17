@@ -29,6 +29,7 @@
 #include "../../../Script/Commands/LayoutParse.h"
 #include "../../../Script/Commands/SlotParse.h"
 #include "../../../Script/Commands/StoreParse.h"
+#include "../../../Script/Commands/SoundParse.h"
 
 #include <DDSTextureLoader.h>
 #include <algorithm>
@@ -352,6 +353,14 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 	if (!wcscmp(key, L"reset_per_frame_limits"))
 		return xxmi::ParseResetPerFrameLimitsCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
 				xxmi::d3d11::GetD3D11ParseEnvironment());
+
+	if (!wcscmp(key, L"play"))
+		return xxmi::ParsePlaySoundCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
+				xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());
+
+	if (!wcscmp(key, L"stop"))
+		return xxmi::ParseStopSoundCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
+				xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());
 
 	if (!wcscmp(key, L"clear"))
 		return xxmi::ParseClearViewCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},

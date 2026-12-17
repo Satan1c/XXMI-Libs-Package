@@ -21,6 +21,8 @@ public:
 	const std::wstring &FilterName(const BackendObject &filter) const override;
 	ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) override;
 	PresetOverride *FindPreset(const std::wstring &key) override;
+	BackendObject *FindSound(const std::wstring &key) override;
+	bool SoundOverlaps(const BackendObject &sound) const override;
 	bool SectionNamespace(const wchar_t *section, std::wstring *ini_namespace) const override;
 	int *CopiesThisFrame(BackendResource &resource) override;
 	int *ExecutionsThisFrame(BackendObject &shader) override;
