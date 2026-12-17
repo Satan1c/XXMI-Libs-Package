@@ -13,7 +13,6 @@
 #include "Commands/CommandListType.h"
 
 class ResourceCopyTarget;
-class SlotCache;
 struct ResolvedResource;
 
 using CommandListCommand = xxmi::ScriptCommand;
@@ -49,8 +48,6 @@ public:
 	xxmi::d3d11::D3D11Context *mContext;
 	ID3D11Device1 *mOrigDevice1;
 	ID3D11DeviceContext1 *mOrigContext1;
-	// The context's t and cb slots, as the run sees them:
-	SlotCache *slot_cache;
 
 	// Used to avoid querying the render target dimensions twice in the
 	// common case we are going to store both width & height in separate
@@ -116,14 +113,9 @@ public:
 };
 
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive = true);
-void FlushD3D11ScriptSlots(CommandListState *state);
 void FlushD3D11ScriptState(CommandListState *state);
 void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
 
-// Sends the slot cache's pending binds, and empties it once the scope is over.
-void FlushSlotCache(xxmi::d3d11::D3D11Context *context);
-void EndSlotCacheScope(xxmi::d3d11::D3D11Context *context);
-// Leaves the cache to the caller, which owns the scope: the draw and dispatch paths.
 void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list, DrawCallInfo *call_info,

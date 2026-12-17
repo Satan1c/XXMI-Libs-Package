@@ -82,9 +82,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11CursorState.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Resources\SlotCache.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindHazards.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -554,9 +551,6 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Resources\SlotCache.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindHazards.h">
@@ -1030,9 +1024,6 @@
     <ClInclude Include="..\..\Core\SubresourceTracking.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\SlotCacheState.h">
-      <Filter>Core</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Core\Commands\FlowCommands.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -1130,7 +1121,6 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h">
-    <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h">
       <Filter>Core</Filter>
     </ClInclude>
   </ItemGroup>
