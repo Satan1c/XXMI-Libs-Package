@@ -25,6 +25,7 @@
 #include "Commands/D3D11CommandFactory.h"
 #include "Commands/D3D11ParseEnvironment.h"
 #include "../../Core/BindHazardBarrier.h"
+#include "../../Core/UavCounter.h"
 #include "../../Core/CacheReadTypes.h"
 #include "../../Core/Sound/SoundValues.h"
 
@@ -552,7 +553,6 @@ static void ParsePresetOverrideSections()
 	}
 }
 
-}
 
 // If this section was not in the main d3dx.ini,
 // look for a file relative to the config it came from first,
@@ -900,6 +900,7 @@ static void ParseShaderOverrideSections()
 {
 	// The override map may be reloaded while the game is running.
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	G->shaders_d3d11.shader_override_generation++;
 
 	xxmi::ParseShaderOverrideSections(ini_sections, G->shaders_d3d11.mShaderOverrideMap,
 		[](const wchar_t *id, CommandList *pre, CommandList *post, const wchar_t *keys[]) {
@@ -911,6 +912,7 @@ static void ParseShaderOverrideSections()
 		LogIniHostInfo, WarnIniParser,
 		[](const wstring &message) { LogOverlay(LOG_NOTICE, "%S", message.c_str()); });
 
+	G->shaders_d3d11.shader_override_generation++;
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
