@@ -53,7 +53,7 @@ struct WStringInsensitiveLess {
 struct WStringInsensitiveHash {
 	using is_transparent = void;
 
-	std::size_t operator()(std::wstring_view value) const;
+	std::size_t operator()(std::wstring_view s) const;
 };
 
 struct WStringInsensitiveEquality {
