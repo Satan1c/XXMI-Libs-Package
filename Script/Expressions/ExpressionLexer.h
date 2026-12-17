@@ -5,6 +5,7 @@
 #include <exception>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "../../Graphics/Common/util_min.h"
 
@@ -17,7 +18,7 @@ public:
 	size_t pos;
 
 	ExpressionSyntaxError(std::wstring msg, size_t pos) :
-		msg(msg), pos(pos)
+		msg(std::move(msg)), pos(pos)
 	{}
 };
 

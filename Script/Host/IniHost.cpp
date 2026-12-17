@@ -211,7 +211,7 @@ bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
 		if (ini_host_policy.log_debug) {
 			std::wstring message = L"WARNING: GetIniSection() called on a section not in the ini_sections map: ";
 			message += std::wstring(section);
-			message += L"\n";
+			message += L'\n';
 			ini_host_policy.log_debug(message);
 		}
 

@@ -1,5 +1,7 @@
 #include "Override.h"
 
+#include <utility>
+
 #include "OverrideGlobalSave.h"
 #include "OverrideTransition.h"
 
@@ -23,9 +25,9 @@ Override::Override(OverrideParams *params, OverrideVars *vars, int transition, i
 	transition_type(transition_type),
 	release_transition_type(release_transition_type),
 	is_conditional(is_conditional),
-	condition(condition),
-	activate_command_list(activate_command_list),
-	deactivate_command_list(deactivate_command_list),
+	condition(std::move(condition)),
+	activate_command_list(std::move(activate_command_list)),
+	deactivate_command_list(std::move(deactivate_command_list)),
 	mOverrideParams(*params),
 	mOverrideVars(*vars),
 	active(false)

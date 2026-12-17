@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "../Input/InputListener.h"
@@ -23,8 +24,8 @@ public:
 		Override(params, vars,
 				transition, release_transition,
 				transition_type, release_transition_type,
-				is_conditional, condition,
-				activate_command_list, deactivate_command_list),
+				is_conditional, std::move(condition),
+				std::move(activate_command_list), std::move(deactivate_command_list)),
 		type(type)
 	{}
 
@@ -54,7 +55,7 @@ private:
 class KeyOverrideCycleBack : public InputListener {
 public:
 	KeyOverrideCycleBack(std::shared_ptr<KeyOverrideCycle> cycle) :
-		cycle(cycle)
+		cycle(std::move(cycle))
 	{}
 
 	void DownEvent() override;

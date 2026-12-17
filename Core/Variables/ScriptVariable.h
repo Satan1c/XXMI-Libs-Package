@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 
 #include "../../Graphics/Common/util_min.h"
 
@@ -22,7 +23,7 @@ public:
 	VariableFlags flags;
 
 	ScriptVariable(std::wstring name, float fval, VariableFlags flags) :
-		name(name), fval(fval), flags(flags)
+		name(std::move(name)), fval(fval), flags(flags)
 	{}
 
 	void CopyStateFrom(const ScriptVariable &src);

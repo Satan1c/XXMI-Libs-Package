@@ -1,5 +1,7 @@
 #include "InputAction.h"
 
+#include <utility>
+
 #include "../Runtime/RuntimeBackend.h"
 
 namespace xxmi {
@@ -7,7 +9,7 @@ namespace xxmi {
 InputAction::InputAction(InputButton *button, std::shared_ptr<InputListener> listener) :
 		last_state(false),
 		button(button),
-		listener(listener)
+		listener(std::move(listener))
 	{}
 
 InputAction::~InputAction()
@@ -33,7 +35,7 @@ bool InputAction::Dispatch()
 }
 
 RepeatingInputAction::RepeatingInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int repeat) :
-	InputAction(button, listener),
+	InputAction(button, std::move(listener)),
 	repeatRate(repeat)
 {}
 
@@ -67,7 +69,7 @@ bool RepeatingInputAction::Dispatch()
 }
 
 DelayedInputAction::DelayedInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int delay_down, int delay_up) :
-	InputAction(button, listener),
+	InputAction(button, std::move(listener)),
 	delay_down(delay_down),
 	delay_up(delay_up),
 	effective_state(false),
