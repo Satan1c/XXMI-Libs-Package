@@ -70,6 +70,24 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundOperand.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundLookup.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundEngine.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Platform\Windows\Sound\SoundWav.cpp">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandArgumentReader.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -208,6 +226,9 @@
     <ClCompile Include="..\..\Script\Commands\AssignmentParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Commands\SoundOperandParse.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Script\Commands\TargetUsage.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -257,6 +278,9 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Commands\ResourceDirectiveParse.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Commands\SoundParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Commands\FixedKeywordParse.cpp">
@@ -445,6 +469,9 @@
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\WavDiagnosis.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
@@ -528,6 +555,24 @@
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h">
       <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundOperand.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundLookup.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundEngine.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Platform\Windows\Sound\SoundWav.h">
+      <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">
       <Filter>INI Runtime</Filter>
@@ -736,6 +781,9 @@
     <ClInclude Include="..\..\Script\Commands\AssignmentParse.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Script\Commands\SoundOperandParse.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Script\Commands\FixedKeywordParse.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
@@ -806,6 +854,12 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Commands\SlotParse.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Commands\SoundParse.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Commands\SoundSpecs.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Commands\StoreParse.h">
@@ -980,6 +1034,15 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\FuzzyMatch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundOffset.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundValues.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\WavDiagnosis.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\BindHazardBarrier.h">
@@ -1196,6 +1259,9 @@
     </Filter>
     <Filter Include="Platform\Windows\Profiling">
       <UniqueIdentifier>{CEB457DF-E03F-5D96-9489-548A8E50046F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Platform\Windows\Sound">
+      <UniqueIdentifier>{97109177-9BCF-5524-9C1C-2DD857389359}</UniqueIdentifier>
     </Filter>
     <Filter Include="Core\Logging">
       <UniqueIdentifier>{E31B4A5B-D30D-5944-9432-1C68050EFCA4}</UniqueIdentifier>

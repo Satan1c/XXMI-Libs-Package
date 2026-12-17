@@ -6,6 +6,7 @@
 #include "CommandList.h"
 #include "D3D11Operands.h"
 #include "../../../Core/Overrides/PresetOverride.h"
+#include "SoundLookup.h"
 #include "Core/Logging/log.h"
 
 namespace xxmi::d3d11 {
@@ -87,6 +88,16 @@ PresetOverride *D3D11ParseEnvironment::FindPreset(const std::wstring &key)
 {
 	auto preset = presetOverrides.find(key);
 	return preset != presetOverrides.end() ? &preset->second : nullptr;
+}
+
+BackendObject *D3D11ParseEnvironment::FindSound(const std::wstring &key)
+{
+	return FindSoundByKey(key);
+}
+
+bool D3D11ParseEnvironment::SoundOverlaps(const BackendObject &sound) const
+{
+	return SoundOverlaps(sound);
 }
 
 void D3D11ParseEnvironment::RegisterConditionalBranches(ConditionalBranches &branches)

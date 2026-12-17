@@ -50,6 +50,7 @@ add_library(xxmi_core STATIC
   Core/InputLayoutHash.cpp
   Core/DrawRegionMath.cpp
   Core/FuzzyMatch.cpp
+  Core/Sound/WavDiagnosis.cpp
   Core/Input/InputAction.cpp
   Core/Input/InputActions.cpp
   Core/Overrides/Override.cpp
@@ -87,6 +88,7 @@ add_library(xxmi_script STATIC
   Script/Commands/ShaderTargetParse.cpp
   Script/Commands/OperandTokenParse.cpp
   Script/Commands/AssignmentParse.cpp
+  Script/Commands/SoundOperandParse.cpp
   Script/Commands/FilterCopyParse.cpp
   Script/Commands/SlotParse.cpp
   Script/Commands/LayoutParse.cpp
@@ -98,6 +100,7 @@ add_library(xxmi_script STATIC
   Script/Commands/FixedKeywordParse.cpp
   Script/Commands/FlowControlParse.cpp
   Script/Commands/ResourceDirectiveParse.cpp
+  Script/Commands/SoundParse.cpp
   Script/Commands/OptionParse.cpp
   Script/Commands/CheckTextureOverrideParse.cpp
   Script/Commands/ResetLimitsParse.cpp
