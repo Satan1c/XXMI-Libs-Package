@@ -67,7 +67,7 @@ uint32_t HashUnsigned32(uint32_t u)
 // and constexpr-evaluable, so the table is computed at compile time and
 // initialized before dynamic initialization (constinit): no lazy-build race,
 // no runtime branch on the hash path.
-constexpr std::array<uint32_t, 256> BuildCrc32cTable()
+static constexpr std::array<uint32_t, 256> BuildCrc32cTable()
 {
 	std::array<uint32_t, 256> table{};
 
@@ -81,7 +81,7 @@ constexpr std::array<uint32_t, 256> BuildCrc32cTable()
 	return table;
 }
 
-constinit std::array<uint32_t, 256> kCrc32cTable = BuildCrc32cTable();
+static constinit std::array<uint32_t, 256> kCrc32cTable = BuildCrc32cTable();
 
 uint32_t crc32c(uint32_t seed, const void *buffer, const size_t length)
 {
