@@ -18,7 +18,7 @@ public:
 class ConstExpr : public Expression {
 public:
 	float value;
-	ConstExpr(const float value) : value(value) {}
+	explicit ConstExpr(const float value) : value(value) {}
 	float evaluate(ExecutionContext &) override { return value; }
 };
 
@@ -33,7 +33,7 @@ public:
 class MarkerCommand : public ScriptCommand {
 public:
 	int *counter;
-	MarkerCommand(int *counter) : counter(counter) {}
+	explicit MarkerCommand(int *counter) : counter(counter) {}
 	void run(ExecutionContext &) override { (*counter)++; }
 };
 }

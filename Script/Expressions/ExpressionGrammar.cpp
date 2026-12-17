@@ -21,7 +21,7 @@ public:
 	size_t pos;
 	std::wstring text;
 
-	Token(const size_t pos, std::wstring text = L"") :
+	explicit Token(const size_t pos, std::wstring text = L"") :
 		pos(pos), text(std::move(text))
 	{}
 	virtual ~Token() = default;

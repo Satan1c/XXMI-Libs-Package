@@ -19,7 +19,7 @@ public:
 class MarkerCommand : public ScriptCommand {
 public:
 	int *counter;
-	MarkerCommand(int *counter) : counter(counter) {}
+	explicit MarkerCommand(int *counter) : counter(counter) {}
 	void run(ExecutionContext &) override { (*counter)++; }
 };
 }
