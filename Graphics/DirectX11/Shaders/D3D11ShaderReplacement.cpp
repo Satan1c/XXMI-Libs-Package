@@ -505,6 +505,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	ParseParameters p;
 	p.bytecode = pShaderBytecode;
+	p.bytecodeSize = BytecodeLength;
 	p.asmText = asmText.c_str();
 	p.asmTextSize = asmText.size();
 	p.ZeroOutput = false;

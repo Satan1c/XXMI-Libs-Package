@@ -1124,6 +1124,8 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h">
       <Filter>Core</Filter>
     </ClInclude>

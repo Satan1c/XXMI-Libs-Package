@@ -2793,9 +2793,12 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 	vector<DWORD> chunkOffsets;
 	int rdef_state = 0;
 
-	// TODO: Add robust error checking here (buffer is at least as large as
-	// the header, etc). I've added a check for numChunks < 1 as that
-	// would lead to codeByteStart being used uninitialised
+	// The header is 32 bytes; every read below is bounds-checked and takes
+	// the existing error path on a truncated or corrupt buffer.
+	const size_t buf_size = buffer->size();
+	if (buf_size < 32)
+		return S_FALSE;
+
 	byte_t* pPosition = buffer->data();
 	std::memcpy(fourcc, pPosition, 4);
 	pPosition += 4;
@@ -2809,6 +2812,8 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 	if (numChunks < 1)
 		return S_FALSE;
 	pPosition += 4;
+	if ((size_t)numChunks > (buf_size - (size_t)(pPosition - buffer->data())) / sizeof(DWORD))
+		return S_FALSE;
 	chunkOffsets.resize(numChunks);
 	std::memcpy(chunkOffsets.data(), pPosition, 4 * numChunks);
 
@@ -2823,21 +2828,34 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 			D3D_DISASM_ENABLE_DEFAULT_VALUE_PRINTS |
 			D3D_DISASM_DISABLE_DEBUG_INFO,
 			comment, &pDissassembly);
-	if (FAILED(ok))
+	if (FAILED(ok)) {
+		// D3DDisassemble may still hand back a blob on failure; release it
+		// so the error path does not leak.
+		if (pDissassembly)
+			pDissassembly->Release();
 		return ok;
+	}
 
 	asmBuffer = (char*)pDissassembly->GetBufferPointer();
 	asmSize = pDissassembly->GetBufferSize();
 
-	byte_t* codeByteStart;
 	int codeChunk = 0;
+	byte_t* codeByteStart = nullptr;
 	for (DWORD i = 1; i <= numChunks; i++) {
-		codeChunk = numChunks - i;
-		codeByteStart = buffer->data() + chunkOffsets[numChunks - i];
-		if (memcmp(codeByteStart, "SHEX", 4) == 0 || memcmp(codeByteStart, "SHDR", 4) == 0)
+		const size_t off = chunkOffsets[numChunks - i];
+		if (off + 8 > buf_size)
+			continue;
+		byte_t* chunk = buffer->data() + off;
+		if (memcmp(chunk, "SHEX", 4) == 0 || memcmp(chunk, "SHDR", 4) == 0) {
+			codeChunk = numChunks - i;
+			codeByteStart = chunk;
 			break;
+		}
 	}
-	// FIXME: If neither SHEX or SHDR was found in the shader, codeByteStart will be garbage
+	if (!codeByteStart) {
+		pDissassembly->Release();
+		return S_FALSE;
+	}
 	vector<string> lines = stringToLines(asmBuffer, asmSize);
 	DWORD* codeStart = (DWORD*)(codeByteStart + 8);
 	bool codeStarted = false;
@@ -3120,9 +3138,12 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	DWORD numChunks;
 	vector<DWORD> chunkOffsets;
 
-	// TODO: Add robust error checking here (origBytecode is at least as large as
-	// the header, etc). I've added a check for numChunks < 1 as that
-	// would lead to codeByteStart being used uninitialised
+	// The header is 32 bytes; every read below is bounds-checked and takes
+	// the existing error path on a truncated or corrupt buffer.
+	const size_t buf_size = origBytecode.size();
+	if (buf_size < 32)
+		throw std::invalid_argument("assembler: Bad shader binary");
+
 	byte_t* pPosition = origBytecode.data();
 	std::memcpy(fourcc, pPosition, 4);
 	pPosition += 4;
@@ -3136,6 +3157,8 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	if (numChunks < 1)
 		throw std::invalid_argument("assembler: Bad shader binary");
 	pPosition += 4;
+	if ((size_t)numChunks > (buf_size - (size_t)(pPosition - origBytecode.data())) / sizeof(DWORD))
+		throw std::invalid_argument("assembler: Bad shader binary");
 	chunkOffsets.resize(numChunks);
 	std::memcpy(chunkOffsets.data(), pPosition, 4 * numChunks);
 
@@ -3143,15 +3166,21 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	size_t asmSize;
 	asmBuffer = asmFile->data();
 	asmSize = asmFile->size();
-	byte_t* codeByteStart;
 	int codeChunk = 0;
+	byte_t* codeByteStart = nullptr;
 	for (DWORD i = 1; i <= numChunks; i++) {
-		codeChunk = numChunks - i;
-		codeByteStart = origBytecode.data() + chunkOffsets[numChunks - i];
-		if (memcmp(codeByteStart, "SHEX", 4) == 0 || memcmp(codeByteStart, "SHDR", 4) == 0)
+		const size_t off = chunkOffsets[numChunks - i];
+		if (off + 8 > buf_size)
+			continue;
+		byte_t* chunk = origBytecode.data() + off;
+		if (memcmp(chunk, "SHEX", 4) == 0 || memcmp(chunk, "SHDR", 4) == 0) {
+			codeChunk = numChunks - i;
+			codeByteStart = chunk;
 			break;
+		}
 	}
-	// FIXME: If neither SHEX or SHDR was found in the shader, codeByteStart will be garbage
+	if (!codeByteStart)
+		throw std::invalid_argument("assembler: Bad shader binary");
 	vector<string> lines = stringToLines(asmBuffer, asmSize);
 	DWORD* codeStart = (DWORD*)(codeByteStart + 8);
 	bool codeStarted = false;
@@ -3211,6 +3240,10 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	codeStart = (DWORD*)(codeByteStart); // Endian bug, not that we care
 	auto it = origBytecode.begin() + chunkOffsets[codeChunk] + 8;
 	size_t codeSize = codeStart[1];
+	// codeSize comes from the (untrusted) chunk header; the erase iterator
+	// arithmetic must stay inside the buffer or this is heap overrun.
+	if (it + codeSize > origBytecode.end())
+		throw std::invalid_argument("assembler: Bad shader binary");
 	origBytecode.erase(it, it + codeSize);
 	size_t newCodeSize = 4 * o.size();
 	codeStart[1] = (DWORD)newCodeSize;
