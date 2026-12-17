@@ -55,7 +55,7 @@ public:
 	void add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind);
 
 	template <typename Kind, size_t Count>
-	void add_keywords(const KeywordRow<Kind> (&rows)[Count], OperandFactory factory)
+	void add_keywords(const KeywordRow<Kind> (&rows)[Count], const OperandFactory factory)
 	{
 		for (const KeywordRow<Kind> &row : rows)
 			add_keyword(row.name, factory, static_cast<uint32_t>(row.kind));

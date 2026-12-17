@@ -14,7 +14,7 @@ float OperatorNode::evaluate(ExecutionContext *context)
 	return apply(std::numeric_limits<float>::quiet_NaN(), rhs->evaluate(context));
 }
 
-bool OperatorNode::static_evaluate(float *ret, bool evaluate_variables)
+bool OperatorNode::static_evaluate(float *ret, const bool evaluate_variables)
 {
 	float lhs_static = std::numeric_limits<float>::quiet_NaN();
 	float rhs_static;

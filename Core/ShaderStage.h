@@ -45,7 +45,7 @@ static_assert(sizeof(shader_stage_info) / sizeof(shader_stage_info[0]) == static
 inline const ShaderStageInfo &shader_stage_info_at(ShaderStage stage)
 {
 	static constexpr ShaderStageInfo invalid = {.label = L"xx", .letter = 0, .model_prefix = "xx", .dxbc_type = 0xffffffff};
-	size_t i = static_cast<size_t>(stage);
+	const size_t i = static_cast<size_t>(stage);
 	return i < static_cast<size_t>(ShaderStage::COUNT) ? shader_stage_info[i] : invalid;
 }
 
@@ -54,7 +54,7 @@ inline const ShaderStageInfo &shader_stage_info_at(ShaderStage stage)
 inline bool shader_stage_label_equals(const wchar_t *a, const wchar_t *b)
 {
 	for (; *a && *b; a++, b++) {
-		wchar_t ca = *a >= L'A' && *a <= L'Z' ? *a + (L'a' - L'A') : *a;
+		const wchar_t ca = *a >= L'A' && *a <= L'Z' ? *a + (L'a' - L'A') : *a;
 		wchar_t cb = *b >= L'A' && *b <= L'Z' ? *b + (L'a' - L'A') : *b;
 		if (ca != cb)
 			return false;
@@ -72,7 +72,7 @@ inline ShaderStage shader_stage_from_label(const wchar_t *label)
 	return ShaderStage::INVALID;
 }
 
-inline ShaderStage shader_stage_from_letter(wchar_t letter)
+inline ShaderStage shader_stage_from_letter(const wchar_t letter)
 {
 	for (size_t i = 0; i < static_cast<size_t>(ShaderStage::COUNT); i++)
 		if (shader_stage_info[i].letter == letter)
@@ -82,7 +82,7 @@ inline ShaderStage shader_stage_from_letter(wchar_t letter)
 
 // Named for the DXBC version token's type subfield, not DXIL:
 // this is read out of the shader bytecode itself by get_shader_model_from_bytecode().
-inline ShaderStage shader_stage_from_dxbc_type(uint32_t type)
+inline ShaderStage shader_stage_from_dxbc_type(const uint32_t type)
 {
 	for (size_t i = 0; i < static_cast<size_t>(ShaderStage::COUNT); i++)
 		if (shader_stage_info[i].dxbc_type == type)

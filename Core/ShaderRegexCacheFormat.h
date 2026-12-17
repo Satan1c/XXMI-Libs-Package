@@ -50,7 +50,7 @@ bool shader_regex_cache_record_less(const ShaderRegexCacheRecord &a, const Shade
 
 // A cache is tied to the ShaderRegex generation hash it was built for;
 // any other generation means every record in it is stale:
-inline bool shader_regex_cache_generation_matches(const ShaderRegexCacheHeader &header, uint32_t shader_regex_hash)
+inline bool shader_regex_cache_generation_matches(const ShaderRegexCacheHeader &header, const uint32_t shader_regex_hash)
 {
 	return header.shader_regex_hash == shader_regex_hash;
 }

@@ -13,13 +13,13 @@ void AddInputAction(InputAction *action)
 
 void ClearInputActions()
 {
-	for (InputAction *action : actions)
+	for (InputAction *const action : actions)
 		delete action;
 
 	actions.clear();
 }
 
-bool DispatchInputActions(bool disable_input, InputDisableScope disable_scope)
+bool DispatchInputActions(const bool disable_input, const InputDisableScope disable_scope)
 {
 	bool input_processed = false;
 

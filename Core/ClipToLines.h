@@ -5,7 +5,7 @@
 namespace xxmi {
 
 // Returns the text up to (excluding) the newline that ends line max_lines.
-inline std::wstring ClipToLines(const std::wstring &text, size_t max_lines)
+inline std::wstring ClipToLines(const std::wstring &text, const size_t max_lines)
 {
 	size_t end = 0;
 

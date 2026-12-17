@@ -8,7 +8,7 @@ namespace xxmi {
 constexpr uint32_t kKeepBinding = 0xffffffffu;
 
 // D3D11 drops a call whose slot range runs past the table (and the debug layer reports it), so the context keeps its bindings.
-constexpr bool RangeFits(uint32_t first, uint32_t num, uint32_t slots)
+constexpr bool RangeFits(const uint32_t first, const uint32_t num, const uint32_t slots)
 {
 	return first <= slots && num <= slots - first;
 }
@@ -25,7 +25,7 @@ class PointerSlots {
 	void SetKnown(unsigned first, unsigned num, bool on);
 
 public:
-	PointerSlots(void **value, uint64_t *known, unsigned slots) : mValue(value), mKnown(known), mSlots(slots) {}
+	PointerSlots(void **value, uint64_t *known, const unsigned slots) : mValue(value), mKnown(known), mSlots(slots) {}
 
 	[[nodiscard]] unsigned Slots() const { return mSlots; }
 

@@ -17,7 +17,7 @@ struct IniParamComponent {
 
 	static int IndexOf(Type t) { return static_cast<int>(t); }
 	static char CharOf(Type t) { return "xyzw"[static_cast<int>(t)]; }
-	static Type FromChar(wchar_t c)
+	static Type FromChar(const wchar_t c)
 	{
 		if (c == L'x' || c == L'X')
 			return Type::X;
@@ -38,7 +38,7 @@ struct IniParamRef
 
 	IniParamRef() : idx(0), component(IniParamComponent::Type::INVALID) {}
 
-	IniParamRef(int idx, IniParamComponent::Type component) :
+	IniParamRef(const int idx, const IniParamComponent::Type component) :
 		idx(idx),
 		component(component)
 	{}

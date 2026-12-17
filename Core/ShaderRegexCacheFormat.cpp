@@ -27,7 +27,7 @@ static bool record_valid(const ShaderRegexCacheRecord &r, const ShaderRegexCache
 	return true;
 }
 
-void ShaderRegexCacheIndex::reset(uint32_t shader_regex_hash)
+void ShaderRegexCacheIndex::reset(const uint32_t shader_regex_hash)
 {
 	clear();
 	header.magic = SHADER_REGEX_CACHE_MAGIC;
@@ -42,7 +42,7 @@ void ShaderRegexCacheIndex::clear()
 	match_pool.clear();
 }
 
-std::vector<ShaderRegexCacheRecord>::iterator ShaderRegexCacheIndex::lower_bound(ShaderStage stage, uint64_t hash)
+std::vector<ShaderRegexCacheRecord>::iterator ShaderRegexCacheIndex::lower_bound(const ShaderStage stage, const uint64_t hash)
 {
 	ShaderRegexCacheRecord key;
 	std::memset(&key, 0, sizeof(key));
@@ -52,18 +52,18 @@ std::vector<ShaderRegexCacheRecord>::iterator ShaderRegexCacheIndex::lower_bound
 	return std::lower_bound(records.begin(), records.end(), key, shader_regex_cache_record_less);
 }
 
-ShaderRegexCacheRecord *ShaderRegexCacheIndex::find(ShaderStage stage, uint64_t hash)
+ShaderRegexCacheRecord *ShaderRegexCacheIndex::find(const ShaderStage stage, const uint64_t hash)
 {
-	auto i = lower_bound(stage, hash);
+	const auto i = lower_bound(stage, hash);
 
 	if (i == records.end() || i->shader_type != stage || i->hash != hash)
 		return nullptr;
 	return &*i;
 }
 
-ShaderRegexCacheRecord *ShaderRegexCacheIndex::find_or_insert(ShaderStage stage, uint64_t hash)
+ShaderRegexCacheRecord *ShaderRegexCacheIndex::find_or_insert(const ShaderStage stage, const uint64_t hash)
 {
-	auto i = lower_bound(stage, hash);
+	const auto i = lower_bound(stage, hash);
 
 	if (i != records.end() && i->shader_type == stage && i->hash == hash)
 		return &*i;
@@ -81,8 +81,8 @@ std::vector<uint8_t> ShaderRegexCacheIndex::serialize()
 	header.record_count = static_cast<uint32_t>(records.size());
 	header.match_pool_count = static_cast<uint32_t>(match_pool.size());
 
-	size_t records_bytes = records.size() * sizeof(ShaderRegexCacheRecord);
-	size_t pool_bytes = match_pool.size() * sizeof(uint32_t);
+	const size_t records_bytes = records.size() * sizeof(ShaderRegexCacheRecord);
+	const size_t pool_bytes = match_pool.size() * sizeof(uint32_t);
 	std::vector<uint8_t> out(sizeof(header) + records_bytes + pool_bytes);
 
 	std::memcpy(out.data(), &header, sizeof(header));
@@ -94,7 +94,7 @@ std::vector<uint8_t> ShaderRegexCacheIndex::serialize()
 	return out;
 }
 
-bool ShaderRegexCacheIndex::parse(const uint8_t *data, size_t size)
+bool ShaderRegexCacheIndex::parse(const uint8_t *data, const size_t size)
 {
 	ShaderRegexCacheHeader h;
 
@@ -106,8 +106,8 @@ bool ShaderRegexCacheIndex::parse(const uint8_t *data, size_t size)
 		return false;
 
 	// The file must be exactly its expected size (header + fixed size records + flat match id pool) or it's not our file:
-	size_t records_bytes = static_cast<size_t>(h.record_count) * sizeof(ShaderRegexCacheRecord);
-	size_t pool_bytes = static_cast<size_t>(h.match_pool_count) * sizeof(uint32_t);
+	const size_t records_bytes = static_cast<size_t>(h.record_count) * sizeof(ShaderRegexCacheRecord);
+	const size_t pool_bytes = static_cast<size_t>(h.match_pool_count) * sizeof(uint32_t);
 	if (size != sizeof(h) + records_bytes + pool_bytes)
 		return false;
 

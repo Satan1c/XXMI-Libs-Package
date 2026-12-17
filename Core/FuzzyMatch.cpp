@@ -14,7 +14,7 @@ FuzzyMatch::FuzzyMatch()
 	denominator = 1;
 }
 
-static uint32_t eval_field(FuzzyMatchOperandType type, uint32_t val,
+static uint32_t eval_field(const FuzzyMatchOperandType type, const uint32_t val,
 		const FuzzyResourceDesc &desc, const FuzzyResolution &resolution)
 {
 	switch (type) {
@@ -37,7 +37,7 @@ static uint32_t eval_field(FuzzyMatchOperandType type, uint32_t val,
 	return val;
 }
 
-bool FuzzyMatch::matches(uint32_t lhs, const FuzzyResourceDesc &desc, const FuzzyResolution &resolution) const
+bool FuzzyMatch::matches(const uint32_t lhs, const FuzzyResourceDesc &desc, const FuzzyResolution &resolution) const
 {
 	uint32_t effective;
 
@@ -53,7 +53,7 @@ bool FuzzyMatch::matches(uint32_t lhs, const FuzzyResourceDesc &desc, const Fuzz
 	return matches_common(lhs, effective);
 }
 
-bool FuzzyMatch::matches_uint(uint32_t lhs) const
+bool FuzzyMatch::matches_uint(const uint32_t lhs) const
 {
 	// Common case:
 	if (op == FuzzyMatchOp::ALWAYS)
@@ -65,7 +65,7 @@ bool FuzzyMatch::matches_uint(uint32_t lhs) const
 	return matches_common(lhs, val);
 }
 
-bool FuzzyMatch::matches_common(uint32_t lhs, uint32_t effective) const
+bool FuzzyMatch::matches_common(const uint32_t lhs, uint32_t effective) const
 {
 	// For now just supporting a single integer numerator and denominator,
 	// which should be sufficient to match most aspect ratios, downsampled

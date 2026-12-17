@@ -6,7 +6,7 @@
 
 namespace xxmi::core {
 
-float EncodeFloat30(uint32_t hash)
+float EncodeFloat30(const uint32_t hash)
 {
 	// IEEE-754 float layout:
 	//   [ sign:1 ][ exponent:8 ][ mantissa:23 ]
@@ -83,7 +83,7 @@ constexpr std::array<uint32_t, 256> BuildCrc32cTable()
 
 constinit std::array<uint32_t, 256> kCrc32cTable = BuildCrc32cTable();
 
-uint32_t crc32c(uint32_t seed, const void *buffer, size_t length)
+uint32_t crc32c(uint32_t seed, const void *buffer, const size_t length)
 {
 	const uint8_t *data = static_cast<const uint8_t*>(buffer);
 
@@ -94,7 +94,7 @@ uint32_t crc32c(uint32_t seed, const void *buffer, size_t length)
 	return ~seed;
 }
 
-uint64_t fnv_64_buf(const void *buf, size_t len)
+uint64_t fnv_64_buf(const void *buf, const size_t len)
 {
 	// 64 bit magic FNV-0 and FNV-1 prime
 	constexpr uint64_t FNV_64_PRIME = 0x100000001b3ULL;
@@ -132,7 +132,7 @@ constexpr uint32_t Y_SHIFT = Z_BITS;
 // Z_SHIFT = 0, omitted (unused -Werror).
 
 // Quantizes XYZ coords to grid cells.
-static int32_t WorldToCell(float v, float cell_size)
+static int32_t WorldToCell(const float v, const float cell_size)
 {
 	return static_cast<int32_t>(std::floor(v / cell_size));
 }
@@ -140,19 +140,19 @@ static int32_t WorldToCell(float v, float cell_size)
 // Wraps coordinate into the representable range for a given axis, forcing it
 // to stay within 4096x256x4096 cells grid. Coordinates are stored modulo the
 // axis size, effectively treating the grid as a torus along each dimension.
-static uint32_t WrapCellCoord(int32_t c, uint32_t mask)
+static uint32_t WrapCellCoord(const int32_t c, const uint32_t mask)
 {
 	return static_cast<uint32_t>(c) & mask;
 }
 
-uint32_t PackCellCoords(float x, float y, float z, float cell_size)
+uint32_t PackCellCoords(const float x, const float y, const float z, const float cell_size)
 {
 	return (WrapCellCoord(WorldToCell(x, cell_size), X_MASK) << X_SHIFT) |
 		(WrapCellCoord(WorldToCell(y, cell_size), Y_MASK) << Y_SHIFT) |
 		WrapCellCoord(WorldToCell(z, cell_size), Z_MASK);
 }
 
-GridPos UnpackCellCoords(uint32_t packed)
+GridPos UnpackCellCoords(const uint32_t packed)
 {
 	return {
 		.x = (packed >> (Y_BITS + Z_BITS)) & X_MASK,
@@ -164,7 +164,7 @@ GridPos UnpackCellCoords(uint32_t packed)
 // Computes the shortest wrapped distance between two coordinates along a
 // single axis.
 template <uint32_t Size>
-static uint32_t AxisDistance(uint32_t a, uint32_t b)
+static uint32_t AxisDistance(const uint32_t a, const uint32_t b)
 {
 	const uint32_t d = a > b ? a - b : b - a;
 
@@ -182,7 +182,7 @@ uint32_t SpatialDistanceChebyshev(const GridPos &a, const GridPos &b)
 	return (std::max)(dx, (std::max)(dy, dz));
 }
 
-unsigned HammingDistance(uint64_t a, uint64_t b)
+unsigned HammingDistance(const uint64_t a, const uint64_t b)
 {
 	// Treat an all-zero dHash as maximally different from any non-zero dHash.
 	// A zero dHash is produced when:

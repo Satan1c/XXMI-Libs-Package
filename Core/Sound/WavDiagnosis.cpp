@@ -14,18 +14,18 @@ constexpr uint16_t format_ms_adpcm = 0x0002;
 constexpr uint16_t format_ieee_float = 0x0003;
 constexpr uint16_t format_extensible = 0xfffe;
 
-uint16_t read16(const std::vector<uint8_t> &buf, size_t pos)
+uint16_t read16(const std::vector<uint8_t> &buf, const size_t pos)
 {
 	return static_cast<uint16_t>(buf[pos] | (buf[pos + 1] << 8));
 }
 
-uint32_t read32(const std::vector<uint8_t> &buf, size_t pos)
+uint32_t read32(const std::vector<uint8_t> &buf, const size_t pos)
 {
 	return static_cast<uint32_t>(buf[pos]) | (static_cast<uint32_t>(buf[pos + 1]) << 8) |
 		(static_cast<uint32_t>(buf[pos + 2]) << 16) | (static_cast<uint32_t>(buf[pos + 3]) << 24);
 }
 
-constexpr uint32_t fourcc(char a, char b, char c, char d)
+constexpr uint32_t fourcc(const char a, const char b, const char c, const char d)
 {
 	return static_cast<uint32_t>(static_cast<uint8_t>(a)) | (static_cast<uint32_t>(static_cast<uint8_t>(b)) << 8) |
 		(static_cast<uint32_t>(static_cast<uint8_t>(c)) << 16) | (static_cast<uint32_t>(static_cast<uint8_t>(d)) << 24);
@@ -47,8 +47,8 @@ WavHead scan_wav_chunks(const std::vector<uint8_t> &head)
 	size_t pos = riff_header_size;
 
 	while (pos + 8 <= head.size()) {
-		uint32_t id = read32(head, pos);
-		uint32_t size = read32(head, pos + 4);
+		const uint32_t id = read32(head, pos);
+		const uint32_t size = read32(head, pos + 4);
 
 		pos += 8;
 
@@ -78,7 +78,7 @@ WavHead scan_wav_chunks(const std::vector<uint8_t> &head)
 // The formats likely to turn up in a file called .wav,
 // of which DirectXTK takes PCM, IEEE float and MS ADPCM.
 // nullptr for one not worth naming.
-const wchar_t *format_name(uint16_t format)
+const wchar_t *format_name(const uint16_t format)
 {
 	switch (format) {
 		case format_pcm: return L"PCM";
@@ -121,7 +121,7 @@ const wchar_t *disguise(const std::vector<uint8_t> &head)
 	return L"";
 }
 
-bool is_format_directxtk_takes(uint16_t format)
+bool is_format_directxtk_takes(const uint16_t format)
 {
 	return format == format_pcm || format == format_ms_adpcm || format == format_ieee_float;
 }

@@ -29,7 +29,7 @@ struct DataCacheDeleter {
 class SpareBuffer {
 public:
 	// Detaches the buffer if it holds at least size bytes. The caller owns it.
-	uint8_t *Take(size_t size)
+	uint8_t *Take(const size_t size)
 	{
 		if (!mBuffer || mCapacity < size)
 			return nullptr;
@@ -40,7 +40,7 @@ public:
 
 	// Takes ownership of buf, which must be malloc'd with capacity bytes.
 	// Keeps the larger of buf and the current spare, freeing the other.
-	void Give(uint8_t *buf, size_t capacity)
+	void Give(uint8_t *buf, const size_t capacity)
 	{
 		if (!buf)
 			return;

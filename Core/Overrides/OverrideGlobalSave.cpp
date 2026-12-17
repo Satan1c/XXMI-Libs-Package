@@ -17,7 +17,7 @@ OverrideGlobalSaveParam::OverrideGlobalSaveParam() :
 
 float OverrideGlobalSaveParam::Reset()
 {
-	float ret = save;
+	const float ret = save;
 
 	save = FLT_MAX;
 	refcount = 0;
@@ -34,7 +34,7 @@ void OverrideGlobalSave::Reset()
 	CurrentTransition.Stop();
 }
 
-void OverrideGlobalSaveParam::Save(float val)
+void OverrideGlobalSaveParam::Save(const float val)
 {
 	if (!refcount)
 		save = val;

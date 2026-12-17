@@ -32,7 +32,7 @@ public:
 	ExpressionNodePtr lhs;
 	ExpressionNodePtr rhs;
 
-	OperatorNode(OperatorFunction apply, ExpressionNodePtr lhs, ExpressionNodePtr rhs) :
+	OperatorNode(const OperatorFunction apply, ExpressionNodePtr lhs, ExpressionNodePtr rhs) :
 		lhs(std::move(lhs)), rhs(std::move(rhs)), apply(apply)
 	{}
 
@@ -42,7 +42,7 @@ public:
 
 	// Applies the operator to values the caller already has:
 	// a compound assignment over a range evaluates its right hand side once.
-	[[nodiscard]] float combine(float lhs_value, float rhs_value) const { return apply(lhs_value, rhs_value); }
+	[[nodiscard]] float combine(const float lhs_value, const float rhs_value) const { return apply(lhs_value, rhs_value); }
 
 private:
 	OperatorFunction apply;

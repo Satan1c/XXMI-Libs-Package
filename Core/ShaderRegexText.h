@@ -88,7 +88,7 @@ inline unsigned get_dcl_temps(std::string *asm_text)
 	return static_cast<unsigned>(std::stoul(asm_text->substr(dcl_temps + 10, 4)));
 }
 
-inline bool update_dcl_temps(std::string *asm_text, size_t new_val)
+inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)
 {
 	size_t dcl_temps, dcl_temps_end, dcl_end;
 	std::string insert_str;

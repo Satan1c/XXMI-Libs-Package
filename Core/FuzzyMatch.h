@@ -51,7 +51,7 @@ struct FuzzyResolution {
 	int height;
 
 	FuzzyResolution() : width(-1), height(-1) {}
-	FuzzyResolution(int w, int h) : width(w), height(h) {}
+	FuzzyResolution(const int w, const int h) : width(w), height(h) {}
 };
 
 // POD view of the resource-description fields the matcher reads. The

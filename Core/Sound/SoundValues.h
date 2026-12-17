@@ -6,7 +6,7 @@ namespace xxmi::core {
 
 // DirectXTK asks for the speed as a shift in octaves,
 // which is the same resampling the other way around:
-inline float speed_to_octaves(float speed)
+inline float speed_to_octaves(const float speed)
 {
 	return speed == 1.0f ? 0.0f : std::log2(speed);
 }
@@ -24,7 +24,7 @@ struct ClampedSoundValue {
 
 // A value the audio engine would reject is clamped, and the caller says so:
 // a sound at a speed nobody asked for is hard to explain.
-inline ClampedSoundValue clamp_sound_value(float value, float def, float low, float high)
+inline ClampedSoundValue clamp_sound_value(const float value, const float def, const float low, const float high)
 {
 	if (std::isnan(value))
 		return {.value = def, .clamp = SoundClamp::NOT_A_NUMBER};

@@ -4,12 +4,12 @@
 
 namespace xxmi {
 
-static unsigned Clamp(unsigned slots, unsigned first, unsigned num)
+static unsigned Clamp(const unsigned slots, const unsigned first, const unsigned num)
 {
 	return first >= slots ? 0 : num > slots - first ? slots - first : num;
 }
 
-void PointerSlots::SetKnown(unsigned first, unsigned num, bool on)
+void PointerSlots::SetKnown(const unsigned first, unsigned num, const bool on)
 {
 	num = Clamp(mSlots, first, num);
 
@@ -22,12 +22,12 @@ void PointerSlots::SetKnown(unsigned first, unsigned num, bool on)
 	}
 }
 
-bool PointerSlots::IsKnown(unsigned slot) const
+bool PointerSlots::IsKnown(const unsigned slot) const
 {
 	return slot < mSlots && (mKnown[slot / 64] >> (slot % 64)) & 1;
 }
 
-bool PointerSlots::IsRangeKnown(unsigned first, unsigned num) const
+bool PointerSlots::IsRangeKnown(const unsigned first, unsigned num) const
 {
 	num = Clamp(mSlots, first, num);
 
@@ -38,12 +38,12 @@ bool PointerSlots::IsRangeKnown(unsigned first, unsigned num) const
 	return true;
 }
 
-bool PointerSlots::IsKnownAs(unsigned slot, const void *item) const
+bool PointerSlots::IsKnownAs(const unsigned slot, const void *item) const
 {
 	return IsKnown(slot) && mValue[slot] == item;
 }
 
-void PointerSlots::SetRange(unsigned first, unsigned num, void *const *src)
+void PointerSlots::SetRange(const unsigned first, unsigned num, void *const *src)
 {
 	num = Clamp(mSlots, first, num);
 
@@ -52,7 +52,7 @@ void PointerSlots::SetRange(unsigned first, unsigned num, void *const *src)
 	SetKnown(first, num, true);
 }
 
-void PointerSlots::SetRangeWithinCap(unsigned first, unsigned num, void *const *src, unsigned cap)
+void PointerSlots::SetRangeWithinCap(const unsigned first, const unsigned num, void *const *src, const unsigned cap)
 {
 	if (RangeFits(first, num, cap))
 		SetRange(first, num, src);
@@ -60,12 +60,12 @@ void PointerSlots::SetRangeWithinCap(unsigned first, unsigned num, void *const *
 		MarkUnknown(first, num);
 }
 
-void PointerSlots::NullFrom(unsigned first)
+void PointerSlots::NullFrom(const unsigned first)
 {
 	SetRange(first, mSlots, nullptr);
 }
 
-void PointerSlots::MarkUnknown(unsigned first, unsigned num)
+void PointerSlots::MarkUnknown(const unsigned first, const unsigned num)
 {
 	SetKnown(first, num, false);
 }
@@ -75,7 +75,7 @@ void PointerSlots::MarkAllUnknown()
 	SetKnown(0, mSlots, false);
 }
 
-void PointerSlots::MarkNonNullUnknown(unsigned first, unsigned num, void *const *items)
+void PointerSlots::MarkNonNullUnknown(const unsigned first, const unsigned num, void *const *items)
 {
 	for (unsigned i = 0; items && i < num; i++) {
 		if (items[i])
@@ -89,7 +89,7 @@ void PointerSlots::Reset()
 	SetKnown(0, mSlots, true);
 }
 
-bool PointerSlots::CopyIfKnown(unsigned first, unsigned num, void **out) const
+bool PointerSlots::CopyIfKnown(const unsigned first, const unsigned num, void **out) const
 {
 	if (!RangeFits(first, num, mSlots) || !IsRangeKnown(first, num))
 		return false;
@@ -98,7 +98,7 @@ bool PointerSlots::CopyIfKnown(unsigned first, unsigned num, void **out) const
 	return true;
 }
 
-bool AnyNonNull(void *const *items, unsigned num)
+bool AnyNonNull(void *const *items, const unsigned num)
 {
 	for (unsigned i = 0; items && i < num; i++) {
 		if (items[i])
@@ -107,7 +107,7 @@ bool AnyNonNull(void *const *items, unsigned num)
 	return false;
 }
 
-PointerRead ReadPointerRange(PointerSlots &table, unsigned first, unsigned num, void **out, PointerGetter get, void *context)
+PointerRead ReadPointerRange(PointerSlots &table, const unsigned first, const unsigned num, void **out, const PointerGetter get, void *context)
 {
 	if (!RangeFits(first, num, table.Slots()))
 		return PointerRead::Rejected;
@@ -120,7 +120,7 @@ PointerRead ReadPointerRange(PointerSlots &table, unsigned first, unsigned num, 
 	return PointerRead::Fetched;
 }
 
-bool ApplyRenderTargets(PointerSlots &rtvs, uint32_t num, void *const *views)
+bool ApplyRenderTargets(PointerSlots &rtvs, const uint32_t num, void *const *views)
 {
 	if (num == kKeepBinding)
 		return false;
@@ -130,7 +130,7 @@ bool ApplyRenderTargets(PointerSlots &rtvs, uint32_t num, void *const *views)
 	return true;
 }
 
-void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, void *const *views, unsigned cap)
+void ApplyOutputMergerUavs(PointerSlots &uavs, const uint32_t start, const uint32_t num, void *const *views, const unsigned cap)
 {
 	if (num == kKeepBinding)
 		return;
@@ -138,12 +138,12 @@ void ApplyOutputMergerUavs(PointerSlots &uavs, uint32_t start, uint32_t num, voi
 	uavs.SetRangeWithinCap(start, num, views, cap);
 }
 
-bool OutputMergerUavsPastCap(uint32_t start, uint32_t num, unsigned cap)
+bool OutputMergerUavsPastCap(const uint32_t start, const uint32_t num, const unsigned cap)
 {
 	return num != kKeepBinding && !RangeFits(start, num, cap);
 }
 
-bool MarkDroppedOutputMerger(PointerSlots &rtvs, PointerSlots &uavs, uint32_t num_rtvs)
+bool MarkDroppedOutputMerger(PointerSlots &rtvs, PointerSlots &uavs, const uint32_t num_rtvs)
 {
 	uavs.MarkAllUnknown();
 

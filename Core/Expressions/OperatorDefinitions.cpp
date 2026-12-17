@@ -41,7 +41,7 @@ static float random_scaled(float max)
 	const float sign = max < 0.0f ? -1.0f : 1.0f;
 	max = std::fabs(max);
 
-	CoreState &state = core_state();
+	const CoreState &state = core_state();
 	uint32_t seed = state.timing.frame_no;
 	seed += 0x9e3779b9 * call_counter++;
 	seed ^= static_cast<uint32_t>(state.timing.gSystemTickCount);
@@ -53,7 +53,7 @@ static float random_scaled(float max)
 }
 
 // Compares the bit patterns, which tells -0.0 from +0.0.
-static uint32_t bits_of(float value)
+static uint32_t bits_of(const float value)
 {
 	uint32_t bits;
 

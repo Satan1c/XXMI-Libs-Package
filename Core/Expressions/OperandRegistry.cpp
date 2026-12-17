@@ -19,12 +19,12 @@ bool OperandRegistry::has_keyword(const std::wstring &name) const
 	return std::any_of(keywords.begin(), keywords.end(), [&](const Keyword &keyword) { return keyword.name == name; });
 }
 
-void OperandRegistry::add_resolver(OperandStage stage, OperandResolver resolver)
+void OperandRegistry::add_resolver(OperandStage stage, const OperandResolver resolver)
 {
 	resolvers[static_cast<size_t>(stage)].push_back(resolver);
 }
 
-void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind)
+void OperandRegistry::add_keyword(const wchar_t *name, const OperandFactory factory, const uint32_t kind)
 {
 	Keyword keyword{.name = lowercase(name), .factory = factory, .kind = kind};
 
@@ -38,7 +38,7 @@ void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, u
 
 std::shared_ptr<OperandNode> OperandRegistry::resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const
 {
-	for (OperandResolver resolver : resolvers[static_cast<size_t>(stage)]) {
+	for (const OperandResolver resolver : resolvers[static_cast<size_t>(stage)]) {
 		if (auto node = resolver(token, context))
 			return node;
 	}

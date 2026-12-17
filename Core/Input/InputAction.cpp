@@ -19,7 +19,7 @@ InputAction::~InputAction()
 
 bool InputAction::Dispatch()
 {
-	bool state = button->CheckState();
+	const bool state = button->CheckState();
 
 	if (state == last_state)
 		return false;
@@ -34,7 +34,7 @@ bool InputAction::Dispatch()
 	return true;
 }
 
-RepeatingInputAction::RepeatingInputAction(InputButton *button, std::shared_ptr<InputListener> listener, int repeat) :
+RepeatingInputAction::RepeatingInputAction(InputButton *button, std::shared_ptr<InputListener> listener, const int repeat) :
 	InputAction(button, std::move(listener)),
 	repeatRate(repeat)
 {}
@@ -78,8 +78,8 @@ DelayedInputAction::DelayedInputAction(InputButton *button, std::shared_ptr<Inpu
 
 bool DelayedInputAction::Dispatch()
 {
-	std::uint64_t now = MonotonicMs();
-	bool state = button->CheckState();
+	const std::uint64_t now = MonotonicMs();
+	const bool state = button->CheckState();
 
 	if (state != last_state)
 		state_change_time = now;

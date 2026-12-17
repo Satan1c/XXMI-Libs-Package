@@ -18,7 +18,7 @@ class AsyncApplyBudget
 {
 public:
 	// Applies per frame; 0 means unlimited.
-	void set_limit(unsigned applies) { limit = applies; }
+	void set_limit(const unsigned applies) { limit = applies; }
 
 	// True when an apply may run now; a refusal is counted as a deferral.
 	// group_admitted is the flag of the apply's group, if it has one.

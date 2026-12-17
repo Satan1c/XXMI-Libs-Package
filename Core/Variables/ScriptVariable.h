@@ -22,7 +22,7 @@ public:
 	float fval;
 	VariableFlags flags;
 
-	ScriptVariable(std::wstring name, float fval, VariableFlags flags) :
+	ScriptVariable(std::wstring name, const float fval, const VariableFlags flags) :
 		name(std::move(name)), fval(fval), flags(flags)
 	{}
 

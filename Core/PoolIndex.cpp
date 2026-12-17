@@ -5,7 +5,7 @@
 
 namespace xxmi::core {
 
-void PoolIndex::Initialize(size_t pool_size)
+void PoolIndex::Initialize(const size_t pool_size)
 {
 	if (pool_size == 0)
 		return;
@@ -29,7 +29,7 @@ void PoolIndex::Initialize(size_t pool_size)
 	}
 }
 
-size_t PoolIndex::RingIndex(float id) const
+size_t PoolIndex::RingIndex(const float id) const
 {
 	// Signed arithmetic: an unsigned pool_size makes a negative id huge.
 	const int size = static_cast<int>(pool_size);
@@ -37,7 +37,7 @@ size_t PoolIndex::RingIndex(float id) const
 	return static_cast<size_t>((static_cast<int>(id) % size + size) % size);
 }
 
-size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignment,
+size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, const bool is_assignment,
 		const PoolIndexEnv &env)
 {
 	ExpireElements(env);
@@ -221,7 +221,7 @@ size_t PoolIndex::GetElementIndex(float id, bool use_ring_index, bool is_assignm
 	}
 }
 
-unsigned PoolIndex::GetLastUpdateFrame(float id, bool use_ring_index, const PoolIndexEnv &env)
+unsigned PoolIndex::GetLastUpdateFrame(const float id, const bool use_ring_index, const PoolIndexEnv &env)
 {
 	const size_t pool_index = GetElementIndex(id, use_ring_index, false, env);
 
@@ -252,7 +252,7 @@ void PoolIndex::ResetSlotMetadata()
 	}
 }
 
-void PoolIndex::PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env)
+void PoolIndex::PostponeExpiration(PoolSlot& pool_slot, const bool is_assignment, const PoolIndexEnv &env)
 {
 	if (!is_assignment && !read_refreshes_expiration)
 		return;
@@ -260,7 +260,7 @@ void PoolIndex::PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, cons
 	pool_slot.last_update_frame = env.frame_no;
 }
 
-bool PoolIndex::WouldExpire(size_t slot, const PoolIndexEnv &env) const
+bool PoolIndex::WouldExpire(const size_t slot, const PoolIndexEnv &env) const
 {
 	if (expiration_timeout_frames == UINT32_MAX)
 		return false;
@@ -305,7 +305,7 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 	}
 }
 
-void PoolIndex::AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env)
+void PoolIndex::AssignSlot(const size_t slot, const uint32_t key, const bool is_assignment, const PoolIndexEnv &env)
 {
 	PoolSlot& pool_slot = index_table[slot];
 

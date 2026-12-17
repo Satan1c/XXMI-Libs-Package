@@ -16,7 +16,7 @@ namespace xxmi {
 class SubresourceTracking
 {
 public:
-	void InitializeSubresourceTracking(uint32_t mipLevels, uint32_t arraySize, bool dataUploaded)
+	void InitializeSubresourceTracking(const uint32_t mipLevels, const uint32_t arraySize, const bool dataUploaded)
 	{
 		mip_levels = mipLevels;
 		array_size = arraySize;
@@ -34,7 +34,7 @@ public:
 		}
 	}
 
-	void ProcessSubresourceUpdate(uint32_t subresource, bool fullSubresource, bool discard)
+	void ProcessSubresourceUpdate(const uint32_t subresource, const bool fullSubresource, const bool discard)
 	{
 		if (mip_levels == 0 || subresource >= subresource_generations.size())
 			return;
@@ -83,8 +83,8 @@ public:
 		}
 	}
 
-	void ProcessSubresourceCopy(uint32_t dstSubresource, bool sourceInitialized,
-			bool fullDestinationSubresource, bool discard)
+	void ProcessSubresourceCopy(const uint32_t dstSubresource, const bool sourceInitialized,
+			const bool fullDestinationSubresource, const bool discard)
 	{
 		if (mip_levels == 0 || dstSubresource >= subresource_generations.size())
 			return;
@@ -104,8 +104,8 @@ public:
 			subresource_generations[dstSubresource] = 0;
 	}
 
-	void ProcessGenerateMips(uint32_t mostDetailedMip, uint32_t viewMipLevels,
-			uint32_t firstArraySlice, uint32_t viewArraySize)
+	void ProcessGenerateMips(const uint32_t mostDetailedMip, uint32_t viewMipLevels,
+			const uint32_t firstArraySlice, uint32_t viewArraySize)
 	{
 		if (mip_levels == 0 ||
 			mostDetailedMip >= mip_levels ||
@@ -144,12 +144,12 @@ public:
 		}
 	}
 
-	[[nodiscard]] bool IsSubresourceUploaded(uint32_t subresource) const
+	[[nodiscard]] bool IsSubresourceUploaded(const uint32_t subresource) const
 	{
 		return subresource < subresource_generations.size() && subresource_generations[subresource] != 0;
 	}
 
-	[[nodiscard]] uint32_t GetSubresourceIndex(uint32_t mip, uint32_t arraySlice = 0) const
+	[[nodiscard]] uint32_t GetSubresourceIndex(const uint32_t mip, const uint32_t arraySlice = 0) const
 	{
 		// Out-of-range inputs return UINT_MAX.
 		if (mip >= mip_levels || arraySlice >= array_size)
@@ -158,13 +158,13 @@ public:
 		return CalcSubresource(mip, arraySlice, mip_levels);
 	}
 
-	[[nodiscard]] uint64_t GetSubresourceGeneration(uint32_t subresource) const
+	[[nodiscard]] uint64_t GetSubresourceGeneration(const uint32_t subresource) const
 	{
 		return subresource < subresource_generations.size() ? subresource_generations[subresource] : 0;
 	}
 
 	// D3D11CalcSubresource inlined: MipSlice + ArraySlice * MipLevels.
-	static uint32_t CalcSubresource(uint32_t mipSlice, uint32_t arraySlice, uint32_t mipLevels)
+	static uint32_t CalcSubresource(const uint32_t mipSlice, const uint32_t arraySlice, const uint32_t mipLevels)
 	{
 		return mipSlice + arraySlice * mipLevels;
 	}

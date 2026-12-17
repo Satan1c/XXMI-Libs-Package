@@ -15,7 +15,7 @@ public:
 	[[nodiscard]] bool allowed_outside_command_list() const override { return true; }
 	float evaluate(ExecutionContext *) override { return *target; }
 
-	bool static_evaluate(float *ret, bool evaluate_variables) override
+	bool static_evaluate(float *ret, const bool evaluate_variables) override
 	{
 		if (!evaluate_variables)
 			return false;
@@ -45,7 +45,7 @@ enum class CoreValue : uint32_t {
 // and evaluation must not pay for a lookup per node.
 class CoreValueOperand final : public OperandNode {
 public:
-	explicit CoreValueOperand(CoreValue kind) : kind(kind), state(core_state()) {}
+	explicit CoreValueOperand(const CoreValue kind) : kind(kind), state(core_state()) {}
 
 	[[nodiscard]] bool allowed_outside_command_list() const override
 	{
@@ -61,7 +61,7 @@ public:
 
 	float evaluate(ExecutionContext *) override { return read(); }
 
-	bool static_evaluate(float *ret, bool evaluate_variables) override
+	bool static_evaluate(float *ret, const bool evaluate_variables) override
 	{
 		switch (kind) {
 		case CoreValue::Time:

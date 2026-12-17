@@ -5,7 +5,7 @@
 
 namespace xxmi {
 
-ConditionalBranches::ConditionalBranches(bool else_if) :
+ConditionalBranches::ConditionalBranches(const bool else_if) :
 	is_else_if(else_if),
 	true_commands_pre(std::make_shared<ScriptProgram>()),
 	true_commands_post(std::make_shared<ScriptProgram>()),
@@ -20,7 +20,7 @@ ConditionalBranches::ConditionalBranches(bool else_if) :
 	false_commands_post->ini_section = L"else placeholder";
 }
 
-static bool CloseConditional(ScriptProgram &program, bool post, bool has_nested_else_if)
+static bool CloseConditional(ScriptProgram &program, const bool post, const bool has_nested_else_if)
 {
 	auto &commands = program.commands;
 	auto else_pos = commands.end();
@@ -57,7 +57,7 @@ static bool CloseConditional(ScriptProgram &program, bool post, bool has_nested_
 	return false;
 }
 
-bool CloseConditionalBranches(ScriptProgram &program, bool post)
+bool CloseConditionalBranches(ScriptProgram &program, const bool post)
 {
 	return CloseConditional(program, post, false);
 }

@@ -25,7 +25,7 @@ public:
 	};
 
 	// Called once, by the job.
-	void Complete(uint64_t epoch, T value)
+	void Complete(const uint64_t epoch, T value)
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 
@@ -42,7 +42,7 @@ public:
 		return state == State::READY;
 	}
 
-	TakeStatus Take(uint64_t current_epoch, T *out)
+	TakeStatus Take(const uint64_t current_epoch, T *out)
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 

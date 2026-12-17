@@ -6,7 +6,7 @@
 class FPSCounter
 {
 public:
-	FPSCounter(float smoothing = 0.1f, float min_fps = 1.0f) : 
+	FPSCounter(const float smoothing = 0.1f, const float min_fps = 1.0f) : 
 		m_smoothing(std::clamp(smoothing, 0.0f, 1.0f)),
 		m_max_delta(static_cast<uint64_t>(1'000'000.0f / (std::max)(min_fps, 0.001f)))
 	{}
@@ -24,7 +24,7 @@ private:
 	bool m_initialized = false;
 };
 
-inline void FPSCounter::Update(uint64_t system_tick_count)
+inline void FPSCounter::Update(const uint64_t system_tick_count)
 {
 	if (!m_initialized)
 	{

@@ -6,7 +6,7 @@
 namespace xxmi {
 
 void RunScriptProgram(ScriptProgram &program, ExecutionContext &context,
-		bool recursive, ScriptRunObserver *observer)
+		const bool recursive, ScriptRunObserver *observer)
 {
 	constexpr int max_recursion = 256;
 	ScriptProgram &resolved = *program.ResolveCommandList();

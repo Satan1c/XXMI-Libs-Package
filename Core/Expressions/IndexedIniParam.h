@@ -64,7 +64,7 @@ public:
 // Inline so that the commands that use it link without the rest of this file.
 inline bool EvaluateIniParamAssignment(Expression &expression, ExecutionContext &context, float *value)
 {
-	unsigned invalid_reads = context.invalid_ini_param_reads;
+	const unsigned invalid_reads = context.invalid_ini_param_reads;
 
 	*value = expression.evaluate(context);
 	return invalid_reads == context.invalid_ini_param_reads;

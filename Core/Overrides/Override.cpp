@@ -67,7 +67,7 @@ bool Override::MatchesCurrent()
 	return true;
 }
 
-void Override::Activate(bool override_has_deactivate_condition)
+void Override::Activate(const bool override_has_deactivate_condition)
 {
 	if (ConditionBlocks()) {
 		LogInfoMessage("Skipping override activation: condition not met\n");

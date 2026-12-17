@@ -68,7 +68,7 @@ public:
 	}
 
 private:
-	void SetVariableValue(ExecutionContext &context, ScriptVariable *dst, float value, bool analyse) const
+	void SetVariableValue(ExecutionContext &context, ScriptVariable *dst, const float value, const bool analyse) const
 	{
 		const float orig = dst->fval;
 
@@ -84,7 +84,7 @@ private:
 			*user_config_dirty = true;
 	}
 
-	void SetAllPoolVariables(ExecutionContext &context, float value, unsigned size, bool analyse) const
+	void SetAllPoolVariables(ExecutionContext &context, const float value, const unsigned size, const bool analyse) const
 	{
 		for (unsigned slot_index = 0; slot_index < size; ++slot_index)
 			SetVariableValue(context, get_variable(slot_index), value, analyse);

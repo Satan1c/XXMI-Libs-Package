@@ -20,7 +20,7 @@ public:
 
 class ConstantNode final : public OperandNode {
 public:
-	explicit ConstantNode(float value) : value(value) {}
+	explicit ConstantNode(const float value) : value(value) {}
 
 	[[nodiscard]] bool allowed_outside_command_list() const override { return true; }
 	float evaluate(ExecutionContext *) override { return value; }

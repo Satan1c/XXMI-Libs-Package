@@ -17,10 +17,10 @@ enum class PoolRangeCopyOrder { FORWARD, BACKWARD, NONE, INVALID };
 // ring_index(src)/ring_index(dst) supply the wrapped indices (PoolIndex::RingIndex);
 // warn receives the wrap-onto-itself message (the backend routes it to LogOverlayW).
 inline PoolRangeCopyOrder PoolRangeCopyOrderFor(
-	size_t pool_size,
-	size_t dst_first_wrapped,
-	size_t src_first_wrapped,
-	unsigned count,
+	const size_t pool_size,
+	const size_t dst_first_wrapped,
+	const size_t src_first_wrapped,
+	const unsigned count,
 	void (*warn)(void*) = nullptr,
 	void *warn_context = nullptr)
 {

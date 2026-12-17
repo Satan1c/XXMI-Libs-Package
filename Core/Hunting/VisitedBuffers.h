@@ -8,7 +8,7 @@ namespace xxmi::hunting {
 
 // Called per draw and per buffer bind, so these stay inline.
 // The caller must hold the hunting lock.
-inline void RegisterVisitedIndexBufferNoLock(HuntingState &hunting, unsigned frame_no, uint32_t hash)
+inline void RegisterVisitedIndexBufferNoLock(HuntingState &hunting, const unsigned frame_no, const uint32_t hash)
 {
 	if (!hash || hash == UINT32_MAX)
 		return;
@@ -19,7 +19,7 @@ inline void RegisterVisitedIndexBufferNoLock(HuntingState &hunting, unsigned fra
 		hunting.mVisitedIndexBuffersLastSeenFrame[hash] = frame_no;
 }
 
-inline void RegisterVisitedVertexBufferNoLock(HuntingState &hunting, unsigned frame_no, uint32_t hash, uint32_t slot_id)
+inline void RegisterVisitedVertexBufferNoLock(HuntingState &hunting, const unsigned frame_no, const uint32_t hash, const uint32_t slot_id)
 {
 	if (!hash || hash == UINT32_MAX)
 		return;

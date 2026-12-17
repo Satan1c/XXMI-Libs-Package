@@ -15,8 +15,8 @@ OverrideTransition CurrentTransition;
 static constexpr double PI = 3.14159265358979323846;
 
 static void set_transition(OverrideTransitionParam &transition,
-		float current, float val, std::uint64_t now, int time,
-		TransitionType transition_type)
+		const float current, const float val, const std::uint64_t now, const int time,
+		const TransitionType transition_type)
 {
 	transition.start = current;
 	transition.target = val;
@@ -28,9 +28,9 @@ static void set_transition(OverrideTransitionParam &transition,
 void OverrideTransition::ScheduleTransition(
 		OverrideParams *targets,
 		OverrideVars *var_targets,
-		int time, TransitionType transition_type)
+		const int time, const TransitionType transition_type)
 {
-	std::uint64_t now = MonotonicMs();
+	const std::uint64_t now = MonotonicMs();
 	char buf[8];
 
 	LogInfoMessage(" Override");
@@ -41,14 +41,14 @@ void OverrideTransition::ScheduleTransition(
 	}
 
 	for (auto i = targets->begin(); i != targets->end(); ++i) {
-		float current = ini_param_value(i->first);
+		const float current = ini_param_value(i->first);
 
 		snprintf(buf, sizeof(buf), "%c%.0i", i->first.chr(), i->first.idx);
 		LogInfoMessage(" %s: %#.2g -> %#.2g", buf, current, i->second);
 		set_transition(params[i->first], current, i->second, now, time, transition_type);
 	}
 	for (auto j = var_targets->begin(); j != var_targets->end(); ++j) {
-		float current = j->first->fval;
+		const float current = j->first->fval;
 
 		LogInfoMessage(" %S: %#.2g -> %#.2g", j->first->name.c_str(), current, j->second);
 		set_transition(vars[j->first], current, j->second, now, time, transition_type);
@@ -63,7 +63,7 @@ void OverrideTransition::UpdatePresets()
 		i->second.Update();
 }
 
-static float UpdateTransition(OverrideTransitionParam *transition, std::uint64_t now)
+static float UpdateTransition(OverrideTransitionParam *transition, const std::uint64_t now)
 {
 	std::uint64_t time;
 	float percent;
@@ -92,11 +92,11 @@ static float UpdateTransition(OverrideTransitionParam *transition, std::uint64_t
 	return percent;
 }
 
-static void update_param_transitions(std::map<OverrideParam, OverrideTransitionParam> &params, std::uint64_t now)
+static void update_param_transitions(std::map<OverrideParam, OverrideTransitionParam> &params, const std::uint64_t now)
 {
 	LogDebugMessage(" IniParams remapped to ");
 	for (auto i = params.begin(); i != params.end();) {
-		float val = UpdateTransition(&i->second, now);
+		const float val = UpdateTransition(&i->second, now);
 
 		ini_param_value(i->first) = val;
 		LogDebugMessage("%c%.0i=%#.2g, ", i->first.chr(), i->first.idx, val);
@@ -110,11 +110,11 @@ static void update_param_transitions(std::map<OverrideParam, OverrideTransitionP
 	UploadIniParams();
 }
 
-static void update_var_transitions(std::map<ScriptVariable*, OverrideTransitionParam> &vars, std::uint64_t now)
+static void update_var_transitions(std::map<ScriptVariable*, OverrideTransitionParam> &vars, const std::uint64_t now)
 {
 	LogDebugMessage(" Variables remapped to ");
 	for (auto j = vars.begin(); j != vars.end();) {
-		float val = UpdateTransition(&j->second, now);
+		const float val = UpdateTransition(&j->second, now);
 
 		if (j->first->fval != val) {
 			j->first->fval = val;
@@ -132,7 +132,7 @@ static void update_var_transitions(std::map<ScriptVariable*, OverrideTransitionP
 
 void OverrideTransition::UpdateTransitions()
 {
-	std::uint64_t now = MonotonicMs();
+	const std::uint64_t now = MonotonicMs();
 
 	if (!params.empty())
 		update_param_transitions(params, now);
@@ -142,7 +142,7 @@ void OverrideTransition::UpdateTransitions()
 
 	// Run any post command lists from type=activate / cycle now,
 	// so that they can see the first frame of the updated value:
-	for (auto i : pending_post_command_lists)
+	for (const auto i : pending_post_command_lists)
 		RunOverrideProgram(*i, true);
 	pending_post_command_lists.clear();
 }

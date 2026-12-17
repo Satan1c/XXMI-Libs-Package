@@ -58,7 +58,7 @@ public:
 
 	// 'path' is a file inside the directory; only its file name is looked up.
 	// Reports true while the index is invalid.
-	bool MayContain(std::wstring_view path) const
+	bool MayContain(const std::wstring_view path) const
 	{
 		const std::wstring key = Key(path);
 
@@ -67,7 +67,7 @@ public:
 	}
 
 	// Record a file that was just written into the directory.
-	void Add(std::wstring_view path)
+	void Add(const std::wstring_view path)
 	{
 		std::wstring key = Key(path);
 
@@ -79,7 +79,7 @@ public:
 	}
 
 	// Windows file names are case-insensitive.
-	static std::wstring Key(std::wstring_view path)
+	static std::wstring Key(const std::wstring_view path)
 	{
 		const size_t leaf = path.find_last_of(L"\\/");
 		std::wstring key(leaf == std::wstring_view::npos ? path : path.substr(leaf + 1));

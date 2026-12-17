@@ -20,7 +20,7 @@ enum class CycleOutcome {
 // An empty set leaves the selection untouched.
 // The caller must hold the hunting lock.
 template <typename ItemType>
-CycleOutcome SelectNext(const std::set<ItemType> &visited, ItemType &selected, int &selected_pos, bool seek_nearest)
+CycleOutcome SelectNext(const std::set<ItemType> &visited, ItemType &selected, int &selected_pos, const bool seek_nearest)
 {
 	if (visited.empty())
 		return CycleOutcome::EMPTY;
@@ -61,12 +61,12 @@ CycleOutcome SelectNext(const std::set<ItemType> &visited, ItemType &selected, i
 // An empty set leaves the selection untouched.
 // The caller must hold the hunting lock.
 template <typename ItemType>
-CycleOutcome SelectPrev(const std::set<ItemType> &visited, ItemType &selected, int &selected_pos, bool seek_nearest)
+CycleOutcome SelectPrev(const std::set<ItemType> &visited, ItemType &selected, int &selected_pos, const bool seek_nearest)
 {
 	if (visited.empty())
 		return CycleOutcome::EMPTY;
 
-	int last_pos = static_cast<int>(visited.size()) - 1;
+	const int last_pos = static_cast<int>(visited.size()) - 1;
 
 	auto loc = visited.find(selected);
 	if (loc != visited.end()) {

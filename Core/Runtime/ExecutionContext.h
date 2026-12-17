@@ -8,7 +8,7 @@ namespace xxmi {
 
 class ExecutionContext {
 public:
-	explicit ExecutionContext(GraphicsEvent event = {}) : event(event) {}
+	explicit ExecutionContext(const GraphicsEvent event = {}) : event(event) {}
 	virtual ~ExecutionContext() = default;
 	virtual bool SkipDraw() { return false; }
 

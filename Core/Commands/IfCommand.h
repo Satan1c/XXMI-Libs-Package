@@ -56,7 +56,7 @@ public:
 	bool is_static = false;
 	float static_val = 0.0f;
 
-	IfCommand(const wchar_t *section, bool else_if = false) :
+	IfCommand(const wchar_t *section, const bool else_if = false) :
 		ConditionalBranches(else_if),
 		section(section)
 	{}

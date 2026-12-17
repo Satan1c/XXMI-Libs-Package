@@ -11,7 +11,7 @@ namespace xxmi {
 
 class KeyOverride : public InputListener, public Override {
 public:
-	KeyOverride(KeyOverrideType type) :
+	KeyOverride(const KeyOverrideType type) :
 		type(type)
 	{}
 	KeyOverride(KeyOverrideType type, OverrideParams *params, OverrideVars *vars,

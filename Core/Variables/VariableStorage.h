@@ -30,7 +30,7 @@ typedef std::forward_list<std::unordered_map<std::wstring, ScriptVariable*>> Var
 
 int find_local_variable(const std::wstring &name, VariableScope *scope, ScriptVariable **var);
 
-constexpr wchar_t ascii_tolower(wchar_t c)
+constexpr wchar_t ascii_tolower(const wchar_t c)
 {
 	return c >= L'A' && c <= L'Z' ? c + (L'a' - L'A') : c;
 }

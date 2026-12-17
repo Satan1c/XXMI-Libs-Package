@@ -36,7 +36,7 @@ public:
 	// Data cache invalidation step size in bytes (ResourceHash.h:76).
 	static constexpr uint32_t PAGE_SIZE = 256;
 
-	void Initialize(size_t buffer_size)
+	void Initialize(const size_t buffer_size)
 	{
 		if (data_size != buffer_size) {
 			const uint32_t num_pages = static_cast<uint32_t>((buffer_size + PAGE_SIZE - 1) / PAGE_SIZE);
@@ -95,7 +95,7 @@ public:
 	}
 
 	// Invalidate a byte range by bumping page versions (O(pages), not O(entries)):
-	void Invalidate(uint32_t start, uint32_t end)
+	void Invalidate(const uint32_t start, const uint32_t end)
 	{
 		if (page_versions.empty())
 			return;

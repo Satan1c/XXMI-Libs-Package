@@ -9,14 +9,14 @@ namespace xxmi::core {
 // Pure hash math moved from Graphics/DirectX11/Resources/ResourceHash.cpp and
 // Graphics/DirectX11/util.h. Same results as the originals, std only.
 
-inline float BitCastToFloat(uint32_t bits)
+inline float BitCastToFloat(const uint32_t bits)
 {
 	float value;
 	std::memcpy(&value, &bits, sizeof(value));
 	return value;
 }
 
-inline uint32_t BitCastToUint(float bits)
+inline uint32_t BitCastToUint(const float bits)
 {
 	uint32_t value;
 	std::memcpy(&value, &bits, sizeof(value));

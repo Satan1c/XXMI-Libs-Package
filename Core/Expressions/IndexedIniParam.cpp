@@ -14,12 +14,12 @@ constexpr int FLOATS_PER_ROW = 4;
 
 }
 
-int CheckedIniParamIndex(float value, int limit)
+int CheckedIniParamIndex(const float value, const int limit)
 {
 	return value >= 0 && value < static_cast<float>(limit) ? static_cast<int>(value) : -1;
 }
 
-int IndexedIniParamBound::Resolve(int limit, ExecutionContext *context) const
+int IndexedIniParamBound::Resolve(const int limit, ExecutionContext *context) const
 {
 	if (node)
 		return CheckedIniParamIndex(node->evaluate(context), limit);
@@ -27,12 +27,12 @@ int IndexedIniParamBound::Resolve(int limit, ExecutionContext *context) const
 	return literal < limit ? literal : -1;
 }
 
-int IndexedIniParam::Row(int index) const
+int IndexedIniParam::Row(const int index) const
 {
 	return component != core::IniParamComponent::Type::INVALID ? index : index / FLOATS_PER_ROW;
 }
 
-int IndexedIniParam::Limit(int rows) const
+int IndexedIniParam::Limit(const int rows) const
 {
 	return component != core::IniParamComponent::Type::INVALID ? rows : rows * FLOATS_PER_ROW;
 }
@@ -47,9 +47,9 @@ void IndexedIniParam::Reserve() const
 
 bool IndexedIniParam::Resolve(ExecutionContext *context, int *start, int *end)
 {
-	size_t rows = std::min<size_t>(IniParamRows(), MAX_INI_PARAM_ROWS);
-	int limit = Limit(static_cast<int>(rows));
-	unsigned invalid_reads = context ? context->invalid_ini_param_reads : 0;
+	const size_t rows = std::min<size_t>(IniParamRows(), MAX_INI_PARAM_ROWS);
+	const int limit = Limit(static_cast<int>(rows));
+	const unsigned invalid_reads = context ? context->invalid_ini_param_reads : 0;
 
 	*start = first.Resolve(limit, context);
 	*end = last ? last->Resolve(limit, context) : *start;
@@ -68,7 +68,7 @@ bool IndexedIniParam::Resolve(ExecutionContext *context, int *start, int *end)
 	return false;
 }
 
-float &IndexedIniParam::At(int index) const
+float &IndexedIniParam::At(const int index) const
 {
 	size_t slot = static_cast<size_t>(index);
 

@@ -10,7 +10,7 @@ class CacheReadTypes {
 public:
 	void Clear() { mTypes = DataCacheBindFlags::INVALID; }
 
-	void Note(DataCacheBindFlags types) { mTypes |= types; }
+	void Note(const DataCacheBindFlags types) { mTypes |= types; }
 
 	// The draw time consumers of region hashes only hash vertex and index buffers:
 	// the TextureOverride match, the hunting overlay and frame analysis.
@@ -29,7 +29,7 @@ private:
 };
 
 // Caching a buffer type diverts every Map of it, so region hashing only adds what the loaded INIs read.
-inline DataCacheBindFlags EffectiveCacheTypes(DataCacheBindFlags user, bool track_region_hashes, DataCacheBindFlags read_types)
+inline DataCacheBindFlags EffectiveCacheTypes(DataCacheBindFlags user, const bool track_region_hashes, const DataCacheBindFlags read_types)
 {
 	if (track_region_hashes)
 		user |= read_types;

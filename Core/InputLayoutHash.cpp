@@ -8,8 +8,8 @@
 
 namespace xxmi {
 
-uint64_t CalculateInputLayoutHash(const InputElementDesc *pElements, unsigned numElements,
-		const void *shaderSignature, size_t signatureSize)
+uint64_t CalculateInputLayoutHash(const InputElementDesc *pElements, const unsigned numElements,
+		const void *shaderSignature, const size_t signatureSize)
 {
 	uint32_t layoutHash = core::crc32c(0, &numElements, sizeof(numElements));
 

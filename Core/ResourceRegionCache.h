@@ -50,7 +50,7 @@ public:
 
 	// Drops every entry of `ptr` overlapping [offset, offset + size):
 	// a stale hash must never outlive a write to those bytes.
-	void invalidate(uint64_t ptr, uint32_t offset, uint32_t size)
+	void invalidate(uint64_t ptr, uint32_t offset, const uint32_t size)
 	{
 		std::lock_guard<std::mutex> guard(writers);
 

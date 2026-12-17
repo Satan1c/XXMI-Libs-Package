@@ -37,7 +37,7 @@ void ShaderBytecodeRecordIndex::clear()
 	records.clear();
 }
 
-std::vector<ShaderBytecodeRecordEntry>::iterator ShaderBytecodeRecordIndex::lower_bound(ShaderStage stage, uint64_t hash)
+std::vector<ShaderBytecodeRecordEntry>::iterator ShaderBytecodeRecordIndex::lower_bound(const ShaderStage stage, const uint64_t hash)
 {
 	ShaderBytecodeRecordEntry key;
 	std::memset(&key, 0, sizeof(key));
@@ -47,18 +47,18 @@ std::vector<ShaderBytecodeRecordEntry>::iterator ShaderBytecodeRecordIndex::lowe
 	return std::lower_bound(records.begin(), records.end(), key, shader_bytecode_record_less);
 }
 
-ShaderBytecodeRecordEntry *ShaderBytecodeRecordIndex::find(ShaderStage stage, uint64_t hash)
+ShaderBytecodeRecordEntry *ShaderBytecodeRecordIndex::find(const ShaderStage stage, const uint64_t hash)
 {
-	auto i = lower_bound(stage, hash);
+	const auto i = lower_bound(stage, hash);
 
 	if (i == records.end() || i->stage != stage || i->hash != hash)
 		return nullptr;
 	return &*i;
 }
 
-ShaderBytecodeRecordEntry *ShaderBytecodeRecordIndex::find_or_insert(ShaderStage stage, uint64_t hash)
+ShaderBytecodeRecordEntry *ShaderBytecodeRecordIndex::find_or_insert(const ShaderStage stage, const uint64_t hash)
 {
-	auto i = lower_bound(stage, hash);
+	const auto i = lower_bound(stage, hash);
 
 	if (i != records.end() && i->stage == stage && i->hash == hash)
 		return &*i;
@@ -88,7 +88,7 @@ void ShaderBytecodeRecordIndex::rebase_epochs_before_wrap()
 	std::sort(records.begin(), records.end(), shader_bytecode_record_less);
 }
 
-bool ShaderBytecodeRecordIndex::prune_oldest(size_t max_records)
+bool ShaderBytecodeRecordIndex::prune_oldest(const size_t max_records)
 {
 	if (records.size() <= max_records)
 		return false;
@@ -96,7 +96,7 @@ bool ShaderBytecodeRecordIndex::prune_oldest(size_t max_records)
 	// Steady-state insertion exceeds the cap by exactly one:
 	// one linear scan that keeps the key order beats sorting the whole ledger twice.
 	if (records.size() == max_records + 1) {
-		auto oldest = std::min_element(records.begin(), records.end(),
+		const auto oldest = std::min_element(records.begin(), records.end(),
 				[](const ShaderBytecodeRecordEntry &a, const ShaderBytecodeRecordEntry &b) {
 					return a.last_seen < b.last_seen;
 				});
@@ -120,7 +120,7 @@ std::vector<uint8_t> ShaderBytecodeRecordIndex::serialize()
 {
 	header.record_count = static_cast<uint32_t>(records.size());
 
-	size_t records_bytes = records.size() * sizeof(ShaderBytecodeRecordEntry);
+	const size_t records_bytes = records.size() * sizeof(ShaderBytecodeRecordEntry);
 	std::vector<uint8_t> out(sizeof(header) + records_bytes);
 
 	std::memcpy(out.data(), &header, sizeof(header));
@@ -130,7 +130,7 @@ std::vector<uint8_t> ShaderBytecodeRecordIndex::serialize()
 	return out;
 }
 
-bool ShaderBytecodeRecordIndex::parse(const uint8_t *data, size_t size)
+bool ShaderBytecodeRecordIndex::parse(const uint8_t *data, const size_t size)
 {
 	ShaderBytecodeRecordFileHeader h;
 
@@ -141,7 +141,7 @@ bool ShaderBytecodeRecordIndex::parse(const uint8_t *data, size_t size)
 	if (h.magic != SHADER_BYTECODE_RECORD_CACHE_MAGIC || h.version != SHADER_BYTECODE_RECORD_CACHE_VERSION)
 		return false;
 
-	size_t records_bytes = static_cast<size_t>(h.record_count) * sizeof(ShaderBytecodeRecordEntry);
+	const size_t records_bytes = static_cast<size_t>(h.record_count) * sizeof(ShaderBytecodeRecordEntry);
 	if (size != sizeof(h) + records_bytes)
 		return false;
 
