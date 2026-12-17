@@ -34,7 +34,8 @@ private:
 	static inline thread_local D3D11Device *current = nullptr;
 };
 
-// The device dispatching the current call; null outside a dispatch scope.
+// Callers only run while a device is dispatching them;
+// without one there is nothing to run on, so fail loudly instead of dereferencing null.
 D3D11Device *RequireDispatchDevice(const char *caller);
 
 }
