@@ -61,7 +61,7 @@ public:
 	inline void insert(const K& key, const V& value)
 	{
 		// Maintain load factor <= 0.5
-		if ((count * 2) >= table.size()) {
+		if (count * 2 >= table.size()) {
 			rehash(table.size() * 2);
 		}
 
@@ -86,7 +86,7 @@ public:
 				return;
 			}
 
-			idx = (idx + 1) & mask;
+			idx = idx + 1 & mask;
 		}
 	}
 
@@ -116,7 +116,7 @@ public:
 				return true;
 			}
 
-			idx = (idx + 1) & mask;
+			idx = idx + 1 & mask;
 		}
 	}
 
@@ -135,7 +135,7 @@ public:
 			if (e.key == key)
 				return &e.value;
 
-			idx = (idx + 1) & mask;
+			idx = idx + 1 & mask;
 		}
 	}
 
@@ -163,12 +163,12 @@ public:
 			if (e.key == key)
 				break;
 
-			idx = (idx + 1) & mask;
+			idx = idx + 1 & mask;
 		}
 
 		// Remove and compact the cluster
 		size_t hole = idx;
-		size_t next = (hole + 1) & mask;
+		size_t next = hole + 1 & mask;
 
 		while (true)
 		{
@@ -193,12 +193,12 @@ public:
 			if (hole <= next)
 			{
 				// Normal non-wrapping case
-				should_move = (ideal <= hole) || (ideal > next);
+				should_move = ideal <= hole || ideal > next;
 			}
 			else
 			{
 				// Wrapped cluster
-				should_move = (ideal <= hole) && (ideal > next);
+				should_move = ideal <= hole && ideal > next;
 			}
 
 			if (should_move)
@@ -207,7 +207,7 @@ public:
 				hole = next;
 			}
 
-			next = (next + 1) & mask;
+			next = next + 1 & mask;
 		}
 
 		--count;

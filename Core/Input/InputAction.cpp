@@ -45,14 +45,14 @@ bool RepeatingInputAction::Dispatch()
 	// an artifact of where we get processing time (the game's draw calls).
 	// Skip processing against MonotonicMs (GetTickCount64 on Windows):
 	// this keeps auto-repeat slow enough to be usable, and consistent.
-	int ms = (1000 / repeatRate);
-	if (MonotonicMs() < (lastTick + ms))
+	int ms = 1000 / repeatRate;
+	if (MonotonicMs() < lastTick + ms)
 		return false;
 
 	bool state = button->CheckState();
 
 	// Only allow auto-repeat for down events.
-	if (state || (state != last_state))
+	if (state || state != last_state)
 	{
 		if (state)
 			listener->DownEvent();
@@ -86,11 +86,11 @@ bool DelayedInputAction::Dispatch()
 	last_state = state;
 
 	if (state != effective_state) {
-		if (state && ((now - state_change_time) >= (std::uint64_t)delay_down)) {
+		if (state && now - state_change_time >= (std::uint64_t)delay_down) {
 			effective_state = state;
 			listener->DownEvent();
 			return true;
-		} else if (!state && ((now - state_change_time) >= (std::uint64_t)delay_up)) {
+		} else if (!state && now - state_change_time >= (std::uint64_t)delay_up) {
 			effective_state = state;
 			listener->UpEvent();
 			return true;

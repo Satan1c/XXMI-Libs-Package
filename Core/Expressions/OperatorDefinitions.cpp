@@ -14,7 +14,7 @@ static uint32_t popcount(uint32_t x)
 	uint32_t count = 0;
 
 	while (x) {
-		x &= (x - 1);
+		x &= x - 1;
 		count++;
 	}
 

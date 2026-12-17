@@ -153,7 +153,7 @@ static void test_prune_keeps_recent_and_sorted()
 	index.reset();
 
 	for (uint32_t i = 0; i < 10; i++)
-		index.find_or_insert(ShaderStage::PS, i)->last_seen = (i * 7) % 10 + 1;
+		index.find_or_insert(ShaderStage::PS, i)->last_seen = i * 7 % 10 + 1;
 
 	assert(!index.prune_oldest(10));
 	assert(index.prune_oldest(4));

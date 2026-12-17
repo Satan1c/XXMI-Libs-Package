@@ -43,7 +43,7 @@ public:
 			float &dest = target.At(i);
 
 			result = compound_operator ? compound_operator->combine(dest, value) : value;
-			context.update_params |= (dest != result);
+			context.update_params |= dest != result;
 			dest = result;
 		}
 

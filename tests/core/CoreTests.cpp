@@ -141,7 +141,7 @@ static void TestEnumName()
 	// Prefix path (_wcsnicmp semantics):
 	wchar_t prefix[] = L"ab c";
 	const TestFlags prefix_flags = lookup_enum_val(TestFlagNames, prefix, (size_t)1, TestFlags::INVALID);
-	assert((prefix_flags & TestFlags::A) && !(prefix_flags & TestFlags::B));
+	assert(prefix_flags & TestFlags::A && !(prefix_flags & TestFlags::B));
 
 	bool miss_found = true;
 	const TestFlags missing = lookup_enum_val(TestFlagNames, L"zzz", TestFlags::INVALID, &miss_found);

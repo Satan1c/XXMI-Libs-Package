@@ -28,7 +28,7 @@ int main()
 	// A signature changes only the high 32 bits:
 	const char sig[] = "sig";
 	const uint64_t h5 = CalculateInputLayoutHash(elements, 2, sig, sizeof(sig));
-	EXPECT_TRUE((h5 >> 32) != 0);
+	EXPECT_TRUE(h5 >> 32 != 0);
 	EXPECT_EQ(h5 & 0xFFFFFFFFull, h1 & 0xFFFFFFFFull); // layout half unchanged
 
 	// Zero elements is a valid (degenerate) input:

@@ -6,7 +6,7 @@ namespace xxmi {
 
 static unsigned Clamp(unsigned slots, unsigned first, unsigned num)
 {
-	return first >= slots ? 0 : (num > slots - first ? slots - first : num);
+	return first >= slots ? 0 : num > slots - first ? slots - first : num;
 }
 
 void PointerSlots::SetKnown(unsigned first, unsigned num, bool on)

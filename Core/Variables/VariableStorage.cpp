@@ -59,7 +59,7 @@ bool valid_variable_name(const std::wstring &name)
 		return false;
 
 	// Subsequent characters must be in this list:
-	return (name.find_first_not_of(L"abcdefghijklmnopqrstuvwxyz_0123456789", 2) == std::wstring::npos);
+	return name.find_first_not_of(L"abcdefghijklmnopqrstuvwxyz_0123456789", 2) == std::wstring::npos;
 }
 
 bool find_global_variable(const std::wstring &name, const std::wstring *ini_namespace, ScriptVariable **target)

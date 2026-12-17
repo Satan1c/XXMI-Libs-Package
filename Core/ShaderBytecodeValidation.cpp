@@ -37,7 +37,7 @@ static bool chunk_valid(const uint8_t *bytes, size_t size, uint32_t offset, uint
 		return false;
 
 	*version = read_u32(bytes, offset + 8);
-	if (read_u32(bytes, offset + 12) != length / 4 || (*version >> 16) > DXBC_MAX_PROGRAM_TYPE)
+	if (read_u32(bytes, offset + 12) != length / 4 || *version >> 16 > DXBC_MAX_PROGRAM_TYPE)
 		return false;
 
 	*is_code = true;

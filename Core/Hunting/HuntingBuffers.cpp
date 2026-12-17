@@ -11,7 +11,7 @@ void PurgeStaleBuffers(std::set<uint32_t> &hashes, std::unordered_map<uint32_t, 
 		uint32_t hash = it->first;
 		unsigned last_frame = it->second;
 
-		bool stale = (frame_no - last_frame) > (unsigned)lifetime;
+		bool stale = frame_no - last_frame > (unsigned)lifetime;
 
 		if (stale) {
 			hashes.erase(hash);

@@ -47,7 +47,7 @@ public:
 		if (core_state().analysis.analyse_frame && context.ScriptLogEnabled())
 			context.ScriptLog((L"  ini param override = " + format_value(*dest) + L"\n").c_str());
 
-		context.update_params |= (*dest != orig);
+		context.update_params |= *dest != orig;
 	}
 };
 
@@ -70,7 +70,7 @@ public:
 		if (core_state().analysis.analyse_frame && context.ScriptLogEnabled())
 			context.ScriptLog((L"  = " + format_value(var->fval) + L"\n").c_str());
 
-		if ((var->flags & VariableFlags::PERSIST) && var->fval != orig)
+		if (var->flags & VariableFlags::PERSIST && var->fval != orig)
 			core_state().config.user_config_dirty = true;
 	}
 };

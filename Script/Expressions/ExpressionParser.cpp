@@ -165,7 +165,7 @@ bool ParseHashToken(const std::wstring& input, uint64_t& out, size_t& length)
 	const wchar_t* p = begin;
 
 	// Optional 0x prefix.
-	if (p[0] == L'0' && (p[1] == L'x'))
+	if (p[0] == L'0' && p[1] == L'x')
 		p += 2;
 
 	uint64_t value = 0;
@@ -289,7 +289,7 @@ bool TryParseIntLiteral(const std::wstring &val, int &out)
 		if (ec == std::errc::result_out_of_range)
 		{
 			// Saturate integer literal overflow.
-			out = (narrow[0] == '-') ? INT_MIN : INT_MAX;
+			out = narrow[0] == '-' ? INT_MIN : INT_MAX;
 		}
 		else
 		{

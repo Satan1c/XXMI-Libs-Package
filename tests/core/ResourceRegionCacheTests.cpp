@@ -13,7 +13,7 @@ struct TestKey {
 	bool operator==(const TestKey &o) const { return ptr == o.ptr && offset == o.offset && size == o.size; }
 };
 struct TestKeyHasher {
-	size_t operator()(const TestKey &k) const { return (k.ptr * 31) ^ (static_cast<uint64_t>(k.offset) << 16) ^ k.size; }
+	size_t operator()(const TestKey &k) const { return k.ptr * 31 ^ (static_cast<uint64_t>(k.offset) << 16) ^ k.size; }
 };
 using Cache = ResourceRegionCache<TestKey, TestKeyHasher>;
 }

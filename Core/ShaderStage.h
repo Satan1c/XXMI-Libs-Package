@@ -46,7 +46,7 @@ inline const ShaderStageInfo &shader_stage_info_at(ShaderStage stage)
 {
 	static constexpr ShaderStageInfo invalid = { L"xx", 0, "xx", 0xffffffff };
 	size_t i = static_cast<size_t>(stage);
-	return (i < static_cast<size_t>(ShaderStage::COUNT)) ? shader_stage_info[i] : invalid;
+	return i < static_cast<size_t>(ShaderStage::COUNT) ? shader_stage_info[i] : invalid;
 }
 
 // The labels are plain ASCII, so fold case by hand:
@@ -54,8 +54,8 @@ inline const ShaderStageInfo &shader_stage_info_at(ShaderStage stage)
 inline bool shader_stage_label_equals(const wchar_t *a, const wchar_t *b)
 {
 	for (; *a && *b; a++, b++) {
-		wchar_t ca = (*a >= L'A' && *a <= L'Z') ? *a + (L'a' - L'A') : *a;
-		wchar_t cb = (*b >= L'A' && *b <= L'Z') ? *b + (L'a' - L'A') : *b;
+		wchar_t ca = *a >= L'A' && *a <= L'Z' ? *a + (L'a' - L'A') : *a;
+		wchar_t cb = *b >= L'A' && *b <= L'Z' ? *b + (L'a' - L'A') : *b;
 		if (ca != cb)
 			return false;
 	}

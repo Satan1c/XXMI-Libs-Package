@@ -81,7 +81,7 @@ private:
 		if (analyse && context.ScriptLogEnabled())
 			context.ScriptLog((L"  = " + format_value(dst->fval) + L"\n").c_str());
 
-		if ((dst->flags & VariableFlags::PERSIST) && dst->fval != orig && user_config_dirty)
+		if (dst->flags & VariableFlags::PERSIST && dst->fval != orig && user_config_dirty)
 			*user_config_dirty = true;
 	}
 

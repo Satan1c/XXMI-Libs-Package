@@ -74,7 +74,7 @@ constexpr std::array<uint32_t, 256> BuildCrc32cTable()
 	for (uint32_t i = 0; i < 256; i++) {
 		uint32_t c = i;
 		for (int k = 0; k < 8; k++)
-			c = (c & 1) ? (0x82F63B78u ^ (c >> 1)) : (c >> 1);
+			c = c & 1 ? 0x82F63B78u ^ (c >> 1) : c >> 1;
 		table[i] = c;
 	}
 
@@ -166,7 +166,7 @@ GridPos UnpackCellCoords(uint32_t packed)
 template <uint32_t Size>
 static inline uint32_t AxisDistance(uint32_t a, uint32_t b)
 {
-	const uint32_t d = (a > b) ? (a - b) : (b - a);
+	const uint32_t d = a > b ? a - b : b - a;
 
 	// Wrap around the torus.
 	const uint32_t wrapped = Size - d;

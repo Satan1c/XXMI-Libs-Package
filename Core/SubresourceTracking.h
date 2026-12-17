@@ -116,9 +116,9 @@ public:
 		const uint32_t availableMips = mip_levels - mostDetailedMip;
 		const uint32_t availableSlices = array_size - firstArraySlice;
 
-		viewMipLevels = (viewMipLevels == UINT32_MAX) ? availableMips : (std::min)(viewMipLevels, availableMips);
+		viewMipLevels = viewMipLevels == UINT32_MAX ? availableMips : (std::min)(viewMipLevels, availableMips);
 
-		viewArraySize = (viewArraySize == UINT32_MAX) ? availableSlices : (std::min)(viewArraySize, availableSlices);
+		viewArraySize = viewArraySize == UINT32_MAX ? availableSlices : (std::min)(viewArraySize, availableSlices);
 
 		// Nothing to generate if the view contains only one mip:
 		if (viewMipLevels <= 1 || viewArraySize == 0)

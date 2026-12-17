@@ -59,7 +59,7 @@ struct IniParamRef
 inline bool operator<(const IniParamRef &lhs, const IniParamRef &rhs)
 {
 	if (lhs.idx != rhs.idx)
-		return (lhs.idx < rhs.idx);
+		return lhs.idx < rhs.idx;
 	return IniParamComponent::IndexOf(lhs.component) < IniParamComponent::IndexOf(rhs.component);
 }
 

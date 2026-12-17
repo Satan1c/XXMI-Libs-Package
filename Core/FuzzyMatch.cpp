@@ -80,17 +80,17 @@ bool FuzzyMatch::matches_common(uint32_t lhs, uint32_t effective) const
 			break;
 		case FuzzyMatchOp::EQUAL:
 			// Only case that the mask applies to, for flags fields
-			return ((lhs & mask) == effective);
+			return (lhs & mask) == effective;
 		case FuzzyMatchOp::LESS:
-			return (lhs < effective);
+			return lhs < effective;
 		case FuzzyMatchOp::LESS_EQUAL:
-			return (lhs <= effective);
+			return lhs <= effective;
 		case FuzzyMatchOp::GREATER:
-			return (lhs > effective);
+			return lhs > effective;
 		case FuzzyMatchOp::GREATER_EQUAL:
-			return (lhs >= effective);
+			return lhs >= effective;
 		case FuzzyMatchOp::NOT_EQUAL:
-			return (lhs != effective);
+			return lhs != effective;
 	};
 
 	return false;

@@ -36,10 +36,10 @@ inline bool is_identifier_char(wchar_t c, OptionalChars identifier_flags)
 	if ((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') || c == L'_')
 		return true;
 
-	if ((identifier_flags & OptionalChars::HYPHEN) && c == L'-')
+	if (identifier_flags & OptionalChars::HYPHEN && c == L'-')
 		return true;
 
-	if ((identifier_flags & OptionalChars::PERIOD) && c == L'.')
+	if (identifier_flags & OptionalChars::PERIOD && c == L'.')
 		return true;
 
 	return false;

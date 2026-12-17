@@ -224,7 +224,7 @@ static void TestPurgeDropsBuffersPastTheLifetime()
 	CHECK((state.mVisitedVertexBuffers == std::set<uint32_t>{2, 3}));
 	CHECK(state.mVisitedVertexBuffersLastSeenFrame.size() == 2);
 	CHECK(state.mVisitedVertexBuffersLastSeenFrame.count(1) == 0);
-	CHECK((state.mVisitedIndexBuffers == std::set<uint32_t>{5}));
+	CHECK(state.mVisitedIndexBuffers == std::set<uint32_t>{5});
 	CHECK(state.mVisitedIndexBuffersLastSeenFrame.size() == 1);
 	CHECK(state.mVisitedIndexBuffersLastSeenFrame.count(4) == 0);
 }
@@ -249,7 +249,7 @@ static void TestPurgeLifetimeZeroKeepsOnlyThisFrame()
 
 	hunting::PurgeStaleVisitedBuffers(state, 10);
 
-	CHECK((state.mVisitedIndexBuffers == std::set<uint32_t>{2}));
+	CHECK(state.mVisitedIndexBuffers == std::set<uint32_t>{2});
 }
 
 static void TestRegisterIndexBufferSkipsUnsetHashes()
@@ -308,7 +308,7 @@ static void TestRegisterVertexBufferFiltersBySelectedSlot()
 	hunting::RegisterVisitedVertexBufferNoLock(state, 1, 0xaa, 1);
 	hunting::RegisterVisitedVertexBufferNoLock(state, 1, 0xbb, 2);
 
-	CHECK((state.mVisitedVertexBuffers == std::set<uint32_t>{0xbb}));
+	CHECK(state.mVisitedVertexBuffers == std::set<uint32_t>{0xbb});
 	CHECK(state.mVisitedVertexBuffersLastSeenFrame.empty());
 }
 
