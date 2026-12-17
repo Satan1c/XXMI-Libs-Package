@@ -21,7 +21,6 @@ static void ParseIniSectionLine(IniSections &ini_sections, const IniParsePolicy 
 		const wstring *ini_path)
 {
 	bool allow_duplicate_sections = false;
-	size_t first, last;
 	bool namespaced_section = false;
 
 	*duplicate_keys = DuplicateKeys::KeepFirstAndWarn;
@@ -31,12 +30,12 @@ static void ParseIniSectionLine(IniSections &ini_sections, const IniParsePolicy 
 	// To match the behaviour of GetPrivateProfileString, we use up until
 	// the first ] as the section name. If there is no ] character, we use
 	// the rest of the line.
-	last = wline->find(L']');
+	size_t last = wline->find(L']');
 	if (last == wline->npos)
 		last = wline->length();
 
 	// Strip whitespace:
-	first = wline->find_first_not_of(L" \t", 1);
+	size_t first = wline->find_first_not_of(L" \t", 1);
 	last = wline->find_last_not_of(L" \t", last - 1);
 
 	// A bare "[" (or one followed only by whitespace) has no name at all:
@@ -101,9 +100,7 @@ static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, con
 		const DuplicateKeys duplicate_keys, const bool warn_lines_without_equals,
 		IniSection *section_entry, const wstring *ini_namespace)
 {
-	size_t first, last, delim;
 	wstring key, val;
-	bool inserted;
 
 	if (section->empty() || section_entry == nullptr) {
 		policy.warn(L"Entry outside of section: " + *wline + L"\n - [" + *ini_namespace + L"]\n");
@@ -111,15 +108,15 @@ static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, con
 	}
 
 	// Key / Val pair
-	delim = wline->find(L"=");
+	size_t delim = wline->find(L"=");
 	if (wline->find(L'[') < delim && policy.is_command_list_section(section->c_str()))
 		delim = FindIndexedIniParamAssignmentDelimiter(*wline, delim);
 
 	if (delim != wline->npos) {
 		// Strip whitespace around delimiter:
-		last = wline->find_last_not_of(L" \t", delim - 1);
+		size_t last = wline->find_last_not_of(L" \t", delim - 1);
 		key = wline->substr(0, last + 1);
-		first = wline->find_first_not_of(L" \t", delim + 1);
+		size_t first = wline->find_first_not_of(L" \t", delim + 1);
 
 		if (first != wline->npos)
 			val = wline->substr(first);
@@ -136,7 +133,7 @@ static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, con
 			// Only the first item with a given key is inserted to
 			// match the behaviour of GetPrivateProfileString for
 			// duplicate keys within a single section:
-			inserted = section_entry->kv_map.emplace(key, val).second;
+			bool inserted = section_entry->kv_map.emplace(key, val).second;
 
 			if (duplicate_keys == DuplicateKeys::KeepFirstAndWarn && !inserted && !policy.allow_duplicate_key(section->c_str(), key.c_str())) {
 				policy.warn(L"Duplicate key found: " + key + L"\n - [" + *section + L"] @ [" + *ini_namespace + L"]\n");
