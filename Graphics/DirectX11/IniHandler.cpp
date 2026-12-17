@@ -25,6 +25,7 @@
 #include "Commands/D3D11CommandFactory.h"
 #include "Commands/D3D11ParseEnvironment.h"
 #include "../../Core/BindHazardBarrier.h"
+#include "../../Core/UavCounter.h"
 
 #include <algorithm>
 #include <iterator>
@@ -547,7 +548,6 @@ static void ParsePresetOverrideSections()
 	}
 }
 
-}
 
 // If this section was not in the main d3dx.ini,
 // look for a file relative to the config it came from first,

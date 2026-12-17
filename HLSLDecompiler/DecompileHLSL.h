@@ -45,6 +45,9 @@ struct DecompilerSettings
 struct ParseParameters
 {
 	const void *bytecode;
+	// Size of the bytecode buffer in bytes. DecodeDXBC bounds-checks chunk
+	// offsets against it; callers that know the length must pass it.
+	size_t bytecodeSize;
 	const char *asmText;
 	size_t asmTextSize;
 	bool ZeroOutput;
