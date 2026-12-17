@@ -54,7 +54,7 @@ DLL_EXPORT int HookLibrary(LPCWSTR module_path, HHOOK *hook, HANDLE *mutex)
 		return 100;
 	}
 
-	//module = LoadLibraryExW(L"d3d11.dll", NULL, LOAD_LIBRARY_SEARCH_USER_DIRS | LOAD_LIBRARY_SEARCH_SYSTEM32);
+	//module = LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_USER_DIRS | LOAD_LIBRARY_SEARCH_SYSTEM32);
 
 	*module = LoadLibraryExW(module_path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
 	if (!*module) {
@@ -129,7 +129,7 @@ DLL_EXPORT int StartProcess(LPCWSTR exe_path, LPCWSTR work_dir, LPCWSTR start_ar
 //400 - Failed to create remote thread
 //500 - Injection thread timed out
 //510 - Injection thread wait failed
-//600 - DLL injection failed (LoadLibraryW returned NULL)
+//600 - DLL injection failed (LoadLibraryW returned nullptr)
 //700 - Unknown error
 DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 {
