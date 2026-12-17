@@ -3,6 +3,7 @@
 // Moved verbatim from Graphics/DirectX11/Resources/ResourceHash.h (lines
 // 17-253 there). Std-only open-addressing map used by pool index tables.
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -24,27 +25,13 @@ public:
 		uint32_t generation = 0;
 	};
 
-	static size_t NextPow2(size_t v)
-	{
-		if (v <= 1) return 1;
-		v--;
-		v |= v >> 1;
-		v |= v >> 2;
-		v |= v >> 4;
-		v |= v >> 8;
-		v |= v >> 16;
-		if constexpr (sizeof(size_t) == 8)
-			v |= v >> 32;
-		v++;
-		return v;
-	}
-
 	// Constructs the hash map with an initial capacity.
 	// - Capacity should ideally be a power of two for optimal performance
 	// - Larger initial capacity reduces need for rehashing
 	FlatHashMap(size_t initial_capacity = 1024)
 	{
-		initial_capacity = NextPow2(initial_capacity);
+		// Round up to the next power of two so `mask` works as a modulo.
+		initial_capacity = std::bit_ceil(initial_capacity);
 		table.resize(initial_capacity);
 		mask = initial_capacity - 1;
 		count = 0;
@@ -276,7 +263,8 @@ private:
 		// Allocate new table
 		std::vector<Entry> old = std::move(table);
 
-		new_capacity = NextPow2(new_capacity);
+		// Round up to the next power of two so `mask` works as a modulo.
+		new_capacity = std::bit_ceil(new_capacity);
 
 		table.clear();
 		table.resize(new_capacity);

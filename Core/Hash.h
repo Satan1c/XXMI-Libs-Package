@@ -1,8 +1,8 @@
 #pragma once
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 
 namespace xxmi::core {
 
@@ -11,16 +11,12 @@ namespace xxmi::core {
 
 inline float BitCastToFloat(uint32_t bits)
 {
-	float value;
-	std::memcpy(&value, &bits, sizeof(value));
-	return value;
+	return std::bit_cast<float>(bits);
 }
 
 inline uint32_t BitCastToUint(float bits)
 {
-	uint32_t value;
-	std::memcpy(&value, &bits, sizeof(value));
-	return value;
+	return std::bit_cast<uint32_t>(bits);
 }
 
 float EncodeFloat30(uint32_t hash);
