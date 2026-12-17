@@ -235,8 +235,8 @@ set(XXMI_D3D11_SOURCES
   "ThirdPartyLibs/ReShade/source/dll_resources.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_adapter.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_device.cpp"
   "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"  "Graphics/DirectX11/Shaders/ByteCodeReader.cpp"
-  "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/SoundOperand.cpp"  "Graphics/DirectX11/Commands/SoundLookup.cpp"  "Graphics/DirectX11/Commands/PlaySoundCommand.cpp"  "Graphics/DirectX11/Commands/StopSoundCommand.cpp"  "Graphics/DirectX11/Commands/CommandArgumentReader.cpp"  "Graphics/DirectX11/Commands/D3D11OperandRegistry.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/Commands/D3D11CursorState.cpp"  "Graphics/DirectX11/iid.cpp"
-  "Graphics/DirectX11/util.cpp"  "Platform/Windows/Os/cursor.cpp"  "Platform/Windows/Os/ModuleHandle.cpp"  "Graphics/DirectX11/d3d11.cpp"
+  "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/SectionLoadGate.cpp"  "Graphics/DirectX11/Commands/SectionResourceCollector.cpp"  "Graphics/DirectX11/Commands/SectionGateInstaller.cpp"  "Graphics/DirectX11/Commands/PartitionedListGates.cpp"  "Graphics/DirectX11/Commands/SoundOperand.cpp"  "Graphics/DirectX11/Commands/SoundLookup.cpp"  "Graphics/DirectX11/Commands/PlaySoundCommand.cpp"  "Graphics/DirectX11/Commands/StopSoundCommand.cpp"  "Graphics/DirectX11/Commands/CommandArgumentReader.cpp"  "Graphics/DirectX11/Commands/D3D11OperandRegistry.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/Commands/D3D11CursorState.cpp"  "Graphics/DirectX11/iid.cpp"
+  "Graphics/DirectX11/util.cpp"  "Core/Threading/BackgroundJobLog.cpp"  "Platform/Windows/Os/cursor.cpp"  "Platform/Windows/Os/ModuleHandle.cpp"  "Graphics/DirectX11/d3d11.cpp"
   "Graphics/DirectX11/d3d11on12.cpp"  "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
   "Platform/Windows/Root/DllMain.cpp"  "Platform/Windows/Root/DllMainCommon.cpp"  "Graphics/DXGI/dxgi.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp"
   "Graphics/DirectX11/D3D11Context.cpp"  "Graphics/DirectX11/D3D11Device.cpp"  "Graphics/DirectX11/D3D11SwapChain.cpp"
@@ -268,6 +268,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Hunting/TuneValues.cpp"
   "Core/Hunting/MarkingModeCycle.cpp"
   "Core/Hunting/HuntingBuffers.cpp"
+  "Core/Threading/BackgroundWorker.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES

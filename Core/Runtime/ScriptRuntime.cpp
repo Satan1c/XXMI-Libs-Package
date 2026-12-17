@@ -21,6 +21,9 @@ void RunScriptProgram(ScriptProgram &program, ExecutionContext &context,
 	if (resolved.commands.empty())
 		return;
 
+	if (resolved.load_gate && !resolved.load_gate->Allows(context, resolved.post))
+		return;
+
 	if (recursive) {
 		if (observer)
 			observer->BeginBlock(context);
