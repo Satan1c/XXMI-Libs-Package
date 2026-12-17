@@ -173,6 +173,7 @@ void ParseShaderOverrideSections()
 	// are unlikely to be changing much, but for consistency.
 	//  We actually already lock the entire config reload, so this is redundant -DSS
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	G->shaders_d3d11.shader_override_generation++;
 
 	xxmi::ParseShaderOverrideSections(ini_sections, G->shaders_d3d11.mShaderOverrideMap,
 		[](const wchar_t *id, CommandList *pre, CommandList *post, const wchar_t *keys[]) {
@@ -184,6 +185,7 @@ void ParseShaderOverrideSections()
 		LogIniHostInfo, WarnIniParser,
 		[](const wstring &message) { LogOverlay(LOG_NOTICE, "%S", message.c_str()); });
 
+	G->shaders_d3d11.shader_override_generation++;
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
