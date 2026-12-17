@@ -675,7 +675,7 @@ const uint32_t* DecodeDeclaration(Shader* psShader, const uint32_t* pui32Token, 
             DecodeOperand(pui32Token+ui32OperandOffset, &psDecl->asOperands[0]);
 			
             // Upstream dropped the 'if' here when they reworked
-            // StructuredBuffers, leading to a NULL pointer dereference on
+            // StructuredBuffers, leading to a null pointer dereference on
             // psBinding and crash. A version suitable for pushing upstream is here:
             // https://github.com/DarkStarSword/HLSLCrossCompiler/tree/rw_struct_buf_crash_fix
             // However, upstream may really need more work to not crash on
