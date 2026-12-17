@@ -25,6 +25,7 @@
 #include "Commands/D3D11CommandFactory.h"
 #include "Commands/D3D11ParseEnvironment.h"
 #include "../../Core/BindHazardBarrier.h"
+#include "../../Core/UavCounter.h"
 
 #include <algorithm>
 #include <iterator>
@@ -253,13 +254,14 @@ static bool ReadIncludeDirectory(const wchar_t *migoto_path, const wstring &rel_
 	LogInfo("    Searching \"%S\"\n", search_path.c_str());
 
 	AccumulatedPhaseTimer::Slice walk_slice(walk_timer);
+	xxmi::ExcludeMatchData match_data(exclude);
 
 	const bool found = EnumerateDirectoryEntries(search_path, reload_sub_timers.include_find_calls,
 		[&](const wchar_t *filename, bool directory) {
 			bool excluded;
 			{
 				AccumulatedPhaseTimer::Slice slice(reload_sub_timers.include_exclude_match);
-				excluded = xxmi::matches_globbing_vector(to_utf8(filename), exclude);
+				excluded = match_data.Matches(to_utf8(filename), exclude);
 			}
 			if (excluded) {
 				LogInfo("    Excluding \"%S\"\n", filename);
@@ -547,7 +549,6 @@ static void ParsePresetOverrideSections()
 	}
 }
 
-}
 
 // If this section was not in the main d3dx.ini,
 // look for a file relative to the config it came from first,

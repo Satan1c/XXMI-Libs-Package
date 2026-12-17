@@ -49,6 +49,10 @@ xxmi_add_test(t5_AssignmentCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AssignmentCommandsTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
+xxmi_add_test(ScriptLogGateTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ScriptLogGateTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(InputActionTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/InputActionTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Input/InputAction.cpp
