@@ -11,6 +11,7 @@
 #include "SectionGateInstaller.h"
 #include "../../../Core/Runtime/FlowControl.h"
 #include "../../../Core/Expressions/Operators.h"
+#include "../../../Core/CacheReadTypes.h"
 #include "../../../Core/Hash.h"
 #include "../../../Script/Expressions/ExpressionParser.h"
 #include "D3D11Operands.h"
@@ -833,6 +834,11 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				COMMAND_LIST_LOG(state, "  Unable to determine index count\n");
 			break;
 	}
+
+	// These calls go to the original context, past the hooks that invalidate.
+	// A from_caller call is only known inside the switch, so both kinds are invalidated.
+	mContext->InvalidateDrawWrites();
+	mContext->InvalidateDispatchWrites();
 }
 
 void StoreCommand::run(xxmi::ExecutionContext &execution_context)
@@ -1861,6 +1867,44 @@ bool contains_whitespace(const wchar_t* str, size_t len)
 bool ResourceCopyTarget::IsRange() const
 {
 	return spec.IsRange();
+}
+
+static xxmi::CacheReadTypes cache_read_types;
+
+void ClearRegionHashTypes()
+{
+	cache_read_types.Clear();
+}
+
+DataCacheBindFlags RegionHashTypes()
+{
+	return cache_read_types.Types();
+}
+
+static DataCacheBindFlags cache_read_target_types(ResourceCopyTargetType type)
+{
+	switch (type) {
+		case ResourceCopyTargetType::VERTEX_BUFFER:
+			return DataCacheBindFlags::VERTEX_BUFFER;
+		case ResourceCopyTargetType::INDEX_BUFFER:
+			return DataCacheBindFlags::INDEX_BUFFER;
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+			return DataCacheBindFlags::CONSTANT_BUFFER;
+		case ResourceCopyTargetType::SHADER_RESOURCE:
+			return DataCacheBindFlags::SHADER_RESOURCE;
+		case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+			return DataCacheBindFlags::UNORDERED_ACCESS;
+		default:
+			break;
+	}
+
+	// A custom resource, pool, `this` or a view can hold a buffer of any type:
+	return DataCacheBindFlags::ALL_MASK;
+}
+
+void NoteCacheReadTarget(const xxmi::ResourceTargetSpec &spec)
+{
+	cache_read_types.Note(cache_read_target_types(spec.type));
 }
 
 
@@ -5385,6 +5429,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 			COMMAND_LIST_LOG(state, "  clearing UAV (float)\n");
 			state->mOrigContext1->ClearUnorderedAccessViewFloat(uav, fval);
 		}
+		state->mContext->InvalidateViewWrites(uav);
 		Profiling::views_cleared++;
 	}
 

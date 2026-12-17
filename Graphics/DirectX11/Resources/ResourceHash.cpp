@@ -1623,9 +1623,13 @@ ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 		// lock held to protect it's notices data structure.      //
 		//                                                        //
 		////////////////////////////////////////////////////////////
-		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-		G->resources_d3d11.mResources.erase(resource);
-		LeaveCriticalSection(&G->locks.mResourcesLock);
+		// Detach the entry under the lock but free it after the unlock:
+		// freeing large cached buffers under it stalls the render thread.
+		{
+			EnterCriticalSectionPretty(&G->locks.mResourcesLock);
+			auto detached = G->resources_d3d11.mResources.extract(resource);
+			LeaveCriticalSection(&G->locks.mResourcesLock);
+		}
 		delete this;
 	}
 	return ret;
@@ -2218,6 +2222,7 @@ bool FuzzyMatchResourceDescLess::operator() (const std::shared_ptr<FuzzyMatchRes
 void ResourceHandleInfo::InitializeDataCache(size_t size, size_t offset)
 {
 	//LogInfo("InitializeDataCache size=%d\n", size);
+	spare_map_shadow.Recycle(cached_data);
 	cached_data.reset();
 	cached_data_offset = offset;
 	cached_data_size = size;
@@ -2237,7 +2242,7 @@ void ResourceHandleInfo::SetDataCache(void* src, size_t size)
 	InitializeDataCache(size);
 
 	// Adopt memory pointer as shared_ptr, no re-allocation involved.
-	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), free);
+	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), xxmi::DataCacheDeleter{size});
 
 	//cached_data_hash = crc32c_hw(0, GetCachedData(), size);
 	//LogInfo("SetDataCache size=%d, data_hash=%08lx\n", size, cached_data_hash);
@@ -2445,6 +2450,20 @@ FlatHashMap<RegionHashKeyL3, uint32_t, RegionHashKeyHasherL3> region_hashes_glob
 void ClearRegionHashesGlobalCache()
 {
 	region_hashes_global_cache.clear();
+}
+
+// Drops the cached data of every tracked resource and the L3 cache.
+// The caller must hold G->locks.mCriticalSection, which is taken before mResourcesLock.
+void ClearAllResourceDataCaches()
+{
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
+
+	for (auto &entry : G->resources_d3d11.mResources)
+		entry.second.ClearDataCache();
+
+	LeaveCriticalSection(&G->locks.mResourcesLock);
+
+	ClearRegionHashesGlobalCache();
 }
 
 // Returns a CRC32 hash for a specific region of the buffer.
