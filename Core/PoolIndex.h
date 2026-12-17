@@ -68,7 +68,7 @@ public:
 	bool read_refreshes_expiration = false;
 	uint32_t spatial_radius = 0;
 
-	void Initialize(size_t pool_size);
+	void Initialize(size_t new_pool_size);
 
 	[[nodiscard]] size_t RingIndex(float id) const;
 	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment,

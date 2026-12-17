@@ -5,27 +5,27 @@
 
 namespace xxmi::core {
 
-void PoolIndex::Initialize(const size_t pool_size)
+void PoolIndex::Initialize(const size_t new_pool_size)
 {
-	if (pool_size == 0)
+	if (new_pool_size == 0)
 		return;
 
-	this->pool_size = pool_size;
+	this->pool_size = new_pool_size;
 	initialized = true;
 
 	// Extend index cache for larger pool size.
 	// Never shrink the cache to avoid reallocations at runtime.
-	if (index_table.size() < pool_size)
-		index_table.resize(pool_size);
+	if (index_table.size() < new_pool_size)
+		index_table.resize(new_pool_size);
 
 	if (index_type & PoolIndexType::INDEX_TABLE_MASK || expiration_timeout_frames != UINT32_MAX)
-		index_table.resize(pool_size);
+		index_table.resize(new_pool_size);
 
 	if (index_type & PoolIndexType::INDEX_TABLE_MASK)
 	{
 		if (!index_map)
-			index_map = std::make_unique<FlatHashMap<uint32_t, size_t>>(pool_size * 2);
-		last_replacement_index = pool_size - 1;
+			index_map = std::make_unique<FlatHashMap<uint32_t, size_t>>(new_pool_size * 2);
+		last_replacement_index = new_pool_size - 1;
 	}
 }
 

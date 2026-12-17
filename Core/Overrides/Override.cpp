@@ -43,9 +43,9 @@ bool Override::MatchesCurrent()
 	float val;
 
 	for (auto i = mOverrideParams.begin(); i != mOverrideParams.end(); ++i) {
-		auto transition = CurrentTransition.params.find(i->first);
-		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
-			val = transition->second.target;
+		auto pending = CurrentTransition.params.find(i->first);
+		if (pending != CurrentTransition.params.end() && pending->second.time != -1)
+			val = pending->second.target;
 		else
 			val = ini_param_value(i->first);
 
@@ -54,9 +54,9 @@ bool Override::MatchesCurrent()
 	}
 
 	for (auto j = mOverrideVars.begin(); j != mOverrideVars.end(); ++j) {
-		auto transition = CurrentTransition.vars.find(j->first);
-		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
-			val = transition->second.target;
+		auto pending = CurrentTransition.vars.find(j->first);
+		if (pending != CurrentTransition.vars.end() && pending->second.time != -1)
+			val = pending->second.target;
 		else
 			val = j->first->fval;
 
