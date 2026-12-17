@@ -26,6 +26,7 @@ enum class OperandStage {
 	Scissor,
 	Target,
 	Filter,
+	Sound,
 	Shader,
 	Count,
 };

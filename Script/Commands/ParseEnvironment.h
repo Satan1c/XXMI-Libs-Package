@@ -57,6 +57,8 @@ public:
 	virtual const std::wstring &FilterName(const BackendObject &filter) const = 0;
 	virtual ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) = 0;
 	virtual PresetOverride *FindPreset(const std::wstring &key) = 0;
+	virtual BackendObject *FindSound(const std::wstring &key) = 0;
+	virtual bool SoundOverlaps(const BackendObject &sound) const = 0;
 
 	// The namespace an ini section was declared in; false for an unknown section or one outside any namespace.
 	virtual bool SectionNamespace(const wchar_t *section, std::wstring *ini_namespace) const = 0;

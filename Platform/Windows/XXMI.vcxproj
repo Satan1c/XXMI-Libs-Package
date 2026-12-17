@@ -85,6 +85,12 @@
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundOperand.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundLookup.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundEngine.cpp" />
+    <ClCompile Include="..\..\Platform\Windows\Sound\SoundWav.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandArgumentReader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11OperandRegistry.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
@@ -134,6 +140,7 @@
     <ClCompile Include="..\..\Script\Commands\ShaderTargetParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\OperandTokenParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\AssignmentParse.cpp" />
+    <ClCompile Include="..\..\Script\Commands\SoundOperandParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\FilterCopyParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\SlotParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\LayoutParse.cpp" />
@@ -149,6 +156,7 @@
     <ClCompile Include="..\..\Script\Commands\FrameAnalysisParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\RunCommandListParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\ResourceDirectiveParse.cpp" />
+    <ClCompile Include="..\..\Script\Commands\SoundParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\FixedKeywordParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\FlowControlParse.cpp" />
     <ClCompile Include="..\..\Script\Ini\SectionNamespace.cpp" />
@@ -200,6 +208,7 @@
     <ClCompile Include="..\..\Core\InputLayoutHash.cpp" />
     <ClCompile Include="..\..\Core\DrawRegionMath.cpp" />
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />
+    <ClCompile Include="..\..\Core\Sound\WavDiagnosis.cpp" />
     <ClCompile Include="..\..\Core\Input\InputAction.cpp" />
     <ClCompile Include="..\..\Core\Input\InputActions.cpp" />
     <ClCompile Include="..\..\Core\Overrides\Override.cpp" />
@@ -275,6 +284,12 @@
     <ClInclude Include="Os\DirectoryEntries.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundOperand.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundLookup.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundEngine.h" />
+    <ClInclude Include="..\..\Platform\Windows\Sound\SoundWav.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\InitialTexturesSnapshot.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
@@ -314,6 +329,7 @@
     <ClInclude Include="..\..\Script\Commands\ShaderTargetSpec.h" />
     <ClInclude Include="..\..\Script\Commands\OperandTokenParse.h" />
     <ClInclude Include="..\..\Script\Commands\AssignmentParse.h" />
+    <ClInclude Include="..\..\Script\Commands\SoundOperandParse.h" />
     <ClInclude Include="..\..\Script\Commands\FixedKeywordParse.h" />
     <ClInclude Include="..\..\Script\Commands\FlowControlParse.h" />
     <ClInclude Include="..\..\Script\Commands\FrameAnalysisParse.h" />
@@ -338,6 +354,8 @@
     <ClInclude Include="..\..\Script\Commands\SectionLookup.h" />
     <ClInclude Include="..\..\Script\Commands\SectionWarning.h" />
     <ClInclude Include="..\..\Script\Commands\SlotParse.h" />
+    <ClInclude Include="..\..\Script\Commands\SoundParse.h" />
+    <ClInclude Include="..\..\Script\Commands\SoundSpecs.h" />
     <ClInclude Include="..\..\Script\Commands\StoreParse.h" />
     <ClInclude Include="..\..\Script\Commands\StoreSpecs.h" />
     <ClInclude Include="..\..\Script\Commands\TargetMembers.h" />
@@ -396,6 +414,9 @@
     <ClInclude Include="..\..\Core\State\TimingState.h" />
     <ClInclude Include="..\..\Core\PoolIndex.h" />
     <ClInclude Include="..\..\Core\FuzzyMatch.h" />
+    <ClInclude Include="..\..\Core\Sound\SoundOffset.h" />
+    <ClInclude Include="..\..\Core\Sound\SoundValues.h" />
+    <ClInclude Include="..\..\Core\Sound\WavDiagnosis.h" />
     <ClInclude Include="..\..\Core\BindHazardBarrier.h" />
     <ClInclude Include="..\..\Core\InputLayoutHash.h" />
     <ClInclude Include="..\..\Core\DrawRegionMath.h" />

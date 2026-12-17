@@ -3,6 +3,8 @@
 #include <algorithm>
 
 #include "CommandList.h"
+#include "PlaySoundCommand.h"
+#include "StopSoundCommand.h"
 
 namespace xxmi::d3d11 {
 
@@ -176,6 +178,16 @@ std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateCopyCommandList(CopyCo
 	};
 
 	return operation;
+}
+
+std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreatePlaySound(PlaySoundSpec &&spec)
+{
+	return MakePlaySoundCommand(std::move(spec));
+}
+
+std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateStopSound(StopSoundSpec &&spec)
+{
+	return MakeStopSoundCommand(std::move(spec));
 }
 
 std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateOverlayDraw(const wchar_t *section)
