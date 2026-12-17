@@ -1,6 +1,7 @@
 #include "../../Graphics/Common/EnumName.h"
 
 #include <cassert>
+#include <cwchar>
 
 using namespace xxmi;
 using namespace xxmi::core;

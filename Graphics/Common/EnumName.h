@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cwchar>
 #include <cwctype>
 
 // Less dependencies for inclusion in portable Core translation units:
