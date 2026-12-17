@@ -37,6 +37,15 @@ static void ParseIniSectionLine(IniSections &ini_sections, const IniParsePolicy 
 	// Strip whitespace:
 	first = wline->find_first_not_of(L" \t", 1);
 	last = wline->find_last_not_of(L" \t", last - 1);
+
+	// A bare "[" (or one followed only by whitespace) has no name at all:
+	// the trim searches return npos / a position before the opening bracket.
+	// substr(npos, ...) would throw, so diagnose instead of parsing.
+	if (first == wstring::npos || last < first) {
+		policy.warn(L"Empty section name: \"" + *wline + L"\"\n");
+		section->clear();
+		return;
+	}
 	*section = wline->substr(first, last - first + 1);
 
 	// Config files aside from the main one are namespaced to reduce the
