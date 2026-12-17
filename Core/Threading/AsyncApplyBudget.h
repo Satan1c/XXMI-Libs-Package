@@ -1,6 +1,6 @@
 #pragma once
 
-// A per-frame cap on applying finished background results (async_resource_load).
+// A per-frame cap on applying finished background results (async_shader_regex, async_resource_load).
 // A burst of results then spreads over several frames instead of landing in one.
 //
 // An apply is deferred once the frame has applied the limit's worth of results.

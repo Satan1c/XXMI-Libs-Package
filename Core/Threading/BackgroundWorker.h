@@ -1,7 +1,7 @@
 #pragma once
 
 // One FIFO background thread for deferred loads.
-// Shared by the opt-in async_resource_load feature.
+// Shared by the opt-in async_shader_regex and async_resource_load features.
 // Portable: no thread priority is set; the thread runs at the default priority.
 //
 // Jobs run outside the queue mutex, so a job may Post another job.

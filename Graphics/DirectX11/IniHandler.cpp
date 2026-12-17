@@ -1256,6 +1256,9 @@ static void ParseShaderRegexSections()
 	LogInfo("ShaderRegex hash: %08x\n", shader_regex_hash);
 	for (j = shader_regex_groups.begin(); j != shader_regex_groups.end(); j++)
 		shader_regex_group_index.push_back(&j->second);
+
+	// Background jobs match against this copy, never the groups above:
+	publish_shader_regex_rules();
 }
 
 static const xxmi::TextureOverrideParsePolicy texture_override_parse_policy = {
@@ -2503,6 +2506,7 @@ static void LoadRenderingGlobals()
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
 	G->shaders.DISABLE_REGEX_CACHE = GetIniBool(L"Rendering", L"disable_shader_regex_cache", false, nullptr);
+	G->shaders.async_shader_regex = GetIniBool(L"Rendering", L"async_shader_regex", false, nullptr);
 	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
 
 	// An unparsable value is warned about by the getter and reads as the default.
@@ -3277,6 +3281,10 @@ static void MarkAllShadersDeferredUnprocessed()
 		// shaders that have been removed from disk, and removed from
 		// any that are loaded from disk:
 		i->second.deferred_replacement_processed = false;
+
+		// A job still running was started under the old patterns:
+		// let go of it so it completes into nobody and the shader is analysed again.
+		i->second.regex_job.reset();
 	}
 
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place
