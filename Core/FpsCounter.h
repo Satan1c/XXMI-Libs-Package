@@ -6,7 +6,7 @@
 class FPSCounter
 {
 public:
-	FPSCounter(const float smoothing = 0.1f, const float min_fps = 1.0f) : 
+	explicit FPSCounter(const float smoothing = 0.1f, const float min_fps = 1.0f) : 
 		m_smoothing(std::clamp(smoothing, 0.0f, 1.0f)),
 		m_max_delta(static_cast<uint64_t>(1'000'000.0f / (std::max)(min_fps, 0.001f)))
 	{}

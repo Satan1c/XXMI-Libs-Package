@@ -67,7 +67,7 @@ class RunLinkedCommandList : public ScriptCommand {
 public:
 	ScriptProgram *link;
 
-	RunLinkedCommandList(ScriptProgram *link) :
+	explicit RunLinkedCommandList(ScriptProgram *link) :
 		link(link)
 	{}
 

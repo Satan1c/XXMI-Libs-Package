@@ -16,7 +16,7 @@ class SkipCommand : public ScriptCommand {
 public:
 	std::wstring ini_section;
 
-	SkipCommand(std::wstring section) :
+	explicit SkipCommand(std::wstring section) :
 		ini_section(std::move(section))
 	{}
 
@@ -34,7 +34,7 @@ class AbortCommand : public ScriptCommand {
 public:
 	std::wstring ini_section;
 
-	AbortCommand(std::wstring section) :
+	explicit AbortCommand(std::wstring section) :
 		ini_section(std::move(section))
 	{}
 

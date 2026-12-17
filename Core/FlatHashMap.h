@@ -42,7 +42,7 @@ public:
 	// Constructs the hash map with an initial capacity.
 	// - Capacity should ideally be a power of two for optimal performance
 	// - Larger initial capacity reduces need for rehashing
-	FlatHashMap(size_t initial_capacity = 1024)
+	explicit FlatHashMap(size_t initial_capacity = 1024)
 	{
 		initial_capacity = NextPow2(initial_capacity);
 		table.resize(initial_capacity);

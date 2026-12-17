@@ -11,7 +11,7 @@ namespace xxmi {
 
 class KeyOverride : public InputListener, public Override {
 public:
-	KeyOverride(const KeyOverrideType type) :
+	explicit KeyOverride(const KeyOverrideType type) :
 		type(type)
 	{}
 	KeyOverride(KeyOverrideType type, OverrideParams *params, OverrideVars *vars,
@@ -53,7 +53,7 @@ private:
 
 class KeyOverrideCycleBack : public InputListener {
 public:
-	KeyOverrideCycleBack(std::shared_ptr<KeyOverrideCycle> cycle) :
+	explicit KeyOverrideCycleBack(std::shared_ptr<KeyOverrideCycle> cycle) :
 		cycle(std::move(cycle))
 	{}
 
