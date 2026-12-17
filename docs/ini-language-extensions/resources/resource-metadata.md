@@ -156,12 +156,16 @@ Hashing requires a CPU-side copy of the buffer contents, so the buffer type has 
 
 ```ini
 [Rendering]
-cache_resource_data = constant_buffer ; Any of vertex_buffer, index_buffer and constant_buffer, or all, or none.
+cache_resource_data = constant_buffer ; Any of vertex_buffer, index_buffer, constant_buffer, shader_resource and unordered_access, or all, or none.
 ```
 
 Cached data is captured as the game writes it through `Map` or `UpdateSubresource`, and the hash of a region is then computed once per data change. A buffer that is written on the GPU has to be read back the first time it is hashed, which stalls the pipeline.
 
-> `track_region_hashes = 1` enables the cache for the buffer types it needs itself, so ini files that only set it keep working.
+A buffer is cached when any of its bind flags is listed. `shader_resource` and `unordered_access` cover structured, raw and typed buffers bound as SRVs or UAVs, and `all` covers every type above. Textures are never cached: hashing one returns an [error value](#error-values).
+
+The copy is dropped whenever the GPU may have written the buffer: a draw or dispatch with it bound as a UAV or stream output target, a UAV clear, `ClearView`, `CopyStructureCount`, or a copy into it. The next hash reads it back again. This is decided when the call is recorded, as with `Map`, so writes made by a deferred context invalidate the copy when its command list is recorded, not when it is executed.
+
+> `track_region_hashes = 1` adds the buffer types the loaded ini files hash or `store` from to this list, so ini files that only set it keep working. A target that is not a `vb`, `ib`, `cb`, `t` or `u` slot (such as a custom resource) counts as every type, and vertex and index buffers are always included.
 
 For custom resources, the hash additionally requires that the data was captured from a pipeline slot (`ref` or `copy`). Other custom resources return an [error value](#error-values).
 

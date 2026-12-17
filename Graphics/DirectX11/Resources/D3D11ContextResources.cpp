@@ -7,6 +7,7 @@
 #include "Core/Logging/log.h"
 #include "../globals.h"
 #include "../Diagnostics/profiling.h"
+#include "D3D11GpuWrites.h"
 
 static UINT NextPow2(UINT v)
 {
@@ -110,6 +111,59 @@ bool xxmi::d3d11::D3D11Context::MapTrackRegionHashes(ID3D11Resource* pResource, 
 	return (buf_desc.BindFlags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0;
 }
 
+void xxmi::d3d11::D3D11Context::InvalidateGpuWrites(xxmi::GpuWriteCategory category)
+{
+	void *targets[xxmi::GpuWriteTargets::kMaxSlots];
+	const unsigned num = mTracker.GpuWrites().Gather(category, targets);
+
+	// The list does not own its buffers, so one may have been released since it was bound.
+	// A new buffer at the same address only costs an extra readback,
+	// and one the handle info map does not know is skipped by the clear.
+	for (unsigned i = 0; i < num; i++)
+		ClearResourceRegionHashCache(static_cast<ID3D11Resource *>(targets[i]));
+}
+
+void xxmi::d3d11::D3D11Context::InvalidateViewWrites(ID3D11View *view)
+{
+	if (!view || G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+		return;
+
+	ID3D11Resource *buffer = CachedBufferOf(view);
+	if (buffer)
+		ClearResourceRegionHashCache(buffer);
+}
+
+// Takes the resource's spare buffer if it is big enough.
+// The lock matches UpdateResourceDataCacheFromMap, which publishes the snapshot.
+static void* TakeSpareMapShadow(ID3D11Resource *pResource, size_t size)
+{
+	void *spare = nullptr;
+
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+
+	ResourceHandleInfo *info = GetResourceHandleInfo(pResource);
+	if (info)
+		spare = info->spare_map_shadow.Take(size);
+
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
+	return spare;
+}
+
+// Keeps a shadow buffer that was not adopted as the snapshot instead of freeing it.
+static void RecycleMapShadow(ID3D11Resource *pResource, void *shadow, size_t size)
+{
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+
+	ResourceHandleInfo *info = GetResourceHandleInfo(pResource);
+	if (info)
+		info->spare_map_shadow.Give(static_cast<uint8_t*>(shadow), size);
+	else
+		free(shadow);
+
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+}
+
 void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
 		UINT Subresource, D3D11_MAP MapType, UINT MapFlags,
 		D3D11_MAPPED_SUBRESOURCE *pMappedResource)
@@ -178,15 +232,10 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource
 	pResource->GetType(&dim);
 
 	// Track Texture2D subresource uploads (mips).
+	// Out of range subresources are rejected later by ProcessSubresourceUpdate,
+	// so the desc is not needed here.
 	if (dim == D3D11_RESOURCE_DIMENSION_TEXTURE2D && write)
-	{
-		D3D11_TEXTURE2D_DESC textureDesc = {};
-		((ID3D11Texture2D*)pResource)->GetDesc(&textureDesc);
-
-		const UINT subresource_count = textureDesc.MipLevels * textureDesc.ArraySize;
-
-		track_texture_state = Subresource < subresource_count;
-	}
+		track_texture_state = true;
 
 	// Divert CB or IB or VB buffer for use in region hashes system cache.
 	// Data will be copied during TrackAndDivertUnmap from allocated replacement.
@@ -244,7 +293,9 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource
 	{
 		Profiling::ScopedTimer timer(&Profiling::map_divert_copy_overhead);
 
-		replace = malloc(map_info->size);
+		replace = TakeSpareMapShadow(pResource, map_info->size);
+		if (!replace)
+			replace = malloc(map_info->size);
 		if (!replace) {
 			LogInfo("TrackAndDivertMap out of memory\n");
 			goto out_profile;
@@ -326,7 +377,7 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, U
 					memcpy(map_info->orig_pData, map_info->map.pData, map_info->size);
 
 				if (deallocate_diverted_memory) {
-					free(map_info->map.pData);
+					RecycleMapShadow(pResource, map_info->map.pData, map_info->size);
 				}
 			}
 
@@ -387,6 +438,25 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Unmap(THIS_
 	_orig->Unmap(pResource, Subresource);
 }
 
+static void LogRegionCopy(ID3D11Texture2D *srcTex, ID3D11Texture2D *dstTex,
+		UINT DstX, UINT DstY, const D3D11_BOX *pSrcBox)
+{
+	D3D11_TEXTURE2D_DESC srcDesc, dstDesc;
+	uint32_t srcHash, dstHash;
+
+	srcTex->GetDesc(&srcDesc);
+	dstTex->GetDesc(&dstDesc);
+
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+		srcHash = GetResourceHash(srcTex);
+		dstHash = GetResourceHash(dstTex);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
+	LogDebug("CopySubresourceRegion %08lx (%u:%u x %u:%u / %u x %u) -> %08lx (%u x %u / %u x %u)\n",
+			srcHash, pSrcBox->left, pSrcBox->right, pSrcBox->top, pSrcBox->bottom, srcDesc.Width, srcDesc.Height,
+			dstHash, DstX, DstY, dstDesc.Width, dstDesc.Height);
+}
+
 /*
  * Used for CryEngine games like Lichdom that copy a 2D rectangle from the
  * colour render target to a texture as an input for transparent refraction
@@ -398,9 +468,9 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, U
 {
 	ID3D11Texture2D *srcTex = (ID3D11Texture2D*)pSrcResource;
 	ID3D11Texture2D *dstTex = (ID3D11Texture2D*)pDstResource;
-	D3D11_TEXTURE2D_DESC srcDesc, dstDesc;
+	D3D11_TEXTURE2D_DESC dstDesc;
 	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
-	uint32_t srcHash, dstHash;
+	uint32_t dstHash;
 	TextureOverrideMap::iterator i;
 
 	if (!pSrcResource || !pDstResource || !pSrcBox)
@@ -411,16 +481,15 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, U
 	if (srcDim != dstDim || srcDim != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
 		return false;
 
-	srcTex->GetDesc(&srcDesc);
-	dstTex->GetDesc(&dstDesc);
+	if (gLogVerbosity >= LogVerbosity::DEBUG)
+		LogRegionCopy(srcTex, dstTex, DstX, DstY, pSrcBox);
+
+	if (G->shaders_d3d11.mTextureOverrideMap.empty())
+		return false;
+
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-		srcHash = GetResourceHash(srcTex);
 		dstHash = GetResourceHash(dstTex);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	LogDebug("CopySubresourceRegion %08lx (%u:%u x %u:%u / %u x %u) -> %08lx (%u x %u / %u x %u)\n",
-			srcHash, pSrcBox->left, pSrcBox->right, pSrcBox->top, pSrcBox->bottom, srcDesc.Width, srcDesc.Height,
-			dstHash, DstX, DstY, dstDesc.Width, dstDesc.Height);
 
 	i = lookup_textureoverride(dstHash);
 	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
@@ -428,6 +497,8 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, U
 
 	if (!i->second.begin()->expand_region_copy)
 		return false;
+
+	dstTex->GetDesc(&dstDesc);
 
 	memcpy(replaceBox, pSrcBox, sizeof(D3D11_BOX));
 	*replaceDstX = 0;

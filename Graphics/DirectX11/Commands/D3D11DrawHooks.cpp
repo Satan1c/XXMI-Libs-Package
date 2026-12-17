@@ -319,6 +319,8 @@ void xxmi::d3d11::D3D11Context::AfterDraw(DrawContext &data)
 	if (data.call_info.skip)
 		Profiling::skipped_draw_calls++;
 
+	InvalidateDrawWrites();
+
 	for (i = 0; i < 5; i++) {
 		if (data.post_commands[i]) {
 			RunCommandListInScope(mDevice, this, data.post_commands[i], &data.call_info, true);
@@ -506,6 +508,8 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 
 void xxmi::d3d11::D3D11Context::AfterDispatch(DispatchContext *context)
 {
+	InvalidateDispatchWrites();
+
 	if (context->post_commands)
 		RunCommandListInScope(mDevice, this, context->post_commands, &context->call_info, true);
 }
@@ -552,6 +556,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewUint(THIS
 {
 	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_uav_uint_command_list, pUnorderedAccessView, false);
 	_orig->ClearUnorderedAccessViewUint(pUnorderedAccessView, Values);
+	InvalidateViewWrites(pUnorderedAccessView);
 	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_uav_uint_command_list, pUnorderedAccessView, true);
 }
 
@@ -563,6 +568,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewFloat(THI
 {
 	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_uav_float_command_list, pUnorderedAccessView, false);
 	_orig->ClearUnorderedAccessViewFloat(pUnorderedAccessView, Values);
+	InvalidateViewWrites(pUnorderedAccessView);
 	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_uav_float_command_list, pUnorderedAccessView, true);
 }
 
