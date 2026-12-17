@@ -132,6 +132,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexCache.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderStore.cpp" />
     <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp" />
     <ClCompile Include="..\..\Script\Commands\ArgumentReader.cpp" />
     <ClCompile Include="..\..\Script\Commands\ExpressionParse.cpp" />
@@ -217,6 +220,8 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11CommandFactory.cpp" />
     <ClCompile Include="..\..\Core\Hash.cpp" />
     <ClCompile Include="..\..\Core\PoolIndex.cpp" />
+    <ClCompile Include="..\..\Core\ShaderRegexCacheFormat.cpp" />
+    <ClCompile Include="..\..\Core\ShaderBytecodeRecordFormat.cpp" />
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp" />
     <ClCompile Include="..\..\Core\BindHazardBarrier.cpp" />
     <ClCompile Include="..\..\Core\BoundSlotTable.cpp" />
@@ -328,6 +333,8 @@
     <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderStore.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h" />
     <ClInclude Include="Os\vkeys.h" />
     <ClInclude Include="..\..\Script\Commands\CommandRegistry.h" />
     <ClInclude Include="..\..\Script\Commands\ResourceTargetSpec.h" />
@@ -435,6 +442,9 @@
     <ClInclude Include="..\..\Core\FlatHashMap.h" />
     <ClInclude Include="..\..\Graphics\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\ShaderRegexText.h" />
+    <ClInclude Include="..\..\Core\ShaderRegexCacheFormat.h" />
+    <ClInclude Include="..\..\Core\ShaderBytecodeRecordFormat.h" />
+    <ClInclude Include="..\..\Core\ShaderStage.h" />
     <ClInclude Include="..\..\Core\TextCompare.h" />
     <ClInclude Include="..\..\Core\ClipToLines.h" />
     <ClInclude Include="..\..\Core\IniParam.h" />

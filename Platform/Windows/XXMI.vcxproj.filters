@@ -55,6 +55,15 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexCache.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderStore.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
@@ -463,6 +472,12 @@
     <ClCompile Include="..\..\Core\PoolIndex.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\ShaderRegexCacheFormat.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\ShaderBytecodeRecordFormat.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -584,6 +599,12 @@
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderStore.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.h">
@@ -1097,6 +1118,15 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ShaderRegexText.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderRegexCacheFormat.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderBytecodeRecordFormat.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderStage.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\TextCompare.h">
