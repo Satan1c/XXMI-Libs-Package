@@ -18,13 +18,13 @@ int main()
 	int enter = 0, copy_fields = 0, reset_filter = 0;
 
 	ResourceFilterCopyOperation op;
-	op.enter_command = [&]() { enter++; };
-	op.copy_filter_fields = [&]() {
+	op.enter_command = [&] { enter++; };
+	op.copy_filter_fields = [&] {
 		// The flush has to come before anything else the command does:
 		assert(enter == 1);
 		copy_fields++;
 	};
-	op.reset_filter = [&]() { reset_filter++; };
+	op.reset_filter = [&] { reset_filter++; };
 
 	op.src_kind = ResourceFilterCopyOperation::SourceKind::FILTER;
 	op.run(ctx);

@@ -32,13 +32,13 @@ int main()
 	PoolVariableOperation op;
 	op.expression = std::make_unique<ConstExpr>(7.5f);
 	op.target_kind = PoolVariableOperation::TargetKind::VARIABLE;
-	op.enter_command = [&]() { enter++; };
+	op.enter_command = [&] { enter++; };
 	op.resolve_variable = [&](ExecutionContext &) {
 		// The flush has to come before the target is resolved:
 		assert(enter == 1);
 		return &var;
 	};
-	op.analyse_frame = []() { return false; };
+	op.analyse_frame = [] { return false; };
 	op.run(ctx);
 	assert(var.fval == 7.5f);
 	assert(enter == 1);
@@ -53,12 +53,12 @@ int main()
 	PoolVariableOperation pool_op;
 	pool_op.expression = std::make_unique<ConstExpr>(7.5f);
 	pool_op.target_kind = PoolVariableOperation::TargetKind::POOL;
-	pool_op.enter_command = [&]() { enter++; };
-	pool_op.get_pool_size = [&]() {
+	pool_op.enter_command = [&] { enter++; };
+	pool_op.get_pool_size = [&] {
 		assert(enter == 2);
 		return 3u;
 	};
-	pool_op.analyse_frame = []() { return false; };
+	pool_op.analyse_frame = [] { return false; };
 	pool_op.get_variable = [&](unsigned i) { accesses++; return &slots[i]; };
 	pool_op.run(ctx);
 	assert(accesses == 3);
