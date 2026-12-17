@@ -9,6 +9,8 @@
 
 #include "Commands/CommandListType.h"
 #include "Commands/InitialTexturesSnapshot.h"
+#include "Commands/PendingBinds.h"
+#include "State/D3D11StateTracker.h"
 
 #include "Resources/D3D11InputLayout.h"
 #include "globals.h"
@@ -123,6 +125,10 @@ private:
 	D3D11InputLayout* mCurrentInputLayout;
 	D3D11InputLayout* mOriginalInputLayout;
 	D3D11InputLayout* mOverrideInputLayout;
+	// True while a deferred input-layout override is pending restore. The
+	// original layout can be null (the game drew with nothing bound), so a
+	// null pointer alone cannot flag "restore pending"; this does.
+	bool mInputLayoutOverridden;
 
 	InitialTexturesSnapshot mInitialTexturesSnapshot;
 
@@ -198,12 +204,12 @@ private:
 			UINT StartSlot,
 			UINT NumViews,
 			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-	void BindResources();
+	void BindResources(Stage stage);
 	template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 			UINT StartSlot,
 			UINT NumViews,
 			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-	void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
+	void SetShaderResources(Stage stage, UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
 
 protected:
 	// Allow FrameAnalysisContext access to these as an interim measure
@@ -230,6 +236,12 @@ public:
 	D3D11Device* GetD3D11Device();
 	void Bind3DMigotoResources();
 	void InitIniParams();
+	// Reset the wrapper-tracked shader/layout state to match a wholesale
+	// native reset (ClearState, command-list execution without state
+	// restore, context-state swap). Without this, BeforeDraw keeps
+	// dispatching overrides for shaders no longer bound and
+	// IAGetInputLayout reports a layout the native context dropped.
+	void ResetTrackedShaderState();
 	ID3D11DeviceContext1* GetPassThroughOrigContext1();
 
 	// public to allow CommandList access
@@ -250,6 +262,12 @@ public:
 	void RestoreInputLayout();
 
 	InitialTexturesSnapshot& GetInitialTexturesSnapshot() { return mInitialTexturesSnapshot; }
+
+	// Public to allow CommandList access:
+	PendingBinds mPendingBinds;
+
+	// What the game and the scripts have bound, so reading it back costs no Get call:
+	D3D11StateTracker mTracker;
 
 	HRESULT ComputeDHash(ID3D11Texture2D* texture, UINT mipLevel, DXGI_FORMAT srvFormat, uint64_t& outHash);
 

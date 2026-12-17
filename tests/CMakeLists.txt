@@ -208,6 +208,11 @@ xxmi_add_test(FuzzyMatchTests
             ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp)
 xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
+xxmi_add_test(PendingBindMasksTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingBindMasksTests.cpp)
+xxmi_add_test(BoundSlotTableTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BoundSlotTableTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/BoundSlotTable.cpp)
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)
