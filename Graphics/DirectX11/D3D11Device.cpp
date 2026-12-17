@@ -521,16 +521,6 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::QueryInterface(REFIID riid, 
 		return S_OK;
 	}
 
-	//if (riid == __uuidof(ID3D11On12Device) ||  // {85611E73-70A9-490E-9614-A9E302777904}
-	//	riid == __uuidof(ID3D11On12Device1) || // {BDB64DF4-EA2F-4C70-B861-AAAB1258BB5D}
-	//	riid == __uuidof(ID3D11On12Device2))   // {DC90F331-4740-43FA-866E-67F12CB58223}
-	//{
-	//	if (_d3d11on12_device != nullptr)
-	//		return _d3d11on12_device->QueryInterface(riid, ppvObj);
-	//	else
-	//		return E_NOINTERFACE;
-	//}
-
 	if (riid == __uuidof(ID3D11Device2) ||
 		riid == __uuidof(ID3D11Device3) ||
 		riid == __uuidof(ID3D11Device4) ||

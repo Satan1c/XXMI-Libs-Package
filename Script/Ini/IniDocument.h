@@ -25,7 +25,7 @@ struct IniLine {
 	// to resolve references within the namespace:
 	std::wstring ini_namespace;
 
-	IniLine(std::wstring &key, std::wstring &val, std::wstring &line, const std::wstring &ini_namespace) :
+	IniLine(const std::wstring &key, const std::wstring &val, const std::wstring &line, const std::wstring &ini_namespace) :
 		first(key),
 		second(val),
 		raw_line(line),

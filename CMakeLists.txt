@@ -118,6 +118,12 @@ add_library(xxmi_script STATIC
   Script/Ini/IniIncludes.cpp
   Script/Ini/IniExpressions.cpp
   Script/Ini/IniSettings.cpp
+  Script/Ini/ResourceDataParse.cpp
+  Script/Ini/ResourceSectionParse.cpp
+  Script/Ini/ConstantsParse.cpp
+  Script/Ini/ShaderOverrideParse.cpp
+  Script/Ini/TextureOverrideParse.cpp
+  Script/Ini/FilterSectionParse.cpp
   Core/Runtime/FlowControl.cpp
   Script/Expressions/ExpressionParser.cpp
   Script/Expressions/ExpressionLexer.cpp

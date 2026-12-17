@@ -22,6 +22,36 @@ int main()
 	EXPECT_TRUE(ParseFloatToken(L"5e-324", value, length));
 	EXPECT_TRUE(value == 0.0f);
 
+	// Underflow is a signed zero and overflow is infinity, in decimal and hex,
+	// including exponents too large for any integer type:
+	// A mantissa too long for the from_chars fast path, offset by its exponent:
+	const std::wstring leading_zeros = L"0." + std::wstring(80, L'0') + L"1e+";
+	const struct { const wchar_t* text; bool zero; bool negative; } literals[] = {
+		{L"1e-50", true, false},
+		{L"-1e-50", true, true},
+		{L"0x1p-200", true, false},
+		{L"1e-99999999999999999999", true, false},
+		{L"1e99999999999999999999", false, false},
+		{L"-1e50", false, true},
+		{L"0x1p+200", false, false},
+	};
+	for (const auto& literal : literals)
+	{
+		const std::wstring text = literal.text;
+		EXPECT_TRUE(TryParseFloatLiteral(text, value));
+		EXPECT_TRUE(literal.zero ? value == 0.0f : std::isinf(value));
+		EXPECT_EQ(std::signbit(value), literal.negative);
+
+		EXPECT_TRUE(ParseFloatToken(text, value, length));
+		EXPECT_TRUE(literal.zero ? value == 0.0f : std::isinf(value));
+		EXPECT_EQ(std::signbit(value), literal.negative);
+		EXPECT_EQ(length, text.size());
+	}
+	EXPECT_TRUE(TryParseFloatLiteral(leading_zeros + L"30", value));
+	EXPECT_TRUE(value == 0.0f);
+	EXPECT_TRUE(TryParseFloatLiteral(leading_zeros + L"130", value));
+	EXPECT_TRUE(std::isinf(value));
+
 	// Infinity/NaN tokens are rejected by BOTH entry points:
 	EXPECT_FALSE(ParseFloatToken(L"#INF", value, length));
 	EXPECT_FALSE(ParseFloatToken(L"#NaN", value, length));

@@ -217,9 +217,6 @@
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_impl_command_queue.cpp">
       <Filter>Third-Party Dependencies\ReShade\api\d3d11</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\d3d11on12.cpp">
-      <Filter>Hooking</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_extensions.cpp">
       <Filter>Third-Party Dependencies\ReShade\api\d3d11</Filter>
     </ClCompile>
@@ -338,6 +335,24 @@
       <Filter>Configuration</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Ini\IniSettings.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\ResourceDataParse.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\ResourceSectionParse.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\ConstantsParse.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\ShaderOverrideParse.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\TextureOverrideParse.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\FilterSectionParse.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Runtime\FlowControl.cpp">
@@ -1082,6 +1097,30 @@
       <Filter>Configuration</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Ini\IniSettings.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\ResourceDataParse.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\ResourceSectionParse.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\EnumOptionParse.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\ConstantsParse.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\ShaderOverrideParse.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\TextureOverrideParse.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\ResourceMatchNames.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\FilterSectionParse.h">
       <Filter>Configuration</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Host\IniHost.h">

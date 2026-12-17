@@ -5,6 +5,7 @@
 #include "../../Script/Host/IniHost.h"
 #include "../../Script/Ini/IniDocument.h"
 #include "../../Script/Ini/IniSettings.h"
+#include "../../Script/Ini/ConstantsParse.h"
 #include "../../Script/Ini/IniSectionRules.h"
 #include "../../Graphics/DirectX11/Input/input.h"
 
@@ -46,4 +47,4 @@ using xxmi::get_section_namespace;
 using xxmi::SectionPrefix;
 using xxmi::get_namespaced_section_name_lower;
 
-CommandListVariable* RegisterGlobalVariable(wstring& name, float* fval, VariableFlags flags);
+using xxmi::RegisterGlobalVariable;

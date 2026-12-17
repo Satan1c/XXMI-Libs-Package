@@ -2337,13 +2337,13 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter
 			continue;
 
 		// If match_format is provided, skip slot on format mismatch.
-		if (slot_filter->match_format != DXGI_FORMAT_UNKNOWN)
+		if ((DXGI_FORMAT)slot_filter->match_format != DXGI_FORMAT_UNKNOWN)
 		{
 			// Only compare textures with the same SRV format as the filter.
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
 			initial_srv->GetDesc(&srv_desc);
 
-			if (srv_desc.Format != slot_filter->match_format)
+			if (srv_desc.Format != (DXGI_FORMAT)slot_filter->match_format)
 				continue;
 		}
 

@@ -97,10 +97,7 @@ On Linux, `make test` builds and runs the portable test suite with the `portable
 
 ## Dependencies
 
-The project uses two Git submodules:
-
-- **DirectX-Headers** — Microsoft DirectX headers.
-- **utfcpp** — UTF-8 conversion and string handling.
+The project uses the **utfcpp** Git submodule for UTF-8 conversion and string handling.
 
 Native package dependencies are managed through the pinned vcpkg manifest:
 
@@ -123,4 +120,4 @@ The compiled DLL and supporting files are placed in the corresponding configurat
 | Release | `x64/Release/` |
 | Zip Release | `x64/Zip Release/` |
 
-The main Direct3D 11 library is named `d3d11.dll`. Each configuration directory also contains the corresponding import library. D3D12 and D3D11On12 rendering support was removed from `d3d11.dll`; restore it from branch `keep/d3d12-support` or by reverting the two removal commits.
+The main Direct3D 11 library is named `d3d11.dll`. Each configuration directory also contains the corresponding import library. The `D3D11On12CreateDevice` export forwards to the system runtime for application compatibility. Rendering interception supports native Direct3D 11.

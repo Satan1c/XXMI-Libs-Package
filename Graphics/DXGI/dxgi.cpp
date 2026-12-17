@@ -6,7 +6,6 @@
 #include "dxgi_factory.hpp"
 //#include "d3d10/d3d10_device.hpp"
 #include "d3d11/d3d11_device.hpp"
-#include <d3d12.h>
 #include "dll_log.hpp" // Include late to get 'hr_to_string' helper function
 #include "com_utils.hpp"
 #include "hook_manager.hpp"
@@ -17,7 +16,6 @@
 #include "../DirectX11/InitializeDLL.h"
 
 extern bool is_windows7();
-extern void WarnD3D12Unsupported();
 
 // Needs to be set whenever a DXGI call can end up in 'CDXGISwapChain::EnsureChildDeviceInternal', to avoid hooking internal D3D device creation
 thread_local bool g_in_dxgi_runtime = false;
@@ -494,12 +492,6 @@ static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device
 #endif
 }
 
-static bool IsD3D12CommandQueue(IUnknown *device)
-{
-	com_ptr<ID3D12CommandQueue> command_queue;
-	return SUCCEEDED(device->QueryInterface(&command_queue));
-}
-
 reshade::api::device_api get_device_proxy_d3dx(IUnknown*& device, com_ptr<IUnknown>& device_proxy)
 {
 	//if (com_ptr<D3D10Device> device_d3d10;
@@ -524,11 +516,6 @@ reshade::api::device_api get_device_proxy_d3dx(IUnknown*& device, com_ptr<IUnkno
 		device = device_d3d11->GetPassThroughOrigDevice1();
 		device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(device_d3d11));
 		return reshade::api::device_api::d3d11;
-	}
-	if (IsD3D12CommandQueue(device))
-	{
-		WarnD3D12Unsupported();
-		return static_cast<reshade::api::device_api>(0);
 	}
 
 	//// Fall back to checking private data in case original device pointer was passed in (e.g. because D3D11 device was created with video support and then queried though 'D3D11Device::QueryInterface')
@@ -864,8 +851,8 @@ HRESULT STDMETHODCALLTYPE IDXGIFactory2_CreateSwapChainForComposition_Impl(IDXGI
 static bool use_dxgi_factory_vtable_hooks()
 {
 	// Have to use vtable hooks when Ubisoft Connect in-game overlay is loaded, because it installs hooks on the vtable entries of every factory returned,
-	// but those hooks always call back to the original functions of the last factory returned. So if an application first creates its own factory and then an internal one is created by D3D12,
-	// any calls the application is doing end up redirected to the vtable entries of the internal factory. Should that first factory be proxied, but the internal one not, then the call chain gets messed up and things crash.
+	// but those hooks always call back to the original functions of the last factory returned. If the graphics runtime creates an internal factory after the application
+	// creates its own, the application calls are redirected to the internal factory. A proxied application factory and an unproxied internal factory break the call chain.
 #ifndef _WIN64
 	if (GetModuleHandleW(L"overlay.dll") != nullptr)
 #else
