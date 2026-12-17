@@ -233,6 +233,8 @@ using xxmi::CustomResourceDesc;
 static_assert((int)DataCacheBindFlags::VERTEX_BUFFER == D3D11_BIND_VERTEX_BUFFER);
 static_assert((int)DataCacheBindFlags::INDEX_BUFFER == D3D11_BIND_INDEX_BUFFER);
 static_assert((int)DataCacheBindFlags::CONSTANT_BUFFER == D3D11_BIND_CONSTANT_BUFFER);
+static_assert((int)DataCacheBindFlags::SHADER_RESOURCE == D3D11_BIND_SHADER_RESOURCE);
+static_assert((int)DataCacheBindFlags::UNORDERED_ACCESS == D3D11_BIND_UNORDERED_ACCESS);
 
 // The portable Script enums cannot name the D3D11 and DirectXTK values either.
 static_assert((int)CustomResourceBindFlags::VERTEX_BUFFER == D3D11_BIND_VERTEX_BUFFER);
@@ -806,6 +808,11 @@ private:
 	CustomResource* static_custom_resource = nullptr;  // Read access should go via GetCustomResource
 	CommandListVariable* static_pool_variable = nullptr;
 };
+
+// Buffer types that region hashes and store read from the data cache, collected while the command lists are parsed.
+void ClearRegionHashTypes();
+void NoteCacheReadTarget(const xxmi::ResourceTargetSpec &spec);
+DataCacheBindFlags RegionHashTypes();
 
 
 class ResourceFilterTarget

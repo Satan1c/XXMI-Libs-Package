@@ -17,6 +17,7 @@
 #include "../../../Core/FuzzyMatch.h"
 #include "../../../Core/Hash.h"
 #include "../../../Core/PageVersionedCache.h"
+#include "../../../Core/SpareBuffer.h"
 #include "../../../Core/SubresourceTracking.h"
 #include "../../../Script/Ini/CustomResourceDesc.h"
 #include "../util.h"
@@ -112,6 +113,10 @@ struct ResourceHandleInfo
 	size_t cached_data_offset = 0;
 	size_t cached_data_size = 0;
 	//uint32_t cached_data_hash = 0;
+
+	// Spare buffer reused as the shadow of the next diverted Map.
+	// Never visible to snapshot readers; guarded like cached_data.
+	xxmi::SpareBuffer spare_map_shadow;
 
 	std::unique_ptr<RegionHashesCache> region_hashes_cache;
 
@@ -533,3 +538,4 @@ void find_fuzzy_texture_overrides_for_resource(ID3D11Resource* resource, Texture
 void InvalidateTextureOverrideCandidates();
 
 void ClearRegionHashesGlobalCache();
+void ClearAllResourceDataCaches();

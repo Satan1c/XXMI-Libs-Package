@@ -210,9 +210,15 @@ xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
 xxmi_add_test(PendingBindMasksTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingBindMasksTests.cpp)
+xxmi_add_test(CacheReadTypesTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheReadTypesTests.cpp)
+xxmi_add_test(SpareBufferTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SpareBufferTests.cpp)
 xxmi_add_test(BoundSlotTableTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BoundSlotTableTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/BoundSlotTable.cpp)
+xxmi_add_test(GpuWriteTargetsTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GpuWriteTargetsTests.cpp)
 xxmi_add_test(SoundMathTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundMathTests.cpp)
 xxmi_add_test(WavDiagnosisTests

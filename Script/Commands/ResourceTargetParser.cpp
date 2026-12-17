@@ -132,9 +132,18 @@ bool ResourceTargetParser::Parse(const wchar_t *target, bool is_source, bool all
 	return false;
 }
 
+// Every ->HashRegion() and ->SpatialHash() operand is parsed through here,
+// so noting them covers every command list and expression without walking them.
 bool ResourceTargetParser::Accept(IniParserResult ret, bool allow_range)
 {
-	return ret == IniParserResult::TOKEN_FOUND && (allow_range || !m_spec.IsRange());
+	if (ret != IniParserResult::TOKEN_FOUND || (!allow_range && m_spec.IsRange()))
+		return false;
+
+	if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_REGION_HASH
+	 || m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_SPATIAL_HASH)
+		m_environment.NoteCacheReadTarget(m_spec);
+
+	return true;
 }
 
 IniParserResult ResourceTargetParser::ParsePrefix(const wchar_t *&target, size_t &length)
