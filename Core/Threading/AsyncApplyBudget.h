@@ -28,13 +28,13 @@ public:
 			return true;
 
 		if (!admit()) {
-			deferred_count++;
+			++deferred_count;
 			return false;
 		}
 
 		if (group_admitted)
 			group_admitted->store(true);
-		applied_count++;
+		++applied_count;
 		return true;
 	}
 

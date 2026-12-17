@@ -52,7 +52,7 @@ void OverrideGlobalSave::Save(Override *preset)
 {
 	float val;
 
-	for (auto i = preset->mOverrideParams.begin(); i != preset->mOverrideParams.end(); i++) {
+	for (auto i = preset->mOverrideParams.begin(); i != preset->mOverrideParams.end(); ++i) {
 		auto transition = CurrentTransition.params.find(i->first);
 		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
 			val = transition->second.target;
@@ -63,7 +63,7 @@ void OverrideGlobalSave::Save(Override *preset)
 		params[i->first].Save(val);
 	}
 
-	for (auto j = preset->mOverrideVars.begin(); j != preset->mOverrideVars.end(); j++) {
+	for (auto j = preset->mOverrideVars.begin(); j != preset->mOverrideVars.end(); ++j) {
 		auto transition = CurrentTransition.vars.find(j->first);
 		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
 			val = transition->second.target;
@@ -99,7 +99,7 @@ void OverrideGlobalSave::Restore(Override *preset)
 	// or a local value was saved in the middle of a transition.
 
 	for (auto next = begin(params), i = next; i != end(params); i = next) {
-		next++;
+		++next;
 		auto j = preset->mOverrideParams.find(i->first);
 		if (j != preset->mOverrideParams.end()) {
 			if (!i->second.Restore(&preset->mSavedParams[i->first])) {
@@ -110,7 +110,7 @@ void OverrideGlobalSave::Restore(Override *preset)
 	}
 
 	for (auto next = begin(vars), k = next; k != end(vars); k = next) {
-		next++;
+		++next;
 		auto l = preset->mOverrideVars.find(k->first);
 		if (l != preset->mOverrideVars.end()) {
 			if (!k->second.Restore(&preset->mSavedVars[k->first])) {

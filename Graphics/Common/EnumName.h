@@ -63,7 +63,7 @@ inline int enum_icmp_range(const CharT *a, const CharT *b, size_t len)
 template <class T1, class T2, class T3 = const wchar_t*>
 inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, size_t len, T2 def, bool *found = nullptr)
 {
-	for (; enum_names->name; enum_names++) {
+	for (; enum_names->name; ++enum_names) {
 		if (!enum_icmp_range(name, enum_names->name, len)) {
 			if (found)
 				*found = true;
@@ -87,7 +87,7 @@ inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, T2 def,
 	while (name[len])
 		len++;
 
-	for (; enum_names->name; enum_names++) {
+	for (; enum_names->name; ++enum_names) {
 		if (!enum_icmp_range(name, enum_names->name, len)) {
 			if (found)
 				*found = true;
@@ -104,7 +104,7 @@ inline T2 lookup_enum_val(const EnumName_t<T1, T2> *enum_names, T3 name, T2 def,
 template <class T1, class T2, class T3 = int>
 inline T1 lookup_enum_name(const EnumName_t<T1, T2> *enum_names, T3 val)
 {
-	for (; enum_names->name; enum_names++) {
+	for (; enum_names->name; ++enum_names) {
 		if (val == enum_names->val)
 			return enum_names->name;
 	}

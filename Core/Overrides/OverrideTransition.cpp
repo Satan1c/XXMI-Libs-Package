@@ -40,14 +40,14 @@ void OverrideTransition::ScheduleTransition(
 			core::lookup_enum_name<const char *, TransitionType>(TransitionTypeNames, transition_type));
 	}
 
-	for (auto i = targets->begin(); i != targets->end(); i++) {
+	for (auto i = targets->begin(); i != targets->end(); ++i) {
 		float current = ini_param_value(i->first);
 
 		snprintf(buf, sizeof(buf), "%c%.0i", i->first.chr(), i->first.idx);
 		LogInfoMessage(" %s: %#.2g -> %#.2g", buf, current, i->second);
 		set_transition(params[i->first], current, i->second, now, time, transition_type);
 	}
-	for (auto j = var_targets->begin(); j != var_targets->end(); j++) {
+	for (auto j = var_targets->begin(); j != var_targets->end(); ++j) {
 		float current = j->first->fval;
 
 		LogInfoMessage(" %S: %#.2g -> %#.2g", j->first->name.c_str(), current, j->second);
@@ -59,7 +59,7 @@ void OverrideTransition::ScheduleTransition(
 void OverrideTransition::UpdatePresets()
 {
 	// Deactivate any presets that were not triggered this frame:
-	for (auto i = presetOverrides.begin(); i != presetOverrides.end(); i++)
+	for (auto i = presetOverrides.begin(); i != presetOverrides.end(); ++i)
 		i->second.Update();
 }
 
@@ -103,7 +103,7 @@ static void update_param_transitions(std::map<OverrideParam, OverrideTransitionP
 		if (i->second.time == -1)
 			i = params.erase(i);
 		else
-			i++;
+			++i;
 	}
 	LogDebugMessage("\n");
 
@@ -125,7 +125,7 @@ static void update_var_transitions(std::map<ScriptVariable*, OverrideTransitionP
 		if (j->second.time == -1)
 			j = vars.erase(j);
 		else
-			j++;
+			++j;
 	}
 	LogDebugMessage("\n");
 }

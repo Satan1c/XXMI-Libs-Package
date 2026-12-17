@@ -99,7 +99,7 @@ int main()
 		{
 			BackgroundWorker worker;
 			for (int i = 0; i < 10; i++)
-				worker.Post([&count] { count++; });
+				worker.Post([&count] { ++count; });
 		}
 		assert(count == 10);
 	}

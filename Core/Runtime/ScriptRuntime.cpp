@@ -34,7 +34,7 @@ void RunScriptProgram(ScriptProgram &program, ExecutionContext &context,
 		observer->BeginProgram(resolved, context, timing);
 
 	const bool profile_commands = observer && observer->ProfileCommands();
-	for (auto i = resolved.commands.begin(); i != resolved.commands.end() && !context.aborted; i++) {
+	for (auto i = resolved.commands.begin(); i != resolved.commands.end() && !context.aborted; ++i) {
 		if (profile_commands)
 			observer->BeginCommand(**i, timing);
 		(*i)->run(context);

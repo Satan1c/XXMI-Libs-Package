@@ -520,7 +520,7 @@ void transform_right_associative(SyntaxTree &tree, const Pass &pass)
 	// The bound is re-read each time: the transform resizes the tokens.
 	const ptrdiff_t skipped_at_end = pass.unary ? 0 : 1;
 
-	for (auto rit = tree.tokens.rbegin() + 1; rit < tree.tokens.rend() - skipped_at_end; rit++) {
+	for (auto rit = tree.tokens.rbegin() + 1; rit < tree.tokens.rend() - skipped_at_end; ++rit) {
 		// C++ gotcha: reverse_iterator::base() points to the *next* element
 		auto i = transform_token(tree, rit.base() - 1, pass);
 		rit = std::reverse_iterator<Tokens::iterator>(i + 1);
@@ -531,7 +531,7 @@ void transform_left_associative(SyntaxTree &tree, const Pass &pass)
 {
 	// Skips the first and last tokens as they must be operands,
 	// which saves the bounds checks.
-	for (auto i = tree.tokens.begin() + 1; i < tree.tokens.end() - 1; i++)
+	for (auto i = tree.tokens.begin() + 1; i < tree.tokens.end() - 1; ++i)
 		i = transform_token(tree, i, pass);
 }
 

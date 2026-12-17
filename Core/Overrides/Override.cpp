@@ -43,7 +43,7 @@ bool Override::MatchesCurrent()
 {
 	float val;
 
-	for (auto i = mOverrideParams.begin(); i != mOverrideParams.end(); i++) {
+	for (auto i = mOverrideParams.begin(); i != mOverrideParams.end(); ++i) {
 		auto transition = CurrentTransition.params.find(i->first);
 		if (transition != CurrentTransition.params.end() && transition->second.time != -1)
 			val = transition->second.target;
@@ -54,7 +54,7 @@ bool Override::MatchesCurrent()
 			return false;
 	}
 
-	for (auto j = mOverrideVars.begin(); j != mOverrideVars.end(); j++) {
+	for (auto j = mOverrideVars.begin(); j != mOverrideVars.end(); ++j) {
 		auto transition = CurrentTransition.vars.find(j->first);
 		if (transition != CurrentTransition.vars.end() && transition->second.time != -1)
 			val = transition->second.target;
