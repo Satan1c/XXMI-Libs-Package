@@ -27,6 +27,9 @@
     <ClInclude Include="Injector.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="InjectionCheck.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp">
@@ -35,7 +38,10 @@
     <ClCompile Include="Injector.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\ini_parser_lite.cpp">
+    <ClCompile Include="..\Script\Ini\IniParserLite.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="InjectionCheck.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

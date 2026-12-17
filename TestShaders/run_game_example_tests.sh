@@ -113,16 +113,19 @@ for arg in "$@"; do
 done
 
 if [ "$run_all" = 1 ]; then
-	find GameExamples \( -iname '*.hlsl.chk' -a ! -iname '*stripped.hlsl.chk' -o -iname '*-?s.bin' \) -print0 |
-		while IFS= read -r -d $'\0' filename; do
-			if [[ "$filename" == *".bin" ]]; then
-				run_test "$filename" "         "
-				run_test "${filename/.bin/_stripped.bin}"
-			elif [ ! -f "${filename/.hlsl.chk/.bin}" ]; then
-				run_test "$filename" "         "
-				run_test "${filename/.hlsl.chk/_stripped.hlsl.chk}"
-			fi
-		done
+	# Process substitution, not a pipe: a pipeline runs the while loop in a
+	# subshell, so TESTS_FAILED set by pass_fail() inside it would be lost
+	# and the final assertion below would read the parent's stale value,
+	# reporting success even when fixtures fail.
+	while IFS= read -r -d $'\0' filename; do
+		if [[ "$filename" == *".bin" ]]; then
+			run_test "$filename" "         "
+			run_test "${filename/.bin/_stripped.bin}"
+		elif [ ! -f "${filename/.hlsl.chk/.bin}" ]; then
+			run_test "$filename" "         "
+			run_test "${filename/.hlsl.chk/_stripped.hlsl.chk}"
+		fi
+	done < <(find GameExamples \( -iname '*.hlsl.chk' -a ! -iname '*stripped.hlsl.chk' -o -iname '*-?s.bin' \) -print0)
 fi
 
 [ $TESTS_FAILED = 0 ]

@@ -27,10 +27,10 @@
     <ClInclude Include="..\DecompileHLSL.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\util.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\util.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\shader.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\shader.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
