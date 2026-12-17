@@ -24,8 +24,16 @@ void xxmi::d3d11::D3D11Context::OverrideInputLayout()
 
 	LogDebug("D3D11Context::OverrideInputLayout(%s@%p) called mOverrideInputLayout=%p\n", type_name(this), this, mOverrideInputLayout);
 
-	if (mOriginalInputLayout == nullptr)
+	if (mOriginalInputLayout == nullptr) {
+		// Own the saved layout: IASetInputLayout releases the current
+		// wrapper, so without an AddRef here the saved pointer can dangle
+		// before RestoreInputLayout runs if the game holds no reference of
+		// its own.
 		mOriginalInputLayout = mCurrentInputLayout;
+		if (mOriginalInputLayout)
+			mOriginalInputLayout->AddRef();
+	}
+	mInputLayoutOverridden = true;
 
 	IASetInputLayout(mOverrideInputLayout);
 }
@@ -38,8 +46,12 @@ void xxmi::d3d11::D3D11Context::RestoreInputLayout()
 
 	IASetInputLayout(mOriginalInputLayout);
 
+	if (mOriginalInputLayout)
+		mOriginalInputLayout->Release();
+
 	mOverrideInputLayout = nullptr;
 	mOriginalInputLayout = nullptr;
+	mInputLayoutOverridden = false;
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetInputLayout(THIS_
@@ -56,7 +68,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetInputLayout(THIS_
 	if (mCurrentInputLayout)
 		mCurrentInputLayout->AddRef();
 
-	_orig->IASetInputLayout(mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr);
+	ID3D11InputLayout *orig_layout = mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr;
+	_orig->IASetInputLayout(orig_layout);
+	mTracker.RecordInputLayout(orig_layout);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IAGetInputLayout(THIS_
@@ -88,6 +102,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		IndexBufferBinding& b = mCurrentIndexBufferBinding;
 		if (!b.is_explicit && b.buffer && data.call_info.IndexCount) {
 			_orig->IASetIndexBuffer(b.buffer, b.format, b.offset);
+			mTracker.RecordIndexBuffer(b.buffer, b.format, b.offset);
 		}
 		b.is_explicit = false;
 	}
@@ -246,6 +261,9 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 	if (!G->shaders_d3d11.mShaderOverrideMap.empty()) {
 		ShaderOverrideMap::iterator i;
 
+		// One flush for the binds of all the runs below, before the draw:
+		PendingBindsHold hold(this);
+
 		i = lookup_shaderoverride(mCurrentVertexShader);
 		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 			data.post_commands[0] = &i->second.post_command_list;
@@ -322,9 +340,8 @@ void xxmi::d3d11::D3D11Context::AfterDraw(DrawContext &data)
 			ret->Release();
 	}
 
-	if (mOriginalInputLayout != nullptr) {
+	if (mInputLayoutOverridden) {
 		RestoreInputLayout();
-		mOriginalInputLayout = nullptr;
 	}
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)

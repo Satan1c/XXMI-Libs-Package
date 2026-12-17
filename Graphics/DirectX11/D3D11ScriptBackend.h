@@ -110,11 +110,39 @@ public:
 	virtual void finalise() {}
 	virtual bool optimise(xxmi::d3d11::D3D11Device *device) { return false; }
 	virtual bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) { return false; }
+protected:
+	// Only true for a command that neither depends on nor changes the real bindings,
+	// except through the points that flush for themselves,
+	// such as ResourceCopyTarget::GetResource() and SetResource().
+	// Anything else has them flushed before it runs, by EnterD3D11Command().
+	// Set by the constructor, or by finalise() when it depends on the parsed fields.
+	bool keeps_binds = false;
 };
 
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive = true);
+// Flushes for a run, and drops the resolves the bind order would make stale:
+void FlushD3D11ScriptSlots(CommandListState *state);
 void FlushD3D11ScriptState(CommandListState *state);
+// First statement of every D3D11 command's run(): downcasts the context,
+// and flushes the pending binds unless the command keeps them.
+// A Core command cannot touch D3D11, so it runs without this and needs no flush.
+CommandListState *EnterD3D11Command(xxmi::ExecutionContext &context, bool keeps_binds);
 void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
+
+// Makes the binds that command list runs left pending instead of flushing them at their end:
+void FlushPendingBinds(xxmi::d3d11::D3D11Context *context);
+
+// Keeps the binds of the top level runs made while it lives pending, and makes them on the way out.
+class PendingBindsHold {
+public:
+	explicit PendingBindsHold(xxmi::d3d11::D3D11Context *context);
+	~PendingBindsHold();
+	PendingBindsHold(const PendingBindsHold &) = delete;
+	PendingBindsHold &operator=(const PendingBindsHold &) = delete;
+
+private:
+	xxmi::d3d11::D3D11Context *context;
+};
 
 void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,

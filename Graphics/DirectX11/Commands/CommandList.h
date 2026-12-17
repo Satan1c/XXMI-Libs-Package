@@ -79,7 +79,10 @@ public:
 	PresetCommand() :
 		preset(nullptr),
 		exclude(false)
-	{}
+	{
+		// Only triggers an override that is applied later, on present:
+		keeps_binds = true;
+	}
 
 	void run(xxmi::ExecutionContext &context) override;
 };
@@ -851,6 +854,11 @@ public:
 	void CopyResolvedSource(CommandListState* state, const ResourceCopyInfo& src_info);
 
 	void run(xxmi::ExecutionContext &context) override;
+	// Settles keeps_binds from the parsed destination and options:
+	// they are final once the command is added to its list.
+	// SET_VIEWPORT makes it false.
+	// So does a destination other than a shader resource, a constant buffer, a custom resource or an input assembler slot:
+	void finalise() override;
 
 private:
 	// src_info by value: each destination refines its own copy of it.
@@ -935,6 +943,9 @@ class RestoreInitialTexturesOperation : public ResourceCopyOperation
 public:
 	RestoreInitialTexturesOperation();
 
+	// Always flushes the pending binds, whatever the destination:
+	void finalise() override { keeps_binds = false; }
+
 	void run(xxmi::ExecutionContext &context) override;
 };
 
@@ -946,6 +957,9 @@ public:
 	void ReplaceBestMatchingTextures(CommandListState* state, const ResourceCopyInfo& source_info, const std::array<uint8_t, SLOT_COUNT>& distances, unsigned best_distance);
 
 	void OverrideMatchingTextures(CommandListState* state);
+
+	// Always flushes the pending binds, whatever the destination:
+	void finalise() override { keeps_binds = false; }
 
 	void run(xxmi::ExecutionContext &context) override;
 };
@@ -1007,6 +1021,8 @@ public:
 
 class CommandPlaceholder : public D3D11ScriptCommand {
 public:
+	CommandPlaceholder() { keeps_binds = true; }
+
 	void run(xxmi::ExecutionContext &context) override;
 	bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) override;
 };

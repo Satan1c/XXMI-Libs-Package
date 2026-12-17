@@ -19,6 +19,7 @@ public:
 	SourceKind src_kind;
 
 	// Injected filter actions:
+	ContextAction enter_command;        // EnterD3D11Command(context, false): flush the pending binds
 	ContextAction copy_filter_fields;   // dst.filter->CopyMetadataFrom(*src.filter)
 	ContextAction copy_filter_by_ref;   // dst.filter->SetSource(src.filter) + failed_root handling
 	ContextAction reset_filter;         // dst.filter->SetSource(nullptr)
@@ -29,6 +30,9 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
+		if (enter_command)
+			enter_command(context);
+
 		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 

@@ -25,9 +25,11 @@ void ProcessParamRTSize(CommandListState *state)
 	if (state->rt_width != -1)
 		return;
 
-	state->mOrigContext1->OMGetRenderTargets(1, &view, nullptr);
+	state->mContext->mTracker.RenderTargets(1, &view);
 	if (!view)
 		return;
+
+	view->AddRef();
 
 	view->GetDesc(&view_desc);
 
@@ -57,7 +59,7 @@ void UpdateScissorInfo(CommandListState *state)
 	if (state->scissor_valid)
 		return;
 
-	state->mOrigContext1->RSGetScissorRects(&num, state->scissor_rects);
+	state->mContext->mTracker.ScissorRects(num, state->scissor_rects);
 
 	state->scissor_valid = true;
 }

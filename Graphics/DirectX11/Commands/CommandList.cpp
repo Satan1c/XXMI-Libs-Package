@@ -86,6 +86,65 @@ struct InvalidateResolvedAround {
 #pragma endregion ResolvedResourceInvalidation
 
 
+using xxmi::d3d11::D3D11StateTracker;
+using xxmi::d3d11::Stage;
+using xxmi::d3d11::StageFromShaderType;
+
+// A read from the tracker hands out borrowed pointers,
+// while the callers of the Get wrappers own what they are given and release it:
+template <typename T>
+static void add_ref_slots(T **array, UINT count)
+{
+	for (UINT i = 0; i < count; i++) {
+		if (array[i])
+			array[i]->AddRef();
+	}
+}
+
+#pragma region PendingBindsFlush
+
+static void SetShaderResourcesBatch(xxmi::d3d11::D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count, ID3D11ShaderResourceView *const *views);
+static void SetConstantBuffersBatch(xxmi::d3d11::D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count, ID3D11Buffer *const *buffers);
+static void SetConstantBufferRegionsBatch(xxmi::d3d11::D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer *const *buffers, const UINT *cb_first, const UINT *cb_counts);
+
+void FlushPendingBinds(xxmi::d3d11::D3D11Context *context)
+{
+	if (context->mPendingBinds.Empty())
+		return;
+
+	context->mPendingBinds.Flush(context->mTracker, SetShaderResourcesBatch, SetConstantBuffersBatch, SetConstantBufferRegionsBatch);
+}
+
+PendingBindsHold::PendingBindsHold(xxmi::d3d11::D3D11Context *context) :
+	context(context)
+{
+	context->mPendingBinds.Hold();
+}
+
+// Released before the flush, so that nothing the flush does can find it held.
+PendingBindsHold::~PendingBindsHold()
+{
+	context->mPendingBinds.Unhold();
+	FlushPendingBinds(context);
+}
+
+// Makes the shader resource and constant buffer binds this run has recorded but not yet sent.
+// Called before anything that reads or writes a t or cb slot of the real pipeline,
+// and drops the resolves like any other bind does:
+// D3D11 unbinds the view of a resource that is also bound as an output.
+void FlushD3D11ScriptSlots(CommandListState *state)
+{
+	if (state->mContext->mPendingBinds.Empty())
+		return;
+
+	FlushPendingBinds(state->mContext);
+	invalidate_resolved_resources(state);
+}
+
+#pragma endregion PendingBindsFlush
+
+
 #pragma region CommandListOptimisation
 
 static CommandListExpression &as_command_list_expression(xxmi::Expression &expression)
@@ -332,7 +391,7 @@ static CustomResource* pool_element(CustomResourcePool *pool, int pool_first, un
 
 void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	ResourceCopyTarget *saved_this = nullptr;
 	bool saved_post;
@@ -485,7 +544,7 @@ static bool UAVSupportsFloatClear(ID3D11UnorderedAccessView *uav)
 
 void PresetCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -495,7 +554,7 @@ void PresetCommand::run(xxmi::ExecutionContext &context)
 		preset->Trigger(this);
 }
 
-static UINT get_vertex_count_from_current_vb(ID3D11DeviceContext* mOrigContext1)
+static UINT get_vertex_count_from_current_vb(xxmi::d3d11::D3D11StateTracker &tracker)
 {
 	ID3D11Buffer* vb;
 	D3D11_BUFFER_DESC desc;
@@ -515,29 +574,27 @@ static UINT get_vertex_count_from_current_vb(ID3D11DeviceContext* mOrigContext1)
 	// Let's just keep this simple and fast, and if a game comes along that
 	// doesn't work with this the modder can always specify the vertex count
 	// manually.
-	mOrigContext1->IAGetVertexBuffers(0, 1, &vb, &stride, &offset);
+	tracker.VertexBuffers(0, 1, &vb, &stride, &offset);
 	if (!vb)
 		return 0;
 
 	vb->GetDesc(&desc);
-	vb->Release();
 
 	return (desc.ByteWidth - offset) / stride;
 }
 
-static UINT get_index_count_from_current_ib(ID3D11DeviceContext *mOrigContext1)
+static UINT get_index_count_from_current_ib(xxmi::d3d11::D3D11StateTracker &tracker)
 {
-	ID3D11Buffer *ib;
+	xxmi::d3d11::IndexBufferBinding index = tracker.IndexBuffer();
+	ID3D11Buffer *ib = index.buffer;
 	D3D11_BUFFER_DESC desc;
-	DXGI_FORMAT format;
-	UINT offset;
+	DXGI_FORMAT format = index.format;
+	UINT offset = index.offset;
 
-	mOrigContext1->IAGetIndexBuffer(&ib, &format, &offset);
 	if (!ib)
 		return 0;
 
 	ib->GetDesc(&desc);
-	ib->Release();
 
 	switch(format) {
 		case DXGI_FORMAT_R16_UINT:
@@ -582,7 +639,7 @@ void DrawCommand::eval_args(int nargs, INT result[5], CommandListState *state)
 
 void DrawCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	xxmi::d3d11::D3D11Context *mContext = state->mContext;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
@@ -709,7 +766,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 			}
 			break;
 		case DrawCommandType::AUTO_VERTEX_COUNT:
-			auto_count = get_vertex_count_from_current_vb(mOrigContext1);
+			auto_count = get_vertex_count_from_current_vb(mContext->mTracker);
 			COMMAND_LIST_LOG(state, "[%S] draw = auto -> Draw(%u, 0)\n", ini_section.c_str(), auto_count);
 			if (auto_count)
 				mOrigContext1->Draw(auto_count, 0);
@@ -717,7 +774,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				COMMAND_LIST_LOG(state, "  Unable to determine vertex count\n");
 			break;
 		case DrawCommandType::AUTO_INDEX_COUNT:
-			auto_count = get_index_count_from_current_ib(mOrigContext1);
+			auto_count = get_index_count_from_current_ib(mContext->mTracker);
 			COMMAND_LIST_LOG(state, "[%S] drawindexed = auto -> DrawIndexed(%u, 0, 0)\n", ini_section.c_str(), auto_count);
 			if (auto_count)
 				mOrigContext1->DrawIndexed(auto_count, 0, 0);
@@ -729,7 +786,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				COMMAND_LIST_LOG(state, "[%S] drawindexedinstanced = auto -> NO ACTIVE DRAW CALL\n", ini_section.c_str());
 				break;
 			}
-			auto_count = get_index_count_from_current_ib(mOrigContext1);
+			auto_count = get_index_count_from_current_ib(mContext->mTracker);
 			COMMAND_LIST_LOG(state, "[%S] drawindexedinstanced = auto -> DrawIndexedInstanced(%u, %u, 0, 0, %u)\n", ini_section.c_str(), auto_count, info->InstanceCount, info->FirstInstance);
 			if (auto_count)
 				mOrigContext1->DrawIndexedInstanced(auto_count, info->InstanceCount, 0, 0, info->FirstInstance);
@@ -741,7 +798,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 
 void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 {
-	CommandListState *state = &as_d3d11_state(execution_context);
+	CommandListState *state = EnterD3D11Command(execution_context, keeps_binds);
 
 	xxmi::d3d11::D3D11Context* context = state->mContext;
 	ID3D11DeviceContext* orig_context = state->mOrigContext1;
@@ -949,7 +1006,7 @@ void StoreCommand::SetOutputValue(CommandListState* state, float value)
 
 void FrameAnalysisChangeOptionsCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -1144,7 +1201,7 @@ static void FillInMissingInfo(ResourceCopyTargetType type, ID3D11Resource *resou
 
 void FrameAnalysisDumpCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	ResourceCopyInfo info;
 
@@ -1212,7 +1269,7 @@ bool FrameAnalysisDumpCommand::noop(bool post, bool ignore_cto_pre, bool ignore_
 
 void Draw3DMigotoOverlayCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "[%S] special = draw_3dmigoto_overlay\n", ini_section.c_str());
 
@@ -1248,10 +1305,34 @@ struct saved_shader_inst
 	}
 };
 
+// The tracker keeps no class instances, so a shader bound with some is read from D3D itself:
+template <class Shader,
+	void (__stdcall ID3D11DeviceContext::*Get)(Shader **, ID3D11ClassInstance **, UINT *)>
+static void save_shader(D3D11StateTracker &tracker, Stage stage, Shader **saved, saved_shader_inst *inst)
+{
+	if (tracker.HasClassInstances(stage)) {
+		(tracker.Context()->*Get)(saved, inst->instances, &inst->num_instances);
+		return;
+	}
+
+	*saved = static_cast<Shader *>(tracker.Shader(stage));
+	if (*saved)
+		(*saved)->AddRef();
+}
+
+template <class Shader,
+	void (__stdcall ID3D11DeviceContext::*Set)(Shader *, ID3D11ClassInstance *const *, UINT)>
+static void bind_shader(D3D11StateTracker &tracker, Stage stage, Shader *shader, ID3D11ClassInstance *const *instances, UINT num_instances)
+{
+	(tracker.Context()->*Set)(shader, instances, num_instances);
+	tracker.RecordShader(stage, shader, num_instances);
+}
+
 void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
+	D3D11StateTracker &tracker = state->mContext->mTracker;
 	ID3D11Device *mOrigDevice1 = state->mOrigDevice1;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
 	ID3D11VertexShader *saved_vs = nullptr;
@@ -1305,58 +1386,75 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	// the draw call.
 
 	if (custom_shader->vs_override) {
-		mOrigContext1->VSGetShader(&saved_vs, vs_inst.instances, &vs_inst.num_instances);
-		mOrigContext1->VSSetShader(custom_shader->vs, nullptr, 0);
+		save_shader<ID3D11VertexShader, &ID3D11DeviceContext::VSGetShader>(tracker, Stage::VS, &saved_vs, &vs_inst);
+		bind_shader<ID3D11VertexShader, &ID3D11DeviceContext::VSSetShader>(tracker, Stage::VS, custom_shader->vs, nullptr, 0);
 	}
 	if (custom_shader->hs_override) {
-		mOrigContext1->HSGetShader(&saved_hs, hs_inst.instances, &hs_inst.num_instances);
-		mOrigContext1->HSSetShader(custom_shader->hs, nullptr, 0);
+		save_shader<ID3D11HullShader, &ID3D11DeviceContext::HSGetShader>(tracker, Stage::HS, &saved_hs, &hs_inst);
+		bind_shader<ID3D11HullShader, &ID3D11DeviceContext::HSSetShader>(tracker, Stage::HS, custom_shader->hs, nullptr, 0);
 	}
 	if (custom_shader->ds_override) {
-		mOrigContext1->DSGetShader(&saved_ds, ds_inst.instances, &ds_inst.num_instances);
-		mOrigContext1->DSSetShader(custom_shader->ds, nullptr, 0);
+		save_shader<ID3D11DomainShader, &ID3D11DeviceContext::DSGetShader>(tracker, Stage::DS, &saved_ds, &ds_inst);
+		bind_shader<ID3D11DomainShader, &ID3D11DeviceContext::DSSetShader>(tracker, Stage::DS, custom_shader->ds, nullptr, 0);
 	}
 	if (custom_shader->gs_override) {
-		mOrigContext1->GSGetShader(&saved_gs, gs_inst.instances, &gs_inst.num_instances);
-		mOrigContext1->GSSetShader(custom_shader->gs, nullptr, 0);
+		save_shader<ID3D11GeometryShader, &ID3D11DeviceContext::GSGetShader>(tracker, Stage::GS, &saved_gs, &gs_inst);
+		bind_shader<ID3D11GeometryShader, &ID3D11DeviceContext::GSSetShader>(tracker, Stage::GS, custom_shader->gs, nullptr, 0);
 	}
 	if (custom_shader->ps_override) {
-		mOrigContext1->PSGetShader(&saved_ps, ps_inst.instances, &ps_inst.num_instances);
-		mOrigContext1->PSSetShader(custom_shader->ps, nullptr, 0);
+		save_shader<ID3D11PixelShader, &ID3D11DeviceContext::PSGetShader>(tracker, Stage::PS, &saved_ps, &ps_inst);
+		bind_shader<ID3D11PixelShader, &ID3D11DeviceContext::PSSetShader>(tracker, Stage::PS, custom_shader->ps, nullptr, 0);
 	}
 	if (custom_shader->cs_override) {
-		mOrigContext1->CSGetShader(&saved_cs, cs_inst.instances, &cs_inst.num_instances);
-		mOrigContext1->CSSetShader(custom_shader->cs, nullptr, 0);
+		save_shader<ID3D11ComputeShader, &ID3D11DeviceContext::CSGetShader>(tracker, Stage::CS, &saved_cs, &cs_inst);
+		bind_shader<ID3D11ComputeShader, &ID3D11DeviceContext::CSSetShader>(tracker, Stage::CS, custom_shader->cs, nullptr, 0);
 	}
 	if (custom_shader->blend_override) {
-		mOrigContext1->OMGetBlendState(&saved_blend, saved_blend_factor, &saved_sample_mask);
+		xxmi::d3d11::BlendBinding blend = tracker.BlendState();
+		saved_blend = blend.state;
+		std::copy_n(blend.factor, 4, saved_blend_factor);
+		saved_sample_mask = blend.sample_mask;
+		if (saved_blend)
+			saved_blend->AddRef();
 		custom_shader->merge_blend_states(saved_blend, saved_blend_factor, saved_sample_mask, mOrigDevice1);
 		mOrigContext1->OMSetBlendState(custom_shader->blend_state, custom_shader->blend_factor, custom_shader->blend_sample_mask);
+		tracker.RecordBlendState(custom_shader->blend_state, custom_shader->blend_factor, custom_shader->blend_sample_mask);
 	}
 	if (custom_shader->depth_stencil_override) {
-		mOrigContext1->OMGetDepthStencilState(&saved_depth_stencil, &saved_stencil_ref);
+		xxmi::d3d11::DepthStencilBinding depth_stencil = tracker.DepthStencilState();
+		saved_depth_stencil = depth_stencil.state;
+		saved_stencil_ref = depth_stencil.stencil_ref;
+		if (saved_depth_stencil)
+			saved_depth_stencil->AddRef();
 		custom_shader->merge_depth_stencil_states(saved_depth_stencil, saved_stencil_ref, mOrigDevice1);
 		mOrigContext1->OMSetDepthStencilState(custom_shader->depth_stencil_state, custom_shader->stencil_ref);
+		tracker.RecordDepthStencilState(custom_shader->depth_stencil_state, custom_shader->stencil_ref);
 	}
 	if (custom_shader->rs_override) {
-		mOrigContext1->RSGetState(&saved_rs);
+		saved_rs = tracker.RasterizerState();
+		if (saved_rs)
+			saved_rs->AddRef();
 		custom_shader->merge_rasterizer_states(saved_rs, mOrigDevice1);
 		mOrigContext1->RSSetState(custom_shader->rs_state);
+		tracker.RecordRasterizerState(custom_shader->rs_state);
 	}
 	if (custom_shader->topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
-		mOrigContext1->IAGetPrimitiveTopology(&saved_topology);
+		saved_topology = tracker.Topology();
 		mOrigContext1->IASetPrimitiveTopology(custom_shader->topology);
+		tracker.RecordTopology(custom_shader->topology);
 	}
 	if (custom_shader->sampler_override) {
-		mOrigContext1->PSGetSamplers(0, num_sampler, saved_sampler_states);
+		tracker.Samplers(Stage::PS, 0, num_sampler, saved_sampler_states);
+		add_ref_slots(saved_sampler_states, num_sampler);
 		mOrigContext1->PSSetSamplers(0, 1, &custom_shader->sampler_state); //just one slot for the moment TODO: allow more via *.ini file
+		tracker.RecordSamplers(Stage::PS, 0, 1, &custom_shader->sampler_state);
 	}
 	// We save off the viewports unconditionally for now. We could
 	// potentially skip this by flagging if a command list may alter them,
 	// but that probably wouldn't buy us anything:
-	mOrigContext1->RSGetViewports(&num_viewports, saved_viewports);
+	num_viewports = tracker.Viewports(num_viewports, saved_viewports);
 	// Likewise, save off all RTVs, UAVs and DSVs unconditionally:
-	save_om_state(state->mOrigContext1, &om_state);
+	save_om_state(tracker, &om_state);
 
 	// Run the command lists. This should generally include a draw or
 	// dispatch call, or call out to another command list which does.
@@ -1369,33 +1467,47 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	RunD3D11Script(&custom_shader->post_command_list, state);
 	state->post = saved_post;
 
+	// Binds recorded by the lists go out while the custom shader is still bound, as they would have been made:
+	FlushD3D11ScriptSlots(state);
+
 	// Finally restore the original shaders
 	if (custom_shader->vs_override)
-		mOrigContext1->VSSetShader(saved_vs, vs_inst.instances, vs_inst.num_instances);
+		bind_shader<ID3D11VertexShader, &ID3D11DeviceContext::VSSetShader>(tracker, Stage::VS, saved_vs, vs_inst.instances, vs_inst.num_instances);
 	if (custom_shader->hs_override)
-		mOrigContext1->HSSetShader(saved_hs, hs_inst.instances, hs_inst.num_instances);
+		bind_shader<ID3D11HullShader, &ID3D11DeviceContext::HSSetShader>(tracker, Stage::HS, saved_hs, hs_inst.instances, hs_inst.num_instances);
 	if (custom_shader->ds_override)
-		mOrigContext1->DSSetShader(saved_ds, ds_inst.instances, ds_inst.num_instances);
+		bind_shader<ID3D11DomainShader, &ID3D11DeviceContext::DSSetShader>(tracker, Stage::DS, saved_ds, ds_inst.instances, ds_inst.num_instances);
 	if (custom_shader->gs_override)
-		mOrigContext1->GSSetShader(saved_gs, gs_inst.instances, gs_inst.num_instances);
+		bind_shader<ID3D11GeometryShader, &ID3D11DeviceContext::GSSetShader>(tracker, Stage::GS, saved_gs, gs_inst.instances, gs_inst.num_instances);
 	if (custom_shader->ps_override)
-		mOrigContext1->PSSetShader(saved_ps, ps_inst.instances, ps_inst.num_instances);
+		bind_shader<ID3D11PixelShader, &ID3D11DeviceContext::PSSetShader>(tracker, Stage::PS, saved_ps, ps_inst.instances, ps_inst.num_instances);
 	if (custom_shader->cs_override)
-		mOrigContext1->CSSetShader(saved_cs, cs_inst.instances, cs_inst.num_instances);
-	if (custom_shader->blend_override)
+		bind_shader<ID3D11ComputeShader, &ID3D11DeviceContext::CSSetShader>(tracker, Stage::CS, saved_cs, cs_inst.instances, cs_inst.num_instances);
+	if (custom_shader->blend_override) {
 		mOrigContext1->OMSetBlendState(saved_blend, saved_blend_factor, saved_sample_mask);
-	if (custom_shader->depth_stencil_override)
+		tracker.RecordBlendState(saved_blend, saved_blend_factor, saved_sample_mask);
+	}
+	if (custom_shader->depth_stencil_override) {
 		mOrigContext1->OMSetDepthStencilState(saved_depth_stencil, saved_stencil_ref);
-	if (custom_shader->rs_override)
+		tracker.RecordDepthStencilState(saved_depth_stencil, saved_stencil_ref);
+	}
+	if (custom_shader->rs_override) {
 		mOrigContext1->RSSetState(saved_rs);
-	if (custom_shader->topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED)
+		tracker.RecordRasterizerState(saved_rs);
+	}
+	if (custom_shader->topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
 		mOrigContext1->IASetPrimitiveTopology(saved_topology);
-	if (custom_shader->sampler_override)
+		tracker.RecordTopology(saved_topology);
+	}
+	if (custom_shader->sampler_override) {
 		mOrigContext1->PSSetSamplers(0, num_sampler, saved_sampler_states);
+		tracker.RecordSamplers(Stage::PS, 0, num_sampler, saved_sampler_states);
+	}
 
 	mOrigContext1->RSSetViewports(num_viewports, saved_viewports);
+	tracker.RecordViewports(num_viewports, saved_viewports);
 
-	restore_om_state(mOrigContext1, &om_state);
+	restore_om_state(tracker, &om_state);
 
 	// restore_om_state() rebinds the render targets, the depth target and the UAVs with one OMSetRenderTargetsAndUnorderedAccessViews() of its own,
 	// so it is the one bind in a command list run that does not pass through SetResource().
@@ -1608,6 +1720,13 @@ float ResourceFilterTarget::GetFilterId(CommandListState* state)
 
 #pragma endregion ResourceFilterTargetDirective
 
+// A Core command has no keeps_binds:
+// a copy that must not run over pending binds flushes them through this action.
+static void flush_pending_binds_action(xxmi::ExecutionContext &context)
+{
+	EnterD3D11Command(context, false);
+}
+
 // What the portable filter copy acts on, shared by the actions injected into it:
 struct FilterCopyTargets {
 	ResourceFilterTarget src;
@@ -1652,6 +1771,7 @@ static void wire_filter_copy_operation(xxmi::ResourceFilterCopyOperation& portab
 		? xxmi::ResourceFilterCopyOperation::SourceKind::FILTER
 		: xxmi::ResourceFilterCopyOperation::SourceKind::EMPTY;
 
+	portable.enter_command = flush_pending_binds_action;
 	portable.copy_filter_fields = [targets](xxmi::ExecutionContext &context) {
 		copy_filter_fields(*targets, &as_d3d11_state(context));
 	};
@@ -1795,10 +1915,11 @@ static void copy_pool_to_pool(PoolCopyTargets& targets, CommandListState* state)
 }
 
 // The dispatch shape is portable (Core PoolCopyOperation.h):
-// it logs the ini_line, invalidates the resolved resources,
+// it flushes the pending binds, logs the ini_line, invalidates the resolved resources,
 // then dispatches on the source kind. The bodies are the original ones:
 static void wire_pool_copy_operation(xxmi::PoolCopyOperation& portable, const std::shared_ptr<PoolCopyTargets>& targets)
 {
+	portable.enter_command = flush_pending_binds_action;
 	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
 		invalidate_resolved_resources(&as_d3d11_state(context));
 	};
@@ -1992,9 +2113,13 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 
 		const UINT count = slot - first;
 
-		// PSGetShaderResources AddRefs each returned non-null view.
+		// The snapshot is of what is really bound:
+		FlushD3D11ScriptSlots(state);
+
+		// The tracker lends its views, so each non-null one is AddRef'd here.
 		// These references are retained by the cache until next SnapshotInitialTextures or Clear.
-		state->mOrigContext1->PSGetShaderResources(first, count, initial_textures.data() + first);
+		state->mContext->mTracker.ShaderResources(Stage::PS, first, count, initial_textures.data() + first);
+		add_ref_slots(initial_textures.data() + first, count);
 
 		// Initialize the best Hamming distance for each captured, non-null initial SRV.
 		// A value of 65 means no filter has matched yet.
@@ -2010,7 +2135,7 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 // This snapshot is shared by all TextureOverrideOperations executed during the draw.
 void SnapshotInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	if (!state || !state->mContext)
 		return;
@@ -2039,7 +2164,7 @@ RestoreInitialTexturesOperation::RestoreInitialTexturesOperation()
 // Restore all initial pixel-shader SRV references captured by the current draw.
 void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	if (!state || !state->mContext)
 		return;
@@ -2091,6 +2216,9 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 // Returns the smallest valid distance, or 65 if no comparison succeeds.
 unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter* slot_filter, std::array<uint8_t, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT>& distances)
 {
+	// GetDhash hashes through cs-t0:
+	FlushD3D11ScriptSlots(state);
+
 	// Initialize every slot as having no valid comparison.
 	// This also excludes undeclared slots and slots without initial SRVs.
 	distances.fill(65);
@@ -2250,7 +2378,7 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 
 void SlotFilterOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -2264,7 +2392,7 @@ void SlotFilterOperation::run(xxmi::ExecutionContext &context)
 
 void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -2284,10 +2412,11 @@ void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 #pragma region PoolVariableOperation
 
 // The variable-write shape is portable (Core PoolVariableOperation.h):
-// it resolves the target and the pool size on each run,
+// it flushes the pending binds, resolves the target and the pool size on each run,
 // then evaluates the expression. The target kind is fixed by the parsed dst:
 static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target)
 {
+	portable.enter_command = flush_pending_binds_action;
 	portable.analyse_frame = []() { return G->analysis.analyse_frame; };
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.format_value = xxmi::FormatLogFloat;
@@ -2345,6 +2474,8 @@ void RegisterConditionalBranches(xxmi::ConditionalBranches &branches)
 
 void CommandPlaceholder::run(xxmi::ExecutionContext &context)
 {
+	EnterD3D11Command(context, keeps_binds);
+
 	LogOverlay(LOG_DIRE, "BUG: Placeholder command executed: %S\n", ini_line.c_str());
 }
 
@@ -2518,32 +2649,39 @@ static void LogUnknownShaderType(wchar_t shader_type)
 	LogOverlay(LOG_DIRE, "BUG: Unknown shader type: \"%C\"\n", shader_type);
 }
 
-static void GetConstantBuffersBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+static void GetConstantBuffersBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11Buffer **buffers, UINT *cb_offsets, UINT *cb_sizes)
 {
-	switch (shader_type) {
-		case L'v': context->VSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
-		case L'h': context->HSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
-		case L'd': context->DSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
-		case L'g': context->GSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
-		case L'p': context->PSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
-		case L'c': context->CSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
-		default: LogUnknownShaderType(shader_type); break;
+	Stage stage;
+	if (!StageFromShaderType(shader_type, &stage)) {
+		LogUnknownShaderType(shader_type);
+		return;
 	}
+
+	tracker.ConstantBuffers(stage, first, count, buffers, cb_offsets, cb_sizes);
+	add_ref_slots(buffers, count);
 }
 
-static void SetConstantBuffersBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+static void SetConstantBuffersBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11Buffer *const *buffers)
 {
-	switch (shader_type) {
-		case L'v': context->VSSetConstantBuffers(first, count, buffers); break;
-		case L'h': context->HSSetConstantBuffers(first, count, buffers); break;
-		case L'd': context->DSSetConstantBuffers(first, count, buffers); break;
-		case L'g': context->GSSetConstantBuffers(first, count, buffers); break;
-		case L'p': context->PSSetConstantBuffers(first, count, buffers); break;
-		case L'c': context->CSSetConstantBuffers(first, count, buffers); break;
-		default: LogUnknownShaderType(shader_type); return;
+	ID3D11DeviceContext1 *context = tracker.Context();
+	Stage stage;
+
+	if (!StageFromShaderType(shader_type, &stage)) {
+		LogUnknownShaderType(shader_type);
+		return;
 	}
+
+	switch (stage) {
+		case Stage::VS: context->VSSetConstantBuffers(first, count, buffers); break;
+		case Stage::HS: context->HSSetConstantBuffers(first, count, buffers); break;
+		case Stage::DS: context->DSSetConstantBuffers(first, count, buffers); break;
+		case Stage::GS: context->GSSetConstantBuffers(first, count, buffers); break;
+		case Stage::PS: context->PSSetConstantBuffers(first, count, buffers); break;
+		case Stage::CS: context->CSSetConstantBuffers(first, count, buffers); break;
+	}
+	tracker.RecordConstantBuffers(stage, first, count, buffers, nullptr, nullptr);
 
 	Profiling::constant_buffer_bind_calls++;
 	Profiling::constant_buffer_slots_bound += count;
@@ -2552,49 +2690,64 @@ static void SetConstantBuffersBatch(ID3D11DeviceContext1 *context, wchar_t shade
 // Binds a window of each buffer rather than all of it, in constants of 16 bytes.
 // A driver may refuse to support constant buffer offsetting,
 // so this is only used where a region was actually asked for.
-static void SetConstantBufferRegionsBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+static void SetConstantBufferRegionsBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11Buffer *const *buffers, const UINT *cb_first, const UINT *cb_counts)
 {
-	switch (shader_type) {
-		case L'v': context->VSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
-		case L'h': context->HSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
-		case L'd': context->DSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
-		case L'g': context->GSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
-		case L'p': context->PSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
-		case L'c': context->CSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
-		default: LogUnknownShaderType(shader_type); return;
+	ID3D11DeviceContext1 *context = tracker.Context();
+	Stage stage;
+
+	if (!StageFromShaderType(shader_type, &stage)) {
+		LogUnknownShaderType(shader_type);
+		return;
 	}
+
+	switch (stage) {
+		case Stage::VS: context->VSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case Stage::HS: context->HSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case Stage::DS: context->DSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case Stage::GS: context->GSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case Stage::PS: context->PSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case Stage::CS: context->CSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+	}
+	tracker.RecordConstantBuffers(stage, first, count, buffers, cb_first, cb_counts);
 
 	Profiling::constant_buffer_bind_calls++;
 	Profiling::constant_buffer_slots_bound += count;
 }
 
-static void GetShaderResourcesBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+static void GetShaderResourcesBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11ShaderResourceView **views)
 {
-	switch (shader_type) {
-		case L'v': context->VSGetShaderResources(first, count, views); break;
-		case L'h': context->HSGetShaderResources(first, count, views); break;
-		case L'd': context->DSGetShaderResources(first, count, views); break;
-		case L'g': context->GSGetShaderResources(first, count, views); break;
-		case L'p': context->PSGetShaderResources(first, count, views); break;
-		case L'c': context->CSGetShaderResources(first, count, views); break;
-		default: LogUnknownShaderType(shader_type); break;
+	Stage stage;
+	if (!StageFromShaderType(shader_type, &stage)) {
+		LogUnknownShaderType(shader_type);
+		return;
 	}
+
+	tracker.ShaderResources(stage, first, count, views);
+	add_ref_slots(views, count);
 }
 
-static void SetShaderResourcesBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+static void SetShaderResourcesBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11ShaderResourceView *const *views)
 {
-	switch (shader_type) {
-		case L'v': context->VSSetShaderResources(first, count, views); break;
-		case L'h': context->HSSetShaderResources(first, count, views); break;
-		case L'd': context->DSSetShaderResources(first, count, views); break;
-		case L'g': context->GSSetShaderResources(first, count, views); break;
-		case L'p': context->PSSetShaderResources(first, count, views); break;
-		case L'c': context->CSSetShaderResources(first, count, views); break;
-		default: LogUnknownShaderType(shader_type); return;
+	ID3D11DeviceContext1 *context = tracker.Context();
+	Stage stage;
+
+	if (!StageFromShaderType(shader_type, &stage)) {
+		LogUnknownShaderType(shader_type);
+		return;
 	}
+
+	switch (stage) {
+		case Stage::VS: context->VSSetShaderResources(first, count, views); break;
+		case Stage::HS: context->HSSetShaderResources(first, count, views); break;
+		case Stage::DS: context->DSSetShaderResources(first, count, views); break;
+		case Stage::GS: context->GSSetShaderResources(first, count, views); break;
+		case Stage::PS: context->PSSetShaderResources(first, count, views); break;
+		case Stage::CS: context->CSSetShaderResources(first, count, views); break;
+	}
+	tracker.RecordShaderResources(stage, first, count, views);
 
 	Profiling::shader_resource_bind_calls++;
 	Profiling::shader_resource_slots_bound += count;
@@ -2603,30 +2756,33 @@ static void SetShaderResourcesBatch(ID3D11DeviceContext1 *context, wchar_t shade
 // Only the pixel and compute stages have UAV slots,
 // and the pixel ones are part of the output merger rather than of the stage,
 // which is why they come and go with the render targets.
-static void GetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+static void GetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11UnorderedAccessView **views)
 {
 	switch (shader_type) {
 		case L'c':
-			context->CSGetUnorderedAccessViews(first, count, views);
+			tracker.ComputeUavs(first, count, views);
 			break;
 		case L'p':
-			// Open question: not clear if the start slot is ok like this from the docs;
-			// particularly, what happens if we retrieve a subsequent UAV?
-			context->OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, first, count, views);
+			tracker.OutputMergerUavs(first, count, views);
 			break;
 		default:
 			LogUnknownShaderType(shader_type);
-			break;
+			return;
 	}
+
+	add_ref_slots(views, count);
 }
 
-static void SetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+static void SetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11UnorderedAccessView *const *views, const UINT *initial_counts)
 {
+	ID3D11DeviceContext1 *context = tracker.Context();
+
 	switch (shader_type) {
 		case L'c':
 			context->CSSetUnorderedAccessViews(first, count, views, initial_counts);
+			tracker.RecordComputeUavs(first, count, views);
 			break;
 		case L'p':
 			// XXX: UNTESTED CODE PATH, unlike the compute shader case above,
@@ -2639,6 +2795,8 @@ static void SetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t 
 			// Binding ps-u2 therefore drops o2 and above.
 			context->OMSetRenderTargetsAndUnorderedAccessViews(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL,
 				nullptr, nullptr, first, count, views, initial_counts);
+			tracker.RecordRenderTargetsAndUavs(D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL,
+				nullptr, nullptr, first, count, views);
 			break;
 		default:
 			LogUnknownShaderType(shader_type);
@@ -2712,7 +2870,8 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		info->offset = 0;
 		info->size = 0;
 
-		GetConstantBuffersBatch(mOrigContext1, spec.shader_type, slot, 1, &buf, &info->offset, &info->size);
+		FlushD3D11ScriptSlots(state);
+		GetConstantBuffersBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &buf, &info->offset, &info->size);
 
 		// Derive data offset in bytes from FirstConstant, where each constant is 16 bytes long (4 * 32-bit components).
 		// FirstConstant specifies index of the first constant of CB region that is currently visible to shaders (bound via VSSetConstantBuffers1).
@@ -2724,7 +2883,8 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		return buf;
 	}
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		GetShaderResourcesBatch(mOrigContext1, spec.shader_type, slot, 1, &resource_view);
+		FlushD3D11ScriptSlots(state);
+		GetShaderResourcesBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &resource_view);
 		return resource_from_view(resource_view, info);
 
 	// TODO: case ResourceCopyTargetType::SAMPLER: // Not an ID3D11Resource, need to think about this one
@@ -2734,13 +2894,22 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		// TODO: If copying this to a constant buffer, provide some
 		// means to get the strides + offsets from within the shader.
 		// Perhaps as an IniParam, or in another constant buffer?
-		mOrigContext1->IAGetVertexBuffers(slot, 1, &buf, &info->stride, &info->offset);
+		state->mContext->mTracker.VertexBuffers(slot, 1, &buf, &info->stride, &info->offset);
+		if (buf)
+			buf->AddRef();
 		return buf;
 
 	case ResourceCopyTargetType::INDEX_BUFFER:
 		// TODO: Similar comment as vertex buffers above, provide a
 		// means for a shader to get format + offset.
-		mOrigContext1->IAGetIndexBuffer(&buf, &info->format, &info->offset);
+		{
+			xxmi::d3d11::IndexBufferBinding index = state->mContext->mTracker.IndexBuffer();
+			buf = index.buffer;
+			info->format = index.format;
+			info->offset = index.offset;
+		}
+		if (buf)
+			buf->AddRef();
 		info->stride = dxgi_format_size(info->format);
 		return buf;
 
@@ -2748,21 +2917,25 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		// D3D11 cannot report the offset a target was bound at.
 		// An `so` source reads as offset 0 whatever the game set,
 		// and `->Region` on one measures from the start of the buffer:
-		mOrigContext1->SOGetTargets(slot + 1, so_bufs);
+		state->mContext->mTracker.StreamOutputTargets(slot + 1, so_bufs);
+		add_ref_slots(so_bufs, slot + 1);
 		return take_slot(so_bufs, slot);
 
 	case ResourceCopyTargetType::RENDER_TARGET:
-		mOrigContext1->OMGetRenderTargets(slot + 1, render_view, nullptr);
+		state->mContext->mTracker.RenderTargets(slot + 1, render_view);
+		add_ref_slots(render_view, slot + 1);
 		return resource_from_view(take_slot(render_view, slot), info);
 
 	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
-		mOrigContext1->OMGetRenderTargets(0, nullptr, &depth_view);
+		depth_view = state->mContext->mTracker.DepthStencil();
+		if (depth_view)
+			depth_view->AddRef();
 
 		// Depth buffers can't be buffers
 		return resource_from_view(depth_view, info);
 
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
-		GetUnorderedAccessViewsBatch(mOrigContext1, spec.shader_type, slot, 1, &unordered_view);
+		GetUnorderedAccessViewsBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &unordered_view);
 		return resource_from_view(unordered_view, info);
 
 	case ResourceCopyTargetType::CUSTOM_RESOURCE:
@@ -2852,12 +3025,13 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 
 // Binds one stream output slot, which means rebinding all four:
 // the offset the shader starts writing at goes with the buffer.
-static void set_stream_output_slot(ID3D11DeviceContext1 *context, unsigned slot, ID3D11Buffer *buf, UINT offset)
+static void set_stream_output_slot(D3D11StateTracker &tracker, unsigned slot, ID3D11Buffer *buf, UINT offset)
 {
 	ID3D11Buffer *so_bufs[D3D11_SO_STREAM_COUNT];
 	UINT so_offsets[D3D11_SO_STREAM_COUNT] = {};
 
-	context->SOGetTargets(D3D11_SO_STREAM_COUNT, so_bufs);
+	tracker.StreamOutputTargets(D3D11_SO_STREAM_COUNT, so_bufs);
+	add_ref_slots(so_bufs, D3D11_SO_STREAM_COUNT);
 	if (so_bufs[slot])
 		so_bufs[slot]->Release();
 	so_bufs[slot] = buf;
@@ -2873,25 +3047,30 @@ static void set_stream_output_slot(ID3D11DeviceContext1 *context, unsigned slot,
 	// instead of starting over and overwriting what is there.
 	std::fill_n(so_offsets, D3D11_SO_STREAM_COUNT, UINT(-1));
 	so_offsets[slot] = offset;
-	context->SOSetTargets(D3D11_SO_STREAM_COUNT, so_bufs, so_offsets);
+	tracker.Context()->SOSetTargets(D3D11_SO_STREAM_COUNT, so_bufs, so_offsets);
+	tracker.RecordStreamOutputTargets(D3D11_SO_STREAM_COUNT, so_bufs);
 	release_slots(so_bufs, D3D11_SO_STREAM_COUNT, slot);
 }
 
 // Binds one render target slot.
 // D3D11 sets the whole array and the depth target in one call,
 // so the rest is read back to be put straight back.
-static void set_render_target_slot(ID3D11DeviceContext1 *context, unsigned slot, ID3D11RenderTargetView *rtv)
+static void set_render_target_slot(D3D11StateTracker &tracker, unsigned slot, ID3D11RenderTargetView *rtv)
 {
 	ID3D11RenderTargetView *render_view[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
-	ID3D11DepthStencilView *depth_view = nullptr;
+	ID3D11DepthStencilView *depth_view = tracker.DepthStencil();
 
-	context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, &depth_view);
+	tracker.RenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view);
+	add_ref_slots(render_view, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
+	if (depth_view)
+		depth_view->AddRef();
 
 	if (render_view[slot])
 		render_view[slot]->Release();
 	render_view[slot] = rtv;
 
-	context->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, depth_view);
+	tracker.Context()->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, depth_view);
+	tracker.RecordRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, depth_view);
 
 	release_slots(render_view, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, slot);
 	if (depth_view)
@@ -2900,17 +3079,15 @@ static void set_render_target_slot(ID3D11DeviceContext1 *context, unsigned slot,
 
 // The other half of the same call:
 // the depth target, with the render targets read back and put straight back.
-static void set_depth_target(ID3D11DeviceContext1 *context, ID3D11DepthStencilView *dsv)
+static void set_depth_target(D3D11StateTracker &tracker, ID3D11DepthStencilView *dsv)
 {
 	ID3D11RenderTargetView *render_view[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
-	ID3D11DepthStencilView *depth_view = nullptr;
 
-	context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, &depth_view);
+	tracker.RenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view);
+	add_ref_slots(render_view, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
 
-	if (depth_view)
-		depth_view->Release();
-
-	context->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, dsv);
+	tracker.Context()->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, dsv);
+	tracker.RecordRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, dsv);
 
 	// Only the depth view was replaced, and it is the caller's,
 	// so no slot of this array is kept:
@@ -2989,7 +3166,10 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		if (!binding.size) {
 			if (binding.offset > 0)
 				LogOverlayW(LOG_DIRE, L"BUG: SetResource called with offset=%d but buf_size=0 for CONSTANT_BUFFER, falling back to plugging the entire buffer\n", binding.offset);
-			SetConstantBuffersBatch(mOrigContext1, spec.shader_type, slot, 1, &buf);
+			if (state->mContext->mPendingBinds.RecordConstantBuffer(spec.shader_type, slot, buf, false, 0, 0))
+				return;
+			FlushD3D11ScriptSlots(state);
+			SetConstantBuffersBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &buf);
 			return;
 		}
 
@@ -3000,12 +3180,18 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		// NumConstants define length of CB region in constants that is currently visible to shaders (bound via VSSetConstantBuffers1).
 		cb_count = binding.size / 16;
 
-		SetConstantBufferRegionsBatch(mOrigContext1, spec.shader_type, slot, 1, &buf, &cb_first, &cb_count);
+		if (state->mContext->mPendingBinds.RecordConstantBuffer(spec.shader_type, slot, buf, true, cb_first, cb_count))
+			return;
+		FlushD3D11ScriptSlots(state);
+		SetConstantBufferRegionsBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &buf, &cb_first, &cb_count);
 		return;
 
 	case ResourceCopyTargetType::SHADER_RESOURCE:
 		resource_view = (ID3D11ShaderResourceView*)binding.view;
-		SetShaderResourcesBatch(mOrigContext1, spec.shader_type, slot, 1, &resource_view);
+		if (state->mContext->mPendingBinds.RecordShaderResource(spec.shader_type, slot, resource_view))
+			break;
+		FlushD3D11ScriptSlots(state);
+		SetShaderResourcesBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &resource_view);
 		break;
 
 	// TODO: case ResourceCopyTargetType::SAMPLER: // Not an ID3D11Resource, need to think about this one
@@ -3016,29 +3202,36 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		vb_stride = binding.stride;
 		vb_offset = binding.offset;
 		mOrigContext1->IASetVertexBuffers(slot, 1, &buf, &vb_stride, &vb_offset);
+		state->mContext->mTracker.RecordVertexBuffers(slot, 1, &buf, &vb_stride, &vb_offset);
 		break;
 
 	case ResourceCopyTargetType::INDEX_BUFFER:
 		buf = (ID3D11Buffer*)binding.resource;
 		mOrigContext1->IASetIndexBuffer(buf, binding.format, binding.offset);
+		state->mContext->mTracker.RecordIndexBuffer(buf, binding.format, binding.offset);
 		break;
 
+	// D3D11 unbinds the views of a resource that becomes an output, so the recorded ones have to be bound first:
 	case ResourceCopyTargetType::STREAM_OUTPUT:
-		set_stream_output_slot(mOrigContext1, slot, (ID3D11Buffer*)binding.resource, binding.offset);
+		FlushD3D11ScriptSlots(state);
+		set_stream_output_slot(state->mContext->mTracker, slot, (ID3D11Buffer*)binding.resource, binding.offset);
 		break;
 
 	case ResourceCopyTargetType::RENDER_TARGET:
-		set_render_target_slot(mOrigContext1, slot, (ID3D11RenderTargetView*)binding.view);
+		FlushD3D11ScriptSlots(state);
+		set_render_target_slot(state->mContext->mTracker, slot, (ID3D11RenderTargetView*)binding.view);
 		break;
 
 	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
-		set_depth_target(mOrigContext1, (ID3D11DepthStencilView*)binding.view);
+		FlushD3D11ScriptSlots(state);
+		set_depth_target(state->mContext->mTracker, (ID3D11DepthStencilView*)binding.view);
 		break;
 
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+		FlushD3D11ScriptSlots(state);
 		unordered_view = (ID3D11UnorderedAccessView*)binding.view;
 		// TODO: Allow pUAVInitialCounts to optionally be set
-		SetUnorderedAccessViewsBatch(mOrigContext1, spec.shader_type, slot, 1, &unordered_view, &uav_counter);
+		SetUnorderedAccessViewsBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &unordered_view, &uav_counter);
 		break;
 
 	case ResourceCopyTargetType::CUSTOM_RESOURCE:
@@ -3450,6 +3643,20 @@ ResolvedResourceScope::~ResolvedResourceScope()
 	owner->resolved_count = 0;
 }
 
+// Whether resolving the target, or reading a property off it, can flush the pending binds:
+// a t or cb slot is read from the pipeline, and an argument such as the offset of HashRegion is an expression that may read one.
+static bool resolve_may_flush(const ResourceCopyTarget &target)
+{
+	switch (target.spec.type) {
+		case ResourceCopyTargetType::SHADER_RESOURCE:
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+		case ResourceCopyTargetType::THIS_RESOURCE:
+			return true;
+	}
+
+	return target.member_args[0].type != MemberArg::Type::None;
+}
+
 // Resolves the target for a property read or a filter index comparison.
 // A resolve of the same resource made earlier in this run is handed back instead,
 // and a new one is kept for the rest of the run.
@@ -3458,6 +3665,12 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 {
 	ResolvedResource *entry = local;
 	bool custom = spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE;
+
+	// Before the entry below is taken, never inside GetResource() or while it is in use:
+	// a flush empties the cache, which would release the entry under whoever holds it.
+	// The pipeline cannot be bound to again until this read is over, since expressions do not bind:
+	if (state && resolve_may_flush(*this))
+		FlushD3D11ScriptSlots(state);
 
 	// Resolved here rather than inside GetResource(),
 	// so that a dynamic pool index is evaluated once and its element can go in the key:
@@ -3695,6 +3908,10 @@ float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
 
 	uint64_t resource_dhash = 0;
 	bool has_resource_dhash = false;
+
+	// GetDhash() binds cs-t0.
+	// Flushed before the resolve, as a flush drops cached resolves:
+	FlushD3D11ScriptSlots(state);
 
 	ResourceCopyInfo info;
 	ID3D11Resource* resource = GetResource(state, &info);
@@ -4890,6 +5107,7 @@ static void SetViewportFromResource(CommandListState *state, ID3D11Resource *res
 	}
 
 	state->mOrigContext1->RSSetViewports(1, &viewport);
+	state->mContext->mTracker.RecordViewports(1, &viewport);
 }
 
 ResourceStagingOperation::ResourceStagingOperation()
@@ -5141,7 +5359,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 
 void ClearViewCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	ResourceCopyInfo info;
 	ID3D11Resource *resource = nullptr;
@@ -5289,7 +5507,7 @@ static ID3D11View* UsableRefView(ResourceCopyTarget *dst, CommandListState *stat
 // The source's is held by whoever resolved it;
 // the cache's by this operation, or by the custom resource being copied to.
 // Nothing in between takes one of its own:
-// SetResource() AddRef()s what it is handed.
+// SetResource() and the pending binds AddRef() what they are handed.
 void ResourceCopyOperation::CopyResourceToResource(CommandListState* state, const ResourceCopyInfo& src_info)
 {
 	CopyResourceToTarget(state, dst, src_info);
@@ -5597,9 +5815,28 @@ void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, Resource
 	deferred->assigned = true;
 }
 
+// Only the destinations that merely record a binding or fill a resource can leave the binds pending.
+// Any other one may bind an output over a resource a pending view reads, or change the viewport.
+void ResourceCopyOperation::finalise()
+{
+	keeps_binds = false;
+
+	if (options & ResourceCopyOptions::SET_VIEWPORT)
+		return;
+
+	switch (dst.spec.type) {
+		case ResourceCopyTargetType::SHADER_RESOURCE:
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+		case ResourceCopyTargetType::CUSTOM_RESOURCE:
+		case ResourceCopyTargetType::VERTEX_BUFFER:
+		case ResourceCopyTargetType::INDEX_BUFFER:
+			keeps_binds = true;
+	}
+}
+
 void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -5725,17 +5962,19 @@ struct SlotRangeBindings {
 // Returned views/buffers are AddRef'd like the single slot GetResource().
 static void GetSlotRange(CommandListState *state, ResourceCopyTarget &target, unsigned first, unsigned count, SlotRangeBindings &bindings)
 {
-	ID3D11DeviceContext1 *context = state->mOrigContext1;
+	D3D11StateTracker &tracker = state->mContext->mTracker;
 
 	switch (target.spec.type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		GetShaderResourcesBatch(context, target.spec.shader_type, first, count, (ID3D11ShaderResourceView**)bindings.views);
+		FlushD3D11ScriptSlots(state);
+		GetShaderResourcesBatch(tracker, target.spec.shader_type, first, count, (ID3D11ShaderResourceView**)bindings.views);
 		break;
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
-		GetUnorderedAccessViewsBatch(context, target.spec.shader_type, first, count, (ID3D11UnorderedAccessView**)bindings.views);
+		GetUnorderedAccessViewsBatch(tracker, target.spec.shader_type, first, count, (ID3D11UnorderedAccessView**)bindings.views);
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
-		GetConstantBuffersBatch(context, target.spec.shader_type, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
+		FlushD3D11ScriptSlots(state);
+		GetConstantBuffersBatch(tracker, target.spec.shader_type, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
 		// Same unit conversion as GetResource(): constants -> bytes
 		for (unsigned i = 0; i < count; i++) {
 			bindings.cb_offsets[i] *= 16;
@@ -5747,7 +5986,10 @@ static void GetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 
 static void SetSlotRange(CommandListState *state, ResourceCopyTarget &target, unsigned first, unsigned count, const SlotRangeBindings &bindings)
 {
-	ID3D11DeviceContext1 *context = state->mOrigContext1;
+	D3D11StateTracker &tracker = state->mContext->mTracker;
+
+	// An older pending bind must not be made after this one, over what it binds:
+	FlushD3D11ScriptSlots(state);
 
 	// As in SetResource(): a resolve describes what was bound before this.
 	invalidate_resolved_resources(state);
@@ -5779,18 +6021,18 @@ static void SetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 
 	switch (target.spec.type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		SetShaderResourcesBatch(context, target.spec.shader_type, first, count, (ID3D11ShaderResourceView *const *)bindings.views);
+		SetShaderResourcesBatch(tracker, target.spec.shader_type, first, count, (ID3D11ShaderResourceView *const *)bindings.views);
 		break;
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
-		SetUnorderedAccessViewsBatch(context, target.spec.shader_type, first, count,
+		SetUnorderedAccessViewsBatch(tracker, target.spec.shader_type, first, count,
 				(ID3D11UnorderedAccessView *const *)bindings.views, uav_counters);
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
 		if (cb_regions) {
-			SetConstantBufferRegionsBatch(context, target.spec.shader_type, first, count, bindings.buffers, cb_first, cb_counts);
+			SetConstantBufferRegionsBatch(tracker, target.spec.shader_type, first, count, bindings.buffers, cb_first, cb_counts);
 			break;
 		}
-		SetConstantBuffersBatch(context, target.spec.shader_type, first, count, bindings.buffers);
+		SetConstantBuffersBatch(tracker, target.spec.shader_type, first, count, bindings.buffers);
 		break;
 	}
 }
@@ -6102,7 +6344,7 @@ void SlotRangeCopyOperation::RunFetch(CommandListState *state, unsigned first, u
 
 void SlotRangeCopyOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -6226,7 +6468,7 @@ PoolRangeCopyOperation::Order PoolRangeCopyOperation::CopyOrder(int src_first, i
 
 void PoolRangeCopyOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &as_d3d11_state(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
