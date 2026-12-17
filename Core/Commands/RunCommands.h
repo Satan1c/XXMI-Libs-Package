@@ -34,14 +34,12 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		bool saved_post;
-
 		// The original logged "%S\n" (CommandList.cpp);
 		// ScriptLog carries the whole line, so the newline belongs to the string:
 		context.ScriptLogLine(ini_line);
 
 		if (run_pre_and_post_together) {
-			saved_post = context.post;
+			bool saved_post = context.post;
 			context.post = false;
 			RunScriptProgram(command_list_section->command_list, context, true, ScriptObserver());
 			context.post = true;

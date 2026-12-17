@@ -65,9 +65,6 @@ void OverrideTransition::UpdatePresets()
 
 static float UpdateTransition(OverrideTransitionParam *transition, const std::uint64_t now)
 {
-	std::uint64_t time;
-	float percent;
-
 	if (transition->time == -1)
 		return FLT_MAX;
 
@@ -76,8 +73,8 @@ static float UpdateTransition(OverrideTransitionParam *transition, const std::ui
 		return transition->target;
 	}
 
-	time = now - transition->activation_time;
-	percent = static_cast<float>(time) / transition->time;
+	std::uint64_t time = now - transition->activation_time;
+	float percent = static_cast<float>(time) / transition->time;
 
 	if (percent >= 1.0f) {
 		transition->time = -1;

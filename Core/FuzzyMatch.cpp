@@ -39,13 +39,11 @@ static uint32_t eval_field(const FuzzyMatchOperandType type, const uint32_t val,
 
 bool FuzzyMatch::matches(const uint32_t lhs, const FuzzyResourceDesc &desc, const FuzzyResolution &resolution) const
 {
-	uint32_t effective;
-
 	// Common case:
 	if (op == FuzzyMatchOp::ALWAYS)
 		return true;
 
-	effective = eval_field(rhs_type1, val, desc, resolution);
+	uint32_t effective = eval_field(rhs_type1, val, desc, resolution);
 
 	// Second named field, for match_byte_width = res_width * res_height in RE7
 	effective *= eval_field(rhs_type2, 1, desc, resolution);

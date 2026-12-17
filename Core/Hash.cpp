@@ -96,9 +96,6 @@ uint32_t crc32c(uint32_t seed, const void *buffer, const size_t length)
 
 uint64_t fnv_64_buf(const void *buf, const size_t len)
 {
-	// 64 bit magic FNV-0 and FNV-1 prime
-	constexpr uint64_t FNV_64_PRIME = 0x100000001b3ULL;
-
 	uint64_t hval = 0;
 	const unsigned char *bp = static_cast<const unsigned char*>(buf);
 	const unsigned char *be = bp + len;
@@ -106,6 +103,9 @@ uint64_t fnv_64_buf(const void *buf, const size_t len)
 	// FNV-1 hash each octet of the buffer
 	while (bp < be)
 	{
+		// 64 bit magic FNV-0 and FNV-1 prime
+		constexpr uint64_t FNV_64_PRIME = 0x100000001b3ULL;
+
 		// multiply by the 64 bit FNV magic prime mod 2^64
 		hval *= FNV_64_PRIME;
 		// xor the bottom with the current octet

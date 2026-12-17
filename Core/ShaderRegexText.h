@@ -46,7 +46,6 @@ inline bool find_dcl_end(std::string *asm_text, size_t *dcl_end_pos)
 
 inline bool insert_declarations(std::string *asm_text, const ShaderRegexDeclarations *declarations)
 {
-	std::string insert_str;
 	size_t dcl_end;
 	bool patch = false;
 
@@ -54,7 +53,7 @@ inline bool insert_declarations(std::string *asm_text, const ShaderRegexDeclarat
 		return false;
 
 	for (const std::string &decl : *declarations) {
-		insert_str = std::string("\n") + decl;
+		std::string insert_str = std::string("\n") + decl;
 
 		if (asm_text->find(insert_str + std::string("\n")) != std::string::npos)
 			continue;
@@ -90,12 +89,11 @@ inline unsigned get_dcl_temps(std::string *asm_text)
 
 inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)
 {
-	size_t dcl_temps, dcl_temps_end, dcl_end;
-	std::string insert_str;
+	size_t dcl_temps, dcl_end;
 
 	if (find_dcl_temps(asm_text, &dcl_temps)) {
 		dcl_temps += 11;
-		dcl_temps_end = asm_text->find("\n", dcl_temps);
+		size_t dcl_temps_end = asm_text->find("\n", dcl_temps);
 		asm_text->replace(dcl_temps, dcl_temps_end - dcl_temps, std::to_string(new_val));
 		return true;
 	}
@@ -103,7 +101,7 @@ inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)
 	if (!find_dcl_end(asm_text, &dcl_end))
 		return false;
 
-	insert_str = std::string("\ndcl_temps ") + std::to_string(new_val);
+	std::string insert_str = std::string("\ndcl_temps ") + std::to_string(new_val);
 	asm_text->insert(dcl_end, insert_str);
 
 	return true;
