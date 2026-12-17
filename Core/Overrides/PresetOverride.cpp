@@ -26,9 +26,9 @@ void PresetOverride::Exclude()
 void PresetOverride::Update()
 {
 	if (!active && triggered && !excluded)
-		Override::Activate(true);
+		Activate(true);
 	else if (active && (!triggered || excluded))
-		Override::Deactivate();
+		Deactivate();
 
 	if (unique_triggers_required)
 		triggers_this_frame.clear();

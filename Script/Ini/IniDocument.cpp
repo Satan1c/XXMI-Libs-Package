@@ -30,7 +30,7 @@ namespace {
 std::size_t HashInsensitive(std::wstring_view s)
 {
 	std::wstring l(s.size(), L'\0');
-	std::transform(s.begin(), s.end(), l.begin(), ::towlower);
+	std::transform(s.begin(), s.end(), l.begin(), towlower);
 	return std::hash<std::wstring>()(l);
 }
 
