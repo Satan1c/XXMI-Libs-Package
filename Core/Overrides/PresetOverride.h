@@ -11,7 +11,6 @@ namespace xxmi {
 class PresetOverride : public Override {
 public:
 	PresetOverride() :
-		Override(),
 		unique_triggers_required(0),
 		triggered(false),
 		excluded(false)
