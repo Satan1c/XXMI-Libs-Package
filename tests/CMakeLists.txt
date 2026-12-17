@@ -218,6 +218,19 @@ xxmi_add_test(SoundMathTests
 xxmi_add_test(WavDiagnosisTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavDiagnosisTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Sound/WavDiagnosis.cpp)
+xxmi_add_test(BackgroundWorkerTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BackgroundWorkerTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Threading/BackgroundWorker.cpp
+    LIBS Threads::Threads)
+xxmi_add_test(PendingResultTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingResultTests.cpp
+    LIBS Threads::Threads)
+xxmi_add_test(AsyncApplyBudgetTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AsyncApplyBudgetTests.cpp
+    LIBS Threads::Threads)
+xxmi_add_test(PendingGroupTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingGroupTests.cpp
+    LIBS Threads::Threads)
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)

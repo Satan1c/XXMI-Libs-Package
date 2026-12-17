@@ -1,9 +1,13 @@
 #include "../../../Platform/Windows/Os/lock.h"
 
 #include "../Commands/CommandList.h"
+#include "../Commands/SectionLoadGate.h"
 #include "../globals.h"
+#include "Core/Threading/BackgroundJobLog.h"
+#include "../../../Core/Threading/BackgroundWorker.h"
 
 #include <algorithm>
+#include <vector>
 
 CustomResource::CustomResource() :
 	resource(nullptr),
@@ -136,7 +140,18 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	// file that doesn't exist:
 	if (substantiated)
 		return;
-	substantiated = true;
+
+	// A background read is in flight: the resource stays unbound until its whole group has landed.
+	if (file_requested) {
+		FinishFileRead(mOrigDevice1);
+		return;
+	}
+
+	// An asynchronous load is only substantiated once its read is consumed,
+	// so file_requested, not this flag, tells that the read is already posted:
+	const bool background_load = G->resources.async_resource_load && !ini_desc.filename.empty() && !resource && !view;
+	if (!background_load)
+		substantiated = true;
 
 	// If this custom resource has already been set through other means we
 	// won't overwrite it:
@@ -162,31 +177,49 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	// parameters while probing the hardware before it settles on the one
 	// it will actually use.
 
+	// File loads take the lock themselves, around resource creation only:
+	// file I/O must never run while it is held.
+	if (!ini_desc.filename.empty()) {
+		if (background_load) {
+			StartFileRead();
+			return;
+		}
+
+		LoadFromFile(mOrigDevice1);
+		return;
+	}
+
 	LockResourceCreationMode();
 
-	if (!ini_desc.filename.empty()) {
-		LoadFromFile(mOrigDevice1);
-	} else {
-		switch (ini_desc.override_type) {
-			case CustomResourceType::BUFFER:
-			case CustomResourceType::STRUCTURED_BUFFER:
-			case CustomResourceType::RAW_BUFFER:
-				SubstantiateBuffer(mOrigDevice1, nullptr, 0);
-				break;
-			case CustomResourceType::TEXTURE1D:
-				SubstantiateTexture1D(mOrigDevice1);
-				break;
-			case CustomResourceType::TEXTURE2D:
-			case CustomResourceType::CUBE:
-				SubstantiateTexture2D(mOrigDevice1);
-				break;
-			case CustomResourceType::TEXTURE3D:
-				SubstantiateTexture3D(mOrigDevice1);
-				break;
-		}
+	switch (ini_desc.override_type) {
+		case CustomResourceType::BUFFER:
+		case CustomResourceType::STRUCTURED_BUFFER:
+		case CustomResourceType::RAW_BUFFER:
+			SubstantiateBuffer(mOrigDevice1, nullptr, 0);
+			break;
+		case CustomResourceType::TEXTURE1D:
+			SubstantiateTexture1D(mOrigDevice1);
+			break;
+		case CustomResourceType::TEXTURE2D:
+		case CustomResourceType::CUBE:
+			SubstantiateTexture2D(mOrigDevice1);
+			break;
+		case CustomResourceType::TEXTURE3D:
+			SubstantiateTexture3D(mOrigDevice1);
+			break;
 	}
 
 	UnlockResourceCreationMode();
+}
+
+// The creation tail of both buffer loaders: the lock, the buffer and the size it was created with.
+void CustomResource::SubstantiateLoadedBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
+{
+	LockResourceCreationMode();
+	SubstantiateBuffer(mOrigDevice1, buf, size);
+	UnlockResourceCreationMode();
+
+	buf_size = (UINT)size;
 }
 
 void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
@@ -213,9 +246,7 @@ void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 		goto out_delete;
 	}
 
-	SubstantiateBuffer(mOrigDevice1, &buf, size);
-
-	buf_size = (UINT)size;
+	SubstantiateLoadedBuffer(mOrigDevice1, &buf, size);
 
 	// TODO: Research for possible usefulness of RAM caching of loaded files.
 	//if(G->resources.track_region_hashes)
@@ -228,45 +259,44 @@ out_close:
 	CloseHandle(f);
 }
 
-bool CustomResource::HasPNGsRGBChunk(wstring filename)
+bool CustomResource::HasPNGsRGBChunk(std::span<const uint8_t> data)
 {
-	FILE *f = nullptr;
-	_wfopen_s(&f, filename.c_str(), L"rb");
-	if (f != nullptr) {
-		unsigned char signature[8];
-		fread(signature, 1, 8, f);
-		if (memcmp(signature, "\x89PNG\r\n\x1a\n", 8) == 0) { // File is png
-			unsigned char chunk_size[4], chunk_type[4];
-			uint32_t chunk_size_int;
-			while (true) {
-				if (!fread(chunk_size, 1, 4, f)) break; // Read chunk size or break from loop on read failure
-				chunk_size_int = ((uint32_t)chunk_size[0] << 24) |
-								 ((uint32_t)chunk_size[1] << 16) |
-								 ((uint32_t)chunk_size[2] << 8)  |
-								 chunk_size[3];
-				if (!fread(chunk_type, 1, 4, f)) break; // Read chunk type or break from loop on read failure
-				if (memcmp(chunk_type, "sRGB", 4) == 0) { // sRGB found
-					fclose(f);
-					return true;
-				} else if (memcmp(chunk_type, "IDAT", 4) == 0) { // IDAT found
-					break;
-				}
-				fseek(f, chunk_size_int + 4, SEEK_CUR);
-			}
-		}
-		fclose(f);
+	static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+	static const size_t CHUNK_HEADER_SIZE = 8; // Length and type
+	static const size_t CHUNK_CRC_SIZE = 4;
+	size_t pos = sizeof(signature);
+
+	if (data.size() < pos || memcmp(data.data(), signature, sizeof(signature)) != 0)
+		return false; // Not a png
+
+	// Chunk headers are checked against the end of the data, since the bytes may be a truncated file
+	while (data.size() - pos >= CHUNK_HEADER_SIZE) {
+		const uint8_t *chunk_size = &data[pos];
+		const uint8_t *chunk_type = chunk_size + 4;
+		uint32_t chunk_size_int = ((uint32_t)chunk_size[0] << 24) |
+								  ((uint32_t)chunk_size[1] << 16) |
+								  ((uint32_t)chunk_size[2] << 8)  |
+								  chunk_size[3];
+		if (memcmp(chunk_type, "sRGB", 4) == 0) // sRGB found
+			return true;
+		if (memcmp(chunk_type, "IDAT", 4) == 0) // IDAT found
+			break;
+		pos += CHUNK_HEADER_SIZE;
+		if (data.size() - pos < (uint64_t)chunk_size_int + CHUNK_CRC_SIZE)
+			break;
+		pos += chunk_size_int + CHUNK_CRC_SIZE;
 	}
 	return false;
 }
 
-DirectX::WIC_LOADER_FLAGS CustomResource::GetWICFlags(wstring filename)
+DirectX::WIC_LOADER_FLAGS CustomResource::GetWICFlags(std::span<const uint8_t> data)
 {
 	switch (ini_desc.override_color_space) {
 		case CustomColorSpace::LINEAR:
 		case CustomColorSpace::SRGB:
 			return (DirectX::WIC_LOADER_FLAGS) ini_desc.override_color_space;
 		default:
-			if (G->runtime.gForceDetectColorSpace && HasPNGsRGBChunk(filename))
+			if (G->runtime.gForceDetectColorSpace && HasPNGsRGBChunk(data))
 				return DirectX::WIC_LOADER_FLAGS::WIC_LOADER_FORCE_SRGB;
 	}
 	return DirectX::WIC_LOADER_FLAGS::WIC_LOADER_DEFAULT;
@@ -283,7 +313,60 @@ DirectX::DDS_LOADER_FLAGS CustomResource::GetDDSFlags()
 	}
 }
 
-void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
+// open_failed tells a missing file from a failed read, which the buffer loaders word differently.
+static HRESULT ReadFileToMemory(const wstring &filename, std::vector<uint8_t> &data, bool *open_failed = nullptr)
+{
+	LARGE_INTEGER size;
+	DWORD read_size;
+	HRESULT hr = S_OK;
+
+	HANDLE f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (f == INVALID_HANDLE_VALUE) {
+		if (open_failed)
+			*open_failed = true;
+		return HRESULT_FROM_WIN32(GetLastError());
+	}
+
+	if (!GetFileSizeEx(f, &size))
+		hr = HRESULT_FROM_WIN32(GetLastError());
+	else if (size.QuadPart > MAXDWORD)
+		hr = HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+
+	if (SUCCEEDED(hr)) {
+		data.resize((size_t)size.QuadPart);
+		if (!ReadFile(f, data.data(), (DWORD)size.QuadPart, &read_size, 0))
+			hr = HRESULT_FROM_WIN32(GetLastError());
+		else if (read_size != size.QuadPart)
+			hr = HRESULT_FROM_WIN32(ERROR_HANDLE_EOF);
+	}
+
+	CloseHandle(f);
+	return hr;
+}
+
+// Reads the file first so that only resource creation runs under the lock.
+// A caller that already has the bytes passes them as preread.
+template <typename CreateFn>
+static HRESULT CreateFromFileData(const wstring &filename, std::vector<uint8_t> *preread, CreateFn create)
+{
+	std::vector<uint8_t> data;
+	HRESULT hr = S_OK;
+
+	if (preread)
+		data = std::move(*preread);
+	else
+		hr = ReadFileToMemory(filename, data);
+	if (FAILED(hr))
+		return hr;
+
+	LockResourceCreationMode();
+	hr = create(data);
+	UnlockResourceCreationMode();
+
+	return hr;
+}
+
+void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1, std::vector<uint8_t> *preread)
 {
 	wstring ext;
 	HRESULT hr;
@@ -321,19 +404,24 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	// Needs to be called at some point before CreateXXXTextureFromFile:
 	EnsureCOM();
 
+	// All file I/O happens before the lock.
 	ext = ini_desc.filename.substr(ini_desc.filename.rfind(L"."));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", ini_desc.filename.c_str(), bind_flags);
-		hr = DirectX::CreateDDSTextureFromFileEx(mOrigDevice1,
-				ini_desc.filename.c_str(), 0,
-				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-				GetDDSFlags(), &resource, nullptr, nullptr);
+		hr = CreateFromFileData(ini_desc.filename, preread, [&](std::vector<uint8_t> &data) {
+			return DirectX::CreateDDSTextureFromMemoryEx(mOrigDevice1,
+					data.data(), data.size(), 0,
+					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
+					GetDDSFlags(), &resource, nullptr, nullptr);
+		});
 	} else {
 		LogInfoW(L"Loading custom resource %s as WIC, bind_flags=0x%03x\n", ini_desc.filename.c_str(), bind_flags);
-		hr = DirectX::CreateWICTextureFromFileEx(mOrigDevice1,
-				ini_desc.filename.c_str(), 0,
-				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
-				GetWICFlags(ini_desc.filename), &resource, nullptr);
+		hr = CreateFromFileData(ini_desc.filename, preread, [&](std::vector<uint8_t> &data) {
+			return DirectX::CreateWICTextureFromMemoryEx(mOrigDevice1,
+					data.data(), data.size(), 0,
+					D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
+					GetWICFlags(data), &resource, nullptr);
+		});
 	}
 	if (SUCCEEDED(hr)) {
 		device = mOrigDevice1;
@@ -342,6 +430,148 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 		// format = ...
 	} else
 		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", ini_desc.filename.c_str(), hr);
+}
+
+// Any epoch will do: a reload drops the group instead of invalidating it.
+static const uint64_t FILE_READ_EPOCH = 0;
+
+// Captures the group, never a resource, which a reload may free first.
+static void read_group_member(const std::shared_ptr<CustomResourceFileGroup> &group, size_t member)
+{
+	CustomResourceFileData file;
+
+	// An escaped exception still completes the member, as a failed read, or its whole group would stay pending for good.
+	// It then goes on to the worker's error logger:
+	try {
+		file.hr = ReadFileToMemory(group->filenames[member], file.data, &file.open_failed);
+	} catch (...) {
+		group->reads.Complete(member, FILE_READ_EPOCH, CustomResourceFileData());
+		throw;
+	}
+
+	group->reads.Complete(member, FILE_READ_EPOCH, std::move(file));
+}
+
+static void post_group_reads(const std::shared_ptr<CustomResourceFileGroup> &group)
+{
+	install_background_job_error_logger();
+
+	for (size_t member = 0; member < group->filenames.size(); member++)
+		xxmi::core::background_worker().Post([group, member] { read_group_member(group, member); });
+}
+
+void group_custom_resource_reads(const std::vector<CustomResource*> &members)
+{
+	std::vector<wstring> names;
+
+	for (const CustomResource *member : members)
+		names.push_back(member->ini_desc.filename);
+
+	auto group = std::make_shared<CustomResourceFileGroup>(std::move(names));
+	for (size_t i = 0; i < members.size(); i++) {
+		members[i]->file_group = group;
+		members[i]->file_group_index = i;
+	}
+}
+
+// Starts the file's read and applies it within the frame budget, as a first use would.
+// A finished read counts, whether or not it produced a resource: a missing file must not hold anything back.
+bool CustomResource::AdvanceFileLoad(ID3D11Device *mOrigDevice1, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags)
+{
+	if (ini_desc.filename.empty())
+		return true;
+
+	Substantiate(mOrigDevice1, bind_flags, misc_flags);
+	return substantiated;
+}
+
+void CustomResource::StartFileRead()
+{
+	LogInfoW(L"Reading custom resource %s in the background\n", ini_desc.filename.c_str());
+
+	// Not part of a mod's group (a pool element, or reset since): reads alone.
+	if (!file_group)
+		group_custom_resource_reads({this});
+
+	file_requested = true;
+
+	// The first member to ask reads for all of them, so the group lands in one go:
+	if (file_group->reads.TryStart())
+		post_group_reads(file_group);
+}
+
+static bool is_buffer_type(CustomResourceType type)
+{
+	return type == CustomResourceType::BUFFER
+		|| type == CustomResourceType::STRUCTURED_BUFFER
+		|| type == CustomResourceType::RAW_BUFFER;
+}
+
+bool CustomResource::IsBuffer() const
+{
+	return is_buffer_type(ini_desc.override_type);
+}
+
+// Same warnings as the synchronous loaders give for a file that could not be read.
+static void report_file_read_failure(CustomResourceType type, const wstring &filename, const CustomResourceFileData &file)
+{
+	if (!is_buffer_type(type))
+		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", filename.c_str(), file.hr);
+	else if (file.open_failed)
+		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", filename.c_str(), HRESULT_CODE(file.hr));
+	else
+		LogOverlayW(LOG_WARNING, L"Error reading custom buffer from file %ls\n", filename.c_str());
+}
+
+void CustomResource::CreateBufferFromData(ID3D11Device *mOrigDevice1, const std::vector<uint8_t> &data)
+{
+	DWORD size = (DWORD)data.size();
+
+	// malloc, because SubstantiateBuffer may realloc it to the overridden size:
+	void *buf = malloc(size);
+	if (!buf) {
+		LogOverlayW(LOG_DIRE, L"Out of memory loading %ls\n", ini_desc.filename.c_str());
+		return;
+	}
+	memcpy(buf, data.data(), size);
+
+	SubstantiateLoadedBuffer(mOrigDevice1, &buf, size);
+
+	free(buf);
+}
+
+// Creates the resource from the bytes once the worker has read them.
+// The creation is the synchronous path's, on this thread and under its lock.
+void CustomResource::FinishFileRead(ID3D11Device *mOrigDevice1)
+{
+	CustomResourceFileData file;
+	auto &reads = file_group->reads;
+
+	// A finished group over the frame budget stays unloaded like one still reading.
+	// Once its first member is let through the rest follow, so the group still appears together.
+	if (!reads.AllComplete() || !G->async_apply_budget.begin(reads.Admission()))
+		return;
+
+	if (reads.Take(file_group_index, FILE_READ_EPOCH, &file) == CustomResourceFileReads::TakeStatus::PENDING)
+		return;
+	file_group.reset();
+	file_requested = false;
+
+	substantiated = true;
+
+	// Set through other means while the read was running:
+	if (resource || view)
+		return;
+
+	if (FAILED(file.hr)) {
+		report_file_read_failure(ini_desc.override_type, ini_desc.filename, file);
+		return;
+	}
+
+	if (is_buffer_type(ini_desc.override_type))
+		CreateBufferFromData(mOrigDevice1, file.data);
+	else
+		LoadFromFile(mOrigDevice1, &file.data);
 }
 
 void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
@@ -616,8 +846,14 @@ void CustomResource::ResetRuntimeState()
 
 	device = nullptr;
 
+	// An unfinished read must not land in the reset resource:
+	file_group.reset();
+	file_requested = false;
+
 	is_null = false;
 	substantiated = false;
+
+	BumpLoadGateGeneration();
 
 	copies_this_frame = 0;
 	frame_no = 0;

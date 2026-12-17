@@ -61,8 +61,10 @@ add_library(xxmi_core STATIC
   Core/Hunting/HuntingToggles.cpp
   Core/Hunting/TuneValues.cpp
   Core/Hunting/MarkingModeCycle.cpp
-  Core/Hunting/HuntingBuffers.cpp)
-target_link_libraries(xxmi_core PUBLIC xxmi_portable)
+  Core/Hunting/HuntingBuffers.cpp
+  Core/Threading/BackgroundWorker.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(xxmi_core PUBLIC xxmi_portable Threads::Threads)
 
 add_library(xxmi_script STATIC
   Core/Runtime/ScriptProgram.cpp
