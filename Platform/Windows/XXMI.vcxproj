@@ -85,6 +85,10 @@
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundOperand.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundLookup.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.cpp" />
@@ -97,6 +101,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11CursorState.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp" />
+    <ClCompile Include="..\..\Core\Threading\BackgroundJobLog.cpp" />
     <ClCompile Include="Os\cursor.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\d3d11.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\d3d11on12.cpp" />
@@ -220,6 +225,7 @@
     <ClCompile Include="..\..\Core\Hunting\TuneValues.cpp" />
     <ClCompile Include="..\..\Core\Hunting\MarkingModeCycle.cpp" />
     <ClCompile Include="..\..\Core\Hunting\HuntingBuffers.cpp" />
+    <ClCompile Include="..\..\Core\Threading\BackgroundWorker.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -259,6 +265,7 @@
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\runtime.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\WindowsSDK\um\d3d11TokenizedProgramFormat.hpp" />
     <ClInclude Include="..\..\Graphics\DirectX11\util.h" />
+    <ClInclude Include="..\..\Core\Threading\BackgroundJobLog.h" />
     <ClInclude Include="..\..\Graphics\Common\version.h" />
     <ClInclude Include="..\..\Graphics\Common\util_min.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.h" />
@@ -284,6 +291,10 @@
     <ClInclude Include="Os\DirectoryEntries.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundOperand.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundLookup.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.h" />
@@ -371,6 +382,7 @@
     <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
     <ClInclude Include="..\..\Script\Ini\IniParser.h" />
     <ClInclude Include="..\..\Core\Runtime\ExecutionContext.h" />
+    <ClInclude Include="..\..\Core\Runtime\LoadGate.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptProgram.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptRuntime.h" />
     <ClInclude Include="..\..\Core\Runtime\RuntimeBackend.h" />
@@ -457,6 +469,10 @@
     <ClInclude Include="..\..\Core\Hunting\HuntingBuffers.h" />
     <ClInclude Include="..\..\Core\Hunting\SelectionCycle.h" />
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h" />
+    <ClInclude Include="..\..\Core\Threading\AsyncApplyBudget.h" />
+    <ClInclude Include="..\..\Core\Threading\BackgroundWorker.h" />
+    <ClInclude Include="..\..\Core\Threading\PendingGroup.h" />
+    <ClInclude Include="..\..\Core\Threading\PendingResult.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Root\DirectX11.rc" />

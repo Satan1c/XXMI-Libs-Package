@@ -6,6 +6,7 @@ void ScriptProgram::clear()
 {
 	commands.clear();
 	static_vars.clear();
+	load_gate.reset();
 }
 
 bool ScriptProgram::SetSourceCommandList(ScriptProgram* src)
