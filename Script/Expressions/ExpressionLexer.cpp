@@ -191,7 +191,6 @@ size_t FindResourceCopyTargetTokenEnd(std::wstring_view str, size_t start)
 			if (i + 1 < end && str[i + 1] == L'>')
 			{
 				++i; // Consume '>'.
-				continue;
 			}
 			// Allow hyphen as part of identifier.
 			continue;

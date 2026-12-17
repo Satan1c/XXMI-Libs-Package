@@ -70,7 +70,6 @@ public:
 			default:
 				if (reset_pool)
 					reset_pool(context);
-				return;
 			}
 		}
 	}

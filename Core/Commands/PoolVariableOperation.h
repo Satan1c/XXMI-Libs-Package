@@ -63,7 +63,6 @@ public:
 		case TargetKind::POOL: {
 			const unsigned size = get_pool_size();
 			SetAllPoolVariables(context, expression->evaluate(context), size, analyse);
-			return;
 		}
 		}
 	}

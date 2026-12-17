@@ -45,7 +45,6 @@ public:
 		case SourceKind::EMPTY:
 			if (reset_filter)
 				reset_filter(context);
-			return;
 		}
 	}
 };

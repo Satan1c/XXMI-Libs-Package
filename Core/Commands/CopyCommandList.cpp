@@ -44,7 +44,6 @@ void CopyCommandListCommand::run(ExecutionContext &context)
 				+ L"` <=> `" + src->post_command_list.ini_section + L"`\n").c_str());
 		// Cyclic reference encountered. Enter "failed" state.
 		failed_root = src->command_list.ResolveCommandList();  // Both pre and post are synced.
-		return;
 	}
 }
 
