@@ -74,63 +74,14 @@ static void invalidate_resolved_resources(CommandListState *state)
 	state->resolved_count = 0;
 }
 
-// Drops the resolves a bind to one t or cb slot makes stale, and keeps the rest.
-// "this" goes too, since it may be a view of the same slot.
-// A dropped entry in the middle leaves a hole that is only reused once the entries after it are gone.
-static void invalidate_resolved_slot(CommandListState *state, ResourceCopyTargetType type, wchar_t shader_type, unsigned slot)
-{
-	for (unsigned i = 0; i < state->resolved_count; i++) {
-		const ResolvedResourceKey &key = state->resolved_resources[i].key;
-
-		if (key.type == ResourceCopyTargetType::THIS_RESOURCE
-				|| (key.type == type && key.shader_type == shader_type && key.slot == slot))
-			state->resolved_resources[i].Release();
-	}
-
-	while (state->resolved_count && state->resolved_resources[state->resolved_count - 1].key.type == ResourceCopyTargetType::INVALID)
-		state->resolved_count--;
-}
-
 // Drops every resolve on the way in and again when it goes out of scope,
 // for a function that binds, has more than one way out and evaluates expressions in between.
-// OWN_SLOT is for a bind that drops only the resolves of its own slot, which it does itself.
-enum class ResolvedInvalidation { ALL, OWN_SLOT };
-
 struct InvalidateResolvedAround {
 	CommandListState *state;
-	bool enabled;
 
-	InvalidateResolvedAround(CommandListState *state, ResolvedInvalidation mode) : state(state), enabled(mode == ResolvedInvalidation::ALL)
-	{
-		if (enabled)
-			invalidate_resolved_resources(state);
-	}
-	~InvalidateResolvedAround()
-	{
-		if (enabled)
-			invalidate_resolved_resources(state);
-	}
+	explicit InvalidateResolvedAround(CommandListState *state) : state(state) { invalidate_resolved_resources(state); }
+	~InvalidateResolvedAround() { invalidate_resolved_resources(state); }
 };
-
-// A cb bind the runtime may have rejected is dropped from the cache by the flush,
-// so the resolves of that slot are as stale as after a write.
-struct ResolvedSlotInvalidator : SlotCache::DropListener {
-	CommandListState *state;
-
-	ResolvedSlotInvalidator(CommandListState *state) : state(state) {}
-
-	void OnSlotDropped(wchar_t shader_type, unsigned slot) override
-	{
-		invalidate_resolved_slot(state, ResourceCopyTargetType::CONSTANT_BUFFER, shader_type, slot);
-	}
-};
-
-void FlushD3D11ScriptSlots(CommandListState *state)
-{
-	ResolvedSlotInvalidator invalidator(state);
-
-	state->slot_cache->Flush(state->mOrigContext1, invalidator);
-}
 
 #pragma endregion ResolvedResourceInvalidation
 
@@ -300,9 +251,6 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 		// add a special command for that particular case, but would be
 		// nice if this sort of thing worked more generally.
 	} while (making_progress);
-
-	for (CommandList *command_list : registered_command_lists)
-		merge_shader_resource_batches(command_list);
 
 	Profiling::update_cto_warning(!ignore_cto_post);
 
@@ -659,8 +607,6 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 
 	// Ensure IniParams are visible:
 	FlushD3D11ScriptState(state);
-
-	FlushD3D11ScriptSlots(state);
 
 	Profiling::injected_draw_calls++;
 
@@ -1449,10 +1395,7 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 
 	mOrigContext1->RSSetViewports(num_viewports, saved_viewports);
 
-	// Rebinding the outputs unbinds any t slot that views them, so a pending write has to land first:
-	FlushD3D11ScriptSlots(state);
 	restore_om_state(mOrigContext1, &om_state);
-	state->slot_cache->OnOutputsChanged();
 
 	// restore_om_state() rebinds the render targets, the depth target and the UAVs with one OMSetRenderTargetsAndUnorderedAccessViews() of its own,
 	// so it is the one bind in a command list run that does not pass through SetResource().
@@ -2051,7 +1994,7 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 
 		// PSGetShaderResources AddRefs each returned non-null view.
 		// These references are retained by the cache until next SnapshotInitialTextures or Clear.
-		state->slot_cache->GetShaderResources(state->mOrigContext1, L'p', first, count, initial_textures.data() + first);
+		state->mOrigContext1->PSGetShaderResources(first, count, initial_textures.data() + first);
 
 		// Initialize the best Hamming distance for each captured, non-null initial SRV.
 		// A value of 65 means no filter has matched yet.
@@ -2562,11 +2505,10 @@ static void release_slots(T **array, unsigned count, unsigned keep = UINT_MAX)
 
 // D3D11 splits most of the pipeline per shader stage,
 // as six near-identical methods where one with a stage argument would have done.
-// The u slot reads and binds go through the wrappers below,
+// The t, u and cb slot reads and binds go through the wrappers below,
 // so that a stage is spelled out once instead of in each caller:
 // a single slot passes a count of 1,
 // and the slot range batches pass the whole range, hence the names.
-// The t and cb slots go through SlotCache, which does the same.
 //
 // A stage with no slots of that kind is rejected at parse time,
 // so reaching one here is a bug and is reported as such.
@@ -2574,6 +2516,88 @@ static void release_slots(T **array, unsigned count, unsigned keep = UINT_MAX)
 static void LogUnknownShaderType(wchar_t shader_type)
 {
 	LogOverlay(LOG_DIRE, "BUG: Unknown shader type: \"%C\"\n", shader_type);
+}
+
+static void GetConstantBuffersBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer **buffers, UINT *cb_offsets, UINT *cb_sizes)
+{
+	switch (shader_type) {
+		case L'v': context->VSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
+		case L'h': context->HSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
+		case L'd': context->DSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
+		case L'g': context->GSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
+		case L'p': context->PSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
+		case L'c': context->CSGetConstantBuffers1(first, count, buffers, cb_offsets, cb_sizes); break;
+		default: LogUnknownShaderType(shader_type); break;
+	}
+}
+
+static void SetConstantBuffersBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer *const *buffers)
+{
+	switch (shader_type) {
+		case L'v': context->VSSetConstantBuffers(first, count, buffers); break;
+		case L'h': context->HSSetConstantBuffers(first, count, buffers); break;
+		case L'd': context->DSSetConstantBuffers(first, count, buffers); break;
+		case L'g': context->GSSetConstantBuffers(first, count, buffers); break;
+		case L'p': context->PSSetConstantBuffers(first, count, buffers); break;
+		case L'c': context->CSSetConstantBuffers(first, count, buffers); break;
+		default: LogUnknownShaderType(shader_type); return;
+	}
+
+	Profiling::constant_buffer_bind_calls++;
+	Profiling::constant_buffer_slots_bound += count;
+}
+
+// Binds a window of each buffer rather than all of it, in constants of 16 bytes.
+// A driver may refuse to support constant buffer offsetting,
+// so this is only used where a region was actually asked for.
+static void SetConstantBufferRegionsBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer *const *buffers, const UINT *cb_first, const UINT *cb_counts)
+{
+	switch (shader_type) {
+		case L'v': context->VSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case L'h': context->HSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case L'd': context->DSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case L'g': context->GSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case L'p': context->PSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		case L'c': context->CSSetConstantBuffers1(first, count, buffers, cb_first, cb_counts); break;
+		default: LogUnknownShaderType(shader_type); return;
+	}
+
+	Profiling::constant_buffer_bind_calls++;
+	Profiling::constant_buffer_slots_bound += count;
+}
+
+static void GetShaderResourcesBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+		ID3D11ShaderResourceView **views)
+{
+	switch (shader_type) {
+		case L'v': context->VSGetShaderResources(first, count, views); break;
+		case L'h': context->HSGetShaderResources(first, count, views); break;
+		case L'd': context->DSGetShaderResources(first, count, views); break;
+		case L'g': context->GSGetShaderResources(first, count, views); break;
+		case L'p': context->PSGetShaderResources(first, count, views); break;
+		case L'c': context->CSGetShaderResources(first, count, views); break;
+		default: LogUnknownShaderType(shader_type); break;
+	}
+}
+
+static void SetShaderResourcesBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
+		ID3D11ShaderResourceView *const *views)
+{
+	switch (shader_type) {
+		case L'v': context->VSSetShaderResources(first, count, views); break;
+		case L'h': context->HSSetShaderResources(first, count, views); break;
+		case L'd': context->DSSetShaderResources(first, count, views); break;
+		case L'g': context->GSSetShaderResources(first, count, views); break;
+		case L'p': context->PSSetShaderResources(first, count, views); break;
+		case L'c': context->CSSetShaderResources(first, count, views); break;
+		default: LogUnknownShaderType(shader_type); return;
+	}
+
+	Profiling::shader_resource_bind_calls++;
+	Profiling::shader_resource_slots_bound += count;
 }
 
 // Only the pixel and compute stages have UAV slots,
@@ -2688,7 +2712,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		info->offset = 0;
 		info->size = 0;
 
-		state->slot_cache->GetConstantBuffers(mOrigContext1, spec.shader_type, slot, 1, &buf, &info->offset, &info->size);
+		GetConstantBuffersBatch(mOrigContext1, spec.shader_type, slot, 1, &buf, &info->offset, &info->size);
 
 		// Derive data offset in bytes from FirstConstant, where each constant is 16 bytes long (4 * 32-bit components).
 		// FirstConstant specifies index of the first constant of CB region that is currently visible to shaders (bound via VSSetConstantBuffers1).
@@ -2700,7 +2724,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		return buf;
 	}
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		state->slot_cache->GetShaderResources(mOrigContext1, spec.shader_type, slot, 1, &resource_view);
+		GetShaderResourcesBatch(mOrigContext1, spec.shader_type, slot, 1, &resource_view);
 		return resource_from_view(resource_view, info);
 
 	// TODO: case ResourceCopyTargetType::SAMPLER: // Not an ID3D11Resource, need to think about this one
@@ -2941,9 +2965,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	// Whatever a resolve made earlier in this run says about a slot, it no longer says it after this.
 	// Also on the way in, since ResolveSlot() and the custom resource lookup below evaluate expressions of their own,
 	// and one of them could resolve a slot or pool that the copy before this has just replaced:
-	// (a t or cb slot is the exception, which only drops the resolves of its own slot, below)
-	bool cached_slot = spec.type == ResourceCopyTargetType::CONSTANT_BUFFER || spec.type == ResourceCopyTargetType::SHADER_RESOURCE;
-	InvalidateResolvedAround invalidate(state, cached_slot ? ResolvedInvalidation::OWN_SLOT : ResolvedInvalidation::ALL);
+	InvalidateResolvedAround invalidate(state);
 
 	ID3D11Buffer *buf = nullptr;
 	ID3D11ShaderResourceView *resource_view = nullptr;
@@ -2959,17 +2981,6 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	if (slot == UINT_MAX)
 		return;
 
-	if (cached_slot)
-		invalidate_resolved_slot(state, spec.type, spec.shader_type, slot);
-
-	// Binding an output unbinds the t slots that view it, so t writes pending until now must land before it:
-	bool output_bind = spec.type == ResourceCopyTargetType::STREAM_OUTPUT
-		|| spec.type == ResourceCopyTargetType::RENDER_TARGET
-		|| spec.type == ResourceCopyTargetType::DEPTH_STENCIL_TARGET
-		|| spec.type == ResourceCopyTargetType::UNORDERED_ACCESS_VIEW;
-	if (output_bind)
-		FlushD3D11ScriptSlots(state);
-
 	switch(spec.type) {
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
 
@@ -2978,7 +2989,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		if (!binding.size) {
 			if (binding.offset > 0)
 				LogOverlayW(LOG_DIRE, L"BUG: SetResource called with offset=%d but buf_size=0 for CONSTANT_BUFFER, falling back to plugging the entire buffer\n", binding.offset);
-			state->slot_cache->SetConstantBuffers(spec.shader_type, slot, 1, &buf, &cb_first, &cb_count);
+			SetConstantBuffersBatch(mOrigContext1, spec.shader_type, slot, 1, &buf);
 			return;
 		}
 
@@ -2989,12 +3000,12 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		// NumConstants define length of CB region in constants that is currently visible to shaders (bound via VSSetConstantBuffers1).
 		cb_count = binding.size / 16;
 
-		state->slot_cache->SetConstantBuffers(spec.shader_type, slot, 1, &buf, &cb_first, &cb_count);
+		SetConstantBufferRegionsBatch(mOrigContext1, spec.shader_type, slot, 1, &buf, &cb_first, &cb_count);
 		return;
 
 	case ResourceCopyTargetType::SHADER_RESOURCE:
 		resource_view = (ID3D11ShaderResourceView*)binding.view;
-		state->slot_cache->SetShaderResources(mOrigContext1, spec.shader_type, slot, 1, &resource_view);
+		SetShaderResourcesBatch(mOrigContext1, spec.shader_type, slot, 1, &resource_view);
 		break;
 
 	// TODO: case ResourceCopyTargetType::SAMPLER: // Not an ID3D11Resource, need to think about this one
@@ -3062,9 +3073,6 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		// set from elsewhere.
 		break;
 	}
-
-	if (output_bind)
-		state->slot_cache->OnOutputsChanged();
 }
 
 D3D11_BIND_FLAG ResourceCopyTarget::BindFlags(CommandListState *state, D3D11_RESOURCE_MISC_FLAG *misc_flags)
@@ -5275,7 +5283,7 @@ static ID3D11View* UsableRefView(ResourceCopyTarget *dst, CommandListState *stat
 //      CopyToCachedResource()  copy: into a resource of our own
 //      ReferenceSource()       ref: the source resource itself
 //      BindCopyResult()        creates the view the slot needs, then binds
-//       SetOrDeferResource()   binds now, or hands the binding to a batch
+//       SetOrDeferResource()   binds now, or hands the binding to a slot range
 //
 // Two references are in play throughout.
 // The source's is held by whoever resolved it;
@@ -5576,8 +5584,8 @@ void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, Resource
 		return;
 	}
 
-	// Inside a batch the slot is set once at the end of the run,
-	// so the binding is handed back with references of its own for the batch:
+	// Inside a slot range the slot is set once with the rest of the range,
+	// so the binding is handed back with references of its own for the range:
 	if (binding.resource)
 		binding.resource->AddRef();
 	if (binding.view)
@@ -5587,15 +5595,6 @@ void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, Resource
 	deferred->offset = binding.offset;
 	deferred->size = binding.size;
 	deferred->assigned = true;
-}
-
-void ResourceCopyOperation::RunWithSource(CommandListState *state, ID3D11Resource *src_resource, ID3D11View *src_view)
-{
-	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
-
-	// Same as run() for a pipeline slot source:
-	// GetResource() returns it without stride/offset/format/size.
-	CopyResourceToResource(state, ResourceCopyInfo(src_resource, src_view));
 }
 
 void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
@@ -5637,496 +5636,6 @@ void ResourceCopyOperation::CopyResolvedSource(CommandListState *state, const Re
 }
 
 #pragma endregion ResourceCopyOperation
-
-
-#pragma region ShaderResourceBatches
-
-void ShaderResourceBindBatch::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = &as_d3d11_state(context);
-
-	ID3D11ShaderResourceView *views[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT] = {};
-
-	COMMAND_LIST_LOG(state, "batched %lcs-t%u..%u {\n", shader_type, first_slot, first_slot + count - 1);
-
-	if (prefetch_current_bindings)
-		state->slot_cache->GetShaderResources(state->mOrigContext1, shader_type, first_slot, count, views);
-
-	for (auto &op : operations) {
-		DeferredBinding binding;
-
-		op->deferred = &binding;
-		op->run(context);
-		op->deferred = nullptr;
-
-		if (!binding.assigned)
-			continue; // unless_null with a null source keeps the current binding
-
-		// Only the view is bound to a t slot:
-		if (binding.resource)
-			binding.resource->Release();
-
-		// Through BatchTarget(), not dst:
-		// a folded if/elif/else chain leaves its own dst unset,
-		// and the slot it drives is its branches'.
-		// Reading dst here would index from slot 0:
-		unsigned i = op->BatchTarget(BatchDirection::Bind).spec.slot - first_slot;
-		if (views[i])
-			views[i]->Release();
-		views[i] = (ID3D11ShaderResourceView*)binding.view;
-	}
-
-	state->slot_cache->SetShaderResources(state->mOrigContext1, shader_type, first_slot, count, views);
-	invalidate_resolved_resources(state);
-
-	for (unsigned i = 0; i < count; i++) {
-		if (views[i])
-			views[i]->Release();
-	}
-
-	COMMAND_LIST_LOG(state, "%s\n", "}");
-}
-
-void ShaderResourceFetchBatch::run(xxmi::ExecutionContext &context)
-{
-	CommandListState *state = &as_d3d11_state(context);
-
-	ID3D11ShaderResourceView *views[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT] = {};
-
-	COMMAND_LIST_LOG(state, "batched %lcs-t%u..%u {\n", shader_type, first_slot, first_slot + count - 1);
-
-	state->slot_cache->GetShaderResources(state->mOrigContext1, shader_type, first_slot, count, views);
-
-	for (auto &op : operations) {
-		// Through BatchTarget(), not src,
-		// for the reason the bind batch gives above:
-		ID3D11ShaderResourceView *view = views[op->BatchTarget(BatchDirection::Fetch).spec.slot - first_slot];
-		ID3D11Resource *resource = nullptr;
-
-		if (view)
-			view->GetResource(&resource);
-
-		op->RunWithSource(state, resource, view);
-
-		if (resource)
-			resource->Release();
-	}
-
-	for (unsigned i = 0; i < count; i++) {
-		if (views[i])
-			views[i]->Release();
-	}
-
-	COMMAND_LIST_LOG(state, "%s\n", "}");
-}
-
-// Optimiser support: merge runs of adjacent slot binds / fetches. Copy
-// options don't matter: the operation still does its own copy / view
-// creation, only the final XXSetShaderResources is deferred to the batch.
-
-static bool is_batchable_bind(const ResourceCopyOperation *op)
-{
-	if (!op->IsBatchable())
-		return false;
-
-	// Sources must not be pipeline slots, otherwise reading them all before
-	// binding any would change the meaning of e.g. a slot swap:
-	return op->dst.spec.type == ResourceCopyTargetType::SHADER_RESOURCE
-		&& op->dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE
-		&& !op->dst.slot_expression
-		&& (op->src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE || op->src.spec.type == ResourceCopyTargetType::EMPTY)
-		&& op->src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE;
-}
-
-static bool is_batchable_fetch(const ResourceCopyOperation *op)
-{
-	if (!op->IsBatchable())
-		return false;
-
-	return op->src.spec.type == ResourceCopyTargetType::SHADER_RESOURCE
-		&& op->src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE
-		&& !op->src.slot_expression
-		&& op->dst.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE
-		&& op->dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE;
-}
-
-const ResourceCopyTarget& ResourceCopyOperation::BatchTarget(BatchDirection direction) const
-{
-	return direction == BatchDirection::Bind ? dst : src;
-}
-
-static bool is_batchable(const ResourceCopyOperation *op, BatchDirection direction)
-{
-	return direction == BatchDirection::Bind ? is_batchable_bind(op) : is_batchable_fetch(op);
-}
-
-// Every branch of a chain has to drive the slot the first branch fixed.
-static bool same_batch_target(const ResourceCopyOperation *op, const ResourceCopyOperation *first,
-	BatchDirection direction)
-{
-	const ResourceCopyTarget &target = op->BatchTarget(direction);
-	const ResourceCopyTarget &fixed = first->BatchTarget(direction);
-
-	return target.spec.shader_type == fixed.spec.shader_type && target.spec.slot == fixed.spec.slot;
-}
-
-// Every branch was checked to drive the same slot,
-// so the first one speaks for the chain.
-const ResourceCopyTarget& ConditionalSlotCopyOperation::BatchTarget(BatchDirection direction) const
-{
-	return branches[0].op->BatchTarget(direction);
-}
-
-ConditionalSlotBranch* ConditionalSlotCopyOperation::MatchingBranch(CommandListState *state)
-{
-	for (auto &branch : branches) {
-		if (!branch.condition || branch.condition->evaluate(state))
-			return branch.op ? &branch : nullptr; // NULL op: no branch taken
-	}
-	return nullptr;
-}
-
-// Mirrors the backend branches into the portable matcher (Core
-// ConditionalSlotCopy.h). A branch whose op is NULL means "no branch taken"
-// in the original MatchingBranch, and the portable matcher has no concept of
-// that, so such a branch is skipped here; the run_branch callback carries the
-// deferred-binding handoff, which is backend (ResourceCopyOperation) logic:
-void ConditionalSlotCopyOperation::finalise()
-{
-	portable.ini_line = ini_line;
-	portable.branches.clear();
-
-	for (auto &branch : branches) {
-		if (!branch.op)
-			continue;
-
-		ResourceCopyOperation *op = branch.op.get();
-
-		xxmi::ConditionalSlotBranchPortable portable_branch;
-		portable_branch.condition = branch.condition;
-		portable_branch.run_branch = [this, op](xxmi::ExecutionContext &context) {
-			// Hand our own deferred binding to whichever branch matched,
-			// and let its operation run with its own dst/src/options,
-			// exactly as if it had run standalone.
-			// Outside a batch there is nothing to hand over,
-			// so the shared branch op is left untouched:
-			if (!deferred) {
-				op->run(context);
-				return;
-			}
-
-			op->deferred = deferred;
-			op->run(context);
-			op->deferred = nullptr;
-		};
-		portable.branches.push_back(std::move(portable_branch));
-	}
-}
-
-void ConditionalSlotCopyOperation::run(xxmi::ExecutionContext &context)
-{
-	portable.run(context);
-}
-
-// Fetch direction:
-// ShaderResourceFetchBatch already read the slot,
-// and hands its contents to whichever branch matched.
-void ConditionalSlotCopyOperation::RunWithSource(CommandListState *state, ID3D11Resource *src_resource, ID3D11View *src_view)
-{
-	ConditionalSlotBranch *branch = MatchingBranch(state);
-	if (branch)
-		branch->op->RunWithSource(state, src_resource, src_view);
-	else
-		COMMAND_LIST_LOG(state, "%S: no branch taken\n", ini_line.c_str());
-}
-
-// Whether an expression reads pipeline state (ps-t0, ps-t0->Width, ...).
-// Inside a batch the binds of the run are deferred to its end,
-// so such a condition would see the bindings from before the run,
-// rather than the ones the lines above it just made.
-static bool expression_reads_pipeline(xxmi::ExpressionNode *node)
-{
-	if (dynamic_cast<TextureOperand *>(node))
-		return true;
-	if (auto op = dynamic_cast<xxmi::OperatorNode *>(node))
-		return (op->lhs && expression_reads_pipeline(op->lhs.get()))
-			|| (op->rhs && expression_reads_pipeline(op->rhs.get()));
-	return false;
-}
-
-// An if/elif/else chain is registered in both of its section's lists,
-// and the optimiser works on one list at a time.
-// Only the half that belongs to the list being optimised may be folded into it.
-// Otherwise a chain whose assignments are all "pre" would be folded again,
-// into the post list, and applied a second time after the draw call.
-enum class CommandListPhase {
-	Pre,
-	Post,
-};
-
-static const CommandList::Commands& branch_commands(const std::shared_ptr<CommandList> &pre,
-	const std::shared_ptr<CommandList> &post, CommandListPhase phase)
-{
-	return (phase == CommandListPhase::Pre ? pre : post)->commands;
-}
-
-// The one batchable operation a branch runs in this phase,
-// or nullptr when the branch is not shaped for folding:
-// it runs nothing, or more than one command,
-// or a command that is not a batchable copy in this direction.
-static std::shared_ptr<ResourceCopyOperation> extract_batchable_branch(const CommandList::Commands &commands,
-	BatchDirection direction)
-{
-	if (commands.size() != 1)
-		return nullptr;
-
-	auto op = std::dynamic_pointer_cast<ResourceCopyOperation>(commands[0]);
-	if (!op || !is_batchable(op.get(), direction))
-		return nullptr;
-
-	return op;
-}
-
-// A bind batch writes every slot in its range,
-// so a chain that may leave its slot alone has to ask for the current binding,
-// exactly as a plain unless_null line does.
-// That happens when no branch is taken,
-// or when an unless_null branch's source turns out to be null.
-static bool chain_may_keep_binding(const std::vector<ConditionalSlotBranch> &branches)
-{
-	for (auto &branch : branches) {
-		if (!branch.op || (branch.op->options & ResourceCopyOptions::UNLESS_NULL))
-			return true;
-	}
-
-	return false;
-}
-
-// Appends one entry per branch of a simple if/elif/else chain.
-// Fails unless every reachable branch runs exactly one batchable operation,
-// on the slot the first branch fixed.
-// The final empty else is allowed, and means "leave the current binding",
-// which is the same thing unless_null already does for a batch.
-static bool collect_conditional_chain(xxmi::IfCommand *if_cmd, BatchDirection direction, CommandListPhase phase,
-	std::vector<ConditionalSlotBranch> &out)
-{
-	if (expression_reads_pipeline(as_command_list_expression(*if_cmd->expression).evaluatable.get()))
-		return false;
-
-	auto op = extract_batchable_branch(branch_commands(if_cmd->true_commands_pre,
-			if_cmd->true_commands_post, phase), direction);
-	if (!op)
-		return false;
-
-	// out[0] always carries an operation,
-	// since the empty else below is only appended after a real branch,
-	// so it is the one that fixed the slot:
-	if (!out.empty() && !same_batch_target(op.get(), out[0].op.get(), direction))
-		return false;
-
-	out.push_back({ &as_command_list_expression(*if_cmd->expression), op });
-
-	const CommandList::Commands &else_commands = branch_commands(if_cmd->false_commands_pre,
-			if_cmd->false_commands_post, phase);
-	if (else_commands.empty()) {
-		out.push_back({ nullptr, nullptr });
-		return true;
-	}
-
-	if (if_cmd->has_nested_else_if) {
-		auto nested_if = else_commands.size() == 1
-			? std::dynamic_pointer_cast<xxmi::IfCommand>(else_commands[0]) : nullptr;
-
-		return nested_if && collect_conditional_chain(nested_if.get(), direction, phase, out);
-	}
-
-	auto else_op = extract_batchable_branch(else_commands, direction);
-	if (!else_op || !same_batch_target(else_op.get(), out[0].op.get(), direction))
-		return false;
-
-	out.push_back({ nullptr, else_op });
-	return true;
-}
-
-// Folds an if/elif/else chain whose every reachable branch drives one slot,
-// into a single operation that can take its place inside a batch.
-// Returns nullptr when the chain is not shaped for that.
-static std::shared_ptr<ResourceCopyOperation> fold_conditional_slot_chain(const std::shared_ptr<xxmi::IfCommand> &if_cmd,
-	BatchDirection direction, CommandListPhase phase)
-{
-	auto folded = std::make_shared<ConditionalSlotCopyOperation>();
-
-	if (!collect_conditional_chain(if_cmd.get(), direction, phase, folded->branches))
-		return nullptr;
-
-	folded->direction = direction;
-	if (chain_may_keep_binding(folded->branches))
-		folded->options |= ResourceCopyOptions::UNLESS_NULL;
-	folded->ini_line = if_cmd->ini_line;
-	folded->source_if = if_cmd;
-	folded->finalise();
-
-	return folded;
-}
-
-// An operation that ends up outside any batch goes back into the list as it was.
-// For a folded if/elif/else chain that is the original IfCommand,
-// so it runs and logs exactly as before.
-static std::shared_ptr<CommandListCommand> unbatched(const std::shared_ptr<ResourceCopyOperation> &op)
-{
-	if (auto folded = std::dynamic_pointer_cast<ConditionalSlotCopyOperation>(op))
-		return folded->source_if;
-	return op;
-}
-
-// Wraps the operations of a run that fall within [first, last] into a single
-// bind / fetch batch and appends it to out. A range holding a single
-// operation is not worth a batch, that operation is appended as is.
-static void emit_slot_batch(const std::vector<std::shared_ptr<ResourceCopyOperation>> &run, BatchDirection direction,
-	unsigned first, unsigned last, bool prefetch_current_bindings, CommandList::Commands &out)
-{
-	std::shared_ptr<ShaderResourceBatch> batch;
-	if (direction == BatchDirection::Bind)
-		batch = std::make_shared<ShaderResourceBindBatch>();
-	else
-		batch = std::make_shared<ShaderResourceFetchBatch>();
-
-	// Operations keep their ini order within the batch, so a slot assigned
-	// twice takes the last value just like it would without batching:
-	for (auto &op : run) {
-		unsigned slot = op->BatchTarget(direction).spec.slot;
-		if (slot >= first && slot <= last)
-			batch->operations.push_back(op);
-	}
-
-	if (batch->operations.size() < 2) {
-		out.push_back(unbatched(batch->operations[0]));
-		return;
-	}
-
-	batch->shader_type = run[0]->BatchTarget(direction).spec.shader_type;
-	batch->first_slot = first;
-	batch->count = last - first + 1;
-	batch->prefetch_current_bindings = prefetch_current_bindings;
-	// Shown in the frame analysis log in place of the individual lines:
-	batch->ini_line = batch->operations[0]->ini_line + L" ... +" + std::to_wstring(batch->operations.size() - 1);
-	out.push_back(batch);
-}
-
-// Splits a run of same-stage, same-direction operations into batches and
-// appends them to out.
-//
-// A single XXSetShaderResources call always writes every slot in its range,
-// so a batch normally only covers slots the run actually assigns: the run is
-// split wherever the (sorted, unique) slot numbers have a gap, and each
-// contiguous range becomes its own batch.
-//
-// unless_null changes that for binds. A slot whose source turned out to be
-// null has to keep its current view, and the only way to know that view is
-// to XXGetShaderResources the range up front (prefetch_current_bindings).
-// Since the current bindings are read anyway, gaps cost nothing extra: the
-// gap slots are simply written back with the view they already had, and the
-// whole run becomes one batch spanning from the lowest to the highest slot.
-static void emit_slot_batches(const std::vector<std::shared_ptr<ResourceCopyOperation>> &run,
-	BatchDirection direction, CommandList::Commands &out)
-{
-	bool prefetch_current_bindings = false;
-	std::vector<unsigned> slots;
-
-	for (auto &op : run) {
-		slots.push_back(op->BatchTarget(direction).spec.slot);
-		if (direction == BatchDirection::Bind && (op->options & ResourceCopyOptions::UNLESS_NULL))
-			prefetch_current_bindings = true;
-	}
-	std::sort(slots.begin(), slots.end());
-	slots.erase(std::unique(slots.begin(), slots.end()), slots.end());
-
-	if (prefetch_current_bindings) {
-		emit_slot_batch(run, direction, slots.front(), slots.back(), true, out);
-		return;
-	}
-
-	unsigned first = slots[0];
-	for (size_t i = 1; i < slots.size(); i++) {
-		if (slots[i] != slots[i - 1] + 1) {
-			emit_slot_batch(run, direction, first, slots[i - 1], false, out);
-			first = slots[i];
-		}
-	}
-	emit_slot_batch(run, direction, first, slots.back(), false, out);
-}
-
-// Optimiser pass: walks the command list once and replaces every run of two
-// or more adjacent batchable operations with bind / fetch batches. A run is
-// a maximal sequence of consecutive commands that are all batchable binds
-// or all batchable fetches for the same shader stage; any other command
-// (including a batchable one for another stage or direction) ends it. The
-// order of commands is preserved, batches take the place of their first
-// operation.
-void merge_shader_resource_batches(CommandList *command_list)
-{
-	CommandList::Commands out;
-	std::vector<std::shared_ptr<ResourceCopyOperation>> run;
-	BatchDirection run_direction = BatchDirection::Bind;
-	wchar_t run_stage = L'\0';
-	CommandListPhase phase = command_list->post ? CommandListPhase::Post : CommandListPhase::Pre;
-
-	// Ends the current run: a lone operation goes through unchanged, two or
-	// more are handed to emit_slot_batches.
-	auto flush = [&]() {
-		if (run.size() == 1)
-			out.push_back(unbatched(run[0]));
-		else if (run.size() > 1)
-			emit_slot_batches(run, run_direction, out);
-		run.clear();
-	};
-
-	for (auto &command : command_list->commands) {
-		auto op = std::dynamic_pointer_cast<ResourceCopyOperation>(command);
-		BatchDirection direction = BatchDirection::Bind;
-
-		if (op) {
-			if (is_batchable_fetch(op.get()))
-				direction = BatchDirection::Fetch;
-			else if (!is_batchable_bind(op.get()))
-				op = nullptr;
-		} else if (auto if_cmd = std::dynamic_pointer_cast<xxmi::IfCommand>(command)) {
-			// A chain that targets one fixed slot is folded in,
-			// rather than acting as a hard break:
-			for (BatchDirection candidate : { BatchDirection::Bind, BatchDirection::Fetch }) {
-				op = fold_conditional_slot_chain(if_cmd, candidate, phase);
-				if (op) {
-					direction = candidate;
-					break;
-				}
-			}
-		}
-
-		if (!op) {
-			flush();
-			out.push_back(command);
-			continue;
-		}
-
-		wchar_t stage = op->BatchTarget(direction).spec.shader_type;
-		if (!run.empty() && (direction != run_direction || stage != run_stage))
-			flush();
-
-		run_direction = direction;
-		run_stage = stage;
-		run.push_back(op);
-	}
-	flush();
-
-	// Every batch replaces at least two commands, so a shorter list means
-	// something was merged:
-	if (out.size() != command_list->commands.size()) {
-		LogInfo("Merged %Iu slot operations into batches in [%S]\n", command_list->commands.size() - out.size(), command_list->ini_section.c_str());
-		command_list->commands = std::move(out);
-	}
-}
-
-#pragma endregion ShaderResourceBatches
 
 
 #pragma region SlotRangeCopyOperation
@@ -6220,13 +5729,13 @@ static void GetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 
 	switch (target.spec.type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		state->slot_cache->GetShaderResources(context, target.spec.shader_type, first, count, (ID3D11ShaderResourceView**)bindings.views);
+		GetShaderResourcesBatch(context, target.spec.shader_type, first, count, (ID3D11ShaderResourceView**)bindings.views);
 		break;
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
 		GetUnorderedAccessViewsBatch(context, target.spec.shader_type, first, count, (ID3D11UnorderedAccessView**)bindings.views);
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
-		state->slot_cache->GetConstantBuffers(context, target.spec.shader_type, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
+		GetConstantBuffersBatch(context, target.spec.shader_type, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
 		// Same unit conversion as GetResource(): constants -> bytes
 		for (unsigned i = 0; i < count; i++) {
 			bindings.cb_offsets[i] *= 16;
@@ -6246,35 +5755,42 @@ static void SetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 	UINT uav_counters[D3D11_1_UAV_SLOT_COUNT]; // TODO: Allow these to be set
 	UINT cb_first[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
 	UINT cb_counts[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
+	bool cb_regions = false;
 	std::fill_n(uav_counters, D3D11_1_UAV_SLOT_COUNT, (UINT)-1);
 
 	if (target.spec.type == ResourceCopyTargetType::CONSTANT_BUFFER) {
-		// Bytes -> constants of 16 bytes each, and a count of 0 is the whole buffer.
-		// As in SetResource(), a window is only sent where one was asked for,
-		// since a driver may refuse to support constant buffer offsetting:
+		// Same split as SetResource(): a region of a buffer needs XXSetConstantBuffers1,
+		// and its windows are per slot, so one region sends every slot through it.
+		// Without one the plain call stays, since a driver may refuse constant buffer offsetting.
 		for (unsigned i = 0; i < count; i++) {
-			cb_first[i] = bindings.cb_offsets[i] / 16;
-			cb_counts[i] = bindings.cb_sizes[i] / 16;
+			if (bindings.cb_sizes[i]) {
+				// Bytes -> constants of 16 bytes each, as in SetResource():
+				cb_first[i] = bindings.cb_offsets[i] / 16;
+				cb_counts[i] = bindings.cb_sizes[i] / 16;
+				cb_regions = true;
+			} else {
+				// No region: the widest window there is,
+				// which the runtime intersects with the buffer to bind all of it.
+				cb_first[i] = 0;
+				cb_counts[i] = D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT;
+			}
 		}
-
-		// The runtime drops the whole call if any buffer or window in it is invalid:
-		if (!SlotCache::CanBindConstantBuffers(count, bindings.buffers, cb_first, cb_counts))
-			return;
 	}
 
 	switch (target.spec.type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		state->slot_cache->SetShaderResources(context, target.spec.shader_type, first, count, (ID3D11ShaderResourceView *const *)bindings.views);
+		SetShaderResourcesBatch(context, target.spec.shader_type, first, count, (ID3D11ShaderResourceView *const *)bindings.views);
 		break;
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
-		// As in SetResource(): the t writes pending until now must land before the outputs change.
-		FlushD3D11ScriptSlots(state);
 		SetUnorderedAccessViewsBatch(context, target.spec.shader_type, first, count,
 				(ID3D11UnorderedAccessView *const *)bindings.views, uav_counters);
-		state->slot_cache->OnOutputsChanged();
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
-		state->slot_cache->SetConstantBuffers(target.spec.shader_type, first, count, bindings.buffers, cb_first, cb_counts);
+		if (cb_regions) {
+			SetConstantBufferRegionsBatch(context, target.spec.shader_type, first, count, bindings.buffers, cb_first, cb_counts);
+			break;
+		}
+		SetConstantBuffersBatch(context, target.spec.shader_type, first, count, bindings.buffers);
 		break;
 	}
 }
