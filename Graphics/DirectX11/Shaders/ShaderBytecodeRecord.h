@@ -4,6 +4,11 @@
 #include <vector>
 #include <windows.h>
 
+// The ledger is deliberately NOT generation-keyed, unlike ShaderRegexCache:
+// the bytecode it holds is the game's original, unpatched shader, which is valid regardless of which [ShaderRegex] sections are configured.
+// So editing a regex rebuilds ShaderRegexCache but leaves this pair alone,
+// and the two files do not need to be kept in sync or wiped together.
+//
 // Public API of the ShaderBytecodeRecord ledger;
 // the on-disk format lives in Core/ShaderBytecodeRecordFormat.h.
 // All functions are thread-safe (internal mutex):

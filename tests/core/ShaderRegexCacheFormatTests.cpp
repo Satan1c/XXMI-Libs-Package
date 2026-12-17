@@ -20,6 +20,8 @@ static std::vector<uint8_t> build(uint32_t generation)
 	r = index.find_or_insert(ShaderStage::VS, 0x90);
 	r->blob_offset = 4096;
 	r->blob_size = 100;
+	r->match_pool_index = 1;
+	r->match_count = 1;
 	r->patched = 1;
 	index.header.blob_size = 8192;
 
@@ -34,7 +36,7 @@ static void test_stage_table()
 	assert(shader_stage_from_label(L"psx") == ShaderStage::INVALID);
 	assert(shader_stage_from_label(nullptr) == ShaderStage::INVALID);
 	assert(shader_stage_from_letter(L'g') == ShaderStage::GS);
-	assert(shader_stage_from_dxil_type(3) == ShaderStage::HS);
+	assert(shader_stage_from_dxbc_type(3) == ShaderStage::HS);
 	assert(!std::strcmp(shader_stage_info_at(ShaderStage::INVALID).model_prefix, "xx"));
 }
 
@@ -116,6 +118,21 @@ static void test_rejects_bad_records()
 	// Breaking the sort order (the VS record now sorts after the PS ones):
 	b = with_record([](ShaderRegexCacheRecord &r) { r.shader_type = ShaderStage::CS; });
 	assert(!index.parse(b.data(), b.size()));
+
+	// Blocks are always aligned, so a range that is merely in bounds is still corrupt:
+	b = with_record([](ShaderRegexCacheRecord &r) { r.blob_offset = 4097; });
+	assert(!index.parse(b.data(), b.size()));
+
+	b = with_record([](ShaderRegexCacheRecord &r) { r.patched = 2; });
+	assert(!index.parse(b.data(), b.size()));
+
+	// A patched record with no matches could never have been produced by the analysis:
+	b = with_record([](ShaderRegexCacheRecord &r) { r.match_count = 0; });
+	assert(!index.parse(b.data(), b.size()));
+
+	// An unpatched record may leave blob_size at 0 (a failed append), wherever its offset points:
+	b = with_record([](ShaderRegexCacheRecord &r) { r.patched = 0; r.blob_size = 0; r.blob_offset = 5; });
+	assert(index.parse(b.data(), b.size()));
 }
 
 int main()

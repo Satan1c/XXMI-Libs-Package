@@ -61,7 +61,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderStore.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\BlobStore.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp">
@@ -463,6 +463,9 @@
     <ClCompile Include="..\..\Core\ShaderBytecodeRecordFormat.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\ShaderBytecodeValidation.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -586,7 +589,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderStore.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\BlobStore.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h">
@@ -1085,6 +1088,12 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ShaderBytecodeRecordFormat.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderBytecodeValidation.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\BlobStoreFormat.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ShaderStage.h">
