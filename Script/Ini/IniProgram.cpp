@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "../../Core/Runtime/ScriptProgram.h"
+#include "TimingPrefix.h"
 
 namespace xxmi {
 
@@ -48,13 +49,12 @@ void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptPr
 		ScriptProgram *explicit_destination = nullptr;
 		const wchar_t *command_key = key.c_str();
 		if (post) {
-			if (key.starts_with(L"post ")) {
-				command_key += 5;
-				destination = post;
-				explicit_destination = post;
-			} else if (key.starts_with(L"pre ")) {
-				command_key += 4;
-				explicit_destination = &pre;
+			bool is_post;
+			if (size_t prefix = TimingPrefixLength(key, &is_post)) {
+				command_key += prefix;
+				explicit_destination = is_post ? post : &pre;
+				if (is_post)
+					destination = post;
 			}
 		}
 

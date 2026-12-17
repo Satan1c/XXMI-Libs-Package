@@ -11,12 +11,7 @@
 
 using namespace xxmi;
 
-static CoreState state;
-
-CoreState &core_state()
-{
-	return state;
-}
+static CoreState &state = core_state();
 
 static OperandRegistry registry;
 

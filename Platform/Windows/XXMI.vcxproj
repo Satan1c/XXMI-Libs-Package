@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -89,6 +89,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundOperand.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundLookup.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.cpp" />
@@ -174,6 +175,9 @@
     <ClCompile Include="..\..\Script\Expressions\ExpressionParser.cpp" />
     <ClCompile Include="..\..\Script\Expressions\ExpressionLexer.cpp" />
     <ClCompile Include="..\..\Script\Expressions\ExpressionGrammar.cpp" />
+    <ClCompile Include="..\..\Script\Expressions\CompoundAssignment.cpp" />
+    <ClCompile Include="..\..\Script\Expressions\IndexedIniParamText.cpp" />
+    <ClCompile Include="..\..\Script\Expressions\IndexedIniParamParser.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniDocument.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniParser.cpp" />
     <ClCompile Include="..\..\Core\Runtime\ScriptProgram.cpp" />
@@ -185,6 +189,7 @@
     <ClCompile Include="..\..\Core\Expressions\OperandRegistry.cpp" />
     <ClCompile Include="..\..\Core\Expressions\CoreOperands.cpp" />
     <ClCompile Include="..\..\Core\Expressions\Operators.cpp" />
+    <ClCompile Include="..\..\Core\Expressions\IndexedIniParam.cpp" />
     <ClCompile Include="..\..\Core\Expressions\OperatorDefinitions.cpp" />
     <ClCompile Include="..\..\Core\Expressions\CommandListExpression.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.cpp" />
@@ -331,6 +336,7 @@
     <ClInclude Include="..\..\Script\Commands\CommandFactory.h" />
     <ClInclude Include="..\..\Script\Commands\CommandListInsertion.h" />
     <ClInclude Include="..\..\Script\Commands\CommandListSpecs.h" />
+    <ClInclude Include="..\..\Script\Commands\CompoundError.h" />
     <ClInclude Include="..\..\Script\Commands\DrawParse.h" />
     <ClInclude Include="..\..\Script\Commands\DrawSpecs.h" />
     <ClInclude Include="..\..\Script\Commands\FilterCopyParse.h" />
@@ -378,6 +384,10 @@
     <ClInclude Include="..\..\Core\Expressions\CommandListExpression.h" />
     <ClInclude Include="..\..\Script\Expressions\ExpressionParser.h" />
     <ClInclude Include="..\..\Script\Expressions\ExpressionLexer.h" />
+    <ClInclude Include="..\..\Script\Expressions\CompoundAssignment.h" />
+    <ClInclude Include="..\..\Script\Expressions\IndexedIniParamText.h" />
+    <ClInclude Include="..\..\Script\Expressions\IndexedIniParamParser.h" />
+    <ClInclude Include="..\..\Script\Ini\TimingPrefix.h" />
     <ClInclude Include="..\..\Script\Host\IniHost.h" />
     <ClInclude Include="..\..\Script\Ini\CustomResourceDesc.h" />
     <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
@@ -389,6 +399,7 @@
     <ClInclude Include="..\..\Core\Runtime\RuntimeBackend.h" />
     <ClInclude Include="..\..\Core\Variables\ScriptVariable.h" />
     <ClInclude Include="..\..\Core\Variables\VariableStorage.h" />
+    <ClInclude Include="..\..\Core\Variables\PoolVariableSnapshot.h" />
     <ClInclude Include="..\..\Core\Expressions\ExpressionNode.h" />
     <ClInclude Include="..\..\Core\Expressions\OperandNode.h" />
     <ClInclude Include="..\..\Core\Expressions\OperandRegistry.h" />
@@ -436,6 +447,7 @@
     <ClInclude Include="..\..\Core\PageVersionedCache.h" />
     <ClInclude Include="..\..\Core\SubresourceTracking.h" />
     <ClInclude Include="..\..\Core\PendingBindMasks.h" />
+    <ClInclude Include="..\..\Core\UavCounter.h" />
     <ClInclude Include="..\..\Core\BoundSlotTable.h" />
     <ClInclude Include="..\..\Core\GpuWriteTargets.h" />
     <ClInclude Include="..\..\Core\SpareBuffer.h" />
@@ -446,6 +458,8 @@
     <ClInclude Include="..\..\Core\Commands\IfCommand.h" />
     <ClInclude Include="..\..\Core\Commands\CopyCommandList.h" />
     <ClInclude Include="..\..\Core\Commands\AssignmentCommands.h" />
+    <ClInclude Include="..\..\Core\Commands\IndexedParamOverride.h" />
+    <ClInclude Include="..\..\Core\Expressions\IndexedIniParam.h" />
     <ClInclude Include="..\..\Core\Commands\PoolVariableOperation.h" />
     <ClInclude Include="..\..\Core\Commands\PoolCopyOperation.h" />
     <ClInclude Include="..\..\Core\Commands\PoolRangeCopy.h" />

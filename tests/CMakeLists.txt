@@ -84,6 +84,8 @@ xxmi_add_test(t9_ResetPerFrameLimits
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResetPerFrameLimitsTests.cpp)
 xxmi_add_test(t10_FilterCopy
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterCopyTests.cpp)
+xxmi_add_test(PoolVariableSnapshotTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableSnapshotTests.cpp)
 
 # Standalone Core test binaries (outside the doc gate, same flags).
 xxmi_add_test(HashTests
@@ -135,6 +137,9 @@ set(XXMI_EXPRESSION_TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
     ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionLexer.cpp
     ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionGrammar.cpp
+    ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamText.cpp
+    ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamParser.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Expressions/IndexedIniParam.cpp
     ${CMAKE_SOURCE_DIR}/Core/Expressions/ExpressionNode.cpp
     ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandNode.cpp
     ${CMAKE_SOURCE_DIR}/Core/Expressions/OperandRegistry.cpp
@@ -142,9 +147,17 @@ set(XXMI_EXPRESSION_TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/Core/Expressions/Operators.cpp
     ${CMAKE_SOURCE_DIR}/Core/Expressions/OperatorDefinitions.cpp
     ${CMAKE_SOURCE_DIR}/Core/Variables/ScriptVariable.cpp
-    ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp)
+    ${CMAKE_SOURCE_DIR}/Core/Variables/VariableStorage.cpp
+    ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(ExpressionGrammarTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ExpressionGrammarTests.cpp
+            ${XXMI_EXPRESSION_TEST_SOURCES})
+xxmi_add_test(CompoundAssignmentTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/CompoundAssignmentTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/CompoundAssignment.cpp
+            ${XXMI_EXPRESSION_TEST_SOURCES})
+xxmi_add_test(IndexedIniParamTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IndexedIniParamTests.cpp
             ${XXMI_EXPRESSION_TEST_SOURCES})
 xxmi_add_test(IniParserHostileTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniParserHostileTests.cpp
@@ -152,6 +165,7 @@ xxmi_add_test(IniParserHostileTests
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniSectionRules.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniIncludes.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/SectionNamespace.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/IndexedIniParamText.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp)
 xxmi_add_test(FlowControlTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FlowControlTests.cpp
@@ -210,6 +224,8 @@ xxmi_add_test(CacheReadTypesTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheReadTypesTests.cpp)
 xxmi_add_test(SpareBufferTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SpareBufferTests.cpp)
+xxmi_add_test(UavCounterTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/UavCounterTests.cpp)
 xxmi_add_test(BoundSlotTableTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BoundSlotTableTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/BoundSlotTable.cpp)

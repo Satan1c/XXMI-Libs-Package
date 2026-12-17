@@ -8,6 +8,7 @@
 #include "../../Core/Expressions/OperandRegistry.h"
 #include "../../Core/Variables/ScriptVariable.h"
 #include "../../Core/Variables/VariableStorage.h"
+#include "../Expressions/CompoundAssignment.h"
 #include "BackendObject.h"
 #include "BackendResource.h"
 #include "ResourceTargetSpec.h"
