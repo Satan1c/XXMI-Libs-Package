@@ -22,6 +22,7 @@ struct ShaderState
 	bool CACHE_SHADERS = false;
 	uint64_t SHADER_CACHE_READ_AHEAD = DEFAULT_SHADER_CACHE_READ_AHEAD;	// bytes; the ini loader always sets it
 	bool DISABLE_REGEX_CACHE = false;
+	bool async_shader_regex = false;
 	bool DumpUsage = false;
 	bool assemble_signature_comments{};
 	bool disassemble_undecipherable_custom_data{};
