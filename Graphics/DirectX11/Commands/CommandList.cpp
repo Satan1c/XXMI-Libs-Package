@@ -41,6 +41,7 @@
 #include "../D3D11Context.h"
 #include "Override.h"
 #include "../Diagnostics/profiling.h"
+#include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
 #include "../Diagnostics/Hunting.h"
 #include "../../../Platform/Windows/Os/cursor.h"
 
@@ -236,10 +237,9 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 	bool ignore_cto_pre, ignore_cto_post;
 	size_t i;
 	CommandList::Commands::iterator new_end;
-	DWORD start;
 
 	LogInfo("Optimising command lists...\n");
-	start = GetTickCount();
+	ScopedPhaseTimer optimiser_timer("optimiser");
 
 	for (CommandList *command_list : registered_command_lists) {
 		for (i = 0; i < command_list->commands.size(); i++)
@@ -305,7 +305,6 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 
 	Profiling::update_cto_warning(!ignore_cto_post);
 
-	LogInfo("Command List Optimiser finished after %ums\n", GetTickCount() - start);
 	registered_command_lists.clear();
 	dynamically_allocated_command_lists.clear();
 }

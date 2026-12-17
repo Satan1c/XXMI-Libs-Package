@@ -26,10 +26,12 @@
 #include <string>
 #include <strsafe.h>
 #include <share.h>
+#include <cerrno>
 #include <fstream>
 #include <sstream>
 #include <system_error>
 #include <memory>
+#include <optional>
 #include <pcre2.h>
 
 #include "Core/Logging/log.h"
@@ -40,6 +42,7 @@
 #include "D3D11DispatchDevice.h"
 #include "Diagnostics/Hunting.h"
 #include "Shaders/ShaderRegex.h"
+#include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
 #include "../../Platform/Windows/Os/cursor.h"
 #include <chrono>
 
@@ -203,15 +206,57 @@ static void InsertBuiltInIniSections()
 	ParseIniExcerpt(text);
 }
 
+// Reset when a config load starts and logged when it ends,
+// so each reload reports its own sub-phases.
+struct ReloadSubPhaseTimers {
+	AccumulatedPhaseTimer include_find_calls{"include find calls", "calls"};
+	AccumulatedPhaseTimer include_exclude_match{"include exclude matching", "entries"};
+	AccumulatedPhaseTimer resource_file_lookup{"Resource file lookup", "files"};
+	AccumulatedPhaseTimer resource_parse{"Resource parse excluding file lookup", "sections"};
+	AccumulatedPhaseTimer texture_override_hash{"TextureOverride hash and fuzzy key check", "calls"};
+	AccumulatedPhaseTimer texture_override_getters{"TextureOverride common getters", "calls"};
+	AccumulatedPhaseTimer texture_override_command_list{"TextureOverride command list", "calls"};
+	AccumulatedPhaseTimer texture_override_register{"TextureOverride registration", "calls"};
+	AccumulatedPhaseTimer texture_override_finish{"TextureOverride sort and register lists", "calls"};
+	AccumulatedPhaseTimer command_list_parse{"command list parse", "lists"};
+	AccumulatedPhaseTimer command_list_compile{"command list parser chain", "lists"};
+
+	void Log()
+	{
+		resource_parse.Exclude(resource_file_lookup);
+
+		include_find_calls.Log();
+		include_exclude_match.Log();
+		resource_file_lookup.Log();
+		resource_parse.Log();
+		texture_override_hash.Log();
+		texture_override_getters.Log();
+		texture_override_command_list.Log();
+		texture_override_register.Log();
+		texture_override_finish.Log();
+		command_list_parse.Log();
+		command_list_compile.Log();
+	}
+};
+
+static ReloadSubPhaseTimers reload_sub_timers;
+
 static bool ReadIncludeDirectory(const wchar_t *migoto_path, const wstring &rel_path,
-		const vector<pcre2_code*> &exclude, xxmi::IniDirectoryEntries &entries)
+		const vector<pcre2_code*> &exclude, AccumulatedPhaseTimer &walk_timer, xxmi::IniDirectoryEntries &entries)
 {
 	const wstring search_path = wstring(migoto_path) + rel_path + L"\\*";
 	LogInfo("    Searching \"%S\"\n", search_path.c_str());
 
-	const bool found = EnumerateDirectoryEntries(search_path,
+	AccumulatedPhaseTimer::Slice walk_slice(walk_timer);
+
+	const bool found = EnumerateDirectoryEntries(search_path, reload_sub_timers.include_find_calls,
 		[&](const wchar_t *filename, bool directory) {
-			if (xxmi::matches_globbing_vector(to_utf8(filename), exclude)) {
+			bool excluded;
+			{
+				AccumulatedPhaseTimer::Slice slice(reload_sub_timers.include_exclude_match);
+				excluded = xxmi::matches_globbing_vector(to_utf8(filename), exclude);
+			}
+			if (excluded) {
 				LogInfo("    Excluding \"%S\"\n", filename);
 				return;
 			}
@@ -225,11 +270,12 @@ static bool ReadIncludeDirectory(const wchar_t *migoto_path, const wstring &rel_
 	return found;
 }
 
-static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude)
+static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude,
+		AccumulatedPhaseTimer &walk_timer)
 {
 	xxmi::WalkIncludedIniFiles(rel_path,
 		[&](const wstring &path, xxmi::IniDirectoryEntries &entries) {
-			return ReadIncludeDirectory(migoto_path, path, exclude, entries);
+			return ReadIncludeDirectory(migoto_path, path, exclude, walk_timer, entries);
 		},
 		[&](const wstring &ini_namespace) {
 			const wstring ini_path = wstring(migoto_path) + ini_namespace;
@@ -364,6 +410,7 @@ static void ParseIncludedIniFiles()
 {
 	wchar_t migoto_path[MAX_PATH];
 	vector<pcre2_code*> exclude;
+	AccumulatedPhaseTimer walk_timer("directory walk", "directories");
 
 	recursive_includes.clear();
 
@@ -385,11 +432,12 @@ static void ParseIncludedIniFiles()
 			ParseNamespacedIniFile(ini_path.c_str(), &rel_path);
 		},
 		[&](const wstring &rel_path) {
-			ParseIniFilesRecursive(migoto_path, rel_path, exclude);
+			ParseIniFilesRecursive(migoto_path, rel_path, exclude, walk_timer);
 		},
 		[](const wstring &message) { LogInfo("%S", message.c_str()); }, WarnIniParser);
 
 	xxmi::free_globbing_vector(exclude);
+	walk_timer.Log();
 }
 
 static void ParsePersistentSettings()
@@ -851,6 +899,7 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 
 static CustomResource* ParseResourceSection(const wchar_t* section_name, const wchar_t* resource_id_suffix)
 {
+	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.resource_parse);
 	wchar_t setting[MAX_PATH];
 
 	wstring resource_id(section_name);
@@ -872,8 +921,10 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 
 	custom_resource->ini_desc.max_copies_per_frame = GetIniInt(section_name, L"max_copies_per_frame", 0, nullptr);
 
-	if (GetIniStringAndLog(section_name, L"filename", 0, setting, MAX_PATH))
+	if (GetIniStringAndLog(section_name, L"filename", 0, setting, MAX_PATH)) {
+		AccumulatedPhaseTimer::Slice lookup_slice(reload_sub_timers.resource_file_lookup);
 		custom_resource->ini_desc.filename = resolve_section_filename(section_name, setting);
+	}
 
 	custom_resource->ini_desc.override_type = GetIniEnumClass(section_name, L"type", CustomResourceType::INVALID, nullptr, CustomResourceTypeNames);
 
@@ -1126,6 +1177,8 @@ static void ParseCommandList(const wchar_t *id,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wchar_t *whitelist[], bool register_command_lists=true)
 {
+	AccumulatedPhaseTimer::Slice parse_slice(reload_sub_timers.command_list_parse);
+
 	// Catch command-list section names missing from CommandListSections.
 	if (!IsCommandListSection(id)) {
 		LogInfoW(L"BUG: ParseCommandList() called on a section not in the CommandListSections list: %s\n", id);
@@ -1143,6 +1196,7 @@ static void ParseCommandList(const wchar_t *id,
 	GetIniSection(&section, id);
 	BindHazardTracker pre_hazards, post_hazards;
 
+	AccumulatedPhaseTimer::Slice compile_slice(reload_sub_timers.command_list_compile);
 	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->config.user_config,
 		[&](const xxmi::IniCommandLine &line) {
 			const size_t command_count = line.destination->commands.size();
@@ -1969,6 +2023,8 @@ static void parse_fuzzy_numeric_match_expression(const wchar_t *setting, FuzzyMa
 
 static void parse_texture_override_common(const wchar_t *id, TextureOverride *override, bool register_command_lists)
 {
+	std::optional<AccumulatedPhaseTimer::Slice> getters_slice;
+	getters_slice.emplace(reload_sub_timers.texture_override_getters);
 	wchar_t setting[MAX_PATH];
 	bool found;
 
@@ -2068,6 +2124,9 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 		override->has_draw_context_match = true;
 	}
 
+	getters_slice.reset();
+
+	AccumulatedPhaseTimer::Slice command_list_slice(reload_sub_timers.texture_override_command_list);
 	ParseCommandList(id, &override->command_list, &override->post_command_list, TextureOverrideIniKeys, register_command_lists);
 }
 
@@ -2341,9 +2400,14 @@ static void ParseTextureOverrideSections()
 
 		LogInfo("[%S]\n", id);
 
-		hash = (uint32_t)GetIniHash(id, L"Hash", 0, &found);
+		bool has_fuzzy_match_keys;
+		{
+			AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
+			hash = (uint32_t)GetIniHash(id, L"Hash", 0, &found);
+			has_fuzzy_match_keys = texture_override_section_has_fuzzy_match_keys(id);
+		}
 		if (!found) {
-			if (texture_override_section_has_fuzzy_match_keys(id)) {
+			if (has_fuzzy_match_keys) {
 				parse_texture_override_fuzzy_match(id);
 				continue;
 			}
@@ -2352,25 +2416,33 @@ static void ParseTextureOverrideSections()
 			continue;
 		}
 
-		if (texture_override_section_has_fuzzy_match_keys(id))
+		if (has_fuzzy_match_keys)
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);
 
-		G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
-		override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
-		override->ini_section = id;
+		{
+			AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_register);
+			G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
+			override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
+			override->ini_section = id;
+		}
 
 		// Important that we do *not* register the command lists yet:
 		parse_texture_override_common(id, override, false);
 
-		// Warn if same hash is used two or more times in sections that
-		// do not have a draw context match or match_priority:
-		warn_if_duplicate_texture_hash(override, hash);
+		{
+			AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_register);
 
-		// Record the largest `override_byte_width` value for the hash.
-		if (override->override_byte_width != -1) {
-			index_byte_width_override(override, hash, max_byte_width_map);
+			// Warn if same hash is used two or more times in sections that do not have a draw context match or match_priority:
+			warn_if_duplicate_texture_hash(override, hash);
+
+			// Record the largest `override_byte_width` value for the hash.
+			if (override->override_byte_width != -1) {
+				index_byte_width_override(override, hash, max_byte_width_map);
+			}
 		}
 	}
+
+	AccumulatedPhaseTimer::Slice finish_slice(reload_sub_timers.texture_override_finish);
 
 	// Apply the largest per-hash buffer size overridesto all relevant TextureOverride sections.
 	update_byte_width_overrides(max_byte_width_map);
@@ -3618,10 +3690,107 @@ static void LoadClearUavFloatCommandListGlobals()
 	G->runtime_d3d11.post_clear_uav_float_command_list.clear();
 }
 
+// The overlay is the only channel that works without a log file;
+// the debugger line covers a game that is run without one shown.
+static void WarnLogOpenFailed(const wchar_t *logFilename, int err)
+{
+	IniWarningW(L"Cannot open log file, logging disabled\n - %ls (errno %d)\n", logFilename, err);
+
+	wchar_t debug_line[MAX_PATH + 64];
+	swprintf_s(debug_line, ARRAYSIZE(debug_line), L"3DMigoto: cannot open log file %ls (errno %d)\n", logFilename, err);
+	OutputDebugStringW(debug_line);
+}
+
+// The ini sections are not parsed yet, so the value goes through the shared bool parser from a one-key stand-in.
+// An empty or missing value is left out: both resolve to the default.
+static bool ReadEarlyIniBool(const wchar_t *section, const wchar_t *key, bool def, const wchar_t *iniFile)
+{
+	wchar_t value[MAX_PATH] = { 0 };
+	GetPrivateProfileString(section, key, L"", value, MAX_PATH, iniFile);
+
+	if (value[0] == L'\0')
+		return def;
+
+	RegisterIniHostPolicy();
+
+	IniSections early_sections;
+	early_sections[section].kv_map[key] = value;
+
+	return xxmi::host::GetIniBool(early_sections, section, key, def, nullptr, false);
+}
+
+// The only place that raises gLogVerbosity: an enabled level is never visible while LogFile is null.
+// The header, banner and buffering belong to opening the file, so a later level change leaves them alone.
+static void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bool unbuffered)
+{
+	if (level == LogVerbosity::INVALID)
+		level = LogVerbosity::DISABLED;
+
+	bool opened = false;
+	int unbuffered_result = 0;
+	if (level != LogVerbosity::DISABLED && !LogFile)
+	{
+		LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+		if (!LogFile)
+		{
+			WarnLogOpenFailed(logFilename, errno);
+			level = LogVerbosity::DISABLED;
+		}
+		else
+		{
+			opened = true;
+
+			// setvbuf is only defined before the first write to the stream.
+			if (unbuffered)
+				unbuffered_result = setvbuf(LogFile, nullptr, _IONBF, 0);
+		}
+	}
+
+	// Published only after the open and setvbuf, so a thread that sees the level also sees a usable stream.
+	gLogVerbosity = level;
+
+	if (opened)
+	{
+		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
+
+		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
+		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
+		GetModuleFileName(nullptr, exe_path, MAX_PATH);
+
+		LogWarning("Game path: %S\n", exe_path);
+		LogWarning("3DMigoto path: %S\n\n", our_path);
+
+		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+
+		LogInfo("[Logging]\n");
+		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
+
+		// Unbuffered logging removes the need for fflush calls and makes active files easy to open.
+		if (unbuffered)
+		{
+			LogInfo("    unbuffered return: %d\n", unbuffered_result);
+		}
+	}
+
+	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
+}
+
+// The early read only sees d3dx.ini, so an included ini's override is applied here.
+static void ApplyIncludedLogLevel(const wchar_t *logFilename)
+{
+	bool found = false;
+	const LogVerbosity level = GetIniEnumClass(L"Logging", L"log_level", LogVerbosity::INVALID, &found, LogVerbosityNames);
+
+	if (found && level != gLogVerbosity)
+		ApplyLogVerbosity(level, logFilename, GetIniBool(L"Logging", L"unbuffered", false, nullptr));
+}
+
 void LoadConfigFile()
 {
 	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 	wchar_t setting[MAX_PATH];
+
+	reload_sub_timers = ReloadSubPhaseTimers();
 
 	setlocale(LC_CTYPE, "en_US.UTF-8");
 
@@ -3638,83 +3807,49 @@ void LoadConfigFile()
 
 	// [Logging]
 
-	gLogVerbosity = LogVerbosity::INVALID;
+	LogVerbosity early_level = LogVerbosity::INVALID;
 
 	// GetPrivateProfileString is used because we need to initialize LogFile before using GetIni* helpers.
 	static wchar_t log_level[MAX_PATH] = { 0 };
 	GetPrivateProfileString(L"Logging", L"log_level", L"", log_level, MAX_PATH, iniFile);
 	const bool log_level_specified = log_level[0] != L'\0';
 
-	bool init_log_file = false;
 	if (log_level_specified)
 	{
 		// New: `log_level` takes precedence over legacy options.
-		gLogVerbosity = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
-		if (gLogVerbosity != LogVerbosity::INVALID)
-		{
-			init_log_file = gLogVerbosity != LogVerbosity::DISABLED;
-		}
+		early_level = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
 	}
 
-	if (gLogVerbosity == LogVerbosity::INVALID)
+	if (early_level == LogVerbosity::INVALID)
 	{
 		// Handle legacy `calls` option.
 		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile);
 		if (log_calls)
 		{
-			init_log_file = true;  // `calls` option historically toggles logging.
-			gLogVerbosity = LogVerbosity::INFO;
+			early_level = LogVerbosity::INFO;  // `calls` option historically toggles logging.
 		}
 
 		// Handle legacy `debug` option.
 		const bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile);
 		if (log_debug && log_calls)  // `debug` option historically relies on `calls = 1` set.
 		{
-			gLogVerbosity = LogVerbosity::DEBUG;
+			early_level = LogVerbosity::DEBUG;
 		}
 	}
 
-	if (init_log_file)
-	{
-		if (!LogFile)
-			LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+	// Only d3dx.ini is readable before the ini is parsed.
+	// gLogVerbosity still has its old value here, which is only enabled while the file is open,
+	// so the log policy behind the bool read cannot write to a null file.
+	ApplyLogVerbosity(early_level, logFilename, ReadEarlyIniBool(L"Logging", L"unbuffered", false, iniFile));
 
-		if (!LogFile)
-			gLogVerbosity = LogVerbosity::DISABLED;
-	}
+	// emplace() destroys the previous timer first, so phases log back to back.
+	std::optional<ScopedPhaseTimer> phase;
 
-	if (gLogVerbosity == LogVerbosity::INVALID)
-		gLogVerbosity = LogVerbosity::DISABLED;
-
-	if (gLogVerbosity != LogVerbosity::DISABLED)
-	{
-		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
-
-		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
-		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
-		GetModuleFileName(nullptr, exe_path, MAX_PATH);
-
-		LogWarning("Game path: %S\n", exe_path);
-		LogWarning("3DMigoto path: %S\n\n", our_path);
-
-		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
-
-		LogInfo("[Logging]\n");
-		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
-	}
-
-	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
-
+	phase.emplace("ini file read (d3dx.ini)");
 	ParseIniFile(iniFile);
-	InsertBuiltInIniSections();
+	phase.reset();
 
-	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
-	// to open active files.
-	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, nullptr))
-	{
-		const int unbuffered = setvbuf(LogFile, nullptr, _IONBF, 0);
-		LogInfo("    unbuffered return: %d\n", unbuffered);
-	}
+	InsertBuiltInIniSections();
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
 	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, nullptr))
@@ -3748,10 +3883,16 @@ void LoadConfigFile()
 	LoadSystemInitGlobals();
 
 	if (G->config.gConfigInitialized || !G->config.gSkipEarlyIncludesLoad) {
+		phase.emplace("ini file read (includes and user config)");
 		ParseIncludedIniFiles();
 		// User config is loaded very last to allow it to override all other ini files.
 		ParsePersistentSettings();
+		phase.reset();
+
+		ApplyIncludedLogLevel(logFilename);
 	}
+
+	phase.emplace("globals and Constants");
 
 	// [System]
 	LogInfo("[System]\n");
@@ -3820,10 +3961,16 @@ void LoadConfigFile()
 	// so we parse it before all other command lists, key bindings and
 	// presets that may use those variables.
 	ParseConstantsSection();
+	phase.reset();
 
 	// Must be done before any command lists that may refer to them:
 	ParseFilterSections();
+
+	phase.emplace("Resource sections");
 	ParseResourceSections();
+	phase.reset();
+
+	phase.emplace("command list sections");
 
 	// Second pass for the Constants command list:
 	LoadCommandListGlobals();
@@ -3838,14 +3985,21 @@ void LoadConfigFile()
 	ParseCustomShaderSections();
 	ParseExplicitCommandListSections();
 
+	phase.emplace("ShaderOverride");
 	ParseShaderOverrideSections();
+
+	phase.emplace("ShaderRegex");
 	ParseShaderRegexSections();
+
+	phase.emplace("TextureOverride");
 	ParseTextureOverrideSections();
+	phase.reset();
 
 	// Build match_index_cound and match_vertex_count based cache for TextureOverride's
 	if (G->resources.track_region_hashes)
 		BuildTextureOverrideDrawMaps();
 
+	phase.emplace("present and clear command lists");
 	LogInfo("[Present]\n");
 	LoadPresentCommandListGlobals();
 	ParseCommandList(L"Present", &G->runtime_d3d11.present_command_list, &G->runtime_d3d11.post_present_command_list, nullptr);
@@ -3865,10 +4019,13 @@ void LoadConfigFile()
 	LogInfo("[ClearUnorderedAccessViewFloat]\n");
 	LoadClearUavFloatCommandListGlobals();
 	ParseCommandList(L"ClearUnorderedAccessViewFloat", &G->runtime_d3d11.clear_uav_float_command_list, &G->runtime_d3d11.post_clear_uav_float_command_list, nullptr);
+	phase.reset();
 
 	// Every command list is parsed now, so bind flags can be resolved
 	// through chains of custom resource references:
 	PropagateDeferredBindFlags();
+
+	reload_sub_timers.Log();
 
 	LogInfo("\n");
 
@@ -4098,7 +4255,12 @@ static void MarkAllShadersDeferredUnprocessed()
 
 void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 {
+	ScopedPhaseTimer total_timer("total");
+	std::optional<ScopedPhaseTimer> phase;
+
 	auto start = std::chrono::high_resolution_clock::now();
+
+	StartLogWriteTiming();
 
 	xxmi::d3d11::D3D11Context *context = device->GetD3D11Context();
 
@@ -4106,7 +4268,10 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		// Serialize config reload against other threads that may access the global
 		// configuration state. ReloadConfig() replaces/clears many global structures,
 		// so they must not be observed in a partially reloaded state.
+		phase.emplace("lock wait");
 		CriticalSectionGuard(&G->locks.mCriticalSection);
+
+		phase.emplace("free and clear");
 
 		// Clears any notices currently displayed on the overlay. This ensures
 		// that any notices that haven't timed out yet (e.g. from a previous
@@ -4150,6 +4315,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 
 		// Reset unknown variables map, so LoadConfigFile() could detect them from scratch.
 		ResetUnknownSettingsCache();
+		phase.reset();
 
 		// Parse d3dx.ini and all includes.
 		LoadConfigFile();
@@ -4160,8 +4326,12 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 
 		optimise_command_lists(device);
 
+		phase.emplace("MarkAll");
 		MarkAllShadersDeferredUnprocessed();
+		phase.reset();
 	}
+
+	phase.emplace("[Constants] run");
 
 	// Execute the [Constants] command list in the immediate context to
 	// initialise iniParams and perform any other custom initialisation the
@@ -4184,6 +4354,7 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		// D3D11Context doesn't exist.
 		LogOverlay(LOG_DIRE, "BUG: No D3D11Context at ReloadConfig - please report this\n");
 	}
+	phase.reset();
 
 	// Handle unknown persistent variables discovered by LoadConfigFile().
 	// This is done after [Constants] initialization so that the current reload
@@ -4200,4 +4371,6 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	const std::chrono::duration<float> duration = stop - start;
 
 	LogOverlayW(LOG_INFO, L"> Reloaded config in %.3fs\n", duration.count());
+
+	LogLogWriteTiming();
 }
