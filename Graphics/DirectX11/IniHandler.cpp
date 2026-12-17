@@ -47,6 +47,7 @@
 #include "Diagnostics/Hunting.h"
 #include "Sound/SoundEngine.h"
 #include "Shaders/ShaderRegex.h"
+#include "Shaders/ShaderFixesIndex.h"
 #include "Shaders/ShaderBytecodeRecord.h"
 #include "Shaders/BlobStore.h"
 #include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
@@ -3600,6 +3601,8 @@ static void LoadRenderingGlobals()
 		}
 		// Create directory?
 		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
+		ScopedPhaseTimer index_timer("ShaderFixes index");
+		RebuildShaderFixesIndex();
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
 	{
