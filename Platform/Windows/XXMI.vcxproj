@@ -286,6 +286,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h" />
+    <ClInclude Include="..\..\Platform\Windows\Profiling\ScopedPhaseTimer.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\SlotCache.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\BindHazards.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11CommandFactory.h" />
@@ -391,6 +392,7 @@
     <ClInclude Include="..\..\Graphics\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\ShaderRegexText.h" />
     <ClInclude Include="..\..\Core\TextCompare.h" />
+    <ClInclude Include="..\..\Core\ClipToLines.h" />
     <ClInclude Include="..\..\Core\IniParam.h" />
     <ClInclude Include="..\..\Core\FpsCounter.h" />
     <ClInclude Include="..\..\Core\State\ConfigState.h" />

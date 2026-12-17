@@ -7,6 +7,7 @@
 
 #include "../../Core/Runtime/ExecutionContext.h"
 #include "../../Core/Runtime/ScriptProgram.h"
+#include "../../Core/Runtime/ScriptRuntime.h"
 #include "DrawCallInfo.h"
 #include "Commands/CommandListType.h"
 
