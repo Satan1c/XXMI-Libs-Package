@@ -26,7 +26,7 @@ void OperandRegistry::add_resolver(OperandStage stage, OperandResolver resolver)
 
 void OperandRegistry::add_keyword(const wchar_t *name, OperandFactory factory, uint32_t kind)
 {
-	Keyword keyword{lowercase(name), factory, kind};
+	Keyword keyword{.name = lowercase(name), .factory = factory, .kind = kind};
 
 	if (has_keyword(keyword.name)) {
 		duplicates.push_back(keyword.name);

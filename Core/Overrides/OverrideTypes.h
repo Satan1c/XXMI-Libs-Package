@@ -17,11 +17,11 @@ enum class KeyOverrideType {
 	CYCLE,
 };
 static constexpr EnumName_t<const wchar_t *, KeyOverrideType> KeyOverrideTypeNames[] = {
-	{L"activate", KeyOverrideType::ACTIVATE},
-	{L"hold", KeyOverrideType::HOLD},
-	{L"toggle", KeyOverrideType::TOGGLE},
-	{L"cycle", KeyOverrideType::CYCLE},
-	{nullptr, KeyOverrideType::INVALID} // End of list marker
+	{.name = L"activate", .val = KeyOverrideType::ACTIVATE},
+	{.name = L"hold", .val = KeyOverrideType::HOLD},
+	{.name = L"toggle", .val = KeyOverrideType::TOGGLE},
+	{.name = L"cycle", .val = KeyOverrideType::CYCLE},
+	{.name = nullptr, .val = KeyOverrideType::INVALID} // End of list marker
 };
 
 enum class TransitionType {
@@ -30,9 +30,9 @@ enum class TransitionType {
 	COSINE,
 };
 static constexpr EnumName_t<const char *, TransitionType> TransitionTypeNames[] = {
-	{"linear", TransitionType::LINEAR},
-	{"cosine", TransitionType::COSINE},
-	{nullptr, TransitionType::INVALID} // End of list marker
+	{.name = "linear", .val = TransitionType::LINEAR},
+	{.name = "cosine", .val = TransitionType::COSINE},
+	{.name = nullptr, .val = TransitionType::INVALID} // End of list marker
 };
 
 // The flat slot is idx*4 + component,

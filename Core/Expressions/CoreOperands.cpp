@@ -121,17 +121,17 @@ private:
 };
 
 constexpr KeywordRow<CoreValue> core_keywords[] = {
-	{L"res_width", CoreValue::ResolutionWidth},
-	{L"res_height", CoreValue::ResolutionHeight},
-	{L"time", CoreValue::Time},
-	{L"frame_time", CoreValue::FrameTime},
-	{L"fps", CoreValue::Fps},
-	{L"frame_number", CoreValue::FrameNumber},
-	{L"hunting", CoreValue::Hunting},
-	{L"frame_analysis", CoreValue::FrameAnalysis},
-	{L"sli", CoreValue::Unsupported},
-	{L"stereo_active", CoreValue::Unsupported},
-	{L"stereo_available", CoreValue::Unsupported},
+	{.name = L"res_width", .kind = CoreValue::ResolutionWidth},
+	{.name = L"res_height", .kind = CoreValue::ResolutionHeight},
+	{.name = L"time", .kind = CoreValue::Time},
+	{.name = L"frame_time", .kind = CoreValue::FrameTime},
+	{.name = L"fps", .kind = CoreValue::Fps},
+	{.name = L"frame_number", .kind = CoreValue::FrameNumber},
+	{.name = L"hunting", .kind = CoreValue::Hunting},
+	{.name = L"frame_analysis", .kind = CoreValue::FrameAnalysis},
+	{.name = L"sli", .kind = CoreValue::Unsupported},
+	{.name = L"stereo_active", .kind = CoreValue::Unsupported},
+	{.name = L"stereo_available", .kind = CoreValue::Unsupported},
 };
 
 std::shared_ptr<OperandNode> make_core_value(uint32_t kind)

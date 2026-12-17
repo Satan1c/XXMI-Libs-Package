@@ -27,15 +27,15 @@ struct ClampedSoundValue {
 inline ClampedSoundValue clamp_sound_value(float value, float def, float low, float high)
 {
 	if (std::isnan(value))
-		return {def, SoundClamp::NOT_A_NUMBER};
+		return {.value = def, .clamp = SoundClamp::NOT_A_NUMBER};
 
 	if (value < low)
-		return {low, SoundClamp::CLAMPED};
+		return {.value = low, .clamp = SoundClamp::CLAMPED};
 
 	if (value > high)
-		return {high, SoundClamp::CLAMPED};
+		return {.value = high, .clamp = SoundClamp::CLAMPED};
 
-	return {value, SoundClamp::IN_RANGE};
+	return {.value = value, .clamp = SoundClamp::IN_RANGE};
 }
 
 }

@@ -30,12 +30,12 @@ struct ShaderStageInfo {
 
 // Order must match ShaderStage exactly so the table can be indexed by stage.
 inline constexpr ShaderStageInfo shader_stage_info[] = {
-	{ L"vs", L'v', "vs", 1 },
-	{ L"hs", L'h', "hs", 3 },
-	{ L"ds", L'd', "ds", 4 },
-	{ L"gs", L'g', "gs", 2 },
-	{ L"ps", L'p', "ps", 0 },
-	{ L"cs", L'c', "cs", 5 },
+	{.label = L"vs", .letter = L'v', .model_prefix = "vs", .dxbc_type = 1},
+	{.label = L"hs", .letter = L'h', .model_prefix = "hs", .dxbc_type = 3},
+	{.label = L"ds", .letter = L'd', .model_prefix = "ds", .dxbc_type = 4},
+	{.label = L"gs", .letter = L'g', .model_prefix = "gs", .dxbc_type = 2},
+	{.label = L"ps", .letter = L'p', .model_prefix = "ps", .dxbc_type = 0},
+	{.label = L"cs", .letter = L'c', .model_prefix = "cs", .dxbc_type = 5},
 };
 
 static_assert(sizeof(shader_stage_info) / sizeof(shader_stage_info[0]) == static_cast<size_t>(ShaderStage::COUNT),
@@ -44,7 +44,7 @@ static_assert(sizeof(shader_stage_info) / sizeof(shader_stage_info[0]) == static
 // Fallback row for ShaderStage::INVALID so callers can ask for metadata about an unknown stage without doing their own bounds checking:
 inline const ShaderStageInfo &shader_stage_info_at(ShaderStage stage)
 {
-	static constexpr ShaderStageInfo invalid = { L"xx", 0, "xx", 0xffffffff };
+	static constexpr ShaderStageInfo invalid = {.label = L"xx", .letter = 0, .model_prefix = "xx", .dxbc_type = 0xffffffff};
 	size_t i = static_cast<size_t>(stage);
 	return i < static_cast<size_t>(ShaderStage::COUNT) ? shader_stage_info[i] : invalid;
 }

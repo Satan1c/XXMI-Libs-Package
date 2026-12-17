@@ -11,10 +11,10 @@ enum class ShaderHashType {
 	BYTECODE,
 };
 static constexpr xxmi::EnumName_t<const wchar_t *, ShaderHashType> ShaderHashNames[] = {
-	{L"3dmigoto", ShaderHashType::FNV},
-	{L"embedded", ShaderHashType::EMBEDDED},
-	{L"bytecode", ShaderHashType::BYTECODE},
-	{nullptr, ShaderHashType::INVALID} // End of list marker
+	{.name = L"3dmigoto", .val = ShaderHashType::FNV},
+	{.name = L"embedded", .val = ShaderHashType::EMBEDDED},
+	{.name = L"bytecode", .val = ShaderHashType::BYTECODE},
+	{.name = nullptr, .val = ShaderHashType::INVALID} // End of list marker
 };
 
 enum class AsyncQueryType
@@ -37,13 +37,13 @@ enum class DataCacheBindFlags {
 };
 SENSIBLE_ENUM(DataCacheBindFlags);
 static constexpr xxmi::EnumName_t<const wchar_t*, DataCacheBindFlags> DataCacheBindFlagNames[] = {
-	{L"vertex_buffer", DataCacheBindFlags::VERTEX_BUFFER},
-	{L"index_buffer", DataCacheBindFlags::INDEX_BUFFER},
-	{L"constant_buffer", DataCacheBindFlags::CONSTANT_BUFFER},
-	{L"shader_resource", DataCacheBindFlags::SHADER_RESOURCE},
-	{L"unordered_access", DataCacheBindFlags::UNORDERED_ACCESS},
-	{L"all", DataCacheBindFlags::ALL_MASK},
-	{nullptr, DataCacheBindFlags::INVALID} // End of list marker
+	{.name = L"vertex_buffer", .val = DataCacheBindFlags::VERTEX_BUFFER},
+	{.name = L"index_buffer", .val = DataCacheBindFlags::INDEX_BUFFER},
+	{.name = L"constant_buffer", .val = DataCacheBindFlags::CONSTANT_BUFFER},
+	{.name = L"shader_resource", .val = DataCacheBindFlags::SHADER_RESOURCE},
+	{.name = L"unordered_access", .val = DataCacheBindFlags::UNORDERED_ACCESS},
+	{.name = L"all", .val = DataCacheBindFlags::ALL_MASK},
+	{.name = nullptr, .val = DataCacheBindFlags::INVALID} // End of list marker
 };
 
 struct ResourceState

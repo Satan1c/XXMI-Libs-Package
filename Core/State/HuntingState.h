@@ -21,11 +21,11 @@ enum class MarkingMode {
 	INVALID, // Must be last - used for next_marking_mode
 };
 static constexpr xxmi::EnumName_t<const wchar_t *, MarkingMode> MarkingModeNames[] = {
-	{L"skip", MarkingMode::SKIP},
-	{L"mono", MarkingMode::MONO},
-	{L"original", MarkingMode::ORIGINAL},
-	{L"pink", MarkingMode::PINK},
-	{nullptr, MarkingMode::INVALID} // End of list marker
+	{.name = L"skip", .val = MarkingMode::SKIP},
+	{.name = L"mono", .val = MarkingMode::MONO},
+	{.name = L"original", .val = MarkingMode::ORIGINAL},
+	{.name = L"pink", .val = MarkingMode::PINK},
+	{.name = nullptr, .val = MarkingMode::INVALID} // End of list marker
 };
 
 enum class MarkingAction {
@@ -42,15 +42,15 @@ enum class MarkingAction {
 };
 SENSIBLE_ENUM(MarkingAction);
 static constexpr xxmi::EnumName_t<const wchar_t *, MarkingAction> MarkingActionNames[] = {
-	{L"hlsl", MarkingAction::HLSL},
-	{L"asm", MarkingAction::ASM},
-	{L"assembly", MarkingAction::ASM},
-	{L"regex", MarkingAction::REGEX},
-	{L"ShaderRegex", MarkingAction::REGEX},
-	{L"clipboard", MarkingAction::CLIPBOARD},
-	{L"mono_snapshot", MarkingAction::MONO_SS},
-	{L"snapshot_if_pink", MarkingAction::SS_IF_PINK},
-	{nullptr, MarkingAction::INVALID} // End of list marker
+	{.name = L"hlsl", .val = MarkingAction::HLSL},
+	{.name = L"asm", .val = MarkingAction::ASM},
+	{.name = L"assembly", .val = MarkingAction::ASM},
+	{.name = L"regex", .val = MarkingAction::REGEX},
+	{.name = L"ShaderRegex", .val = MarkingAction::REGEX},
+	{.name = L"clipboard", .val = MarkingAction::CLIPBOARD},
+	{.name = L"mono_snapshot", .val = MarkingAction::MONO_SS},
+	{.name = L"snapshot_if_pink", .val = MarkingAction::SS_IF_PINK},
+	{.name = nullptr, .val = MarkingAction::INVALID} // End of list marker
 };
 
 struct HuntingState

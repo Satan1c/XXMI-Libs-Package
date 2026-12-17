@@ -8,9 +8,9 @@ enum class GetResolutionFrom {
 	DEPTH_STENCIL,
 };
 static constexpr xxmi::EnumName_t<const wchar_t *, GetResolutionFrom> GetResolutionFromNames[] = {
-	{L"swap_chain", GetResolutionFrom::SWAP_CHAIN},
-	{L"depth_stencil", GetResolutionFrom::DEPTH_STENCIL},
-	{nullptr, GetResolutionFrom::INVALID} // End of list marker
+	{.name = L"swap_chain", .val = GetResolutionFrom::SWAP_CHAIN},
+	{.name = L"depth_stencil", .val = GetResolutionFrom::DEPTH_STENCIL},
+	{.name = nullptr, .val = GetResolutionFrom::INVALID} // End of list marker
 };
 
 struct ResolutionInfo

@@ -155,9 +155,9 @@ uint32_t PackCellCoords(float x, float y, float z, float cell_size)
 GridPos UnpackCellCoords(uint32_t packed)
 {
 	return {
-		(packed >> (Y_BITS + Z_BITS)) & X_MASK,
-		(packed >> Z_BITS) & Y_MASK,
-		 packed & Z_MASK
+		.x = (packed >> (Y_BITS + Z_BITS)) & X_MASK,
+		.y = (packed >> Z_BITS) & Y_MASK,
+		 .z = packed & Z_MASK
 	};
 }
 

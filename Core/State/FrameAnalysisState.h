@@ -59,55 +59,55 @@ enum class FrameAnalysisOptions {
 SENSIBLE_ENUM(FrameAnalysisOptions);
 static constexpr xxmi::EnumName_t<const wchar_t *, FrameAnalysisOptions> FrameAnalysisOptionNames[] = {
 	// Bind flag selection:
-	{L"dump_rt", FrameAnalysisOptions::DUMP_RT},
-	{L"dump_depth", FrameAnalysisOptions::DUMP_DEPTH},
-	{L"dump_tex", FrameAnalysisOptions::DUMP_SRV},
-	{L"dump_cb", FrameAnalysisOptions::DUMP_CB},
-	{L"dump_vb", FrameAnalysisOptions::DUMP_VB},
-	{L"dump_ib", FrameAnalysisOptions::DUMP_IB},
+	{.name = L"dump_rt", .val = FrameAnalysisOptions::DUMP_RT},
+	{.name = L"dump_depth", .val = FrameAnalysisOptions::DUMP_DEPTH},
+	{.name = L"dump_tex", .val = FrameAnalysisOptions::DUMP_SRV},
+	{.name = L"dump_cb", .val = FrameAnalysisOptions::DUMP_CB},
+	{.name = L"dump_vb", .val = FrameAnalysisOptions::DUMP_VB},
+	{.name = L"dump_ib", .val = FrameAnalysisOptions::DUMP_IB},
 
 	// Texture2D format selection:
-	{L"jps", FrameAnalysisOptions::FMT_2D_JPS},
-	{L"jpg", FrameAnalysisOptions::FMT_2D_JPS},
-	{L"jpeg", FrameAnalysisOptions::FMT_2D_JPS},
-	{L"dds", FrameAnalysisOptions::FMT_2D_DDS},
-	{L"jps_dds", FrameAnalysisOptions::FMT_2D_AUTO},
-	{L"jpg_dds", FrameAnalysisOptions::FMT_2D_AUTO},
-	{L"jpeg_dds", FrameAnalysisOptions::FMT_2D_AUTO},
+	{.name = L"jps", .val = FrameAnalysisOptions::FMT_2D_JPS},
+	{.name = L"jpg", .val = FrameAnalysisOptions::FMT_2D_JPS},
+	{.name = L"jpeg", .val = FrameAnalysisOptions::FMT_2D_JPS},
+	{.name = L"dds", .val = FrameAnalysisOptions::FMT_2D_DDS},
+	{.name = L"jps_dds", .val = FrameAnalysisOptions::FMT_2D_AUTO},
+	{.name = L"jpg_dds", .val = FrameAnalysisOptions::FMT_2D_AUTO},
+	{.name = L"jpeg_dds", .val = FrameAnalysisOptions::FMT_2D_AUTO},
 
 	// Buffer format selection:
-	{L"buf", FrameAnalysisOptions::FMT_BUF_BIN},
-	{L"txt", FrameAnalysisOptions::FMT_BUF_TXT},
+	{.name = L"buf", .val = FrameAnalysisOptions::FMT_BUF_BIN},
+	{.name = L"txt", .val = FrameAnalysisOptions::FMT_BUF_TXT},
 
-	{L"desc", FrameAnalysisOptions::FMT_DESC},
+	{.name = L"desc", .val = FrameAnalysisOptions::FMT_DESC},
 
 	// Misc options:
-	{L"clear_rt", FrameAnalysisOptions::CLEAR_RT},
-	{L"persist", FrameAnalysisOptions::PERSIST},
-	{L"mono", FrameAnalysisOptions::MONO},
-	{L"filename_reg", FrameAnalysisOptions::FILENAME_REG},
-	{L"filename_handle", FrameAnalysisOptions::FILENAME_HANDLE},
-	{L"log", FrameAnalysisOptions::DEPRECATED}, // Left in the list for backwards compatibility, but this is now always enabled
-	{L"hold", FrameAnalysisOptions::HOLD},
-	{L"dump_on_unmap", FrameAnalysisOptions::DUMP_ON_UNMAP},
-	{L"dump_on_update", FrameAnalysisOptions::DUMP_ON_UPDATE},
-	{L"deferred_ctx_immediate", FrameAnalysisOptions::DEFRD_CTX_IMM},
-	{L"deferred_ctx_accurate", FrameAnalysisOptions::DEFRD_CTX_DELAY},
-	{L"share_dupes", FrameAnalysisOptions::SHARE_DEDUPED},
-	{L"symlink", FrameAnalysisOptions::SYMLINK},
+	{.name = L"clear_rt", .val = FrameAnalysisOptions::CLEAR_RT},
+	{.name = L"persist", .val = FrameAnalysisOptions::PERSIST},
+	{.name = L"mono", .val = FrameAnalysisOptions::MONO},
+	{.name = L"filename_reg", .val = FrameAnalysisOptions::FILENAME_REG},
+	{.name = L"filename_handle", .val = FrameAnalysisOptions::FILENAME_HANDLE},
+	{.name = L"log", .val = FrameAnalysisOptions::DEPRECATED}, // Left in the list for backwards compatibility, but this is now always enabled
+	{.name = L"hold", .val = FrameAnalysisOptions::HOLD},
+	{.name = L"dump_on_unmap", .val = FrameAnalysisOptions::DUMP_ON_UNMAP},
+	{.name = L"dump_on_update", .val = FrameAnalysisOptions::DUMP_ON_UPDATE},
+	{.name = L"deferred_ctx_immediate", .val = FrameAnalysisOptions::DEFRD_CTX_IMM},
+	{.name = L"deferred_ctx_accurate", .val = FrameAnalysisOptions::DEFRD_CTX_DELAY},
+	{.name = L"share_dupes", .val = FrameAnalysisOptions::SHARE_DEDUPED},
+	{.name = L"symlink", .val = FrameAnalysisOptions::SYMLINK},
 
 	// Legacy combo options:
-	{L"dump_rt_jps", FrameAnalysisOptions::DUMP_RT_JPS},
-	{L"dump_rt_dds", FrameAnalysisOptions::DUMP_RT_DDS},
-	{L"dump_depth_jps", FrameAnalysisOptions::DUMP_DEPTH_JPS}, // Doesn't work yet
-	{L"dump_depth_dds", FrameAnalysisOptions::DUMP_DEPTH_DDS},
-	{L"dump_tex_jps", FrameAnalysisOptions::DUMP_TEX_JPS},
-	{L"dump_tex_dds", FrameAnalysisOptions::DUMP_TEX_DDS},
-	{L"dump_cb_txt", FrameAnalysisOptions::DUMP_CB_TXT},
-	{L"dump_vb_txt", FrameAnalysisOptions::DUMP_VB_TXT},
-	{L"dump_ib_txt", FrameAnalysisOptions::DUMP_IB_TXT},
+	{.name = L"dump_rt_jps", .val = FrameAnalysisOptions::DUMP_RT_JPS},
+	{.name = L"dump_rt_dds", .val = FrameAnalysisOptions::DUMP_RT_DDS},
+	{.name = L"dump_depth_jps", .val = FrameAnalysisOptions::DUMP_DEPTH_JPS}, // Doesn't work yet
+	{.name = L"dump_depth_dds", .val = FrameAnalysisOptions::DUMP_DEPTH_DDS},
+	{.name = L"dump_tex_jps", .val = FrameAnalysisOptions::DUMP_TEX_JPS},
+	{.name = L"dump_tex_dds", .val = FrameAnalysisOptions::DUMP_TEX_DDS},
+	{.name = L"dump_cb_txt", .val = FrameAnalysisOptions::DUMP_CB_TXT},
+	{.name = L"dump_vb_txt", .val = FrameAnalysisOptions::DUMP_VB_TXT},
+	{.name = L"dump_ib_txt", .val = FrameAnalysisOptions::DUMP_IB_TXT},
 
-	{nullptr, FrameAnalysisOptions::INVALID} // End of list marker
+	{.name = nullptr, .val = FrameAnalysisOptions::INVALID} // End of list marker
 };
 
 struct FrameAnalysisState
