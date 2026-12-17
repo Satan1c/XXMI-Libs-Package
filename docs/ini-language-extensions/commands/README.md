@@ -2,7 +2,7 @@
 
 ## `SnapshotInitialTextures`
 
-[Captures the initial textures](../filters/texture-filtering.md/#capturing-the-initial-texture-snapshot) in the `ps-t` slots declared by the currently bound pixel shader.
+[Captures the initial textures](../filters/texture-filtering.md#capturing-the-initial-texture-snapshot) in the `ps-t` slots declared by the currently bound pixel shader.
 
 ```ini
 run = SnapshotInitialTextures
@@ -16,7 +16,7 @@ A snapshot is also captured automatically when the first filter-based slot opera
 
 ## `RestoreInitialTextures`
 
-[Restores the textures](../filters/texture-filtering.md/#restoring-the-initial-texture-snapshot) captured by `SnapshotInitialTextures`.
+[Restores the textures](../filters/texture-filtering.md#restoring-the-initial-texture-snapshot) captured by `SnapshotInitialTextures`.
 
 ```ini
 run = RestoreInitialTextures

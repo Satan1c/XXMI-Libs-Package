@@ -19,7 +19,7 @@ match_confidence = 0.75
 
 ## Difference Hash (DHash)
 
-Specifies the 64-bit [dHash](texture-filtering-advanced.md/#1-what-is-dhash) used as the reference for texture matching.
+Specifies the 64-bit [dHash](texture-filtering-advanced.md#1-what-is-dhash) used as the reference for texture matching.
 
 The value can be obtained from the original texture's entry in the dumped `log.txt`.
 
@@ -29,7 +29,7 @@ Use `match_dhash`:
 match_dhash = 1363895a02495a04
 ```
 
-A smaller [Hamming distance](texture-filtering-advanced.md/#2-what-is-hamming-distance) between the reference dHash and a candidate texture indicates a closer match.
+A smaller [Hamming distance](texture-filtering-advanced.md#2-what-is-hamming-distance) between the reference dHash and a candidate texture indicates a closer match.
 
 ## DXGI Format
 
