@@ -4489,14 +4489,6 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 		phase.reset();
 	}
 
-	// Make any deferred ShaderRegex cache metadata writes durable before the reload finishes,
-	// so a subsequent (non-generation-changing) reload doesn't lose records that were still sitting in the dirty buffer:
-	phase.emplace("regex and bytecode cache flush");
-	if (!shader_regex_cache_flush())
-		LogWarning("ShaderRegexCache: reload flush FAILED\n");
-	if (!shader_bytecode_record_flush())
-		LogWarning("ShaderBytecodeRecord: reload flush FAILED\n");
-
 	phase.emplace("[Constants] run");
 
 	// Execute the [Constants] command list in the immediate context to
@@ -4539,4 +4531,13 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	LogOverlayW(LOG_INFO, L"> Reloaded config in %.3fs\n", duration.count());
 
 	LogLogWriteTiming();
+
+	// Disk IO, so it stays out of the reported reload time.
+	// Make any deferred ShaderRegex cache metadata writes durable before the reload finishes,
+	// so a subsequent (non-generation-changing) reload doesn't lose records that were still sitting in the dirty buffer:
+	phase.emplace("regex and bytecode cache flush");
+	if (!shader_regex_cache_flush())
+		LogWarning("ShaderRegexCache: reload flush FAILED\n");
+	if (!shader_bytecode_record_flush())
+		LogWarning("ShaderBytecodeRecord: reload flush FAILED\n");
 }
