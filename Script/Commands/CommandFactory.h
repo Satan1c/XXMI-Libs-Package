@@ -14,6 +14,7 @@
 #include "RangeSpecs.h"
 #include "ResourceCopySpec.h"
 #include "RunShaderSpecs.h"
+#include "SoundSpecs.h"
 #include "StoreSpecs.h"
 
 namespace xxmi {
@@ -41,6 +42,8 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreateFrameAnalysisDump(FrameAnalysisDumpSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFrameAnalysisOptions(FrameAnalysisOptionsSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateCopyCommandList(CopyCommandListSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreatePlaySound(PlaySoundSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreateStopSound(StopSoundSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateOverlayDraw(const wchar_t *section) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSnapshotInitialTextures() = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateRestoreInitialTextures() = 0;
