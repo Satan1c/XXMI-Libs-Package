@@ -21,7 +21,7 @@ namespace xxmi_test_support {
 // directly; everything else gets a placeholder rather than risking a
 // non-streamable type (pointers, wide strings) failing to compile.
 template <typename T>
-inline std::string Describe(const T &value)
+std::string Describe(const T &value)
 {
 	if constexpr (std::is_arithmetic_v<T> || std::is_same_v<T, char>) {
 		std::ostringstream stream;
@@ -41,7 +41,7 @@ inline std::string Describe(const T &value)
 }
 
 template <typename L, typename R>
-inline void FailEq(const char *file, int line, const char *expression,
+void FailEq(const char *file, int line, const char *expression,
 		const L &lhs, const R &rhs)
 {
 	std::fprintf(stderr, "%s:%d: check failed: %s\n  lhs = %s\n  rhs = %s\n",

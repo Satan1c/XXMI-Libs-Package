@@ -132,7 +132,7 @@ constexpr uint32_t Y_SHIFT = Z_BITS;
 // Z_SHIFT = 0, omitted (unused -Werror).
 
 // Quantizes XYZ coords to grid cells.
-static inline int32_t WorldToCell(float v, float cell_size)
+static int32_t WorldToCell(float v, float cell_size)
 {
 	return (int32_t)std::floor(v / cell_size);
 }
@@ -140,7 +140,7 @@ static inline int32_t WorldToCell(float v, float cell_size)
 // Wraps coordinate into the representable range for a given axis, forcing it
 // to stay within 4096x256x4096 cells grid. Coordinates are stored modulo the
 // axis size, effectively treating the grid as a torus along each dimension.
-static inline uint32_t WrapCellCoord(int32_t c, uint32_t mask)
+static uint32_t WrapCellCoord(int32_t c, uint32_t mask)
 {
 	return static_cast<uint32_t>(c) & mask;
 }
@@ -164,7 +164,7 @@ GridPos UnpackCellCoords(uint32_t packed)
 // Computes the shortest wrapped distance between two coordinates along a
 // single axis.
 template <uint32_t Size>
-static inline uint32_t AxisDistance(uint32_t a, uint32_t b)
+static uint32_t AxisDistance(uint32_t a, uint32_t b)
 {
 	const uint32_t d = a > b ? a - b : b - a;
 

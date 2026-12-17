@@ -58,7 +58,7 @@ public:
 	// Performance:
 	// - Amortized O(1)
 	// - May trigger rehash if load factor exceeds threshold
-	inline void insert(const K& key, const V& value)
+	void insert(const K& key, const V& value)
 	{
 		// Maintain load factor <= 0.5
 		if (count * 2 >= table.size()) {
@@ -97,7 +97,7 @@ public:
 	// Performance:
 	// - Average O(1)
 	// - Depends on load factor and clustering
-	inline bool find(const K& key, V& out) const
+	bool find(const K& key, V& out) const
 	{
 		size_t idx = hasher(key) & mask;
 
@@ -121,7 +121,7 @@ public:
 	}
 
 	// Finds value by key (no copy, faster)
-	inline V* find_ptr(const K& key)
+	V* find_ptr(const K& key)
 	{
 		size_t idx = hasher(key) & mask;
 
@@ -148,7 +148,7 @@ public:
 	// Performance:
 	// - Average O(1)
 	// - Worst case O(cluster length)
-	inline bool erase(const K& key)
+	bool erase(const K& key)
 	{
 		size_t idx = hasher(key) & mask;
 
@@ -221,7 +221,7 @@ public:
 	// - Keeps allocated memory for reuse
 	// Performance:
 	// - O(1) clear
-	inline void clear()
+	void clear()
 	{
 		++current_generation;
 		count = 0;

@@ -34,7 +34,7 @@ inline unsigned NextDirtySlot(const uint64_t *dirty, unsigned slot_count, unsign
 
 // Calls visit with the index of each set bit, lowest first.
 template <typename Visit>
-inline void ForEachSetBit(uint64_t bits, Visit visit)
+void ForEachSetBit(uint64_t bits, Visit visit)
 {
 	for (; bits; bits &= bits - 1)
 		visit(static_cast<unsigned>(std::countr_zero(bits)));
