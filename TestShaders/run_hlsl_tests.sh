@@ -1,10 +1,11 @@
-#!/bin/sh
+#!/bin/bash
 
 . ./test_framework.sh
 
 for arg in "$@"; do
 	case "$arg" in
 		"--update-chk")
+			# shellcheck disable=SC2034 # read by check_decompiler_result in test_framework.sh
 			UPDATE_CHK=1
 			;;
 		*)
@@ -24,9 +25,9 @@ run_hlsl_test structured_buffers.hlsl structured_buffers_doubles "ps_5_0" "/D US
 # We don't expect dynamically indexed arrays inside structs to decompile yet when reflection info is present:
 run_hlsl_test structured_buffers.hlsl structured_buffers_dynamic_indexing "ps_4_0 ps_5_0" "/D USE_DYNAMICALLY_INDEXED_ARRAYS /D USE_INNER_STRUCT"
 
-for test in $(find BinaryDecompiler -name '*.o'); do
+while IFS= read -r test; do
 	echo -n "....: $test (hlsl)..."
 	run_decompiler_test "$test"
-done
+done < <(find BinaryDecompiler -name '*.o')
 
-[ $TESTS_FAILED = 0 ]
+[ "$TESTS_FAILED" = 0 ]

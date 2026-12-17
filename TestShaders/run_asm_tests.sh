@@ -5,6 +5,7 @@
 for arg in "$@"; do
 	case "$arg" in
 		"--lenient")
+			# shellcheck disable=SC2034 # read by run_assembler_test in test_framework.sh
 			LENIENT=--lenient
 			;;
 		*)
@@ -167,4 +168,4 @@ run_bin_asm_test BinaryDecompiler/vs5/rcp.o
 run_bin_asm_test BinaryDecompiler/vs5/sincos.o
 run_bin_asm_test BinaryDecompiler/vs5/tempArray.o
 
-[ $TESTS_FAILED = 0 ]
+[ "$TESTS_FAILED" = 0 ]

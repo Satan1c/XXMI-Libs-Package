@@ -30,7 +30,7 @@ reconstruct_shader()
 			>/dev/null 2>&1 && echo OK || echo Fail
 	else
 		echo -e "Fail:\n\tcmd_Decompiler does not support --copy-reflection, cannot perform shader reconstruction"
-		continue
+		return
 	fi
 
 }
@@ -41,7 +41,7 @@ run_test()
 	local whitespace="$2"
 	local source_bin_filename="${hlsl_chk_filename/.hlsl.chk/.bin}"
 
-	if [ -z "$ASM" -a -z "$ASM_RECONSTRUCTED" -a -z "$HLSL" ]; then
+	if [ -z "$ASM" ] && [ -z "$ASM_RECONSTRUCTED" ] && [ -z "$HLSL" ]; then
 		local ASM=1
 		local HLSL=1
 	fi
@@ -55,7 +55,7 @@ run_test()
 	else
 		# _stripped shader reconstructions are used for HLSL and
 		# reconstructed asm tests only, not regular asm tests.
-		[[ "$hlsl_chk_filename" == *"_stripped"* ]] && [ -z "$HLSL" -a -z "$ASM_RECONSTRUCTED" ] && return
+		[[ "$hlsl_chk_filename" == *"_stripped"* ]] && [ -z "$HLSL" ] && [ -z "$ASM_RECONSTRUCTED" ] && return
 
 		local reconstruct_filename="${hlsl_chk_filename/.hlsl.chk/.shdr}"
 		reconstruct_shader "$reconstruct_filename"
@@ -90,6 +90,7 @@ run_test()
 for arg in "$@"; do
 	case "$arg" in
 		"--update-chk")
+			# shellcheck disable=SC2034 # read by check_decompiler_result in test_framework.sh
 			UPDATE_CHK=1
 			;;
 		"--asm")
@@ -102,6 +103,7 @@ for arg in "$@"; do
 			HLSL=1
 			;;
 		"--lenient")
+			# shellcheck disable=SC2034 # read by run_assembler_test in test_framework.sh
 			LENIENT=--lenient
 			;;
 		*)
@@ -128,4 +130,4 @@ if [ "$run_all" = 1 ]; then
 	done < <(find GameExamples \( -iname '*.hlsl.chk' -a ! -iname '*stripped.hlsl.chk' -o -iname '*-?s.bin' \) -print0)
 fi
 
-[ $TESTS_FAILED = 0 ]
+[ "$TESTS_FAILED" = 0 ]

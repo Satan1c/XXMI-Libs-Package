@@ -1,3 +1,4 @@
+#!/bin/bash
 # TODO: Convert this into an automated test suite run whenever we build
 #       cmd_Decompiler, possibly as a windows batch or powershell script, or
 #       adopt an existing test harness. Do this prior to vs2017 update.
@@ -17,7 +18,7 @@ if [ -z "$CMD_DECOMPILER" ]; then
 	CMD_DECOMPILER=cmd_Decompiler.exe
 fi
 
-if [ ! -x "$FXC" -o ! -x "$CMD_DECOMPILER" ]; then
+if [ ! -x "$FXC" ] || [ ! -x "$CMD_DECOMPILER" ]; then
 	echo Please set FXC and CMD_DECOMPILER environment variables
 	exit 1
 fi
@@ -33,7 +34,7 @@ fi
 HLSL_OUTPUT_DIR=output/hlsl
 ASM_OUTPUT_DIR=output/asm
 mkdir -p "$HLSL_OUTPUT_DIR" "$ASM_OUTPUT_DIR"
-rm -vfr "$HLSL_OUTPUT_DIR"/* "$ASM_OUTPUT_DIR"/* 2>/dev/null || true
+rm -vfr "${HLSL_OUTPUT_DIR:?}"/* "${ASM_OUTPUT_DIR:?}"/* 2>/dev/null || true
 TESTS_FAILED=0
 UPDATE_CHK=0
 
@@ -48,6 +49,7 @@ pass_fail()
 
 	if [ "$fail" = 1 ]; then
 		echo -e "\r${ANSI_RED}FAIL${ANSI_NORM}"
+		# shellcheck disable=SC2034 # read by the scripts that source this file
 		TESTS_FAILED=1
 	else
 		echo -e "\r${ANSI_GREEN}PASS${ANSI_NORM}"
@@ -78,8 +80,10 @@ check_decompiler_result()
 		return
 	fi
 
-	local skip1=$(grep "^// ---- Created with" "$decompiled" | wc -c)
-	local skip2=$(grep "^// ---- Created with" "$check" | wc -c)
+	local skip1
+	skip1=$(grep "^// ---- Created with" "$decompiled" | wc -c)
+	local skip2
+	skip2=$(grep "^// ---- Created with" "$check" | wc -c)
 
 	if ! cmp "$decompiled" "$check" "$skip1" "$skip2" >/dev/null; then
 		if [ "$UPDATE_CHK" = 1 ]; then
@@ -102,7 +106,8 @@ run_decompiler_test()
 {
 	local compiled="$1"
 	local check="$2"
-	local dst="$(echo "$compiled" | sed -r 's/\.[^.]+$//')"
+	local dst
+	dst="$(echo "$compiled" | sed -r 's/\.[^.]+$//')"
 
 	local decompiled="$dst.hlsl"
 	local decompiled_log="$dst.log"
@@ -114,7 +119,8 @@ run_decompiler_test()
 	local fail=0
 
 	rm "$decompiled" "$decompiled_log" "$recompiled" "$recompiled_asm" "$recompiled_log" 2>/dev/null
-	local model=$(timeout 5s "$FXC" /nologo /dumpbin "$compiled" </dev/null | grep -avE '^(\/\/|$)' | head -n 1 | tr -d '\r')
+	local model
+	model=$(timeout 5s "$FXC" /nologo /dumpbin "$compiled" </dev/null | grep -avE '^(\/\/|$)' | head -n 1 | tr -d '\r')
 	if [ -z "$model" ]; then
 		echo -n " Unable to get shader model - bad binary?"
 		fail=1
@@ -152,6 +158,7 @@ run_hlsl_test()
 		local stripped_asm="${dst}_${model}_stripped.asm"
 
 		echo -n "....: ${dst}_${model}...         "
+		# shellcheck disable=SC2086 # $flags is a list of compiler switches
 		"$FXC" /nologo "$src" /T "$model" $flags /Fo "$HLSL_OUTPUT_DIR\\$compiled" /Fc "$HLSL_OUTPUT_DIR\\$assembled" /Fe "$HLSL_OUTPUT_DIR\\$log" </dev/null >/dev/null
 		rm_if_empty "$HLSL_OUTPUT_DIR\\$log"
 
@@ -169,11 +176,13 @@ run_hlsl_test()
 run_assembler_test()
 {
 	local compiled="$1"
-	local dst="$(echo "$compiled" | sed -r 's/\.[^.]+$//')"
+	local dst
+	dst="$(echo "$compiled" | sed -r 's/\.[^.]+$//')"
 	local disassembled="${dst}.asm"
 	local asemble_log="${dst}_asm.log"
 
 	rm "$disassembled" "$asemble_log" 2>/dev/null
+	# shellcheck disable=SC2086 # $LENIENT is empty or --lenient
 	"$CMD_DECOMPILER" -d -V $LENIENT "$compiled" </dev/null > "$asemble_log" 2>&1 # produces "$disassembled"
 	pass_fail $?
 }
@@ -189,7 +198,7 @@ run_bin_asm_test()
 	cp "$src" "$ASM_OUTPUT_DIR/$src"
 
 	local test_dir="$PWD"
-	cd "$ASM_OUTPUT_DIR"
+	cd "$ASM_OUTPUT_DIR" || return 1
 		run_assembler_test "$1"
 	cd "$test_dir"
 }
@@ -207,6 +216,7 @@ run_hlsl_asm_test()
 		local compile_log="${dst}_${model}_fxc.log"
 
 		echo -n "....: ${dst}_${model}...         "
+		# shellcheck disable=SC2086 # $flags is a list of compiler switches
 		"$FXC" /nologo "$src" /T "$model" $flags /Fo "$ASM_OUTPUT_DIR\\$compiled" /Fc "$ASM_OUTPUT_DIR\\$ms_assembled" /Fe "$ASM_OUTPUT_DIR\\$compile_log" </dev/null >/dev/null
 		rm_if_empty "$ASM_OUTPUT_DIR\\$compile_log"
 
@@ -255,20 +265,20 @@ run_asm_asm_test()
 
 	cp "$src" "$ASM_OUTPUT_DIR/$src"
 	local test_dir="$PWD"
-	cd "$ASM_OUTPUT_DIR"
-		"$CMD_DECOMPILER" -a "$src" </dev/null > "$asm_log" 2>&1 # produces "$assembled"
-		if [ $? -ne 0 ]; then
+	cd "$ASM_OUTPUT_DIR" || return 1
+		# produces "$assembled"
+		if ! "$CMD_DECOMPILER" -a "$src" </dev/null > "$asm_log" 2>&1; then
 			echo -n " Assembly failed."
 			fail=1
 		else
 			rm "$src" 2>/dev/null || true
-			"$CMD_DECOMPILER" -d -V "$assembled" </dev/null > "$dsm_log" 2>&1 # produces "$src"
-			if [ $? -ne 0 ]; then
+			# produces "$src"
+			if ! "$CMD_DECOMPILER" -d -V "$assembled" </dev/null > "$dsm_log" 2>&1; then
 				echo -n " Disassembly failed."
 				fail=1
 			fi
 		fi
-	cd "$test_dir"
+	cd "$test_dir" || return 1
 
 	[ $fail -eq 0 ] && check_assembler_result "$src" "$ASM_OUTPUT_DIR/$src" || fail=1
 	pass_fail $fail
@@ -283,7 +293,6 @@ reconstruct_shader_binary()
 {
 	local hlsl_filename="$1"
 	local asm_filename="$2"
-	local bin_filename="$3"
 	local rm_asm=0
 
 	if [ ! -f "$asm_filename" ]; then
@@ -297,7 +306,8 @@ reconstruct_shader_binary()
 		rm_asm=1
 	fi
 
-	local shader_model=$(grep -av '^\/\/' "$asm_filename" | grep -av '^\s*$'|head -n 1)
+	local shader_model
+	shader_model=$(grep -av '^\/\/' "$asm_filename" | grep -av '^\s*$'|head -n 1)
 
 	# We want the reflection information in the reconstructed binary, but
 	# cmd_Decompiler currently does not assemble it, so we can only get it
