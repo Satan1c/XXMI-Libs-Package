@@ -21,7 +21,7 @@ struct Context {
 	unsigned num = 0;
 };
 
-void Answer(void *context, unsigned first, unsigned num, void **out)
+void Answer(void *context, const unsigned first, const unsigned num, void **out)
 {
 	Context *ctx = static_cast<Context *>(context);
 	ctx->calls++;
@@ -33,7 +33,7 @@ void Answer(void *context, unsigned first, unsigned num, void **out)
 }
 
 // The one slot a read of [slot, slot + 1) gives:
-void *Read(PointerSlots &table, unsigned slot, Context &ctx)
+void *Read(PointerSlots &table, const unsigned slot, Context &ctx)
 {
 	void *out[1] = {};
 	ReadPointerRange(table, slot, 1, out, Answer, &ctx);

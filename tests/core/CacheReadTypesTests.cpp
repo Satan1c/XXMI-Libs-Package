@@ -23,7 +23,7 @@ int main()
 
 	// Vertex and index buffers are always read, whatever the INIs hash:
 	{
-		CacheReadTypes read;
+		const CacheReadTypes read;
 		EXPECT_TRUE(read.Types() == kVertexAndIndex);
 		EXPECT_TRUE(EffectiveCacheTypes(DataCacheBindFlags::INVALID, true, read.Types()) == kVertexAndIndex);
 	}

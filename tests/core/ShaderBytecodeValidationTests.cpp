@@ -6,13 +6,13 @@
 
 using namespace xxmi::core;
 
-static void put_u32(std::vector<uint8_t> &out, size_t at, uint32_t value)
+static void put_u32(std::vector<uint8_t> &out, const size_t at, const uint32_t value)
 {
 	std::memcpy(out.data() + at, &value, sizeof(value));
 }
 
 // One SHEX chunk holding just a version token and its length in words:
-static std::vector<uint8_t> build_dxbc(uint32_t version_token)
+static std::vector<uint8_t> build_dxbc(const uint32_t version_token)
 {
 	const uint32_t chunk_offset = 32 + 4;
 	const uint32_t chunk_length = 8;
@@ -32,8 +32,8 @@ static std::vector<uint8_t> build_dxbc(uint32_t version_token)
 static void test_valid_bytecode()
 {
 	// The program type is the high half of the token: 0 is a pixel shader, 1 a vertex shader:
-	std::vector<uint8_t> ps = build_dxbc(0x00000050);
-	std::vector<uint8_t> vs = build_dxbc(0x00010050);
+	const std::vector<uint8_t> ps = build_dxbc(0x00000050);
+	const std::vector<uint8_t> vs = build_dxbc(0x00010050);
 
 	uint32_t version = 0;
 	assert(shader_bytecode_dxbc_version(ps.data(), ps.size(), &version));
@@ -47,7 +47,7 @@ static void test_valid_bytecode()
 static void test_rejects_malformed()
 {
 	uint32_t version;
-	std::vector<uint8_t> good = build_dxbc(0x00000050);
+	const std::vector<uint8_t> good = build_dxbc(0x00000050);
 
 	assert(!shader_bytecode_dxbc_version(nullptr, 0, &version));
 	assert(!shader_bytecode_dxbc_version(good.data(), 16, &version));
@@ -77,7 +77,7 @@ static void test_rejects_malformed()
 	assert(!shader_bytecode_dxbc_version(bad.data(), bad.size(), &version));
 
 	// Program types above compute are not D3D11:
-	std::vector<uint8_t> future = build_dxbc(0x00060050);
+	const std::vector<uint8_t> future = build_dxbc(0x00060050);
 	assert(!shader_bytecode_dxbc_version(future.data(), future.size(), &version));
 
 	// No code chunk at all:

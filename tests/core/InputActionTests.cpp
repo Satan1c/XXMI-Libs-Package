@@ -30,7 +30,7 @@ public:
 void a_plain_action_fires_once_per_edge()
 {
 	bool key = false;
-	auto listener = std::make_shared<CountingListener>();
+	const auto listener = std::make_shared<CountingListener>();
 	InputAction action(new FakeButton(&key), listener);
 
 	assert(!action.Dispatch());
@@ -49,7 +49,7 @@ void a_plain_action_fires_once_per_edge()
 void a_repeating_action_repeats_only_while_down_and_at_the_rate()
 {
 	bool key = false;
-	auto listener = std::make_shared<CountingListener>();
+	const auto listener = std::make_shared<CountingListener>();
 
 	// 4 per second: one every 250 ms.
 	RepeatingInputAction action(new FakeButton(&key), listener, 4);
@@ -85,7 +85,7 @@ void a_repeating_action_repeats_only_while_down_and_at_the_rate()
 void a_delayed_action_fires_after_the_key_has_been_stable_long_enough()
 {
 	bool key = false;
-	auto listener = std::make_shared<CountingListener>();
+	const auto listener = std::make_shared<CountingListener>();
 	DelayedInputAction action(new FakeButton(&key), listener, 100, 50);
 
 	test::SetMonotonicMs(5000);
@@ -115,7 +115,7 @@ void a_delayed_action_fires_after_the_key_has_been_stable_long_enough()
 void a_bounce_shorter_than_the_delay_never_fires()
 {
 	bool key = false;
-	auto listener = std::make_shared<CountingListener>();
+	const auto listener = std::make_shared<CountingListener>();
 	DelayedInputAction action(new FakeButton(&key), listener, 100, 0);
 
 	test::SetMonotonicMs(5000);
@@ -142,9 +142,9 @@ void the_disable_scope_silences_actions_by_their_scope()
 {
 	bool key = true;
 	bool mod_key = true;
-	auto mod_listener = std::make_shared<CountingListener>();
-	auto user_listener = std::make_shared<CountingListener>();
-	auto always_listener = std::make_shared<CountingListener>();
+	const auto mod_listener = std::make_shared<CountingListener>();
+	const auto user_listener = std::make_shared<CountingListener>();
+	const auto always_listener = std::make_shared<CountingListener>();
 
 	InputAction *mod_action = new InputAction(new FakeButton(&mod_key), mod_listener);
 	mod_action->disable_scope = InputDisableScope::MODS;

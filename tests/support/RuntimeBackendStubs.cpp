@@ -23,7 +23,7 @@ ScriptRunObserver *ScriptObserver()
 	return &observer;
 }
 
-float *IniParamSlot(std::size_t slot)
+float *IniParamSlot(const std::size_t slot)
 {
 	static std::array<float, 64> params{};
 	return &params.at(slot);
@@ -53,7 +53,7 @@ std::uint64_t MonotonicMs()
 static std::vector<test::OverrideProgramRun> override_runs;
 static unsigned ini_param_uploads = 0;
 
-void RunOverrideProgram(ScriptProgram &program, bool post)
+void RunOverrideProgram(ScriptProgram &program, const bool post)
 {
 	override_runs.push_back({.program = &program, .post = post});
 }
@@ -73,7 +73,7 @@ void LogDebugMessage(const char *, ...)
 
 namespace test {
 
-void SetMonotonicMs(std::uint64_t now_ms)
+void SetMonotonicMs(const std::uint64_t now_ms)
 {
 	monotonic_ms = now_ms;
 }
@@ -88,7 +88,7 @@ unsigned IniParamUploads()
 	return ini_param_uploads;
 }
 
-void SetIniParamRows(std::size_t rows)
+void SetIniParamRows(const std::size_t rows)
 {
 	ini_param_rows = rows;
 }

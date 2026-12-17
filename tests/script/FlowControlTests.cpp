@@ -13,7 +13,7 @@ struct NoopCommand : ScriptCommand {
 	void run(ExecutionContext &) override {}
 };
 struct TestConditional : NoopCommand, ConditionalBranches {
-	explicit TestConditional(bool else_if = false) : ConditionalBranches(else_if) {}
+	explicit TestConditional(const bool else_if = false) : ConditionalBranches(else_if) {}
 };
 struct TestElse : NoopCommand, ElseMarker {};
 }

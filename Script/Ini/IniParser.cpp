@@ -97,8 +97,8 @@ static void ParseIniSectionLine(IniSections &ini_sections, const IniParsePolicy 
 		*warn_lines_without_equals = false;
 }
 
-static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, wstring *section,
-		DuplicateKeys duplicate_keys, bool warn_lines_without_equals,
+static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, const wstring *section,
+		const DuplicateKeys duplicate_keys, const bool warn_lines_without_equals,
 		IniSection *section_entry, const wstring *ini_namespace)
 {
 	size_t first, last, delim;

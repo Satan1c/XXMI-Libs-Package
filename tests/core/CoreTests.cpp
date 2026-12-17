@@ -93,7 +93,7 @@ static void TestShaderRegexText()
 
 	size_t dcl_end;
 	assert(find_dcl_end(&text, &dcl_end));
-	ShaderRegexDeclarations decls = { "dcl_constantbuffer cb0[2]", "dcl_temps 8" };
+	const ShaderRegexDeclarations decls = { "dcl_constantbuffer cb0[2]", "dcl_temps 8" };
 	// Second entry already present after first insert -> only first patches:
 	assert(insert_declarations(&text, &decls));
 	assert(text.find("dcl_constantbuffer cb0[2]") != std::string::npos);

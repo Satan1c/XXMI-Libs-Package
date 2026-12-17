@@ -91,11 +91,11 @@ const IniHostPolicy &GetIniHostPolicy();
 // host caller; GetIniSection reports whether the section exists.
 bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
 		std::wstring_view section);
-int GetIniInt(IniSections &sections, std::wstring_view section,
+int GetIniInt(const IniSections &sections, std::wstring_view section,
 		std::wstring_view key, int def, bool *found, bool warn = true);
-bool GetIniBool(IniSections &sections, std::wstring_view section,
+bool GetIniBool(const IniSections &sections, std::wstring_view section,
 		std::wstring_view key, bool def, bool *found, bool warn = true);
-float GetIniFloat(IniSections &sections, std::wstring_view section,
+float GetIniFloat(const IniSections &sections, std::wstring_view section,
 		std::wstring_view key, float def, bool *found);
 
 }

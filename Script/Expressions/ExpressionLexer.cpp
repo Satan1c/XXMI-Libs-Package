@@ -5,7 +5,7 @@
 
 namespace xxmi {
 
-size_t FindIdentifierTokenEnd(std::wstring_view str, const size_t start, OptionalChars identifier_flags)
+size_t FindIdentifierTokenEnd(const std::wstring_view str, const size_t start, const OptionalChars identifier_flags)
 {
 	for (size_t i = start; i < str.size(); ++i)
 	{
@@ -32,7 +32,7 @@ enum class NamespaceState : uint8_t
 class NamespaceScanner
 {
 public:
-	bool Consume(wchar_t c, std::wstring_view str, size_t pos)
+	bool Consume(const wchar_t c, const std::wstring_view str, const size_t pos)
     {
 		switch (state_)
 		{
@@ -83,7 +83,7 @@ public:
 	}
 
 private:
-	static bool IsFinalSegmentCandidate(std::wstring_view str, size_t start)
+	static bool IsFinalSegmentCandidate(const std::wstring_view str, const size_t start)
 	{
 		if (start >= str.size())
 			return false;
@@ -108,7 +108,7 @@ private:
 
 }
 
-size_t FindVariableTokenEnd(std::wstring_view str, size_t start)
+size_t FindVariableTokenEnd(const std::wstring_view str, const size_t start)
 {
 	// Scans a variable token and returns the end position after performing minimal syntax validation:
 	// 1. Ensures identifier characters match `[a-z_0-9]+`.
@@ -131,7 +131,7 @@ size_t FindVariableTokenEnd(std::wstring_view str, size_t start)
 	return str.size();
 }
 
-size_t FindResourceCopyTargetTokenEnd(std::wstring_view str, size_t start)
+size_t FindResourceCopyTargetTokenEnd(const std::wstring_view str, const size_t start)
 {
 	// Scans a resource copy target token and returns the end position after performing minimal syntax validation:
 	// 1. Ensures identifier characters match `[a-z_-.0-9]+`.

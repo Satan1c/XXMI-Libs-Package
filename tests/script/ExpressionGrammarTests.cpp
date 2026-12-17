@@ -17,20 +17,20 @@ static OperandRegistry registry;
 
 static ExpressionParseResult parse(const std::wstring &expression, VariableScope *scope = nullptr)
 {
-	OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = scope};
+	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = scope};
 
 	return ParseExpression(expression, registry, context);
 }
 
 static float value_of(const std::wstring &expression)
 {
-	ExpressionParseResult result = parse(expression);
+	const ExpressionParseResult result = parse(expression);
 
 	EXPECT_TRUE(result.node != nullptr);
 	return result.node->evaluate(nullptr);
 }
 
-static bool same_bits(float a, float b)
+static bool same_bits(const float a, const float b)
 {
 	return std::memcmp(&a, &b, sizeof(a)) == 0;
 }
@@ -79,7 +79,7 @@ static void test_precedence_and_associativity()
 	};
 
 	for (const Case &c : cases) {
-		float actual = value_of(c.expression);
+		const float actual = value_of(c.expression);
 		if (!(actual == c.expected))
 			std::fprintf(stderr, "expression %ls gave %f, expected %f\n", c.expression, actual, c.expected);
 		EXPECT_TRUE(actual == c.expected);
@@ -134,7 +134,7 @@ static void test_operands_and_context()
 	EXPECT_TRUE(value_of(L"sli + stereo_active + stereo_available") == 0.0f);
 
 	// Operands that need a command list are not readable outside of one:
-	ExpressionParseResult outside = parse(L"fps");
+	const ExpressionParseResult outside = parse(L"fps");
 	EXPECT_TRUE(outside.node == nullptr);
 	EXPECT_TRUE(outside.error == L"Unrecognised identifier: fps");
 
@@ -144,7 +144,7 @@ static void test_operands_and_context()
 
 	ScriptVariable variable(L"$a", 3.0f, VariableFlags::NONE);
 	scope.front()[L"$a"] = &variable;
-	ExpressionParseResult read = parse(L"$a * 2", &scope);
+	const ExpressionParseResult read = parse(L"$a * 2", &scope);
 	EXPECT_TRUE(read.node != nullptr);
 	EXPECT_TRUE(read.node->evaluate(nullptr) == 6.0f);
 
@@ -152,7 +152,7 @@ static void test_operands_and_context()
 	EXPECT_TRUE(read.node->evaluate(nullptr) == 8.0f);
 }
 
-static std::shared_ptr<OperandNode> make_kind_constant(uint32_t kind)
+static std::shared_ptr<OperandNode> make_kind_constant(const uint32_t kind)
 {
 	return std::make_shared<ConstantNode>(static_cast<float>(kind));
 }
@@ -166,8 +166,8 @@ static void test_duplicate_keywords()
 	EXPECT_EQ(duplicated.duplicate_keywords().size(), static_cast<size_t>(1));
 
 	// The first registration is the one kept:
-	OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
-	ExpressionParseResult result = ParseExpression(L"dup", duplicated, context);
+	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
+	const ExpressionParseResult result = ParseExpression(L"dup", duplicated, context);
 	EXPECT_TRUE(result.node != nullptr);
 	EXPECT_TRUE(result.node->evaluate(nullptr) == 1.0f);
 }
@@ -201,9 +201,9 @@ static void test_keyword_whole_token()
 
 	VariableScope scope;
 	scope.emplace_front();
-	OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = &scope};
+	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = &scope};
 	auto evaluate = [&](const wchar_t *expression) {
-		ExpressionParseResult result = ParseExpression(expression, nested, context);
+		const ExpressionParseResult result = ParseExpression(expression, nested, context);
 
 		EXPECT_TRUE(result.node != nullptr);
 		return result.node->evaluate(nullptr);
@@ -254,7 +254,7 @@ static void test_optimise_folding()
 	ExpressionNodePtr partial = parse(L"$a + 1 * 2", &scope).node;
 	EXPECT_TRUE(optimise_expression(partial));
 
-	auto *op = dynamic_cast<OperatorNode *>(partial.get());
+	auto *const op = dynamic_cast<OperatorNode *>(partial.get());
 	EXPECT_TRUE(op != nullptr);
 	EXPECT_TRUE(dynamic_cast<ConstantNode *>(op->rhs.get()) != nullptr);
 	EXPECT_TRUE(dynamic_cast<ConstantNode *>(op->lhs.get()) == nullptr);
@@ -272,9 +272,9 @@ static void test_optimise_folding()
 	EXPECT_FALSE(optimise_expression(timed));
 }
 
-static void expect_error(const std::wstring &expression, const std::wstring &message, size_t pos)
+static void expect_error(const std::wstring &expression, const std::wstring &message, const size_t pos)
 {
-	ExpressionParseResult result = parse(expression);
+	const ExpressionParseResult result = parse(expression);
 
 	if (result.node || result.error != message || result.error_pos != pos)
 		std::fprintf(stderr, "expression %ls: got \"%ls\" at %zu\n", expression.c_str(), result.error.c_str(), result.error_pos);
@@ -312,8 +312,8 @@ int main()
 	test_errors();
 
 	// A registry nobody registered in knows no operands at all:
-	OperandRegistry empty;
-	OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
+	const OperandRegistry empty;
+	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
 	EXPECT_TRUE(ParseExpression(L"time", empty, context).node == nullptr);
 
 	return 0;

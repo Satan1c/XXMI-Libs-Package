@@ -21,7 +21,7 @@ public:
 	size_t pos;
 	std::wstring text;
 
-	Token(size_t pos, std::wstring text = L"") :
+	Token(const size_t pos, std::wstring text = L"") :
 		pos(pos), text(std::move(text))
 	{}
 	virtual ~Token() = default;
@@ -40,7 +40,7 @@ class OperandToken final : public Token {
 public:
 	ExpressionNodePtr node;
 
-	OperandToken(size_t pos, std::wstring text, ExpressionNodePtr node) :
+	OperandToken(const size_t pos, std::wstring text, ExpressionNodePtr node) :
 		Token(pos, std::move(text)), node(std::move(node))
 	{}
 
@@ -55,10 +55,10 @@ public:
 
 ExpressionNodePtr node_of(const std::shared_ptr<Token> &token)
 {
-	if (auto operand = std::dynamic_pointer_cast<OperandToken>(token))
+	if (const auto operand = std::dynamic_pointer_cast<OperandToken>(token))
 		return operand->node;
 
-	if (auto reduced = token->finalise())
+	if (const auto reduced = token->finalise())
 		return reduced->node;
 
 	return nullptr;
@@ -69,7 +69,7 @@ class SyntaxTree final : public Token {
 public:
 	Tokens tokens;
 
-	explicit SyntaxTree(size_t pos) : Token(pos) {}
+	explicit SyntaxTree(const size_t pos) : Token(pos) {}
 
 	[[nodiscard]] bool is_operand() const override { return true; }
 
@@ -144,7 +144,7 @@ uint32_t level_bit(OperatorLevel level)
 }
 
 // Which precedence passes an operator token needs.
-uint32_t operator_mask(std::wstring_view pattern)
+uint32_t operator_mask(const std::wstring_view pattern)
 {
 	uint32_t mask = 0;
 
@@ -156,9 +156,9 @@ uint32_t operator_mask(std::wstring_view pattern)
 	return mask;
 }
 
-std::wstring_view lex_operator(std::wstring_view remain)
+std::wstring_view lex_operator(const std::wstring_view remain)
 {
-	for (std::wstring_view op : operator_tokens) {
+	for (const std::wstring_view op : operator_tokens) {
 		if (remain.starts_with(op))
 			return op;
 	}
@@ -168,7 +168,7 @@ std::wstring_view lex_operator(std::wstring_view remain)
 
 // Functions are the named unary operators,
 // which only count as operators when applied to a parenthesised argument.
-std::wstring_view lex_function(std::wstring_view remain)
+std::wstring_view lex_function(const std::wstring_view remain)
 {
 	for (const OperatorDefinition &definition : operator_definitions()) {
 		if (definition.level != OperatorLevel::Unary || !std::iswalpha(definition.pattern[0]))
@@ -182,9 +182,9 @@ std::wstring_view lex_function(std::wstring_view remain)
 	return {};
 }
 
-std::wstring_view lex_operator_or_function(std::wstring_view remain)
+std::wstring_view lex_operator_or_function(const std::wstring_view remain)
 {
-	if (std::wstring_view op = lex_operator(remain); !op.empty())
+	if (const std::wstring_view op = lex_operator(remain); !op.empty())
 		return op;
 
 	return lex_function(remain);
@@ -208,7 +208,7 @@ public:
 
 	// `remain` must not begin with whitespace.
 	// Throws when nothing matches.
-	LexedOperand lex(std::wstring_view remain, size_t pos)
+	LexedOperand lex(const std::wstring_view remain, const size_t pos)
 	{
 		if (std::iswdigit(remain[0]) || remain[0] == L'.')
 			return lex_number(remain, pos);
@@ -244,7 +244,7 @@ private:
 
 	// Outside a command list only some operands can be read:
 	// one that cannot is skipped, as if it did not match.
-	ExpressionNodePtr resolve(OperandStage stage)
+	ExpressionNodePtr resolve(const OperandStage stage)
 	{
 		std::shared_ptr<OperandNode> node = registry.resolve(stage, token, context);
 
@@ -254,7 +254,7 @@ private:
 		return node;
 	}
 
-	LexedOperand lex_number(std::wstring_view remain, size_t pos)
+	LexedOperand lex_number(const std::wstring_view remain, const size_t pos)
 	{
 		// - Supported inputs: DECIMAL 0.0001, HEX 0x0001, BIN 0b0001.
 		// - Must tokenise subtraction operation first.
@@ -270,7 +270,7 @@ private:
 		return {.node = std::make_shared<ConstantNode>(value), .length = length};
 	}
 
-	LexedOperand lex_variable(std::wstring_view remain, size_t pos)
+	LexedOperand lex_variable(const std::wstring_view remain, const size_t pos)
 	{
 		const bool is_pool_variable_candidate = remain.size() >= 6 && remain.starts_with(L"$pool");
 
@@ -282,7 +282,7 @@ private:
 			if (pool_length) {
 				token.assign(remain.substr(0, pool_length));
 
-				if (ExpressionNodePtr node = resolve(OperandStage::Target))
+				if (const ExpressionNodePtr node = resolve(OperandStage::Target))
 					return {.node = node, .length = pool_length};
 			}
 		}
@@ -292,7 +292,7 @@ private:
 		if (variable_length) {
 			token.assign(remain.substr(0, variable_length));
 
-			if (ExpressionNodePtr node = resolve(OperandStage::Variable))
+			if (const ExpressionNodePtr node = resolve(OperandStage::Variable))
 				return {.node = node, .length = variable_length};
 		}
 
@@ -300,14 +300,14 @@ private:
 	}
 
 	// A range is only an assignment target: an expression reads one value.
-	LexedOperand lex_indexed_ini_param(std::wstring_view remain, size_t pos)
+	LexedOperand lex_indexed_ini_param(const std::wstring_view remain, size_t pos)
 	{
-		size_t open = IndexedIniParamPrefixLength(remain);
+		const size_t open = IndexedIniParamPrefixLength(remain);
 		if (!open)
 			return {};
 
 		size_t separator;
-		size_t end = ScanIndexedIniParam(remain, open, &separator);
+		const size_t end = ScanIndexedIniParam(remain, open, &separator);
 		if (!end)
 			throw ExpressionSyntaxError(L"Unterminated IniParam index", pos);
 		if (separator != std::wstring_view::npos)
@@ -322,7 +322,7 @@ private:
 		};
 
 		std::wstring error;
-		auto node = std::make_shared<IndexedIniParamOperand>();
+		const auto node = std::make_shared<IndexedIniParamOperand>();
 		if (!ParseIndexedIniParam(remain.substr(0, end), separator, parse_bound, node->param, &error))
 			throw ExpressionSyntaxError(error, pos);
 
@@ -331,7 +331,7 @@ private:
 		return {.node = node, .length = end};
 	}
 
-	LexedOperand lex_identifier(std::wstring_view remain)
+	LexedOperand lex_identifier(const std::wstring_view remain)
 	{
 		size_t length = FindIdentifierTokenEnd(remain, 0, OptionalChars::NONE);
 
@@ -347,8 +347,8 @@ private:
 		// Slots without hyphen (e.g. `ib`, `vb0`).
 		// Ini params (e.g. `x`, `y0`, `z128`).
 		// Keyword getters (e.g. `TIME`, `INDEX_COUNT`).
-		for (OperandStage stage : {OperandStage::Slot, OperandStage::IniParam, OperandStage::Keyword}) {
-			if (ExpressionNodePtr node = resolve(stage))
+		for (const OperandStage stage : {OperandStage::Slot, OperandStage::IniParam, OperandStage::Keyword}) {
+			if (const ExpressionNodePtr node = resolve(stage))
 				return {.node = node, .length = length};
 		}
 
@@ -360,7 +360,7 @@ private:
 		}
 
 		// Scissor (e.g. `scissor0_top`).
-		if (ExpressionNodePtr node = resolve(OperandStage::Scissor))
+		if (const ExpressionNodePtr node = resolve(OperandStage::Scissor))
 			return {.node = node, .length = length};
 
 		return {};
@@ -368,9 +368,9 @@ private:
 
 	// More loose match with hyphens, brackets and UTF-8.
 	// Allows strings like `Pool\path like\namespace\chars_UTF-8[$index]->Call($PoolFoo[$index], 1)`.
-	LexedOperand lex_target(std::wstring_view remain, bool has_prefix)
+	LexedOperand lex_target(const std::wstring_view remain, const bool has_prefix)
 	{
-		size_t length = FindResourceCopyTargetTokenEnd(remain, has_prefix ? 1 : 0);
+		const size_t length = FindResourceCopyTargetTokenEnd(remain, has_prefix ? 1 : 0);
 
 		if (!length)
 			return {};
@@ -380,14 +380,14 @@ private:
 		// Custom resource, pool or other target (e.g. `ResourceFoo`, `PoolFoo`, `cs-cb0`, `ib`),
 		// then Filter section value getters (e.g. `FilterA`),
 		// then Sound properties (e.g. `SoundFoo->Position`).
-		for (OperandStage stage : {OperandStage::Target, OperandStage::Filter, OperandStage::Sound}) {
-			if (ExpressionNodePtr node = resolve(stage))
+		for (const OperandStage stage : {OperandStage::Target, OperandStage::Filter, OperandStage::Sound}) {
+			if (const ExpressionNodePtr node = resolve(stage))
 				return {.node = node, .length = length};
 		}
 
 		// Must be attempted after target, otherwise it'll win over slots (e.g. `vs` over `vs-cb0`).
 		if (!has_prefix) {
-			if (ExpressionNodePtr node = resolve(OperandStage::Shader))
+			if (const ExpressionNodePtr node = resolve(OperandStage::Shader))
 				return {.node = node, .length = length};
 		}
 
@@ -433,7 +433,7 @@ void group_parenthesis(SyntaxTree &tree)
 	Tokens::iterator i;
 
 	for (i = tree.tokens.begin(); i != tree.tokens.end(); ++i) {
-		auto *rbracket = dynamic_cast<OperatorToken *>(i->get());
+		auto *const rbracket = dynamic_cast<OperatorToken *>(i->get());
 
 		if (!rbracket || rbracket->text != L")")
 			continue;
@@ -482,7 +482,7 @@ struct Pass {
 
 Tokens::iterator transform_token(SyntaxTree &tree, Tokens::iterator i, const Pass &pass)
 {
-	auto token = std::dynamic_pointer_cast<OperatorToken>(*i);
+	const auto token = std::dynamic_pointer_cast<OperatorToken>(*i);
 	if (!token)
 		return i;
 
@@ -563,13 +563,13 @@ void transform_recursive(Token *tree, const Pass &pass)
 		return;
 	}
 
-	if (auto *op = dynamic_cast<PendingOperator *>(tree)) {
+	if (auto *const op = dynamic_cast<PendingOperator *>(tree)) {
 		transform_recursive(op->lhs_tree.get(), pass);
 		transform_recursive(op->rhs_tree.get(), pass);
 	}
 }
 
-Pass make_pass(OperatorLevel level)
+Pass make_pass(const OperatorLevel level)
 {
 	Pass pass;
 
@@ -584,7 +584,7 @@ Pass make_pass(OperatorLevel level)
 	return pass;
 }
 
-void transform_operators(SyntaxTree &tree, uint32_t mask)
+void transform_operators(SyntaxTree &tree, const uint32_t mask)
 {
 	for (unsigned level = 0; level <= static_cast<unsigned>(OperatorLevel::Or); level++) {
 		if (mask & level_bit(static_cast<OperatorLevel>(level)))
@@ -592,7 +592,7 @@ void transform_operators(SyntaxTree &tree, uint32_t mask)
 	}
 }
 
-ExpressionNodePtr reduce_tokens(SyntaxTree &tree, uint32_t mask)
+ExpressionNodePtr reduce_tokens(SyntaxTree &tree, const uint32_t mask)
 {
 	group_parenthesis(tree);
 	transform_operators(tree, mask);
@@ -632,7 +632,7 @@ ExpressionParseResult ParseCompoundExpression(const std::wstring &target, const 
 {
 	ExpressionParseResult result;
 	SyntaxTree tree(0);
-	auto rhs_tree = std::make_shared<SyntaxTree>(0);
+	const auto rhs_tree = std::make_shared<SyntaxTree>(0);
 	OperandLexer lexer(registry, context);
 	uint32_t mask = 0;
 

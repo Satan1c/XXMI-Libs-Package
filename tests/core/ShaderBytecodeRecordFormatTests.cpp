@@ -30,7 +30,7 @@ static std::vector<uint8_t> build()
 
 static void test_roundtrip_and_find()
 {
-	std::vector<uint8_t> bytes = build();
+	const std::vector<uint8_t> bytes = build();
 
 	ShaderBytecodeRecordIndex index;
 	assert(index.parse(bytes.data(), bytes.size()));
@@ -42,7 +42,7 @@ static void test_roundtrip_and_find()
 	assert(index.records[1].hash == 0x10);
 	assert(index.records[2].hash == 0x20);
 
-	ShaderBytecodeRecordEntry *e = index.find(ShaderStage::PS, 0x20);
+	ShaderBytecodeRecordEntry *const e = index.find(ShaderStage::PS, 0x20);
 	assert(e && e->blob_size == 100);
 	assert(!index.find(ShaderStage::PS, 0x21));
 	assert(index.find_or_insert(ShaderStage::PS, 0x20) == e);
@@ -50,7 +50,7 @@ static void test_roundtrip_and_find()
 
 static void test_rejects_bad_files()
 {
-	std::vector<uint8_t> good = build();
+	const std::vector<uint8_t> good = build();
 	ShaderBytecodeRecordIndex index;
 
 	assert(!index.parse(good.data(), 10));

@@ -73,17 +73,17 @@ void IniHostStubLogDebug(const std::wstring &message)
 	host_logged.push_back(message);
 }
 
-void IniHostStubLogInt(const wchar_t *key, int value)
+void IniHostStubLogInt(const wchar_t *key, const int value)
 {
 	host_logged.push_back(std::wstring(key) + L"=" + std::to_wstring(value));
 }
 
-void IniHostStubLogBool(const wchar_t *key, bool value)
+void IniHostStubLogBool(const wchar_t *key, const bool value)
 {
 	host_logged.push_back(std::wstring(key) + L"=" + (value ? L"1" : L"0"));
 }
 
-void IniHostStubLogFloat(const wchar_t *key, float value)
+void IniHostStubLogFloat(const wchar_t *key, const float value)
 {
 	host_logged.push_back(std::wstring(key) + L"=" + std::to_wstring(value));
 }
@@ -206,7 +206,7 @@ struct NoopCommand : ScriptCommand {
 };
 
 struct TestConditional : NoopCommand, ConditionalBranches {
-	explicit TestConditional(bool else_if = false) : ConditionalBranches(else_if) {}
+	explicit TestConditional(const bool else_if = false) : ConditionalBranches(else_if) {}
 };
 
 struct TestElse : NoopCommand, ElseMarker {};
@@ -284,7 +284,7 @@ struct RecordCommand : ScriptCommand {
 	GraphicsApi api;
 	bool abort;
 
-	RecordCommand(std::vector<int> &calls, GraphicsApi api, bool abort = false) :
+	RecordCommand(std::vector<int> &calls, const GraphicsApi api, const bool abort = false) :
 		calls(calls), api(api), abort(abort)
 	{}
 

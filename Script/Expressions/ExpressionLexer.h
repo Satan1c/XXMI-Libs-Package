@@ -17,7 +17,7 @@ public:
 	std::wstring msg;
 	size_t pos;
 
-	ExpressionSyntaxError(std::wstring msg, size_t pos) :
+	ExpressionSyntaxError(std::wstring msg, const size_t pos) :
 		msg(std::move(msg)), pos(pos)
 	{}
 };
@@ -31,7 +31,7 @@ enum class OptionalChars : uint8_t
 };
 SENSIBLE_ENUM(OptionalChars);
 
-inline bool is_identifier_char(wchar_t c, OptionalChars identifier_flags)
+inline bool is_identifier_char(const wchar_t c, const OptionalChars identifier_flags)
 {
 	if ((c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') || c == L'_')
 		return true;
@@ -45,7 +45,7 @@ inline bool is_identifier_char(wchar_t c, OptionalChars identifier_flags)
 	return false;
 }
 
-inline bool is_operator_char(wchar_t c)
+inline bool is_operator_char(const wchar_t c)
 {
 	switch (c)
 	{
@@ -73,7 +73,7 @@ inline bool is_operator_char(wchar_t c)
 	}
 }
 
-size_t FindIdentifierTokenEnd(std::wstring_view str, const size_t start = 0, OptionalChars identifier_flags = OptionalChars::NONE);
+size_t FindIdentifierTokenEnd(std::wstring_view str, size_t start = 0, OptionalChars identifier_flags = OptionalChars::NONE);
 size_t FindVariableTokenEnd(std::wstring_view str, size_t start = 0);
 
 // Throws ExpressionSyntaxError when a bracket is left open.

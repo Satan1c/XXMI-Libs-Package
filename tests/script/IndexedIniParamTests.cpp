@@ -50,7 +50,7 @@ static ExpressionNodePtr parse_node(const std::wstring &text)
 	return ParseExpression(text, registry, context()).node;
 }
 
-static float *param(size_t slot)
+static float *param(const size_t slot)
 {
 	return IniParamSlot(slot);
 }
@@ -67,7 +67,7 @@ static void reset()
 
 static bool parse_key(const std::wstring &key, IndexedIniParam &target, std::wstring &error)
 {
-	size_t open = IndexedIniParamPrefixLength(key);
+	const size_t open = IndexedIniParamPrefixLength(key);
 
 	EXPECT_TRUE(open != 0);
 	return ParseIndexedIniParamKey(key, open, parse_node, target, &error);
@@ -84,7 +84,7 @@ static std::wstring key_error(const std::wstring &key)
 
 static float read(const std::wstring &expression, QuietContext &quiet)
 {
-	ExpressionNodePtr node = parse_node(expression);
+	const ExpressionNodePtr node = parse_node(expression);
 
 	EXPECT_TRUE(node != nullptr);
 	return node->evaluate(&quiet);
@@ -230,7 +230,7 @@ static void test_parse_errors()
 static void test_nested_index_error()
 {
 	// The inner syntax error is the only hint at what is wrong with the index.
-	ExpressionParseResult result = ParseExpression(L"1 + param[1 +]", registry, context());
+	const ExpressionParseResult result = ParseExpression(L"1 + param[1 +]", registry, context());
 
 	EXPECT_TRUE(result.node == nullptr);
 	EXPECT_TRUE(result.error == L"Invalid IniParam index expression: Unexpected");
@@ -304,7 +304,7 @@ static void test_out_of_range_reads()
 	EXPECT_EQ(test::OverlayWarnings().size(), 1u);
 
 	// Warned once per target, but every read still counts:
-	ExpressionNodePtr again = parse_node(L"x[$i]");
+	const ExpressionNodePtr again = parse_node(L"x[$i]");
 	EXPECT_EQ(again->evaluate(&quiet), 0.0f);
 	EXPECT_EQ(again->evaluate(&quiet), 0.0f);
 	EXPECT_EQ(quiet.invalid_ini_param_reads, 3u);
@@ -388,7 +388,7 @@ static void test_bounds_skip_writes()
 
 	// An out of range runtime index skips the whole write, and warns once:
 	variable.fval = 99;
-	auto out_of_range = assignment(L"param[$i]", L"5");
+	const auto out_of_range = assignment(L"param[$i]", L"5");
 	out_of_range->run(quiet);
 	out_of_range->run(quiet);
 	EXPECT_FALSE(quiet.update_params);

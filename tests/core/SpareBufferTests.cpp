@@ -5,7 +5,7 @@ using namespace xxmi;
 
 namespace {
 
-uint8_t *Alloc(size_t size) { return static_cast<uint8_t *>(malloc(size)); }
+uint8_t *Alloc(const size_t size) { return static_cast<uint8_t *>(malloc(size)); }
 
 }
 
@@ -62,7 +62,7 @@ int main()
 	// A shared snapshot stays with its readers:
 	{
 		SpareBuffer spare;
-		std::shared_ptr<uint8_t[]> snapshot(Alloc(48), DataCacheDeleter{.capacity = 48});
+		const std::shared_ptr<uint8_t[]> snapshot(Alloc(48), DataCacheDeleter{.capacity = 48});
 		std::shared_ptr<uint8_t[]> reader = snapshot;
 
 		spare.Recycle(snapshot);
@@ -72,7 +72,7 @@ int main()
 	// A buffer that did not come from a DataCacheDeleter is left alone:
 	{
 		SpareBuffer spare;
-		std::shared_ptr<uint8_t[]> snapshot(new uint8_t[16]);
+		const std::shared_ptr<uint8_t[]> snapshot(new uint8_t[16]);
 
 		spare.Recycle(snapshot);
 		EXPECT_TRUE(spare.Take(1) == nullptr);

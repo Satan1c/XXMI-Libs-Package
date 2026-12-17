@@ -27,7 +27,7 @@ int CompareInsensitive(const std::wstring &x, const std::wstring &y)
 // lookups produce the same result for the same key text.
 namespace {
 
-std::size_t HashInsensitive(std::wstring_view s)
+std::size_t HashInsensitive(const std::wstring_view s)
 {
 	std::wstring l(s.size(), L'\0');
 	std::transform(s.begin(), s.end(), l.begin(), towlower);
@@ -36,7 +36,7 @@ std::size_t HashInsensitive(std::wstring_view s)
 
 }
 
-bool WStringInsensitiveLess::operator()(std::wstring_view x, std::wstring_view y) const
+bool WStringInsensitiveLess::operator()(const std::wstring_view x, const std::wstring_view y) const
 {
 	return CompareInsensitive(std::wstring(x), std::wstring(y)) < 0;
 }
@@ -46,7 +46,7 @@ std::size_t WStringInsensitiveHash::operator()(std::wstring_view s) const
 	return HashInsensitive(s);
 }
 
-bool WStringInsensitiveEquality::operator()(std::wstring_view x, std::wstring_view y) const
+bool WStringInsensitiveEquality::operator()(const std::wstring_view x, const std::wstring_view y) const
 {
 	return CompareInsensitive(std::wstring(x), std::wstring(y)) == 0;
 }

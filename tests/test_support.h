@@ -32,7 +32,7 @@ std::string Describe(const T &value)
 	}
 }
 
-[[noreturn]] inline void Fail(const char *file, int line, const char *expression)
+[[noreturn]] inline void Fail(const char *file, const int line, const char *expression)
 {
 	std::fprintf(stderr, "%s:%d: check failed: %s\n", file, line, expression);
 	std::fflush(stderr);

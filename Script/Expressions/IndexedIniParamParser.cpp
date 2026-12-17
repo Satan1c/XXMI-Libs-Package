@@ -7,17 +7,17 @@ namespace xxmi {
 
 namespace {
 
-bool ParseBound(IndexedIniParamBound &bound, std::wstring_view text, int limit,
+bool ParseBound(IndexedIniParamBound &bound, const std::wstring_view text, const int limit,
 		const IndexedBoundParser &parse_bound, std::wstring *error)
 {
-	size_t begin = text.find_first_not_of(L" \t");
+	const size_t begin = text.find_first_not_of(L" \t");
 	if (begin == std::wstring_view::npos) {
 		*error = L"Empty IniParam index";
 		return false;
 	}
 
-	size_t end = text.find_last_not_of(L" \t");
-	std::wstring source(text.substr(begin, end - begin + 1));
+	const size_t end = text.find_last_not_of(L" \t");
+	const std::wstring source(text.substr(begin, end - begin + 1));
 
 	bound.node = parse_bound(source);
 	if (!bound.node) {
@@ -44,12 +44,12 @@ bool ParseBound(IndexedIniParamBound &bound, std::wstring_view text, int limit,
 
 }
 
-bool ParseIndexedIniParam(std::wstring_view target, size_t separator,
+bool ParseIndexedIniParam(const std::wstring_view target, const size_t separator,
 		const IndexedBoundParser &parse_bound, IndexedIniParam &param, std::wstring *error)
 {
-	size_t open = IndexedIniParamPrefixLength(target);
-	size_t start = open + 1;
-	size_t end = target.size() - 1;
+	const size_t open = IndexedIniParamPrefixLength(target);
+	const size_t start = open + 1;
+	const size_t end = target.size() - 1;
 
 	param.name.assign(target);
 	if (open == COMPONENT_NAME_LENGTH) {
@@ -60,7 +60,7 @@ bool ParseIndexedIniParam(std::wstring_view target, size_t separator,
 		}
 	}
 
-	int limit = param.Limit(MAX_INI_PARAM_ROWS);
+	const int limit = param.Limit(MAX_INI_PARAM_ROWS);
 
 	if (separator == std::wstring_view::npos)
 		return ParseBound(param.first, target.substr(start, end - start), limit, parse_bound, error);
@@ -78,11 +78,11 @@ bool ParseIndexedIniParam(std::wstring_view target, size_t separator,
 	return true;
 }
 
-bool ParseIndexedIniParamKey(std::wstring_view key, size_t open,
+bool ParseIndexedIniParamKey(const std::wstring_view key, const size_t open,
 		const IndexedBoundParser &parse_bound, IndexedIniParam &param, std::wstring *error)
 {
 	size_t separator;
-	size_t end = ScanIndexedIniParam(key, open, &separator);
+	const size_t end = ScanIndexedIniParam(key, open, &separator);
 
 	if (!end) {
 		*error = L"Unterminated IniParam index";

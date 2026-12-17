@@ -16,7 +16,7 @@ bool SplitCompoundAssignment(const wchar_t *key, const std::wstring &val,
 
 	// The ini reader split "$x += 1" at the "=",
 	// which leaves the operator at the end of the key:
-	size_t key_len = std::wcslen(key);
+	const size_t key_len = std::wcslen(key);
 	for (const wchar_t *candidate : compound_operators) {
 		size_t len = std::wcslen(candidate);
 		if (key_len > len && !std::wcscmp(key + key_len - len, candidate)) {
@@ -39,7 +39,7 @@ bool IsSingleToken(const std::wstring &target)
 {
 	int depth = 0;
 
-	for (wchar_t c : target) {
+	for (const wchar_t c : target) {
 		if (c == L'[')
 			depth++;
 		else if (c == L']')

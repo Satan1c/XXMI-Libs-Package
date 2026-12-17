@@ -18,7 +18,7 @@ public:
 class ConstExpr : public Expression {
 public:
 	float value;
-	ConstExpr(float value) : value(value) {}
+	ConstExpr(const float value) : value(value) {}
 	float evaluate(ExecutionContext &) override { return value; }
 };
 

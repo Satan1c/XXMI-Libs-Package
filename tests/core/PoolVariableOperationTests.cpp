@@ -17,7 +17,7 @@ public:
 class ConstExpr : public Expression {
 public:
 	float value;
-	ConstExpr(float value) : value(value) {}
+	ConstExpr(const float value) : value(value) {}
 	float evaluate(ExecutionContext &) override { return value; }
 };
 }
@@ -59,10 +59,10 @@ int main()
 		return 3u;
 	};
 	pool_op.analyse_frame = [] { return false; };
-	pool_op.get_variable = [&](unsigned i) { accesses++; return &slots[i]; };
+	pool_op.get_variable = [&](const unsigned i) { accesses++; return &slots[i]; };
 	pool_op.run(ctx);
 	assert(accesses == 3);
 	assert(enter == 2);
-	for (auto &s : slots)
+	for (const auto &s : slots)
 		assert(s.fval == 7.5f);
 }

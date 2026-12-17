@@ -7,13 +7,13 @@ using namespace xxmi::core;
 
 using Bytes = std::vector<uint8_t>;
 
-static void put16(Bytes &bytes, uint16_t value)
+static void put16(Bytes &bytes, const uint16_t value)
 {
 	bytes.push_back(static_cast<uint8_t>(value));
 	bytes.push_back(static_cast<uint8_t>(value >> 8));
 }
 
-static void put32(Bytes &bytes, uint32_t value)
+static void put32(Bytes &bytes, const uint32_t value)
 {
 	put16(bytes, static_cast<uint16_t>(value));
 	put16(bytes, static_cast<uint16_t>(value >> 16));
@@ -24,7 +24,7 @@ static void put_tag(Bytes &bytes, const char *tag)
 	bytes.insert(bytes.end(), tag, tag + 4);
 }
 
-static Bytes make_wav(uint16_t format, bool fmt_chunk = true, bool data_chunk = true)
+static Bytes make_wav(const uint16_t format, const bool fmt_chunk = true, const bool data_chunk = true)
 {
 	Bytes bytes;
 
@@ -66,19 +66,19 @@ static void test_too_short()
 
 static void test_disguised_files()
 {
-	Bytes mp3 = padded({'I', 'D', '3'});
+	const Bytes mp3 = padded({'I', 'D', '3'});
 	EXPECT_TRUE(DescribeWavProblem(mp3) == L"it is not a RIFF WAVE file, it looks like an MP3");
 
-	Bytes mp3_frame = padded({0xff, 0xfb});
+	const Bytes mp3_frame = padded({0xff, 0xfb});
 	EXPECT_TRUE(DescribeWavProblem(mp3_frame) == L"it is not a RIFF WAVE file, it looks like an MP3");
 
-	Bytes ogg = padded({'O', 'g', 'g', 'S'});
+	const Bytes ogg = padded({'O', 'g', 'g', 'S'});
 	EXPECT_TRUE(DescribeWavProblem(ogg) == L"it is not a RIFF WAVE file, it looks like an Ogg");
 
-	Bytes flac = padded({'f', 'L', 'a', 'C'});
+	const Bytes flac = padded({'f', 'L', 'a', 'C'});
 	EXPECT_TRUE(DescribeWavProblem(flac) == L"it is not a RIFF WAVE file, it looks like a FLAC");
 
-	Bytes mp4 = padded({0, 0, 0, 0x20, 'f', 't', 'y', 'p'});
+	const Bytes mp4 = padded({0, 0, 0, 0x20, 'f', 't', 'y', 'p'});
 	EXPECT_TRUE(DescribeWavProblem(mp4) == L"it is not a RIFF WAVE file, it looks like an MP4 or M4A");
 
 	EXPECT_TRUE(DescribeWavProblem(Bytes(64, 0)) == L"it is not a RIFF WAVE file");

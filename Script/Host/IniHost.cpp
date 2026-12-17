@@ -10,7 +10,7 @@
 
 namespace xxmi::host {
 
-bool ParseCommandListLine(const IniCommandLine &line, std::span<const CommandParser> parsers)
+bool ParseCommandListLine(const IniCommandLine &line, const std::span<const CommandParser> parsers)
 {
 	// Parsers are tried in registration order; INI command syntax can overlap.
 	return ParseScriptCommand(line, parsers);
@@ -26,7 +26,7 @@ IniHostPolicy ini_host_policy;
 // Case-insensitive kv_map lookup, nullptr when the section or key is
 // absent.
 const std::wstring *find_value(const IniSections &sections,
-		std::wstring_view section, std::wstring_view key)
+		const std::wstring_view section, const std::wstring_view key)
 {
 	const auto section_it = sections.find(section);
 	if (section_it == sections.end())
@@ -69,8 +69,8 @@ void warn(const std::wstring &message)
 
 // The legacy GetIniValue empty-value diagnostic, byte for byte:
 // "Unable to parse <type> value for \"key\" from empty string\n - [section] @ [namespace]\n".
-void warn_empty_value(const wchar_t *type_name, std::wstring_view key,
-		std::wstring_view section)
+void warn_empty_value(const wchar_t *type_name, const std::wstring_view key,
+		const std::wstring_view section)
 {
 	const std::wstring section_copy(section);
 
@@ -85,9 +85,9 @@ void warn_empty_value(const wchar_t *type_name, std::wstring_view key,
 // failure and "<type> expression ... cannot be statically evaluated" for a
 // value that parsed but failed to evaluate, same as the legacy
 // ParseIniExpression hand-off, with the value shown in its raw form.
-void warn_expression_failure(bool parsed, const wchar_t *type_name,
-		std::wstring_view key, const std::wstring &value,
-		std::wstring_view section)
+void warn_expression_failure(const bool parsed, const wchar_t *type_name,
+		const std::wstring_view key, const std::wstring &value,
+		const std::wstring_view section)
 {
 	const std::wstring section_copy(section);
 	std::wstring message;
@@ -110,7 +110,7 @@ void warn_expression_failure(bool parsed, const wchar_t *type_name,
 // the legacy converters: int saturates out-of-range and maps NaN to zero,
 // bool treats NaN as false and every other non-zero (including +/-infinity)
 // as true, float preserves the IEEE-754 value including NaN and infinities.
-bool convert_expression_to_int(float expr, int &out) noexcept
+bool convert_expression_to_int(const float expr, int &out) noexcept
 {
 	if (std::isnan(expr))
 		out = 0;
@@ -124,13 +124,13 @@ bool convert_expression_to_int(float expr, int &out) noexcept
 	return true;
 }
 
-bool convert_expression_to_bool(float expr, bool &out) noexcept
+bool convert_expression_to_bool(const float expr, bool &out) noexcept
 {
 	out = !std::isnan(expr) && expr != 0.0f;
 	return true;
 }
 
-bool convert_expression_to_float(float expr, float &out) noexcept
+bool convert_expression_to_float(const float expr, float &out) noexcept
 {
 	out = expr;
 	return true;
@@ -146,9 +146,9 @@ bool convert_expression_to_float(float expr, float &out) noexcept
 // the others get the float one). On failure returns false and leaves
 // `result` untouched.
 template <typename T, typename ParseLiteral, typename Convert, typename Log>
-bool parse_ini_value(std::wstring_view section, std::wstring_view key,
+bool parse_ini_value(const std::wstring_view section, std::wstring_view key,
 		const std::wstring &value, const std::wstring &normalized,
-		bool warn_on_failure, ParseLiteral &&parse_literal,
+		const bool warn_on_failure, ParseLiteral &&parse_literal,
 		Convert &&convert, Log &&log, T &result)
 {
 	const wchar_t *type_name = IniValueTypeName<T>::value;
@@ -198,7 +198,7 @@ const IniHostPolicy &GetIniHostPolicy()
 }
 
 bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
-		std::wstring_view section)
+		const std::wstring_view section)
 {
 	static IniSectionVector empty_section_vector;
 
@@ -226,8 +226,8 @@ bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
 	return true;
 }
 
-int GetIniInt(IniSections &sections, std::wstring_view section,
-		std::wstring_view key, int def, bool *found, bool warn)
+int GetIniInt(const IniSections &sections, const std::wstring_view section,
+		const std::wstring_view key, const int def, bool *found, const bool warn)
 {
 	if (found)
 		*found = false;
@@ -249,7 +249,7 @@ int GetIniInt(IniSections &sections, std::wstring_view section,
 			normalize_expression(*val), warn,
 			TryParseIntLiteral,
 			convert_expression_to_int,
-			[](std::wstring_view k, int v) {
+			[](const std::wstring_view k, const int v) {
 				if (ini_host_policy.log_int)
 					ini_host_policy.log_int(std::wstring(k).c_str(), v);
 			},
@@ -263,8 +263,8 @@ int GetIniInt(IniSections &sections, std::wstring_view section,
 	return result;
 }
 
-bool GetIniBool(IniSections &sections, std::wstring_view section,
-		std::wstring_view key, bool def, bool *found, bool warn)
+bool GetIniBool(const IniSections &sections, const std::wstring_view section,
+		const std::wstring_view key, const bool def, bool *found, const bool warn)
 {
 	if (found)
 		*found = false;
@@ -312,7 +312,7 @@ bool GetIniBool(IniSections &sections, std::wstring_view section,
 				return false;
 			},
 			convert_expression_to_bool,
-			[](std::wstring_view k, bool v) {
+			[](const std::wstring_view k, const bool v) {
 				if (ini_host_policy.log_bool)
 					ini_host_policy.log_bool(std::wstring(k).c_str(), v);
 			},
@@ -326,8 +326,8 @@ bool GetIniBool(IniSections &sections, std::wstring_view section,
 	return result;
 }
 
-float GetIniFloat(IniSections &sections, std::wstring_view section,
-		std::wstring_view key, float def, bool *found)
+float GetIniFloat(const IniSections &sections, const std::wstring_view section,
+		const std::wstring_view key, const float def, bool *found)
 {
 	if (found)
 		*found = false;
@@ -349,7 +349,7 @@ float GetIniFloat(IniSections &sections, std::wstring_view section,
 			normalize_expression(*val), true,
 			TryParseFloatLiteral,
 			convert_expression_to_float,
-			[](std::wstring_view k, float v) {
+			[](const std::wstring_view k, const float v) {
 				if (ini_host_policy.log_float)
 					ini_host_policy.log_float(std::wstring(k).c_str(), v);
 			},

@@ -6,7 +6,7 @@
 
 using namespace xxmi::core;
 
-static std::vector<uint8_t> build(uint32_t generation)
+static std::vector<uint8_t> build(const uint32_t generation)
 {
 	ShaderRegexCacheIndex index;
 	index.reset(generation);
@@ -42,7 +42,7 @@ static void test_stage_table()
 
 static void test_roundtrip_and_find()
 {
-	std::vector<uint8_t> bytes = build(0x1234);
+	const std::vector<uint8_t> bytes = build(0x1234);
 
 	ShaderRegexCacheIndex index;
 	assert(index.parse(bytes.data(), bytes.size()));
@@ -57,7 +57,7 @@ static void test_roundtrip_and_find()
 	assert(index.records[1].hash == 0x10);
 	assert(index.records[2].hash == 0x20);
 
-	ShaderRegexCacheRecord *r = index.find(ShaderStage::PS, 0x20);
+	ShaderRegexCacheRecord *const r = index.find(ShaderStage::PS, 0x20);
 	assert(r && r->match_count == 2 && index.match_pool[r->match_pool_index + 1] == 7);
 	assert(!index.find(ShaderStage::PS, 0x21));
 	assert(!index.find(ShaderStage::CS, 0x20));
@@ -66,7 +66,7 @@ static void test_roundtrip_and_find()
 
 static void test_rejects_bad_files()
 {
-	std::vector<uint8_t> good = build(1);
+	const std::vector<uint8_t> good = build(1);
 	ShaderRegexCacheIndex index;
 
 	assert(!index.parse(good.data(), 10));

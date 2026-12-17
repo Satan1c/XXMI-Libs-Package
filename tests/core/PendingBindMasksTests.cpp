@@ -52,7 +52,7 @@ int main()
 		ForEachSetBit(0, [&](unsigned) { count++; });
 		EXPECT_EQ(count, 0u);
 
-		ForEachSetBit(1ull | (1ull << 5) | (1ull << 63), [&](unsigned bit) { seen[count++] = bit; });
+		ForEachSetBit(1ull | (1ull << 5) | (1ull << 63), [&](const unsigned bit) { seen[count++] = bit; });
 		EXPECT_EQ(count, 3u);
 		EXPECT_EQ(seen[0], 0u);
 		EXPECT_EQ(seen[1], 5u);

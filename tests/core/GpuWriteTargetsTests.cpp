@@ -13,7 +13,7 @@ void *const pa = &a;
 void *const pb = &b;
 void *const pc = &c;
 
-unsigned Count(const GpuWriteTargets &targets, GpuWriteCategory category)
+unsigned Count(const GpuWriteTargets &targets, const GpuWriteCategory category)
 {
 	void *out[GpuWriteTargets::kMaxSlots];
 	return targets.Gather(category, out);
@@ -25,7 +25,7 @@ int main()
 {
 	// Nothing is listed to begin with:
 	{
-		GpuWriteTargets targets;
+		const GpuWriteTargets targets;
 
 		EXPECT_FALSE(targets.Any());
 		EXPECT_FALSE(targets.Any(GpuWriteCategory::COMPUTE));

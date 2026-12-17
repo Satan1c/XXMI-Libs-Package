@@ -20,7 +20,7 @@ class ConditionNode : public ExpressionNode {
 public:
 	float value;
 
-	explicit ConditionNode(float value) : value(value) {}
+	explicit ConditionNode(const float value) : value(value) {}
 
 	float evaluate(ExecutionContext *) override { return value; }
 	bool static_evaluate(float *, bool) override { return false; }
@@ -37,7 +37,7 @@ float &param()
 	return *IniParamSlot(kX.slot());
 }
 
-bool near(float a, float b)
+bool near(const float a, const float b)
 {
 	return std::fabs(a - b) < 1e-4f;
 }
@@ -55,8 +55,8 @@ void reset_world()
 	core_state().config.user_config_dirty = false;
 }
 
-KeyOverride make_key(KeyOverrideType type, float target, int transition = 0, int release_transition = 0,
-		TransitionType transition_type = TransitionType::LINEAR,
+KeyOverride make_key(const KeyOverrideType type, float target, const int transition = 0, const int release_transition = 0,
+		const TransitionType transition_type = TransitionType::LINEAR,
 		ExpressionNodePtr condition = nullptr)
 {
 	OverrideParams params{{kX, target}};
@@ -74,7 +74,7 @@ void present()
 	CurrentTransition.UpdateTransitions();
 }
 
-void advance_to(std::uint64_t now_ms)
+void advance_to(const std::uint64_t now_ms)
 {
 	test::SetMonotonicMs(now_ms);
 }
@@ -117,7 +117,7 @@ void activate_runs_the_pre_list_now_and_the_post_list_after_the_transition()
 void condition_gates_activate_and_toggle_in_both_directions()
 {
 	reset_world();
-	auto condition = std::make_shared<ConditionNode>(0);
+	const auto condition = std::make_shared<ConditionNode>(0);
 	KeyOverride activate = make_key(KeyOverrideType::ACTIVATE, 5, 0, 0, TransitionType::LINEAR, condition);
 	KeyOverride toggle = make_key(KeyOverrideType::TOGGLE, 7, 0, 0, TransitionType::LINEAR, condition);
 
@@ -195,13 +195,13 @@ void hold_activates_on_press_and_deactivates_on_release_once()
 void cycle_steps_forward_wraps_and_steps_back()
 {
 	reset_world();
-	auto cycle = std::make_shared<KeyOverrideCycle>();
+	const auto cycle = std::make_shared<KeyOverrideCycle>();
 	KeyOverrideCycleBack back(cycle);
-	for (float value : {10.0f, 20.0f, 30.0f})
+	for (const float value : {10.0f, 20.0f, 30.0f})
 		cycle->AddPreset(make_key(KeyOverrideType::CYCLE, value));
 
 	float expected_forward[] = {10, 20, 30, 10};
-	for (float value : expected_forward) {
+	for (const float value : expected_forward) {
 		cycle->DownEvent();
 		present();
 		assert(param() == value);
@@ -223,10 +223,10 @@ void cycle_steps_forward_wraps_and_steps_back()
 void cycle_without_wrap_stops_at_both_ends()
 {
 	reset_world();
-	auto cycle = std::make_shared<KeyOverrideCycle>();
+	const auto cycle = std::make_shared<KeyOverrideCycle>();
 	KeyOverrideCycleBack back(cycle);
 	cycle->wrap = false;
-	for (float value : {10.0f, 20.0f})
+	for (const float value : {10.0f, 20.0f})
 		cycle->AddPreset(make_key(KeyOverrideType::CYCLE, value));
 
 	cycle->DownEvent();
@@ -249,11 +249,11 @@ void cycle_without_wrap_stops_at_both_ends()
 
 void a_smart_cycle_resyncs_to_the_preset_matching_reality()
 {
-	for (bool smart : {true, false}) {
+	for (const bool smart : {true, false}) {
 		reset_world();
-		auto cycle = std::make_shared<KeyOverrideCycle>();
+		const auto cycle = std::make_shared<KeyOverrideCycle>();
 		cycle->smart = smart;
-		for (float value : {1.0f, 2.0f, 3.0f})
+		for (const float value : {1.0f, 2.0f, 3.0f})
 			cycle->AddPreset(make_key(KeyOverrideType::CYCLE, value));
 
 		cycle->DownEvent();

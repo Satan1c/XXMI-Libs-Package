@@ -61,7 +61,7 @@ static ExpressionParseResult compound(const std::wstring &target, const std::wst
 
 static float compound_value(const std::wstring &target, const std::wstring &op, const std::wstring &rhs)
 {
-	ExpressionParseResult result = compound(target, op, rhs);
+	const ExpressionParseResult result = compound(target, op, rhs);
 
 	EXPECT_TRUE(result.node != nullptr);
 	return result.node->evaluate(nullptr);
@@ -69,13 +69,13 @@ static float compound_value(const std::wstring &target, const std::wstring &op, 
 
 static float plain_value(const std::wstring &expression)
 {
-	ExpressionParseResult result = ParseExpression(expression, registry, context());
+	const ExpressionParseResult result = ParseExpression(expression, registry, context());
 
 	EXPECT_TRUE(result.node != nullptr);
 	return result.node->evaluate(nullptr);
 }
 
-static bool same_bits(float a, float b)
+static bool same_bits(const float a, const float b)
 {
 	return std::memcmp(&a, &b, sizeof(a)) == 0;
 }
@@ -159,7 +159,7 @@ static void test_operators()
 
 	for (const Case &c : int_cases) {
 		variable.fval = 7;
-		float actual = compound_value(L"$x", c.op, L"3");
+		const float actual = compound_value(L"$x", c.op, L"3");
 
 		if (!same_bits(actual, c.expected_int))
 			std::fprintf(stderr, "7 %ls= 3 gave %f, expected %f\n", c.op, actual, c.expected_int);
@@ -171,8 +171,8 @@ static void test_operators()
 
 	for (const wchar_t *op : operators) {
 		variable.fval = 7.5f;
-		float actual = compound_value(L"$x", op, L"2.25");
-		float plain = plain_value(std::wstring(L"$x ") + op + L" (2.25)");
+		const float actual = compound_value(L"$x", op, L"2.25");
+		const float plain = plain_value(std::wstring(L"$x ") + op + L" (2.25)");
 
 		if (!same_bits(actual, plain))
 			std::fprintf(stderr, "7.5 %ls= 2.25 gave %f, plain %f\n", op, actual, plain);
@@ -200,7 +200,7 @@ static void test_right_hand_side_is_a_tree()
 	EXPECT_TRUE(compound_value(L"$x", L"<<", L"1 + 1") == 40.0f);
 }
 
-static void expect_error(const ExpressionParseResult &result, const std::wstring &message, size_t pos, bool in_target)
+static void expect_error(const ExpressionParseResult &result, const std::wstring &message, const size_t pos, const bool in_target)
 {
 	if (result.node || result.error != message || result.error_pos != pos || result.error_in_target != in_target)
 		std::fprintf(stderr, "got \"%ls\" at %zu (target: %d)\n", result.error.c_str(), result.error_pos, static_cast<int>(result.error_in_target));

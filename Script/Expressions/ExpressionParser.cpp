@@ -15,7 +15,7 @@ namespace xxmi {
 using std::size_t;
 using std::uint64_t;
 
-static bool ParseBinaryLiterals(std::wstring_view input, size_t start, uint64_t& out, size_t& length)
+static bool ParseBinaryLiterals(const std::wstring_view input, size_t start, uint64_t& out, size_t& length)
 {
 	uint64_t value = 0;
 	length = 0;
@@ -63,7 +63,7 @@ static float WcstofWithInfinity(const wchar_t* str, wchar_t** end)
 // True if a from_chars result of zero or a denormal can be trusted.
 // from_chars reports underflow differently from wcstof,
 // so only a literal whose mantissa is all zeros is accepted as zero.
-static bool FromCharsResultMatchesWcstof(float value, const char* first, const char* last)
+static bool FromCharsResultMatchesWcstof(const float value, const char* first, const char* last)
 {
 	if (std::fabs(value) >= FLT_MIN)
 		return true;
@@ -84,7 +84,7 @@ static bool FromCharsResultMatchesWcstof(float value, const char* first, const c
 // Returns false whenever wcstof could parse the text differently (hex, inf/nan,
 // leading whitespace, rejected signs, over/underflow, denormals, "#INF" forms),
 // so the caller falls back to wcstof and the results stay identical.
-static bool TryParsePlainDecimal(std::wstring_view input, float& out, size_t& length)
+static bool TryParsePlainDecimal(const std::wstring_view input, float& out, size_t& length)
 {
 	constexpr size_t max_literal_length = 64;
 	char narrow[max_literal_length];
@@ -127,7 +127,7 @@ static bool TryParsePlainDecimal(std::wstring_view input, float& out, size_t& le
 
 // `input` must view a null-terminated buffer (a wstring or a suffix of one):
 // the wcstof fallback reads up to the terminator, not up to input.size().
-bool ParseFloatToken(std::wstring_view input, float& out, size_t& length)
+bool ParseFloatToken(const std::wstring_view input, float& out, size_t& length)
 {
 	// Binary literal.
 	if (input.size() >= 3 && input[0] == L'0' && input[1] == L'b')

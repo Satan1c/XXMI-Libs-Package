@@ -10,8 +10,8 @@
 namespace xxmi {
 
 void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptProgram &pre,
-		ScriptProgram *post, const wchar_t *const *whitelist, std::wstring_view user_namespace,
-		const IniProgramParser &parse, IniProgramWarning warn)
+		ScriptProgram *post, const wchar_t *const *whitelist, const std::wstring_view user_namespace,
+		const IniProgramParser &parse, const IniProgramWarning warn)
 {
 	IniSectionSet whitelisted_keys;
 	VariableScope scope;
@@ -50,7 +50,7 @@ void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptPr
 		const wchar_t *command_key = key.c_str();
 		if (post) {
 			bool is_post;
-			if (size_t prefix = TimingPrefixLength(key, &is_post)) {
+			if (const size_t prefix = TimingPrefixLength(key, &is_post)) {
 				command_key += prefix;
 				explicit_destination = is_post ? post : &pre;
 				if (is_post)

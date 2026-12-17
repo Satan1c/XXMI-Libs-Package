@@ -115,7 +115,7 @@ static void TestTuneNeedsEnabledHunting()
 
 static void TestToggleHuntingCyclesBetweenEnabledStates()
 {
-	HuntingState &state = FreshHuntingState();
+	const HuntingState &state = FreshHuntingState();
 
 	CHECK(state.hunting == HUNTING_MODE_DISABLED);
 	hunting::ToggleHunting(nullptr);
@@ -153,7 +153,7 @@ static void TestShowOriginalNeedsEnabledHunting()
 static void TestKillDeferredSwitchesDeferredContexts()
 {
 	HuntingState &state = FreshHuntingState();
-	ResourceState &resources = core_state().resources;
+	const ResourceState &resources = core_state().resources;
 	state.hunting = HUNTING_MODE_ENABLED;
 
 	CHECK(resources.deferred_contexts_enabled);
@@ -314,7 +314,7 @@ static void TestRegisterVertexBufferFiltersBySelectedSlot()
 
 static void TestSelectNextWrapsToTheFirstItem()
 {
-	std::set<uint32_t> visited{10, 20, 30};
+	const std::set<uint32_t> visited{10, 20, 30};
 	uint32_t selected = 20;
 	int pos = 1;
 
@@ -327,7 +327,7 @@ static void TestSelectNextWrapsToTheFirstItem()
 
 static void TestSelectPrevWrapsToTheLastItem()
 {
-	std::set<uint32_t> visited{10, 20, 30};
+	const std::set<uint32_t> visited{10, 20, 30};
 	uint32_t selected = 20;
 	int pos = 1;
 
@@ -340,7 +340,7 @@ static void TestSelectPrevWrapsToTheLastItem()
 
 static void TestSelectEmptySetLeavesTheSelection()
 {
-	std::set<uint32_t> visited;
+	const std::set<uint32_t> visited;
 	uint32_t selected = 7;
 	int pos = 3;
 
@@ -351,7 +351,7 @@ static void TestSelectEmptySetLeavesTheSelection()
 
 static void TestSelectMissingSelectionStartsAtTheEnds()
 {
-	std::set<uint32_t> visited{10, 20, 30};
+	const std::set<uint32_t> visited{10, 20, 30};
 	uint32_t selected = 25;
 	int pos = 99;
 
@@ -365,7 +365,7 @@ static void TestSelectMissingSelectionStartsAtTheEnds()
 
 static void TestSelectMissingSelectionSeeksTheNearestItem()
 {
-	std::set<uint32_t> visited{10, 20, 30};
+	const std::set<uint32_t> visited{10, 20, 30};
 	uint32_t selected = 25;
 	int pos = 99;
 
@@ -379,7 +379,7 @@ static void TestSelectMissingSelectionSeeksTheNearestItem()
 
 static void TestSelectSeekWrapsPastTheEnds()
 {
-	std::set<uint32_t> visited{10, 20, 30};
+	const std::set<uint32_t> visited{10, 20, 30};
 	uint32_t selected = 40;
 	int pos = 99;
 
@@ -393,7 +393,7 @@ static void TestSelectSeekWrapsPastTheEnds()
 
 static void TestSelectSingleItemStaysPut()
 {
-	std::set<uint32_t> visited{10};
+	const std::set<uint32_t> visited{10};
 	uint32_t selected = 10;
 	int pos = 0;
 
@@ -407,7 +407,7 @@ static void TestSelectSingleItemStaysPut()
 static void TestSelectCyclesPointerItems()
 {
 	int resources[3] = {};
-	std::set<int *> visited{&resources[0], &resources[1], &resources[2]};
+	const std::set<int *> visited{&resources[0], &resources[1], &resources[2]};
 	int *selected = &resources[2];
 	int pos = 2;
 
