@@ -42,7 +42,7 @@ public:
 
 private:
 	void Run();
-	void RunJob(const Job &job);
+	void RunJob(const Job &job) const;
 	void ReportError(const std::string &message) const;
 
 	mutable std::mutex mutex;

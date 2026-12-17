@@ -22,7 +22,7 @@ class PointerSlots {
 	uint64_t *mKnown;
 	unsigned mSlots;
 
-	void SetKnown(unsigned first, unsigned num, bool on);
+	void SetKnown(unsigned first, unsigned num, bool on) const;
 
 public:
 	PointerSlots(void **value, uint64_t *known, const unsigned slots) : mValue(value), mKnown(known), mSlots(slots) {}

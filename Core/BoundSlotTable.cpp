@@ -9,7 +9,7 @@ static unsigned Clamp(const unsigned slots, const unsigned first, const unsigned
 	return first >= slots ? 0 : num > slots - first ? slots - first : num;
 }
 
-void PointerSlots::SetKnown(const unsigned first, unsigned num, const bool on)
+void PointerSlots::SetKnown(const unsigned first, unsigned num, const bool on) const
 {
 	num = Clamp(mSlots, first, num);
 

@@ -252,7 +252,7 @@ void PoolIndex::ResetSlotMetadata()
 	}
 }
 
-void PoolIndex::PostponeExpiration(PoolSlot& pool_slot, const bool is_assignment, const PoolIndexEnv &env)
+void PoolIndex::PostponeExpiration(PoolSlot& pool_slot, const bool is_assignment, const PoolIndexEnv &env) const
 {
 	if (!is_assignment && !read_refreshes_expiration)
 		return;

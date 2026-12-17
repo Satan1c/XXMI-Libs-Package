@@ -33,7 +33,7 @@ public:
 
 	void ScheduleTransition(OverrideParams *targets, OverrideVars *vars,
 			int time, TransitionType transition_type);
-	void UpdatePresets();
+	static void UpdatePresets();
 	void UpdateTransitions();
 	void Stop();
 };

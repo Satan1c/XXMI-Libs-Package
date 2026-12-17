@@ -33,7 +33,7 @@ Override::Override(OverrideParams *params, OverrideVars *vars, int transition, i
 {
 }
 
-bool Override::ConditionBlocks()
+bool Override::ConditionBlocks() const
 {
 	return is_conditional && condition->evaluate(nullptr) == 0;
 }

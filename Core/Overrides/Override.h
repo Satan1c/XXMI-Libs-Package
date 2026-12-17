@@ -44,7 +44,7 @@ protected:
 	bool active;
 
 private:
-	bool ConditionBlocks();
+	bool ConditionBlocks() const;
 };
 
 // The post lists of type=activate / cycle overrides,

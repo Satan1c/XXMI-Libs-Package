@@ -66,7 +66,7 @@ void BackgroundWorker::Run()
 	}
 }
 
-void BackgroundWorker::RunJob(const Job &job)
+void BackgroundWorker::RunJob(const Job &job) const
 {
 	try
 	{

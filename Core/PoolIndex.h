@@ -95,7 +95,7 @@ private:
 	size_t last_replacement_index = 0;
 	unsigned last_expiration_run = UINT32_MAX;
 
-	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env);
+	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env) const;
 	void AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
 };
 
