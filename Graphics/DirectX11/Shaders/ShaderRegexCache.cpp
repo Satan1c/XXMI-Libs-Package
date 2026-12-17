@@ -41,12 +41,6 @@ static void shader_regex_cache_get_paths(const wchar_t *cache_path, wchar_t *dat
 		swprintf_s(blob_path, MAX_PATH, L"%ls\\ShaderRegexCache.blob", cache_path);
 }
 
-static void set_reason(ShaderRegexCacheFailureReason *out, ShaderRegexCacheFailureReason reason)
-{
-	if (out)
-		*out = reason;
-}
-
 // Copies the settings under mCriticalSection, so read() can run without it:
 ShaderCacheConfig shader_cache_config_snapshot()
 {
@@ -195,7 +189,7 @@ bool ShaderRegexCacheStore::create_metadata()
 		return false;
 	}
 
-	LogWarning("ShaderRegexCache: cache created at %S (generation %08x)\n", dat_path, config.regex_hash);
+	LogInfo("ShaderRegexCache: cache created at %S (generation %08x)\n", dat_path, config.regex_hash);
 	return true;
 }
 
@@ -207,13 +201,20 @@ bool ShaderRegexCacheStore::create_metadata()
 bool ShaderRegexCacheStore::ensure_valid(const ShaderCacheConfig &cfg, bool create_if_missing, ShaderRegexCacheFailureReason *reason)
 {
 	wchar_t dat_path[MAX_PATH], blob_path[MAX_PATH];
+	ShaderRegexCacheFailureReason local_reason = ShaderRegexCacheFailureReason::NONE;
+	ShaderRegexCacheFailureReason *failure_reason = reason ? reason : &local_reason;
 
 	config = cfg;
 	shader_regex_cache_get_paths(config.cache_path, dat_path, blob_path);
+
+	*failure_reason = ShaderRegexCacheFailureReason::NONE;
 	if (blob.set_path(blob_path))
 		reset_state();
 	blob.set_read_ahead(config.read_ahead);
 	metadata_path = dat_path;
+
+	// A loaded store means the file was present until the wipe below:
+	const bool was_loaded = loaded;
 
 	// We may already have the cache loaded from a previous config reload.
 	// If the ShaderRegex generation changed since then it's all stale:
@@ -225,7 +226,7 @@ bool ShaderRegexCacheStore::ensure_valid(const ShaderCacheConfig &cfg, bool crea
 
 		if (!create_if_missing) {
 			reset_state();
-			set_reason(reason, ShaderRegexCacheFailureReason::STALE_GENERATION);
+			*failure_reason = ShaderRegexCacheFailureReason::STALE_GENERATION;
 			return false;
 		}
 
@@ -236,17 +237,17 @@ bool ShaderRegexCacheStore::ensure_valid(const ShaderCacheConfig &cfg, bool crea
 	// so it only ever needs to be at least as large as the metadata claims:
 	if (!metadata_load(dat_path)) {
 		reset_state();
-		set_reason(reason, ShaderRegexCacheFailureReason::CORRUPT_METADATA);
+		*failure_reason = ShaderRegexCacheFailureReason::CORRUPT_METADATA;
 	} else if (!shader_regex_cache_generation_matches(index.header, config.regex_hash)) {
 		reset_state();
-		set_reason(reason, ShaderRegexCacheFailureReason::STALE_GENERATION);
+		*failure_reason = ShaderRegexCacheFailureReason::STALE_GENERATION;
 	} else if (!blob.validate(index.header.blob_size)) {
 		reset_state();
-		set_reason(reason, ShaderRegexCacheFailureReason::CORRUPT_METADATA);
+		*failure_reason = ShaderRegexCacheFailureReason::CORRUPT_METADATA;
 	} else {
 		blob.set_logical_end(index.header.blob_size);
 		loaded = true;
-		LogWarning("ShaderRegexCache: loaded %u records from %S (blob %Iu, generation %08x)\n",
+		LogInfo("ShaderRegexCache: loaded %u records from %S (blob %Iu, generation %08x)\n",
 				(unsigned)index.records.size(), dat_path, (uint64_t)index.header.blob_size, index.header.shader_regex_hash);
 		return true;
 	}
@@ -254,8 +255,17 @@ bool ShaderRegexCacheStore::ensure_valid(const ShaderCacheConfig &cfg, bool crea
 	if (!create_if_missing)
 		return false;
 
-	LogWarning("ShaderRegexCache: %S not present or invalid for generation %08x, (re)creating\n",
-			dat_path, config.regex_hash);
+	// Probed here, not per call: the caller holds the global lock.
+	const bool metadata_exists = was_loaded || GetFileAttributesW(dat_path) != INVALID_FILE_ATTRIBUTES;
+
+	// A cold start or a generation change is expected and only worth an Info line;
+	// a file that exists but cannot be used is worth a warning:
+	if (metadata_exists && *failure_reason == ShaderRegexCacheFailureReason::CORRUPT_METADATA)
+		LogWarning("ShaderRegexCache: invalid cache %S, recreating for generation %08x\n",
+				dat_path, config.regex_hash);
+	else
+		LogInfo("ShaderRegexCache: cache not present or stale at %S; creating generation %08x\n",
+				dat_path, config.regex_hash);
 	wipe_files();
 
 	return create_metadata();
@@ -267,7 +277,7 @@ static void link_group(uint32_t match_id, UINT64 hash, const wchar_t *shader_typ
 	// so we can use that to find the matching groups without having to do an expensive lookup by name:
 	ShaderRegexGroup *group = shader_regex_group_index[match_id];
 
-	LogWarning("ShaderRegexCache: %S %016I64x matches [%S]\n",
+	LogDebug("ShaderRegexCache: %S %016I64x matches [%S]\n",
 			shader_type, hash, group->ini_section.c_str());
 
 	if (patched && tagline)
@@ -368,13 +378,13 @@ static void export_fixed_assembly(UINT64 hash, const wchar_t *shader_type, bool 
 
 	if (!patched) {
 		if (DeleteFile(path))
-			LogInfo("  Removed stale ShaderRegex assembly file %S\n", path);
+			LogDebug("Removed stale ShaderRegex assembly file %S\n", path);
 		return;
 	}
 
 	wfopen_ensuring_access(&f, path, L"wb");
 	if (!f) {
-		LogInfo("  Error storing ShaderRegex assembly to %S\n", path);
+		LogWarning("Error storing ShaderRegex assembly to %S\n", path);
 		return;
 	}
 
@@ -382,7 +392,7 @@ static void export_fixed_assembly(UINT64 hash, const wchar_t *shader_type, bool 
 	fwrite(asm_text->c_str(), 1, asm_text->size(), f);
 
 	fclose(f);
-	LogInfo("  Storing ShaderRegex assembly to %S\n", path);
+	LogDebug("Storing ShaderRegex assembly to %S\n", path);
 }
 
 // Two independent concerns, in two phases.
@@ -442,7 +452,7 @@ void ShaderRegexCacheStore::save_meta(UINT64 hash, const wchar_t *shader_type, v
 			index.match_pool.insert(index.match_pool.end(), match_ids->begin(), match_ids->end());
 		}
 
-		LogWarning("ShaderRegexCache: save_meta %S %016I64x record updated (matches=%u pool_total=%u patched=%d)\n",
+		LogDebug("ShaderRegexCache: save_meta %S %016I64x record updated (matches=%u pool_total=%u patched=%d)\n",
 				shader_type, hash, (unsigned)record->match_count, (unsigned)index.match_pool.size(), (int)patched);
 
 		// Defer the disk write until the per-frame flush so we don't block the render thread with a full metadata rewrite on every shader:
@@ -489,8 +499,9 @@ void ShaderRegexCacheStore::save_bin(UINT64 hash, const wchar_t *shader_type, ve
 	// Validate before appending: load() refuses anything this rejects,
 	// so a bad assemble would strand a dead block and cost a re-analysis every session:
 	if (!shader_bytecode_matches_stage(bytecode->data(), bytecode->size(), stage)) {
-		LogWarning("ShaderRegexCache: save_bin %S %016I64x skipped - assembled output is not valid %S bytecode\n",
-				shader_type, hash, shader_type);
+		LogOverlayW(LOG_WARNING,
+				L"ShaderRegex output for %016I64x-%ls failed bytecode container or stage validation; cache entry skipped\n",
+				hash, shader_type);
 		return;
 	}
 
@@ -506,7 +517,7 @@ void ShaderRegexCacheStore::save_bin(UINT64 hash, const wchar_t *shader_type, ve
 	record->patched = 1;
 	index.header.blob_size = blob.logical_end();
 
-	LogWarning("ShaderRegexCache: save_bin %S %016I64x at blob offset %Iu (%u bytes, logical end %Iu)\n",
+	LogDebug("ShaderRegexCache: save_bin %S %016I64x at blob offset %Iu (%u bytes, logical end %Iu)\n",
 			shader_type, hash, (uint64_t)blob_offset, (unsigned)bytecode->size(), (uint64_t)index.header.blob_size);
 
 	// Defer the disk write until the per-frame flush:

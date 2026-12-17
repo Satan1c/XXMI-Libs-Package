@@ -358,11 +358,11 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 	D3D11_TEXTURE3D_DESC newDesc;
 	const D3D11_TEXTURE3D_DESC *pNewDesc = nullptr;
 
-	LogInfo("D3D11Device::CreateTexture3D called with parameters\n");
+	LogDebug("D3D11Device::CreateTexture3D called with parameters\n");
 	if (pDesc)
 		LogDebugResourceDesc(pDesc);
 	if (pInitialData && pInitialData->pSysMem) {
-		LogInfo("  pInitialData = %p->%p, SysMemPitch: %u, SysMemSlicePitch: %u\n",
+		LogDebug("  pInitialData = %p->%p, SysMemPitch: %u, SysMemSlicePitch: %u\n",
 			pInitialData, pInitialData->pSysMem, pInitialData->SysMemPitch, pInitialData->SysMemSlicePitch);
 	}
 
@@ -383,7 +383,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 	hash = data_hash = CalcTexture3DDataHash(pDesc, pInitialData);
 	if (pDesc)
 		hash = CalcTexture3DDescHash(hash, pDesc);
-	LogInfo("  InitialData = %p, hash = %08lx\n", pInitialData, hash);
+	LogDebug("  InitialData = %p, hash = %08lx\n", pInitialData, hash);
 
 	// Override custom settings?
 	pNewDesc = process_texture_override(hash, pDesc, &newDesc);

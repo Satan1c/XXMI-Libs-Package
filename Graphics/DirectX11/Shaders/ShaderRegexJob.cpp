@@ -20,7 +20,8 @@ static void assemble_patched_shader(const ShaderRegexJobInput &input, ShaderRege
 	try {
 		hr = AssembleFluganWithSignatureParsing(&asm_vector, &result->bytecode, &parse_errors);
 		if (FAILED(hr)) {
-			LogInfo("    *** Assembling patched shader failed\n");
+			LogOverlayW(LOG_WARNING, L"Assembling ShaderRegex replacement failed for %016I64x-%ls (hr=0x%08x)\n",
+					input.hash, input.shader_type.c_str(), hr);
 			result->bytecode.clear();
 			return;
 		}
@@ -37,6 +38,11 @@ static void assemble_patched_shader(const ShaderRegexJobInput &input, ShaderRege
 		LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: %S\n",
 				input.hash, input.shader_type.c_str(), result->tagline.c_str(), parse_error.what());
 
+	if (!parse_errors.empty()) {
+		log_shader_regex_not_cached(input.hash, input.shader_type.c_str(), result->tagline);
+		return;
+	}
+
 	result->cacheable = true;
 }
 
@@ -48,7 +54,7 @@ static void create_patched_shader(const ShaderRegexJobInput &input, ShaderRegexJ
 
 	if (FAILED(hr)) {
 		result->shader.Reset();
-		LogInfo("    *** Creating replacement shader failed\n");
+		log_shader_regex_create_failed(input.hash, input.shader_type.c_str(), hr);
 	}
 }
 
@@ -69,7 +75,7 @@ static ShaderRegexJobResult analyse_shader(const ShaderRegexJobInput &input)
 	try {
 		matches = match_shader_regex_rules(*input.rules, &asm_text, input.shader_model, input.hash);
 	} catch (...) {
-		LogInfo("    *** Exception while patching shader\n");
+		LogWarning("Exception while applying ShaderRegex patches to %S %016I64x\n", input.shader_type.c_str(), input.hash);
 		return result;
 	}
 
