@@ -21,7 +21,7 @@ template <class T>
 class PendingGroup
 {
 public:
-	using TakeStatus = typename PendingResult<T>::TakeStatus;
+	using TakeStatus = PendingResult<T>::TakeStatus;
 
 	explicit PendingGroup(size_t members) : slots(members) {}
 
