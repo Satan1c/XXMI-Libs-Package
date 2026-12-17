@@ -1,10 +1,6 @@
 #include "stdafx.h"
 #include "float.h"
 
-#if MIGOTO_DX == 9
-#include <d3dx9shader.h>
-#endif
-
 #include <stdexcept>
 
 using namespace std;
@@ -31,13 +27,10 @@ static DWORD strToDWORD(string s)
 	if (s == "-1.#QNAN000")
 		return 0xFFC10000;
 
-	// dx9
-	// (I suspect this is *NOT* DX9 specific - more likely this was due to
-	// using a newer d3dcompiler/SDK/toolchain, and as per below there are
-	// other cases to consider that still require verification -DSS)
+	// Not DX9 specific: newer d3dcompiler/SDK/toolchain emits these shorter
+	// variants; more cases still require verification (see FIXME below).
 	if (s == "1.#INF00")
 		return 0x7F800000;
-	//dx9
 
 	// FIXME: Write test case to verify and add variants for
 	// d3dcompiler_47, which use less zeroes:
@@ -88,7 +81,7 @@ static string convertF(DWORD original)
 {
 	char buf[80];
 	char scientific[80];
-	char *scientific_exp = NULL;
+	char *scientific_exp = nullptr;
 	int exp;
 
 	float fOriginal = reinterpret_cast<float &>(original);
@@ -312,7 +305,7 @@ struct special_purpose_register
 	const char *name;
 };
 
-static struct special_purpose_register special_purpose_registers[] = {
+static const struct special_purpose_register special_purpose_registers[] = {
 	{ 0x0B, 1, "vPrim" },
 	{ 0x0C, 1, "oDepth" },
 	{ 0x0D, 0, "null" },
@@ -320,6 +313,7 @@ static struct special_purpose_register special_purpose_registers[] = {
 	{ 0x0F, 1, "oMask" },
 	{ 0x16, 1, "vOutputControlPointID" },
 	{ 0x17, 1, "vForkInstanceID" },
+	{ 0x18, 1, "vJoinInstanceID" },
 	{ 0x1C, 2, "vDomain" },
 	{ 0x20, 2, "vThreadID" },
 	{ 0x21, 2, "vThreadGroupID" },
@@ -329,9 +323,6 @@ static struct special_purpose_register special_purpose_registers[] = {
 	{ 0x25, 1, "vGSInstanceID" }, // instanceCount parameter? See below
 	{ 0x26, 1, "oDepthGE" },
 	{ 0x27, 1, "oDepthLE" },
-
-	// FIXME: Missing vJoinInstanceID
-	// https://msdn.microsoft.com/en-us/library/windows/desktop/hh446905(v=vs.85).aspx
 
 	// XXX * MSDN refers to an 2nd instanceCount parameter to dcl_input vGSInstanceID,
 	// but this didn't show up in my test case. My guess is that this is actually
@@ -709,21 +700,6 @@ static vector<DWORD> assembleOp(string s, bool special)
 		tOp->extended = 1;
 		ext |= 0x81;
 	}
-
-#if 0
-	// These ones were special cased in the DX9 port, but I don't think we need
-	// them since we aren't using Flugan's assembler for DX9? Disabling -DSS
-	if (s == "vCoverage.x") {
-		v.push_back(0x2300A);
-		return v;
-
-	}
-	if (s == "rasterizer.x") {
-		v.push_back(0x0000E00A);
-		return v;
-
-	}
-#endif
 
 	// Processing this after absolute value so that |var {type}| will be
 	// processed in a natural order, though this function also strips the
@@ -1203,8 +1179,8 @@ static void assembleResourceDeclarationType(string *type, vector<DWORD> *v)
 		v->push_back(0x8787);
 	if (*type == "(mixed,mixed,mixed,mixed)") // TestShaders/GameExamples/DR3/cc5538d28f8fd45e-vs
 		v->push_back(0x6666);
-	// FIXME: Fail gracefully if we don't recognise the type, since doing
-	// nothing here will cause a hang!
+	else
+		throw AssemblerParseError(*type, "Unrecognised resource declaration type");
 }
 
 static void assembleSystemValue(string *sv, vector<DWORD> *os)
@@ -1259,9 +1235,8 @@ static void assembleSystemValue(string *sv, vector<DWORD> *os)
 		os->push_back(21);
 	else if (*sv == "finalLineDensityTessFactor")
 		os->push_back(22);
-
-	// FIXME: Fail gracefully if we don't recognise the system value,
-	// otherwise we might generate a corrupt shader and crash DirectX.
+	else
+		throw AssemblerParseError(*sv, "Unrecognised system value");
 }
 
 static int interpolationMode(vector<string> &w, int def)
@@ -2565,52 +2540,6 @@ vector<string> stringToLines(const char* start, size_t size)
 	}
 	return lines;
 }
-static vector<string> stringToLinesDX9(const char* start, size_t size) {
-	vector<string> lines;
-	const char* pStart = start;
-	const char* pEnd = pStart;
-	const char* pRealEnd = pStart + size;
-	while (true) {
-		while (*pEnd != '\n' && pEnd < pRealEnd) {
-			pEnd++;
-		}
-		if (*pStart == 0) {
-			break;
-		}
-		string s(pStart, pEnd++);
-		pStart = pEnd;
-		lines.push_back(s);
-		if (pStart >= pRealEnd) {
-			break;
-		}
-	}
-	for (unsigned int i = 0; i < lines.size(); i++) {
-		string s = lines[i];
-		// Bug fixed: This would not strip carriage returns from DOS
-		// style newlines if they were the only character on the line,
-		// corrupting the resulting shader binary. -DarkStarSword
-		if (s.size() >= 1 && s[s.size() - 1] == '\r')
-			s.erase(--s.end());
-
-		// Strip whitespace from the end of each line. This isn't
-		// strictly necessary, but the MS disassembler inserts an extra
-		// space after "ret ", "else " and "endif ", which has been a
-		// gotcha for trying to match it with ShaderRegex since it's
-		// easy to miss the fact that there is a space there and not
-		// understand why the pattern isn't matching. By removing
-		// excess spaces from the end of each line now we can make this
-		// gotcha go away.
-		while (s.size() >= 1 && s[s.size() - 1] == ' ')
-			s.erase(--s.end());
-
-		while (s.size() >= 1 && s[0] == ' ')
-			s.erase(s.begin());
-
-		lines[i] = s;
-	}
-	return lines;
-}
-
 static void hexdump_instruction(string &s, vector<DWORD> &v,
 		vector<string> &lines, DWORD *i,
 		int *multiLines, uint32_t line_byte_offset,
@@ -2710,7 +2639,7 @@ static inline void patch_d3dcompiler_47_rdef(string *line, int *rdef_state)
 	}
 }
 
-static char txt_swiz[] = {
+static const char txt_swiz[] = {
 	'x', 'y', 'z', 'w'
 };
 
@@ -2851,47 +2780,6 @@ static inline void replace_cb_offsets_with_indices(string *line)
 	*line += suffix;
 }
 
-#if MIGOTO_DX == 9
-HRESULT disassemblerDX9(vector<byte_t> *buffer, vector<byte_t> *ret, const char *comment)
-{
-	char* asmBuffer;
-	size_t asmSize;
-	vector<byte_t> asmBuf;
-	ID3DBlob* pDissassembly = NULL;
-	LPD3DXBUFFER pD3DXDissassembly = NULL;
-	HRESULT ok = D3DDisassemble(buffer->data(), buffer->size(), D3D_DISASM_ENABLE_DEFAULT_VALUE_PRINTS, comment, &pDissassembly);
-	if (FAILED(ok))
-		ok = D3DDisassemble(buffer->data(), buffer->size(), NULL, comment, &pDissassembly);
-	if (FAILED(ok))
-		ok = D3DDisassemble(buffer->data(), buffer->size(), D3D_DISASM_DISABLE_DEBUG_INFO, comment, &pDissassembly);
-	if (FAILED(ok)){
-		//below sometimes give an access violation for some reason
-		//ok = D3DXDisassembleShader((DWORD*)buffer->data(), false, NULL, &pD3DXDissassembly);
-		//if (FAILED(ok))
-			return ok;
-		//asmBuffer = (char*)pD3DXDissassembly->GetBufferPointer();
-		//asmSize = pD3DXDissassembly->GetBufferSize();
-	}
-	else {
-		asmBuffer = (char*)pDissassembly->GetBufferPointer();
-		asmSize = pDissassembly->GetBufferSize();
-	}
-	vector<string> lines = stringToLinesDX9(asmBuffer, asmSize);
-	ret->clear();
-	for (size_t i = 0; i < lines.size(); i++) {
-		for (size_t j = 0; j < lines[i].size(); j++) {
-			ret->insert(ret->end(), lines[i][j]);
-		}
-		ret->insert(ret->end(), '\n');
-	}
-	if (pDissassembly)
-		pDissassembly->Release();
-	if (pD3DXDissassembly)
-		pD3DXDissassembly->Release();
-	return S_OK;
-}
-#endif
-
 HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *comment,
 		int hexdump, bool d3dcompiler_46_compat,
 		bool disassemble_undecipherable_data,
@@ -2927,7 +2815,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 	char* asmBuffer;
 	size_t asmSize;
 	vector<byte_t> asmBuf;
-	ID3DBlob* pDissassembly = NULL;
+	ID3DBlob* pDissassembly = nullptr;
 
 	// We disable debug info in the disassembler as it interferes with our
 	// ability to match assembly lines with bytecode below
@@ -3343,23 +3231,3 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	dwordBuffer[4] = hash[3];
 	return origBytecode;
 }
-#if MIGOTO_DX == 9
-vector<byte_t> assemblerDX9(vector<char> *asmFile)
-{
-	vector<byte_t> ret;
-	LPD3DXBUFFER pAssembly;
-	HRESULT hr = D3DXAssembleShader(asmFile->data(), (UINT)asmFile->size(), NULL, NULL, 0, &pAssembly, NULL);
-	if (!FAILED(hr)) {
-		size_t size = pAssembly->GetBufferSize();
-		LPVOID buffer = pAssembly->GetBufferPointer();
-		ret.resize(size);
-		std::memcpy(ret.data(), buffer, size);
-		pAssembly->Release();
-		// FIXME: Pass warnings back to the caller
-	} else {
-		// FIXME: Pass error messages back to the caller
-		throw std::invalid_argument("assembler: Bad shader assembly (FIXME: RETURN ERROR MESSAGES)");
-	}
-	return ret;
-}
-#endif

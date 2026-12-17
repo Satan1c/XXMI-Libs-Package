@@ -1,0 +1,42 @@
+#pragma once
+
+#include <cstdint>
+
+#include "../../Graphics/Common/EnumName.h"
+#include "ResourceTargetParse.h"
+#include "TargetMembers.h"
+
+namespace xxmi {
+
+enum class ShaderTargetEvaluationMode : uint32_t {
+	INVALID            = 0b00000000000000000000000000000000,
+
+	SHADER             = 0b00000000000000000000000000000001,
+
+	DCL_CB_MASK        = 0b00000000000000000000000000000010,
+	DCL_CB_TYPE        = 0b00000000000000000000000000000100,
+	DCL_CB_SIZE        = 0b00000000000000000000000000001000,
+
+	DCL_SRV_MASK       = 0b00000000000000000000000000010000,
+	DCL_SRV_TYPE       = 0b00000000000000000000000000100000,
+	DCL_SRV_DIMENSION  = 0b00000000000000000000000001000000,
+	DCL_SRV_STRIDE     = 0b00000000000000000000000010000000,
+
+	DCL_CB_SLOT_COUNT  = 0b00000000000000000000000100000000,
+	DCL_CB_FIRST_SLOT  = 0b00000000000000000000001000000000,
+	DCL_CB_LAST_SLOT   = 0b00000000000000000000010000000000,
+
+	DCL_SRV_SLOT_COUNT = 0b00000000000000000000100000000000,
+	DCL_SRV_FIRST_SLOT = 0b00000000000000000001000000000000,
+	DCL_SRV_LAST_SLOT  = 0b00000000000000000010000000000000,
+};
+SENSIBLE_ENUM(ShaderTargetEvaluationMode);
+
+// What a shader reference says in the ini: the pipeline stage letter and what is read of its bound shader.
+struct ParsedShaderTarget {
+	ShaderTargetEvaluationMode evaluation_mode = ShaderTargetEvaluationMode::SHADER;
+	wchar_t shader_type = L'\0';
+	ParsedMemberArgs member_args;
+};
+
+}
