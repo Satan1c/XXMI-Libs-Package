@@ -44,7 +44,10 @@ struct ShaderBytecodeRecordFileHeader {
 	uint32_t record_count;
 	uint32_t flags;
 	uint64_t blob_size;
-	uint64_t next_epoch;    // bumped on each save; last_seen stores epoch at write time
+	// Bumped on each save; entry::last_seen stores the epoch at write time.
+	// rebase_epochs_before_wrap() renumbers the live epochs before this counter would wrap.
+	uint32_t next_epoch;
+	uint32_t reserved;      // formerly the high half of the original uint64 epoch
 };
 
 static_assert(sizeof(ShaderBytecodeRecordEntry) == 32, "on-disk record layout");
@@ -65,6 +68,10 @@ struct ShaderBytecodeRecordIndex {
 
 	ShaderBytecodeRecordEntry *find(ShaderStage stage, uint64_t hash);
 	ShaderBytecodeRecordEntry *find_or_insert(ShaderStage stage, uint64_t hash);
+
+	// Call before taking record pointers for a save.
+	// Sorts the records twice at the wrap point, which invalidates any pointer into them:
+	void rebase_epochs_before_wrap();
 
 	// Trims to max_records, keeping the most recently seen.
 	// Returns true if anything was removed:

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "BlobStoreFormat.h"
+
 namespace xxmi::core {
 
 bool shader_bytecode_record_less(const ShaderBytecodeRecordEntry &a, const ShaderBytecodeRecordEntry &b)
@@ -12,12 +14,11 @@ bool shader_bytecode_record_less(const ShaderBytecodeRecordEntry &a, const Shade
 	return a.hash < b.hash;
 }
 
-// Overflow safe: the offsets come from a file that may have been tampered with.
 static bool entry_valid(const ShaderBytecodeRecordEntry &r, const ShaderBytecodeRecordFileHeader &header)
 {
 	if (r.stage >= ShaderStage::COUNT)
 		return false;
-	if (r.blob_size && (r.blob_offset > header.blob_size || r.blob_size > header.blob_size - r.blob_offset))
+	if (!blob_store_block_valid(r.blob_offset, r.blob_size, header.blob_size))
 		return false;
 	return true;
 }
@@ -70,10 +71,38 @@ ShaderBytecodeRecordEntry *ShaderBytecodeRecordIndex::find_or_insert(ShaderStage
 	return &*records.insert(i, record);
 }
 
+void ShaderBytecodeRecordIndex::rebase_epochs_before_wrap()
+{
+	if (header.next_epoch != UINT32_MAX)
+		return;
+
+	std::sort(records.begin(), records.end(),
+			[](const ShaderBytecodeRecordEntry &a, const ShaderBytecodeRecordEntry &b) {
+				return a.last_seen < b.last_seen;
+			});
+
+	header.next_epoch = 0;
+	for (ShaderBytecodeRecordEntry &r : records)
+		r.last_seen = ++header.next_epoch;
+
+	std::sort(records.begin(), records.end(), shader_bytecode_record_less);
+}
+
 bool ShaderBytecodeRecordIndex::prune_oldest(size_t max_records)
 {
 	if (records.size() <= max_records)
 		return false;
+
+	// Steady-state insertion exceeds the cap by exactly one:
+	// one linear scan that keeps the key order beats sorting the whole ledger twice.
+	if (records.size() == max_records + 1) {
+		auto oldest = std::min_element(records.begin(), records.end(),
+				[](const ShaderBytecodeRecordEntry &a, const ShaderBytecodeRecordEntry &b) {
+					return a.last_seen < b.last_seen;
+				});
+		records.erase(oldest);
+		return true;
+	}
 
 	std::sort(records.begin(), records.end(),
 			[](const ShaderBytecodeRecordEntry &a, const ShaderBytecodeRecordEntry &b) {
@@ -128,6 +157,11 @@ bool ShaderBytecodeRecordIndex::parse(const uint8_t *data, size_t size)
 		if (!entry_valid(new_records[i], h))
 			return false;
 	}
+
+	// Files written before the epoch narrowed to 32 bits stored 64 bits there; the high half was always 0.
+	h.reserved = 0;
+	for (const ShaderBytecodeRecordEntry &r : new_records)
+		h.next_epoch = (std::max)(h.next_epoch, r.last_seen);
 
 	header = h;
 	records = std::move(new_records);
