@@ -50,7 +50,7 @@ if @vs-cb1 != $last_cb
 endif
 ```
 
-Here [`@vs-cb1`](../resources/resource-metadata.md/#resource-identity) is a cheap identity of the bound buffer, so the readback only happens when the game switches to a different constant buffer.
+Here [`@vs-cb1`](../resources/resource-metadata.md#resource-identity-) is a cheap identity of the bound buffer, so the readback only happens when the game switches to a different constant buffer.
 
 ## Reading Without a Stall
 

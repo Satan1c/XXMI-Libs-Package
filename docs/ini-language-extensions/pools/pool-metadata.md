@@ -25,7 +25,7 @@ endif
 
 This condition is `true` when both pool resources reference the same underlying buffer.
 
-See [Resource Metadata → Resource Identity (`@`)](../resources/resource-metadata.md/#resource-identity) for details about resource identities.
+See [Resource Metadata → Resource Identity (`@`)](../resources/resource-metadata.md#resource-identity-) for details about resource identities.
 
 ## Pool Identity (`@`)
 
