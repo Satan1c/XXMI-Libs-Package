@@ -10,6 +10,7 @@
 #include "globals.h"
 #include "Diagnostics/Hunting.h"
 #include "Commands/Override.h"
+#include "Commands/PartitionedListGates.h"
 #include "IniHandler.h"
 #include "Sound/SoundEngine.h"
 #include "Diagnostics/profiling.h"
@@ -227,6 +228,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// a pre-present command list. We have a separate post-present command
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
+	RetryPendingConstants(mDevice, mContext);
 	RunCommandList(mDevice, mContext, &G->runtime_d3d11.present_command_list, nullptr, false, xxmi::GraphicsEventType::Present);
 
 	if (G->analysis.analyse_frame) {
@@ -303,6 +305,9 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// incremented when we call the original present call:
 	G->timing.frame_no++;
 	mContext->ResetCallCounters();
+	Profiling::async_applies += G->async_apply_budget.applied();
+	Profiling::async_deferred += G->async_apply_budget.deferred();
+	G->async_apply_budget.reset_frame();
 
 	// When not hunting most keybindings won't have been registered, but
 	// still skip the below logic that only applies while hunting.

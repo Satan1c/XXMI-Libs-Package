@@ -25,6 +25,7 @@
 #include "Commands/D3D11CommandFactory.h"
 #include "Commands/D3D11ParseEnvironment.h"
 #include "../../Core/BindHazardBarrier.h"
+#include "../../Core/UavCounter.h"
 #include "../../Core/Sound/SoundValues.h"
 
 #include <algorithm>
@@ -45,6 +46,7 @@
 #include "Commands/Override.h"
 #include "Commands/CommandList.h"
 #include "Commands/BindHazards.h"
+#include "Commands/PartitionedListGates.h"
 #include "D3D11DispatchDevice.h"
 #include "Diagnostics/Hunting.h"
 #include "Sound/SoundEngine.h"
@@ -550,7 +552,6 @@ static void ParsePresetOverrideSections()
 	}
 }
 
-}
 
 // If this section was not in the main d3dx.ini,
 // look for a file relative to the config it came from first,
@@ -718,6 +719,16 @@ static void ParseSoundSections()
 	}
 }
 
+// A mod's buffers load as one group and its textures as another:
+// the declaring ini (its namespace) plus whether the file becomes a buffer.
+static wstring file_group_key(const wchar_t* section_name, const CustomResource* custom_resource)
+{
+	wstring ini_namespace;
+	get_section_namespace(section_name, &ini_namespace);
+
+	return ini_namespace + (custom_resource->IsBuffer() ? L"|buffer" : L"|texture");
+}
+
 static void ParseResourceSections()
 {
 	// Edges point at entries of the maps cleared below:
@@ -739,13 +750,20 @@ static void ParseResourceSections()
 	lower = ini_sections.lower_bound(wstring(L"Resource"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"Resource"));
 
+	std::map<wstring, std::vector<CustomResource*>> file_groups;
+
 	for (IniSections::iterator i = lower; i != upper; i++) {
 		wstring section_name = i->first;
 
 		LogInfoW(L"[%s]\n", section_name.c_str());
 
-		ParseResourceSection(section_name.c_str(), nullptr);
+		CustomResource *custom_resource = ParseResourceSection(section_name.c_str(), nullptr);
+		if (G->resources.async_resource_load && !custom_resource->ini_desc.filename.empty())
+			file_groups[file_group_key(section_name.c_str(), custom_resource)].push_back(custom_resource);
 	}
+
+	for (const auto &group : file_groups)
+		group_custom_resource_reads(group.second);
 }
 
 static void ParseFilterSections()
@@ -854,9 +872,11 @@ static void ParseCommandList(const wchar_t *id,
 	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->config.user_config,
 		[&](const xxmi::IniCommandLine &line) {
 			const size_t command_count = line.destination->commands.size();
+			CommandNamespaceRecorder namespaces(id, line.pre, line.post);
 			if (!ParseCommandListLine(line.section, line.key, line.value, line.raw,
 					line.destination, line.explicit_destination, line.pre, line.post, line.name_space))
 				return false;
+			namespaces.Record(*line.name_space);
 
 			LogInfoW(L"  %ls\n", line.raw->c_str());
 			if (xxmi::IsBindHazardBarrier(line.key, *line.raw)) {
@@ -2453,7 +2473,15 @@ static void LoadRenderingGlobals()
 	}
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
+	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
 
+	// An unparsable value is warned about by the getter and reads as the default.
+	int async_frame_budget = GetIniInt(L"Rendering", L"async_frame_budget", 0, nullptr);
+	if (async_frame_budget < 0) {
+		IniWarning("async_frame_budget: %d is negative, using 0 (unlimited)\n", async_frame_budget);
+		async_frame_budget = 0;
+	}
+	G->async_apply_budget.set_limit((unsigned)async_frame_budget);
 	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, nullptr);
 	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, nullptr);
 

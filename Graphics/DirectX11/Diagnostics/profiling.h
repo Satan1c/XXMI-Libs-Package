@@ -158,6 +158,8 @@ namespace Profiling {
 	extern unsigned injected_draw_calls;
 	extern unsigned skipped_draw_calls;
 	extern unsigned max_executions_per_frame_exceeded;
+	extern unsigned async_applies;
+	extern unsigned async_deferred;
 	extern unsigned iniparams_updates;
 
 }

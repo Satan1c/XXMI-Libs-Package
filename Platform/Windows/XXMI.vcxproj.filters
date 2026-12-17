@@ -67,7 +67,22 @@
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp">
       <Filter>Utilities</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Threading\BackgroundJobLog.cpp">
+      <Filter>Core\Threading</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundOperand.cpp">
@@ -469,6 +484,9 @@
     <ClCompile Include="..\..\Core\Hunting\HuntingBuffers.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Threading\BackgroundWorker.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\BindHazardBarrier.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -565,8 +583,23 @@
     <ClInclude Include="..\..\Graphics\DirectX11\util.h">
       <Filter>Utilities</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\BackgroundJobLog.h">
+      <Filter>Core\Threading</Filter>
+    </ClInclude>
     <ClInclude Include="Os\vkeys.h">
       <Filter>OS Services</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.h">
+      <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h">
       <Filter>INI Runtime</Filter>
@@ -919,6 +952,9 @@
     <ClInclude Include="..\..\Core\Runtime\ExecutionContext.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Runtime\LoadGate.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Runtime\ScriptProgram.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
@@ -1207,6 +1243,18 @@
     <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\AsyncApplyBudget.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\BackgroundWorker.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\PendingGroup.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\PendingResult.h">
+      <Filter>Core</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Third-Party Dependencies">
@@ -1292,6 +1340,9 @@
     </Filter>
     <Filter Include="Composition Root">
       <UniqueIdentifier>{b98d27f7-c882-39e1-a379-de627973ab7c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Core\Threading">
+      <UniqueIdentifier>{795E7FAE-743B-53EB-B419-0BC3151289B8}</UniqueIdentifier>
     </Filter>
     <Filter Include="Platform">
       <UniqueIdentifier>{1F7F8BF3-E691-56A2-930A-6581BECF0287}</UniqueIdentifier>

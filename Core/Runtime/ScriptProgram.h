@@ -7,6 +7,7 @@
 
 #include "../Commands/ScriptCommand.h"
 #include "../Variables/VariableStorage.h"
+#include "LoadGate.h"
 
 namespace xxmi {
 
@@ -36,6 +37,9 @@ public:
 	unsigned profiling_generation = 0;
 
 	bool runtime_populated = false;
+
+	// Shared, because a program is copied by value in places (key overrides):
+	std::shared_ptr<LoadGate> load_gate;
 
 	void clear();
 
