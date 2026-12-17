@@ -16,6 +16,7 @@
 #include "../../Script/Ini/ResourceDataParse.h"
 #include "../../Script/Ini/ResourceSectionParse.h"
 #include "../../Script/Expressions/ExpressionParser.h"
+#include "../../Script/Expressions/IndexedIniParamText.h"
 #include "../../Script/Commands/AssignmentParse.h"
 #include "../../Script/Commands/CommandRegistry.h"
 #include "../../Script/Commands/ExpressionParse.h"
@@ -552,6 +553,12 @@ static void ParsePresetOverrideSections()
 	}
 }
 
+static void ParseUavCounterKey(const wchar_t* section_name, CustomResource* custom_resource)
+{
+	int value = GetIniInt(section_name, L"uav_counter", -1, nullptr);
+
+	if (!xxmi::ParseUavCounter(value, &custom_resource->uav_counter))
+		IniWarningW(L"Invalid uav_counter: %d (use 0 or more, or -1 to leave the count alone)\n - [%ls]\n", value, section_name);
 }
 
 // If this section was not in the main d3dx.ini,
@@ -586,7 +593,6 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 
 static CustomResource* ParseResourceSection(const wchar_t* section_name, const wchar_t* resource_id_suffix)
 {
-	uint32_t uav_discard = xxmi::UAV_COUNT_KEEP;
 	AccumulatedPhaseTimer::Slice slice(reload_sub_timers.resource_parse);
 	const wstring resource_id = xxmi::ResourceSectionId(section_name, resource_id_suffix);
 
@@ -596,7 +602,7 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 	custom_resource->pool_index = -2;
 
 	xxmi::DxgiFormatCode runtime_format = static_cast<xxmi::DxgiFormatCode>(custom_resource->format);
-	xxmi::ParseResourceSectionDesc(section_name, custom_resource->ini_desc, uav_discard,
+	xxmi::ParseResourceSectionDesc(section_name, custom_resource->ini_desc, custom_resource->uav_counter,
 		runtime_format,
 		[](const wchar_t *section, const wchar_t *filename) {
 			AccumulatedPhaseTimer::Slice lookup_slice(reload_sub_timers.resource_file_lookup);
@@ -786,6 +792,12 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 {
 	using xxmi::IniCommandLine;
 	static constexpr xxmi::CommandParser parsers[] = {
+		// An invalid compound line is already reported:
+		// the plain parsers would take its key "$x +" for "$x".
+		[](const IniCommandLine &line) {
+			return xxmi::ParseCompoundAssignment(line.section, line.key, line.value, line.raw,
+					line.destination, line.pre, line.name_space, *line.environment, *line.factory) != xxmi::CompoundAssignmentResult::NOT_COMPOUND;
+		},
 		[](const IniCommandLine &line) {
 			return xxmi::ParseVariableAssignment(line.section, line.key, line.value, line.raw,
 					line.destination, line.pre, line.name_space, *line.environment);
@@ -801,6 +813,10 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 		},
 		[](const IniCommandLine &line) {
 			return xxmi::ParseIniParamOverride(line.section, line.key, line.value, line.destination, line.name_space, *line.environment);
+		},
+		// An invalid indexed key is already reported.
+		[](const IniCommandLine &line) {
+			return xxmi::IndexedIniParamPrefixLength(line.key) != 0;
 		},
 		[](const IniCommandLine &line) {
 			return xxmi::ParseResourceCopyTargetDirective(line.section, line.key, *line.value, line.name_space, *line.destination,

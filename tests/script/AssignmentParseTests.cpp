@@ -1,5 +1,8 @@
-// Variable and IniParams assignment lines, parsed into the portable commands.
+// Variable, IniParams and compound assignment lines, parsed into the portable commands.
 #include "../../Core/Commands/AssignmentCommands.h"
+#include "../../Core/Commands/IndexedParamOverride.h"
+#include "../../Core/IniParam.h"
+#include "../../Core/Runtime/RuntimeBackend.h"
 #include "../../Core/State/CoreState.h"
 #include "../../Script/Commands/AssignmentParse.h"
 #include "RecordingCommandFactory.h"
@@ -32,12 +35,53 @@ void DeclareGlobal(const wchar_t *name, VariableFlags flags = VariableFlags::NON
 	command_list_globals.insert({name, ScriptVariable(name, 3.0f, flags)});
 }
 
+bool Contains(const std::wstring &text, const wchar_t *part)
+{
+	return text.find(part) != std::wstring::npos;
+}
+
 bool ParseVariable(RecordingParseEnvironment &env, Lists &lists, const wchar_t *key, const wchar_t *value,
 		const std::wstring *raw = nullptr, const std::wstring &name_space = ini_namespace)
 {
 	std::wstring val = value;
 
 	return ParseVariableAssignment(section, key, &val, raw, &lists.pre, &lists.pre, &name_space, env);
+}
+
+// The backend ini param operand is not portable,
+// so this one reads the stub storage that the commands write to.
+class IniParamNode final : public OperandNode {
+public:
+	explicit IniParamNode(const std::size_t slot) : slot(slot) {}
+	float evaluate(ExecutionContext *) override { return *IniParamSlot(slot); }
+
+private:
+	std::size_t slot;
+};
+
+std::shared_ptr<OperandNode> ResolveIniParam(const std::wstring &token, const OperandContext &)
+{
+	core::IniParamRef param;
+
+	if (!core::ParseIniParamName(token.c_str(), &param))
+		return nullptr;
+
+	return std::make_shared<IniParamNode>(param.slot());
+}
+
+class QuietContext final : public ExecutionContext {
+public:
+	void ScriptLog(const wchar_t *) override {}
+};
+
+CompoundAssignmentResult ParseCompound(RecordingParseEnvironment &env, Lists &lists, const wchar_t *key, const wchar_t *value,
+		const wchar_t *raw)
+{
+	RecordingCommandFactory factory;
+	std::wstring val = value;
+	std::wstring raw_line = raw;
+
+	return ParseCompoundAssignment(section, key, &val, &raw_line, &lists.pre, &lists.pre, &ini_namespace, env, factory);
 }
 
 }
@@ -197,6 +241,144 @@ static void TestIniParamOverrideRejectsOtherKeys()
 	EXPECT_TRUE(lists.pre.commands.empty());
 }
 
+static void TestIndexedIniParamWarnsOnABadKey()
+{
+	RecordingParseEnvironment env;
+	Lists lists;
+	std::wstring val = L"1";
+
+	EXPECT_TRUE(!ParseIniParamOverride(section, L"param[]", &val, &lists.pre, &ini_namespace, env));
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].message == L"Empty IniParam index: param[]\n - [CommandListTest] @ [mod]\n");
+	EXPECT_TRUE(!env.warnings[0].monospace);
+}
+
+static void TestCompoundVariableAssignment()
+{
+	RecordingParseEnvironment env;
+	Lists lists;
+	// The fake operand registry resolves "$x" only, which the expression "$x + (1)" names.
+	DeclareGlobal(L"$x");
+
+	EXPECT_TRUE(ParseCompound(env, lists, L"$x +", L"1", L"$x += 1") == CompoundAssignmentResult::PARSED);
+	EXPECT_EQ(lists.pre.commands.size(), 1u);
+	EXPECT_TRUE(lists.pre.commands[0]->ini_line == L"[CommandListTest] $x += 1");
+}
+
+static void TestCompoundErrorsAreInvalidAndReported()
+{
+	RecordingParseEnvironment env;
+	Lists lists;
+	DeclareGlobal(L"$known");
+
+	EXPECT_TRUE(ParseCompound(env, lists, L"$nope +", L"1", L"$nope += 1") == CompoundAssignmentResult::INVALID);
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(Contains(env.warnings[0].message, L"Unknown compound assignment target"));
+
+	EXPECT_TRUE(ParseCompound(env, lists, L"local $t +", L"1", L"local $t += 1") == CompoundAssignmentResult::INVALID);
+	EXPECT_EQ(env.warnings.size(), 2u);
+	EXPECT_TRUE(Contains(env.warnings[1].message, L"Compound assignment cannot declare a local variable"));
+	EXPECT_TRUE(lists.pre.commands.empty());
+}
+
+static void RegisterIniParams(RecordingParseEnvironment &env)
+{
+	env.operands.add_resolver(OperandStage::IniParam, ResolveIniParam);
+}
+
+static void RunLastCommand(Lists &lists)
+{
+	QuietContext context;
+
+	lists.pre.commands.back()->run(context);
+}
+
+static void TestCompoundIniParamAppliesEveryOperator()
+{
+	struct Case {
+		const wchar_t *op;
+		float expected;
+	};
+	// Applied to 6 with a right hand side of 2:
+	const Case cases[] = {{L"+", 8}, {L"-", 4}, {L"*", 12}, {L"/", 3}, {L"//", 3}, {L"%", 0}, {L"**", 36},
+			{L"<<", 24}, {L">>", 1}, {L"&", 2}, {L"|", 6}, {L"^", 4}, {L"&&", 1}, {L"||", 1}};
+
+	for (const Case &c : cases) {
+		RecordingParseEnvironment env;
+		RegisterIniParams(env);
+		Lists lists;
+		const std::wstring key = std::wstring(L"x1 ") + c.op;
+		const std::wstring raw = key + L"= 2";
+		*IniParamSlot(4) = 6.0f;
+
+		EXPECT_TRUE(ParseCompound(env, lists, key.c_str(), L"2", raw.c_str()) == CompoundAssignmentResult::PARSED);
+		EXPECT_EQ(lists.pre.commands.size(), 1u);
+		EXPECT_TRUE(dynamic_cast<ParamOverride &>(*lists.pre.commands[0]).slot == 4u);
+		EXPECT_TRUE(lists.pre.commands[0]->ini_line == L"[CommandListTest] " + raw);
+
+		RunLastCommand(lists);
+		EXPECT_EQ(*IniParamSlot(4), c.expected);
+		EXPECT_TRUE(env.warnings.empty());
+	}
+}
+
+static void TestCompoundIniParamReadsAVariable()
+{
+	RecordingParseEnvironment env;
+	RegisterIniParams(env);
+	Lists lists;
+	*IniParamSlot(9) = 5.0f;
+
+	EXPECT_TRUE(ParseCompound(env, lists, L"y2 *", L"$x", L"y2 *= $x") == CompoundAssignmentResult::PARSED);
+
+	RunLastCommand(lists);
+	EXPECT_EQ(*IniParamSlot(9), 10.0f);
+}
+
+static void TestCompoundIndexedIniParamAppliesToEachElement()
+{
+	RecordingParseEnvironment env;
+	RegisterIniParams(env);
+	Lists lists;
+	for (std::size_t i = 0; i < 8; ++i)
+		*IniParamSlot(i) = static_cast<float>(i);
+
+	EXPECT_TRUE(ParseCompound(env, lists, L"x[1] *", L"3", L"x[1] *= 3") == CompoundAssignmentResult::PARSED);
+	RunLastCommand(lists);
+	EXPECT_EQ(*IniParamSlot(4), 12.0f);
+
+	EXPECT_TRUE(ParseCompound(env, lists, L"param[2:3] +", L"$x", L"param[2:3] += $x") == CompoundAssignmentResult::PARSED);
+	EXPECT_TRUE(dynamic_cast<IndexedParamOverride *>(lists.pre.commands.back().get()) != nullptr);
+	RunLastCommand(lists);
+	EXPECT_EQ(*IniParamSlot(2), 4.0f);
+	EXPECT_EQ(*IniParamSlot(3), 5.0f);
+	EXPECT_EQ(*IniParamSlot(1), 1.0f);
+	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestCompoundIndexedIniParamWarnsOnABadKey()
+{
+	RecordingParseEnvironment env;
+	Lists lists;
+
+	EXPECT_TRUE(ParseCompound(env, lists, L"param[] +", L"1", L"param[] += 1") == CompoundAssignmentResult::INVALID);
+	EXPECT_TRUE(lists.pre.commands.empty());
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].message == L"Empty IniParam index: param[]\n - [CommandListTest] @ [mod]\n");
+	EXPECT_TRUE(!env.warnings[0].monospace);
+}
+
+static void TestNotACompoundLineIsLeftAlone()
+{
+	RecordingParseEnvironment env;
+	Lists lists;
+
+	EXPECT_TRUE(ParseCompound(env, lists, L"$known", L"1", L"$known = 1") == CompoundAssignmentResult::NOT_COMPOUND);
+	EXPECT_TRUE(ParseCompound(env, lists, L"notaparam +", L"1", L"notaparam += 1") == CompoundAssignmentResult::NOT_COMPOUND);
+	EXPECT_TRUE(env.warnings.empty());
+	EXPECT_TRUE(lists.pre.commands.empty());
+}
+
 int main()
 {
 	TestFormatLogFloatKeepsTinyValuesVisible();
@@ -211,5 +393,13 @@ int main()
 	TestUserConfigRemembersWhatIsNoLongerPersistent();
 	TestIniParamOverrideReservesItsSlot();
 	TestIniParamOverrideRejectsOtherKeys();
+	TestIndexedIniParamWarnsOnABadKey();
+	TestCompoundVariableAssignment();
+	TestCompoundErrorsAreInvalidAndReported();
+	TestCompoundIniParamAppliesEveryOperator();
+	TestCompoundIniParamReadsAVariable();
+	TestCompoundIndexedIniParamAppliesToEachElement();
+	TestCompoundIndexedIniParamWarnsOnABadKey();
+	TestNotACompoundLineIsLeftAlone();
 	return 0;
 }

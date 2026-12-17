@@ -46,7 +46,7 @@ struct Fixture {
 	size_t Built() const
 	{
 		return factory.copies.size() + factory.pool_copies.size() + factory.pool_variable_operations.size()
-				+ factory.filter_copies.size() + factory.slot_filters.size()
+				+ factory.pool_bindings.size() + factory.filter_copies.size() + factory.slot_filters.size()
 				+ factory.slot_ranges.size() + factory.pool_ranges.size() + factory.layout_elements.size();
 	}
 };
@@ -113,6 +113,28 @@ static void TestUnparsableVariableExpressionRejects()
 	EXPECT_TRUE(f.list.commands.empty());
 	EXPECT_EQ(f.env.warnings.size(), 1u);
 	EXPECT_TRUE(f.env.warnings[0].monospace);
+}
+
+static void TestPoolBindingComesBeforeTheCopyParsers()
+{
+	Fixture f;
+
+	EXPECT_TRUE(f.Copy(L"ps-t5", L"$poolfoo"));
+	EXPECT_EQ(f.factory.pool_bindings.size(), 1u);
+	EXPECT_TRUE(f.factory.pool_bindings[0].pool == &f.env.pools[L"poolfoo"]);
+	EXPECT_EQ(f.Built(), 1u);
+}
+
+static void TestNotABindingFallsBackToTheCopy()
+{
+	Fixture f;
+
+	// The binding parser declined, so the destination must still be whole for the copy parser.
+	EXPECT_TRUE(f.Copy(L"ps-t5", L"resourcefoo"));
+	EXPECT_TRUE(f.factory.pool_bindings.empty());
+	EXPECT_EQ(f.factory.copies.size(), 1u);
+	EXPECT_EQ(f.factory.copies[0].dst.spec.slot, 5u);
+	EXPECT_TRUE(f.factory.copies[0].src.custom_resource == &f.env.resources[L"resourcefoo"]);
 }
 
 static void TestResourceCopies()
@@ -234,6 +256,8 @@ int main()
 	TestPoolVariableDestinations();
 	TestFullRangeVariableNullIsAPoolReset();
 	TestUnparsableVariableExpressionRejects();
+	TestPoolBindingComesBeforeTheCopyParsers();
+	TestNotABindingFallsBackToTheCopy();
 	TestResourceCopies();
 	TestPoolCopies();
 	TestVariableSourceNeedsAVariableDestination();

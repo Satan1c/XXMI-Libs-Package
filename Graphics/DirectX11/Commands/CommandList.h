@@ -23,6 +23,7 @@
 #include "../../../Script/Commands/ArgumentReader.h"
 #include "D3D11ParseEnvironment.h"
 #include "../../../Core/PoolIndex.h"
+#include "../../../Core/UavCounter.h"
 #include "../../../Core/IniParam.h"
 #include "../../../Core/State/ResourceState.h"
 #include "../../../Core/Threading/PendingGroup.h"
@@ -49,6 +50,7 @@
 #include "../../../Script/Commands/ResourceTargetParse.h"
 #include "../../../Script/Commands/ResourceTargetSpec.h"
 #include "../../../Script/Commands/TargetMembers.h"
+#include "../../../Script/Expressions/CompoundAssignment.h"
 #include "../../../Script/Ini/CustomResourceDesc.h"
 #include "../../../Script/Ini/FilterSectionParse.h"
 
@@ -328,6 +330,10 @@ public:
 	UINT buf_size;
 	DXGI_FORMAT format;
 
+	// Applied to a UAV slot whenever this resource is bound there;
+	// D3D11 only reads it for a view created with an append or counter flag:
+	UINT uav_counter;
+
 	UINT source_stride;
 
 	unsigned frame_no;
@@ -467,6 +473,7 @@ public:
 	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment);
 	CustomResource* GetResource(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	CommandListVariable* GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
+	bool SnapshotVariableValues(std::vector<float>& values);
 	size_t GetPoolSize();
 	bool MayHavePendingFile(int first, unsigned count);
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index);
@@ -497,6 +504,9 @@ private:
 
 typedef std::unordered_map<std::wstring, CustomResourcePool> CustomResourcePools;
 extern CustomResourcePools customResourcePools;
+
+// Looks the name up in the ini namespace first, then globally:
+CustomResourcePool* FindCustomResourcePool(const wstring& name, const wstring* ini_namespace);
 
 // Bind flags of a custom resource referenced into another custom resource or
 // pool depend on where that destination is referenced in turn, which may be
@@ -587,6 +597,7 @@ struct ResourceCopyInfo {
 	UINT offset = 0; // In bytes
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 	UINT size = 0;   // In bytes
+	UINT uav_counter = xxmi::UAV_COUNT_KEEP; // Only for a UAV slot
 
 	ResourceCopyInfo() {}
 	ResourceCopyInfo(ID3D11Resource *resource, ID3D11View *view) :
@@ -842,6 +853,7 @@ struct DeferredBinding {
 	ID3D11View *view = nullptr;
 	UINT offset = 0;   // Constant buffers only, in bytes
 	UINT size = 0;
+	UINT uav_counter = xxmi::UAV_COUNT_KEEP; // UAV slots only
 	bool assigned = false; // false: unless_null kept the current binding
 };
 

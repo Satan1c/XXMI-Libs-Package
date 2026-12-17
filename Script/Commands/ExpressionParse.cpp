@@ -62,4 +62,18 @@ bool ParseOverrideCondition(ParseEnvironment &environment, const wstring &text, 
 	return true;
 }
 
+std::unique_ptr<CommandListExpression> ParseCompoundCommandExpression(ParseEnvironment &environment,
+		const CompoundAssignment &compound, const wstring &rhs, const wstring *ini_namespace, VariableScope *scope)
+{
+	const OperandRegistry *operands = environment.Operands("CommandListExpression::parse_compound");
+
+	if (!operands)
+		return nullptr;
+
+	ExpressionParseResult result = ParseCompoundExpression(compound.target, compound.op, rhs, *operands,
+			OperandContext{ini_namespace, scope});
+
+	return Finish(environment, result.error_in_target ? compound.target : rhs, result);
+}
+
 }

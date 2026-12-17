@@ -1,5 +1,6 @@
 #include "../../../Platform/Windows/Os/lock.h"
 
+#include "../../../Core/Variables/PoolVariableSnapshot.h"
 #include "../Commands/CommandList.h"
 #include "../IniHandler.h"
 #include "../globals.h"
@@ -134,6 +135,24 @@ unsigned CustomResourcePool::GetLastUpdateFrame(float id, bool use_ring_index)
 	return index.GetLastUpdateFrame(id, use_ring_index, CurrentIndexEnv());
 }
 
+bool CustomResourcePool::SnapshotVariableValues(std::vector<float>& values)
+{
+	// Pool lookups can expire elements, so they share the mutation lock with this snapshot.
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	CustomResourcePool* pool = ResolvePool();
+
+	if (!xxmi::core::IsValidPoolBufferSize(pool->pool_size))
+		return false;
+
+	pool->index.ExpireElements(CurrentIndexEnv());
+
+	return xxmi::core::SnapshotPoolValues(pool->pool_size, [pool](size_t i) {
+		const CommandListVariable* variable = pool->elements[i].variable;
+		return variable ? variable->fval : pool->variable_template->fval;
+	}, values);
+}
+
 size_t CustomResourcePool::GetPoolSize()
 {
 	return ResolvePool()->pool_size;
@@ -242,6 +261,19 @@ void CustomResourcePool::ResetPool(bool reset_elements)
 	// Reset elements to default state.
 	if (reset_elements)
 		ResetElements();
+}
+
+CustomResourcePool* FindCustomResourcePool(const wstring& name, const wstring* ini_namespace)
+{
+	wstring namespaced_section;
+	if (get_namespaced_section_name_lower(&name, ini_namespace, &namespaced_section)) {
+		auto pool = customResourcePools.find(namespaced_section);
+		if (pool != customResourcePools.end())
+			return &pool->second;
+	}
+
+	auto pool = customResourcePools.find(name);
+	return pool != customResourcePools.end() ? &pool->second : nullptr;
 }
 
 #pragma endregion CustomResourcePoolAPI

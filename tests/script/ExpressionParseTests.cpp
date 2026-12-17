@@ -66,6 +66,40 @@ static void TestUnregisteredOperandsFailWithoutAWarning()
 	EXPECT_TRUE(env.warnings.empty());
 }
 
+static void TestCompoundBuildsTheTargetOperatorRhsExpression()
+{
+	RecordingParseEnvironment env;
+	CompoundAssignment compound;
+	compound.target = L"$x";
+	compound.op = L"+";
+
+	std::unique_ptr<CommandListExpression> expression
+			= ParseCompoundCommandExpression(env, compound, L"1 + 1", &ini_namespace, nullptr);
+
+	EXPECT_TRUE(expression != nullptr);
+	EXPECT_EQ(EvaluateParsed(*expression), 4.0f);
+	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestCompoundWarnsWithTheTextTheErrorBelongsTo()
+{
+	RecordingParseEnvironment env;
+	CompoundAssignment compound;
+	compound.target = L"$nothing";
+	compound.op = L"+";
+
+	EXPECT_TRUE(ParseCompoundCommandExpression(env, compound, L"1", &ini_namespace, nullptr) == nullptr);
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].message.find(L"Syntax Error: $nothing\n") == 0);
+
+	env.warnings.clear();
+	compound.target = L"$x";
+
+	EXPECT_TRUE(ParseCompoundCommandExpression(env, compound, L"$nothing", &ini_namespace, nullptr) == nullptr);
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].message.find(L"Syntax Error: $nothing\n") == 0);
+}
+
 static void TestOptimiseFoldsConstantsAndKeepsTheValue()
 {
 	RecordingParseEnvironment env;
@@ -139,6 +173,8 @@ int main()
 	TestUnknownOperandWarnsWithTheCaret();
 	TestCaretIsIndentedUnderTheErrorPosition();
 	TestUnregisteredOperandsFailWithoutAWarning();
+	TestCompoundBuildsTheTargetOperatorRhsExpression();
+	TestCompoundWarnsWithTheTextTheErrorBelongsTo();
 	TestOptimiseFoldsConstantsAndKeepsTheValue();
 	TestOverrideConditionKeepsTheTreeOnly();
 	TestOverrideConditionKeepsThePreviousOneOnFailure();

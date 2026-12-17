@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\hook.cpp">
@@ -83,6 +83,9 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PartitionedListGates.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\BindPoolVariables.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundOperand.cpp">
@@ -349,6 +352,15 @@
     <ClCompile Include="..\..\Script\Expressions\ExpressionGrammar.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Expressions\CompoundAssignment.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Expressions\IndexedIniParamText.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Expressions\IndexedIniParamParser.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Script\Ini\IniDocument.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
@@ -380,6 +392,9 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Expressions\Operators.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Expressions\IndexedIniParam.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Expressions\OperatorDefinitions.cpp">
@@ -802,6 +817,9 @@
     <ClInclude Include="..\..\Script\Commands\CommandListSpecs.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Script\Commands\CompoundError.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Script\Commands\DrawParse.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
@@ -943,6 +961,18 @@
     <ClInclude Include="..\..\Script\Expressions\ExpressionLexer.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Script\Expressions\CompoundAssignment.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Expressions\IndexedIniParamText.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Expressions\IndexedIniParamParser.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\TimingPrefix.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Script\Ini\CustomResourceDesc.h">
       <Filter>Configuration</Filter>
     </ClInclude>
@@ -971,6 +1001,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Variables\VariableStorage.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Variables\PoolVariableSnapshot.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Expressions\ExpressionNode.h">
@@ -1057,9 +1090,6 @@
     <ClInclude Include="..\..\Core\Hash.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\UavCounter.h">
-      <Filter>Core</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Core\FlatHashMap.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -1144,6 +1174,9 @@
     <ClInclude Include="..\..\Core\PendingBindMasks.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\UavCounter.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\BoundSlotTable.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -1172,6 +1205,12 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\AssignmentCommands.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Commands\IndexedParamOverride.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Expressions\IndexedIniParam.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\PoolVariableOperation.h">
