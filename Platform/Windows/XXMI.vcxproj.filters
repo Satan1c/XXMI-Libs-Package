@@ -151,6 +151,33 @@
     <ClCompile Include="..\..\Graphics\DirectX11\IniHandler.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\IniShared.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\IniFiles.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\KeyBindingSections.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\SettingsSections.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\ShaderSections.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\PipelineStateSections.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\TextureOverrideSections.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\ResourceSections.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Ini\CommandListSections.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
     <ClCompile Include="Root\DllMain.cpp">
       <Filter>Composition Root</Filter>
     </ClCompile>
@@ -722,6 +749,33 @@
       <Filter>COM Wrappers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\IniHandler.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\IniShared.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\IniFiles.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\KeyBindingSections.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\SettingsSections.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\ShaderSections.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\PipelineStateSections.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\TextureOverrideSections.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\ResourceSections.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Ini\CommandListSections.h">
       <Filter>Configuration</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\InitializeDLL.h">
