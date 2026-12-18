@@ -5,7 +5,7 @@
 #include "CoreState.h"
 #include "../Math/Float4.h"
 #include "../Runtime/ScriptProgram.h"
-#include "../../HLSLDecompiler/DecompileHLSL.h"
+#include "../DecompilerSettings.h"
 
 // The API-neutral half of the backend's Globals:
 // API-neutral code reaches it through GetRuntimeGlobals() without a backend header.
