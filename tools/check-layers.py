@@ -5,8 +5,10 @@ A quoted include that resolves to no file fails too, unless the baseline
 lists it under [unresolved]: an include nobody can resolve hides its edge.
 """
 
+import os
 import re
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,10 +40,27 @@ LAYER_DIRS = {
     "Core/Logging": "common",
     "Core": "core",
     "Script": "script",
+    "HLSLDecompiler": "hlsl-decompiler",
+    # A standalone tool with its own project, so it is not part of the DLL layers.
+    "HLSLDecompiler/cmd_Decompiler": "cmd-decompiler",
+    "BinaryDecompiler": "binary-decompiler",
+    "D3D_Shaders": "d3d-shaders",
     "Graphics/DirectX11": "dx11",
+    "Graphics/DXGI": "dxgi",
+    "Injector": "injector",
+    "InjectorLib": "injector-lib",
     "Platform/Windows/Os": "windows-os",
+    "Platform/Windows/Profiling": "windows-profiling",
+    "Platform/Windows/Sound": "windows-sound",
     "Platform/Windows/Root": "windows-root",
 }
+
+# Not subject to layering: tests, vendored code and build output. Anything
+# else holding a C++ file that LAYER_DIRS does not cover is reported.
+# Patterns match the first path component under the repo root.
+EXCLUDED_TOP_DIRS = ("tests", "ThirdPartyLibs", "build", "cmake-build-*", "vcpkg-installed", ".*")
+# Visual Studio output directories, matched at any depth.
+EXCLUDED_BUILD_DIRS = {"x64", "Debug", "Release", "Zip Release"}
 
 # layer -> layers it may include (itself is always allowed).
 # Core and Script list neither windows layer: the portable targets stay
@@ -52,8 +71,17 @@ LAYER_RULES = {
     "common": set(),
     "core": {"common"},
     "script": {"core", "common"},
-    "dx11": {"core", "script", "common", "windows-os"},
-    "windows-os": {"common"},
+    "hlsl-decompiler": {"core", "common", "binary-decompiler"},
+    "cmd-decompiler": {"hlsl-decompiler", "core", "common"},
+    "binary-decompiler": {"core", "common"},
+    "d3d-shaders": {"core", "common"},
+    "dx11": {"core", "script", "common", "windows-os", "hlsl-decompiler", "d3d-shaders", "windows-profiling"},
+    "dxgi": {"dx11", "core", "common"},
+    "injector": {"common"},
+    "injector-lib": {"injector"},
+    "windows-os": {"common", "windows-profiling"},
+    "windows-profiling": {"core", "common"},
+    "windows-sound": {"core"},
     "windows-root": {"common", "core", "script", "dx11", "windows-os"},
 }
 
@@ -81,6 +109,8 @@ def resolve(including: Path, target: str):
     # One search order for both forms: the checker needs the file a
     # header names, not the compiler's exact rule for <>.
     bases = [including.parent, ROOT, *(ROOT / d for d in INCLUDE_DIRS)]
+    # Windows-only spellings such as "..\\Injector\\x.h" still name a file.
+    target = target.replace("\\", "/")
     for base in bases:
         candidate = (base / target).resolve()
         if candidate.is_file():
@@ -88,11 +118,29 @@ def resolve(including: Path, target: str):
     return None
 
 
+def is_excluded(rel: Path):
+    if any(fnmatch(rel.parts[0], pattern) for pattern in EXCLUDED_TOP_DIRS):
+        return True
+    return any(part in EXCLUDED_BUILD_DIRS for part in rel.parts[:-1])
+
+
+def all_source_files():
+    """Every first-party C++ file under ROOT, sorted, without the excluded trees."""
+    found = []
+    for directory, _, names in os.walk(ROOT):
+        for name in names:
+            path = Path(directory) / name
+            if path.suffix in SOURCE_SUFFIXES and not is_excluded(path.relative_to(ROOT)):
+                found.append(path)
+    return sorted(found)
+
+
 def source_files():
-    for prefix in LAYER_DIRS:
-        for path in sorted((ROOT / prefix).rglob("*")):
-            if path.suffix in SOURCE_SUFFIXES:
-                yield path
+    return (path for path in all_source_files() if layer_of(path) is not None)
+
+
+def unlayered_files():
+    return [path for path in all_source_files() if layer_of(path) is None]
 
 
 def includes():
@@ -154,6 +202,8 @@ def main() -> int:
             failures.append(description)
     for section in seen:
         failures += [f"stale {section} baseline entry: {key}" for key in sorted(baseline[section] - seen[section])]
+
+    failures += [f"{path.relative_to(ROOT).as_posix()}: belongs to no layer" for path in unlayered_files()]
 
     for entry in failures:
         print(entry)

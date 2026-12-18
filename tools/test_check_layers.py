@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks check-layers.py: unresolved includes and the Platform/Windows layer rules."""
+"""Checks check-layers.py: unresolved includes, unlayered files and the layer rules."""
 
 import importlib.util
 import sys
@@ -100,6 +100,83 @@ class WindowsLayerTests(unittest.TestCase):
         for includer in ("Core", "Script"):
             for included in ("Platform/Windows/Os", "Platform/Windows/Root"):
                 self.assertEqual(len(self.edge(includer, included)), 1, f"{includer} -> {included}")
+
+
+class ModuleRuleTests(unittest.TestCase):
+    """Runs the shipped LAYER_DIRS and LAYER_RULES against a scratch tree."""
+
+    def setUp(self):
+        self.checker = load_checker()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve()
+        self.checker.ROOT = self.root
+        self.checker.INCLUDE_DIRS = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, rel: str, text: str = ""):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def edges(self):
+        return [description for section, _, description in self.checker.findings() if section == "edges"]
+
+    def test_rules_are_acyclic(self):
+        rules = self.checker.LAYER_RULES
+        done, active = set(), []
+
+        def visit(layer):
+            self.assertNotIn(layer, active, f"cycle: {' -> '.join(active + [layer])}")
+            if layer in done:
+                return
+            active.append(layer)
+            for dependency in sorted(rules[layer] - {layer}):
+                visit(dependency)
+            active.pop()
+            done.add(layer)
+
+        for layer in sorted(rules):
+            visit(layer)
+
+    def test_every_layer_has_rules_and_every_rule_target_is_a_layer(self):
+        layers = set(self.checker.LAYER_DIRS.values())
+
+        self.assertEqual(layers, set(self.checker.LAYER_RULES))
+        for allowed in self.checker.LAYER_RULES.values():
+            self.assertLessEqual(allowed, layers)
+
+    def test_core_may_not_include_hlsl_decompiler(self):
+        self.write("HLSLDecompiler/DecompileHLSL.h")
+        self.write("Core/State/RuntimeGlobals.h", '#include "../../HLSLDecompiler/DecompileHLSL.h"\n')
+
+        self.assertEqual(len(self.edges()), 1)
+
+    def test_backslash_include_resolves_like_a_forward_slash_one(self):
+        self.write("Injector/InjectionCheck.h")
+        self.write("InjectorLib/a.cpp", '#include "..\\Injector\\InjectionCheck.h"\n')
+        self.write("Platform/Windows/Os/a.cpp", '#include "..\\..\\..\\Injector\\InjectionCheck.h"\n')
+
+        found = list(self.checker.findings())
+
+        self.assertEqual([section for section, _, _ in found], ["edges"])
+        self.assertIn("windows-os -> injector", found[0][2])
+
+    def test_file_in_no_layer_is_reported(self):
+        self.write("Orphan/a.cpp")
+        self.write("Core/a.cpp")
+
+        self.assertEqual(
+            [path.relative_to(self.root).as_posix() for path in self.checker.unlayered_files()],
+            ["Orphan/a.cpp"],
+        )
+
+    def test_excluded_trees_are_not_reported_as_unlayered(self):
+        for rel in ("tests/a.cpp", "ThirdPartyLibs/x/a.h", "build/a.cpp", "cmake-build-debug/a.cpp", "Core/x64/a.h"):
+            self.write(rel)
+
+        self.assertEqual(self.checker.unlayered_files(), [])
 
 
 if __name__ == "__main__":
