@@ -1,4 +1,5 @@
 #include "ShaderRegex.h"
+#include "ShaderRegexJit.h"
 #include "../Commands/CommandList.h"
 #include "../globals.h" // For ShaderOverride; move to a separate header (see backlog)
 #include "Core/Logging/log.h"
@@ -143,14 +144,10 @@ bool ShaderRegexPattern::matches(std::string *asm_text) const
 	bool match = false;
 	int rc;
 
-	// TODO: Assign per-thread JIT stack if the default 32K turns out to be
-	// insufficient. Can probably store this in the context, as that is
-	// supposed to be per-thread, or use thread local storage.
-
 	match_data = pcre2_match_data_create_from_pattern(regex.get(), nullptr);
 
-	// pcre2_match uses the compiled JIT code when this matching mode is supported and otherwise falls back to the interpreter.
-	rc = pcre2_match(regex.get(), (PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0, 0, match_data, nullptr);
+	// Uses the compiled JIT code when this matching mode is supported and otherwise falls back to the interpreter.
+	rc = shader_regex_match(regex.get(), (PCRE2_SPTR)asm_text->c_str(), asm_text->length(), match_data);
 	if (rc == PCRE2_ERROR_NOMATCH)
 		goto out_free;
 	if (rc < 0) {
@@ -224,10 +221,10 @@ bool ShaderRegexPattern::patch(std::string *asm_text, const ShaderRegexTemps *te
 
 	output_size = est_size = asm_text->length() + replace_copy.length() + 1024;
 	buf = new PCRE2_UCHAR[output_size];
-	rc = pcre2_substitute(regex.get(),
-			(PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0,
+	rc = shader_regex_substitute(regex.get(),
+			(PCRE2_SPTR)asm_text->c_str(), asm_text->length(),
 			options | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH,
-			match_data, nullptr,
+			match_data,
 			(PCRE2_SPTR)replace_copy.c_str(), replace_copy.length(),
 			buf, &output_size);
 
@@ -241,10 +238,10 @@ bool ShaderRegexPattern::patch(std::string *asm_text, const ShaderRegexTemps *te
 		delete [] buf;
 		buf = new PCRE2_UCHAR[output_size];
 
-		rc = pcre2_substitute(regex.get(),
-				(PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0,
+		rc = shader_regex_substitute(regex.get(),
+				(PCRE2_SPTR)asm_text->c_str(), asm_text->length(),
 				options, // No PCRE2_SUBSTITUTE_OVERFLOW_LENGTH this time
-				match_data, nullptr,
+				match_data,
 				(PCRE2_SPTR)replace_copy.c_str(), replace_copy.length(),
 				buf, &output_size);
 	}

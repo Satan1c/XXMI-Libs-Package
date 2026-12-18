@@ -162,6 +162,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexCache.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexJob.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexJit.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderFixesIndex.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\BlobStore.cpp" />
@@ -375,6 +376,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexJob.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegexJit.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\BlobStore.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderBytecodeRecord.h" />
     <ClInclude Include="..\..\Core\ShaderCacheConfig.h" />
