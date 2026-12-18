@@ -208,6 +208,33 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisBindings.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisBufferText.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisDraw.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisDumpBindings.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisFilenames.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisLog.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisPipeline.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisResource.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisStaging.cpp">
+      <Filter>COM Wrappers</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\IniHandler.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
@@ -812,6 +839,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.h">
+      <Filter>COM Wrappers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisInternal.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\IniHandler.h">

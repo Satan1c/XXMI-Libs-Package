@@ -129,6 +129,15 @@
     <ClCompile Include="Root\DllMainCommon.cpp" />
     <ClCompile Include="..\..\Graphics\DXGI\dxgi.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisBindings.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisBufferText.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisDraw.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisDumpBindings.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisFilenames.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisLog.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisPipeline.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisResource.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisStaging.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Context.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Device.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11SwapChain.cpp" />
@@ -321,6 +330,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\InitializeDLL.h" />
     <ClInclude Include="Root\DllMainCommon.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisInternal.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Context.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Device.h" />
