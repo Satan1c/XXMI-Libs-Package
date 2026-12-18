@@ -85,6 +85,25 @@
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ByteCodeReader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListCompatibleResource.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListCustomShader.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListDraw.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListFilters.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListFrameAnalysis.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListInitialTextures.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListOptimise.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListParse.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPendingBinds.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPoolRange.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPools.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceBind.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceCopy.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceDesc.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceOps.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceProperties.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceTarget.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListSlotRange.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListStore.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.cpp" />
@@ -328,6 +347,7 @@
     <ClInclude Include="Os\DirectoryEntries.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListInternal.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionResourceCollector.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionGateInstaller.h" />

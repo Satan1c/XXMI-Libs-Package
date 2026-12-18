@@ -88,6 +88,63 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListCompatibleResource.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListCustomShader.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListDraw.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListFilters.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListFrameAnalysis.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListInitialTextures.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListOptimise.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListParse.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPendingBinds.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPoolRange.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPools.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceBind.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceCopy.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceDesc.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceOps.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceProperties.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceTarget.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListSlotRange.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListStore.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionLoadGate.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -689,6 +746,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListInternal.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundOperand.h">
