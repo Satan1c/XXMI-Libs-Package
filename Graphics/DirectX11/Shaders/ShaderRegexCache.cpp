@@ -19,7 +19,7 @@ using xxmi::core::shader_bytecode_matches_stage;
 using xxmi::core::shader_regex_cache_generation_matches;
 using xxmi::core::shader_stage_from_label;
 
-// The packed ShaderRegex cache (version 2).
+// The packed ShaderRegex cache.
 // Replaces the old per-shader "<hash>-<type>_regex.dat/.bin" files,
 // which are no longer read or written.
 // The format of the metadata file lives in Core/ShaderRegexCacheFormat.h;

@@ -1,6 +1,7 @@
 #include "../../Core/ShaderRegexCacheFormat.h"
 
 #include <cassert>
+#include <cstddef>
 #include <cstring>
 #include <vector>
 
@@ -83,6 +84,12 @@ static void test_rejects_bad_files()
 	std::vector<uint8_t> bad_version = good;
 	bad_version[4] ^= 0xff;
 	assert(!index.parse(bad_version.data(), bad_version.size()));
+
+	// Caches written before the version bump to 3 must be discarded:
+	std::vector<uint8_t> version_2 = good;
+	const uint32_t old_version = 2;
+	std::memcpy(version_2.data() + offsetof(ShaderRegexCacheHeader, version), &old_version, sizeof(old_version));
+	assert(!index.parse(version_2.data(), version_2.size()));
 
 	// A failed parse must not clobber the existing contents:
 	assert(index.records.empty());
