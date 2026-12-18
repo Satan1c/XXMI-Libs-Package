@@ -202,7 +202,7 @@ void LoadExportGlobals()
 	G->shaders.DumpUsage = GetIniBool(L"Rendering", L"dump_usage", false, nullptr);
 }
 
-// Cross-cluster pair: IniParamsReg must run before the decompiler copy reads it,
+// Cross-cluster pair: the clamp of config.IniParamsReg must run before the decompiler copy reads it,
 // so both writes stay together in source order.
 void LoadIniParamGlobals()
 {

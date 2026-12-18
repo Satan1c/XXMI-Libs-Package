@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <cwctype>
+#include <unordered_set>
 
 #include "IniShared.h"
 #include "KeyBindingSections.h"

@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <optional>
 #include <sstream>
+#include <string>
 #include <string_view>
 #include "../D3D11Device.h"
 #include "../D3D11Context.h"

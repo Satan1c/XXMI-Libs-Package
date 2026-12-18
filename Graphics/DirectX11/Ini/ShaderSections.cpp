@@ -5,8 +5,10 @@
 #include "../../../Script/Host/IniHost.h"
 
 #include <algorithm>
+#include <set>
 #include <string>
 #include <sstream>
+#include <stdexcept>
 #include <pcre2.h>
 
 #include "Core/Logging/log.h"
@@ -157,8 +159,8 @@ static bool parse_shader_regex_section_pattern(const std::wstring *section_id, c
 	// patterns in a single regex group.
 
 	// PCRE2_INFO_ALLOPTIONS reports the final compiled option set.
-	// Log it after compilation so users can see what pcre2 actually settled on (caseless,
-	// multiline, ) rather than what we requested.
+	// Log it after compilation so users can see what pcre2 actually settled on
+	// (caseless, multiline, etc.) rather than what we requested.
 	{
 		uint32_t all_options = 0;
 		if (regex_pattern->regex &&

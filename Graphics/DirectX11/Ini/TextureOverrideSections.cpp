@@ -7,6 +7,7 @@
 #include <string>
 #include <cerrno>
 #include <memory>
+#include <set>
 
 #include "Core/Logging/log.h"
 #include "../globals.h"
@@ -198,7 +199,7 @@ void ParseTextureOverrideSections()
 	for (auto &tolkv : G->shaders_d3d11.mTextureOverrideMap) {
 		// Sort the TextureOverride sections sharing the same hash to ensure we get consistent results when processing them.
 		// TextureOverrideLess will sort by priority first and ini section name second.
-		// set to keep this sorted, set makes it const,
+		// We can't use a std::set to keep this sorted, because std::set makes it const,
 		// but the TextureOverride will be mutated later and that just becomes a horrible mess.
 		// We could do a more efficient insertion sort,
 		// but given this cost is only paid on launch and config reload I'd rather keep the sorting down here at the end:

@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <string>
 #include <sstream>
+#include <string_view>
+#include <unordered_set>
 
 #include "Core/Logging/log.h"
 #include "../globals.h"

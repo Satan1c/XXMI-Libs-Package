@@ -18,6 +18,7 @@
 
 #include <vector>
 #include <cwctype>
+#include <map>
 
 #include "IniShared.h"
 #include "ResourceSections.h"

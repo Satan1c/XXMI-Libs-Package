@@ -24,7 +24,8 @@
 // Parse the ini file into data structures.
 // We used to use the GetPrivateProfile family of Windows API calls to parse the ini file,
 // but they have the disadvantage that they open and parse the whole ini file every time they are called,
-// g. Dreamfall Chapters takes around 1 minute 45).
+// which can lead to lengthy ini files taking a long time to parse
+// (e.g. Dreamfall Chapters takes around 1 minute 45).
 // By reading the ini file once we can drastically reduce that time.
 //
 // I considered using a third party library to provide this,

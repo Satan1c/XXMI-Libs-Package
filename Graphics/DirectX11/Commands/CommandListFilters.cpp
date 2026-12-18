@@ -15,9 +15,12 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <optional>
 #include <sstream>
+#include <string>
 #include <string_view>
+#include <utility>
 #include "../D3D11Device.h"
 #include "../D3D11Context.h"
 #include "Override.h"

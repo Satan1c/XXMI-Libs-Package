@@ -55,8 +55,8 @@ LAYER_DIRS = {
     "Platform/Windows/Root": "windows-root",
 }
 
-# Not subject to layering: tests, vendored code and build output. Anything
-# else holding a C++ file that LAYER_DIRS does not cover is reported.
+# Not subject to layering: tests, vendored code and build output.
+# Anything else holding a C++ file that LAYER_DIRS does not cover is reported.
 # Patterns match the first path component under the repo root.
 EXCLUDED_TOP_DIRS = ("tests", "ThirdPartyLibs", "build", "cmake-build-*", "vcpkg-installed", ".*")
 # Visual Studio output directories, matched at any depth.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Commands/CommandList.h"
+#include <string>
 
 bool ParseCommandListLine(const wchar_t *ini_section,
 		const wchar_t *lhs, std::wstring *rhs, std::wstring *raw_line,

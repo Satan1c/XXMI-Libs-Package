@@ -10,9 +10,12 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string_view>
+#include <unordered_set>
+#include <vector>
 #include "../D3D11Device.h"
 #include "../D3D11Context.h"
 #include "Override.h"
