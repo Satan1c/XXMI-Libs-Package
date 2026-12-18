@@ -84,7 +84,7 @@ void Add(const wchar_t *key, const wchar_t *value)
 {
 	sections[L"Sec"].kv_map[key] = value;
 	std::wstring key_text(key), value_text(value), empty;
-	sections[L"Sec"].kv_vec.emplace_back(key_text, value_text, empty, empty);
+	sections[L"Sec"].kv_vec.emplace_back(std::move(key_text), std::move(value_text), empty, empty);
 }
 
 void Setup()

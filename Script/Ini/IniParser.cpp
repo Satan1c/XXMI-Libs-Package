@@ -154,7 +154,7 @@ static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, con
 		}
 	}
 
-	section_entry->kv_vec.emplace_back(key, val, *wline, *ini_namespace);
+	section_entry->kv_vec.emplace_back(std::move(key), std::move(val), *wline, *ini_namespace);
 }
 
 void ParseIniStream(IniSections &sections, wistream &stream, const wstring *source_namespace,

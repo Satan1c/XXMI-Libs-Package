@@ -338,7 +338,7 @@ static void log_flags(unsigned value, unsigned mask, const TextureOverrideParseP
 }
 
 template <class T>
-static bool parse_masked_flags_field(const wstring setting, unsigned *val, unsigned *mask,
+static bool parse_masked_flags_field(const wstring &setting, unsigned *val, unsigned *mask,
 		EnumName_t<const wchar_t *, T> const *enum_names, const TextureOverrideParsePolicy &policy)
 {
 	std::vector<std::wstring> tokens;

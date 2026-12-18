@@ -5,6 +5,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace xxmi {
@@ -25,11 +26,11 @@ struct IniLine {
 	// to resolve references within the namespace:
 	std::wstring ini_namespace;
 
-	IniLine(const std::wstring &key, const std::wstring &val, const std::wstring &line, const std::wstring &ini_namespace) :
-		first(key),
-		second(val),
-		raw_line(line),
-		ini_namespace(ini_namespace)
+	IniLine(std::wstring key, std::wstring val, std::wstring line, std::wstring ini_namespace) :
+		first(std::move(key)),
+		second(std::move(val)),
+		raw_line(std::move(line)),
+		ini_namespace(std::move(ini_namespace))
 	{}
 };
 

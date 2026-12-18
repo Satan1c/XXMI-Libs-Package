@@ -352,7 +352,7 @@ static string Decompile(ID3DBlob *pShaderByteCode, string *asmText)
 	p.asmTextSize = asmText->size();
 	p.ZeroOutput = false;
 	p.G = &G->runtime_d3d11.decompiler_settings;
-	const string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);
+	string decompiledCode = DecompileBinaryHLSL(p, patched, shaderModel, errorOccurred);
 
 	if (!decompiledCode.size())
 	{

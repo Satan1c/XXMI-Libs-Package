@@ -158,7 +158,7 @@ void TestIniProgram()
 	IniSectionVector entries;
 	const auto add = [&](std::wstring key, std::wstring value, std::wstring text,
 			const std::wstring &source = L"mod") {
-		entries.emplace_back(key, value, text, source);
+		entries.emplace_back(std::move(key), std::move(value), std::move(text), source);
 	};
 	add(L"Mode", L"First", L"Mode = First");
 	add(L"MODE", L"Second", L"MODE = Second");
