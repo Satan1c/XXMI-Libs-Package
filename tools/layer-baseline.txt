@@ -18,8 +18,8 @@ D3D_Shaders/Assembler.cpp -> float.h
 D3D_Shaders/stdafx.h -> D3DCompiler.h
 D3D_Shaders/stdafx.h -> stdint.h
 Graphics/Common/version.h -> version.generated.h
-Graphics/DirectX11/Diagnostics/Hunting.cpp -> ScreenGrab.h
-Graphics/DirectX11/Diagnostics/Hunting.cpp -> wincodec.h
+Graphics/DirectX11/Diagnostics/HuntingMark.cpp -> ScreenGrab.h
+Graphics/DirectX11/Diagnostics/HuntingMark.cpp -> wincodec.h
 Graphics/DirectX11/Diagnostics/Overlay.cpp -> SimpleMath.h
 Graphics/DirectX11/Diagnostics/Overlay.cpp -> SpriteBatch.h
 Graphics/DirectX11/Diagnostics/Overlay.h -> CommonStates.h

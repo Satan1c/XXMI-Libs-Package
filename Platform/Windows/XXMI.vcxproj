@@ -146,6 +146,11 @@
     <ClCompile Include="Root\ReShadeRuntime.cpp" />
     <ClCompile Include="Root\ReShadeRuntimeCommon.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingMark.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingSelect.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaderExport.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaderReload.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingUsage.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\IniHandler.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Ini\IniShared.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Ini\IniFiles.cpp" />
@@ -340,6 +345,7 @@
     <ClInclude Include="..\..\Script\Ini\IniConfig.h" />
     <ClInclude Include="Os\ReShadeRuntime.hpp" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\HuntingInternal.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\IniHandler.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Ini\IniShared.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Ini\IniFiles.h" />

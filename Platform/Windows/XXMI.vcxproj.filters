@@ -82,6 +82,21 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingMark.cpp">
+      <Filter>Overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingSelect.cpp">
+      <Filter>Overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaderExport.cpp">
+      <Filter>Overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaderReload.cpp">
+      <Filter>Overlay</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingUsage.cpp">
+      <Filter>Overlay</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp">
       <Filter>Utilities</Filter>
     </ClCompile>
@@ -755,6 +770,9 @@
       <Filter>Overlay</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.h">
+      <Filter>Overlay</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\HuntingInternal.h">
       <Filter>Overlay</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\util.h">
