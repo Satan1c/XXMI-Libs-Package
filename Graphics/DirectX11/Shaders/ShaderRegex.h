@@ -4,6 +4,7 @@
 #include "../util.h"
 #include "Core/ShaderCacheConfig.h"
 #include "../../../Core/ShaderRegexText.h"
+#include "../../../Core/ShaderRegexOutcome.h"
 
 #include <array>
 #include <cfloat>
@@ -110,10 +111,12 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, std::
 // cache_result controls whether the match set is written to the packed ShaderRegex cache.
 // It must be false for the hunting/dump path,
 // which re-disassembles the original shader rather than reusing the cached analysis and would therefore replace a good cache entry with a different computation.
-bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result = true);
+// had_error, when given, reports that a pattern failed with a PCRE2 error: nothing is cached then, so the caller must not cache the bytecode either.
+bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result = true, bool *had_error = nullptr);
 
 // The tagline names the matched ini sections, so the user can tell which mod's patch failed.
 void log_shader_regex_not_cached(UINT64 hash, const wchar_t *shader_type, const std::wstring &tagline);
+void log_shader_regex_error_not_cached(UINT64 hash, const wchar_t *shader_type, const std::wstring &tagline);
 
 void log_shader_regex_create_failed(UINT64 hash, const wchar_t *shader_type, HRESULT hr);
 
@@ -158,8 +161,8 @@ public:
 
 	bool compile(std::string *pattern);
 	bool named_group_overlaps(ShaderRegexTemps &other_set);
-	bool matches(std::string *asm_text) const;
-	bool patch(std::string *asm_text, const ShaderRegexTemps *temp_regs, unsigned dcl_temps) const;
+	xxmi::core::ShaderRegexOutcome matches(std::string *asm_text) const;
+	xxmi::core::ShaderRegexOutcome patch(std::string *asm_text, const ShaderRegexTemps *temp_regs, unsigned dcl_temps) const;
 };
 
 // Keep compiled PCRE2 programs alive across INI reloads when their pattern text and compile options are unchanged.
@@ -187,7 +190,7 @@ public:
 	ShaderRegexModels shader_models;
 	ShaderRegexTemps temp_regs;
 
-	void apply_regex_patterns(std::string *asm_text, bool *match, bool *patch) const;
+	xxmi::core::ShaderRegexOutcome apply_regex_patterns(std::string *asm_text, bool *patch) const;
 };
 
 class ShaderRegexGroup : public ShaderRegexRule {
@@ -230,6 +233,7 @@ void publish_shader_regex_rules();
 struct ShaderRegexMatches {
 	std::vector<uint32_t> match_ids;
 	bool patched = false;
+	bool had_error = false;
 	std::wstring tagline;
 };
 

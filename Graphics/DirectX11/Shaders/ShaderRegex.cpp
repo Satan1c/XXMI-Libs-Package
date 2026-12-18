@@ -61,6 +61,8 @@ using xxmi::core::find_dcl_end;
 using xxmi::core::find_dcl_temps;
 using xxmi::core::get_dcl_temps;
 using xxmi::core::insert_declarations;
+using xxmi::core::record_shader_regex_outcome;
+using xxmi::core::ShaderRegexOutcome;
 using xxmi::core::update_dcl_temps;
 
 ShaderRegexPattern::ShaderRegexPattern() :
@@ -138,10 +140,10 @@ bool ShaderRegexPattern::named_group_overlaps(ShaderRegexTemps &other_set)
 	return intersection.size() != 0;
 }
 
-bool ShaderRegexPattern::matches(std::string *asm_text) const
+ShaderRegexOutcome ShaderRegexPattern::matches(std::string *asm_text) const
 {
 	pcre2_match_data *match_data = nullptr;
-	bool match = false;
+	ShaderRegexOutcome outcome = ShaderRegexOutcome::NoMatch;
 	int rc;
 
 	match_data = pcre2_match_data_create_from_pattern(regex.get(), nullptr);
@@ -152,14 +154,15 @@ bool ShaderRegexPattern::matches(std::string *asm_text) const
 		goto out_free;
 	if (rc < 0) {
 		log_pcre2_error_nonl(rc, "  WARNING: regex match error");
+		outcome = ShaderRegexOutcome::Error;
 		goto out_free;
 	}
 
-	match = true;
+	outcome = ShaderRegexOutcome::Matched;
 
 out_free:
 	pcre2_match_data_free(match_data);
-	return match;
+	return outcome;
 }
 
 static void replacement_search_and_replace(std::string &str, std::string *search, std::string *replace)
@@ -191,13 +194,13 @@ static void substitute_temp_regs(std::string &replacement, const ShaderRegexTemp
 	}
 }
 
-bool ShaderRegexPattern::patch(std::string *asm_text, const ShaderRegexTemps *temp_regs, unsigned dcl_temps) const
+ShaderRegexOutcome ShaderRegexPattern::patch(std::string *asm_text, const ShaderRegexTemps *temp_regs, unsigned dcl_temps) const
 {
 	pcre2_match_data *match_data = nullptr;
 	PCRE2_SIZE est_size, output_size;
 	std::string replace_copy;
 	PCRE2_UCHAR *buf = nullptr;
-	bool patch = false;
+	ShaderRegexOutcome outcome = ShaderRegexOutcome::NoMatch;
 	uint32_t options;
 	int rc;
 
@@ -250,29 +253,29 @@ bool ShaderRegexPattern::patch(std::string *asm_text, const ShaderRegexTemps *te
 		goto out_free;
 	if (rc < 0) {
 		log_pcre2_error_nonl(rc, "  WARNING: regex replace error");
+		outcome = ShaderRegexOutcome::Error;
 		goto out_free;
 	}
 
 	*asm_text = (char*)buf;
-	patch = true;
+	outcome = ShaderRegexOutcome::Matched;
 
 out_free:
 	pcre2_match_data_free(match_data);
 	delete [] buf;
 
-	return patch;
+	return outcome;
 }
 
-void ShaderRegexRule::apply_regex_patterns(std::string *asm_text, bool *match, bool *patch) const
+ShaderRegexOutcome ShaderRegexRule::apply_regex_patterns(std::string *asm_text, bool *patch) const
 {
 	ShaderRegexPatterns::const_iterator i;
 	const ShaderRegexPattern *pattern;
+	ShaderRegexOutcome outcome;
 	unsigned dcl_temps = 0;
 
-	// Match defaults to true so that if there are no patterns we can still
-	// apply the command list. Patch defaults to false because we don't
-	// want to waste time re-assembling the shader if we didn't change it.
-	*match = true;
+	// The rule matches by default so that if there are no patterns we can still apply the command list.
+	// Patch defaults to false because we don't want to waste time re-assembling the shader if we didn't change it.
 	*patch = false;
 
 	if (!temp_regs.empty())
@@ -281,14 +284,16 @@ void ShaderRegexRule::apply_regex_patterns(std::string *asm_text, bool *match, b
 	for (i = patterns.begin(); i != patterns.end(); i++) {
 		pattern = &i->second;
 
-		if (pattern->do_replace)
-			*match = *patch = pattern->patch(asm_text, &temp_regs, dcl_temps);
-		else
-			*match = pattern->matches(asm_text);
+		if (pattern->do_replace) {
+			outcome = pattern->patch(asm_text, &temp_regs, dcl_temps);
+			*patch = outcome == ShaderRegexOutcome::Matched;
+		} else {
+			outcome = pattern->matches(asm_text);
+		}
 
-		if (!*match) {
+		if (outcome != ShaderRegexOutcome::Matched) {
 			*patch = false;
-			return;
+			return outcome;
 		}
 	}
 
@@ -301,6 +306,8 @@ void ShaderRegexRule::apply_regex_patterns(std::string *asm_text, bool *match, b
 	// globally disable the driver stereo cb):
 	if (!declarations.empty())
 		*patch = insert_declarations(asm_text, &declarations) || *patch;
+
+	return ShaderRegexOutcome::Matched;
 }
 
 void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
@@ -520,24 +527,25 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, std::
 }
 
 // Matches and patches asm_text with one rule, for both the groups and the snapshot of them.
-// Returns true when the rule matched.
-static bool match_shader_regex_rule(const ShaderRegexRule &rule, std::string *asm_text, const std::string &shader_model,
+// An Error outcome applies nothing, like NoMatch, but tells the caller not to cache the shader.
+static ShaderRegexOutcome match_shader_regex_rule(const ShaderRegexRule &rule, std::string *asm_text, const std::string &shader_model,
 		UINT64 hash, std::wstring *tagline, bool *patched)
 {
-	bool match, patch;
+	ShaderRegexOutcome outcome;
+	bool patch;
 
 	// Skip group without matching shader model.
 	if (!rule.shader_models.count(shader_model))
-		return false;
+		return ShaderRegexOutcome::NoMatch;
 
 	// Match/patch only ShaderRegEx with Pattern.
 	if (rule.patterns.empty())
-		return true;
+		return ShaderRegexOutcome::Matched;
 
 	// Run patch.
-	rule.apply_regex_patterns(asm_text, &match, &patch);
-	if (!match)
-		return false;
+	outcome = rule.apply_regex_patterns(asm_text, &patch);
+	if (outcome != ShaderRegexOutcome::Matched)
+		return outcome;
 
 	LogDebug("ShaderRegex: %s %016I64x matches [%S]\n", shader_model.c_str(), hash, rule.ini_section.c_str());
 	*patched = *patched || patch;
@@ -546,7 +554,7 @@ static bool match_shader_regex_rule(const ShaderRegexRule &rule, std::string *as
 	if (patch && tagline)
 		tagline->append(std::wstring(L"[") + rule.ini_section + std::wstring(L"]"));
 
-	return true;
+	return ShaderRegexOutcome::Matched;
 }
 
 void log_shader_regex_not_cached(UINT64 hash, const wchar_t *shader_type, const std::wstring &tagline)
@@ -554,30 +562,40 @@ void log_shader_regex_not_cached(UINT64 hash, const wchar_t *shader_type, const 
 	LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: patch not cached because of the parse errors\n", hash, shader_type, tagline.c_str());
 }
 
+void log_shader_regex_error_not_cached(UINT64 hash, const wchar_t *shader_type, const std::wstring &tagline)
+{
+	LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: shader not cached because a regex failed with an error\n", hash, shader_type, tagline.c_str());
+}
+
 void log_shader_regex_create_failed(UINT64 hash, const wchar_t *shader_type, HRESULT hr)
 {
 	LogOverlayW(LOG_WARNING, L"Creating ShaderRegex replacement failed for %016I64x-%ls (hr=0x%08x)\n", hash, shader_type, hr);
 }
 
-bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result)
+bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result, bool *had_error_out)
 {
 	ShaderRegexGroups::iterator i;
 	ShaderRegexGroup *group;
+	ShaderRegexOutcome outcome;
 	bool patched = false;
+	bool had_error = false;
 	vector<uint32_t> match_ids;
 	uint32_t j;
 
 	for (i = shader_regex_groups.begin(), j = 0; i != shader_regex_groups.end(); i++, j++) {
 		group = &i->second;
 
-		if (!match_shader_regex_rule(*group, asm_text, *shader_model, hash, tagline, &patched))
+		outcome = match_shader_regex_rule(*group, asm_text, *shader_model, hash, tagline, &patched);
+		record_shader_regex_outcome(&match_ids, &had_error, j, outcome);
+		if (outcome != ShaderRegexOutcome::Matched)
 			continue;
-
-		match_ids.push_back(j);
 
 		// Enable CommandList sections execution for this group.
 		group->link_command_lists_and_filter_index(hash);
 	}
+
+	if (had_error_out)
+		*had_error_out = had_error;
 
 	// We save the cache metadata even if we didn't match anything. That
 	// way we can skip checking for a match next time when we know there
@@ -585,7 +603,11 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 	// save_shader_regex_cache_bin to save the assembled binary.
 	//
 	// Skipped for the hunting/dump path, which works from its own disassembly of the original shader rather than this analysis.
-	if (cache_result)
+	//
+	// A regex error is no verdict: caching it would leave the shader unpatched on every later launch.
+	if (cache_result && had_error)
+		log_shader_regex_error_not_cached(hash, shader_type, *tagline);
+	else if (cache_result)
 		save_shader_regex_cache_meta(hash, shader_type, &match_ids, patched, asm_text, tagline);
 
 	return patched;
@@ -598,8 +620,8 @@ ShaderRegexMatches match_shader_regex_rules(const ShaderRegexRules &rules, std::
 	uint32_t j = 0;
 
 	for (const ShaderRegexRule &rule : rules.groups) {
-		if (match_shader_regex_rule(rule, asm_text, shader_model, hash, &matches.tagline, &matches.patched))
-			matches.match_ids.push_back(j);
+		record_shader_regex_outcome(&matches.match_ids, &matches.had_error, j,
+				match_shader_regex_rule(rule, asm_text, shader_model, hash, &matches.tagline, &matches.patched));
 		j++;
 	}
 

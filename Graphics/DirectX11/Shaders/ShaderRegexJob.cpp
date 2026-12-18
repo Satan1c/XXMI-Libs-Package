@@ -43,7 +43,7 @@ static void assemble_patched_shader(const ShaderRegexJobInput &input, ShaderRege
 		return;
 	}
 
-	result->cacheable = true;
+	result->cacheable = !result->had_error;
 }
 
 // A failed creation keeps the bytecode, so the render thread still caches the patch, but leaves shader null so nothing is published.
@@ -82,6 +82,7 @@ static ShaderRegexJobResult analyse_shader(const ShaderRegexJobInput &input)
 	result.analysed = true;
 	result.match_ids = std::move(matches.match_ids);
 	result.patched = matches.patched;
+	result.had_error = matches.had_error;
 	result.tagline = std::move(matches.tagline);
 	result.asm_text = std::move(asm_text);
 

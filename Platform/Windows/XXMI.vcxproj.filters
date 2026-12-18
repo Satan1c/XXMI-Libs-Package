@@ -1309,6 +1309,9 @@
     <ClInclude Include="..\..\Core\ShaderRegexText.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderRegexOutcome.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\ShaderRegexCacheFormat.h">
       <Filter>Core</Filter>
     </ClInclude>

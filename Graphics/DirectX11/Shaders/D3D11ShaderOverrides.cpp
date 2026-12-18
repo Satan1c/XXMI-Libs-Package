@@ -290,6 +290,7 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 	string asm_text;
 	vector<char> asm_vector;
 	bool patch_regex = false;
+	bool had_error = false;
 	HRESULT hr;
 
 	if (!prepare_deferred_analysis(orig_info, hash, shader_type))
@@ -306,7 +307,7 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 
 	// Apply patches from ShaderRegex with Patterns (and Templates).
 	try {
-		patch_regex = apply_shader_regex_groups(&asm_text, shader_type, &orig_info->shaderModel, hash, tagline);
+		patch_regex = apply_shader_regex_groups(&asm_text, shader_type, &orig_info->shaderModel, hash, tagline, true, &had_error);
 	} catch (...) {
 		LogWarning("Exception while applying ShaderRegex patches to %S %016I64x\n", shader_type, hash);
 		return false;
@@ -349,7 +350,9 @@ static bool analyse_deferred_shader(OriginalShaderInfo *orig_info, UINT64 hash, 
 		return false;
 	}
 
-	save_shader_regex_cache_bin(hash, shader_type, patched_bytecode);
+	// The meta was not saved either, so the bin has no record to belong to.
+	if (!had_error)
+		save_shader_regex_cache_bin(hash, shader_type, patched_bytecode);
 
 	return true;
 }
@@ -395,7 +398,10 @@ static bool apply_background_result(ShaderRegexJobResult *result, UINT64 hash, c
 		return false;
 
 	tagline->append(result->tagline);
-	save_shader_regex_cache_meta(hash, shader_type, &result->match_ids, result->patched, &result->asm_text, tagline);
+	if (result->had_error)
+		log_shader_regex_error_not_cached(hash, shader_type, *tagline);
+	else
+		save_shader_regex_cache_meta(hash, shader_type, &result->match_ids, result->patched, &result->asm_text, tagline);
 
 	if (!result->patched) {
 		link_shader_regex_matches(result->match_ids, hash);

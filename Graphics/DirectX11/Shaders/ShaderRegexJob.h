@@ -21,6 +21,10 @@ struct ShaderRegexJobResult {
 
 	std::vector<uint32_t> match_ids;
 	bool patched = false;
+
+	// A pattern failed with a PCRE2 error: nothing of this shader is cached.
+	bool had_error = false;
+
 	std::wstring tagline;
 
 	// Kept for the fixed-assembly export, which save_shader_regex_cache_meta() writes.
@@ -33,7 +37,7 @@ struct ShaderRegexJobResult {
 	// Owning the reference here releases it on every path that drops the result unpublished.
 	Microsoft::WRL::ComPtr<ID3D11DeviceChild> shader;
 
-	// False when the assembler dropped lines: such a partial patch must not be cached.
+	// False when the assembler dropped lines, or a pattern errored: such a partial patch must not be cached.
 	bool cacheable = false;
 };
 

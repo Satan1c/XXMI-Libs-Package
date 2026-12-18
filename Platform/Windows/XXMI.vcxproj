@@ -505,6 +505,7 @@
     <ClInclude Include="..\..\Core\FlatHashMap.h" />
     <ClInclude Include="..\..\Graphics\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\ShaderRegexText.h" />
+    <ClInclude Include="..\..\Core\ShaderRegexOutcome.h" />
     <ClInclude Include="..\..\Core\ShaderRegexCacheFormat.h" />
     <ClInclude Include="..\..\Core\ShaderBytecodeRecordFormat.h" />
     <ClInclude Include="..\..\Core\ShaderBytecodeValidation.h" />
