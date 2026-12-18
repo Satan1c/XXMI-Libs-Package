@@ -50,7 +50,7 @@
 #include "Commands/PartitionedListGates.h"
 #include "D3D11DispatchDevice.h"
 #include "Diagnostics/Hunting.h"
-#include "Sound/SoundEngine.h"
+#include "../../Platform/Windows/Sound/SoundEngine.h"
 #include "Shaders/ShaderRegex.h"
 #include "Shaders/ShaderFixesIndex.h"
 #include "Shaders/ShaderBytecodeRecord.h"

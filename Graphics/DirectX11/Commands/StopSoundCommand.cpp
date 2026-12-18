@@ -1,5 +1,5 @@
 #include "StopSoundCommand.h"
-#include "../Sound/SoundEngine.h"
+#include "../../../Platform/Windows/Sound/SoundEngine.h"
 
 // Nothing to stop on a section that overlaps, since each of its plays belongs to the engine.
 // Like play, it takes the engine's lock inside Section::Stop() on whichever thread runs the list.

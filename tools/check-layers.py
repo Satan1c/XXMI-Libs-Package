@@ -75,13 +75,13 @@ LAYER_RULES = {
     "cmd-decompiler": {"hlsl-decompiler", "core", "common"},
     "binary-decompiler": {"core", "common"},
     "d3d-shaders": {"core", "common"},
-    "dx11": {"core", "script", "common", "windows-os", "hlsl-decompiler", "d3d-shaders", "windows-profiling"},
+    "dx11": {"core", "script", "common", "windows-os", "windows-sound", "hlsl-decompiler", "d3d-shaders", "windows-profiling"},
     "dxgi": {"dx11", "core", "common"},
     "injector": {"common"},
     "injector-lib": {"injector"},
     "windows-os": {"common", "windows-profiling"},
     "windows-profiling": {"core", "common"},
-    "windows-sound": {"core"},
+    "windows-sound": {"core", "common", "script"},
     "windows-root": {"common", "core", "script", "dx11", "windows-os"},
 }
 

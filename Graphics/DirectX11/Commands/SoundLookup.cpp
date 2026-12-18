@@ -1,6 +1,6 @@
 #include "SoundLookup.h"
 #include "../IniHandler.h"
-#include "../Sound/SoundEngine.h"
+#include "../../../Platform/Windows/Sound/SoundEngine.h"
 
 xxmi::BackendObject *FindSoundByKey(const std::wstring &key)
 {

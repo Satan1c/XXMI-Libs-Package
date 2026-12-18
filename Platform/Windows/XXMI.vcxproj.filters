@@ -115,8 +115,8 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundEngine.cpp">
-      <Filter>INI Runtime</Filter>
+    <ClCompile Include="..\..\Platform\Windows\Sound\SoundEngine.cpp">
+      <Filter>Platform\Windows\Sound</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundWav.cpp">
       <Filter>Platform\Windows\Sound</Filter>
@@ -676,8 +676,8 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundEngine.h">
-      <Filter>INI Runtime</Filter>
+    <ClInclude Include="..\..\Platform\Windows\Sound\SoundEngine.h">
+      <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundWav.h">
       <Filter>Platform\Windows\Sound</Filter>

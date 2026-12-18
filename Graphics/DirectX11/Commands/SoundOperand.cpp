@@ -1,7 +1,7 @@
 #include "SoundOperand.h"
 #include "D3D11ParseEnvironment.h"
 #include "../../../Script/Commands/SoundOperandParse.h"
-#include "../Sound/SoundEngine.h"
+#include "../../../Platform/Windows/Sound/SoundEngine.h"
 #include "Core/Logging/log.h"
 #include "../util.h"
 

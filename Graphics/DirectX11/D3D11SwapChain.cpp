@@ -14,7 +14,7 @@
 #include "IniHandler.h"
 #include "Shaders/ShaderRegex.h"
 #include "Shaders/ShaderBytecodeRecord.h"
-#include "Sound/SoundEngine.h"
+#include "../../Platform/Windows/Sound/SoundEngine.h"
 #include "Diagnostics/profiling.h"
 #include "../../Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "dll_log.hpp"

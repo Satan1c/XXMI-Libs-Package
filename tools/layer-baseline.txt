@@ -1,8 +1,6 @@
 [edges]
 # Known violations of LAYER_RULES, to be removed by moving the code:
-# dx11 reaches into the Windows sound player, and the standalone
-# decompiler tool takes its helpers from the DirectX11 backend.
-Graphics/DirectX11/Sound/SoundEngine.cpp -> Platform/Windows/Sound/SoundWav.h
+# The standalone decompiler tool takes its helpers from the DirectX11 backend.
 HLSLDecompiler/cmd_Decompiler/cmd_Decompiler.cpp -> Graphics/DirectX11/util.h
 
 [unresolved]

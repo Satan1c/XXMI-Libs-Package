@@ -1,5 +1,5 @@
 #include "PlaySoundCommand.h"
-#include "../Sound/SoundEngine.h"
+#include "../../../Platform/Windows/Sound/SoundEngine.h"
 
 // A [Sound*] with overlap starts a voice of its own each time;
 // one without restarts the single voice it owns.

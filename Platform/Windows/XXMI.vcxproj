@@ -94,7 +94,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundLookup.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Sound\SoundEngine.cpp" />
+    <ClCompile Include="..\..\Platform\Windows\Sound\SoundEngine.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundWav.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandArgumentReader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11OperandRegistry.cpp" />
@@ -318,7 +318,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundLookup.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PlaySoundCommand.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\StopSoundCommand.h" />
-    <ClInclude Include="..\..\Graphics\DirectX11\Sound\SoundEngine.h" />
+    <ClInclude Include="..\..\Platform\Windows\Sound\SoundEngine.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundWav.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\InitialTexturesSnapshot.h" />
