@@ -102,7 +102,7 @@ static void check_3dmigoto_version(const char *module_path, const char *ini_sect
 	if (!VerQueryValueA(buf, "\\", (void**)&query, &size))
 		wait_exit(EXIT_FAILURE, "3DMigoto version query check failed\n");
 
-	printf("3DMigoto Version %d.%d.%d\n",
+	printf("3DMigoto Version %lu.%lu.%lu\n",
 			query->dwProductVersionMS >> 16,
 			query->dwProductVersionMS & 0xffff,
 			query->dwProductVersionLS >> 16);
@@ -133,14 +133,14 @@ static bool verify_injection(PROCESSENTRY32 *pe, const wchar_t *module, bool log
 		snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pe->th32ProcessID);
 	} while (snapshot == INVALID_HANDLE_VALUE && GetLastError() == ERROR_BAD_LENGTH);
 	if (snapshot == INVALID_HANDLE_VALUE) {
-		printf("%S (%d): Unable to verify if 3DMigoto was successfully loaded: %d\n",
+		printf("%S (%lu): Unable to verify if 3DMigoto was successfully loaded: %lu\n",
 				pe->szExeFile, pe->th32ProcessID, GetLastError());
 		return false;
 	}
 
 	me.dwSize = sizeof(MODULEENTRY32);
 	if (!Module32First(snapshot, &me)) {
-		printf("%S (%d): Unable to verify if 3DMigoto was successfully loaded: %d\n",
+		printf("%S (%lu): Unable to verify if 3DMigoto was successfully loaded: %lu\n",
 				pe->szExeFile, pe->th32ProcessID, GetLastError());
 		goto out_close;
 	}
@@ -157,7 +157,7 @@ static bool verify_injection(PROCESSENTRY32 *pe, const wchar_t *module, bool log
 
 		if (!_wcsicmp(me.szExePath, module)) {
 			if (!pids.count(pe->th32ProcessID)) {
-				printf("%d: 3DMigoto loaded :)\n", pe->th32ProcessID);
+				printf("%lu: 3DMigoto loaded :)\n", pe->th32ProcessID);
 				pids.insert(pe->th32ProcessID);
 			}
 			rc = true;
@@ -197,13 +197,13 @@ static bool check_for_running_target(wchar_t *target, const wchar_t *module)
 
 	snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
 	if (snapshot == INVALID_HANDLE_VALUE) {
-		printf("Unable to verify if 3DMigoto was successfully loaded: %d\n", GetLastError());
+		printf("Unable to verify if 3DMigoto was successfully loaded: %lu\n", GetLastError());
 		return false;
 	}
 
 	pe.dwSize = sizeof(PROCESSENTRY32);
 	if (!Process32First(snapshot, &pe)) {
-		printf("Unable to verify if 3DMigoto was successfully loaded: %d\n", GetLastError());
+		printf("Unable to verify if 3DMigoto was successfully loaded: %lu\n", GetLastError());
 		goto out_close;
 	}
 
