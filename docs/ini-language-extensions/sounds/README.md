@@ -17,7 +17,7 @@ overlap = true
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `filename` | — | The `.wav` to play. Resolved beside the DLL, or inside the namespace of the INI that declared it, exactly as `[Resource*]` filenames are. |
+| `filename` | - | The `.wav` to play. Resolved beside the DLL, or inside the namespace of the INI that declared it, exactly as `[Resource*]` filenames are. |
 | `volume` | `1.0` | A multiplier on the file's own level. |
 | `speed` | `1.0` | A multiplier on the file's own rate, from `0.5` to `2.0`. |
 | `loop` | `false` | Whether playback repeats until stopped. |
@@ -29,7 +29,7 @@ The file must be a real `.wav` holding PCM, IEEE float or MS ADPCM data, and the
 ffmpeg -i music.mp3 -c:a pcm_s16le music.wav
 ```
 
-The audio device is opened and the files are read while the INI is read, so neither happens inside a frame. A declaration that cannot be satisfied — no audio device, a missing file — is a warning and a silent sound, never a dead mod.
+The audio device is opened and the files are read while the INI is read, so neither happens inside a frame. A declaration that cannot be satisfied (no audio device, a missing file) is a warning and a silent sound, never a dead mod.
 
 `speed` resamples a single buffer on a single voice, so it shifts the pitch as much as it changes the tempo. XAudio2 creates its voices with a maximum frequency ratio of two, which is where the range comes from.
 
@@ -37,9 +37,9 @@ The audio device is opened and the files are read while the INI is read, so neit
 
 A `[Sound*]` is played in one of two ways, and `overlap` chooses which:
 
-**`overlap = false`** — the section owns one voice for the life of the process. Each `play` restarts that voice, cutting off whatever it was already playing, and because the voice is the DLL's own it can be stopped, started part way in, and asked where it is. This is what a music track wants.
+**`overlap = false`** - the section owns one voice for the life of the process. Each `play` restarts that voice, cutting off whatever it was already playing, and because the voice is the DLL's own it can be stopped, started part way in, and asked where it is. This is what a music track wants.
 
-**`overlap = true`** — each `play` takes a voice from the engine, which recycles it once the sound ends. Several plays sound at once, so hits in quick succession pile up rather than cutting each other off. Nothing holds those voices afterwards, so such a sound cannot be stopped, cannot be started part way in, and has no single position to report. `Playing` still answers, from the engine's count of the plays of that file still sounding. This is what a click or a hit wants.
+**`overlap = true`** - each `play` takes a voice from the engine, which recycles it once the sound ends. Several plays sound at once, so hits in quick succession pile up rather than cutting each other off. Nothing holds those voices afterwards, so such a sound cannot be stopped, cannot be started part way in, and has no single position to report. `Playing` still answers, from the engine's count of the plays of that file still sounding. This is what a click or a hit wants.
 
 Each sounding voice costs a resample and a mix on the audio thread, so hundreds of overlapping plays are a CPU cost like any other. There is no count at which a play is refused.
 
