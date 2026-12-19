@@ -1092,15 +1092,15 @@ bool ParseBinaryLiterals(std::wstring_view input, size_t start, uint64_t& out, s
 }
 
 // std::from_chars reports overflow and underflow alike as
-// errc::result_out_of_range and leaves the output untouched, but callers
-// want ±inf for overflow and ±0 for underflow (what strtof produces).
-// Tells the two apart for the literal in [first, last) that a float
-// from_chars call with the same `format` already accepted up to `last`.
+// errc::result_out_of_range and leaves the output untouched.
+// Callers want ±inf for overflow and ±0 for underflow (what strtof produces).
+// Tells the two apart for the literal in [first, last),
+// that a float from_chars call with the same `format` already accepted up to `last`.
 //
-// A double parse settles anything between float and double range
-// (1e-50, 1e300). If even that is out of range the text decides: a
-// negative exponent (1e-999) or, without an exponent, an all-zero integer
-// part (0.000...0001) means the value is tiny; anything else is huge.
+// A double parse settles anything between float and double range (1e-50, 1e300).
+// If even that is out of range the text decides: a negative exponent (1e-999),
+// or, without an exponent, an all-zero integer part (0.000...0001) means the value is tiny;
+// anything else is huge.
 bool FloatLiteralUnderflows(const char* first, const char* last, std::chars_format format)
 {
 	double wide;

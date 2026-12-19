@@ -121,7 +121,7 @@ namespace SoundEngine {
 		return nullptr;
 	}
 
-	// A file named .wav that is really something else is the usual reason,
+	// A file named .wav that is something else is the usual reason,
 	// so say what it looks like rather than leaving the author to guess.
 	static const wchar_t *disguise(const std::vector<uint8_t> &head)
 	{

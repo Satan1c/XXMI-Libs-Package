@@ -74,7 +74,7 @@ namespace SoundEngine {
 		bool Playing() const;
 
 		// Where the track is in the sound,
-		// counted from the samples XAudio2 has actually played:
+		// counted from the samples XAudio2 has played:
 		// the clock to place notes against, not a frame counter.
 		// Includes whatever offset it was started at.
 		double PositionMs() const;

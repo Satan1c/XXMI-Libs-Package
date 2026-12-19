@@ -4520,14 +4520,14 @@ static size_t FindResourceCopyTargetTokenEnd(std::wstring_view str, size_t start
 	return end;
 }
 
-// Parses a float literal at the start of `input` and reports the number of
-// characters consumed in `length`. Trailing text is not an error: callers
-// that need the whole input consumed compare `length` to input.size().
+// Parses a float literal at the start of `input`.
+// It reports the number of characters consumed in `length`.
+// Trailing text is not an error.
+// Callers that need the whole input consumed compare `length` to input.size().
 //
 // Uses std::from_chars instead of wcstof so parsing is locale-independent
-// (wcstof honours LC_NUMERIC, so a game calling setlocale() on a
-// decimal-comma system would read "0.5" as 0) and bounded by the view
-// rather than by a null terminator.
+// (wcstof honours LC_NUMERIC, so a game calling setlocale(),
+// on a decimal-comma system would read "0.5" as 0) and bounded by the view rather than by a null terminator.
 //
 // Accepted forms, in the order they are tried:
 //   binary   0b1010                   ParseBinaryLiterals, no sign
@@ -4540,13 +4540,13 @@ static size_t FindResourceCopyTargetTokenEnd(std::wstring_view str, size_t start
 //   - a leading '+' is accepted (from_chars alone rejects it);
 //   - "0x" not followed by hex digits parses as 0 with length 1;
 //   - overflow becomes ±infinity.
-// Changed: underflow (1e-50) becomes ±0. The wcstof version turned it into
-// ±infinity as well because it only checked for ERANGE; from_chars also
-// lumps both together, so FloatLiteralUnderflows tells them apart.
+// Changed: underflow (1e-50) becomes ±0.
+// The wcstof version turned it into ±infinity as well because it only checked for ERANGE;
+// from_chars also lumps both together, so FloatLiteralUnderflows tells them apart.
 //
-// To change what is accepted, adjust the `literal_char` set (which only
-// bounds the candidate) and the from_chars calls (which decide the actual
-// end of the literal).
+// To change what is accepted, adjust the `literal_char` set
+// (which only bounds the candidate) and the from_chars calls
+// (which decide the actual end of the literal).
 inline bool ParseFloatToken(std::wstring_view input, float& out, size_t& length)
 {
 	// Binary literal.
@@ -4561,9 +4561,9 @@ inline bool ParseFloatToken(std::wstring_view input, float& out, size_t& length)
 		return true;
 	}
 
-	// from_chars only takes narrow characters. Copy the longest prefix made
-	// of characters that can appear in a float literal; anything else (or
-	// any non-ASCII character) ends the candidate.
+	// from_chars only takes narrow characters.
+	// Copy the longest prefix made of characters that can appear in a float literal;
+	// anything else (or any non-ASCII character) ends the candidate.
 	std::string narrow;
 	for (wchar_t c : input)
 	{
@@ -4577,8 +4577,7 @@ inline bool ParseFloatToken(std::wstring_view input, float& out, size_t& length)
 	const char* first = narrow.data();
 	const char* last = first + narrow.size();
 
-	// Skip an explicit '+' unless it is followed by another sign, which
-	// wcstof also rejected.
+	// Skip an explicit '+' unless it is followed by another sign, which wcstof also rejected.
 	if (last - first >= 2 && first[0] == '+' && first[1] != '+' && first[1] != '-')
 		++first;
 
@@ -4589,9 +4588,10 @@ inline bool ParseFloatToken(std::wstring_view input, float& out, size_t& length)
 	const char* literal = first;
 	std::chars_format format = std::chars_format::general;
 
-	// Hex: from_chars parses hex only without the "0x" prefix and without a
-	// sign, so both are handled here. If no hex digits follow the prefix
-	// this falls through to the decimal parse, which consumes the "0".
+	// Hex: from_chars parses hex only without the "0x" prefix and without a sign,
+	// so both are handled here.
+	// If no hex digits follow the prefix, this falls through to the decimal parse,
+	// which consumes the "0".
 	if (last - digits >= 2 && digits[0] == '0' && (digits[1] == 'x' || digits[1] == 'X'))
 	{
 		literal = digits + 2;
@@ -9819,7 +9819,7 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 
 		const UINT count = slot - first;
 
-		// The snapshot is of what is really bound:
+		// The snapshot is of what is bound:
 		flush_pending_binds(state);
 
 		// PSGetShaderResources AddRefs each returned non-null view.
@@ -11161,7 +11161,7 @@ static void SetConstantBuffersBatch(ID3D11DeviceContext1 *context, wchar_t shade
 
 // Binds a window of each buffer rather than all of it, in constants of 16 bytes.
 // A driver may refuse to support constant buffer offsetting,
-// so this is only used where a region was actually asked for.
+// so this is only used where a region was asked for.
 static void SetConstantBufferRegionsBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
 		ID3D11Buffer *const *buffers, const UINT *cb_first, const UINT *cb_counts)
 {
@@ -12365,7 +12365,7 @@ D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state
 		return custom_resource->bind_flags;
 
 	// Not through ResourceProperty(): bind flags are not a float,
-	// and a target with nothing bound simply has none, which 0 already says.
+	// and a target with nothing bound has none, which 0 already says.
 	ResolvedResourceRead resolved(*this, state);
 
 	D3D11_BIND_FLAG ret = (D3D11_BIND_FLAG)0;
