@@ -58,7 +58,17 @@ jobs:
       # counting commits in the fetched history. The fork carries no tags, so
       # take them from upstream; they are fetched, not pushed.
       - name: Fetch upstream version tags
-        run: git fetch --no-tags https://github.com/SpectrumQT/XXMI-Libs-Package.git "refs/tags/v*:refs/tags/v*"
+        shell: pwsh
+        run: |
+          $attempts = 3
+          for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+            # A stalled transfer is dropped after 30 s so the next attempt can start.
+            git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch --no-tags https://github.com/SpectrumQT/XXMI-Libs-Package.git "refs/tags/v*:refs/tags/v*"
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Host "Tag fetch attempt $attempt of $attempts failed with exit code $LASTEXITCODE."
+            if ($attempt -lt $attempts) { Start-Sleep -Seconds 10 }
+          }
+          throw "Fetching the upstream version tags failed after $attempts attempts."
 
       - name: Restore dependencies
         shell: pwsh
