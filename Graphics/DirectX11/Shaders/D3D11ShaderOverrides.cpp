@@ -398,10 +398,8 @@ static bool apply_background_result(ShaderRegexJobResult *result, UINT64 hash, c
 		return false;
 
 	tagline->append(result->tagline);
-	if (result->had_error)
-		log_shader_regex_error_not_cached(hash, shader_type, *tagline);
-	else
-		save_shader_regex_cache_meta(hash, shader_type, &result->match_ids, result->patched, &result->asm_text, tagline);
+
+	save_shader_regex_outcome(hash, shader_type, result->had_error, &result->match_ids, result->patched, &result->asm_text, tagline);
 
 	if (!result->patched) {
 		link_shader_regex_matches(result->match_ids, hash);

@@ -572,6 +572,15 @@ void log_shader_regex_create_failed(UINT64 hash, const wchar_t *shader_type, HRE
 	LogOverlayW(LOG_WARNING, L"Creating ShaderRegex replacement failed for %016I64x-%ls (hr=0x%08x)\n", hash, shader_type, hr);
 }
 
+void save_shader_regex_outcome(UINT64 hash, const wchar_t *shader_type, bool had_error, vector<uint32_t> *match_ids,
+		bool patched, std::string *asm_text, std::wstring *tagline)
+{
+	if (had_error)
+		log_shader_regex_error_not_cached(hash, shader_type, *tagline);
+	else
+		save_shader_regex_cache_meta(hash, shader_type, match_ids, patched, asm_text, tagline);
+}
+
 bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result, bool *had_error_out)
 {
 	ShaderRegexGroups::iterator i;
@@ -605,10 +614,8 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 	// Skipped for the hunting/dump path, which works from its own disassembly of the original shader rather than this analysis.
 	//
 	// A regex error is no verdict: caching it would leave the shader unpatched on every later launch.
-	if (cache_result && had_error)
-		log_shader_regex_error_not_cached(hash, shader_type, *tagline);
-	else if (cache_result)
-		save_shader_regex_cache_meta(hash, shader_type, &match_ids, patched, asm_text, tagline);
+	if (cache_result)
+		save_shader_regex_outcome(hash, shader_type, had_error, &match_ids, patched, asm_text, tagline);
 
 	return patched;
 }
