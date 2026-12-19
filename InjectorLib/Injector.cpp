@@ -29,19 +29,19 @@ static bool verify_injection(PROCESSENTRY32 *pe, const wchar_t *module, bool log
 		snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pe->th32ProcessID);
 	} while (snapshot == INVALID_HANDLE_VALUE && GetLastError() == ERROR_BAD_LENGTH);
 	if (snapshot == INVALID_HANDLE_VALUE) {
-		printf("%S (%d): Verification Failed: Invalid Handle: %d\n", pe->szExeFile, pe->th32ProcessID, GetLastError());
+		printf("%S (%lu): Verification Failed: Invalid Handle: %lu\n", pe->szExeFile, pe->th32ProcessID, GetLastError());
 		return false;
 	}
 
 	me.dwSize = sizeof(MODULEENTRY32);
 	if (!Module32First(snapshot, &me)) {
-		printf("%S (%d): Verification Failed: No Modules: %d\n", pe->szExeFile, pe->th32ProcessID, GetLastError());
+		printf("%S (%lu): Verification Failed: No Modules: %lu\n", pe->szExeFile, pe->th32ProcessID, GetLastError());
 		goto out_close;
 	}
 
 	// First module is the executable, and this is how we get the full path:
 	if (log_name)
-		printf("Target process found (%i): %S\n", pe->th32ProcessID, me.szExePath);
+		printf("Target process found (%lu): %S\n", pe->th32ProcessID, me.szExePath);
 	wcscpy_s(exe_path, MAX_PATH, me.szExePath);
 
 	rc = false;
@@ -51,7 +51,7 @@ static bool verify_injection(PROCESSENTRY32 *pe, const wchar_t *module, bool log
 
 		if (!_wcsicmp(me.szExePath, module)) {
 			if (!pids.count(pe->th32ProcessID)) {
-				printf("%d: 3DMigoto loaded :)\n", pe->th32ProcessID);
+				printf("%lu: 3DMigoto loaded :)\n", pe->th32ProcessID);
 				pids.insert(pe->th32ProcessID);
 			}
 			rc = true;
@@ -91,13 +91,13 @@ static bool check_for_running_target(LPCWSTR target, LPCWSTR module)
 
 	snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
 	if (snapshot == INVALID_HANDLE_VALUE) {
-		printf("Check Failed: Invalid Handle: %d\n", GetLastError());
+		printf("Check Failed: Invalid Handle: %lu\n", GetLastError());
 		return false;
 	}
 
 	pe.dwSize = sizeof(PROCESSENTRY32);
 	if (!Process32First(snapshot, &pe)) {
-		printf("Check Failed: No Processes: %d\n", GetLastError());
+		printf("Check Failed: No Processes: %lu\n", GetLastError());
 		goto out_close;
 	}
 
