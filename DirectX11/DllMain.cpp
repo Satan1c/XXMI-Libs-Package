@@ -73,9 +73,9 @@ static bool matches_exe_name(
 	if (!setting || setting->empty())
 		return false;
 
-	const auto name = std::filesystem::u8path(
-		setting->begin(), setting->end()
-	);
+	const std::filesystem::path name(std::u8string(
+		reinterpret_cast<const char8_t*>(setting->data()), setting->size()
+	));
 
 	// Settings must contain filenames, not paths.
 	if (name.has_root_path() || name.has_parent_path())
@@ -162,7 +162,7 @@ void InitializeDLL()
 		G->bIntendedTargetExe = verify_intended_target_late();
 		if (!G->bIntendedTargetExe) {
 			LogInfo("Executable does not match [Loader]Target setting, disabling core functionality\n");
-			return false;
+			return;
 		}
 
 		if (G->gDllInitializationDelay > 0) {
