@@ -1339,7 +1339,7 @@ static float FloatLiteralOutOfRangeValue(const std::string& narrow)
 	{
 		// Narrowing a double beyond float's finite range is undefined behaviour.
 		if (std::fabs(wide) > std::numeric_limits<float>::max())
-			return std::copysign(std::numeric_limits<float>::infinity(), wide);
+			return static_cast<float>(std::copysign(std::numeric_limits<float>::infinity(), wide));
 
 		return static_cast<float>(wide);
 	}

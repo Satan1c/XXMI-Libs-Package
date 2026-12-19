@@ -319,7 +319,9 @@ std::string NameFromIID(IID id)
 	if (SUCCEEDED(StringFromGUID2(id, wiid, 128)))
 	{
 		std::wstring convert = std::wstring(wiid);
-		iidString = std::string(convert.begin(), convert.end());
+		// GUID strings are ASCII, so the narrowing is lossless.
+		for (wchar_t c : convert)
+			iidString.push_back(static_cast<char>(c));
 	}
 	else
 	{
