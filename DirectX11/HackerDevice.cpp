@@ -2,6 +2,7 @@
 
 #include "HackerDevice.h"
 #include "FrameAnalysis.h"
+#include "ErrorText.h"
 
 #include <D3Dcompiler.h>
 #include <d3d11_4.h>
@@ -378,7 +379,7 @@ HRESULT HackerDevice::CreateIniParamResources()
 	ret = _orig->CreateTexture1D(&desc, &initialData, &mIniTexture);
 	if (FAILED(ret))
 	{
-		LogInfo("    CreateTexture1D call failed with result = %x.\n", ret);
+		LogInfo("    CreateTexture1D call failed with result = %S.\n", describe_hresult(ret).c_str());
 		return ret;
 	}
 	LogInfo("    IniParam texture created, handle = %p\n", mIniTexture);
@@ -393,7 +394,7 @@ HRESULT HackerDevice::CreateIniParamResources()
 	ret = _orig->CreateShaderResourceView(mIniTexture, nullptr, &mIniResourceView);
 	if (FAILED(ret))
 	{
-		LogInfo("   CreateShaderResourceView call failed with result = %x.\n", ret);
+		LogInfo("   CreateShaderResourceView call failed with result = %S.\n", describe_hresult(ret).c_str());
 		return ret;
 	}
 
@@ -420,7 +421,7 @@ void HackerDevice::CreatePinkHuntingResources()
 			hr = _orig->CreatePixelShader((DWORD*)blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &G->mPinkingShader);
 			CleanupShaderMaps(G->mPinkingShader);
 			if (FAILED(hr))
-				LogInfo("  Failed to create pinking pixel shader: %d\n", hr);
+				LogInfo("  Failed to create pinking pixel shader: %S\n", describe_hresult(hr).c_str());
 			blob->Release();
 		}
 	}
@@ -1777,7 +1778,7 @@ HRESULT HackerDevice::CreateInputLayoutInternal(const D3D11_INPUT_ELEMENT_DESC* 
 
 	if (FAILED(hr))
 	{
-		LogDebug("  Native CreateInputLayout failed: result=%x orig=%p\n", hr, orig);
+		LogDebug("  Native CreateInputLayout failed: result=%S orig=%p\n", describe_hresult(hr).c_str(), orig);
 		return hr;
 	}
 

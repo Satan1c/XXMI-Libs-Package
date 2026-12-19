@@ -3755,7 +3755,7 @@ static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
 	hr = state->mOrigDevice1->CreateTexture2D(&desc, &data, tex);
 	UnlockResourceCreationMode();
 	if (FAILED(hr)) {
-		LogInfo("Software Mouse: CreateTexture2D Failed: 0x%x\n", hr);
+		LogInfo("Software Mouse: CreateTexture2D Failed: %S\n", describe_hresult(hr).c_str());
 		goto err_free;
 	}
 
@@ -3766,7 +3766,7 @@ static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
 
 	hr = state->mOrigDevice1->CreateShaderResourceView(*tex, &rv_desc, view);
 	if (FAILED(hr)) {
-		LogInfo("Software Mouse: CreateShaderResourceView Failed: 0x%x\n", hr);
+		LogInfo("Software Mouse: CreateShaderResourceView Failed: %S\n", describe_hresult(hr).c_str());
 		goto err_release_tex;
 	}
 
@@ -13431,7 +13431,7 @@ static ID3D11View* _CreateCompatibleView(ID3D11Resource *resource, CommandListSt
 
 	hr = (state->mOrigDevice1->*CreateView)(resource, pDesc, &view);
 	if (FAILED(hr)) {
-		LogInfo("Resource copy CreateCompatibleView failed: %x\n", hr);
+		LogInfo("Resource copy CreateCompatibleView failed: %S\n", describe_hresult(hr).c_str());
 		if (pDesc)
 			LogViewDesc(pDesc);
 		LogResourceDesc(resource);

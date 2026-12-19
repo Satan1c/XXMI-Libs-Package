@@ -13,6 +13,7 @@
 #include <d3d11_3.h>
 
 #include "Hunting.h"
+#include "ErrorText.h"
 
 #include "log.h"
 #include "Globals.h"
@@ -133,7 +134,7 @@ HackerContext::HackerContext(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pCon
 		HRESULT hr = mDHasher.Initialize(pDevice1);
 
 		if (FAILED(hr))
-			LogOverlayW(LOG_WARNING, L"Failed to initialize DHash64Gpu: 0x%08X\n", hr);
+			LogOverlayW(LOG_WARNING, L"Failed to initialize DHash64Gpu: %ls\n", describe_hresult(hr).c_str());
 	}
 }
 
@@ -819,7 +820,7 @@ ID3D11Buffer* HackerContext::GetReadbackBuffer(UINT size)
 
 	if (FAILED(hr))
 	{
-		LogInfo("GetReadbackBuffer: CreateBuffer(size=%u bucket=%u) failed hr=0x%08X\n", size, bucket, hr);
+		LogInfo("GetReadbackBuffer: CreateBuffer(size=%u bucket=%u) failed hr=%S\n", size, bucket, describe_hresult(hr).c_str());
 		return nullptr;
 	}
 
