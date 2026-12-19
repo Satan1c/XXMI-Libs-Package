@@ -24,8 +24,7 @@ void xxmi::d3d11::D3D11Context::ResolveShaderOverride(BoundShaderOverride *bound
 
 ShaderOverride* xxmi::d3d11::D3D11Context::GetBoundShaderOverride(BoundShaderOverride &bound, UINT64 hash)
 {
-	if (bound.generation != G->shaders_d3d11.shader_override_generation)
-		ResolveShaderOverride(&bound, hash);
+	ResolveShaderOverride(&bound, hash);
 
 	return bound.override;
 }
