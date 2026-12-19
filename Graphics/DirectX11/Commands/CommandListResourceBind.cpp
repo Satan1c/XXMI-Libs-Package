@@ -430,8 +430,6 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		if (!binding.size) {
 			if (binding.offset > 0)
 				LogOverlayW(LOG_DIRE, L"BUG: SetResource called with offset=%d but buf_size=0 for CONSTANT_BUFFER, falling back to plugging the entire buffer\n", binding.offset);
-			if (state->mContext->mPendingBinds.RecordConstantBuffer(spec.shader_type, slot, buf, false, 0, 0))
-				return;
 			FlushD3D11ScriptSlots(state);
 			SetConstantBuffersBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &buf);
 			return;
@@ -444,16 +442,12 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		// NumConstants define length of CB region in constants that is currently visible to shaders (bound via VSSetConstantBuffers1).
 		cb_count = binding.size / 16;
 
-		if (state->mContext->mPendingBinds.RecordConstantBuffer(spec.shader_type, slot, buf, true, cb_first, cb_count))
-			return;
 		FlushD3D11ScriptSlots(state);
 		SetConstantBufferRegionsBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &buf, &cb_first, &cb_count);
 		return;
 
 	case ResourceCopyTargetType::SHADER_RESOURCE:
 		resource_view = (ID3D11ShaderResourceView*)binding.view;
-		if (state->mContext->mPendingBinds.RecordShaderResource(spec.shader_type, slot, resource_view))
-			break;
 		FlushD3D11ScriptSlots(state);
 		SetShaderResourcesBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &resource_view);
 		break;
