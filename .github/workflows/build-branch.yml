@@ -18,7 +18,7 @@ jobs:
 
     steps:
     - name: Checkout ${{ github.ref_name }}
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         fetch-depth: 0
 
@@ -29,7 +29,7 @@ jobs:
       run: git fetch --no-tags https://github.com/SpectrumQT/XXMI-Libs-Package.git "refs/tags/v*:refs/tags/v*"
 
     - name: Add MSBuild for VS2022 to PATH
-      uses: microsoft/setup-msbuild@v2
+      uses: microsoft/setup-msbuild@v3
       with:
         vs-version: '[17.0,18.0)'
 
@@ -44,7 +44,7 @@ jobs:
         "artifact_name=$name" >> $env:GITHUB_ENV
 
     - name: Upload DLLs
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: ${{ env.artifact_name }}
         path: x64/Zip Release/*.dll
