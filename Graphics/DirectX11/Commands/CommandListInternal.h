@@ -20,6 +20,8 @@ void add_ref_slots(T **array, UINT count)
 	}
 }
 
+extern std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
+
 void invalidate_resolved_resources(CommandListState *state);
 
 // Drops every resolve on the way in and again when it goes out of scope,

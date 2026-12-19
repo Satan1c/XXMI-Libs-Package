@@ -36,6 +36,7 @@
 #include "../../../Platform/Windows/Os/cursor.h"
 
 #include <D3DCompiler.h>
+#include "CommandListInternal.h"
 
 
 #pragma region CommandParsers

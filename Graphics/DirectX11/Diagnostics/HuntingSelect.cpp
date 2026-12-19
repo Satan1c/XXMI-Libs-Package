@@ -67,7 +67,7 @@ void NextVertexBuffer(void *private_data)
 	G->hunting.gVisitedVertexBufferSlotIds.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextIndexBuffer(void *private_data)
+void NextIndexBuffer(void *private_data)
 {
 	HuntNext<uint32_t>("index buffer", &G->hunting.mVisitedIndexBuffers, &G->hunting.mSelectedIndexBuffer, &G->hunting.mSelectedIndexBufferPos);
 
@@ -76,7 +76,7 @@ static void NextIndexBuffer(void *private_data)
 	G->hunting.mSelectedIndexBuffer_VertexShader.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextVertexBufferSlot(void* private_data)
+void NextVertexBufferSlot(void* private_data)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
@@ -97,7 +97,7 @@ static void NextVertexBufferSlot(void* private_data)
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextPixelShader(void *private_data)
+void NextPixelShader(void *private_data)
 {
 	HuntNext<UINT64>("pixel shader", &G->hunting.mVisitedPixelShaders, &G->hunting.mSelectedPixelShader, &G->hunting.mSelectedPixelShaderPos);
 
@@ -106,7 +106,7 @@ static void NextPixelShader(void *private_data)
 	G->hunting.mSelectedPixelShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextVertexShader(void *private_data)
+void NextVertexShader(void *private_data)
 {
 	HuntNext<UINT64>("vertex shader", &G->hunting.mVisitedVertexShaders, &G->hunting.mSelectedVertexShader, &G->hunting.mSelectedVertexShaderPos);
 
@@ -115,23 +115,23 @@ static void NextVertexShader(void *private_data)
 	G->hunting.mSelectedVertexShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void NextComputeShader(void *private_data)
+void NextComputeShader(void *private_data)
 {
 	HuntNext<UINT64>("compute shader", &G->hunting.mVisitedComputeShaders, &G->hunting.mSelectedComputeShader, &G->hunting.mSelectedComputeShaderPos);
 }
-static void NextGeometryShader(void *private_data)
+void NextGeometryShader(void *private_data)
 {
 	HuntNext<UINT64>("geometry shader", &G->hunting.mVisitedGeometryShaders, &G->hunting.mSelectedGeometryShader, &G->hunting.mSelectedGeometryShaderPos);
 }
-static void NextDomainShader(void *private_data)
+void NextDomainShader(void *private_data)
 {
 	HuntNext<UINT64>("domain shader", &G->hunting.mVisitedDomainShaders, &G->hunting.mSelectedDomainShader, &G->hunting.mSelectedDomainShaderPos);
 }
-static void NextHullShader(void *private_data)
+void NextHullShader(void *private_data)
 {
 	HuntNext<UINT64>("hull shader", &G->hunting.mVisitedHullShaders, &G->hunting.mSelectedHullShader, &G->hunting.mSelectedHullShaderPos);
 }
-static void NextRenderTarget(void *private_data)
+void NextRenderTarget(void *private_data)
 {
 	HuntNext<ID3D11Resource *>("render target", &G->hunting_d3d11.mVisitedRenderTargets, &G->hunting_d3d11.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
 }
@@ -179,7 +179,7 @@ void PrevVertexBuffer(void *private_data)
 	G->hunting.gVisitedVertexBufferSlotIds.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevVertexBufferSlot(void* private_data)
+void PrevVertexBufferSlot(void* private_data)
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
@@ -200,7 +200,7 @@ static void PrevVertexBufferSlot(void* private_data)
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevIndexBuffer(void *private_data)
+void PrevIndexBuffer(void *private_data)
 {
 	if (G->hunting.mVisitedIndexBuffers.size() == 0 || G->hunting.mSelectedIndexBufferPos <= 0) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -215,7 +215,7 @@ static void PrevIndexBuffer(void *private_data)
 	G->hunting.mSelectedIndexBuffer_VertexShader.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevPixelShader(void *private_data)
+void PrevPixelShader(void *private_data)
 {
 	HuntPrev<UINT64>("pixel shader", &G->hunting.mVisitedPixelShaders, &G->hunting.mSelectedPixelShader, &G->hunting.mSelectedPixelShaderPos);
 
@@ -224,7 +224,7 @@ static void PrevPixelShader(void *private_data)
 	G->hunting.mSelectedPixelShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevVertexShader(void *private_data)
+void PrevVertexShader(void *private_data)
 {
 	HuntPrev<UINT64>("vertex shader", &G->hunting.mVisitedVertexShaders, &G->hunting.mSelectedVertexShader, &G->hunting.mSelectedVertexShaderPos);
 
@@ -233,23 +233,23 @@ static void PrevVertexShader(void *private_data)
 	G->hunting.mSelectedVertexShader_IndexBuffer.clear();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
-static void PrevComputeShader(void *private_data)
+void PrevComputeShader(void *private_data)
 {
 	HuntPrev<UINT64>("compute shader", &G->hunting.mVisitedComputeShaders, &G->hunting.mSelectedComputeShader, &G->hunting.mSelectedComputeShaderPos);
 }
-static void PrevGeometryShader(void *private_data)
+void PrevGeometryShader(void *private_data)
 {
 	HuntPrev<UINT64>("geometry shader", &G->hunting.mVisitedGeometryShaders, &G->hunting.mSelectedGeometryShader, &G->hunting.mSelectedGeometryShaderPos);
 }
-static void PrevDomainShader(void *private_data)
+void PrevDomainShader(void *private_data)
 {
 	HuntPrev<UINT64>("domain shader", &G->hunting.mVisitedDomainShaders, &G->hunting.mSelectedDomainShader, &G->hunting.mSelectedDomainShaderPos);
 }
-static void PrevHullShader(void *private_data)
+void PrevHullShader(void *private_data)
 {
 	HuntPrev<UINT64>("hull shader", &G->hunting.mVisitedHullShaders, &G->hunting.mSelectedHullShader, &G->hunting.mSelectedHullShaderPos);
 }
-static void PrevRenderTarget(void *private_data)
+void PrevRenderTarget(void *private_data)
 {
 	HuntPrev<ID3D11Resource *>("render target", &G->hunting_d3d11.mVisitedRenderTargets, &G->hunting_d3d11.mSelectedRenderTarget, &G->hunting.mSelectedRenderTargetPos);
 }
