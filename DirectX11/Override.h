@@ -127,7 +127,6 @@ class KeyOverrideBase : public virtual OverrideBase, public InputListener
 {
 };
 
-#pragma warning(suppress : 4250) // Suppress ParseIniSection inheritance via dominance warning
 class KeyOverride : public KeyOverrideBase, public Override
 {
 private:
@@ -152,9 +151,15 @@ public:
 		type(type)
 	{}
 
+	// Name the Override version explicitly:
+	// otherwise MSVC picks it by virtual-base dominance (C4250).
+	void ParseIniSection(LPCWSTR section) override
+	{
+		Override::ParseIniSection(section);
+	}
+
 	void DownEvent(HackerDevice *device);
 	void UpEvent(HackerDevice *device);
-#pragma warning(suppress : 4250) // Suppress ParseIniSection inheritance via dominance warning
 };
 
 class KeyOverrideCycle : public KeyOverrideBase
