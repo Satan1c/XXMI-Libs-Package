@@ -740,7 +740,7 @@ static pcre2_code* glob_to_regex(wstring &pattern)
 	PCRE2_UCHAR *converted = nullptr;
 	PCRE2_SIZE blength = 0;
 	pcre2_code *regex = nullptr;
-	string apattern(pattern.begin(), pattern.end());
+	string apattern = narrow_ascii(pattern);
 	PCRE2_SIZE err_off;
 	int err;
 
@@ -997,7 +997,7 @@ bool GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def
 
 	// TODO: Get rid of all the wide character strings that the old ini
 	// parsing API forced on us so we don't need this re-conversion:
-	*ret = std::string(wret.begin(), wret.end());
+	*ret = narrow_ascii(wret);
 	return found;
 }
 
@@ -3053,7 +3053,7 @@ static bool parse_shader_regex_section_pattern(const std::wstring *section_id, c
 		// place to fix that, which is a large and risky refactoring
 		// job for another day
 		wline = &entry->raw_line;
-		aline = std::string(wline->begin(), wline->end());
+		aline = narrow_ascii(*wline);
 		LogInfo("  %s\n", aline.c_str());
 		pattern.append(aline);
 	}
@@ -3098,7 +3098,7 @@ static bool parse_shader_regex_section_declarations(const std::wstring *section_
 		// place to fix that, which is a large and risky refactoring
 		// job for another day
 		wline = &entry->raw_line;
-		aline = std::string(wline->begin(), wline->end());
+		aline = narrow_ascii(*wline);
 		LogInfo("  %s\n", aline.c_str());
 		regex_group->declarations.push_back(aline);
 	}
@@ -3128,7 +3128,7 @@ static bool parse_shader_regex_section_replace(const std::wstring *section_id, c
 		// place to fix that, which is a large and risky refactoring
 		// job for another day
 		wline = &entry->raw_line;
-		aline = std::string(wline->begin(), wline->end());
+		aline = narrow_ascii(*wline);
 		LogInfo("  %s\n", aline.c_str());
 		regex_pattern->replace.append(aline);
 	}

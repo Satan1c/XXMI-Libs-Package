@@ -10310,7 +10310,7 @@ static CommandListCommand* parse_layout_operation(
 	if (arg0.size() > 256 || arg0.find_first_not_of(L"ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") != std::wstring::npos)
 		goto bail;
 
-	operation->override.match.semantic_name = std::string(arg0.begin(), arg0.end());
+	operation->override.match.semantic_name = narrow_ascii(arg0);
 	operation->override.match.input_slot = dst.slot;
 
 	//LogInfo("input_slot=%d, semantic_name=%s, semantic_index=%d ",

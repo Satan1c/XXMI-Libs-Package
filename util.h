@@ -183,6 +183,17 @@ static std::wstring utf8_first_line_to_wstring(const char *data, size_t size)
 	return utf8_to_wstring(data, newline ? newline : data + size);
 }
 
+// Keeps the low byte of each wchar_t, like the iterator-range constructor did.
+// Only lossless for ASCII; callers pass text that is ASCII by construction.
+static std::string narrow_ascii(const std::wstring &str)
+{
+	std::string ret;
+	ret.reserve(str.size());
+	for (wchar_t c : str)
+		ret.push_back(static_cast<char>(c));
+	return ret;
+}
+
 static void BeepSuccess() 
 {
 	// High beep for success
