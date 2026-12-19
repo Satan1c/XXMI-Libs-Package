@@ -1,0 +1,137 @@
+XXMI RABBITFX TEXTURE TEST
+==========================
+
+Goal: find the change that breaks textures in RabbitFX mods in
+Wuthering Waves (WWMI). You swap one file, d3d11.dll, and play the game.
+
+Unzip the test bundle. It has five folders (1-main, 2-all-off,
+3-direct-binds, 4-no-override-cache, 5-no-jit). Each folder holds a
+d3d11.dll and a BUILD.txt.
+
+
+1. WHAT TO CHANGE
+-----------------
+
+Replace only d3d11.dll in the game's mod folder. Change nothing else.
+First, keep a copy of your original d3d11.dll somewhere safe, so you
+can go back to normal later.
+
+
+2. BEFORE EVERY RUN
+-------------------
+
+Close the game. Delete everything inside the ShaderCache folder.
+Leave the ShaderFixes and Mods folders alone.
+Every DLL change starts a new run, so do this before each one.
+
+
+3. SETTINGS IN d3dx.ini
+-----------------------
+
+Open d3dx.ini in a text editor. A line that starts with ; does nothing.
+To use a setting, delete the ; at the start of its line, then set the
+value.
+
+Values: 0 = off, 1 = on. log_level takes one of: disabled, warning, info,
+debug.
+
+BASE settings (runs A, B and the runs in section 5):
+  [Rendering]
+  cache_shaders = 0
+  async_frame_budget = 0
+  async_shader_regex = 0
+  async_resource_load = 0
+  disable_shader_regex_cache = 0
+  [Logging]
+  log_level = debug
+
+ASYNC settings (run C only):
+  [Rendering]
+  cache_shaders = 1
+  async_frame_budget = 0
+  async_shader_regex = 1
+  async_resource_load = 1
+  disable_shader_regex_cache = 0
+  [Logging]
+  log_level = debug
+
+async_frame_budget = 0 means no limit. Keep it at 0 for both sets.
+
+
+4. ONE RUN
+----------
+
+A run is three launches with the same DLL and settings. Do not clear the
+cache between the launches of one run.
+
+  1. Close the game. Delete everything inside ShaderCache.
+  2. Put the DLL and the settings for this run in place.
+  3. Start the game. This is launch 1. Do the checks below.
+  4. Close the game. Copy d3d11_log.txt (it is next to d3d11.dll), and
+     name the copy as in section 7. Only then go on.
+  5. Start the game again, without clearing ShaderCache. This is launch 2.
+     Check, then copy the log again.
+  6. Do the same for launch 3.
+
+Checks at every launch, one character at a time:
+  - Hiyuki.
+  - Two or three other characters with RabbitFX mods.
+  - One character with a mod that does not use RabbitFX.
+For each one, write OK, or BROKEN if any texture is missing, wrong or
+garbled.
+
+
+5. ORDER OF RUNS
+----------------
+
+Run A: folder 1-main, BASE settings.
+Run B: folder 2-all-off, BASE settings.
+
+Then, depending on the results:
+
+- A is good: run C: folder 1-main, ASYNC settings. Then stop.
+
+- A is broken and B is good: run these with BASE settings, in this
+  order: 3-direct-binds, 4-no-override-cache, 5-no-jit. Stop at the
+  first one that is good.
+
+- A and B are both broken: run 1-main with BASE settings, but set
+  disable_shader_regex_cache = 1. If that run is still broken, use the
+  old builds from the zip 0tmpp8b.zip, folder other/, BASE settings.
+  The old builds ignore settings they do not know. Start with
+  other/07-sound-engine.
+    - 07 good: go later: other/10-fix-hash-and-layout, then
+      other/11-perf-region-hash-cache, then other/12-perf-stage-override.
+    - 07 broken: go earlier: other/04-perf-hot-path. If 04 is good, try
+      other/05-perf-drop-slot-cache-batches. If 04 is broken, try
+      other/03-fix-dxbc-validation-stacked.
+  Do not use other/01-diagnostics-logging-profiling. It may crash.
+  Stop at the first build whose result is the opposite of the one before.
+
+- A changes between its launches: count run A as broken, and write
+  down which launches were bad.
+
+If every run is broken, or the disable_shader_regex_cache run is good,
+stop and send the results back.
+
+
+6. RESULTS TABLE
+----------------
+
+Write OK, BROKEN or - (not tested) in each box. Make one row per launch.
+
+Run  Launch  DLL folder   Settings  Hiyuki  Others  Non-RabbitFX  Notes
+A    1       1-main       BASE
+A    2       1-main       BASE
+A    3       1-main       BASE
+
+
+7. SEND BACK
+------------
+
+- The filled-in table.
+- d3d11_log.txt from each launch, copied before the next launch. Name it
+  with the run letter, the folder and the launch number, such as
+  A-1-main-launch1.txt. For the old builds, replace each / in the folder
+  name with -.
+- A screenshot of each BROKEN launch.
