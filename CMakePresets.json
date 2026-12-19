@@ -1,0 +1,122 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "windows-base",
+      "hidden": true,
+      "displayName": "Windows base (VS 2022, x64)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/cmake",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release;Zip Release",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded$<$<CONFIG:Debug>:Debug>",
+        "XXMI_BUILD_TESTS": "OFF",
+        "XXMI_SANITIZERS": "OFF"
+      }
+    },
+    {
+      "name": "windows-debug",
+      "inherits": "windows-base",
+      "displayName": "Windows Debug"
+    },
+    {
+      "name": "windows-release",
+      "inherits": "windows-base",
+      "displayName": "Windows Release"
+    },
+    {
+      "name": "windows-zip-release",
+      "inherits": "windows-base",
+      "displayName": "Windows Zip Release"
+    },
+    {
+      "name": "windows-zip-release-injector",
+      "inherits": "windows-base",
+      "displayName": "Windows Zip Release 3dmloader (ClangCL)",
+      "toolset": "ClangCL",
+      "binaryDir": "${sourceDir}/build/cmake-injector",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Zip Release"
+      }
+    },
+    {
+      "name": "portable-base",
+      "hidden": true,
+      "displayName": "Portable base (host toolchain, tests, sanitizers)",
+      "cacheVariables": {
+        "XXMI_BUILD_TESTS": "ON",
+        "XXMI_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "portable-gcc",
+      "inherits": "portable-base",
+      "displayName": "Portable g++",
+      "binaryDir": "${sourceDir}/build/portable-gcc",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++"
+      }
+    },
+    {
+      "name": "portable-clang",
+      "inherits": "portable-base",
+      "displayName": "Portable clang++",
+      "binaryDir": "${sourceDir}/build/portable-clang",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-debug",
+      "configurePreset": "windows-debug",
+      "displayName": "Build Debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release",
+      "displayName": "Build Release",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-zip-release",
+      "configurePreset": "windows-zip-release",
+      "displayName": "Build Zip Release",
+      "configuration": "Zip Release"
+    },
+    {
+      "name": "windows-zip-release-injector",
+      "configurePreset": "windows-zip-release-injector",
+      "displayName": "Build Zip Release 3dmloader",
+      "configuration": "Zip Release",
+      "targets": ["xxmi_3dmloader"]
+    },
+    {
+      "name": "portable-gcc",
+      "configurePreset": "portable-gcc",
+      "displayName": "Build portable g++"
+    },
+    {
+      "name": "portable-clang",
+      "configurePreset": "portable-clang",
+      "displayName": "Build portable clang++"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "portable-gcc",
+      "configurePreset": "portable-gcc",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "portable-clang",
+      "configurePreset": "portable-clang",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
