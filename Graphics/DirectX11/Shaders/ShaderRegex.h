@@ -1,12 +1,10 @@
 #pragma once
 
 #include "CommandList.h"
-
 #include <map>
 #include <set>
 #include <string>
 #include <vector>
-
 #include <pcre2.h>
 
 enum class ShaderRegexCache {
@@ -150,3 +148,5 @@ extern std::vector<ShaderRegexGroup*> shader_regex_group_index;
 // This hash is of all ShaderRegex sections and is used to determine if a
 // cached shader is still valid and to avoid discarding regex patched shaders:
 extern uint32_t shader_regex_hash;
+
+bool get_shader_bindings_from_bytecode(const void* data, size_t size, ShaderBindings* out_bindings);

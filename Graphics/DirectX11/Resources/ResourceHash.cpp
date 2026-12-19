@@ -1,4 +1,4 @@
-#include "ResourceHash.h"
+#include "Graphics/DirectX11/Resources/ResourceHash.h"
 
 #include <INITGUID.h>
 #include "log.h"

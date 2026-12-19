@@ -19,7 +19,7 @@
 #include "crc32c.h"
 #include "util_min.h"
 
-#include "D3D_Shaders\stdafx.h"
+#include "D3D_Shaders/stdafx.h"
 
 // Sets the threshold for warning about IniParams size. The larger IniParams is
 // the more CPU -> GPU bandwidth we will require to update it, so we want to

@@ -1,4 +1,4 @@
-#include "lock.h"
+#include "Platform/Windows/Os/lock.h"
 #include "overlay.h"
 
 #include <psapi.h>
@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "ReShadeRuntime.hpp"
+#include "Platform/Windows/Os/ReShadeRuntime.hpp"
 
 // This implements a lock dependency checker to detect possible deadlock
 // scenarios even if no deadlock was actually hit. It is inspired by the

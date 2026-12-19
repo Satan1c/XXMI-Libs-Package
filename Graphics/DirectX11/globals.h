@@ -8,17 +8,18 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <memory>
-
 #include "DllMain.h"
 #include "DirectXMath.h"
-#include "util.h"
-#include "DecompileHLSL.h"
-
+#include "Graphics/DirectX11/util.h"
+#include "HLSLDecompiler/DecompileHLSL.h"
 #include "ResourceHash.h"
 #include "ShaderRegex.h"
 #include "CommandList.h"
 #include "profiling.h"
 #include "lock.h"
+#include <Windows.h>
+#include "util_min.h"
+#include <dxgi1_2.h>
 
 extern HMODULE migoto_handle;
 
@@ -822,3 +823,5 @@ static inline TextureOverrideMap::iterator lookup_textureoverride(uint32_t hash)
 {
 	return Profiling::lookup_map(G->mTextureOverrideMap, hash, &Profiling::textureoverride_lookup_overhead);
 }
+
+void InitializeDLL();

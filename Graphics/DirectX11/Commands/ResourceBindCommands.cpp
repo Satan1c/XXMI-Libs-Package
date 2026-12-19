@@ -1,9 +1,7 @@
-#include "BindHazards.h"
-
+#include "Graphics/DirectX11/Commands/PendingBinds.h"
 #include <cwchar>
 #include <typeinfo>
-
-#include "CommandList.h"
+#include "Graphics/DirectX11/Commands/CommandList.h"
 
 struct SlotDescription {
 	std::wstring name;

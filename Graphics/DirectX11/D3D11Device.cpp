@@ -7,14 +7,14 @@
 #include <d3d11_4.h>
 
 #include "log.h"
-#include "util.h"
+#include "Graphics/DirectX11/util.h"
 #include "shader.h"
-#include "DecompileHLSL.h"
+#include "HLSLDecompiler/DecompileHLSL.h"
 #include "HackerContext.h"
 #include "HackerSwapChain.h"
 
 #include "SpriteFont.h"
-#include "D3D_Shaders\stdafx.h"
+#include "D3D_Shaders/stdafx.h"
 #include "ResourceHash.h"
 #include "ShaderRegex.h"
 #include "CommandList.h"

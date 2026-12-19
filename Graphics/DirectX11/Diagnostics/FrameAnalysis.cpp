@@ -3,7 +3,7 @@
 
 #include "lock.h"
 
-#include "FrameAnalysis.h"
+#include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Globals.h"
 #include "input.h"
 

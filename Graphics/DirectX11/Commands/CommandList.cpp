@@ -2,7 +2,7 @@
 // version of LockResourceCreationMode:
 #include "lock.h"
 
-#include "CommandList.h"
+#include "Graphics/DirectX11/Commands/CommandList.h"
 
 #include <DDSTextureLoader.h>
 #include <algorithm>
@@ -15,7 +15,7 @@
 #include <system_error>
 #include "HackerDevice.h"
 #include "HackerContext.h"
-#include "Override.h"
+#include "Graphics/DirectX11/Commands/Override.h"
 #include "IniHandler.h"
 #include "profiling.h"
 #include "Hunting.h"

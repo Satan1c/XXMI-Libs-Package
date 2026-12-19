@@ -2,7 +2,7 @@
 //
 
 #include "stdafx.h"
-#include "Injector.h"
+#include "Injector/Injector.h"
 #include "util_min.h"
 
 #include <windows.h>

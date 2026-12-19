@@ -1,4 +1,4 @@
-#include "cursor.h"
+#include "Platform/Windows/Os/cursor.h"
 
 #include <windows.h>
 #include <atomic>
@@ -6,7 +6,7 @@
 
 #include "log.h"
 #include "globals.h"
-#include "ReShadeRuntime.hpp"
+#include "Platform/Windows/Os/ReShadeRuntime.hpp"
 
 #pragma region State
 

@@ -1,4 +1,4 @@
-#include "Hunting.h"
+#include "Graphics/DirectX11/Diagnostics/Hunting.h"
 
 #include <string>
 #include <sstream>
@@ -8,14 +8,14 @@
 #include "wincodec.h"
 
 #include "util.h"
-#include "DecompileHLSL.h"
+#include "HLSLDecompiler/DecompileHLSL.h"
 #include "Input.h"
 #include "Globals.h"
 #include "IniHandler.h"
-#include "D3D_Shaders\stdafx.h"
+#include "D3D_Shaders/stdafx.h"
 #include "CommandList.h"
-#include "profiling.h"
-#include "FrameAnalysis.h"
+#include "Graphics/DirectX11/Diagnostics/profiling.h"
+#include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "ShaderRegex.h"
 
 // bo3b: For this routine, we have a lot of warnings in x64, from converting a size_t result into the needed

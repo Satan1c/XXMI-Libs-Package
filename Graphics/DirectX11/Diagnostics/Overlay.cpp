@@ -1,7 +1,7 @@
 // This Overlay class is to encapsulate all the on-screen drawing code,
 // including creating and using the DirectXTK code.
 
-#include "Overlay.h"
+#include "Graphics/DirectX11/Diagnostics/Overlay.h"
 
 #include <DirectXColors.h>
 //#include <StrSafe.h>
@@ -12,7 +12,7 @@
 #include "log.h"
 #include "version.h"
 #include "Globals.h"
-#include "profiling.h"
+#include "Graphics/DirectX11/Diagnostics/profiling.h"
 
 #include "HackerDevice.h"
 #include "HackerContext.h"

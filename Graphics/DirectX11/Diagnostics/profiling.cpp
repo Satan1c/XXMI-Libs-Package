@@ -1,4 +1,4 @@
-#include "profiling.h"
+#include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "globals.h"
 
 #include <algorithm>
