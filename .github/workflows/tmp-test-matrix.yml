@@ -1,0 +1,132 @@
+name: Regression test matrix
+
+on:
+  push:
+    branches:
+      - tmp/test-matrix
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - folder: 1-main
+            ref: tmp/test-1-main
+            switched_off: nothing, this is the base commit
+          - folder: 2-all-off
+            ref: tmp/test-2-all-off
+            switched_off: immediate resource binds, shader override cache and regex JIT
+          - folder: 3-direct-binds
+            ref: tmp/test-3-direct-binds
+            switched_off: immediate resource binds are never recorded, always issued directly
+          - folder: 4-no-override-cache
+            ref: tmp/test-4-no-override-cache
+            switched_off: shader override cache, every draw resolves its override
+          - folder: 5-no-jit
+            ref: tmp/test-5-no-jit
+            switched_off: regex JIT, matches run in the PCRE2 interpreter
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+          submodules: recursive
+
+      # windows-2022 has no make on PATH (MSYS2 is installed but not added).
+      - name: Install GNU make
+        run: choco install make --version=4.4.1 -y --no-progress
+
+      # No commit in the key: every leg needs the same dependencies, so all
+      # legs and later runs share one binary cache.
+      - name: Cache vcpkg binary packages
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: .vcpkg-binary-cache
+          key: vcpkg-win2022-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-overlays/triplets/**') }}
+          restore-keys: |
+            vcpkg-win2022-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-overlays/triplets/**') }}
+
+      # generate-version.ps1 derives the DLL version from the nearest v* tag,
+      # counting commits in the fetched history. The fork carries no tags, so
+      # take them from upstream; they are fetched, not pushed.
+      - name: Fetch upstream version tags
+        run: git fetch --no-tags https://github.com/SpectrumQT/XXMI-Libs-Package.git "refs/tags/v*:refs/tags/v*"
+
+      - name: Restore dependencies
+        shell: pwsh
+        env:
+          VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-binary-cache,readwrite"
+        run: ./tools/restore-deps.ps1
+
+      - name: Generate version header
+        shell: pwsh
+        run: ./tools/generate-version.ps1 -VersionFile ./Graphics/Common/version.h -OutputFile ./Graphics/Common/version.generated.h
+
+      # The restore and version steps above already ran, so CMake skips its
+      # own copies of them.
+      - name: Build d3d11.dll
+        env:
+          WIN_FLAGS: "-DXXMI_SKIP_DEPS_RESTORE=ON -DXXMI_SKIP_VERSION_GEN=ON"
+        run: make d3d11 WIN_PRESET=windows-zip-release
+
+      - name: Stage test package
+        shell: pwsh
+        env:
+          FOLDER: ${{ matrix.folder }}
+          REF: ${{ matrix.ref }}
+          SWITCHED_OFF: ${{ matrix.switched_off }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dll = './x64/Zip Release/d3d11.dll'
+          if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "d3d11.dll was not produced." }
+          $commit = git rev-parse HEAD
+          New-Item -ItemType Directory -Force -Path './test-package' | Out-Null
+          Copy-Item -LiteralPath $dll -Destination './test-package'
+          @(
+            "folder: $env:FOLDER",
+            "ref: $env:REF",
+            "commit: $commit",
+            "switched off: $env:SWITCHED_OFF"
+          ) | Set-Content -LiteralPath './test-package/BUILD.txt' -Encoding ascii
+
+      - name: Upload test package
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: ${{ matrix.folder }}
+          path: ./test-package
+          if-no-files-found: error
+          retention-days: 30
+
+  bundle:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: tmp/test-matrix
+
+      - name: Download test packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: ./bundle
+
+      - name: Add TESTING.txt
+        run: cp ./TESTING.txt ./bundle/TESTING.txt
+
+      - name: Upload regression bundle
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: XXMI-regression-test
+          path: ./bundle
+          if-no-files-found: error
+          retention-days: 30
