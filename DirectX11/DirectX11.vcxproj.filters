@@ -79,6 +79,9 @@
     <ClCompile Include="SoundWav.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="ErrorText.cpp">
+      <Filter>Utilities</Filter>
+    </ClCompile>
     <ClCompile Include="FrameAnalysis.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
@@ -283,6 +286,9 @@
     </ClInclude>
     <ClInclude Include="SoundWav.h">
       <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="ErrorText.h">
+      <Filter>Utilities</Filter>
     </ClInclude>
     <ClInclude Include="FrameAnalysis.h">
       <Filter>COM Wrappers</Filter>
