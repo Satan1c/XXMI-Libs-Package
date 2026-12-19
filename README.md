@@ -19,7 +19,7 @@ XXMI DLL significantly extends the original 3DMigoto INI scripting system with n
 - **Filters:** Content-based texture identification and replacement using dHash, configurable confidence and format restrictions.
 - **Input Layouts:** Vertex element format and offset overrides.
 
-**Documentation:** [Expressions](docs/ini-language-extensions/expressions/README.md) · [Variables](docs/ini-language-extensions/variables/README.md) · [Commands](docs/ini-language-extensions/commands/README.md) · [Command Lists](docs/ini-language-extensions/command-lists/README.md) · [Runtime Parameters](docs/ini-language-extensions/parameters/README.md) · [Resources](docs/ini-language-extensions/resources/README.md) · [Input Layouts](docs/ini-language-extensions/input-layouts/README.md) · [Filters](docs/ini-language-extensions/filters/README.md) · [Pools](docs/ini-language-extensions/pools/README.md) · [Examples](docs/ini-language-extensions/examples/README.md)
+**Documentation:** [Expressions](docs/scripting/ini/expressions/README.md) · [Variables](docs/scripting/ini/variables/README.md) · [Commands](docs/scripting/ini/commands/README.md) · [Command Lists](docs/scripting/ini/command-lists/README.md) · [Runtime Parameters](docs/scripting/ini/parameters/README.md) · [Resources](docs/scripting/ini/resources/README.md) · [Input Layouts](docs/scripting/ini/input-layouts/README.md) · [Filters](docs/scripting/ini/filters/README.md) · [Pools](docs/scripting/ini/pools/README.md) · [Examples](docs/scripting/ini/examples/README.md)
 
 ## Runtime and Compatibility
 
