@@ -21,10 +21,10 @@ jobs:
             switched_off: nothing, this is the base commit
           - folder: 2-all-off
             ref: tmp/test-2-all-off
-            switched_off: immediate resource binds, shader override cache and regex JIT
+            switched_off: delayed script binds, shader override cache and regex JIT
           - folder: 3-direct-binds
             ref: tmp/test-3-direct-binds
-            switched_off: immediate resource binds are never recorded, always issued directly
+            switched_off: delayed script binds, every script bind is issued immediately
           - folder: 4-no-override-cache
             ref: tmp/test-4-no-override-cache
             switched_off: shader override cache, every draw resolves its override
