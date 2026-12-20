@@ -1,0 +1,57 @@
+// tests/core/PageVersionedCacheTests.cpp
+#include "Core/Containers.h"
+#include "tests/test_support.h"
+
+#include <cstdint>
+
+using namespace xxmi;
+
+namespace {
+struct TestKey {
+	uint32_t offset;
+	uint32_t size;
+	bool operator==(const TestKey &) const = default;
+};
+struct TestKeyHasher {
+	size_t operator()(const TestKey &k) const { return (static_cast<uint64_t>(k.offset) << 32) | k.size; }
+};
+}
+
+int main()
+{
+	PageVersionedCache<TestKey, TestKeyHasher> cache;
+	cache.Initialize(65536); // 256 pages -> cache capacity 2
+
+	// Add + Get round-trip:
+	cache.Add({ .offset = 0, .size = 64 }, 0xAAAA);
+	EXPECT_EQ(cache.Get({ .offset = 0, .size = 64 }), static_cast<uint32_t>(0xAAAA));
+	EXPECT_EQ(cache.Get({ .offset = 64, .size = 64 }), static_cast<uint32_t>(0)); // different key
+
+	// Out-of-range page is ignored:
+	cache.Add({ .offset = 100000, .size = 64 }, 0xBBBB);
+	EXPECT_EQ(cache.Get({ .offset = 100000, .size = 64 }), static_cast<uint32_t>(0));
+
+	// Invalidate a page bumps its version -> that page's entries go stale:
+	cache.Invalidate(0, 256);
+	EXPECT_EQ(cache.Get({ .offset = 0, .size = 64 }), static_cast<uint32_t>(0)); // page 0 invalidated
+
+	// Entries in OTHER pages survive:
+	cache.Add({ .offset = 300, .size = 64 }, 0xCCCC); // page 1
+	cache.Invalidate(0, 256);       // page 0 only
+	EXPECT_EQ(cache.Get({ .offset = 300, .size = 64 }), static_cast<uint32_t>(0xCCCC)); // page 1 untouched
+
+	// Clear resets everything:
+	cache.Clear();
+	EXPECT_EQ(cache.GetSize(), static_cast<size_t>(0));
+	EXPECT_EQ(cache.Get({ .offset = 300, .size = 64 }), static_cast<uint32_t>(0));
+
+	// Re-Initialize with the same size clears; with a new size re-pages:
+	cache.Initialize(65536);
+	cache.Add({ .offset = 0, .size = 64 }, 0x1111);
+	cache.Initialize(131072); // new size -> re-page, cache cleared
+	EXPECT_EQ(cache.GetSize(), static_cast<size_t>(0));
+	cache.Add({ .offset = 1500, .size = 64 }, 0x2222); // page 5 now exists
+	EXPECT_EQ(cache.Get({ .offset = 1500, .size = 64 }), static_cast<uint32_t>(0x2222));
+
+	return 0;
+}

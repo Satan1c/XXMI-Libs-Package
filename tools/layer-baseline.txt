@@ -1,0 +1,31 @@
+[edges]
+# Known violations of LAYER_RULES, to be removed by moving the code:
+# The standalone decompiler tool takes its helpers from the DirectX11 backend.
+HLSLDecompiler/cmd_Decompiler/cmd_Decompiler.cpp -> Graphics/DirectX11/util.h
+
+[unresolved]
+# Quoted includes that resolve to no file in this checkout: vcpkg
+# (DirectXTK, DirectXMath) and Windows SDK headers, the generated
+# version.generated.h, and the system headers written in quotes
+# (the C headers in BinaryDecompiler, D3D_Shaders and HLSLDecompiler).
+BinaryDecompiler/decode.cpp -> stdio.h
+BinaryDecompiler/decode.cpp -> stdlib.h
+BinaryDecompiler/decodeDX9.cpp -> stdio.h
+BinaryDecompiler/decodeDX9.cpp -> stdlib.h
+BinaryDecompiler/internal_includes/debug.h -> assert.h
+D3D_Shaders/Assembler.cpp -> float.h
+D3D_Shaders/stdafx.h -> D3DCompiler.h
+D3D_Shaders/stdafx.h -> stdint.h
+Graphics/Common/version.h -> version.generated.h
+Graphics/DirectX11/Diagnostics/Hunting.cpp -> ScreenGrab.h
+Graphics/DirectX11/Diagnostics/Hunting.cpp -> wincodec.h
+Graphics/DirectX11/Diagnostics/Overlay.cpp -> SimpleMath.h
+Graphics/DirectX11/Diagnostics/Overlay.cpp -> SpriteBatch.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> CommonStates.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> Effects.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> PrimitiveBatch.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> SpriteBatch.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> SpriteFont.h
+Graphics/DirectX11/Diagnostics/Overlay.h -> VertexTypes.h
+Graphics/DirectX11/globals.h -> DirectXMath.h
+HLSLDecompiler/DecompileHLSL.cpp -> assert.h

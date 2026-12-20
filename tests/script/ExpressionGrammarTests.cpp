@@ -1,0 +1,326 @@
+// Expression grammar: precedence, associativity, edge arithmetic,
+// constant folding and parse errors, through the same registry the backends fill.
+#include "Core/Expressions/Expressions.h"
+#include "Core/State/CoreState.h"
+#include "Script/Expressions/ExpressionParser.h"
+#include "tests/test_support.h"
+
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <string>
+
+using namespace xxmi;
+
+static CoreState state;
+
+CoreState &core_state()
+{
+	return state;
+}
+
+static OperandRegistry registry;
+
+static ExpressionParseResult parse(const std::wstring &expression, VariableScope *scope = nullptr)
+{
+	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = scope};
+
+	return ParseExpression(expression, registry, context);
+}
+
+static float value_of(const std::wstring &expression)
+{
+	const ExpressionParseResult result = parse(expression);
+
+	EXPECT_TRUE(result.node != nullptr);
+	return result.node->evaluate(nullptr);
+}
+
+static bool same_bits(const float a, const float b)
+{
+	return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b);
+}
+
+static void test_precedence_and_associativity()
+{
+	struct Case {
+		const wchar_t *expression;
+		float expected;
+	};
+
+	const Case cases[] = {
+		{.expression = L"1 + 2 * 3", .expected = 7},
+		{.expression = L"(1 + 2) * 3", .expected = 9},
+		{.expression = L"2 * (3 + 4)", .expected = 14},
+		{.expression = L"((1))", .expected = 1},
+		// Left-associative binary operators:
+		{.expression = L"10 - 4 - 3", .expected = 3},
+		{.expression = L"100 / 10 / 5", .expected = 2},
+		{.expression = L"5 > 3 > 1", .expected = 0},
+		// The exponent is right-associative:
+		{.expression = L"2 ** 3 ** 2", .expected = 512},
+		// Unary operators bind tighter than the exponent, so 4**-1 works:
+		{.expression = L"4 ** -1", .expected = 0.25f},
+		{.expression = L"-2 ** 2", .expected = 4},
+		{.expression = L"2 * -3", .expected = -6},
+		{.expression = L"- - 3", .expected = 3},
+		{.expression = L"!0 + 1", .expected = 2},
+		{.expression = L"~0", .expected = -1},
+		{.expression = L"7 % 4", .expected = 3},
+		{.expression = L"7 // 2", .expected = 3},
+		// Additive binds tighter than shift, shift tighter than relational:
+		{.expression = L"1 + 2 << 1", .expected = 6},
+		{.expression = L"1 << 2 < 5", .expected = 1},
+		{.expression = L"1 < 2 == 1", .expected = 1},
+		{.expression = L"6 & 3", .expected = 2},
+		{.expression = L"6 | 1", .expected = 7},
+		{.expression = L"6 ^ 3", .expected = 5},
+		// Bitwise and binds tighter than xor, xor than or:
+		{.expression = L"1 | 6 ^ 3 & 2", .expected = 5},
+		// Logical and binds tighter than or:
+		{.expression = L"1 || 0 && 0", .expected = 1},
+		{.expression = L"(1 || 0) && 0", .expected = 0},
+		{.expression = L"3 == 3.0", .expected = 1},
+		{.expression = L"3 != 3", .expected = 0},
+	};
+
+	for (const auto &[expression, expected] : cases) {
+		const float actual = value_of(expression);
+		if (!(actual == expected))
+			std::fprintf(stderr, "expression %ls gave %f, expected %f\n", expression, actual, expected);
+		EXPECT_TRUE(actual == expected);
+	}
+}
+
+static void test_functions()
+{
+	EXPECT_TRUE(value_of(L"abs(-3)") == 3.0f);
+	EXPECT_TRUE(value_of(L"floor(2.7)") == 2.0f);
+	EXPECT_TRUE(value_of(L"ceil(2.1)") == 3.0f);
+	EXPECT_TRUE(value_of(L"round(2.5)") == 3.0f);
+	EXPECT_TRUE(value_of(L"sign(-5)") == -1.0f);
+	EXPECT_TRUE(value_of(L"saturate(2)") == 1.0f);
+	EXPECT_TRUE(value_of(L"sqrt(16)") == 4.0f);
+	EXPECT_TRUE(value_of(L"frac(2.25)") == 0.25f);
+	EXPECT_TRUE(value_of(L"countbits(7)") == 3.0f);
+	EXPECT_TRUE(value_of(L"abs(1 - 4) * 2") == 6.0f);
+	EXPECT_TRUE(value_of(L"random(0)") == 0.0f);
+}
+
+static void test_division_and_comparison_edges()
+{
+	EXPECT_TRUE(std::isinf(value_of(L"1 / 0")) && value_of(L"1 / 0") > 0);
+	EXPECT_TRUE(std::isinf(value_of(L"-1 / 0")) && value_of(L"-1 / 0") < 0);
+	EXPECT_TRUE(std::isnan(value_of(L"0 / 0")));
+	EXPECT_TRUE(std::isinf(value_of(L"1 // 0")));
+	EXPECT_TRUE(std::isnan(value_of(L"5 % 0")));
+	EXPECT_TRUE(value_of(L"1 / 0 > 5") == 1.0f);
+
+	// NaN compares unequal to itself, even through the same expression:
+	EXPECT_TRUE(value_of(L"0 / 0 == 0 / 0") == 0.0f);
+	EXPECT_TRUE(value_of(L"0 / 0 != 0 / 0") == 1.0f);
+
+	// The triple forms compare bit patterns, which tells -0 from +0:
+	EXPECT_TRUE(value_of(L"0 == -0") == 1.0f);
+	EXPECT_TRUE(value_of(L"0 === -0") == 0.0f);
+	EXPECT_TRUE(value_of(L"0 !== -0") == 1.0f);
+	EXPECT_TRUE(value_of(L"1 === 1") == 1.0f);
+	EXPECT_TRUE(same_bits(value_of(L"-0"), -0.0f));
+}
+
+static void test_operands_and_context()
+{
+	state.timing.gTime = 5;
+	state.timing.frame_no = 7;
+	state.runtime.mResolutionInfo.width = 1920;
+	state.runtime.mResolutionInfo.height = 1080;
+
+	EXPECT_TRUE(value_of(L"time + frame_number") == 12.0f);
+	EXPECT_TRUE(value_of(L"res_width / res_height * 9") > 15.9f);
+	EXPECT_TRUE(value_of(L"sli + stereo_active + stereo_available") == 0.0f);
+
+	// Operands that need a command list are not readable outside of one:
+	const ExpressionParseResult outside = parse(L"fps");
+	EXPECT_TRUE(outside.node == nullptr);
+	EXPECT_TRUE(outside.error == L"Unrecognised identifier: fps");
+
+	VariableScope scope;
+	scope.emplace_front();
+	EXPECT_TRUE(parse(L"fps + frame_time", &scope).node != nullptr);
+
+	ScriptVariable variable(L"$a", 3.0f, VariableFlags::NONE);
+	scope.front()[L"$a"] = &variable;
+	const ExpressionParseResult read = parse(L"$a * 2", &scope);
+	EXPECT_TRUE(read.node != nullptr);
+	EXPECT_TRUE(read.node->evaluate(nullptr) == 6.0f);
+
+	variable.fval = 4.0f;
+	EXPECT_TRUE(read.node->evaluate(nullptr) == 8.0f);
+}
+
+static std::shared_ptr<OperandNode> make_kind_constant(const uint32_t kind)
+{
+	return std::make_shared<ConstantNode>(static_cast<float>(kind));
+}
+
+static void test_duplicate_keywords()
+{
+	OperandRegistry duplicated;
+	duplicated.add_keyword(L"dup", make_kind_constant, 1);
+	duplicated.add_keyword(L"DUP", make_kind_constant, 2);
+
+	EXPECT_EQ(duplicated.duplicate_keywords().size(), static_cast<size_t>(1));
+
+	// The first registration is the one kept:
+	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
+	const ExpressionParseResult result = ParseExpression(L"dup", duplicated, context);
+	EXPECT_TRUE(result.node != nullptr);
+	EXPECT_TRUE(result.node->evaluate(nullptr) == 1.0f);
+}
+
+static std::shared_ptr<OperandNode> resolve_resource_target(const std::wstring &token, const OperandContext &)
+{
+	if (token.compare(0, 9, L"resource\\"))
+		return nullptr;
+
+	return std::make_shared<ConstantNode>(9.0f);
+}
+
+// A keyword matches only a whole token: a token that is a prefix of a keyword,
+// or that the keyword is a prefix of, is not that keyword.
+static void test_keyword_whole_token()
+{
+	state.timing.gTime = 5;
+	state.timing.gFrameTime = 9;
+
+	EXPECT_TRUE(value_of(L"time") == 5.0f);
+	EXPECT_TRUE(parse(L"tim").node == nullptr);
+	EXPECT_TRUE(parse(L"timer").node == nullptr);
+	EXPECT_TRUE(parse(L"frame_").node == nullptr);
+
+	// Keywords that are prefixes of each other keep their own value:
+	OperandRegistry nested;
+	RegisterCoreOperands(nested);
+	nested.add_keyword(L"resource_filter", make_kind_constant, 7);
+	nested.add_keyword(L"resource_filter_x", make_kind_constant, 8);
+	nested.add_resolver(OperandStage::Target, resolve_resource_target);
+
+	VariableScope scope;
+	scope.emplace_front();
+	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = &scope};
+	const auto evaluate = [&](const wchar_t *expression) {
+		const ExpressionParseResult result = ParseExpression(expression, nested, context);
+
+		EXPECT_TRUE(result.node != nullptr);
+		return result.node->evaluate(nullptr);
+	};
+
+	EXPECT_TRUE(evaluate(L"resource_filter") == 7.0f);
+	EXPECT_TRUE(evaluate(L"resource_filter_x") == 8.0f);
+	EXPECT_TRUE(evaluate(L"time") == 5.0f);
+	EXPECT_TRUE(evaluate(L"frame_time") == 9.0f);
+
+	// `resource` is a prefix of the `resource_filter` keyword, but starts a custom resource:
+	EXPECT_TRUE(evaluate(L"resource\\ns\\name") == 9.0f);
+	EXPECT_TRUE(evaluate(L"resource\\ns\\name / 3") == 3.0f);
+	EXPECT_TRUE(evaluate(L"resource\\character\\gamepalette->size / 3") == 3.0f);
+}
+
+static void test_optimise_folding()
+{
+	state.hunting.hunting = HUNTING_MODE_DISABLED;
+
+	// Constants fold, and so do the Core operands that are constant while hunting is off:
+	ExpressionNodePtr folded = parse(L"1 + 2 * 3").node;
+	EXPECT_TRUE(optimise_expression(folded));
+	EXPECT_TRUE(dynamic_cast<ConstantNode *>(folded.get()) != nullptr);
+	EXPECT_TRUE(folded->evaluate(nullptr) == 7.0f);
+
+	folded = parse(L"hunting + frame_analysis + sli + 2", nullptr).node;
+	EXPECT_TRUE(folded == nullptr);
+
+	VariableScope scope;
+	scope.emplace_front();
+	folded = parse(L"hunting + frame_analysis + sli + stereo_active + 2", &scope).node;
+	EXPECT_TRUE(optimise_expression(folded));
+	EXPECT_TRUE(dynamic_cast<ConstantNode *>(folded.get()) != nullptr);
+	EXPECT_TRUE(folded->evaluate(nullptr) == 2.0f);
+
+	// Once hunting is on they read at run time and stay put:
+	state.hunting.hunting = 1;
+	ExpressionNodePtr live = parse(L"hunting + 2").node;
+	optimise_expression(live);
+	EXPECT_TRUE(dynamic_cast<OperatorNode *>(live.get()) != nullptr);
+	EXPECT_TRUE(live->evaluate(nullptr) == 3.0f);
+	state.hunting.hunting = HUNTING_MODE_DISABLED;
+
+	// Run-time operands are not folded, but the constants around them are:
+	ScriptVariable variable(L"$a", 3.0f, VariableFlags::NONE);
+	scope.front()[L"$a"] = &variable;
+	ExpressionNodePtr partial = parse(L"$a + 1 * 2", &scope).node;
+	EXPECT_TRUE(optimise_expression(partial));
+
+	const auto *const op = dynamic_cast<OperatorNode *>(partial.get());
+	EXPECT_TRUE(op != nullptr);
+	EXPECT_TRUE(dynamic_cast<ConstantNode *>(op->rhs.get()) != nullptr);
+	EXPECT_TRUE(dynamic_cast<ConstantNode *>(op->lhs.get()) == nullptr);
+	EXPECT_TRUE(partial->evaluate(nullptr) == 5.0f);
+
+	variable.fval = 10.0f;
+	EXPECT_TRUE(partial->evaluate(nullptr) == 12.0f);
+
+	// Time and variables only fold when the caller asks for it:
+	ExpressionNodePtr timed = parse(L"time * 2").node;
+	float result = 0;
+	EXPECT_FALSE(timed->static_evaluate(&result, false));
+	EXPECT_TRUE(timed->static_evaluate(&result, true));
+	EXPECT_TRUE(result == 10.0f);
+	EXPECT_FALSE(optimise_expression(timed));
+}
+
+static void expect_error(const std::wstring &expression, const std::wstring &message, const size_t pos)
+{
+	const ExpressionParseResult result = parse(expression);
+
+	if (result.node || result.error != message || result.error_pos != pos)
+		std::fprintf(stderr, "expression %ls: got \"%ls\" at %zu\n", expression.c_str(), result.error.c_str(), result.error_pos);
+
+	EXPECT_TRUE(result.node == nullptr);
+	EXPECT_TRUE(result.error == message);
+	EXPECT_EQ(result.error_pos, pos);
+}
+
+static void test_errors()
+{
+	expect_error(L"nosuchoperand", L"Unrecognised identifier: nosuchoperand", 0);
+	expect_error(L"1 + nosuchoperand", L"Unrecognised identifier: nosuchoperand", 4);
+	expect_error(L"$nosuchvariable", L"Variable not recognized: $nosuchvariable", 0);
+	expect_error(L"", L"Empty expression", 0);
+	expect_error(L"()", L"Empty expression", 0);
+	expect_error(L"1 +", L"Unexpected", 2);
+	expect_error(L"1 2", L"Unexpected identifier", 2);
+	expect_error(L"(1", L"Unmatched (", 0);
+	expect_error(L"1)", L"Unmatched )", 1);
+	expect_error(L"-()", L"Expression inside parentheses must not be empty", 0);
+}
+
+int main()
+{
+	RegisterCoreOperands(registry);
+
+	test_precedence_and_associativity();
+	test_functions();
+	test_division_and_comparison_edges();
+	test_operands_and_context();
+	test_duplicate_keywords();
+	test_keyword_whole_token();
+	test_optimise_folding();
+	test_errors();
+
+	// A registry nobody registered in knows no operands at all:
+	const OperandRegistry empty;
+	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
+	EXPECT_TRUE(ParseExpression(L"time", empty, context).node == nullptr);
+
+	return 0;
+}

@@ -1,0 +1,128 @@
+#include "Core/State/CoreState.h"
+#include "Core/Variables/Variables.h"
+#include "Script/Commands/CommandParsers.h"
+#include "tests/script/RecordingCommandFactory.h"
+#include "tests/script/RecordingParseEnvironment.h"
+#include "tests/test_support.h"
+
+#include <string>
+
+using namespace xxmi;
+
+static CoreState &state = core_state();
+
+namespace {
+
+const std::wstring ini_namespace = L"mod";
+
+const wchar_t *const section = L"CommandListTest";
+
+struct Lists {
+	ScriptProgram explicit_list, pre, post;
+
+	CommandListTargets Targets(const bool explicit_chosen = false)
+	{
+		return {explicit_chosen ? &explicit_list : nullptr, nullptr, &pre, &post};
+	}
+};
+
+bool Store(RecordingParseEnvironment &env, RecordingCommandFactory &factory, Lists &lists, const std::wstring &value)
+{
+	return ParseStoreCommand(section, L"store", value, &ini_namespace, lists.Targets(), env, factory);
+}
+
+void AddVariable(const wchar_t *name, const VariableFlags flags = VariableFlags::NONE)
+{
+	command_list_globals.insert({name, ScriptVariable(name, 0.0f, flags)});
+}
+
+}
+
+static void TestVariableDestination()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	AddVariable(L"$result");
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+
+	EXPECT_TRUE(Store(env, factory, lists, L"$result, resourcebuf, $offset + 4"));
+	EXPECT_EQ(factory.stores.size(), 1u);
+
+	const StoreSpec &spec = factory.stores[0];
+	EXPECT_TRUE(spec.section == section);
+	EXPECT_TRUE(spec.variable == &command_list_globals.find(L"$result")->second);
+	EXPECT_TRUE(!spec.pool_variable);
+	EXPECT_TRUE(spec.source.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE);
+	EXPECT_EQ(EvaluateParsed(*spec.offset), 14.0f);
+	EXPECT_EQ(lists.pre.commands.size(), 1u);
+	EXPECT_TRUE(lists.pre.commands[0]->ini_line == L"[CommandListTest] store = $result, resourcebuf, $offset + 4");
+}
+
+static void TestPoolVariableDestination()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	env.pools[L"poolfoo"].name = L"PoolFoo";
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+
+	EXPECT_TRUE(Store(env, factory, lists, L"$poolfoo[0], resourcebuf, 0"));
+	EXPECT_EQ(factory.stores.size(), 1u);
+	EXPECT_TRUE(!factory.stores[0].variable);
+	EXPECT_TRUE(factory.stores[0].pool_variable.has_value());
+	EXPECT_TRUE(factory.stores[0].pool_variable->pool == &env.pools[L"poolfoo"]);
+}
+
+static void TestRejectedLines()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	AddVariable(L"$result");
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+
+	EXPECT_TRUE(!Store(env, factory, lists, L"$missing, resourcebuf, 0"));
+	EXPECT_TRUE(!Store(env, factory, lists, L"$result resourcebuf, 0"));
+	EXPECT_TRUE(!Store(env, factory, lists, L"$result, nothing, 0"));
+	EXPECT_TRUE(!Store(env, factory, lists, L"$result, resourcebuf"));
+	EXPECT_TRUE(!Store(env, factory, lists, L"$result, resourcebuf, 0, 1"));
+	EXPECT_TRUE(factory.stores.empty());
+	EXPECT_EQ(env.warnings.size(), 5u);
+}
+
+static void TestBadOffsetReportsTheSyntaxError()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	AddVariable(L"$result");
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+
+	EXPECT_TRUE(!Store(env, factory, lists, L"$result, resourcebuf, bad"));
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].monospace);
+}
+
+static void TestListChoice()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	AddVariable(L"$result");
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+
+	EXPECT_TRUE(ParseStoreCommand(section, L"store", L"$result, resourcebuf, 0", &ini_namespace, lists.Targets(true), env, factory));
+	EXPECT_EQ(lists.explicit_list.commands.size(), 1u);
+	EXPECT_TRUE(lists.pre.commands.empty());
+}
+
+int main()
+{
+	TestVariableDestination();
+	TestPoolVariableDestination();
+	TestRejectedLines();
+	TestBadOffsetReportsTheSyntaxError();
+	TestListChoice();
+	return 0;
+}
