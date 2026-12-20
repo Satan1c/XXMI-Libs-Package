@@ -418,7 +418,8 @@ static void TestFormatNames()
 	EXPECT_TRUE(ParseOverride(&unknown));
 	EXPECT_TRUE(unknown.Format.op == FuzzyMatchOp::ALWAYS);
 	EXPECT_FALSE(warnings.empty());
-	EXPECT_TRUE(warnings[0].find(L"Unknown format") != std::wstring::npos);
+	EXPECT_TRUE(warnings[0].find(L"Unknown format \"NOT_A_FORMAT\" in match_format") != std::wstring::npos);
+	EXPECT_TRUE(warnings[0].find(L" - [TextureOverrideX]\n") != std::wstring::npos);
 }
 
 static void ExpectFlags(const wchar_t *key, const wchar_t *value, const FuzzyMatchOp op, const uint32_t val, const uint32_t mask)
@@ -571,6 +572,177 @@ static void TestFilterOptions()
 	EXPECT_TRUE(parsed.is_empty);
 }
 
+static bool Matches(const FuzzyMatch &match, const uint32_t value)
+{
+	return match.matches(value, TextureDesc(), FuzzyResolution(1920, 1080));
+}
+
+static FuzzyMatch ParseKey(const wchar_t *key, const wchar_t *value, const bool expect_warning = false)
+{
+	Reset();
+	Add(L"TextureOverrideX", key, value);
+
+	FuzzyResourceMatch fuzzy;
+	ParseOverride(&fuzzy);
+	EXPECT_EQ(!warnings.empty(), expect_warning);
+
+	if (std::wstring(key) == L"match_width")
+		return fuzzy.Width;
+	if (std::wstring(key) == L"match_format")
+		return fuzzy.Format;
+	if (std::wstring(key) == L"match_usage")
+		return fuzzy.Usage;
+	if (std::wstring(key) == L"match_bind_flags")
+		return fuzzy.BindFlags;
+	return fuzzy.Width;
+}
+
+static void TestListsAndRanges()
+{
+	FuzzyMatch width = ParseKey(L"match_width", L"256 | 512 | 1024");
+	EXPECT_TRUE(Matches(width, 512));
+	EXPECT_FALSE(Matches(width, 511));
+
+	width = ParseKey(L"match_width", L">= 256 & <= 1024");
+	EXPECT_TRUE(Matches(width, 256));
+	EXPECT_FALSE(Matches(width, 2048));
+
+	width = ParseKey(L"match_width", L"256:1024 | 4096");
+	EXPECT_TRUE(Matches(width, 1024));
+	EXPECT_TRUE(Matches(width, 4096));
+	EXPECT_FALSE(Matches(width, 2048));
+
+	width = ParseKey(L"match_width", L"256:2048 & !1024");
+	EXPECT_TRUE(Matches(width, 2048));
+	EXPECT_FALSE(Matches(width, 1024));
+
+	// Field operands are still terms, so a range can use them.
+	width = ParseKey(L"match_width", L"width / 2 : width");
+	EXPECT_TRUE(Matches(width, 512));
+	EXPECT_FALSE(Matches(width, 2048));
+
+	width = ParseKey(L"match_width", L"res_width | width * 2");
+	EXPECT_TRUE(Matches(width, 1920));
+	EXPECT_TRUE(Matches(width, 2048));
+}
+
+static void TestListErrorsMatchNothing()
+{
+	for (const wchar_t *text : {L"1024:256", L"1 | | 2", L"256 | abc", L"1:2:3", L"256:", L">= 1 : 5"}) {
+		const FuzzyMatch width = ParseKey(L"match_width", text, true);
+		EXPECT_TRUE(width.op == FuzzyMatchOp::NEVER);
+		EXPECT_FALSE(Matches(width, 0));
+		EXPECT_FALSE(Matches(width, 256));
+	}
+}
+
+static void TestNameLists()
+{
+	FuzzyMatch format = ParseKey(L"match_format", L"BC7_UNORM | BC7_UNORM_SRGB");
+	EXPECT_TRUE(Matches(format, 98));
+	EXPECT_TRUE(Matches(format, 99));
+	EXPECT_FALSE(Matches(format, 28));
+
+	format = ParseKey(L"match_format", L"!BC7_UNORM");
+	EXPECT_FALSE(Matches(format, 98));
+	EXPECT_TRUE(Matches(format, 28));
+
+	format = ParseKey(L"match_format", L"BC7_UNORM | NOT_A_FORMAT", true);
+	EXPECT_TRUE(format.op == FuzzyMatchOp::NEVER);
+	EXPECT_TRUE(warnings[0].find(L"Unable to parse match_format") != std::wstring::npos);
+	EXPECT_TRUE(warnings[0].find(L" - [TextureOverrideX]\n") != std::wstring::npos);
+
+	format = ParseKey(L"match_format", L"BC7_UNORM:BC7_UNORM_SRGB", true);
+	EXPECT_TRUE(format.op == FuzzyMatchOp::NEVER);
+
+	FuzzyMatch usage = ParseKey(L"match_usage", L"default | immutable");
+	EXPECT_TRUE(Matches(usage, 0));
+	EXPECT_TRUE(Matches(usage, 1));
+	EXPECT_FALSE(Matches(usage, 2));
+
+	usage = ParseKey(L"match_usage", L"!staging");
+	EXPECT_TRUE(Matches(usage, 0));
+	EXPECT_FALSE(Matches(usage, 3));
+}
+
+static void TestFlagLists()
+{
+	const FuzzyMatch flags = ParseKey(L"match_bind_flags", L"shader_resource | shader_resource render_target");
+	EXPECT_TRUE(Matches(flags, 0x8));
+	EXPECT_TRUE(Matches(flags, 0x28));
+	EXPECT_FALSE(Matches(flags, 0x20));
+
+	const FuzzyMatch masked = ParseKey(L"match_bind_flags", L"+shader_resource | +render_target");
+	EXPECT_TRUE(Matches(masked, 0x8));
+	EXPECT_TRUE(Matches(masked, 0x20));
+	EXPECT_FALSE(Matches(masked, 0x10));
+
+	EXPECT_TRUE(ParseKey(L"match_bind_flags", L"shader_resource | bogus", true).op == FuzzyMatchOp::NEVER);
+	EXPECT_TRUE(ParseKey(L"match_bind_flags", L"shader_resource & render_target", true).op == FuzzyMatchOp::NEVER);
+}
+
+static void TestTypeLists()
+{
+	Reset();
+	Add(L"TextureOverrideX", L"match_type", L"buffer | texture3d");
+	FuzzyResourceMatch fuzzy;
+	EXPECT_TRUE(ParseOverride(&fuzzy));
+	EXPECT_TRUE(fuzzy.matches_buffer && fuzzy.matches_tex3d);
+	EXPECT_FALSE(fuzzy.matches_tex1d || fuzzy.matches_tex2d);
+
+	Reset();
+	Add(L"TextureOverrideX", L"match_type", L"!buffer");
+	FuzzyResourceMatch rest;
+	EXPECT_TRUE(ParseOverride(&rest));
+	EXPECT_FALSE(rest.matches_buffer);
+	EXPECT_TRUE(rest.matches_tex1d && rest.matches_tex2d && rest.matches_tex3d);
+
+	Reset();
+	Add(L"TextureOverrideX", L"match_type", L"buffer | bogus");
+	FuzzyResourceMatch bad;
+	EXPECT_FALSE(ParseOverride(&bad));
+	EXPECT_FALSE(warnings.empty());
+}
+
+static void TestDrawCallLists()
+{
+	Reset();
+	Add(L"TextureOverrideX", L"match_index_count", L"300 | 600");
+	Add(L"TextureOverrideX", L"match_first_vertex", L"0:10");
+
+	TextureOverride override;
+	EXPECT_TRUE(ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy));
+
+	core::DrawCallCounts counts;
+	counts.IndexCount = 600;
+	counts.FirstVertex = 5;
+	EXPECT_TRUE(override.matches_draw(&counts));
+	counts.IndexCount = 301;
+	EXPECT_FALSE(override.matches_draw(&counts));
+	counts.IndexCount = 300;
+	counts.FirstVertex = 11;
+	EXPECT_FALSE(override.matches_draw(&counts));
+
+	std::vector<uint32_t> values;
+	EXPECT_TRUE(override.match_index_count.exact_values(values));
+	EXPECT_EQ(values.size(), size_t(2));
+}
+
+static void TestFilterSkipsUsageDefault()
+{
+	Reset();
+	Add(L"FilterX", L"match_width", L"256");
+	FuzzyResourceMatch fuzzy;
+	EXPECT_TRUE(ParseTextureOverrideFuzzyMatch(L"FilterX", &fuzzy, policy, false));
+	EXPECT_TRUE(fuzzy.Usage.op == FuzzyMatchOp::ALWAYS);
+
+	Reset();
+	Add(L"FilterX", L"match_usage", L"dynamic");
+	FuzzyResourceMatch given;
+	EXPECT_TRUE(ParseTextureOverrideFuzzyMatch(L"FilterX", &given, policy, false));
+	ExpectTerm(given.Usage, FuzzyMatchOp::EQUAL, 2);
+}
+
 static TextureOverride MakeOverride(const wchar_t *section, const int priority)
 {
 	TextureOverride override;
@@ -620,5 +792,12 @@ int main()
 	TestRejectedDrawCallOption();
 	TestFilterOptions();
 	TestOverrideSortOrder();
+	TestListsAndRanges();
+	TestListErrorsMatchNothing();
+	TestNameLists();
+	TestFlagLists();
+	TestTypeLists();
+	TestDrawCallLists();
+	TestFilterSkipsUsageDefault();
 	return 0;
 }
