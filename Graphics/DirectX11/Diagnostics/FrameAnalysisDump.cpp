@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <DirectXTex.h>
 #include "Graphics/DirectX11/util.h"
+#include <string>
 #include <unordered_map>
 
 // Include before util.h (or any header that includes util.h),
@@ -1516,7 +1517,6 @@ void FrameAnalysisContext::dedupe_buf_filename(ID3D11Buffer *resource,
 
 void FrameAnalysisContext::rotate_deduped_file(const wchar_t *dedupe_filename)
 {
-	wchar_t rotated_filename[MAX_PATH];
 	unsigned rotate;
 	size_t ext_pos;
 	const wchar_t *ext;
@@ -1530,17 +1530,17 @@ void FrameAnalysisContext::rotate_deduped_file(const wchar_t *dedupe_filename)
 	}
 
 	for (rotate = 1; rotate; rotate++) {
-		swprintf_s(rotated_filename, MAX_PATH,
-				L"%.*s.%d%s", (int)ext_pos, dedupe_filename, rotate, ext);
+		const std::wstring rotated_filename = std::wstring(dedupe_filename, ext_pos)
+				+ L"." + std::to_wstring(rotate) + ext;
 
-		if (GetFileAttributes(rotated_filename) == INVALID_FILE_ATTRIBUTES) {
+		if (GetFileAttributes(rotated_filename.c_str()) == INVALID_FILE_ATTRIBUTES) {
 			// Move the base file to have the rotated filename, then copy it back to the original filename.
 			// That way code creating the link doesn't have to know about this rotation,
 			// and we only deal with it when we hit the too many hard links error:
 			// xxxxxxx.xxx - n hard links xxxxxxx.1.xxx - max 1023 hard links xxxxxxx.2.xxx - max 1023 hard links etc.
-			FALogInfo(L"Max hard links exceeded, rotating deduped file: %ls\n", rotated_filename);
-			MoveFile(dedupe_filename, rotated_filename);
-			CopyFile(rotated_filename, dedupe_filename, TRUE);
+			FALogInfo(L"Max hard links exceeded, rotating deduped file: %ls\n", rotated_filename.c_str());
+			MoveFile(dedupe_filename, rotated_filename.c_str());
+			CopyFile(rotated_filename.c_str(), dedupe_filename, TRUE);
 			return;
 		}
 	}
@@ -1576,7 +1576,6 @@ static bool create_shortcut(const wchar_t *filename, const wchar_t *dedupe_filen
 {
 	IShellLink *psl;
 	IPersistFile *ppf;
-	wchar_t lnk_path[MAX_PATH];
 
 	EnsureCOM();
 
@@ -1586,8 +1585,8 @@ static bool create_shortcut(const wchar_t *filename, const wchar_t *dedupe_filen
 		psl->SetPath(dedupe_filename);
 		hr = psl->QueryInterface(IID_IPersistFile, reinterpret_cast<LPVOID*>(&ppf));
 		if (SUCCEEDED(hr)) {
-			swprintf_s(lnk_path, MAX_PATH, L"%s.lnk", filename);
-			hr = ppf->Save(lnk_path, TRUE);
+			const std::wstring lnk_path = std::wstring(filename) + L".lnk";
+			hr = ppf->Save(lnk_path.c_str(), TRUE);
 			ppf->Release();
 		}
 		psl->Release();
