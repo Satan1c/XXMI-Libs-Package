@@ -237,6 +237,11 @@ bool IsPoolRange(const ParsedResourceTarget &target)
 	return target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE;
 }
 
+bool IsPoolVariableRange(const ParsedResourceTarget &target)
+{
+	return target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE;
+}
+
 std::unique_ptr<ScriptCommand> ParsePoolVariableDirective(const DirectiveLine &line, ParsedResourceTarget &&dst)
 {
 	return ParsePoolVariableOperation(line.section, line.key, line.value, line.ini_namespace, line.scope,
@@ -247,6 +252,13 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableDirective(const DirectiveLine &l
 std::unique_ptr<ScriptCommand> ParseOperationBySource(const DirectiveLine &line, ParsedResourceTarget &&dst,
 		ParsedResourceTarget &&src, const ResourceCopyOptions options)
 {
+	// It would otherwise copy the whole pool; only a pool variable range reads a variable range:
+	if (IsPoolVariableRange(src)) {
+		WarnAtSection(line.environment, POOL_VARIABLE_RANGE_ERROR + wstring(line.key) + L" = " + line.value, line.section,
+				line.ini_namespace);
+		return nullptr;
+	}
+
 	if (dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::SLOT_FILTER)
 		return ParseSlotFilterOperation(line.section, line.ini_namespace, std::move(dst), std::move(src), options,
 				line.environment, line.factory);
@@ -305,6 +317,7 @@ std::unique_ptr<ScriptCommand> ParseOperationByDestination(const DirectiveLine &
 				line.environment, line.factory);
 
 	case ResourceCopyTargetEvaluationMode::VARIABLE:
+	case ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE:
 		return ParsePoolVariableDirective(line, std::move(dst));
 
 	case ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_VARIABLE:

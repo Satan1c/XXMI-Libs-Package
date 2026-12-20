@@ -230,9 +230,11 @@ struct PoolCopySpec {
 	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
 };
 
-// $Pool[0] = expression, or every variable of the pool for $Pool[*].
+// $Pool[0] = expression, or every variable of the pool for $Pool[*], or a range for $Pool[$a:$b].
+// $PoolFoo[$a:$b] = $PoolBar[$c:$d] has a source and no expression.
 struct PoolVariableSpec {
 	ParsedResourceTarget dst;
+	ParsedResourceTarget src;
 	std::unique_ptr<Expression> expression;
 };
 

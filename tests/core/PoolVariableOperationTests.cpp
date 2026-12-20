@@ -3,6 +3,7 @@
 #include "Core/Variables/Variables.h"
 
 #include <cassert>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -107,12 +108,288 @@ void test_none_target_evaluates_and_sets_nothing()
 	assert(counter.evaluations == 1);
 	assert(ctx.logs == 0);
 }
+
+// Ring of variables, the shape of a pool for range operations:
+// key-addressed access is not offered, only the physical slot.
+struct RingPool {
+	std::vector<ScriptVariable> slots;
+	// Slots read as a source and slots written to, by physical index:
+	std::vector<int> reads;
+	std::vector<int> writes;
+
+	explicit RingPool(const std::vector<float> &values)
+	{
+		for (const float value : values)
+			slots.emplace_back(L"V", value, VariableFlags::NONE);
+	}
+
+	size_t wrap(const int index) const
+	{
+		const int size = static_cast<int>(slots.size());
+		return static_cast<size_t>(((index % size) + size) % size);
+	}
+
+	std::vector<float> values() const
+	{
+		std::vector<float> out;
+		for (const auto &slot : slots)
+			out.push_back(slot.fval);
+		return out;
+	}
+
+	PoolVariableRange range(const float start, const float end, const bool is_assignment, int *resolved = nullptr)
+	{
+		PoolVariableRange range;
+
+		range.resolve = [this, start, end, resolved](ExecutionContext &, int *first, unsigned *count) {
+			if (resolved)
+				++*resolved;
+			return core::ResolveRangeBounds(start, end, static_cast<unsigned>(slots.size()), true, first, count);
+		};
+		range.element = [this, is_assignment](const int first, const unsigned index) {
+			const size_t slot = wrap(first + static_cast<int>(index));
+			(is_assignment ? writes : reads).push_back(static_cast<int>(slot));
+			return &slots[slot];
+		};
+
+		return range;
+	}
+};
+
+struct RangeCopy {
+	PoolVariableOperation op;
+	std::vector<std::wstring> warnings;
+
+	RangeCopy(RingPool &dst, const float dst_start, const float dst_end, RingPool &src, const float src_start, const float src_end)
+	{
+		op.target_kind = PoolVariableOperation::TargetKind::RANGE_COPY;
+		op.dst_range = dst.range(dst_start, dst_end, true);
+		op.src_range = src.range(src_start, src_end, false);
+		op.analyse_frame = [] { return false; };
+		op.warn = [this](const std::wstring &text) { warnings.push_back(text); };
+		op.locate_ring = [&dst, &src](const int src_first, const int dst_first, core::PoolRingPositions *ring) {
+			if (&dst != &src)
+				return false;
+			ring->pool_size = dst.slots.size();
+			ring->dst_first_wrapped = dst.wrap(dst_first);
+			ring->src_first_wrapped = dst.wrap(src_first);
+			return true;
+		};
+	}
+
+	void run()
+	{
+		LogContext ctx;
+		op.run(ctx);
+	}
+};
+
+using Values = std::vector<float>;
+
+void test_range_fill_evaluates_once_before_the_target()
+{
+	CountingLogContext ctx;
+	RingPool pool({0, 0, 0, 0});
+	int resolved = 0;
+	int evaluations_at_resolve = -1;
+	auto expression = std::make_unique<CountingExpr>();
+	CountingExpr &counter = *expression;
+
+	PoolVariableOperation op;
+	op.expression = std::move(expression);
+	op.target_kind = PoolVariableOperation::TargetKind::RANGE;
+	op.dst_range = pool.range(1, 3, true, &resolved);
+	auto resolve = op.dst_range.resolve;
+	op.dst_range.resolve = [&](ExecutionContext &context, int *first, unsigned *count) {
+		evaluations_at_resolve = counter.evaluations;
+		return resolve(context, first, count);
+	};
+	op.analyse_frame = [] { return false; };
+	op.run(ctx);
+
+	assert(counter.evaluations == 1);
+	assert(evaluations_at_resolve == 1);
+	assert(resolved == 1);
+	assert(pool.values() == (Values{0, 1, 1, 1}));
+	assert(pool.reads.empty());
+}
+
+void test_range_fill_with_a_bad_range_sets_nothing_but_still_evaluates()
+{
+	CountingLogContext ctx;
+	RingPool pool({5, 5});
+	auto expression = std::make_unique<CountingExpr>();
+	const CountingExpr &counter = *expression;
+
+	PoolVariableOperation op;
+	op.expression = std::move(expression);
+	op.target_kind = PoolVariableOperation::TargetKind::RANGE;
+	op.dst_range = pool.range(1, 0, true);
+	op.analyse_frame = [] { return false; };
+	op.run(ctx);
+
+	assert(counter.evaluations == 1);
+	assert(pool.values() == (Values{5, 5}));
+}
+
+void test_range_copy_equal_size()
+{
+	RingPool src({1, 2, 3, 4});
+	RingPool dst({0, 0, 0, 0});
+	RangeCopy copy(dst, 1, 2, src, 2, 3);
+	copy.run();
+
+	assert(dst.values() == (Values{0, 3, 4, 0}));
+	assert(src.values() == (Values{1, 2, 3, 4}));
+	assert(copy.warnings.empty());
+	// Only destination elements are requested for assignment, which refreshes their expiration:
+	assert(dst.writes == (std::vector<int>{1, 2}));
+	assert(dst.reads.empty());
+	assert(src.reads == (std::vector<int>{2, 3}));
+	assert(src.writes.empty());
+}
+
+void test_range_copy_one_element_and_whole_pool()
+{
+	RingPool src({1, 2, 3});
+	RingPool dst({0, 0, 0});
+
+	RangeCopy one(dst, 2, 2, src, 0, 0);
+	one.run();
+	assert(dst.values() == (Values{0, 0, 1}));
+
+	RangeCopy whole(dst, 0, 2, src, 0, 2);
+	whole.run();
+	assert(dst.values() == (Values{1, 2, 3}));
+	assert(whole.warnings.empty());
+}
+
+void test_range_copy_size_mismatch_warns_and_copies_nothing()
+{
+	RingPool src({1, 2, 3, 4});
+	RingPool dst({0, 0, 0, 0});
+	RangeCopy copy(dst, 0, 2, src, 0, 0);
+	copy.op.ini_line = L"line";
+	copy.run();
+
+	assert(dst.values() == (Values{0, 0, 0, 0}));
+	assert(copy.warnings == (std::vector<std::wstring>{L"Pool range sizes differ (3 vs 1)\n - [line]\n"}));
+}
+
+void test_range_copy_bad_bounds_copy_nothing()
+{
+	RingPool src({1, 2, 3, 4});
+	RingPool dst({0, 0, 0, 0});
+
+	// start > end, on either side, and out of range:
+	RangeCopy bad_src(dst, 0, 1, src, 3, 2);
+	bad_src.run();
+	RangeCopy bad_dst(dst, 2, 1, src, 0, 1);
+	bad_dst.run();
+	RangeCopy too_big(dst, 0, 4, src, 0, 4);
+	too_big.run();
+
+	assert(dst.values() == (Values{0, 0, 0, 0}));
+	assert(dst.writes.empty());
+}
+
+void test_range_copy_overlap_forward_and_backward()
+{
+	// Destination ahead of the source: walking forward would read overwritten values.
+	RingPool ahead({1, 2, 3, 4, 5, 6});
+	RangeCopy shift_up(ahead, 1, 4, ahead, 0, 3);
+	shift_up.run();
+	assert(ahead.values() == (Values{1, 1, 2, 3, 4, 6}));
+	assert(shift_up.warnings.empty());
+
+	RingPool behind({1, 2, 3, 4, 5, 6});
+	RangeCopy shift_down(behind, 0, 3, behind, 1, 4);
+	shift_down.run();
+	assert(behind.values() == (Values{2, 3, 4, 5, 5, 6}));
+}
+
+void test_range_copy_onto_itself_does_nothing()
+{
+	RingPool pool({1, 2, 3, 4});
+	RangeCopy copy(pool, 1, 2, pool, 1, 2);
+	copy.run();
+
+	assert(pool.values() == (Values{1, 2, 3, 4}));
+	assert(pool.writes.empty());
+	assert(copy.warnings.empty());
+}
+
+void test_range_copy_wrapping_onto_itself_warns_and_copies_nothing()
+{
+	RingPool pool({1, 2, 3, 4});
+	RangeCopy copy(pool, 2, 4, pool, 0, 2);
+	copy.op.ini_line = L"line";
+	copy.run();
+
+	assert(pool.values() == (Values{1, 2, 3, 4}));
+	assert(copy.warnings == (std::vector<std::wstring>{L"Pool range wraps onto itself, skipping the copy\n - [line]\n"}));
+}
+
+void test_range_copy_wraps_negative_and_past_the_end_indices()
+{
+	RingPool src({1, 2, 3, 4});
+	RingPool dst({0, 0, 0, 0});
+	RangeCopy copy(dst, -1, 0, src, 3, 4);
+	copy.run();
+
+	assert(dst.values() == (Values{1, 0, 0, 4}));
+}
+
+// The key of a fifo or spatial pool is not part of the slot, so a copy moves values only:
+void test_range_copy_leaves_keys_alone()
+{
+	FifoPool pool;
+	pool.lookup(10);
+	pool.lookup(20);
+	pool.slots[0].fval = 3.0f;
+	pool.slots[1].fval = 4.0f;
+	const std::vector<int> keys = pool.keys;
+
+	PoolVariableRange range;
+	range.resolve = [](ExecutionContext &, int *first, unsigned *count) {
+		*first = 0;
+		*count = 1;
+		return true;
+	};
+	PoolVariableRange other = range;
+	range.element = [&](const int, const unsigned) { return &pool.slots[0]; };
+	other.element = [&](const int, const unsigned) { return &pool.slots[1]; };
+
+	PoolVariableOperation op;
+	op.target_kind = PoolVariableOperation::TargetKind::RANGE_COPY;
+	op.dst_range = range;
+	op.src_range = other;
+	op.locate_ring = [](int, int, core::PoolRingPositions *) { return false; };
+	op.analyse_frame = [] { return false; };
+	LogContext ctx;
+	op.run(ctx);
+
+	assert(pool.slots[0].fval == 4.0f);
+	assert(pool.keys == keys);
+	assert(pool.keys.size() == 2);
+}
 }
 
 int main()
 {
 	test_new_keys_on_both_sides_allocate_in_1_4_6_order();
 	test_none_target_evaluates_and_sets_nothing();
+	test_range_fill_evaluates_once_before_the_target();
+	test_range_fill_with_a_bad_range_sets_nothing_but_still_evaluates();
+	test_range_copy_equal_size();
+	test_range_copy_one_element_and_whole_pool();
+	test_range_copy_size_mismatch_warns_and_copies_nothing();
+	test_range_copy_bad_bounds_copy_nothing();
+	test_range_copy_overlap_forward_and_backward();
+	test_range_copy_onto_itself_does_nothing();
+	test_range_copy_wrapping_onto_itself_warns_and_copies_nothing();
+	test_range_copy_wraps_negative_and_past_the_end_indices();
+	test_range_copy_leaves_keys_alone();
 
 	LogContext ctx;
 

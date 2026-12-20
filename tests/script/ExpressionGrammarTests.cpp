@@ -381,6 +381,19 @@ static void test_nesting_limits()
 	EXPECT_TRUE(ParseExpression(nest_with_unary(1, unary_per_level), nesting, context).node != nullptr);
 }
 
+static void test_pool_index_range_detection()
+{
+	EXPECT_TRUE(HasPoolIndexRange(L"$A[0:1]"));
+	EXPECT_TRUE(HasPoolIndexRange(L"$A[$B[0]:2]"));
+	EXPECT_TRUE(HasPoolIndexRange(L"$A[(1+2):$n]"));
+
+	EXPECT_FALSE(HasPoolIndexRange(L"$A[0]"));
+	EXPECT_FALSE(HasPoolIndexRange(L"$A[$B[0:1]]"));
+	EXPECT_FALSE(HasPoolIndexRange(L"$A[(0:1)]"));
+	EXPECT_FALSE(HasPoolIndexRange(L"$A"));
+	EXPECT_FALSE(HasPoolIndexRange(L"$A[0:1"));
+}
+
 int main()
 {
 	RegisterCoreOperands(registry);
@@ -394,6 +407,7 @@ int main()
 	test_optimise_folding();
 	test_errors();
 	test_nesting_limits();
+	test_pool_index_range_detection();
 
 	// A registry nobody registered in knows no operands at all:
 	const OperandRegistry empty;

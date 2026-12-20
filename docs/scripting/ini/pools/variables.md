@@ -102,7 +102,35 @@ $PoolFoo[*] = null
 
 Resets every pool variable to `pool_variable_default_value`. Resources of the pool are left untouched, use `PoolFoo[*] = null` to reset those. See [Pool Resource Ranges](resources.md#pool-resource-ranges).
 
-> `[$first:$last]` ranges are only supported for resources, opposite a [slot range](../resources/slot-indexing.md#slot-ranges). Variables support the full range `[*]` only.
+## Variable Ranges
+
+`$PoolFoo[$first:$last]` addresses the variables of the elements from `$first` to `$last`, both included. Both bounds are required and can be expressions. Like `[*]`, it is only valid as an assignment target.
+
+### Set a Range
+
+```ini
+$PoolFoo[0:3] = 0
+$PoolFoo[$first:$last] = $var + 1
+```
+
+The expression is evaluated once, before the range is resolved, and the result is assigned to every element of the range.
+
+### Copy a Range
+
+```ini
+$PoolFoo[0:3] = $PoolBar[4:7]
+$PoolFoo[1:4] = $PoolFoo[0:3] ; Overlapping ranges are copied correctly.
+```
+
+Both ranges must have the same size, otherwise a warning is logged and nothing is copied. The source is read as a whole: the value is a single range, not a part of a larger expression, so `$PoolFoo[0:3] = $PoolBar[0:3] * 2` is an error.
+
+### Indexing
+
+Bounds are direct element indices, regardless of the pool's index type, and wrap like a single index (`-1` is the last element). A range larger than the pool, with `$first` greater than `$last`, or with a bound that is not a finite number below 16777216 is invalid: a warning is logged and nothing is changed. A range that wraps onto itself within one pool is skipped with a warning.
+
+For `fifo` and `spatial` pools, values are copied by element: keys are not affected and no element is evicted. Writing to an element refreshes its expiration. Like a single assignment, this switches every element of the range to the variable type, so with the default `pool_element_type_switch_reset = 1` their resources are set to `null`.
+
+Resource ranges are separate, see [Pool Resource Ranges](resources.md#pool-resource-ranges).
 
 ## Static Pools
 

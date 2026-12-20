@@ -285,14 +285,23 @@ inline PoolRangeCopyOrder PoolRangeCopyOrderIn(
 
 namespace xxmi {
 
+// A range of pool variables, resolved on each run.
+// element(first, index) is the physical slot first + index,
+// so no key is looked up, evicted or copied; the destination one also refreshes the element's expiration.
+struct PoolVariableRange {
+	std::function<bool(ExecutionContext &, int *, unsigned *)> resolve;
+	std::function<ScriptVariable*(int, unsigned)> element;
+};
+
 class PoolVariableOperation : public ScriptCommand {
 public:
 	std::unique_ptr<Expression> expression;
 
-	// Resolved target kind: one variable, the whole pool, or nothing.
-	// NONE is a target the parser accepts but that names no variable ($PoolFoo[$a:$b]):
+	// Resolved target kind: one variable, the whole pool, a range of it, or nothing.
+	// RANGE_COPY copies src_range to dst_range and has no expression.
+	// NONE is a target the parser accepts but that names no variable:
 	// 1.4.6 evaluated the expression and set nothing.
-	enum class TargetKind { VARIABLE, POOL, NONE };
+	enum class TargetKind { VARIABLE, POOL, RANGE, RANGE_COPY, NONE };
 	TargetKind target_kind = TargetKind::VARIABLE;
 
 	// For VARIABLE: the single variable to set,
@@ -303,6 +312,13 @@ public:
 	// get_variable(slot) is CustomResourcePool::GetVariable with use_ring_index=true, is_assignment=true:
 	std::function<unsigned()> get_pool_size;
 	std::function<ScriptVariable*(unsigned)> get_variable;
+
+	// For RANGE and RANGE_COPY: the destination range, and for RANGE_COPY the source range.
+	// locate_ring is false for two different pools, which have no element in common:
+	PoolVariableRange dst_range;
+	PoolVariableRange src_range;
+	std::function<bool(int src_first, int dst_first, core::PoolRingPositions *)> locate_ring;
+	std::function<void(const std::wstring &)> warn;
 
 	// Injected globals (read at run time):
 	std::function<bool()> analyse_frame;
@@ -315,6 +331,12 @@ public:
 	void run(ExecutionContext &context) override
 	{
 		const bool analyse = analyse_frame();
+
+		if (target_kind == TargetKind::RANGE_COPY) {
+			CopyRange(context, analyse);
+
+			return;
+		}
 
 		// The expression runs before the target is resolved, as in 1.4.6:
 		// both sides may allocate pool slots for new keys, so the order decides which key evicts which.
@@ -330,6 +352,11 @@ public:
 			SetAllPoolVariables(context, value, get_pool_size(), analyse);
 
 			return;
+		case TargetKind::RANGE:
+			SetRangeVariables(context, value, analyse);
+
+			return;
+		case TargetKind::RANGE_COPY:
 		case TargetKind::NONE:
 			return;
 		}
@@ -356,6 +383,63 @@ private:
 	{
 		for (unsigned slot_index = 0; slot_index < size; ++slot_index)
 			SetVariableValue(context, get_variable(slot_index), value, analyse);
+	}
+
+	void SetRangeVariables(ExecutionContext &context, const float value, const bool analyse) const
+	{
+		int first = 0;
+		unsigned count = 0;
+
+		if (!dst_range.resolve(context, &first, &count))
+			return;
+
+		for (unsigned index = 0; index < count; ++index)
+			SetVariableValue(context, dst_range.element(first, index), value, analyse);
+	}
+
+	static void WarnWraps(void *self)
+	{
+		const auto *operation = static_cast<PoolVariableOperation *>(self);
+
+		operation->warn(core::PoolRangeWrapsText(operation->ini_line));
+	}
+
+	core::PoolRangeCopyOrder CopyOrder(const int src_first, const int dst_first, const unsigned count)
+	{
+		core::PoolRingPositions ring;
+		const bool same_pool = locate_ring(src_first, dst_first, &ring);
+
+		return core::PoolRangeCopyOrderIn(same_pool ? &ring : nullptr, count, WarnWraps, this);
+	}
+
+	void CopyRange(ExecutionContext &context, const bool analyse)
+	{
+		int src_first = 0, dst_first = 0;
+		unsigned count = 0;
+
+		const bool resolved = core::ResolveEqualRanges(
+			[&](int *first, unsigned *size) { return src_range.resolve(context, first, size); },
+			[&](int *first, unsigned *size) { return dst_range.resolve(context, first, size); },
+			[&](const unsigned dst_count, const unsigned src_count) {
+				warn(core::PoolRangeSizesDifferText(dst_count, src_count, ini_line));
+			},
+			&src_first, &dst_first, &count);
+
+		if (!resolved)
+			return;
+
+		// Walk away from the overlap so that no element is read after it was overwritten.
+		// A range copied onto itself has nothing to copy, and one that wraps onto itself was warned about:
+		const core::PoolRangeCopyOrder order = CopyOrder(src_first, dst_first, count);
+		if (order != core::PoolRangeCopyOrder::FORWARD && order != core::PoolRangeCopyOrder::BACKWARD)
+			return;
+
+		for (unsigned step = 0; step < count; ++step) {
+			const unsigned index = order == core::PoolRangeCopyOrder::BACKWARD ? count - 1 - step : step;
+			const float value = src_range.element(src_first, index)->fval;
+
+			SetVariableValue(context, dst_range.element(dst_first, index), value, analyse);
+		}
 	}
 };
 

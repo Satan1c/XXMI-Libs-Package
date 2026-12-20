@@ -182,6 +182,9 @@ enum class ResourceCopyTargetEvaluationMode : uint32_t {
 	// PIPELINE SLOT
 	SLOT_RANGE                = 0b00010000000000000000000000000000, // ps-t[$a:$b]
 	SLOT_FILTER               = 0b00100000000000000000000000000000, // ps-t[FilterA]
+
+	// VARIABLE range, outside POOL_MASK: it is not a resource operation
+	POOL_RANGE_VARIABLE       = 0b01000000000000000000000000000000, // $PoolFoo[$a:$b]
 };
 SENSIBLE_ENUM(ResourceCopyTargetEvaluationMode);
 static constexpr EnumName_t<const wchar_t*, ResourceCopyTargetEvaluationMode> ResourceCopyTargetEvaluationModeNames[] = {
@@ -207,6 +210,7 @@ static constexpr EnumName_t<const wchar_t*, ResourceCopyTargetEvaluationMode> Re
 	{L"PoolFullRangeResource", ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_RESOURCE},
 	{L"PoolFullRangeVariable", ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_VARIABLE},
 	{L"PoolRange", ResourceCopyTargetEvaluationMode::POOL_RANGE},
+	{L"PoolRangeVariable", ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE},
 	{L"SlotRange", ResourceCopyTargetEvaluationMode::SLOT_RANGE},
 
 	{L"Variable", ResourceCopyTargetEvaluationMode::VARIABLE},

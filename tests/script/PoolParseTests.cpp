@@ -139,9 +139,8 @@ static void TestPoolVariableOperation()
 	EXPECT_TRUE(env.warnings[0].monospace);
 }
 
-// A range on a pool variable parses as a variable write with no variable behind it,
-// which the backend wires as a target that does nothing (1.4.6 behaviour).
-static void TestPoolVariableRangeNamesNoVariable()
+// A range on a pool variable is a fill of the range, or a copy of another range.
+static void TestPoolVariableRange()
 {
 	RecordingParseEnvironment env;
 	RecordingCommandFactory factory;
@@ -151,12 +150,23 @@ static void TestPoolVariableRangeNamesNoVariable()
 	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[$a:$b]", L"1"));
 	EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
 
-	const ParsedResourceTarget &dst = factory.pool_variable_operations[0].dst;
-	EXPECT_TRUE(dst.pool == &env.pools[L"poolfoo"]);
-	EXPECT_TRUE(dst.spec.type != ResourceCopyTargetType::VARIABLE);
-	EXPECT_TRUE(dst.spec.type != ResourceCopyTargetType::POOL);
-	EXPECT_TRUE(dst.pool_variable == nullptr);
+	const PoolVariableSpec &fill = factory.pool_variable_operations[0];
+	EXPECT_TRUE(fill.dst.pool == &env.pools[L"poolfoo"]);
+	EXPECT_TRUE(fill.dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+	EXPECT_TRUE(fill.dst.pool_variable == nullptr);
+	EXPECT_TRUE(fill.expression != nullptr);
+
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[$a:$b]", L"$poolbar[$c:$d]"));
+	EXPECT_EQ(factory.pool_variable_operations.size(), 2u);
+
+	const PoolVariableSpec &copy = factory.pool_variable_operations[1];
+	EXPECT_TRUE(copy.expression == nullptr);
+	EXPECT_TRUE(copy.src.pool == &env.pools[L"poolbar"]);
 	EXPECT_TRUE(env.warnings.empty());
+
+	EXPECT_TRUE(!ParseVariableLine(env, factory, L"$poolfoo[$a:$b]", L"$poolbar[:$d]"));
+	EXPECT_EQ(factory.pool_variable_operations.size(), 2u);
+	EXPECT_TRUE(env.warnings.back().message.find(L"is only allowed as") != std::wstring::npos);
 }
 
 static void TestUnknownPoolVariableInUserConfig()
@@ -185,7 +195,7 @@ int main()
 	TestDeepPoolCopyWarns();
 	TestPoolCopyRejected();
 	TestPoolVariableOperation();
-	TestPoolVariableRangeNamesNoVariable();
+	TestPoolVariableRange();
 	TestUnknownPoolVariableInUserConfig();
 	return 0;
 }

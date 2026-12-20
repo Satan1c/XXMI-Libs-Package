@@ -185,6 +185,41 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 	return operation;
 }
 
+static xxmi::PoolVariableRange pool_variable_range(const std::shared_ptr<PoolVariableTarget>& target,
+		ResourceCopyTarget PoolVariableTarget::*side, const bool is_assignment)
+{
+	xxmi::PoolVariableRange range;
+
+	range.resolve = [target, side](xxmi::ExecutionContext &context, int *first, unsigned *count) {
+		return (target.get()->*side).ResolveRange(&dynamic_cast<CommandListState &>(context), first, count);
+	};
+	// GetVariable(id, template_lookup, use_ring_index, is_assignment):
+	range.element = [target, side, is_assignment](const int first, const unsigned index) {
+		return (target.get()->*side).custom_resource_pool->GetVariable(static_cast<float>(first + static_cast<int>(index)), false, true, is_assignment);
+	};
+
+	return range;
+}
+
+static void wire_pool_variable_range(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target,
+		const bool copy)
+{
+	portable.dst_range = pool_variable_range(target, &PoolVariableTarget::dst, true);
+	if (!copy) {
+		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::RANGE;
+		return;
+	}
+
+	portable.target_kind = xxmi::PoolVariableOperation::TargetKind::RANGE_COPY;
+	portable.src_range = pool_variable_range(target, &PoolVariableTarget::src, false);
+	portable.locate_ring = [target](const int src_first, const int dst_first, xxmi::core::PoolRingPositions *ring) {
+		return locate_pool_ring(target->dst, target->src, src_first, dst_first, ring);
+	};
+	portable.warn = [](const std::wstring &text) {
+		LogOverlayW(LOG_WARNING, L"%ls", text.c_str());
+	};
+}
+
 // The variable-write shape is portable (Core ResourceCommands.h):
 // it resolves the target and the pool size on each run,
 // then evaluates the expression. The target kind is fixed by the parsed dst:
@@ -193,6 +228,11 @@ static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, 
 	portable.analyse_frame = []() { return G->analysis.analyse_frame; };
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.format_value = xxmi::FormatLogFloat;
+
+	if (target->dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE) {
+		wire_pool_variable_range(portable, target, target->src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+		return;
+	}
 
 	if (target->dst.spec.type == ResourceCopyTargetType::POOL) {
 		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::POOL;
@@ -220,6 +260,7 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 {
 	const auto target = std::make_shared<PoolVariableTarget>();
 	target->dst.Adopt(std::move(spec.dst));
+	target->src.Adopt(std::move(spec.src));
 
 	auto operation = std::make_unique<::PoolVariableOperation>();
 	operation->expression = std::move(spec.expression);
