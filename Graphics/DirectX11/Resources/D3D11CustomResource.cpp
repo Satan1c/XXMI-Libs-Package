@@ -51,7 +51,7 @@ bool CustomResource::AddFlags(D3D11_BIND_FLAG extra_bind_flags, D3D11_RESOURCE_M
 
 	switch (result) {
 	case xxmi::UsageFlagsResult::CONSTANT_BUFFER_ADDED_TO_OTHER_FLAGS:
-		LogOverlayW(LOG_WARNING, L"Cannot add bind flag 'constant_buffer' to resource because it has incompatible bind flags '%ls'\n - [%ls]",
+		LogOverlayW(LOG_WARNING, L"Cannot add bind flag 'constant_buffer' to resource '%ls' because it has incompatible bind flags\n - [%ls]",
 			name.c_str(), lookup_enum_bit_names(CustomResourceBindFlagNames, static_cast<CustomResourceBindFlags>(bind_flags)).c_str());
 		return false;
 	case xxmi::UsageFlagsResult::OTHER_FLAGS_ADDED_TO_CONSTANT_BUFFER:
