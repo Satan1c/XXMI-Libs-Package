@@ -61,19 +61,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingMark.cpp">
-      <Filter>Overlay</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingSelect.cpp">
-      <Filter>Overlay</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaderExport.cpp">
-      <Filter>Overlay</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaderReload.cpp">
-      <Filter>Overlay</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingUsage.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaders.cpp">
       <Filter>Overlay</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp">
@@ -346,9 +334,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11DrawHooks.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\D3D11ContextHunting.cpp">
-      <Filter>Utilities</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ContextResources.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
@@ -464,9 +449,6 @@
       <Filter>Overlay</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.h">
-      <Filter>Overlay</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\HuntingInternal.h">
       <Filter>Overlay</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\util.h">

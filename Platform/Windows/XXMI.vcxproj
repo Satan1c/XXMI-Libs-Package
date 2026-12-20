@@ -164,11 +164,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11SwapChain.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingMark.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingSelect.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaderExport.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaderReload.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingUsage.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingShaders.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\IniHandler.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Ini\CommandListSections.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Ini\PipelineStateSections.cpp" />
@@ -210,7 +206,6 @@
     <ClCompile Include="..\..\Core\Expressions\Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11DrawHooks.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\D3D11ContextHunting.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ContextResources.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11CustomResource.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ResourceCreation.cpp" />
@@ -300,7 +295,6 @@
     <ClInclude Include="..\..\Script\Ini\IniConfig.h" />
     <ClInclude Include="Os\ReShadeRuntime.hpp" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.h" />
-    <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\HuntingInternal.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\IniHandler.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Ini\Sections.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Input\input.h" />
