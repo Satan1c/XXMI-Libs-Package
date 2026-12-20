@@ -41,21 +41,21 @@ static void SetViewportFromResource(CommandListState *state, ID3D11Resource *res
 			// TODO: Width = NumElements
 			return;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-			tex1d = (ID3D11Texture1D*)resource;
+			tex1d = static_cast<ID3D11Texture1D*>(resource);
 			tex1d->GetDesc(&tex1d_desc);
-			viewport.Width = (float)tex1d_desc.Width;
+			viewport.Width = static_cast<float>(tex1d_desc.Width);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			tex2d = (ID3D11Texture2D*)resource;
+			tex2d = static_cast<ID3D11Texture2D*>(resource);
 			tex2d->GetDesc(&tex2d_desc);
-			viewport.Width = (float)tex2d_desc.Width;
-			viewport.Height = (float)tex2d_desc.Height;
+			viewport.Width = static_cast<float>(tex2d_desc.Width);
+			viewport.Height = static_cast<float>(tex2d_desc.Height);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-			tex3d = (ID3D11Texture3D*)resource;
+			tex3d = static_cast<ID3D11Texture3D*>(resource);
 			tex3d->GetDesc(&tex3d_desc);
-			viewport.Width = (float)tex3d_desc.Width;
-			viewport.Height = (float)tex3d_desc.Height;
+			viewport.Width = static_cast<float>(tex3d_desc.Width);
+			viewport.Height = static_cast<float>(tex3d_desc.Height);
 	}
 
 	state->mOrigContext1->RSSetViewports(1, &viewport);
@@ -74,8 +74,8 @@ static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resour
 	if (dst_dimension != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
 		return;
 
-	src = (ID3D11Texture2D*)src_resource;
-	dst = (ID3D11Texture2D*)dst_resource;
+	src = static_cast<ID3D11Texture2D*>(src_resource);
+	dst = static_cast<ID3D11Texture2D*>(dst_resource);
 
 	dst->GetDesc(&desc);
 	fmt = EnsureNotTypeless(desc.Format);
@@ -223,7 +223,7 @@ static ID3D11View* UsableRefView(ResourceCopyTarget *dst, CommandListState *stat
 		return nullptr;
 	// The destination borrows the source's reference, as it did when this was a target type comparison.
 	// SetResource() AddRef()s what it stores:
-	((IUnknown*)typed)->Release();
+	(static_cast<IUnknown*>(typed))->Release();
 	return view;
 }
 
@@ -524,7 +524,7 @@ void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const Re
 	for (size_t slot_index = 0; slot_index < custom_resource_pool->GetPoolSize(); ++slot_index)
 	{
 		// Force ring index usage to directly get custom resources from pool slots.
-		element_target.SetCustomResource(custom_resource_pool->GetResource((float)slot_index, false, true, true));
+		element_target.SetCustomResource(custom_resource_pool->GetResource(static_cast<float>(slot_index), false, true, true));
 		CopyResourceToTarget(state, element_target, src_info);
 	}
 }
@@ -1099,7 +1099,7 @@ static ResourceType* GetResourceFromPool(
 
 	pool_i = Profiling::lookup_map(resource_pool->cache, hash, &Profiling::resource_pool_lookup_overhead);
 	if (pool_i != resource_pool->cache.end()) {
-		resource = (ResourceType*)pool_i->second.first;
+		resource = static_cast<ResourceType*>(pool_i->second.first);
 		old_device = pool_i->second.second;
 		if (!resource)
 			return nullptr;
@@ -1504,8 +1504,8 @@ void RecreateCompatibleResource(
 		UINT *buf_dst_size)
 {
 	D3D11_RESOURCE_DIMENSION src_dimension;
-	D3D11_BIND_FLAG bind_flags = (D3D11_BIND_FLAG)0;
-	D3D11_RESOURCE_MISC_FLAG misc_flags = (D3D11_RESOURCE_MISC_FLAG)0;
+	D3D11_BIND_FLAG bind_flags = static_cast<D3D11_BIND_FLAG>(0);
+	D3D11_RESOURCE_MISC_FLAG misc_flags = static_cast<D3D11_RESOURCE_MISC_FLAG>(0);
 	ID3D11Resource *res = nullptr;
 	bool restore_create_mode = false;
 
@@ -1517,22 +1517,22 @@ void RecreateCompatibleResource(
 	src_resource->GetType(&src_dimension);
 	switch (src_dimension) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
-			res = RecreateCompatibleBuffer(ini_line, src, dst, (ID3D11Buffer*)src_resource, (ID3D11Buffer*)*dst_resource,
+			res = RecreateCompatibleBuffer(ini_line, src, dst, static_cast<ID3D11Buffer*>(src_resource), static_cast<ID3D11Buffer*>(*dst_resource),
 				resource_pool, src_view, bind_flags, misc_flags, state, stride, offset, format, buf_src_size, buf_dst_size);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
 			res = RecreateCompatibleTexture<ID3D11Texture1D, D3D11_TEXTURE1D_DESC, &ID3D11Device::CreateTexture1D>
-				(ini_line, dst, (ID3D11Texture1D*)src_resource, (ID3D11Texture1D*)*dst_resource, resource_pool,
+				(ini_line, dst, static_cast<ID3D11Texture1D*>(src_resource), static_cast<ID3D11Texture1D*>(*dst_resource), resource_pool,
 				 bind_flags, state, options);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
 			res = RecreateCompatibleTexture<ID3D11Texture2D, D3D11_TEXTURE2D_DESC, &ID3D11Device::CreateTexture2D>
-				(ini_line, dst, (ID3D11Texture2D*)src_resource, (ID3D11Texture2D*)*dst_resource, resource_pool,
+				(ini_line, dst, static_cast<ID3D11Texture2D*>(src_resource), static_cast<ID3D11Texture2D*>(*dst_resource), resource_pool,
 				 bind_flags, state,options);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
 			res = RecreateCompatibleTexture<ID3D11Texture3D, D3D11_TEXTURE3D_DESC, &ID3D11Device::CreateTexture3D>
-				(ini_line, dst, (ID3D11Texture3D*)src_resource, (ID3D11Texture3D*)*dst_resource, resource_pool,
+				(ini_line, dst, static_cast<ID3D11Texture3D*>(src_resource), static_cast<ID3D11Texture3D*>(*dst_resource), resource_pool,
 				 bind_flags, state, options);
 			break;
 	}
@@ -1680,7 +1680,7 @@ static void FillOutBufferDescCommon(DescType *desc, UINT stride,
 		//   buffer stride = 12 buffer size = 1200
 		//
 		// The view exposes 1200 / 4 = 300 elements, since each view element is one 32-bit float.
-		if (format != (DXGI_FORMAT)-1 && format != DXGI_FORMAT_UNKNOWN) {
+		if (format != static_cast<DXGI_FORMAT>(-1) && format != DXGI_FORMAT_UNKNOWN) {
 			stride = dxgi_format_size(format);
 		}
 		desc->FirstElement = offset / stride;
@@ -2103,19 +2103,19 @@ UINT get_resource_bind_flags(ID3D11Resource *resource)
 	resource->GetType(&dimension);
 	switch (dimension) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
-			buf = (ID3D11Buffer*)resource;
+			buf = static_cast<ID3D11Buffer*>(resource);
 			buf->GetDesc(&buf_desc);
 			return buf_desc.BindFlags;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-			tex1d = (ID3D11Texture1D*)resource;
+			tex1d = static_cast<ID3D11Texture1D*>(resource);
 			tex1d->GetDesc(&tex1d_desc);
 			return tex1d_desc.BindFlags;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			tex2d = (ID3D11Texture2D*)resource;
+			tex2d = static_cast<ID3D11Texture2D*>(resource);
 			tex2d->GetDesc(&tex2d_desc);
 			return tex2d_desc.BindFlags;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-			tex3d = (ID3D11Texture3D*)resource;
+			tex3d = static_cast<ID3D11Texture3D*>(resource);
 			tex3d->GetDesc(&tex3d_desc);
 			return tex3d_desc.BindFlags;
 	}
@@ -2190,9 +2190,9 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 	// but in the future CustomResource targets will return a cached view as well (they already have a view today,
 	// but if you follow the logic closely you will realise we don't have any code paths that will decide to use it),
 	// so to try to future proof this let's use QueryInterface() to see which interfaces the view supports to tell us what kind it is:
-	view->QueryInterface(__uuidof(ID3D11RenderTargetView), (void**)&rtv);
-	view->QueryInterface(__uuidof(ID3D11DepthStencilView), (void**)&dsv);
-	view->QueryInterface(__uuidof(ID3D11UnorderedAccessView), (void**)&uav);
+	view->QueryInterface(__uuidof(ID3D11RenderTargetView), reinterpret_cast<void**>(&rtv));
+	view->QueryInterface(__uuidof(ID3D11DepthStencilView), reinterpret_cast<void**>(&dsv));
+	view->QueryInterface(__uuidof(ID3D11UnorderedAccessView), reinterpret_cast<void**>(&uav));
 
 	if (rtv) {
 		COMMAND_LIST_LOG(state, "  clearing RTV\n");
@@ -2200,12 +2200,12 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 		state->mOrigContext1->ClearRenderTargetView(rtv, fval);
 	}
 	if (dsv) {
-		D3D11_CLEAR_FLAG flags = (D3D11_CLEAR_FLAG)0;
+		D3D11_CLEAR_FLAG flags = static_cast<D3D11_CLEAR_FLAG>(0);
 		COMMAND_LIST_LOG(state, "  clearing DSV\n");
 		Profiling::views_cleared++;
 
 		if (!clear_depth && !clear_stencil)
-			flags = (D3D11_CLEAR_FLAG)(D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL);
+			flags = static_cast<D3D11_CLEAR_FLAG>(D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL);
 		else if (clear_depth)
 			flags = D3D11_CLEAR_DEPTH;
 		else if (clear_stencil)

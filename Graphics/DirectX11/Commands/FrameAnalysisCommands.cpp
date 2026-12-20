@@ -234,14 +234,14 @@ void FrameAnalysisDumpCommand::run(xxmi::ExecutionContext &context)
 		ResourceCopyTarget &source = target.IsRange() ? element : target;
 
 		if (target.IsRange()) {
-			int index = first + (int)i;
+			int index = first + static_cast<int>(i);
 
 			name += L"-" + std::to_wstring(index);
 			if (target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE) {
 				// GetResource(id, template_lookup, use_ring_index, is_assignment). Range bounds are element indices on every pool type,
 				// so bypass fifo / spatial key lookup, and dumping an element does not count as updating it:
 				element.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
-				element.SetCustomResource(target.custom_resource_pool->GetResource((float)index, false, true, false));
+				element.SetCustomResource(target.custom_resource_pool->GetResource(static_cast<float>(index), false, true, false));
 			} else {
 				element.spec.type = target.spec.type;
 				element.spec.shader_type = target.spec.shader_type;

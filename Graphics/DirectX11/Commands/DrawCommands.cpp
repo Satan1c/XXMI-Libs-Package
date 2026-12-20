@@ -104,7 +104,7 @@ void DrawCommand::do_indirect_draw_call(CommandListState *state, const char *nam
 
 	COMMAND_LIST_LOG(state, "[%S] %s(%p, %u)\n", ini_section.c_str(), name, resource, arg);
 
-	(state->mOrigContext1->*IndirectDrawCall)((ID3D11Buffer*)resource, arg);
+	(state->mOrigContext1->*IndirectDrawCall)(static_cast<ID3D11Buffer*>(resource), arg);
 
 	resource->Release();
 }
@@ -159,12 +159,12 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 		case DrawCommandType::DRAW_INDEXED:
 			eval_args(3, eargs, state);
 			COMMAND_LIST_LOG(state, "[%S] DrawIndexed(%u, %u, %i)\n", ini_section.c_str(), eargs[0], eargs[1], (INT)eargs[2]);
-			mOrigContext1->DrawIndexed(eargs[0], eargs[1], (INT)eargs[2]);
+			mOrigContext1->DrawIndexed(eargs[0], eargs[1], eargs[2]);
 			break;
 		case DrawCommandType::DRAW_INDEXED_INSTANCED:
 			eval_args(5, eargs, state);
 			COMMAND_LIST_LOG(state, "[%S] DrawIndexedInstanced(%u, %u, %u, %i, %u)\n", ini_section.c_str(), eargs[0], eargs[1], eargs[2], (INT)eargs[3], eargs[4]);
-			mOrigContext1->DrawIndexedInstanced(eargs[0], eargs[1], eargs[2], (INT)eargs[3], eargs[4]);
+			mOrigContext1->DrawIndexedInstanced(eargs[0], eargs[1], eargs[2], eargs[3], eargs[4]);
 			break;
 		case DrawCommandType::DRAW_INSTANCED:
 			eval_args(4, eargs, state);

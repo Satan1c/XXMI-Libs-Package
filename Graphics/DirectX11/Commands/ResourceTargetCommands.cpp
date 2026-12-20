@@ -87,7 +87,7 @@ unsigned ResourceCopyTarget::ResolveSlot(CommandListState *state)
 		LogOverlayW(LOG_WARNING, L"Slot index %f out of range for %lcs slot type (max %u)\n", value, spec.shader_type, spec.max_slot - 1);
 		return UINT_MAX;
 	}
-	return (unsigned)value;
+	return static_cast<unsigned>(value);
 }
 
 unsigned ResourceCopyTarget::RangeLimit()
@@ -546,14 +546,14 @@ float ResourceCopyTarget::GetResourceStride(CommandListState* state)
 
 	return ResourceProperty(state, [](ResolvedResource &resolved) {
 		if (resolved.info.stride)
-			return (float)resolved.info.stride;
+			return static_cast<float>(resolved.info.stride);
 
 		const ResourceDescInfo &desc = resolved.Description();
 		if (!desc.is_buffer())
 			return ResourcePropertyResult::NOT_A_BUFFER;
 
 		// A buffer that is not structured has no stride of its own to report:
-		return desc.stride ? (float)desc.stride : ResourcePropertyResult::UNKNOWN;
+		return desc.stride ? static_cast<float>(desc.stride) : ResourcePropertyResult::UNKNOWN;
 	}, custom_resource);
 }
 
@@ -569,7 +569,7 @@ float ResourceCopyTarget::GetResourceFormat(CommandListState* state)
 			return static_cast<float>(custom_resource->OverrideFormat());
 
 		if (custom_resource->format != DXGI_FORMAT_UNKNOWN)
-			return (float)custom_resource->format;
+			return static_cast<float>(custom_resource->format);
 	}
 
 	// The slot's own format first, then the view's, then the resource's:
@@ -582,7 +582,7 @@ float ResourceCopyTarget::GetResourceFormat(CommandListState* state)
 		if (format == DXGI_FORMAT_UNKNOWN)
 			format = resolved.Description().format;
 
-		return format == DXGI_FORMAT_UNKNOWN ? ResourcePropertyResult::UNKNOWN : (float)format;
+		return format == DXGI_FORMAT_UNKNOWN ? ResourcePropertyResult::UNKNOWN : static_cast<float>(format);
 	}, custom_resource);
 }
 
@@ -597,7 +597,7 @@ float ResourceCopyTarget::GetResourceWidth(CommandListState* state)
 
 	return ResourceProperty(state, [](ResolvedResource &resolved) {
 		const ResourceDescInfo &desc = resolved.Description();
-		return desc.is_texture() ? (float)desc.width : ResourcePropertyResult::NOT_A_TEXTURE;
+		return desc.is_texture() ? static_cast<float>(desc.width) : ResourcePropertyResult::NOT_A_TEXTURE;
 	}, custom_resource);
 }
 
@@ -612,7 +612,7 @@ float ResourceCopyTarget::GetResourceHeight(CommandListState* state)
 
 	return ResourceProperty(state, [](ResolvedResource &resolved) {
 		const ResourceDescInfo &desc = resolved.Description();
-		return desc.is_texture() ? (float)desc.height : ResourcePropertyResult::NOT_A_TEXTURE;
+		return desc.is_texture() ? static_cast<float>(desc.height) : ResourcePropertyResult::NOT_A_TEXTURE;
 	}, custom_resource);
 }
 
@@ -630,7 +630,7 @@ float ResourceCopyTarget::GetResourceArray(CommandListState* state)
 		// and reads as NOT_A_TEXTURE here rather than reporting one:
 		const ResourceDescInfo &desc = resolved.Description();
 		return desc.has_array()
-			? (float)desc.array_size : ResourcePropertyResult::NOT_A_TEXTURE;
+			? static_cast<float>(desc.array_size) : ResourcePropertyResult::NOT_A_TEXTURE;
 	}, custom_resource);
 }
 
@@ -646,7 +646,7 @@ float ResourceCopyTarget::GetResourceMips(CommandListState* state)
 	return ResourceProperty(state, [](ResolvedResource &resolved) {
 		const ResourceDescInfo &desc = resolved.Description();
 		return desc.is_texture()
-			? (float)desc.mip_levels : ResourcePropertyResult::NOT_A_TEXTURE;
+			? static_cast<float>(desc.mip_levels) : ResourcePropertyResult::NOT_A_TEXTURE;
 	}, custom_resource);
 }
 
@@ -701,7 +701,7 @@ D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state
 {
 	CustomResource *custom_resource;
 	if (!TryResolvePropertyMetadata(state, &custom_resource))
-		return (D3D11_BIND_FLAG)0;
+		return static_cast<D3D11_BIND_FLAG>(0);
 
 	if (custom_resource)
 		return custom_resource->bind_flags;
@@ -710,9 +710,9 @@ D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state
 	// and a target with nothing bound has none, which 0 already says.
 	ResolvedResourceRead resolved(*this, state, custom_resource);
 
-	D3D11_BIND_FLAG ret = (D3D11_BIND_FLAG)0;
+	D3D11_BIND_FLAG ret = static_cast<D3D11_BIND_FLAG>(0);
 	if (resolved->info.resource)
-		ret = (D3D11_BIND_FLAG)resolved->Description().bind_flags;
+		ret = static_cast<D3D11_BIND_FLAG>(resolved->Description().bind_flags);
 
 	return ret;
 }
@@ -724,17 +724,17 @@ float ResourceCopyTarget::GetResourceSize(CommandListState* state)
 		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
 	if (custom_resource && custom_resource->buf_size > 0)
-		return (float)custom_resource->buf_size;
+		return static_cast<float>(custom_resource->buf_size);
 
 	return ResourceProperty(state, [](ResolvedResource &resolved) {
 		if (resolved.info.size)
-			return (float)resolved.info.size;
+			return static_cast<float>(resolved.info.size);
 
 		const ResourceDescInfo &desc = resolved.Description();
 		if (!desc.is_buffer())
 			return ResourcePropertyResult::NOT_A_BUFFER;
 
-		return desc.width ? (float)desc.width : ResourcePropertyResult::UNKNOWN;
+		return desc.width ? static_cast<float>(desc.width) : ResourcePropertyResult::UNKNOWN;
 	}, custom_resource);
 }
 
@@ -748,7 +748,7 @@ float ResourceCopyTarget::GetResourceOffset(CommandListState* state)
 			case ResourceCopyTargetType::VERTEX_BUFFER:
 			case ResourceCopyTargetType::INDEX_BUFFER:
 			case ResourceCopyTargetType::CONSTANT_BUFFER:
-				return (float)BufferRegionOffset(state, resolved.info);
+				return static_cast<float>(BufferRegionOffset(state, resolved.info));
 		}
 
 		// Every other buffer slot is bound whole:
@@ -817,5 +817,5 @@ float ResourceCopyTarget::GetPoolElementLastFrame(CommandListState* state)
 
 	CustomResourcePool* pool = custom_resource_pool->ResolvePool();
 
-	return (float)pool->GetLastUpdateFrame(id, false);
+	return static_cast<float>(pool->GetLastUpdateFrame(id, false));
 }

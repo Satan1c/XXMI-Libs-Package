@@ -63,7 +63,7 @@ static unsigned GetCursorFrame(HCURSOR cursor)
 		if (!libUser32)
 			return 0;
 
-		fnGetCursorFrameInfo = (GET_CURSOR_FRAME_INFO)GetProcAddress(libUser32, "GetCursorFrameInfo");
+		fnGetCursorFrameInfo = reinterpret_cast<GET_CURSOR_FRAME_INFO>(GetProcAddress(libUser32, "GetCursorFrameInfo"));
 		if (!fnGetCursorFrameInfo)
 			return 0;
 	}
@@ -114,7 +114,7 @@ static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
 	data.pSysMem = new char[data.SysMemPitch * bitmap_obj->bmHeight];
 
 	if (!GetDIBits(dc, hbitmap, 0, bmp_info.biHeight,
-			(LPVOID)data.pSysMem, (BITMAPINFO*)&bmp_info, DIB_RGB_COLORS)) {
+			const_cast<LPVOID>(data.pSysMem), reinterpret_cast<BITMAPINFO*>(&bmp_info), DIB_RGB_COLORS)) {
 		LogInfo("Software Mouse: GetDIBits() failed\n");
 		goto err_free;
 	}
@@ -293,7 +293,7 @@ float HeuristicGetWindowWidth(CommandListState* state)
 	float fret;
 	// Try to get width from window_rect
 	UpdateWindowInfo(state);
-	fret = (float)state->window_rect.right;
+	fret = static_cast<float>(state->window_rect.right);
 	if (fret >= 640) {
 		return fret;
 	}
@@ -318,7 +318,7 @@ float HeuristicGetWindowHeight(CommandListState* state)
 	float fret;
 	// Try to get height from window_rect
 	UpdateWindowInfo(state);
-	fret = (float)state->window_rect.bottom;
+	fret = static_cast<float>(state->window_rect.bottom);
 	if (fret >= 480) {
 		return fret;
 	}
@@ -407,11 +407,11 @@ void ProcessParamRTSize(CommandListState *state)
 	if (!res)
 		goto out_release_view;
 
-	tex = (ID3D11Texture2D *)res;
+	tex = static_cast<ID3D11Texture2D *>(res);
 	tex->GetDesc(&res_desc);
 
-	state->rt_width = (float)res_desc.Width;
-	state->rt_height = (float)res_desc.Height;
+	state->rt_width = static_cast<float>(res_desc.Width);
+	state->rt_height = static_cast<float>(res_desc.Height);
 
 	tex->Release();
 out_release_view:
@@ -465,7 +465,7 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 			return texture_filter_target.GetResourceHammingDistance(state);
 
 		case ResourceCopyTargetEvaluationMode::RESOURCE_BIND_FLAGS:
-			return (float)texture_filter_target.GetResourceBindFlags(state);
+			return static_cast<float>(texture_filter_target.GetResourceBindFlags(state));
 
 		case ResourceCopyTargetEvaluationMode::RESOURCE_SIZE:
 			return texture_filter_target.GetResourceSize(state);
@@ -483,7 +483,7 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 		{
 			CustomResource* custom_resource = texture_filter_target.GetCustomResource(state);
 			if (custom_resource != nullptr)
-				return (float)custom_resource->source_stride;
+				return static_cast<float>(custom_resource->source_stride);
 			else
 				// Return -1 for ResourceCopyTarget with non-custom resource
 				return -1.0f;
@@ -500,7 +500,7 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 				// Return -1 for ResourceCopyTarget with pool template resource
 				//
 				// Return -2 for ResourceCopyTarget with regular custom resource
-				return (float)custom_resource->pool_index;
+				return static_cast<float>(custom_resource->pool_index);
 			else
 				// Return -3 for ResourceCopyTarget with non-custom resource
 				return -3.0f;
@@ -514,7 +514,7 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 
 		case ResourceCopyTargetEvaluationMode::POOL_SIZE:
 			if (texture_filter_target.custom_resource_pool != nullptr)
-				return (float)texture_filter_target.custom_resource_pool->GetPoolSize();
+				return static_cast<float>(texture_filter_target.custom_resource_pool->GetPoolSize());
 			else
 				return -1.0f;
 
@@ -589,7 +589,7 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	{
 		ShaderConstantBuffer& cb = it->second.constant_buffers[slot_id];
 
-		return (float)cb.type;
+		return static_cast<float>(cb.type);
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_SIZE:
 	{
@@ -598,13 +598,13 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 		if (cb.type == ShaderConstantBufferType::NONE)
 			return -1.0;  // Negative one means CB is not declared for this slot.
 
-		return (float)cb.size;
+		return static_cast<float>(cb.size);
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_TYPE:
 	{
 		ShaderResource& t = it->second.resources[slot_id];
 
-		return (float)t.type;
+		return static_cast<float>(t.type);
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_STRIDE:
 	{
@@ -613,7 +613,7 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 		if (t.type == ShaderResourceType::NONE)
 			return -1.0;  // Negative one means SRV is not declared for this slot.
 
-		return (float)t.stride;
+		return static_cast<float>(t.stride);
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_DIMENSION:
 	{
@@ -622,35 +622,35 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 		if (t.type == ShaderResourceType::NONE)
 			return -1.0;  // Negative one means SRV is not declared for this slot.
 
-		return (float)t.dimension;
+		return static_cast<float>(t.dimension);
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_SLOT_COUNT:
 	{
-		return (float)it->second.constant_buffer_slots.count;
+		return static_cast<float>(it->second.constant_buffer_slots.count);
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_FIRST_SLOT:
 	{
 		const auto& range = it->second.constant_buffer_slots;
-		return range.count ? (float)range.first : -1.0f;
+		return range.count ? static_cast<float>(range.first) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_LAST_SLOT:
 	{
 		const auto& range = it->second.constant_buffer_slots;
-		return range.count ? (float)range.last : -1.0f;
+		return range.count ? static_cast<float>(range.last) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_SLOT_COUNT:
 	{
-		return (float)it->second.resource_slots.count;
+		return static_cast<float>(it->second.resource_slots.count);
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_FIRST_SLOT:
 	{
 		const auto& range = it->second.resource_slots;
-		return range.count ? (float)range.first : -1.0f;
+		return range.count ? static_cast<float>(range.first) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_LAST_SLOT:
 	{
 		const auto& range = it->second.resource_slots;
-		return range.count ? (float)range.last : -1.0f;
+		return range.count ? static_cast<float>(range.last) : -1.0f;
 	}
 	}
 	
@@ -673,7 +673,7 @@ float ProcessResourceFilter(CommandListState* state, ResourceFilterTarget &filte
 		return (float)resource_filter->match_format;
 
 	case ResourceFilterTargetEvaluationMode::CONFIDENCE:
-		return (float)resource_filter->match_confidence;
+		return resource_filter->match_confidence;
 	}
 
 	return 0.0f;

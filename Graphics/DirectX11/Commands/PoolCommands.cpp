@@ -235,7 +235,7 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 CustomResource* pool_element(CustomResourcePool *pool, const int pool_first, const unsigned index, const bool is_assignment)
 {
 	// GetResource(id, template_lookup, use_ring_index, is_assignment):
-	return pool->GetResource((float)(pool_first + (int)index), false, true, is_assignment);
+	return pool->GetResource(static_cast<float>(pool_first + static_cast<int>(index)), false, true, is_assignment);
 }
 
 // "ps-t3" for the frame analysis log:
@@ -263,7 +263,7 @@ bool PoolRangeCopyOperation::optimise(xxmi::d3d11::D3D11Device *device)
 // "PoolFoo[3]" for the frame analysis log:
 static std::wstring pool_element_log_name(const ResourceCopyTarget &target, int pool_first, unsigned index)
 {
-	return target.custom_resource_pool->name + L"[" + std::to_wstring(pool_first + (int)index) + L"]";
+	return target.custom_resource_pool->name + L"[" + std::to_wstring(pool_first + static_cast<int>(index)) + L"]";
 }
 
 void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index)

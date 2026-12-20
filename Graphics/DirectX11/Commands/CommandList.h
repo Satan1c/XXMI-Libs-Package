@@ -102,7 +102,7 @@ enum class D3DCompileFlags {
 	RESOURCES_MAY_ALIAS                = (1 << 19),
 	ENABLE_UNBOUNDED_DESCRIPTOR_TABLES = (1 << 20),
 	ALL_RESOURCES_BOUND                = (1 << 21),
-	INVALID                            = (signed)0xffffffff,
+	INVALID                            = static_cast<signed>(0xffffffff),
 };
 SENSIBLE_ENUM(D3DCompileFlags);
 static constexpr EnumName_t<const wchar_t *, D3DCompileFlags> D3DCompileFlagNames[] = {

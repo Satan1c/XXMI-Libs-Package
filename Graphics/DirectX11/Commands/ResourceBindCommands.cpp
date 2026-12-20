@@ -119,8 +119,8 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 	ID3D11RenderTargetView *render_view[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
 	ID3D11DepthStencilView *depth_view = nullptr;
 	ID3D11UnorderedAccessView *unordered_view = nullptr;
-	D3D11_BIND_FLAG bind_flags = (D3D11_BIND_FLAG)0;
-	D3D11_RESOURCE_MISC_FLAG misc_flags = (D3D11_RESOURCE_MISC_FLAG)0;
+	D3D11_BIND_FLAG bind_flags = static_cast<D3D11_BIND_FLAG>(0);
+	D3D11_RESOURCE_MISC_FLAG misc_flags = static_cast<D3D11_RESOURCE_MISC_FLAG>(0);
 
 	// Shadows the member for the dynamic slot case (ps-t[$i]):
 	unsigned slot = ResolveSlot(state);
@@ -293,7 +293,7 @@ static void set_stream_output_slot(ID3D11DeviceContext1 *context, unsigned slot,
 	// so they are rebound at (UINT)-1, which D3D11 reads as "append":
 	// the stage carries on after whatever it last wrote,
 	// instead of starting over and overwriting what is there.
-	std::fill_n(so_offsets, D3D11_SO_STREAM_COUNT, UINT(-1));
+	std::fill_n(so_offsets, D3D11_SO_STREAM_COUNT, static_cast<UINT>(-1));
 	so_offsets[slot] = offset;
 	context->SOSetTargets(D3D11_SO_STREAM_COUNT, so_bufs, so_offsets);
 	release_slots(so_bufs, D3D11_SO_STREAM_COUNT, slot);
@@ -419,7 +419,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	switch(spec.type) {
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
 
-		buf = (ID3D11Buffer*)binding.resource;
+		buf = static_cast<ID3D11Buffer*>(binding.resource);
 
 		if (!binding.size) {
 			if (binding.offset > 0)
@@ -439,7 +439,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		return;
 
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		resource_view = (ID3D11ShaderResourceView*)binding.view;
+		resource_view = static_cast<ID3D11ShaderResourceView*>(binding.view);
 		state->slot_cache->SetShaderResources(mOrigContext1, spec.shader_type, slot, 1, &resource_view);
 		break;
 
@@ -447,14 +447,14 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	// TODO: 	break;
 
 	case ResourceCopyTargetType::VERTEX_BUFFER:
-		buf = (ID3D11Buffer*)binding.resource;
+		buf = static_cast<ID3D11Buffer*>(binding.resource);
 		vb_stride = binding.stride;
 		vb_offset = binding.offset;
 		mOrigContext1->IASetVertexBuffers(slot, 1, &buf, &vb_stride, &vb_offset);
 		break;
 
 	case ResourceCopyTargetType::INDEX_BUFFER:
-		buf = (ID3D11Buffer*)binding.resource;
+		buf = static_cast<ID3D11Buffer*>(binding.resource);
 		mOrigContext1->IASetIndexBuffer(buf, binding.format, binding.offset);
 		break;
 
@@ -471,7 +471,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		break;
 
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
-		unordered_view = (ID3D11UnorderedAccessView*)binding.view;
+		unordered_view = static_cast<ID3D11UnorderedAccessView*>(binding.view);
 		// TODO: Allow pUAVInitialCounts to optionally be set
 		SetUnorderedAccessViewsBatch(mOrigContext1, spec.shader_type, slot, 1, &unordered_view, &uav_counter);
 		break;
@@ -555,16 +555,16 @@ D3D11_BIND_FLAG ResourceCopyTarget::BindFlags(CommandListState *state, D3D11_RES
 						*misc_flags = D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS;
 					// No bind flags required, but a common scenario would be copying from a resource with D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS that will need to be cleared out if we have neither SRV or UAV set,
 					// which is handled in RecreateCompatibleBuffer()
-					return (D3D11_BIND_FLAG)0;
+					return static_cast<D3D11_BIND_FLAG>(0);
 				}
 			}
 			// Bind flags are unknown since this cannot be resolved until runtime:
-			return (D3D11_BIND_FLAG)0;
+			return static_cast<D3D11_BIND_FLAG>(0);
 		case ResourceCopyTargetType::INI_PARAMS:
 		case ResourceCopyTargetType::SWAP_CHAIN:
 		case ResourceCopyTargetType::CPU:
 			// N/A since swap chain can't be set as a destination
-			return (D3D11_BIND_FLAG)0;
+			return static_cast<D3D11_BIND_FLAG>(0);
 	}
 
 	// Shouldn't happen. No return value makes sense, so raise an exception
@@ -630,7 +630,7 @@ struct SlotRangeBindings {
 	{
 		Release(index);
 		if (is_cb) {
-			buffers[index] = (ID3D11Buffer*)binding.resource;
+			buffers[index] = static_cast<ID3D11Buffer*>(binding.resource);
 			cb_offsets[index] = binding.offset;
 			cb_sizes[index] = binding.size;
 			if (binding.view)
@@ -760,7 +760,7 @@ ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigne
 			? __uuidof(ID3D11UnorderedAccessView) : __uuidof(ID3D11ShaderResourceView);
 		void *typed = nullptr;
 		if (SUCCEEDED(src_view->QueryInterface(iid, &typed)))
-			return (ID3D11View*)typed;
+			return static_cast<ID3D11View*>(typed);
 	}
 
 	if (cached_views.size() <= index)
@@ -815,9 +815,9 @@ ResourceCopyOperation* SlotRangeCopyOperation::SlotOp(unsigned index, unsigned s
 
 bool SlotRangeCopyOperation::UsesSlotOps() const
 {
-	static const int plain_ref = (int)ResourceCopyOptions::REFERENCE
-		| (int)ResourceCopyOptions::UNLESS_NULL
-		| (int)ResourceCopyOptions::NO_VIEW_CACHE;
+	static const int plain_ref = static_cast<int>(ResourceCopyOptions::REFERENCE)
+		| static_cast<int>(ResourceCopyOptions::UNLESS_NULL)
+		| static_cast<int>(ResourceCopyOptions::NO_VIEW_CACHE);
 	return (static_cast<int>(options) & ~plain_ref) && src.spec.type != ResourceCopyTargetType::EMPTY;
 }
 
@@ -889,7 +889,7 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 
 	bindings.Release(index);
 	if (bindings.is_cb) {
-		bindings.buffers[index] = (ID3D11Buffer*)resource; // takes the GetResource() reference
+		bindings.buffers[index] = static_cast<ID3D11Buffer*>(resource); // takes the GetResource() reference
 	} else {
 		bindings.views[index] = ViewForSlot(state, index, resource, src_view);
 		resource->Release();
@@ -1029,7 +1029,7 @@ void SlotRangeCopyOperation::run(xxmi::ExecutionContext &context)
 		}
 	}
 
-	unsigned first = (unsigned)slot_first;
+	unsigned first = static_cast<unsigned>(slot_first);
 
 	if (bind)
 		RunBind(state, first, count, pool_first);

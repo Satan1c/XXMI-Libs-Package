@@ -136,7 +136,7 @@ static ID3D11View* _CreateCompatibleView(ID3D11Resource *resource, CommandListSt
 
 			view_desc.Format = info.format;
 
-			buf = (ID3D11Buffer*)resource;
+			buf = static_cast<ID3D11Buffer*>(resource);
 			pDesc = FillOutBufferDesc(buf, &view_desc, info.stride, info.offset, info.size, options);
 
 			// This should already handle things like:
@@ -157,12 +157,12 @@ static ID3D11View* _CreateCompatibleView(ID3D11Resource *resource, CommandListSt
 		// but I want to do this for everything because it's so damn overly complex that typos are ensured,
 		// so this way it will at least get more exposure and I can find the bugs sooner:
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-			tex1d = (ID3D11Texture1D*)resource;
+			tex1d = static_cast<ID3D11Texture1D*>(resource);
 			tex1d->GetDesc(&tex1d_desc);
 			pDesc = FillOutTex1DDesc(&view_desc, &tex1d_desc, info.format);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			tex2d = (ID3D11Texture2D*)resource;
+			tex2d = static_cast<ID3D11Texture2D*>(resource);
 			tex2d->GetDesc(&tex2d_desc);
 			pDesc = FillOutTex2DDesc(&view_desc, &tex2d_desc, info.format);
 			break;

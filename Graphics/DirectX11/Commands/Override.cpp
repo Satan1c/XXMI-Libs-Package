@@ -128,7 +128,7 @@ struct KeyOverrideCycleParam
 			ptr++;
 
 		// Extract this entry:
-		cur = std::string{t1, (uintptr_t)(++t2 - t1)};
+		cur = std::string{t1, static_cast<uintptr_t>(++t2 - t1)};
 
 		return true;
 	}
@@ -175,8 +175,8 @@ struct KeyOverrideCycleParam
 			return def;
 		}
 
-		val = lookup_enum_val<T1, T2>(enum_names, cur.c_str(), (T2)-1);
-		if (val == (T2)-1) {
+		val = lookup_enum_val<T1, T2>(enum_names, cur.c_str(), static_cast<T2>(-1));
+		if (val == static_cast<T2>(-1)) {
 			LogOverlayW(LOG_WARNING, L"Unmatched value \"%S\"\n", cur.c_str());
 			return def;
 		}
