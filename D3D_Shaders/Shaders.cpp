@@ -51,7 +51,7 @@ static vector<byte> readFile(string fileName) {
 
 int _tmain(int argc, _TCHAR* argv[])
 {
-	int shaderNo = 1;
+	const int shaderNo = 1;
 	vector<string> gameNames;
 	string pathName;
 	vector<string> files;
@@ -64,7 +64,7 @@ int _tmain(int argc, _TCHAR* argv[])
 	vector<string> lines;
 	fopen_s(&f, "gamelist.txt", "rb");
 	if (f) {
-		size_t fr = ::fread(gamebuffer, 1, 10000, f);
+		const size_t fr = ::fread(gamebuffer, 1, 10000, f);
 		fclose(f);
 		lines = stringToLines(gamebuffer, fr);
 	}

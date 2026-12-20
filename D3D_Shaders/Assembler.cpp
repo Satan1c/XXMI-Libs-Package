@@ -85,7 +85,7 @@ static string convertF(DWORD original)
 	const char *scientific_exp = nullptr;
 	int exp;
 
-	float fOriginal = reinterpret_cast<float &>(original);
+	const float fOriginal = reinterpret_cast<float &>(original);
 
 	// This printf produces different results depending on the toolchain
 	// and/or SDK we are using. e.g. the value 0x3CAAAAAB will produce:
@@ -184,7 +184,7 @@ void writeLUT()
 		fputs(it->first.c_str(), f);
 		fputs(":->", f);
 		vector<DWORD> b = it->second;
-		int nextOperand = 1;
+		const int nextOperand = 1;
 		for (DWORD i = 0; i < b.size(); i++) {
 			if (i == 0) {
 				char hex[40];
@@ -335,7 +335,7 @@ static const struct special_purpose_register special_purpose_registers[] = {
 
 static bool assemble_special_purpose_register(string &s, vector<DWORD> &v, token_operand *tOp, bool special)
 {
-	size_t swiz_pos = s.find('.');
+	const size_t swiz_pos = s.find('.');
 	int i;
 
 	for (i = 0; i < ARRAYSIZE(special_purpose_registers); i++) {
@@ -388,9 +388,9 @@ static vector<DWORD> assemble_cbvox_operand(string &s, vector<DWORD> &v, token_o
 		}
 		s.erase(s.begin());
 		tOp->num_indices = 1;
-		size_t start = s.find("][");
+		const size_t start = s.find("][");
 		if (start != string::npos) {
-			size_t end = s.find("]", start + 1);
+			const size_t end = s.find("]", start + 1);
 			string index0 = s.substr(s.find("[") + 1, start - 1);
 			string index1 = s.substr(start + 2, end - start - 2);
 			if (index0.find("+") != string::npos) {
@@ -457,14 +457,14 @@ static vector<DWORD> assemble_cbvox_operand(string &s, vector<DWORD> &v, token_o
 	}
 	string index;
 	if (hasIndex) {
-		size_t start = s.find('[');
-		size_t end = s.find(']', start);
+		const size_t start = s.find('[');
+		const size_t end = s.find(']', start);
 		index = s.substr(start + 1, end - start - 1);
 	}
 	if (hasIndex) {
 		if (index.find('+') < index.size()) {
 			string s2 = index.substr(index.find('+') + 2);
-			DWORD idx = atoi(s2.c_str());
+			const DWORD idx = atoi(s2.c_str());
 			string s3 = index.substr(0, index.find('+') - 1);
 			vector<DWORD> reg = assembleOp(s3);
 			if (sNum.size() > 0) {
@@ -491,7 +491,7 @@ static vector<DWORD> assemble_cbvox_operand(string &s, vector<DWORD> &v, token_o
 			v.insert(v.begin(), tOp->op);
 			return v;
 		}
-		DWORD idx = atoi(index.c_str());
+		const DWORD idx = atoi(index.c_str());
 		num = atoi(sNum.c_str());
 		v.push_back(num);
 		v.push_back(idx);
@@ -600,8 +600,8 @@ static vector<DWORD> assemble_double_operand(string &s, vector<DWORD> &v, token_
 
 	// printf("double: \"%s\" \"%s\" \"%s\"\n", s.c_str(), s1.c_str(), s2.c_str());
 
-	uint64_t q1 = str_to_raw_double(s1);
-	uint64_t q2 = str_to_raw_double(s2);
+	const uint64_t q1 = str_to_raw_double(s1);
+	const uint64_t q2 = str_to_raw_double(s2);
 
 	v.push_back(q1 & 0xffffffff);
 	v.push_back(q1 >> 32);
@@ -629,7 +629,7 @@ static DWORD encode_min_precision_type(const char *type)
 	return 0;
 }
 
-static void parse_min_precision_tag(string &s, vector<DWORD> &v, token_operand *tOp, DWORD *ext)
+static void parse_min_precision_tag(string &s, const vector<DWORD> &v, token_operand *tOp, DWORD *ext)
 {
 	size_t tag;
 
@@ -662,7 +662,7 @@ static void parse_min_precision_tag(string &s, vector<DWORD> &v, token_operand *
 	}
 #endif
 
-	DWORD type1 = encode_min_precision_type(s.c_str() + tag + 1);
+	const DWORD type1 = encode_min_precision_type(s.c_str() + tag + 1);
 	if (type1) {
 		tOp->extended = 1;
 		*ext |= 0x00000001;
@@ -682,8 +682,8 @@ static vector<DWORD> assembleOp(string s, bool special)
 	DWORD op = 0;
 	DWORD ext = 0;
 	DWORD num = 0;
-	DWORD index = 0;
-	DWORD value = 0;
+	const DWORD index = 0;
+	const DWORD value = 0;
 	token_operand* tOp = reinterpret_cast<token_operand*>(&op);
 	tOp->comps_enum = 2; // 4
 
@@ -818,7 +818,7 @@ static vector<string> strToWords(string s)
 		if (end == string::npos) {
 			words.push_back(s.substr(start));
 		} else {
-			string::size_type length = end - start;
+			const string::size_type length = end - start;
 			words.push_back(s.substr(start, length));
 		}
 	}
@@ -835,10 +835,10 @@ static vector<string> strToWords(string s)
 static DWORD parseAoffimmi(DWORD start, string o)
 {
 	string nums = o.substr(1, o.size() - 2);
-	int n1 = atoi(nums.substr(0, nums.find(',')).c_str());
+	const int n1 = atoi(nums.substr(0, nums.find(',')).c_str());
 	nums = nums.substr(nums.find(',') + 1);
-	int n2 = atoi(nums.substr(0, nums.find(',')).c_str());
-	int n3 = atoi(nums.substr(nums.find(',') + 1).c_str());
+	const int n2 = atoi(nums.substr(0, nums.find(',')).c_str());
+	const int n3 = atoi(nums.substr(nums.find(',') + 1).c_str());
 	DWORD aoffimmi = start;
 	aoffimmi |= (n1 & 0xF) << 9;
 	aoffimmi |= (n2 & 0xF) << 13;
@@ -1328,7 +1328,7 @@ static unsigned parseSyncFlags(string *w)
 
 }
 
-static void check_num_ops(string &s, vector<string> &w, int min_expected, int max_expected = -1)
+static void check_num_ops(string &s, const vector<string> &w, int min_expected, int max_expected = -1)
 {
 	int num_operands = static_cast<int>(w.size()) - 1;
 	char buf[80];
@@ -1589,7 +1589,7 @@ static vector<DWORD> assembleIns(string s)
 		v.push_back(op);
 	} else if (w[0] == "store_uav_typed") {
 		ins->opcode = 0x86;
-		int numOps = 3;
+		const int numOps = 3;
 		check_num_ops(s, w, numOps);
 		if (w[1][0] == 'u') {
 			ins->opcode = 0xa4;
@@ -1606,7 +1606,7 @@ static vector<DWORD> assembleIns(string s)
 			v.insert(v.end(), Os[i].begin(), Os[i].end());
 	} else if (insMap.find(o) != insMap.end()) {
 		vector<int> vIns = insMap[o];
-		int numOps = vIns[0];
+		const int numOps = vIns[0];
 		check_num_ops(s, w, numOps);
 		vector<vector<DWORD>> Os;
 		int numSpecial = 1;
@@ -1631,7 +1631,7 @@ static vector<DWORD> assembleIns(string s)
 			v.insert(v.end(), Os[i].begin(), Os[i].end());
 	} else if (ldMap.find(o) != ldMap.end()) {
 		vector<int> vIns = ldMap[o];
-		int numOps = vIns[0];
+		const int numOps = vIns[0];
 		vector<vector<DWORD>> Os;
 		int startPos = 1 + (vIns[2] & 3);
 		//startPos = w.size() - numOps;
@@ -2295,8 +2295,8 @@ static string assembleAndCompare(string s, vector<DWORD> v)
 		if (v2.size() == v.size()) {
 			for (DWORD i = 0; i < v.size(); i++) {
 				if (v[i] == 0x1835) {
-					int size = v[++i];
-					int loopSize = (size - 2) / 4;
+					const int size = v[++i];
+					const int loopSize = (size - 2) / 4;
 					lastLiteral = sNew.find("{ { ");
 					for (int j = 0; j < loopSize; j++) {
 						i++;
@@ -2544,7 +2544,7 @@ vector<string> stringToLines(const char* start, size_t size)
 	}
 	return lines;
 }
-static void hexdump_instruction(string &s, vector<DWORD> &v,
+static void hexdump_instruction(string &s, const vector<DWORD> &v,
 		vector<string> &lines, DWORD *i,
 		int *multiLines, uint32_t line_byte_offset,
 		int hexdump_mode)
@@ -2566,7 +2566,7 @@ static void hexdump_instruction(string &s, vector<DWORD> &v,
 
 	_snprintf_s(buf, 16, 16, "// %08x:", line_byte_offset);
 	hd += buf;
-	for (auto val : v) {
+	for (const auto val : v) {
 		_snprintf_s(buf, 16, 16, " %08x", val);
 		hd += buf;
 	}
@@ -2574,7 +2574,7 @@ static void hexdump_instruction(string &s, vector<DWORD> &v,
 	if (parse_error.empty()) {
 		if (v != v2) {
 			hd += "\n// * BUG * :";
-			for (auto val : v2) {
+			for (const auto val : v2) {
 				_snprintf_s(buf, 16, 16, " %08x", val);
 				hd += buf;
 			}
@@ -2591,11 +2591,11 @@ static void hexdump_instruction(string &s, vector<DWORD> &v,
 	lines.insert(pos, hd);
 }
 
-static void encode_custom_data(string &s, vector<DWORD> &v)
+static void encode_custom_data(string &s, const vector<DWORD> &v)
 {
 	char buf[16];
 
-	for (auto val : v) {
+	for (const auto val : v) {
 		_snprintf_s(buf, 16, 16, " %08x", val);
 		s += buf;
 	}
@@ -2823,7 +2823,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 
 	// We disable debug info in the disassembler as it interferes with our
 	// ability to match assembly lines with bytecode below
-	HRESULT ok = D3DDisassemble(buffer->data(), buffer->size(),
+	const HRESULT ok = D3DDisassemble(buffer->data(), buffer->size(),
 			D3D_DISASM_ENABLE_DEFAULT_VALUE_PRINTS |
 			D3D_DISASM_DISABLE_DEBUG_INFO,
 			comment, &pDissassembly);
@@ -2883,7 +2883,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 			shader_ins* ins = reinterpret_cast<shader_ins*>(codeStart);
 			v.push_back(*codeStart);
 			codeStart++;
-			DWORD length = *codeStart;
+			const DWORD length = *codeStart;
 			v.push_back(*codeStart);
 			codeStart++;
 			for (DWORD j = 2; j < length; j++) {
@@ -2892,7 +2892,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 			}
 			s = assembleAndCompare(s, v);
 			auto sLines = stringToLines(s.c_str(), s.size());
-			size_t startLine = i - sLines.size() + 1;
+			const size_t startLine = i - sLines.size() + 1;
 			for (size_t j = 0; j < sLines.size(); j++) {
 				lines[startLine + j] = sLines[j];
 			}
@@ -2917,7 +2917,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 				// to have some bits zeroed. Removed the case
 				// to skip processing custom data immediately
 				// following a ret. -DarkStarSword
-				uint32_t len = *codeStart;
+				const uint32_t len = *codeStart;
 				v.push_back(*codeStart++);
 				for (uint32_t j = 1; j < len - 1; j++)
 					v.push_back(*codeStart++);
@@ -2928,7 +2928,7 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 			} else if (v[0] == 0x00002035) {
 				// Opcode 0x35 is custom data (specifically printf/errorf).
 				// Instruction length is in the next word instead:
-				uint32_t len = *codeStart;
+				const uint32_t len = *codeStart;
 				v.push_back(*(codeStart)++);
 				for (uint32_t j = 1; j < len - 1; j++)
 					v.push_back(*(codeStart)++);
@@ -2991,14 +2991,14 @@ static vector<DWORD> ComputeHash(byte_t const* input, DWORD size)
 	DWORD edx;
 	DWORD processedSize = 0;
 
-	DWORD sizeHash = size & 0x3F;
-	bool sizeHash56 = sizeHash >= 56;
-	DWORD restSize = sizeHash56 ? 120 - 56 : 56 - sizeHash;
-	DWORD loopSize = (size + 8 + restSize) >> 6;
+	const DWORD sizeHash = size & 0x3F;
+	const bool sizeHash56 = sizeHash >= 56;
+	const DWORD restSize = sizeHash56 ? 120 - 56 : 56 - sizeHash;
+	const DWORD loopSize = (size + 8 + restSize) >> 6;
 	DWORD Dst[16];
 	DWORD Data[] = { 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-	DWORD loopSize2 = loopSize - (sizeHash56 ? 2 : 1);
-	DWORD start_0 = 0;
+	const DWORD loopSize2 = loopSize - (sizeHash56 ? 2 : 1);
+	const DWORD start_0 = 0;
 	const DWORD* pSrc = reinterpret_cast<const DWORD*>(input);
 	DWORD h[] = { 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476 };
 	if (loopSize > 0) {
@@ -3006,13 +3006,13 @@ static vector<DWORD> ComputeHash(byte_t const* input, DWORD size)
 			if (i == loopSize2) {
 				if (!sizeHash56) {
 					Dst[0] = size << 3;
-					DWORD remSize = size - processedSize;
+					const DWORD remSize = size - processedSize;
 					std::memcpy(&Dst[1], pSrc, remSize);
 					std::memcpy(&Dst[1 + remSize / 4], Data, restSize);
 					Dst[15] = (size * 2) | 1;
 					pSrc = Dst;
 				} else {
-					DWORD remSize = size - processedSize;
+					const DWORD remSize = size - processedSize;
 					std::memcpy(&Dst[0], pSrc, remSize);
 					std::memcpy(&Dst[remSize / 4], Data, 64 - remSize);
 					pSrc = Dst;
@@ -3214,9 +3214,9 @@ vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode,
 	}
 	codeStart = reinterpret_cast<DWORD*>(codeByteStart); // Endian bug, not that we care
 	auto it = origBytecode.begin() + chunkOffsets[codeChunk] + 8;
-	size_t codeSize = codeStart[1];
+	const size_t codeSize = codeStart[1];
 	origBytecode.erase(it, it + codeSize);
-	size_t newCodeSize = 4 * o.size();
+	const size_t newCodeSize = 4 * o.size();
 	codeStart[1] = static_cast<DWORD>(newCodeSize);
 	vector<byte_t> newCode(newCodeSize);
 	o[1] = static_cast<DWORD>(o.size());

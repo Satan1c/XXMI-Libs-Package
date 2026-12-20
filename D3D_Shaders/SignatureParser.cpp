@@ -124,7 +124,7 @@ static const struct svt system_value_abbreviations[] = {
 	// sections.
 };
 
-static uint32_t parse_system_value(char *sv)
+static uint32_t parse_system_value(const char *sv)
 {
 	uint32_t i;
 
@@ -136,9 +136,9 @@ static uint32_t parse_system_value(char *sv)
 	throw parseError;
 }
 
-static uint8_t parse_mask(char mask[8], bool invert)
+static uint8_t parse_mask(const char mask[8], bool invert)
 {
-	uint8_t xor_val = (invert ? 0xf : 0);
+	const uint8_t xor_val = (invert ? 0xf : 0);
 	uint8_t ret = 0;
 	int i;
 
@@ -183,7 +183,7 @@ static uint32_t pad(uint32_t size, uint32_t multiple)
 }
 
 static void* serialise_signature_section(const char *section24, const char *section28, const char *section32, int entry_size,
-		vector<struct sgn_entry_unserialised> *entries, uint32_t name_len)
+		const vector<struct sgn_entry_unserialised> *entries, uint32_t name_len)
 {
 	void *section;
 	uint32_t section_size, padding, alloc_size, name_off;
@@ -527,7 +527,7 @@ uint64_t parse_global_flags_to_sfi(string *shader)
 static uint64_t parse_subshader_feature_info_comment(string *shader, size_t *pos, uint64_t flags)
 {
 	string line;
-	size_t old_pos = *pos;
+	const size_t old_pos = *pos;
 	uint32_t i;
 
 	while (*pos != shader->npos) {
@@ -760,7 +760,7 @@ HRESULT AssembleFluganWithSignatureParsing(vector<char> *assembly, vector<byte_t
 	return S_OK;
 }
 vector<byte_t> AssembleFluganWithOptionalSignatureParsing(vector<char> *assembly,
-		bool assemble_signatures, vector<byte_t> *orig_bytecode,
+		bool assemble_signatures, const vector<byte_t> *orig_bytecode,
 		vector<AssemblerParseError> *parse_errors)
 {
 	vector<byte_t> new_bytecode;

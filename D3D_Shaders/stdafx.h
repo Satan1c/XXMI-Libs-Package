@@ -94,4 +94,4 @@ HRESULT disassembler(vector<byte_t> *buffer, vector<byte_t> *ret, const char *co
 vector<byte_t> assembler(vector<char> *asmFile, vector<byte_t> origBytecode, vector<AssemblerParseError> *parse_errors = nullptr);
 void writeLUT();
 HRESULT AssembleFluganWithSignatureParsing(vector<char> *assembly, vector<byte_t> *result_bytecode, vector<AssemblerParseError> *parse_errors = nullptr);
-vector<byte_t> AssembleFluganWithOptionalSignatureParsing(vector<char> *assembly, bool assemble_signatures, vector<byte_t> *orig_bytecode, vector<AssemblerParseError> *parse_errors = nullptr);
+vector<byte_t> AssembleFluganWithOptionalSignatureParsing(vector<char> *assembly, bool assemble_signatures, const vector<byte_t> *orig_bytecode, vector<AssemblerParseError> *parse_errors = nullptr);
