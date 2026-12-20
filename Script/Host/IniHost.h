@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../Ini/IniDocument.h"
-#include "../Commands/CommandRegistry.h"
+#include "Script/Commands/CommandRegistry.h"
 
 #include <span>
 #include <string_view>

@@ -16,7 +16,7 @@
 #include "Core/Overrides/Overrides.h"
 #include "Graphics/DirectX11/Resources/ResourceHash.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
-#include "Commands/CommandListType.h"
+#include "Graphics/DirectX11/Commands/CommandListType.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Platform/Windows/Os/System.h"
 #include "Graphics/DirectX11/Input/input.h"

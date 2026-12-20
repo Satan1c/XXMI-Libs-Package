@@ -7,8 +7,8 @@
 
 #include "Graphics/DirectX11/DrawCallInfo.h"
 
-#include "Commands/CommandListType.h"
-#include "Commands/InitialTexturesSnapshot.h"
+#include "Graphics/DirectX11/Commands/CommandListType.h"
+#include "Graphics/DirectX11/Commands/PendingBinds.h"
 
 #include "Graphics/DirectX11/Resources/D3D11InputLayout.h"
 #include "Graphics/DirectX11/globals.h"

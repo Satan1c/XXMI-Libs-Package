@@ -82,79 +82,31 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListCompatibleResource.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceCopyCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListCustomShader.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\DrawCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListDraw.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\FilterStoreCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListFilters.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\FrameAnalysisCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListFrameAnalysis.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceBindCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListInitialTextures.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\PoolCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListOptimise.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPendingBinds.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPoolRange.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListPools.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceBind.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceCopy.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceDesc.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceOps.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceProperties.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListResourceTarget.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListSlotRange.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandListStore.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandArgumentReader.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11OperandRegistry.cpp">
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceTargetCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11CursorState.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\SlotCache.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceBindCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\Override.cpp">
@@ -343,85 +295,25 @@
     <ClCompile Include="..\..\Script\Commands\ExpressionParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11TargetParse.cpp">
+    <ClCompile Include="..\..\Script\Commands\TargetParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\TargetMembers.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\ResourceTargetParser.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\ResourceCopyParse.cpp">
+    <ClCompile Include="..\..\Script\Commands\ResourceParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Commands\PoolParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\ShaderTargetParse.cpp">
+    <ClCompile Include="..\..\Script\Commands\FlowParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\OperandTokenParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\AssignmentParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\TargetUsage.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\FilterTargetParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\FilterCopyParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\SlotParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\LayoutParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\CommandListInsertion.cpp">
+    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Commands\DrawParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\StoreParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\ClearViewParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Script\Commands\RunShaderParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\OptionParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\CheckTextureOverrideParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\ResetLimitsParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\PresetParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\FrameAnalysisParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\RunCommandListParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\ResourceDirectiveParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\FixedKeywordParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\FlowControlParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Ini\SectionNamespace.cpp">
@@ -475,9 +367,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11DrawHooks.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11ScriptResources.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\D3D11ContextHunting.cpp">
       <Filter>Utilities</Filter>
     </ClCompile>
@@ -512,9 +401,6 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11ParseEnvironment.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11CommandFactory.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Hash.cpp">
@@ -625,31 +511,16 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandArgumentReader.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11CursorState.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Commands\InitialTexturesSnapshot.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListLog.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Resources\SlotCache.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\Resources\SlotCache.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11CommandFactory.h">
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11ParseEnvironment.h">
@@ -835,151 +706,22 @@
     <ClInclude Include="..\..\Script\Commands\CommandRegistry.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ResourceTargetSpec.h">
+    <ClInclude Include="..\..\Script\Commands\TargetSpecs.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Commands\ArgumentReader.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ExpressionParse.h">
+    <ClInclude Include="..\..\Script\Commands\CommandParsers.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\BackendObject.h">
+    <ClInclude Include="..\..\Script\Commands\CommandSpecs.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\BackendResource.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\CheckTextureOverrideParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ClearViewParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ClearViewSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\CommandFactory.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\CommandListInsertion.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\CommandListSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\DrawParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\DrawSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\FilterCopyParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\FilterSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\FilterTargetParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\FilterTargetSpec.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ShaderTargetParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ShaderTargetSpec.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\OperandTokenParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\AssignmentParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\FixedKeywordParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\FlowControlParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\FrameAnalysisParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\FrameAnalysisSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\LayoutParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\LayoutSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\OptionParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\OverrideSpecs.h">
+    <ClInclude Include="..\..\Script\Commands\TargetParse.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Commands\ParseEnvironment.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\PoolParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\PoolSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\PresetParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\RangeSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ResetLimitsParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ResourceCopyParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ResourceCopySpec.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ResourceDirectiveParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\ResourceTargetParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\RunCommandListParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\RunShaderParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\RunShaderSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\SectionLookup.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\SectionWarning.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\SlotParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\StoreParse.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\StoreSpecs.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\TargetMembers.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Script\Commands\TargetUsage.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\ScriptCommand.h">

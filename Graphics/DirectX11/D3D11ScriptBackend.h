@@ -7,7 +7,7 @@
 
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Graphics/DirectX11/DrawCallInfo.h"
-#include "Commands/CommandListType.h"
+#include "Graphics/DirectX11/Commands/CommandListType.h"
 
 class ResourceCopyTarget;
 class SlotCache;

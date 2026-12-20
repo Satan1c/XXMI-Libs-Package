@@ -1,0 +1,821 @@
+// Include before util.h (or any header that includes util.h),
+// to get pretty version of LockResourceCreationMode:
+#include "Platform/Windows/Os/lock.h"
+#include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
+#include "Core/Expressions/Expressions.h"
+#include "Core/Hash.h"
+#include "Graphics/DirectX11/Commands/D3D11Operands.h"
+#include <DDSTextureLoader.h>
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <cstdio>
+#include <optional>
+#include <sstream>
+#include <string_view>
+#include "Graphics/DirectX11/D3D11Device.h"
+#include "Graphics/DirectX11/D3D11Context.h"
+#include "Graphics/DirectX11/Commands/Override.h"
+#include "Graphics/DirectX11/Diagnostics/profiling.h"
+#include "Graphics/DirectX11/Diagnostics/Hunting.h"
+#include "Platform/Windows/Os/cursor.h"
+#include <D3DCompiler.h>
+#include "Graphics/DirectX11/Commands/CommandListInternal.h"
+
+void ResourceCopyTarget::SetCustomResource(CustomResource* resource)
+{
+	static_custom_resource = resource;
+}
+
+template<typename StaticT, typename Getter>
+StaticT* ResourceCopyTarget::GetPoolObject(StaticT* static_object, CommandListState* state, bool is_assignment, Getter getter)
+{
+	// Default hot path for non-pool object or for pool object with static indexing (e.g. PoolFoo[0]).
+	if (static_object)
+		return static_object;
+
+	// ResourceCopyTarget without both static object and `pool_dynamic_index_expression` must be a pool.
+	if (!pool_dynamic_index_expression) {
+		if (spec.type != ResourceCopyTargetType::POOL)
+			return nullptr;
+			//LogOverlayW(LOG_DIRE, L"BUG: GetPoolObject called for non-pool ResourceCopyTarget (type=%ls, mode=%ls) without static pool object or dynamic pool index, falling back to plugging pool object template\n",
+			//	lookup_enum_name(ResourceCopyTargetTypeNames, type), lookup_enum_name(ResourceCopyTargetEvaluationModeNames, evaluation_mode));
+		// Request a pool object template via pool proxy chain.
+		return getter(FLT_MAX, true, is_assignment);
+	}
+
+	// Pool object with dynamic indexing (e.g. PoolFoo[$id])
+	float id = state ? pool_dynamic_index_expression->evaluate(state) : 0.0f;
+
+	return getter(id, state == nullptr, is_assignment);
+}
+
+CustomResource* ResourceCopyTarget::GetCustomResource(CommandListState* state, bool is_assignment)
+{
+	return GetPoolObject(
+		static_custom_resource,
+		state,
+		is_assignment,
+		[this](float id, bool template_lookup, bool assign)
+		{ 
+			return custom_resource_pool->GetResource(id, template_lookup, false, assign); 
+		}
+	);
+}
+
+CommandListVariable* ResourceCopyTarget::GetPoolVariable(CommandListState* state, bool is_assignment)
+{
+	return GetPoolObject(
+		static_pool_variable,
+		state,
+		is_assignment,
+		[this](float id, bool template_lookup, bool assign)
+		{ 
+			return custom_resource_pool->GetVariable(id, template_lookup, false, assign);
+		}
+	);
+}
+
+unsigned ResourceCopyTarget::ResolveSlot(CommandListState *state)
+{
+	if (!slot_expression)
+		return spec.slot;
+
+	float value = slot_expression->evaluate(state);
+	if (value < 0 || value >= static_cast<float>(spec.max_slot)) {
+		LogOverlayW(LOG_WARNING, L"Slot index %f out of range for %lcs slot type (max %u)\n", value, spec.shader_type, spec.max_slot - 1);
+		return UINT_MAX;
+	}
+	return (unsigned)value;
+}
+
+unsigned ResourceCopyTarget::RangeLimit()
+{
+	return (spec.type == ResourceCopyTargetType::POOL) ? static_cast<unsigned>(custom_resource_pool->GetPoolSize()) : spec.max_slot;
+}
+
+bool ResourceCopyTarget::ResolveRange(CommandListState *state, int *first, unsigned *count)
+{
+	float start = range_start->evaluate(state);
+	float end = range_end->evaluate(state);
+	unsigned limit = RangeLimit();
+	bool valid;
+
+	if (spec.type == ResourceCopyTargetType::POOL) {
+		// Pool indices wrap like PoolFoo[-1], so only the size is bounded.
+		// The size is checked on the truncated indices that count is taken from:
+		// [0.9:4.5] spans less than 4 as floats, yet 5 elements as indices.
+		valid = end >= start && (float)((int)end - (int)start) < (float)limit;
+	} else {
+		valid = start >= 0 && end >= start && end < (float)limit;
+	}
+
+	if (!valid) {
+		LogOverlayW(LOG_WARNING, L"Range [%f:%f] is invalid (limit %u)\n", start, end, limit);
+		return false;
+	}
+
+	*first = (int)start;
+	*count = (unsigned)((int)end - (int)start + 1);
+	return true;
+}
+
+// What `o0 == 1234` compares, and what CheckTextureOverride runs:
+// the [TextureOverride] sections matching a resource that has already been resolved.
+void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const ResourceCopyInfo &info, TextureOverrideMatches *matches)
+{
+	ID3D11Resource *resource = info.resource;
+
+	// For vertex and index buffers the game may pack multiple meshes into one buffer and bind them at different offsets.
+	// In that case the base resource hash alone is not enough – we must use the same region data hash that IASetVertexBuffers / IASetIndexBuffer computed and stored in mCurrentVertexBuffers[] /mCurrentIndexBuffer,
+	// and that the hunting overlay displays.
+	// That way the hash the user copies from the overlay matches the one looked up here,
+	// and ini `CheckTextureOverride` triggers [TextureOverride] sections correctly.
+	if (G->resources.track_region_hashes)
+	{
+		// Region hashing is only applicable to vertex/index buffers where offsets define subregions of a shared resource.
+		UINT region_offset = 0, region_size = 0;
+		switch (this->spec.type) {
+			case ResourceCopyTargetType::VERTEX_BUFFER:
+				region_offset = GetVertexBufferRegionOffset(info.stride, state->call_info, info.offset);
+				region_size = GetVertexBufferRegionSize(info.stride, state->call_info);
+				break;
+
+			case ResourceCopyTargetType::INDEX_BUFFER:
+				region_offset = GetIndexBufferRegionOffset(info.format, state->call_info, info.offset);
+				region_size = GetIndexBufferRegionSize(info.format, state->call_info);
+				break;
+		}
+
+		// Originally, 3dmigoto has 2 methods of TextureOverride matching:
+		// 1. Hash Matching - prefilter by hash, filter by call_info:
+		//    stored in G->shaders_d3d11.mTextureOverrideMap (hash -> vector<TextureOverride>).
+		// 2. Fuzzy Matching - prefilter by match options, filter by call_info:
+		//    stored in G->shaders_d3d11.mFuzzyTextureOverrides (set<FuzzyMatchResourceDesc,
+		//    FuzzyMatchResourceDescLess>).
+		// Those methods cannot be used for SAME TextureOverride - if hash is defined, fuzzy match options will be ignored by INI parser.
+		if (!region_size) 
+		{
+			// Resource isn't index or vertex buffer, or region size cannot be computed.
+			// Fallback to original behavior. 
+			// Run Hash Matching and Fuzzy Matching.
+			find_texture_overrides_for_resource(resource, matches, state->call_info);
+		} 
+		else 
+		{
+			// For region hashes we need another method - prefilter by call_info, filter by hash.
+			// This path has higher CPU cost than Hash Matching, but it's still WAY cheaper than to region-hash every IB or VB.
+
+			// Prefilter TextureOverride sections from G->shaders_d3d11.mTextureOverrideMap by call_info.
+			TextureOverrideFuzzyMatches* draw_info_matches = get_fuzzy_matches_by_draw_info(state->call_info);
+
+			uint32_t region_hash = 0;
+
+			// Filter prefiltering results by hash.
+			if (draw_info_matches) {
+				Profiling::State profiling_state;
+				if (Profiling::mode == Profiling::Mode::SUMMARY)
+					Profiling::start(&profiling_state);
+
+				// Calculate region hash.
+				region_hash = GetRegionHash(state->mContext, (ID3D11Buffer*)resource, region_offset, region_size);
+
+				if (Profiling::mode == Profiling::Mode::SUMMARY)
+					Profiling::end(&profiling_state, &Profiling::region_tracking_overhead);
+
+				// Run Hash Matching.
+				if (region_hash) {
+					// By region hash.
+					find_texture_overrides_by_hash_from_fuzzy_matches(region_hash, draw_info_matches, matches, state->call_info);
+				} else {
+					// By full resource hash.
+					find_texture_overrides_for_resource_by_hash_from_fuzzy_matches(resource, draw_info_matches, matches, state->call_info);
+				}
+			}
+
+			// Run Fuzzy Matching. Fuzzy candidates depend on the resource description only, not on the region,
+			// so the per resource cache applies here too - but only its fuzzy list,
+			// hash matching was done above by region_hash.
+			find_fuzzy_texture_overrides_for_resource(resource, matches, state->call_info);
+		}
+	}
+	else
+	{
+		find_texture_overrides_for_resource(resource, matches, state->call_info);
+	}
+
+	//COMMAND_LIST_LOG(state, "  found texture hash = %08llx\n", hash);
+}
+
+// The filter_index of the highest priority match for a resource that was bound.
+static float matches_filter_index(const TextureOverrideMatches &matches)
+{
+	TextureOverrideMatches::const_reverse_iterator rit;
+
+	// A resource was bound, but no matching texture override was found:
+	if (matches.empty())
+		return 0.0f;
+
+	// If there are multiple matches, we want the filter_index with the highest priority, which will be the last in the list that has a filter index. In the future we may also want a namespaced version of this (and checktextureoverride) to limit the check to sections appearing in the same namespace or with a given prefix (but we don't want to do string processing on the namespace here - the candidates should already be narrowed down during ini parsing):
+	for (rit = matches.rbegin(); rit != matches.rend(); rit++) {
+		if ((*rit)->filter_index != FLT_MAX)
+			return (*rit)->filter_index;
+	}
+
+	// No match had a filter_index, but there was at least one match:
+	return 1.0f;
+}
+
+// `o0 == 1234`: the filter_index of the [TextureOverride] matching whatever this target holds.
+// Worked out on the first comparison of a run and reused by the rest,
+// since the matching costs a handle info lookup, the global lock and a walk of the resource's candidates.
+float ResourceCopyTarget::TextureFilterIndex(CommandListState *state)
+{
+	ResolvedResourceRead resolved(*this, state);
+	float filter_index;
+
+	if (resolved->FilterIndex(&filter_index))
+		return filter_index;
+
+	// If there is no resource bound we want to return a special value that is distinct from simply not finding a texture override section.
+	// For backwards compatibility we use negative zero -0.0,
+	// because any existing fixes that test for zero/non-zero to check if a matching [TextureOverride] is present would expect an unbound texture to never have a hash and therefore be equal to 0,
+	// and -0.0 *is* equal to +0, so these will continue to work. To explicitly test for an unassigned resource,
+	// use this HLSL to reinterpret the values as integers and check the sign bit:
+	//
+	// if (asint(IniParams[0].x) == asint(-0.0)) { ... }
+	//
+	filter_index = -0.0f;
+
+	if (resolved->info.resource) {
+		TextureOverrideMatches matches;
+
+		MatchTextureOverrides(state, resolved->info, &matches);
+		filter_index = matches_filter_index(matches);
+	}
+
+	resolved->SetFilterIndex(filter_index);
+
+	return filter_index;
+}
+
+float ResourceCopyTarget::GetResourceId(CommandListState* state)
+{
+	ResolvedResourceRead resolved(*this, state);
+
+	if (!resolved->info.resource)
+		return 0.0f;
+
+	// Hash 64-bit pointer to mix bits
+	const uint64_t hash = xxmi::core::HashPointer(resolved->info.resource);
+
+	// Encode 64-bit hash as float30 to preserve as much precision as possible at low cost.
+	return xxmi::core::EncodeFloat30(static_cast<uint32_t>(hash));
+}
+
+float ResourceCopyTarget::GetPoolId()
+{
+	CustomResourcePool* pool = custom_resource_pool;
+
+	if (!pool)
+		return 0.0f;
+
+	// Hash 64-bit pointer to mix bits
+	const uint64_t hash = xxmi::core::HashPointer(pool->ResolvePool());
+
+	// Encode 64-bit hash as float30 to preserve as much precision as possible at low cost.
+	return xxmi::core::EncodeFloat30(static_cast<uint32_t>(hash));
+}
+
+namespace ResourcePropertyResult {
+
+	constexpr float UNKNOWN             = -1.0f;
+	constexpr float RESOURCE_NOT_FOUND  = -2.0f;
+	constexpr float NOT_A_BUFFER        = -3.0f;
+	constexpr float NOT_A_TEXTURE       = -4.0f;
+}
+
+static ResourceDescInfo describe_resource(ID3D11Resource *resource)
+{
+	ResourceDescInfo info;
+
+	resource->GetType(&info.dimension);
+
+	switch (info.dimension) {
+		case D3D11_RESOURCE_DIMENSION_BUFFER:
+		{
+			D3D11_BUFFER_DESC desc;
+			static_cast<ID3D11Buffer*>(resource)->GetDesc(&desc);
+			info.width = desc.ByteWidth;
+			info.stride = desc.StructureByteStride;
+			info.bind_flags = desc.BindFlags;
+			break;
+		}
+		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
+		{
+			D3D11_TEXTURE1D_DESC desc;
+			static_cast<ID3D11Texture1D*>(resource)->GetDesc(&desc);
+			info.width = desc.Width;
+			info.height = 1;
+			info.array_size = desc.ArraySize;
+			info.mip_levels = desc.MipLevels;
+			info.bind_flags = desc.BindFlags;
+			info.format = desc.Format;
+			break;
+		}
+		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
+		{
+			D3D11_TEXTURE2D_DESC desc;
+			static_cast<ID3D11Texture2D*>(resource)->GetDesc(&desc);
+			info.width = desc.Width;
+			info.height = desc.Height;
+			info.array_size = desc.ArraySize;
+			info.mip_levels = desc.MipLevels;
+			info.bind_flags = desc.BindFlags;
+			info.format = desc.Format;
+			break;
+		}
+		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
+		{
+			D3D11_TEXTURE3D_DESC desc;
+			static_cast<ID3D11Texture3D*>(resource)->GetDesc(&desc);
+			info.width = desc.Width;
+			info.height = desc.Height;
+			info.mip_levels = desc.MipLevels;
+			info.bind_flags = desc.BindFlags;
+			info.format = desc.Format;
+			break;
+		}
+	}
+
+	return info;
+}
+
+// Read on the first ask, and handed to every later property of the same resolve.
+const ResourceDescInfo &ResolvedResource::Description()
+{
+	if (!described) {
+		desc = describe_resource(info.resource);
+		described = true;
+	}
+
+	return desc;
+}
+
+bool ResolvedResource::FilterIndex(float *filter_index) const
+{
+	if (!filtered)
+		return false;
+
+	*filter_index = filter;
+	return true;
+}
+
+void ResolvedResource::SetFilterIndex(float filter_index)
+{
+	filter = filter_index;
+	filtered = true;
+}
+
+void ResolvedResource::Release()
+{
+	if (info.resource)
+		info.resource->Release();
+	if (info.view)
+		info.view->Release();
+
+	key = ResolvedResourceKey();
+	info = ResourceCopyInfo();
+	described = false;
+	filtered = false;
+}
+
+// A run has a state of its own, so there is never a scope already open on it to share.
+// The references the resolves took are dropped when the run ends.
+ResolvedResourceScope::ResolvedResourceScope(CommandListState *state) :
+	owner(state)
+{
+	owner->resolved_resources = resolved;
+	owner->resolved_capacity = ARRAYSIZE(resolved);
+	owner->resolved_count = 0;
+}
+
+ResolvedResourceScope::~ResolvedResourceScope()
+{
+	for (unsigned i = 0; i < owner->resolved_count; i++)
+		resolved[i].Release();
+
+	owner->resolved_resources = nullptr;
+	owner->resolved_capacity = 0;
+	owner->resolved_count = 0;
+}
+
+// Resolves the target for a property read or a filter index comparison.
+// A resolve of the same resource made earlier in this run is handed back instead,
+// and a new one is kept for the rest of the run.
+// `local` is where a resolve goes when there is no cache to keep it in, and is the caller's to release.
+ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state, ResolvedResource *local, CustomResource *custom_resource)
+{
+	ResolvedResource *entry = local;
+	const bool custom = spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE;
+
+	// Resolved here rather than inside GetResource(),
+	// so that a dynamic pool index is evaluated once and its element can go in the key:
+	if (custom && !custom_resource)
+		custom_resource = GetCustomResource(state);
+
+	// An unassigned pool element has nothing to resolve:
+	// handing it to GetResource() would evaluate its index a second time.
+	if (custom && !custom_resource)
+		return local;
+
+	// A slot given as an expression is left out:
+	// resolving it is GetResource()'s job,
+	// and asking for it here as well would evaluate that expression, and repeat anything it warns about, a second time.
+	// The back buffer is left out because holding a reference on it blocks ResizeBuffers(),
+	// which is what forbid_view_cache already says about it.
+	if (state && state->resolved_resources && !slot_expression && !spec.forbid_view_cache) {
+		ResolvedResourceKey key;
+		key.type = spec.type;
+		key.shader_type = spec.shader_type;
+		key.slot = spec.slot;
+		key.custom_resource = custom_resource;
+		key.pool = custom_resource_pool;
+
+		for (unsigned i = 0; i < state->resolved_count; i++) {
+			if (state->resolved_resources[i].key == key)
+				return &state->resolved_resources[i];
+		}
+
+		if (state->resolved_count < state->resolved_capacity) {
+			entry = &state->resolved_resources[state->resolved_count++];
+			entry->key = key;
+		}
+	}
+
+	entry->info.resource = GetResource(state, &entry->info, nullptr, custom_resource);
+	return entry;
+}
+
+ResolvedResourceRead::ResolvedResourceRead(ResourceCopyTarget &target, CommandListState *state, CustomResource *custom_resource) :
+	resolved(target.ResolveForProperty(state, &local, custom_resource))
+{
+}
+
+ResolvedResourceRead::~ResolvedResourceRead()
+{
+	if (resolved == &local)
+		local.Release();
+}
+
+// A custom resource answers for a property out of its own metadata,
+// which lets an ini line read back what it asked for before the resource exists.
+// Returns true with no metadata for ordinary targets.
+// Returns false for a pool element that is not assigned yet:
+// it has no metadata to answer from,
+// and must not reach GetResource(), whose CUSTOM_RESOURCE case dereferences it without a null check.
+bool ResourceCopyTarget::TryResolvePropertyMetadata(CommandListState *state, CustomResource **custom_resource)
+{
+	*custom_resource = nullptr;
+
+	if (spec.type != ResourceCopyTargetType::CUSTOM_RESOURCE)
+		return true;
+
+	*custom_resource = GetCustomResource(state);
+	return *custom_resource != nullptr;
+}
+
+// The bookkeeping every <target>->Property accessor shares:
+// resolve the target, read one property off the resource,
+// then release what the resolve took unless it is being kept for the rest of the run.
+// A target with nothing bound reads as RESOURCE_NOT_FOUND,
+// and read() returns UNKNOWN for a resource that cannot answer for the property.
+template <typename ReadProperty>
+float ResourceCopyTarget::ResourceProperty(CommandListState *state, ReadProperty read, CustomResource *custom_resource)
+{
+	ResolvedResourceRead resolved(*this, state, custom_resource);
+
+	float ret = ResourcePropertyResult::RESOURCE_NOT_FOUND;
+	if (resolved->info.resource)
+		ret = read(*resolved);
+
+	return ret;
+}
+
+// Where in the buffer the slot's contents start.
+// A vertex or index buffer is offset by the draw call as well as by the bind,
+// which is what the call_info is for;
+// a constant buffer carries only the offset it was bound at.
+UINT ResourceCopyTarget::BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info)
+{
+	switch (spec.type) {
+		case ResourceCopyTargetType::VERTEX_BUFFER:
+			return GetVertexBufferRegionOffset(info.stride, state->call_info, info.offset);
+		case ResourceCopyTargetType::INDEX_BUFFER:
+			return GetIndexBufferRegionOffset(info.format, state->call_info, info.offset);
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+			return info.offset;
+	}
+
+	return 0;
+}
+
+// Every <target>->Property below reads from the resource description rather than from the view,
+// so for a texture array or a mip level SRV they report the whole resource,
+// not the part the view exposes.
+
+float ResourceCopyTarget::GetResourceStride(CommandListState* state)
+{
+	// Constant Buffers have fixed stride of 16 bytes (4 x 32-bit values).
+	if (spec.type == ResourceCopyTargetType::CONSTANT_BUFFER)
+		return 16.0f;
+
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	if (custom_resource) {
+		if (custom_resource->ini_desc.override_stride != -1)
+			return static_cast<float>(custom_resource->ini_desc.override_stride);
+
+		if (custom_resource->OverrideFormat() != static_cast<DXGI_FORMAT>(-1) &&
+			custom_resource->OverrideFormat() != DXGI_FORMAT_UNKNOWN)
+			return static_cast<float>(dxgi_format_size(custom_resource->OverrideFormat()));
+	}
+
+	return ResourceProperty(state, [](ResolvedResource &resolved) {
+		if (resolved.info.stride)
+			return (float)resolved.info.stride;
+
+		const ResourceDescInfo &desc = resolved.Description();
+		if (!desc.is_buffer())
+			return ResourcePropertyResult::NOT_A_BUFFER;
+
+		// A buffer that is not structured has no stride of its own to report:
+		return desc.stride ? (float)desc.stride : ResourcePropertyResult::UNKNOWN;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetResourceFormat(CommandListState* state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	if (custom_resource) {
+		if (custom_resource->OverrideFormat() != static_cast<DXGI_FORMAT>(-1) &&
+			custom_resource->OverrideFormat() != DXGI_FORMAT_UNKNOWN)
+			return static_cast<float>(custom_resource->OverrideFormat());
+
+		if (custom_resource->format != DXGI_FORMAT_UNKNOWN)
+			return (float)custom_resource->format;
+	}
+
+	// The slot's own format first, then the view's, then the resource's:
+	return ResourceProperty(state, [this](ResolvedResource &resolved) {
+		DXGI_FORMAT format = resolved.info.format;
+
+		if (format == DXGI_FORMAT_UNKNOWN && resolved.info.view)
+			format = GetViewInfo(spec.type, resolved.info.view).format;
+
+		if (format == DXGI_FORMAT_UNKNOWN)
+			format = resolved.Description().format;
+
+		return format == DXGI_FORMAT_UNKNOWN ? ResourcePropertyResult::UNKNOWN : (float)format;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetResourceWidth(CommandListState* state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	if (custom_resource && custom_resource->ini_desc.override_width != -1)
+		return static_cast<float>(custom_resource->ini_desc.override_width);
+
+	return ResourceProperty(state, [](ResolvedResource &resolved) {
+		const ResourceDescInfo &desc = resolved.Description();
+		return desc.is_texture() ? (float)desc.width : ResourcePropertyResult::NOT_A_TEXTURE;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetResourceHeight(CommandListState* state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	if (custom_resource && custom_resource->ini_desc.override_height != -1)
+		return static_cast<float>(custom_resource->ini_desc.override_height);
+
+	return ResourceProperty(state, [](ResolvedResource &resolved) {
+		const ResourceDescInfo &desc = resolved.Description();
+		return desc.is_texture() ? (float)desc.height : ResourcePropertyResult::NOT_A_TEXTURE;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetResourceArray(CommandListState* state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	if (custom_resource && custom_resource->ini_desc.override_array != -1)
+		return static_cast<float>(custom_resource->ini_desc.override_array);
+
+	return ResourceProperty(state, [](ResolvedResource &resolved) {
+		// A 3D texture has depth where the others have an array,
+		// and reads as NOT_A_TEXTURE here rather than reporting one:
+		const ResourceDescInfo &desc = resolved.Description();
+		return desc.has_array()
+			? (float)desc.array_size : ResourcePropertyResult::NOT_A_TEXTURE;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetResourceMips(CommandListState* state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	if (custom_resource && custom_resource->ini_desc.override_mips != -1)
+		return static_cast<float>(custom_resource->ini_desc.override_mips);
+
+	return ResourceProperty(state, [](ResolvedResource &resolved) {
+		const ResourceDescInfo &desc = resolved.Description();
+		return desc.is_texture()
+			? (float)desc.mip_levels : ResourcePropertyResult::NOT_A_TEXTURE;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
+{
+	float ret = ResourcePropertyResult::UNKNOWN;
+
+	uint64_t resource_dhash = 0;
+	bool has_resource_dhash = false;
+
+	ResourceCopyInfo info;
+	ID3D11Resource* resource = GetResource(state, &info);
+	ID3D11View* view = info.view;
+
+	if (!resource)
+	{
+		ret = ResourcePropertyResult::RESOURCE_NOT_FOUND;
+		goto cleanup;
+	}
+
+	has_resource_dhash = GetDhash(state->mContext, resource, G->resources.dhash_mip_size, G->resources.dhash_allow_rehash, resource_dhash, view);
+
+	if (has_resource_dhash)
+	{
+		auto* target_ptr = member_args[0].filter.get();
+
+		if (target_ptr)
+		{
+			ResourceFilter* resource_filter = target_ptr->GetFilter();
+
+			if (resource_filter)
+			{
+				const uint64_t reference_dhash = resource_filter->match_dhash;
+				ret = static_cast<float>(xxmi::core::HammingDistance(reference_dhash, resource_dhash));
+			}
+		}
+	}
+
+cleanup:
+
+	if (resource)
+		resource->Release();
+
+	if (view)
+		view->Release();
+
+	return ret;
+}
+
+// Returns the D3D11_BIND_FLAGs of a resource.
+D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return (D3D11_BIND_FLAG)0;
+
+	if (custom_resource)
+		return custom_resource->bind_flags;
+
+	// Not through ResourceProperty(): bind flags are not a float,
+	// and a target with nothing bound has none, which 0 already says.
+	ResolvedResourceRead resolved(*this, state, custom_resource);
+
+	D3D11_BIND_FLAG ret = (D3D11_BIND_FLAG)0;
+	if (resolved->info.resource)
+		ret = (D3D11_BIND_FLAG)resolved->Description().bind_flags;
+
+	return ret;
+}
+
+float ResourceCopyTarget::GetResourceSize(CommandListState* state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	if (custom_resource && custom_resource->buf_size > 0)
+		return (float)custom_resource->buf_size;
+
+	return ResourceProperty(state, [](ResolvedResource &resolved) {
+		if (resolved.info.size)
+			return (float)resolved.info.size;
+
+		const ResourceDescInfo &desc = resolved.Description();
+		if (!desc.is_buffer())
+			return ResourcePropertyResult::NOT_A_BUFFER;
+
+		return desc.width ? (float)desc.width : ResourcePropertyResult::UNKNOWN;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetResourceOffset(CommandListState* state)
+{
+	return ResourceProperty(state, [&](ResolvedResource &resolved) {
+		if (!resolved.Description().is_buffer())
+			return ResourcePropertyResult::NOT_A_BUFFER;
+
+		switch (spec.type) {
+			case ResourceCopyTargetType::VERTEX_BUFFER:
+			case ResourceCopyTargetType::INDEX_BUFFER:
+			case ResourceCopyTargetType::CONSTANT_BUFFER:
+				return (float)BufferRegionOffset(state, resolved.info);
+		}
+
+		// Every other buffer slot is bound whole:
+		return ResourcePropertyResult::UNKNOWN;
+	});
+}
+
+float ResourceCopyTarget::GetResourceRegionHash(CommandListState* state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	return ResourceProperty(state, [&](ResolvedResource &resolved) {
+		if (!resolved.Description().is_buffer())
+			return ResourcePropertyResult::NOT_A_BUFFER;
+
+		UINT region_offset = BufferRegionOffset(state, resolved.info) + (UINT)member_args[0].GetValue(state);
+		UINT region_size = (UINT)member_args[1].GetValue(state);
+
+		const uint32_t region_hash = GetRegionHash(state->mContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
+				region_offset, region_size, custom_resource);
+
+		//LogOverlay(LOG_INFO, "^- hash=%08lx offset=%d (arg0=%d) size=%d (arg1=%d)\n", region_hash, region_offset, (UINT)member_args[0].GetValue(), region_size, (UINT)member_args[1].GetValue());
+
+		return region_hash ? xxmi::core::EncodeFloat30(xxmi::core::HashUnsigned32(region_hash)) : ResourcePropertyResult::UNKNOWN;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
+{
+	CustomResource *custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return ResourcePropertyResult::RESOURCE_NOT_FOUND;
+
+	return ResourceProperty(state, [&](ResolvedResource &resolved) {
+		if (!resolved.Description().is_buffer())
+			return ResourcePropertyResult::NOT_A_BUFFER;
+
+		UINT region_offset = BufferRegionOffset(state, resolved.info);
+		// The cell coordinates below are in floats, not bytes,
+		// so a constant buffer's byte offset has to come down to the same unit:
+		if (spec.type == ResourceCopyTargetType::CONSTANT_BUFFER)
+			region_offset /= 4;
+
+		UINT offset_x = region_offset + (UINT)member_args[0].GetValue(state);
+		UINT offset_y = region_offset + (UINT)member_args[1].GetValue(state);
+		UINT offset_z = region_offset + (UINT)member_args[2].GetValue(state);
+		float cell_size = member_args[3].GetValue(state);
+
+		const uint32_t spatial_hash = GetSpatialHash(state->mContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
+				offset_x, offset_y, offset_z, cell_size, custom_resource);
+
+		//LogOverlay(LOG_INFO, "GetResourceSpatialHash hash=%08lx x=%.3f y=%.3f z=%.3f\n", spatial_hash, member_args[0].GetValue(), member_args[1].GetValue(), member_args[2].GetValue());
+
+		return spatial_hash ? xxmi::core::BitCastToFloat(spatial_hash) : ResourcePropertyResult::UNKNOWN;
+	}, custom_resource);
+}
+
+float ResourceCopyTarget::GetPoolElementLastFrame(CommandListState* state)
+{
+	if (!custom_resource_pool)
+		return 0.0f;
+
+	float id = member_args[0].GetValue(state);
+
+	CustomResourcePool* pool = custom_resource_pool->ResolvePool();
+
+	return (float)pool->GetLastUpdateFrame(id, false);
+}

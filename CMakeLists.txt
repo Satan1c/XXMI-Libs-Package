@@ -61,32 +61,13 @@ add_library(xxmi_script STATIC
   Script/Commands/CommandRegistry.cpp
   Script/Commands/ArgumentReader.cpp
   Script/Commands/ExpressionParse.cpp
-  Script/Commands/TargetMembers.cpp
-  Script/Commands/ResourceTargetParser.cpp
-  Script/Commands/ResourceCopyParse.cpp
+  Script/Commands/TargetParse.cpp
+  Script/Commands/ResourceParse.cpp
   Script/Commands/PoolParse.cpp
-  Script/Commands/TargetUsage.cpp
-  Script/Commands/FilterTargetParse.cpp
-  Script/Commands/ShaderTargetParse.cpp
-  Script/Commands/OperandTokenParse.cpp
-  Script/Commands/AssignmentParse.cpp
-  Script/Commands/FilterCopyParse.cpp
-  Script/Commands/SlotParse.cpp
-  Script/Commands/LayoutParse.cpp
-  Script/Commands/CommandListInsertion.cpp
   Script/Commands/DrawParse.cpp
-  Script/Commands/StoreParse.cpp
-  Script/Commands/ClearViewParse.cpp
+  Script/Commands/FlowParse.cpp
+  Script/Commands/ParseEnvironment.cpp
   Script/Commands/RunShaderParse.cpp
-  Script/Commands/FixedKeywordParse.cpp
-  Script/Commands/FlowControlParse.cpp
-  Script/Commands/ResourceDirectiveParse.cpp
-  Script/Commands/OptionParse.cpp
-  Script/Commands/CheckTextureOverrideParse.cpp
-  Script/Commands/ResetLimitsParse.cpp
-  Script/Commands/PresetParse.cpp
-  Script/Commands/FrameAnalysisParse.cpp
-  Script/Commands/RunCommandListParse.cpp
   Script/Ini/SectionNamespace.cpp
   Script/Ini/IniSectionRules.cpp
   Script/Ini/IniIncludes.cpp

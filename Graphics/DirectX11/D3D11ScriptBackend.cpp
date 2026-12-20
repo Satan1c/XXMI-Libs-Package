@@ -2,7 +2,6 @@
 
 #include "Graphics/DirectX11/D3D11ScriptBackend.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
-#include "Commands/CommandListLog.h"
 #include "Graphics/DirectX11/D3D11Context.h"
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
