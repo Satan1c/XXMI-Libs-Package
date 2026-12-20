@@ -30,10 +30,7 @@ struct RegionHashKeyL2
 	uint32_t offset;
 	uint32_t size;
 
-	bool operator==(const RegionHashKeyL2& other) const
-	{
-		return offset == other.offset && size == other.size;
-	}
+	bool operator==(const RegionHashKeyL2&) const = default;
 };
 
 struct RegionHashKeyHasherL2
@@ -50,10 +47,7 @@ struct RegionHashKeyL3
 	uint32_t offset;
 	uint32_t size;
 
-	bool operator==(const RegionHashKeyL3& other) const
-	{
-		return ptr == other.ptr && offset == other.offset && size == other.size;
-	}
+	bool operator==(const RegionHashKeyL3&) const = default;
 };
 
 struct RegionHashKeyHasherL3

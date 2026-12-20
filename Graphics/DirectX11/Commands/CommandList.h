@@ -594,12 +594,7 @@ struct ResolvedResourceKey {
 	// A bare pool, which answers for its template, and tells two of them apart:
 	const CustomResourcePool *pool = nullptr;
 
-	bool operator==(const ResolvedResourceKey &other) const
-	{
-		return type == other.type && shader_type == other.shader_type
-			&& slot == other.slot && custom_resource == other.custom_resource
-			&& pool == other.pool;
-	}
+	bool operator==(const ResolvedResourceKey&) const = default;
 };
 
 // A target resolved to what it holds, with the description read off it at most once however many properties ask,
