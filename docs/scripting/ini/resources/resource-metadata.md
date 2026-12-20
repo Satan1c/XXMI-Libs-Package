@@ -38,7 +38,7 @@ Resource attributes can be accessed using the `->` syntax.
 
 ### `BindFlags`
 
-Returns [D3D11_BIND_FLAGs](../expressions/literals.md/#d3d11_bind_flags-enum-literals) of a resource.
+Returns [D3D11_BIND_FLAGs](../expressions/literals.md#d3d11_bind_flags-enum-literals) of a resource.
 
 ```ini
 $bind_flags = ResourceFoo->BindFlags
@@ -78,7 +78,7 @@ $stride = ResourceFoo->Stride
 
 ### `Format`
 
-Returns [DXGI_FORMAT](../expressions/literals.md/#dxgi_format-enum-literals) of resource (integer enum value).
+Returns [DXGI_FORMAT](../expressions/literals.md#dxgi_format-enum-literals) of resource (integer enum value).
 
 ```ini
 $format = ResourceFoo->Format
@@ -150,7 +150,7 @@ Returns a hash of the buffer contents in the specified region.
 $object_id = vs-cb1->HashRegion(0, 64) ; Hash of the first 64 bytes visible to the shader.
 ```
 
-The value is a CRC32C of the data encoded as a 30-bit float, so it fits an INI variable and can be compared or used as a [FIFO pool](../pools/indexing.md/#fifo-indexing) key. It is derived from the data itself, unlike the [resource identity](#resource-identity), so equal data in different buffers produces the same hash.
+The value is a CRC32C of the data encoded as a 30-bit float, so it fits an INI variable and can be compared or used as a [FIFO pool](../pools/indexing.md#fifo-indexing) key. It is derived from the data itself, unlike the [resource identity](#resource-identity-), so equal data in different buffers produces the same hash.
 
 Hashing requires a CPU-side copy of the buffer contents, so the buffer type has to be listed in `cache_resource_data` in the `[Rendering]` section. Hashing a buffer of a type that is not cached returns an [error value](#error-values).
 
@@ -178,7 +178,7 @@ Returns a **spatial hash** of a world position stored in the buffer: the positio
 $hash = vs-cb1->SpatialHash(12, 13, 14, 0.5) ; Position at floats 12-14 of the visible region, 0.5 unit cells.
 ```
 
-Positions within the same cell produce the same hash, and positions in neighboring cells produce hashes that a [spatial pool](../pools/indexing.md/#spatial-indexing) can resolve to the same element. The grid wraps around along each axis, so positions `4096` cells apart on X or Z (`256` on Y) collide.
+Positions within the same cell produce the same hash, and positions in neighboring cells produce hashes that a [spatial pool](../pools/indexing.md#spatial-indexing) can resolve to the same element. The grid wraps around along each axis, so positions `4096` cells apart on X or Z (`256` on Y) collide.
 
 The same data caching rules as for [`HashRegion`](#hashregionbyte_offset-byte_size) apply.
 
@@ -186,7 +186,7 @@ The same data caching rules as for [`HashRegion`](#hashregionbyte_offset-byte_si
 
 ### `HammingDistance(FilterReferenceTexture)`
 
-Returns the [Hamming distance](../filters/texture-filtering-advanced.md/#2-what-is-hamming-distance) between the dHash of the target texture and `match_dhash` of [FilterTexture](../filters/README.md).
+Returns the [Hamming distance](../filters/texture-filtering-advanced.md#2-what-is-hamming-distance) between the dHash of the target texture and `match_dhash` of [FilterTexture](../filters/README.md).
 
 ```ini
 $hamming_distance = ps-t[$slot_id]->HammingDistance(FilterReferenceTexture)

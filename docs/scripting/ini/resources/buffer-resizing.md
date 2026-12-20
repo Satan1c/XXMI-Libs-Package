@@ -10,7 +10,7 @@ Buffer resizing is controlled globally by `allow_buffer_resize` in `[Rendering]`
 
 **Resizing original game buffers should only be used when strictly necessary.**
 
-Increasing the capacity of an existing game buffer can affect other parts of the rendering pipeline that use the same resource. Do not increase buffer sizes preemptively or simply because a mod replaces a mesh.
+Increasing the capacity of an existing game buffer can affect other parts of the rendering pipeline that use the same resource. Do not increase buffer sizes preemptively or because a mod replaces a mesh.
 
 A typical use case is when a game uses a buffer as a dynamically populated output throughout the rendering pipeline. For example, the game may write generated vertex data into a buffer and subsequently consume that data in other pipeline stages. When the original allocation is insufficient for the required workload, increasing its capacity may be necessary.
 

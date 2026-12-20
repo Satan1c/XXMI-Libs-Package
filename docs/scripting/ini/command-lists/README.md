@@ -42,7 +42,7 @@ run = CommandListA ; Runs CommandListB
 
 If `CommandListA` already contains its own commands, those commands will not be executed as long as the proxy reference is active.
 
-> Non-empty CommandList from different namespace cannot be overriden this way.
+> Non-empty CommandList from different namespace cannot be overridden this way.
 
 ### Clear Proxy Reference
 
