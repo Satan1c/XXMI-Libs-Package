@@ -144,6 +144,7 @@ static void TestDhashListUsesSmallestDistance()
 	result = Evaluate(rules, Texture(), probe);
 	EXPECT_FALSE(result.matched);
 	EXPECT_EQ(result.dhash_distance, 64u);
+	EXPECT_TRUE(result.has_dhash_distance);
 }
 
 static void TestConfidenceThreshold()

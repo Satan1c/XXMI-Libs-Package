@@ -296,3 +296,7 @@ xxmi_add_test(FrameAnalysisParseTests
 xxmi_add_test(CommandListInsertionTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/CommandListInsertionTests.cpp
     LIBS xxmi_script)
+find_package(Threads REQUIRED)
+xxmi_add_test(PublishedFilterRulesTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PublishedFilterRulesTests.cpp
+    LIBS xxmi_core Threads::Threads)

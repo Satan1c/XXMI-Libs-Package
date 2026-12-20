@@ -3,6 +3,8 @@
 #include "Core/FuzzyMatch.h"
 #include <cstdint>
 #include <vector>
+#include <atomic>
+#include <memory>
 
 // The draw call options of an override or a filter:
 // match_first_vertex, match_first_index, match_first_instance,
@@ -96,6 +98,8 @@ struct DhashSource {
 struct FilterResult {
 	bool matched = false;
 	bool by_hash = false;
+	// Set once a dhash was compared, even when the distance is over the confidence limit.
+	bool has_dhash_distance = false;
 	// 0 when the filter has no match_dhash.
 	unsigned dhash_distance = 0;
 	int priority = 0;
@@ -110,3 +114,33 @@ struct FilterResult {
 [[nodiscard]] unsigned MaxDhashDistance(float confidence);
 
 } // namespace xxmi::core
+
+namespace xxmi::core {
+
+// A filter can be reassigned from a command list while another thread evaluates it.
+// Readers hold an immutable snapshot, so a reassignment never changes or frees the rules under them.
+class PublishedFilterRules {
+public:
+	// The parsed rules stand in until the first Publish; they are copied once, on the first read.
+	[[nodiscard]] std::shared_ptr<const FilterRules> Get(const FilterRules &parsed) const
+	{
+		std::shared_ptr<const FilterRules> expected = current.load();
+		if (expected)
+			return expected;
+
+		auto seeded = std::make_shared<const FilterRules>(parsed);
+
+		// A Publish that landed first wins over the seed:
+		if (current.compare_exchange_strong(expected, seeded))
+			return seeded;
+
+		return expected;
+	}
+
+	void Publish(std::shared_ptr<const FilterRules> rules) { current.store(std::move(rules)); }
+
+private:
+	mutable std::atomic<std::shared_ptr<const FilterRules>> current;
+};
+
+}

@@ -397,6 +397,11 @@ using GridPos = xxmi::core::GridPos;
 
 uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset, UINT size, CustomResource* custom_resource = nullptr);
 uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset_x, UINT offset_y, UINT offset_z, float cell_size = 0.125f, CustomResource* custom_resource = nullptr);
+// Tests a Filter section against a resource and the current draw call, if any.
+// The view format replaces the resource format when given.
+// Returns false for a resource the filter cannot describe; result is then unset.
+bool EvaluateResourceFilter(xxmi::d3d11::D3D11Context* context, const xxmi::core::FilterRules& rules, ID3D11Resource* resource,
+		ID3D11ShaderResourceView* view, const DrawCallInfo* call_info, xxmi::core::FilterResult& result);
 bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT prefer_mip_size, bool rehash_updated_mip, uint64_t& out_hash, ID3D11View* view = nullptr);
 
 void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
@@ -527,3 +532,4 @@ xxmi::core::FuzzyResolution fuzzy_resolution();
 uint32_t get_hash_for_resource(ID3D11Resource *resource);
 xxmi::core::DrawCallCounts to_draw_counts(const DrawCallInfo *call_info);
 bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info);
+bool describe_for_filter(ID3D11Resource *resource, ID3D11ShaderResourceView *view, xxmi::core::FilterResource &out);

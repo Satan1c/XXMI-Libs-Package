@@ -650,42 +650,45 @@ float ResourceCopyTarget::GetResourceMips(CommandListState* state)
 	}, custom_resource);
 }
 
+// The distance counts even over the confidence limit, so scripts can read how far off a resource is.
+static float filter_distance(const CommandListState* state, const ResourceFilter& filter, ID3D11Resource* resource, ID3D11View* view)
+{
+	ID3D11ShaderResourceView* srv = nullptr;
+	if (view)
+		view->QueryInterface(IID_PPV_ARGS(&srv));
+
+	const std::shared_ptr<const xxmi::core::FilterRules> rules = filter.RulesSnapshot();
+
+	xxmi::core::FilterResult result;
+	const bool evaluated = EvaluateResourceFilter(state->mContext, *rules, resource, srv, state->call_info, result);
+
+	if (srv)
+		srv->Release();
+
+	if (!evaluated || !(result.matched || result.has_dhash_distance))
+		return ResourcePropertyResult::UNKNOWN;
+
+	return static_cast<float>(result.dhash_distance);
+}
+
 float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
 {
-	float ret = ResourcePropertyResult::UNKNOWN;
-
-	uint64_t resource_dhash = 0;
-	bool has_resource_dhash = false;
-
 	ResourceCopyInfo info;
 	ID3D11Resource* resource = GetResource(state, &info);
 	ID3D11View* view = info.view;
 
-	if (!resource)
-	{
-		ret = ResourcePropertyResult::RESOURCE_NOT_FOUND;
-		goto cleanup;
-	}
+	float ret = ResourcePropertyResult::RESOURCE_NOT_FOUND;
 
-	has_resource_dhash = GetDhash(state->mContext, resource, G->resources.dhash_mip_size, G->resources.dhash_allow_rehash, resource_dhash, view);
-
-	if (has_resource_dhash)
+	if (resource)
 	{
+		ret = ResourcePropertyResult::UNKNOWN;
+
 		auto* target_ptr = member_args[0].filter.get();
+		const ResourceFilter* resource_filter = target_ptr ? target_ptr->GetFilter() : nullptr;
 
-		if (target_ptr)
-		{
-			ResourceFilter* resource_filter = target_ptr->GetFilter();
-
-			if (resource_filter)
-			{
-				const uint64_t reference_dhash = resource_filter->match_dhash;
-				ret = static_cast<float>(xxmi::core::HammingDistance(reference_dhash, resource_dhash));
-			}
-		}
+		if (resource_filter)
+			ret = filter_distance(state, *resource_filter, resource, view);
 	}
-
-cleanup:
 
 	if (resource)
 		resource->Release();

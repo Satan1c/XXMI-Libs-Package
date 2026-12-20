@@ -8,6 +8,40 @@
 #include "Graphics/DirectX11/Diagnostics/Overlay.h"
 #include <DirectXTex.h>
 
+namespace {
+
+struct FilterDhashQuery {
+	xxmi::d3d11::D3D11Context *context;
+	ID3D11Resource *resource;
+	ID3D11View *view;
+};
+
+}
+
+static bool get_filter_dhash(void *context, uint64_t &dhash)
+{
+	const FilterDhashQuery *query = static_cast<const FilterDhashQuery *>(context);
+	return GetDhash(query->context, query->resource, G->resources.dhash_mip_size, G->resources.dhash_allow_rehash, dhash, query->view);
+}
+
+bool EvaluateResourceFilter(xxmi::d3d11::D3D11Context *context, const xxmi::core::FilterRules &rules, ID3D11Resource *resource,
+		ID3D11ShaderResourceView *view, const DrawCallInfo *call_info, xxmi::core::FilterResult &result)
+{
+	xxmi::core::FilterResource described;
+	if (!resource || !describe_for_filter(resource, view, described))
+		return false;
+
+	if (!rules.hashes.empty())
+		described.hash = get_hash_for_resource(resource);
+
+	const xxmi::core::DrawCallCounts counts = call_info ? to_draw_counts(call_info) : xxmi::core::DrawCallCounts();
+	FilterDhashQuery query = {context, resource, view};
+	const xxmi::core::DhashSource dhash_source = {get_filter_dhash, &query};
+
+	result = xxmi::core::EvaluateFilter(rules, described, call_info ? &counts : nullptr, fuzzy_resolution(), dhash_source);
+	return true;
+}
+
 TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* call_info)
 {
 	if (call_info->IndexCount)
@@ -431,4 +465,61 @@ uint32_t get_hash_for_resource(ID3D11Resource* resource)
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	return hash;
+}
+
+// The resource kinds and descriptions Filter sections can match; the view format stands in for the resource format.
+bool describe_for_filter(ID3D11Resource *resource, ID3D11ShaderResourceView *view, xxmi::core::FilterResource &out)
+{
+	D3D11_RESOURCE_DIMENSION dim;
+
+	resource->GetType(&dim);
+
+	switch (dim) {
+	case D3D11_RESOURCE_DIMENSION_BUFFER: {
+		D3D11_BUFFER_DESC desc;
+
+		static_cast<ID3D11Buffer *>(resource)->GetDesc(&desc);
+		out.type = xxmi::core::FuzzyResourceType::BUFFER;
+		out.desc = to_fuzzy_desc(&desc);
+		break;
+	}
+	case D3D11_RESOURCE_DIMENSION_TEXTURE1D: {
+		D3D11_TEXTURE1D_DESC desc;
+
+		static_cast<ID3D11Texture1D *>(resource)->GetDesc(&desc);
+		out.type = xxmi::core::FuzzyResourceType::TEXTURE1D;
+		out.desc = to_fuzzy_desc(&desc);
+		break;
+	}
+	case D3D11_RESOURCE_DIMENSION_TEXTURE2D: {
+		D3D11_TEXTURE2D_DESC desc;
+
+		static_cast<ID3D11Texture2D *>(resource)->GetDesc(&desc);
+		out.type = xxmi::core::FuzzyResourceType::TEXTURE2D;
+		out.desc = to_fuzzy_desc(&desc);
+		break;
+	}
+	case D3D11_RESOURCE_DIMENSION_TEXTURE3D: {
+		D3D11_TEXTURE3D_DESC desc;
+
+		static_cast<ID3D11Texture3D *>(resource)->GetDesc(&desc);
+		out.type = xxmi::core::FuzzyResourceType::TEXTURE3D;
+		out.desc = to_fuzzy_desc(&desc);
+		break;
+	}
+	default:
+		return false;
+	}
+
+	if (!view)
+		return true;
+
+	D3D11_SHADER_RESOURCE_VIEW_DESC view_desc;
+
+	view->GetDesc(&view_desc);
+
+	if (view_desc.Format != DXGI_FORMAT_UNKNOWN)
+		out.desc.Format = view_desc.Format;
+
+	return true;
 }

@@ -70,6 +70,7 @@ FilterResult EvaluateFilter(const FilterRules &rules, const FilterResource &reso
 		return result;
 	}
 
+	result.has_dhash_distance = true;
 	result.dhash_distance = closest_distance(rules, resource_dhash);
 	result.matched = result.dhash_distance <= MaxDhashDistance(rules.confidence);
 	result.by_hash = result.by_hash && result.matched;
