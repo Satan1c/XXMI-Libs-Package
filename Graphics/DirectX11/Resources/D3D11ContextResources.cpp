@@ -217,15 +217,10 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 	pResource->GetType(&dim);
 
 	// Track Texture2D subresource uploads (mips).
+	// Out of range subresources are rejected later by ProcessSubresourceUpdate,
+	// so the desc is not needed here.
 	if (dim == D3D11_RESOURCE_DIMENSION_TEXTURE2D && write)
-	{
-		D3D11_TEXTURE2D_DESC textureDesc = {};
-		((ID3D11Texture2D*)pResource)->GetDesc(&textureDesc);
-
-		const UINT subresource_count = textureDesc.MipLevels * textureDesc.ArraySize;
-
-		track_texture_state = Subresource < subresource_count;
-	}
+		track_texture_state = true;
 
 	// Divert CB or IB or VB buffer for use in region hashes system cache.
 	// Data will be copied during TrackAndDivertUnmap from allocated replacement.
@@ -276,7 +271,9 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 			goto out_profile;
 	}
 
-	replace = malloc(map_info->size);
+	replace = TakeSpareMapShadow(pResource, map_info->size);
+	if (!replace)
+		replace = malloc(map_info->size);
 	if (!replace) {
 		LogInfo("TrackAndDivertMap out of memory\n");
 		goto out_profile;
@@ -311,6 +308,10 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 	//LogInfo("UpdateResourceDataCacheFromMap size=%d, pResource=%p\n", size, pResource);
 	info->SetDataCache(data, size);
 
+	// The snapshot now describes different bytes,
+	// so any L3 entry computed from the previous contents of this buffer is stale.
+	// SetDataCache rebuilt the L2 cache, but L3 is per (pointer, offset,
+	// size) and survives until Present.
 	InvalidateRegionHashesForDataChange(pResource, 0, static_cast<UINT>(size));
 
 	if (deallocate_diverted_memory)
@@ -440,9 +441,9 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, c
 {
 	ID3D11Texture2D *srcTex = static_cast<ID3D11Texture2D*>(pSrcResource);
 	ID3D11Texture2D *dstTex = static_cast<ID3D11Texture2D*>(pDstResource);
-	D3D11_TEXTURE2D_DESC srcDesc, dstDesc;
+	D3D11_TEXTURE2D_DESC dstDesc;
 	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
-	uint32_t srcHash, dstHash;
+	uint32_t dstHash;
 	TextureOverrideMap::iterator i;
 
 	if (!pSrcResource || !pDstResource || !pSrcBox)
@@ -453,16 +454,15 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, c
 	if (srcDim != dstDim || srcDim != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
 		return false;
 
-	srcTex->GetDesc(&srcDesc);
-	dstTex->GetDesc(&dstDesc);
+	if (gLogVerbosity >= LogVerbosity::DEBUG)
+		LogRegionCopy(srcTex, dstTex, DstX, DstY, pSrcBox);
+
+	if (G->shaders_d3d11.mTextureOverrideMap.empty())
+		return false;
+
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-		srcHash = GetResourceHash(srcTex);
 		dstHash = GetResourceHash(dstTex);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	LogDebug("CopySubresourceRegion %08lx (%u:%u x %u:%u / %u x %u) -> %08lx (%u x %u / %u x %u)\n",
-			srcHash, pSrcBox->left, pSrcBox->right, pSrcBox->top, pSrcBox->bottom, srcDesc.Width, srcDesc.Height,
-			dstHash, DstX, DstY, dstDesc.Width, dstDesc.Height);
 
 	i = lookup_textureoverride(dstHash);
 	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
@@ -470,6 +470,8 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, c
 
 	if (!i->second.begin()->expand_region_copy)
 		return false;
+
+	dstTex->GetDesc(&dstDesc);
 
 	memcpy(replaceBox, pSrcBox, sizeof(D3D11_BOX));
 	*replaceDstX = 0;
@@ -518,6 +520,8 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 		if (!src_info->cached_data_size || src_offset + region_size > src_info->cached_data_size) {
 			// Copy is happening from uncached data -> reset dst cache and leave it to slow fallback path.
 			dst_info->ClearDataCache();
+			// The dst contents changed but the copy range is unknown,
+			// so every L3 entry for the dst buffer may be stale.
 			InvalidateRegionHashesForDataChange(pDstResource, 0, UINT_MAX);
 			return;
 		}
