@@ -156,7 +156,7 @@ enum class ResourceCopyTargetEvaluationMode : uint32_t {
 	RESOURCE_ARRAY            = 0b00000000000000000001000000000000,
 	RESOURCE_MIPS             = 0b00000000000000000010000000000000,
 	RESOURCE_BIND_FLAGS       = 0b00000000000000000100000000000000,
-	// Placeholder            = 0b00000000000000001000000000000000,
+	RESOURCE_MATCH            = 0b00000000000000001000000000000000,
 	RESOURCE_HAMMING_DISTANCE = 0b00000000000000010000000000000000,
 	// Placeholder            = 0b00000000000000100000000000000000,
 	RESOURCE_MASK             = 0b00000000000000111111111111111111,
@@ -199,6 +199,7 @@ static constexpr EnumName_t<const wchar_t*, ResourceCopyTargetEvaluationMode> Re
 	{L"ResourceArray", ResourceCopyTargetEvaluationMode::RESOURCE_ARRAY},
 	{L"ResourceMips", ResourceCopyTargetEvaluationMode::RESOURCE_MIPS},
 	{L"ResourceHammingDistance", ResourceCopyTargetEvaluationMode::RESOURCE_HAMMING_DISTANCE},
+	{L"ResourceMatch", ResourceCopyTargetEvaluationMode::RESOURCE_MATCH},
 	{L"ResourceBindFlags", ResourceCopyTargetEvaluationMode::RESOURCE_BIND_FLAGS},
 
 	{L"PoolIdentity", ResourceCopyTargetEvaluationMode::POOL_IDENTITY},

@@ -218,6 +218,10 @@ xxmi_add_test(ResourceTargetParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ResourceTargetParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
+xxmi_add_test(SlotMatchParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/SlotMatchParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
 xxmi_add_test(ResourceCopyParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ResourceCopyParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp

@@ -13,6 +13,7 @@
 namespace xxmi {
 
 struct ParsedResourceTarget;
+struct ParsedSlotMatch;
 
 enum class SeparatorMode
 {
@@ -52,13 +53,16 @@ public:
 	bool GetParsedTarget(ParsedResourceTarget* out, bool is_source, PeekMode mode = PeekMode::Token, bool validate = true, bool allow_range = false);
 	bool GetParsedFilter(ParsedFilterTarget* out, bool is_source, PeekMode mode = PeekMode::Token, bool validate = true);
 	bool GetParsedExpression(std::unique_ptr<Expression>* out);
+	// Takes all the remaining input: a Match expression has no argument separator of its own.
+	bool GetSlotMatch(ParsedSlotMatch* out);
 
 	bool ConsumeSeparator(SeparatorMode separator_mode);
 	bool Finished();
 
 	const std::wstring& Error() const { return m_error; }
 	size_t ErrorPosition() const { return m_error_pos; }
-	bool Fail() const;
+	// ini_line names the whole line when the reader parses only part of it, as a member argument does.
+	bool Fail(const std::wstring &ini_line = std::wstring()) const;
 
 protected:
 	const wchar_t* m_section;

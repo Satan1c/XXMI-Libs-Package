@@ -1,15 +1,32 @@
 #pragma once
 
+#include <string>
+#include <string_view>
+#include <vector>
+#include "Core/SlotMatch.h"
+#include "Script/Commands/TargetSpecs.h"
+#include "Script/Commands/ParseEnvironment.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string>
 #include "Core/Expressions/Expressions.h"
 #include "Core/Variables/Variables.h"
-#include "Script/Commands/TargetSpecs.h"
-#include "Script/Commands/ParseEnvironment.h"
 #include "Common/EnumName.h"
+
+namespace xxmi {
+
+// A parsed `->Match(...)` argument. FILTER nodes of the tree index filters, which holds each named filter once.
+struct ParsedSlotMatch {
+	core::SlotMatchTree tree;
+	std::vector<BackendObject *> filters;
+};
+
+// Filter names are looked up when this runs, so a filter may be declared after the command that names it.
+bool ParseSlotMatchArgument(std::wstring_view text, const std::wstring *ini_namespace, ParseEnvironment &environment,
+		ParsedSlotMatch &out, core::SlotMatchError &error);
+
+}
 
 namespace xxmi {
 
@@ -28,6 +45,7 @@ enum class MemberArgType {
 	Hash,
 	Resource,
 	Filter,
+	Match,
 };
 
 inline constexpr size_t kMaxMemberArgs = 4;
@@ -42,6 +60,7 @@ struct ParsedMemberArg {
 	uint64_t constant_hash = 0;
 	std::unique_ptr<ParsedResourceTarget> resource;
 	std::unique_ptr<ParsedFilterTarget> filter;
+	std::unique_ptr<ParsedSlotMatch> match;
 };
 
 using ParsedMemberArgs = std::array<ParsedMemberArg, kMaxMemberArgs>;
@@ -83,8 +102,11 @@ IniParserResult ParseTargetMember(const MemberInfo<Mode> (&members)[N], const wc
 
 	const IniParserResult args_result = ExtractMemberArguments(target, length, args_start, args_end);
 
-	if (args_result == IniParserResult::SYNTAX_ERROR)
+	if (args_result == IniParserResult::SYNTAX_ERROR) {
+		environment.Warn(L"Unbalanced parentheses in target `" + std::wstring(target, length)
+				+ L"`: each ( needs a matching ) after a member name" + environment.LineSuffix(ini_namespace), false);
 		return IniParserResult::SYNTAX_ERROR;
+	}
 
 	for (const auto &member : members) {
 		if (length < member.len + 2)

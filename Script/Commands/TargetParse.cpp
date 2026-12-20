@@ -15,6 +15,40 @@ using std::wstring;
 
 namespace xxmi {
 
+namespace {
+
+// Walks back from the closing parenthesis at the end so that nested parentheses, as in Match((a | b) & c), pair up.
+const wchar_t *FindMatchingParenthesis(const wchar_t *target, const size_t length)
+{
+	size_t depth = 0;
+
+	for (size_t i = length; i-- > 0;) {
+		if (target[i] == L')')
+			++depth;
+		else if (target[i] == L'(' && --depth == 0)
+			return target + i;
+	}
+
+	return nullptr;
+}
+
+// A "(" left open before the member call, as in Match((a | b), would pair with the wrong one when read from the end.
+bool HasUnclosedParenthesis(const wchar_t *begin, const wchar_t *end)
+{
+	size_t depth = 0;
+
+	for (const wchar_t *c = begin; c < end; ++c) {
+		if (*c == L'(')
+			++depth;
+		else if (*c == L')' && depth > 0)
+			--depth;
+	}
+
+	return depth > 0;
+}
+
+}
+
 IniParserResult ExtractMemberArguments(const wchar_t *target, size_t &length, const wchar_t *&args_start, const wchar_t *&args_end)
 {
 	args_start = nullptr;
@@ -23,9 +57,9 @@ IniParserResult ExtractMemberArguments(const wchar_t *target, size_t &length, co
 	if (length == 0 || target[length - 1] != L')')
 		return IniParserResult::TOKEN_NOT_FOUND;
 
-	const wchar_t *open = wcsrchr(target, L'(');
+	const wchar_t *open = FindMatchingParenthesis(target, length);
 
-	if (!open || open <= target)
+	if (!open || open <= target || HasUnclosedParenthesis(target, open))
 		return IniParserResult::SYNTAX_ERROR;
 
 	// Remove "(...)" from target.
@@ -55,7 +89,8 @@ bool ParseMemberArguments(const wchar_t *keyword, const std::array<MemberArgType
 
 	wstring argument_text(args_start, args_end - args_start);
 
-	ArgumentReader args(keyword, argument_text, L"", ini_namespace, scope, environment);
+	ArgumentReader args(keyword, argument_text, environment.LineSection(), ini_namespace, scope, environment);
+	const wstring ini_line = environment.LineText();
 
 	for (size_t i = 0; i < num_args; i++) {
 		ParsedMemberArg &arg = out[i];
@@ -65,7 +100,7 @@ bool ParseMemberArguments(const wchar_t *keyword, const std::array<MemberArgType
 			wstring value;
 
 			if (!args.GetToken(&value, ArgumentReader::PeekMode::Argument))
-				return args.Fail();
+				return args.Fail(ini_line);
 
 			arg.constant_string = value;
 			arg.type = MemberArgType::String;
@@ -76,7 +111,7 @@ bool ParseMemberArguments(const wchar_t *keyword, const std::array<MemberArgType
 			uint64_t hash;
 
 			if (!args.GetHash(&hash))
-				return args.Fail();
+				return args.Fail(ini_line);
 
 			arg.constant_hash = hash;
 			arg.type = MemberArgType::Hash;
@@ -87,7 +122,7 @@ bool ParseMemberArguments(const wchar_t *keyword, const std::array<MemberArgType
 			auto resource = std::make_unique<ParsedResourceTarget>();
 
 			if (!args.GetParsedTarget(resource.get(), true, ArgumentReader::PeekMode::Token, false, false))
-				return args.Fail();
+				return args.Fail(ini_line);
 
 			arg.resource = std::move(resource);
 			arg.type = MemberArgType::Resource;
@@ -98,10 +133,21 @@ bool ParseMemberArguments(const wchar_t *keyword, const std::array<MemberArgType
 			ParsedFilterTarget filter;
 
 			if (!args.GetParsedFilter(&filter, true, ArgumentReader::PeekMode::Token, true))
-				return args.Fail();
+				return args.Fail(ini_line);
 
 			arg.filter = std::make_unique<ParsedFilterTarget>(filter);
 			arg.type = MemberArgType::Filter;
+			break;
+		}
+
+		case MemberArgType::Match: {
+			auto match = std::make_unique<ParsedSlotMatch>();
+
+			if (!args.GetSlotMatch(match.get()))
+				return args.Fail(ini_line);
+
+			arg.match = std::move(match);
+			arg.type = MemberArgType::Match;
 			break;
 		}
 
@@ -124,7 +170,7 @@ bool ParseMemberArguments(const wchar_t *keyword, const std::array<MemberArgType
 
 		if (i + 1 < num_args) {
 			if (!args.ConsumeSeparator(SeparatorMode::Comma))
-				return args.Fail();
+				return args.Fail(ini_line);
 		}
 	}
 
@@ -206,6 +252,7 @@ private:
 	IniParserResult ParseSlotExpression(std::wstring_view text);
 	IniParserResult ParseSlotBrackets(const wstring &inner, bool range_allowed);
 	IniParserResult ParsePipelineSlot(const wchar_t *&target, size_t length, bool is_source);
+	void WarnIfNullMatch(IniParserResult ret);
 };
 
 bool ResourceTargetParser::Parse(const wchar_t *target, const bool is_source, const bool allow_custom, const bool allow_range)
@@ -253,10 +300,21 @@ bool ResourceTargetParser::Parse(const wchar_t *target, const bool is_source, co
 
 	// Parse the remainder as a pipeline slot (e.g. `vb0`, `this`, `null`).
 	ret = ParsePipelineSlot(target, length, is_source);
-	if (ret != IniParserResult::TOKEN_NOT_FOUND)
+	if (ret != IniParserResult::TOKEN_NOT_FOUND) {
+		WarnIfNullMatch(ret);
 		return Accept(ret, allow_range);
+	}
 
 	return false;
+}
+
+void ResourceTargetParser::WarnIfNullMatch(const IniParserResult ret)
+{
+	if (ret != IniParserResult::TOKEN_FOUND || m_spec.type != ResourceCopyTargetType::EMPTY
+			|| m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE_MATCH)
+		return;
+
+	m_environment.Warn(L"null->Match() is always 0: null never holds a resource" + m_environment.LineSuffix(m_ini_namespace), false);
 }
 
 bool ResourceTargetParser::Accept(const IniParserResult ret, const bool allow_range)
@@ -310,6 +368,9 @@ IniParserResult ResourceTargetParser::ParseMember(const wchar_t *&target, size_t
 		{ L"->array",          7, ResourceCopyTargetEvaluationMode::RESOURCE_ARRAY },
 		{ L"->index",          7, ResourceCopyTargetEvaluationMode::POOL_INDEX },
 		{ L"->width",          7, ResourceCopyTargetEvaluationMode::RESOURCE_WIDTH },
+		{ L"->match",          7, ResourceCopyTargetEvaluationMode::RESOURCE_MATCH, {{
+			MemberArgType::Match // Filters and texture hashes
+		}} },
 		{ L"->offset",         8, ResourceCopyTargetEvaluationMode::RESOURCE_OFFSET },
 		{ L"->stride",         8, ResourceCopyTargetEvaluationMode::RESOURCE_STRIDE },
 		{ L"->format",         8, ResourceCopyTargetEvaluationMode::RESOURCE_FORMAT },
