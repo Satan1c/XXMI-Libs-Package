@@ -100,7 +100,7 @@ Overlay::Overlay(xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *p
 	HMODULE handle = nullptr;
 	GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
 			| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-			(LPCWSTR)LogOverlay, &handle);
+			reinterpret_cast<LPCWSTR>(LogOverlay), &handle);
 	HRSRC rc = FindResource(handle, MAKEINTRESOURCE(IDR_COURIERBOLD), MAKEINTRESOURCE(SPRITEFONT));
 	HGLOBAL rcData = LoadResource(handle, rc);
 	DWORD fontSize = SizeofResource(handle, rc);
@@ -449,7 +449,7 @@ HRESULT Overlay::InitDrawState()
 	HRESULT hr;
 
 	ID3D11Texture2D *pBackBuffer;
-	hr = mOrigSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&pBackBuffer);
+	hr = mOrigSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<LPVOID*>(&pBackBuffer));
 	if (FAILED(hr)) {
 		// The back buffer doesn't support the D3D11 Texture2D
 		// interface. Maybe this is DX12 - if we have been built with
@@ -486,7 +486,7 @@ HRESULT Overlay::InitDrawState()
 	backbuffer->Release();
 
 	// Make sure there is at least one open viewport for DirectXTK to use.
-	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, float(mResolution.x), float(mResolution.y));
+	D3D11_VIEWPORT openView = CD3D11_VIEWPORT(0.0, 0.0, static_cast<float>(mResolution.x), static_cast<float>(mResolution.y));
 	mOrigContext->RSSetViewports(1, &openView);
 
 	return S_OK;
@@ -687,7 +687,7 @@ void Overlay::DrawShaderInfoLine(const char *type, UINT64 selectedShader, float 
 	strSize = mFont->MeasureString(osdString);
 
 	if (!G->hunting.verbose_overlay)
-		x = std::max(float(mResolution.x - strSize.x) / 2.0f, 0.0f);
+		x = std::max((mResolution.x - strSize.x) / 2.0f, 0.0f);
 
 	textPosition = Vector2(x, *y);
 	*y += strSize.y;
@@ -813,7 +813,7 @@ void Overlay::DrawOverlay(void)
 				// Top of screen
 				CreateShaderCountString(osdString);
 				strSize = mFont->MeasureString(osdString);
-				textPosition = Vector2(float(mResolution.x - strSize.x) / 2, y);
+				textPosition = Vector2((mResolution.x - strSize.x) / 2, y);
 				DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
 				y += strSize.y;
 
@@ -822,7 +822,7 @@ void Overlay::DrawOverlay(void)
 				// Bottom of screen
 				CreateInfoString(osdString);
 				strSize = mFont->MeasureString(osdString);
-				textPosition = Vector2(float(mResolution.x - strSize.x) / 2, float(mResolution.y - strSize.y - 10));
+				textPosition = Vector2((mResolution.x - strSize.x) / 2, (mResolution.y - strSize.y - 10));
 				DrawOutlinedString(mFont.get(), osdString, textPosition, DirectX::Colors::LimeGreen);
 			}
 

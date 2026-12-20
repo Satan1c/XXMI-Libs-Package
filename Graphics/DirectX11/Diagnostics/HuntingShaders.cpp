@@ -507,7 +507,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 			}
 			LogInfo("---------------------------------------------- END ----------------------------------------------\n");
 			if (errText)
-				*errText = string((char*)pErrorMsgs->GetBufferPointer(), pErrorMsgs->GetBufferSize() - 1);
+				*errText = string(static_cast<char*>(pErrorMsgs->GetBufferPointer()), pErrorMsgs->GetBufferSize() - 1);
 			pErrorMsgs->Release();
 		}
 
@@ -688,37 +688,37 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 			if (shaderType.compare(L"vs") == 0)
 			{
 				hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-					(ID3D11VertexShader**)&replacement);
+					reinterpret_cast<ID3D11VertexShader**>(&replacement));
 				CleanupShaderMaps(replacement);
 			}
 			else if (shaderType.compare(L"ps") == 0)
 			{
 				hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-					(ID3D11PixelShader**)&replacement);
+					reinterpret_cast<ID3D11PixelShader**>(&replacement));
 				CleanupShaderMaps(replacement);
 			}
 			else if (shaderType.compare(L"cs") == 0)
 			{
 				hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11ComputeShader**)&replacement);
+					pShaderBytecode->GetBufferSize(), classLinkage, reinterpret_cast<ID3D11ComputeShader**>(&replacement));
 				CleanupShaderMaps(replacement);
 			}
 			else if (shaderType.compare(L"gs") == 0)
 			{
 				hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11GeometryShader**)&replacement);
+					pShaderBytecode->GetBufferSize(), classLinkage, reinterpret_cast<ID3D11GeometryShader**>(&replacement));
 				CleanupShaderMaps(replacement);
 			}
 			else if (shaderType.compare(L"hs") == 0)
 			{
 				hr = device->GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11HullShader**)&replacement);
+					pShaderBytecode->GetBufferSize(), classLinkage, reinterpret_cast<ID3D11HullShader**>(&replacement));
 				CleanupShaderMaps(replacement);
 			}
 			else if (shaderType.compare(L"ds") == 0)
 			{
 				hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, (ID3D11DomainShader**)&replacement);
+					pShaderBytecode->GetBufferSize(), classLinkage, reinterpret_cast<ID3D11DomainShader**>(&replacement));
 				CleanupShaderMaps(replacement);
 			}
 			if (FAILED(hr))
@@ -858,7 +858,7 @@ void ReloadFixes(void *private_data)
 
 DWORD castStrLen(const char* string)
 {
-	return (DWORD)strlen(string);
+	return static_cast<DWORD>(strlen(string));
 }
 
 static void DumpUsageResourceInfo(HANDLE f, std::set<uint32_t> *hashes, const char *tag)

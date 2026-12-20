@@ -102,10 +102,10 @@ static void AnalyseFrameStop(void *private_data)
 
 static void AnalysePerf(void *private_data)
 {
-	Profiling::mode = (Profiling::Mode)((int)Profiling::mode + 1);
+	Profiling::mode = static_cast<Profiling::Mode>(static_cast<int>(Profiling::mode) + 1);
 
 	if (Profiling::mode == Profiling::Mode::CTO_WARNING && (!G->config.implicit_post_checktextureoverride_used || Profiling::cto_warning.empty()))
-		Profiling::mode = (Profiling::Mode)((int)Profiling::mode + 1);
+		Profiling::mode = static_cast<Profiling::Mode>(static_cast<int>(Profiling::mode) + 1);
 
 	if (Profiling::mode == Profiling::Mode::INVALID)
 		Profiling::mode = Profiling::Mode::NONE;
@@ -344,7 +344,7 @@ static void HuntNext(const char *type, std::set<ItemType> *visited,
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	int size = (int) visited->size();
+	int size = static_cast<int>(visited->size());
 	switch (xxmi::hunting::SelectNext(*visited, *selected, *selectedPos, SeeksNearestBuffer(type, *selected))) {
 	case xxmi::hunting::CycleOutcome::TRAVERSED:
 		LogInfo("> traversing to next %s #%d. Number of %ss in frame: %d\n",
@@ -389,7 +389,7 @@ void NextVertexBufferSlot(void* private_data)
 
 	if (id < 0)
 		id = 0;
-	else if ((uint32_t)id >= count - 1)
+	else if (static_cast<uint32_t>(id) >= count - 1)
 		id = -1;
 	else
 		id++;
@@ -449,7 +449,7 @@ static void HuntPrev(const char *type, std::set<ItemType> *visited,
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	int size = (int) visited->size();
+	int size = static_cast<int>(visited->size());
 	switch (xxmi::hunting::SelectPrev(*visited, *selected, *selectedPos, SeeksNearestBuffer(type, *selected))) {
 	case xxmi::hunting::CycleOutcome::TRAVERSED:
 		LogInfo("> traversing to previous %s shader #%d. Number of %s shaders in frame: %d\n",
@@ -591,7 +591,7 @@ static void SimpleScreenShot(xxmi::d3d11::D3D11Device *pDevice, const HashType h
 template <typename HashType>
 static void MarkingScreenShots(const HashType hash, const char *short_type)
 {
-	if (!hash || hash == (HashType)-1)
+	if (!hash || hash == static_cast<HashType>(-1))
 		return;
 
 	if ((G->hunting.marking_actions & MarkingAction::SS_IF_PINK) &&
@@ -615,14 +615,14 @@ static void HashToClipboard(const char *type, HashType hash)
 	const int hash_len = sizeof(HashType) * 2;
 	const size_t nt_len = hash_len + 1;
 
-	if (!hash || hash == (HashType)-1)
+	if (!hash || hash == static_cast<HashType>(-1))
 		return;
 
 	hMem = GlobalAlloc(GMEM_MOVEABLE, nt_len);
 	if (!hMem)
 		goto err;
 
-	_snprintf_s((char*)GlobalLock(hMem), nt_len, nt_len, "%0*llx", hash_len, (UINT64)hash);
+	_snprintf_s(static_cast<char*>(GlobalLock(hMem)), nt_len, nt_len, "%0*llx", hash_len, static_cast<UINT64>(hash));
 	GlobalUnlock(hMem);
 
 	if (!OpenClipboard(nullptr))
@@ -636,13 +636,13 @@ static void HashToClipboard(const char *type, HashType hash)
 	// The system now owns hMem - we must not free it
 	CloseClipboard();
 
-	LogOverlay(LOG_INFO, "> %s hash %0*llx copied to clipboard\n", type, hash_len, (UINT64)hash);
+	LogOverlay(LOG_INFO, "> %s hash %0*llx copied to clipboard\n", type, hash_len, static_cast<UINT64>(hash));
 	return;
 
 err_free:
 	GlobalFree(hMem);
 err:
-	LogOverlay(LOG_WARNING, "> error copying %s hash %0*llx to clipboard\n", type, hash_len, (UINT64)hash);
+	LogOverlay(LOG_WARNING, "> error copying %s hash %0*llx to clipboard\n", type, hash_len, static_cast<UINT64>(hash));
 }
 
 void MarkVertexBuffer(void *private_data)
@@ -806,7 +806,7 @@ static uint32_t LogRenderTarget(ID3D11Resource *target, const char *log_prefix)
 {
 	char buf[256];
 
-	if (!target || target == (ID3D11Resource *)-1)
+	if (!target || target == reinterpret_cast<ID3D11Resource *>(static_cast<intptr_t>(-1)))
 	{
 		LogInfo("No render target selected for marking\n");
 		return 0;
@@ -1069,7 +1069,7 @@ void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *t
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		// We are using the original resource hash for stat collection - things get tricky otherwise
-		orig_hash = GetOrigResourceHash((ID3D11Texture2D *)resource);
+		orig_hash = GetOrigResourceHash(static_cast<ID3D11Texture2D *>(resource));
 
 		resource->Release();
 

@@ -172,7 +172,7 @@ void FrameAnalysisContext::FrameAnalysisAfterDraw(bool compute, DrawCallInfo *ca
 		return;
 	}
 
-	analyse_options &= (FrameAnalysisOptions)~FrameAnalysisOptions::STEREO_MASK;
+	analyse_options &= static_cast<FrameAnalysisOptions>(~FrameAnalysisOptions::STEREO_MASK);
 	analyse_options |= FrameAnalysisOptions::MONO;
 
 	set_default_dump_formats(true);
@@ -228,7 +228,7 @@ void FrameAnalysisContext::_FrameAnalysisAfterUpdate(ID3D11Resource *resource,
 	}
 
 	// Don't bother trying to dump as stereo - Map/Unmap/Update are inherently mono
-	analyse_options &= (FrameAnalysisOptions)~FrameAnalysisOptions::STEREO_MASK;
+	analyse_options &= static_cast<FrameAnalysisOptions>(~FrameAnalysisOptions::STEREO_MASK);
 	analyse_options |= FrameAnalysisOptions::MONO;
 
 	set_default_dump_formats(false);
@@ -276,7 +276,7 @@ void FrameAnalysisContext::FrameAnalysisDump(ID3D11Resource *resource, FrameAnal
 		analyse_options |= FrameAnalysisOptions::DEFRD_CTX_DELAY;
 	}
 
-	analyse_options &= (FrameAnalysisOptions)~FrameAnalysisOptions::STEREO_MASK;
+	analyse_options &= static_cast<FrameAnalysisOptions>(~FrameAnalysisOptions::STEREO_MASK);
 	analyse_options |= FrameAnalysisOptions::MONO;
 
 	set_default_dump_formats(false);
@@ -541,7 +541,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CopyStructureCount(THIS_
 {
 	FrameAnalysisLog("CopyStructureCount(pDstBuffer:0x%p, DstAlignedByteOffset:%u, pSrcView:0x%p)\n",
 			pDstBuffer, DstAlignedByteOffset, pSrcView);
-	FrameAnalysisLogView(-1, "Src", (ID3D11View*)pSrcView);
+	FrameAnalysisLogView(-1, "Src", static_cast<ID3D11View*>(pSrcView));
 	FrameAnalysisLogResource(-1, "Dst", pDstBuffer);
 
 	xxmi::d3d11::D3D11Context::CopyStructureCount(pDstBuffer, DstAlignedByteOffset, pSrcView);
@@ -1330,12 +1330,12 @@ void FrameAnalysisContext::FrameAnalysisLogAsyncQuery(ID3D11Asynchronous *async)
 	switch (type) {
 		case AsyncQueryType::QUERY:
 			fprintf(frame_analysis_log, " type=query query=");
-			query = (ID3D11Query*)async;
+			query = static_cast<ID3D11Query*>(async);
 			query->GetDesc(&desc);
 			break;
 		case AsyncQueryType::PREDICATE:
 			fprintf(frame_analysis_log, " type=predicate query=");
-			predicate = (ID3D11Predicate*)async;
+			predicate = static_cast<ID3D11Predicate*>(async);
 			predicate->GetDesc(&desc);
 			break;
 		case AsyncQueryType::COUNTER:
@@ -1405,7 +1405,7 @@ void FrameAnalysisContext::FrameAnalysisLogAsyncQuery(ID3D11Asynchronous *async)
 
 void FrameAnalysisContext::FrameAnalysisLogData(void *buf, UINT size)
 {
-	unsigned char *ptr = (unsigned char*)buf;
+	unsigned char *ptr = static_cast<unsigned char*>(buf);
 	UINT i;
 
 	if (!buf || !size || !G->analysis.analyse_frame || !frame_analysis_log)

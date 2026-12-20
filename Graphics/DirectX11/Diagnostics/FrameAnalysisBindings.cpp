@@ -35,7 +35,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::VSSetConstantBuffers(THIS_
 {
 	FrameAnalysisLog("VSSetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 
 	xxmi::d3d11::D3D11Context::VSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
@@ -50,7 +50,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::PSSetConstantBuffers(THIS_
 {
 	FrameAnalysisLog("PSSetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 
 	xxmi::d3d11::D3D11Context::PSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
@@ -65,7 +65,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::GSSetConstantBuffers(THIS_
 {
 	FrameAnalysisLog("GSSetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 
 	xxmi::d3d11::D3D11Context::GSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
@@ -80,7 +80,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::VSSetSamplers(THIS_
 {
 	FrameAnalysisLog("VSSetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 
 	xxmi::d3d11::D3D11Context::VSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
@@ -95,7 +95,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::PSSetSamplers(THIS_
 {
 	FrameAnalysisLog("PSSetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 
 	xxmi::d3d11::D3D11Context::PSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
@@ -110,7 +110,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::GSSetShaderResources(THIS_
 {
 	FrameAnalysisLog("GSSetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 
 	xxmi::d3d11::D3D11Context::GSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
@@ -125,7 +125,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::GSSetSamplers(THIS_
 {
 	FrameAnalysisLog("GSSetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 
 	xxmi::d3d11::D3D11Context::GSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
@@ -140,7 +140,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::HSSetShaderResources(THIS_
 {
 	FrameAnalysisLog("HSSetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 
 	xxmi::d3d11::D3D11Context::HSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
@@ -155,7 +155,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::HSSetSamplers(THIS_
 {
 	FrameAnalysisLog("HSSetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 
 	xxmi::d3d11::D3D11Context::HSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
@@ -170,7 +170,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::HSSetConstantBuffers(THIS_
 {
 	FrameAnalysisLog("HSSetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 
 	xxmi::d3d11::D3D11Context::HSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
@@ -185,7 +185,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DSSetShaderResources(THIS_
 {
 	FrameAnalysisLog("DSSetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 
 	xxmi::d3d11::D3D11Context::DSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
@@ -200,7 +200,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DSSetSamplers(THIS_
 {
 	FrameAnalysisLog("DSSetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 
 	xxmi::d3d11::D3D11Context::DSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
@@ -215,7 +215,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DSSetConstantBuffers(THIS_
 {
 	FrameAnalysisLog("DSSetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 
 	xxmi::d3d11::D3D11Context::DSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
@@ -230,7 +230,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSSetShaderResources(THIS_
 {
 	FrameAnalysisLog("CSSetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 
 	xxmi::d3d11::D3D11Context::CSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
@@ -247,7 +247,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSSetUnorderedAccessViews(THIS_
 {
 	FrameAnalysisLog("CSSetUnorderedAccessViews(StartSlot:%u, NumUAVs:%u, ppUnorderedAccessViews:0x%p, pUAVInitialCounts:0x%p)\n",
 			StartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
-	FrameAnalysisLogViewArray(StartSlot, NumUAVs, (ID3D11View *const *)ppUnorderedAccessViews);
+	FrameAnalysisLogViewArray(StartSlot, NumUAVs, reinterpret_cast<ID3D11View *const *>(ppUnorderedAccessViews));
 
 	xxmi::d3d11::D3D11Context::CSSetUnorderedAccessViews(StartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
 
@@ -269,7 +269,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSSetSamplers(THIS_
 {
 	FrameAnalysisLog("CSSetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 
 	xxmi::d3d11::D3D11Context::CSSetSamplers(StartSlot, NumSamplers, ppSamplers);
 }
@@ -284,7 +284,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSSetConstantBuffers(THIS_
 {
 	FrameAnalysisLog("CSSetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 
 	xxmi::d3d11::D3D11Context::CSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
 }
@@ -301,7 +301,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::VSGetConstantBuffers(THIS_
 
 	FrameAnalysisLog("VSGetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::PSGetShaderResources(THIS_
@@ -316,7 +316,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::PSGetShaderResources(THIS_
 
 	FrameAnalysisLog("PSGetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::PSGetSamplers(THIS_
@@ -331,7 +331,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::PSGetSamplers(THIS_
 
 	FrameAnalysisLog("PSGetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::PSGetConstantBuffers(THIS_
@@ -346,7 +346,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::PSGetConstantBuffers(THIS_
 
 	FrameAnalysisLog("PSGetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::GSGetConstantBuffers(THIS_
@@ -361,7 +361,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::GSGetConstantBuffers(THIS_
 
 	FrameAnalysisLog("GSGetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::VSGetShaderResources(THIS_
@@ -376,7 +376,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::VSGetShaderResources(THIS_
 
 	FrameAnalysisLog("VSGetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::VSGetSamplers(THIS_
@@ -391,7 +391,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::VSGetSamplers(THIS_
 
 	FrameAnalysisLog("VSGetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::GSGetShaderResources(THIS_
@@ -406,7 +406,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::GSGetShaderResources(THIS_
 
 	FrameAnalysisLog("GSGetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::GSGetSamplers(THIS_
@@ -421,7 +421,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::GSGetSamplers(THIS_
 
 	FrameAnalysisLog("GSGetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::HSGetShaderResources(THIS_
@@ -436,7 +436,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::HSGetShaderResources(THIS_
 
 	FrameAnalysisLog("HSGetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::HSGetSamplers(THIS_
@@ -451,7 +451,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::HSGetSamplers(THIS_
 
 	FrameAnalysisLog("HSGetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::HSGetConstantBuffers(THIS_
@@ -466,7 +466,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::HSGetConstantBuffers(THIS_
 
 	FrameAnalysisLog("HSGetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::DSGetShaderResources(THIS_
@@ -481,7 +481,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DSGetShaderResources(THIS_
 
 	FrameAnalysisLog("DSGetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::DSGetSamplers(THIS_
@@ -496,7 +496,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DSGetSamplers(THIS_
 
 	FrameAnalysisLog("DSGetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::DSGetConstantBuffers(THIS_
@@ -511,7 +511,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::DSGetConstantBuffers(THIS_
 
 	FrameAnalysisLog("DSGetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::CSGetShaderResources(THIS_
@@ -526,7 +526,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSGetShaderResources(THIS_
 
 	FrameAnalysisLog("CSGetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::CSGetUnorderedAccessViews(THIS_
@@ -541,7 +541,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSGetUnorderedAccessViews(THIS_
 
 	FrameAnalysisLog("CSGetUnorderedAccessViews(StartSlot:%u, NumUAVs:%u, ppUnorderedAccessViews:0x%p)\n",
 			StartSlot, NumUAVs, ppUnorderedAccessViews);
-	FrameAnalysisLogViewArray(StartSlot, NumUAVs, (ID3D11View *const *)ppUnorderedAccessViews);
+	FrameAnalysisLogViewArray(StartSlot, NumUAVs, reinterpret_cast<ID3D11View *const *>(ppUnorderedAccessViews));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::CSGetSamplers(THIS_
@@ -556,7 +556,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSGetSamplers(THIS_
 
 	FrameAnalysisLog("CSGetSamplers(StartSlot:%u, NumSamplers:%u, ppSamplers:0x%p)\n",
 			StartSlot, NumSamplers, ppSamplers);
-	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, (void *const *)ppSamplers);
+	FrameAnalysisLogMiscArray(StartSlot, NumSamplers, reinterpret_cast<void *const *>(ppSamplers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::CSGetConstantBuffers(THIS_
@@ -571,7 +571,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::CSGetConstantBuffers(THIS_
 
 	FrameAnalysisLog("CSGetConstantBuffers(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::PSSetShaderResources(THIS_
@@ -584,7 +584,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::PSSetShaderResources(THIS_
 {
 	FrameAnalysisLog("PSSetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 
 	xxmi::d3d11::D3D11Context::PSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
@@ -599,7 +599,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::VSSetShaderResources(THIS_
 {
 	FrameAnalysisLog("VSSetShaderResources(StartSlot:%u, NumViews:%u, ppShaderResourceViews:0x%p)\n",
 			StartSlot, NumViews, ppShaderResourceViews);
-	FrameAnalysisLogViewArray(StartSlot, NumViews, (ID3D11View *const *)ppShaderResourceViews);
+	FrameAnalysisLogViewArray(StartSlot, NumViews, reinterpret_cast<ID3D11View *const *>(ppShaderResourceViews));
 
 	xxmi::d3d11::D3D11Context::VSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
 }
@@ -618,7 +618,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::VSSetConstantBuffers1(
 {
 	FrameAnalysisLog("VSSetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers, pFirstConstant, pNumConstants);
+	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers), pFirstConstant, pNumConstants);
 
 	xxmi::d3d11::D3D11Context::VSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
@@ -637,7 +637,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::HSSetConstantBuffers1(
 {
 	FrameAnalysisLog("HSSetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, (ID3D11Resource* const*)ppConstantBuffers, pFirstConstant, pNumConstants);
+	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource* const*>(ppConstantBuffers), pFirstConstant, pNumConstants);
 
 	xxmi::d3d11::D3D11Context::HSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
@@ -656,7 +656,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::DSSetConstantBuffers1(
 {
 	FrameAnalysisLog("DSSetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, (ID3D11Resource* const*)ppConstantBuffers, pFirstConstant, pNumConstants);
+	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource* const*>(ppConstantBuffers), pFirstConstant, pNumConstants);
 
 	xxmi::d3d11::D3D11Context::DSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
@@ -675,7 +675,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::GSSetConstantBuffers1(
 {
 	FrameAnalysisLog("GSSetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, (ID3D11Resource* const*)ppConstantBuffers, pFirstConstant, pNumConstants);
+	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource* const*>(ppConstantBuffers), pFirstConstant, pNumConstants);
 
 	xxmi::d3d11::D3D11Context::GSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
@@ -694,7 +694,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::PSSetConstantBuffers1(
 {
 	FrameAnalysisLog("PSSetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, (ID3D11Resource* const*)ppConstantBuffers, pFirstConstant, pNumConstants);
+	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource* const*>(ppConstantBuffers), pFirstConstant, pNumConstants);
 
 	xxmi::d3d11::D3D11Context::PSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
@@ -713,7 +713,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::CSSetConstantBuffers1(
 {
 	FrameAnalysisLog("CSSetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, (ID3D11Resource* const*)ppConstantBuffers, pFirstConstant, pNumConstants);
+	FrameAnalysisLogConstantBufferArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource* const*>(ppConstantBuffers), pFirstConstant, pNumConstants);
 
 	xxmi::d3d11::D3D11Context::CSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
@@ -734,7 +734,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::VSGetConstantBuffers1(
 
 	FrameAnalysisLog("VSGetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 void STDMETHODCALLTYPE FrameAnalysisContext::HSGetConstantBuffers1(
@@ -753,7 +753,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::HSGetConstantBuffers1(
 
 	FrameAnalysisLog("HSGetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 void STDMETHODCALLTYPE FrameAnalysisContext::DSGetConstantBuffers1(
@@ -772,7 +772,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::DSGetConstantBuffers1(
 
 	FrameAnalysisLog("DSGetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 void STDMETHODCALLTYPE FrameAnalysisContext::GSGetConstantBuffers1(
@@ -791,7 +791,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::GSGetConstantBuffers1(
 
 	FrameAnalysisLog("GSGetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 void STDMETHODCALLTYPE FrameAnalysisContext::PSGetConstantBuffers1(
@@ -810,7 +810,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::PSGetConstantBuffers1(
 
 	FrameAnalysisLog("PSGetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 void STDMETHODCALLTYPE FrameAnalysisContext::CSGetConstantBuffers1(
@@ -829,7 +829,7 @@ void STDMETHODCALLTYPE FrameAnalysisContext::CSGetConstantBuffers1(
 
 	FrameAnalysisLog("CSGetConstantBuffers1(StartSlot:%u, NumBuffers:%u, ppConstantBuffers:0x%p, pFirstConstant:0x%p, pNumConstants:0x%p)\n",
 			StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppConstantBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppConstantBuffers));
 }
 
 // Include before util.h (or any header that includes util.h),
@@ -893,7 +893,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::IASetVertexBuffers(THIS_
 {
 	FrameAnalysisLog("IASetVertexBuffers(StartSlot:%u, NumBuffers:%u, ppVertexBuffers:0x%p, pStrides:0x%p, pOffsets:0x%p)\n",
 			StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppVertexBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppVertexBuffers));
 
 	xxmi::d3d11::D3D11Context::IASetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
 }
@@ -958,7 +958,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::SOSetTargets(THIS_
 {
 	FrameAnalysisLog("SOSetTargets(NumBuffers:%u, ppSOTargets:0x%p, pOffsets:0x%p)\n",
 			NumBuffers, ppSOTargets, pOffsets);
-	FrameAnalysisLogResourceArray(0, NumBuffers, (ID3D11Resource *const *)ppSOTargets);
+	FrameAnalysisLogResourceArray(0, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppSOTargets));
 
 	xxmi::d3d11::D3D11Context::SOSetTargets(NumBuffers, ppSOTargets, pOffsets);
 }
@@ -1101,7 +1101,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::IAGetVertexBuffers(THIS_
 
 	FrameAnalysisLog("IAGetVertexBuffers(StartSlot:%u, NumBuffers:%u, ppVertexBuffers:0x%p, pStrides:0x%p, pOffsets:0x%p)\n",
 			StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
-	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, (ID3D11Resource *const *)ppVertexBuffers);
+	FrameAnalysisLogResourceArray(StartSlot, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppVertexBuffers));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::IAGetIndexBuffer(THIS_
@@ -1158,7 +1158,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::OMGetRenderTargets(THIS_
 
 	FrameAnalysisLog("OMGetRenderTargets(NumViews:%u, ppRenderTargetViews:0x%p, ppDepthStencilView:0x%p)\n",
 			NumViews, ppRenderTargetViews, ppDepthStencilView);
-	FrameAnalysisLogViewArray(0, NumViews, (ID3D11View *const *)ppRenderTargetViews);
+	FrameAnalysisLogViewArray(0, NumViews, reinterpret_cast<ID3D11View *const *>(ppRenderTargetViews));
 	if (ppDepthStencilView)
 		FrameAnalysisLogView(-1, "D", *ppDepthStencilView);
 }
@@ -1183,10 +1183,10 @@ STDMETHODIMP_(void) FrameAnalysisContext::OMGetRenderTargetsAndUnorderedAccessVi
 	FrameAnalysisLog("OMGetRenderTargetsAndUnorderedAccessViews(NumRTVs:%i, ppRenderTargetViews:0x%p, ppDepthStencilView:0x%p, UAVStartSlot:%i, NumUAVs:%u, ppUnorderedAccessViews:0x%p)\n",
 			NumRTVs, ppRenderTargetViews, ppDepthStencilView,
 			UAVStartSlot, NumUAVs, ppUnorderedAccessViews);
-	FrameAnalysisLogViewArray(0, NumRTVs, (ID3D11View *const *)ppRenderTargetViews);
+	FrameAnalysisLogViewArray(0, NumRTVs, reinterpret_cast<ID3D11View *const *>(ppRenderTargetViews));
 	if (ppDepthStencilView)
 		FrameAnalysisLogView(-1, "D", *ppDepthStencilView);
-	FrameAnalysisLogViewArray(UAVStartSlot, NumUAVs, (ID3D11View *const *)ppUnorderedAccessViews);
+	FrameAnalysisLogViewArray(UAVStartSlot, NumUAVs, reinterpret_cast<ID3D11View *const *>(ppUnorderedAccessViews));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::OMGetBlendState(THIS_
@@ -1225,7 +1225,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::SOGetTargets(THIS_
 
 	FrameAnalysisLog("SOGetTargets(NumBuffers:%u, ppSOTargets:0x%p)\n",
 			NumBuffers, ppSOTargets);
-	FrameAnalysisLogResourceArray(0, NumBuffers, (ID3D11Resource *const *)ppSOTargets);
+	FrameAnalysisLogResourceArray(0, NumBuffers, reinterpret_cast<ID3D11Resource *const *>(ppSOTargets));
 }
 
 STDMETHODIMP_(void) FrameAnalysisContext::RSGetState(THIS_
@@ -1369,7 +1369,7 @@ STDMETHODIMP_(void) FrameAnalysisContext::OMSetRenderTargets(THIS_
 {
 	FrameAnalysisLog("OMSetRenderTargets(NumViews:%u, ppRenderTargetViews:0x%p, pDepthStencilView:0x%p)\n",
 			NumViews, ppRenderTargetViews, pDepthStencilView);
-	FrameAnalysisLogViewArray(0, NumViews, (ID3D11View *const *)ppRenderTargetViews);
+	FrameAnalysisLogViewArray(0, NumViews, reinterpret_cast<ID3D11View *const *>(ppRenderTargetViews));
 	FrameAnalysisLogView(-1, "D", pDepthStencilView);
 
 	xxmi::d3d11::D3D11Context::OMSetRenderTargets(NumViews, ppRenderTargetViews, pDepthStencilView);
@@ -1402,9 +1402,9 @@ STDMETHODIMP_(void) FrameAnalysisContext::OMSetRenderTargetsAndUnorderedAccessVi
 			NumRTVs, ppRenderTargetViews, pDepthStencilView,
 			UAVStartSlot, NumUAVs, ppUnorderedAccessViews,
 			pUAVInitialCounts);
-	FrameAnalysisLogViewArray(0, NumRTVs, (ID3D11View *const *)ppRenderTargetViews);
+	FrameAnalysisLogViewArray(0, NumRTVs, reinterpret_cast<ID3D11View *const *>(ppRenderTargetViews));
 	FrameAnalysisLogView(-1, "D", pDepthStencilView);
-	FrameAnalysisLogViewArray(UAVStartSlot, NumUAVs, (ID3D11View *const *)ppUnorderedAccessViews);
+	FrameAnalysisLogViewArray(UAVStartSlot, NumUAVs, reinterpret_cast<ID3D11View *const *>(ppUnorderedAccessViews));
 
 	xxmi::d3d11::D3D11Context::OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs, ppRenderTargetViews, pDepthStencilView,
 			UAVStartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);

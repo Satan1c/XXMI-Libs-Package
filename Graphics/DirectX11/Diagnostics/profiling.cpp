@@ -195,36 +195,36 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    L" ShaderRegex overhead: %7.2fus/frame ~%ffps\n"
 			    L"Mouse cursor overhead: %7.2fus/frame ~%ffps\n"
 			    ,
-			    (float)present_overhead.QuadPart / frames,
+			    static_cast<float>(present_overhead.QuadPart) / frames,
 			    60.0 * present_overhead.QuadPart / collection_duration.QuadPart,
 
-			    (float)overlay_overhead.QuadPart / frames,
+			    static_cast<float>(overlay_overhead.QuadPart) / frames,
 			    60.0 * overlay_overhead.QuadPart / collection_duration.QuadPart,
 
-			    (float)draw_overhead.QuadPart / frames,
+			    static_cast<float>(draw_overhead.QuadPart) / frames,
 			    60.0 * draw_overhead.QuadPart / collection_duration.QuadPart,
 
-			    (float)command_list_overhead.QuadPart / frames,
+			    static_cast<float>(command_list_overhead.QuadPart) / frames,
 			    60.0 * command_list_overhead.QuadPart / collection_duration.QuadPart,
 
-			    (float)map_overhead.QuadPart / frames,
+			    static_cast<float>(map_overhead.QuadPart) / frames,
 			    60.0 * map_overhead.QuadPart / collection_duration.QuadPart,
 
-			    (float)hash_tracking_overhead.QuadPart / frames,
+			    static_cast<float>(hash_tracking_overhead.QuadPart) / frames,
 			    60.0 * hash_tracking_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::hash_tracking_overhead.hits / frames,
 			    Profiling::hash_tracking_overhead.count / frames,
 
-				(float)region_tracking_overhead.QuadPart / frames,
+				static_cast<float>(region_tracking_overhead.QuadPart) / frames,
 				60.0 * region_tracking_overhead.QuadPart / collection_duration.QuadPart,
 
-			    (float)stat_overhead.QuadPart / frames,
+			    static_cast<float>(stat_overhead.QuadPart) / frames,
 			    60.0 * stat_overhead.QuadPart / collection_duration.QuadPart,
 
-			    (float)shaderregex_overhead.QuadPart / frames,
+			    static_cast<float>(shaderregex_overhead.QuadPart) / frames,
 			    60.0 * shaderregex_overhead.QuadPart / collection_duration.QuadPart,
 
-			    (float)cursor_overhead.QuadPart / frames,
+			    static_cast<float>(cursor_overhead.QuadPart) / frames,
 			    60.0 * cursor_overhead.QuadPart / collection_duration.QuadPart
 	);
 	Profiling::text += buf;
@@ -242,47 +242,47 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    L"TO candidates rebuild: %7.2fus/frame ~%ffps (%u/%u hits/frame)\n"
 			    L" TO candidates lookup: %7.2fus/frame ~%ffps (%u/%u hits/frame)\n"
 			    ,
-			    (float)shader_hash_lookup_overhead.QuadPart / frames,
+			    static_cast<float>(shader_hash_lookup_overhead.QuadPart) / frames,
 			    60.0 * shader_hash_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::shader_hash_lookup_overhead.hits / frames,
 			    Profiling::shader_hash_lookup_overhead.count / frames,
 
-			    (float)shader_reload_lookup_overhead.QuadPart / frames,
+			    static_cast<float>(shader_reload_lookup_overhead.QuadPart) / frames,
 			    60.0 * shader_reload_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::shader_reload_lookup_overhead.hits / frames,
 			    Profiling::shader_reload_lookup_overhead.count / frames,
 
-			    (float)shader_original_lookup_overhead.QuadPart / frames,
+			    static_cast<float>(shader_original_lookup_overhead.QuadPart) / frames,
 			    60.0 * shader_original_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::shader_original_lookup_overhead.hits / frames,
 			    Profiling::shader_original_lookup_overhead.count / frames,
 
-			    (float)shaderoverride_lookup_overhead.QuadPart / frames,
+			    static_cast<float>(shaderoverride_lookup_overhead.QuadPart) / frames,
 			    60.0 * shaderoverride_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::shaderoverride_lookup_overhead.hits / frames,
 			    Profiling::shaderoverride_lookup_overhead.count / frames,
 
-			    (float)texture_handle_info_lookup_overhead.QuadPart / frames,
+			    static_cast<float>(texture_handle_info_lookup_overhead.QuadPart) / frames,
 			    60.0 * texture_handle_info_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::texture_handle_info_lookup_overhead.hits / frames,
 			    Profiling::texture_handle_info_lookup_overhead.count / frames,
 
-			    (float)textureoverride_lookup_overhead.QuadPart / frames,
+			    static_cast<float>(textureoverride_lookup_overhead.QuadPart) / frames,
 			    60.0 * textureoverride_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::textureoverride_lookup_overhead.hits / frames,
 			    Profiling::textureoverride_lookup_overhead.count / frames,
 
-			    (float)resource_pool_lookup_overhead.QuadPart / frames,
+			    static_cast<float>(resource_pool_lookup_overhead.QuadPart) / frames,
 			    60.0 * resource_pool_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::resource_pool_lookup_overhead.hits / frames,
 			    Profiling::resource_pool_lookup_overhead.count / frames,
 
-			    (float)texture_override_fuzzy_match_overhead.QuadPart / frames,
+			    static_cast<float>(texture_override_fuzzy_match_overhead.QuadPart) / frames,
 			    60.0 * texture_override_fuzzy_match_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::texture_override_fuzzy_match_overhead.hits / frames,
 			    Profiling::texture_override_fuzzy_match_overhead.count / frames,
 
-			    (float)texture_override_candidates_lookup_overhead.QuadPart / frames,
+			    static_cast<float>(texture_override_candidates_lookup_overhead.QuadPart) / frames,
 			    60.0 * texture_override_candidates_lookup_overhead.QuadPart / collection_duration.QuadPart,
 			    Profiling::texture_override_candidates_lookup_overhead.hits / frames,
 			    Profiling::texture_override_candidates_lookup_overhead.count / frames
@@ -363,10 +363,10 @@ static void update_txt_command_lists(LARGE_INTEGER collection_duration, LARGE_IN
 
 		_snwprintf_s(buf, ARRAYSIZE(buf), _TRUNCATE,
 				L"%5.0f | %7.2fus %9f | %7.2fus %9f | %4s [%s]\n",
-				ceil((float)command_list->executions / frames),
-				(float)inclusive.QuadPart / frames,
+				ceil(static_cast<float>(command_list->executions) / frames),
+				static_cast<float>(inclusive.QuadPart) / frames,
 				inclusive_fps,
-				(float)exclusive.QuadPart / frames,
+				static_cast<float>(exclusive.QuadPart) / frames,
 				exclusive_fps,
 				command_list->post ? L"post" : L"pre",
 				command_list->ini_section.c_str()
@@ -405,8 +405,8 @@ static void update_txt_commands(LARGE_INTEGER collection_duration, LARGE_INTEGER
 		if (cmd->pre_executions) {
 			_snwprintf_s(buf, ARRAYSIZE(buf), _TRUNCATE,
 					L"%5.0f %7.2fus %9f | ",
-					ceil((float)cmd->pre_executions / frames),
-					(float)pre_time_spent.QuadPart / frames,
+					ceil(static_cast<float>(cmd->pre_executions) / frames),
+					static_cast<float>(pre_time_spent.QuadPart) / frames,
 					pre_fps_cost);
 			Profiling::text += buf;
 		} else
@@ -414,8 +414,8 @@ static void update_txt_commands(LARGE_INTEGER collection_duration, LARGE_INTEGER
 		if (cmd->post_executions) {
 			_snwprintf_s(buf, ARRAYSIZE(buf), _TRUNCATE,
 					L"%5.0f %7.2fus %9f ",
-					ceil((float)cmd->post_executions / frames),
-					(float)post_time_spent.QuadPart / frames,
+					ceil(static_cast<float>(cmd->post_executions) / frames),
+					static_cast<float>(post_time_spent.QuadPart) / frames,
 					post_fps_cost);
 			Profiling::text += buf;
 		} else

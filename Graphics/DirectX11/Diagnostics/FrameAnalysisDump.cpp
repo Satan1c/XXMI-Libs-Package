@@ -470,7 +470,7 @@ void FrameAnalysisContext::DumpBufferTxt(wchar_t *filename, D3D11_MAPPED_SUBRESO
 {
 	FILE *fd = nullptr;
 	const char *components = "xyzw";
-	float *buf = (float*)map->pData;
+	float *buf = static_cast<float*>(map->pData);
 	UINT i, c;
 	errno_t err;
 
@@ -559,7 +559,7 @@ void FrameAnalysisContext::dedupe_buf_filename_vb_txt(const wchar_t *bin_filenam
 	StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-vb%i", idx);
 
 	if (layout) {
-		uint32_t layout_hash = (uint32_t)layout->GetLayoutHash();
+		uint32_t layout_hash = static_cast<uint32_t>(layout->GetLayoutHash());
 		StringCchPrintfExW(pos, rem, &pos, &rem, 0, L"-layout=%08x", layout_hash);
 	}
 
@@ -624,9 +624,9 @@ static void dump_ia_layout(FILE *fd, const D3D11_INPUT_ELEMENT_DESC *layout_desc
 static void dump_vb_unknown_layout(FILE *fd, D3D11_MAPPED_SUBRESOURCE *map,
 		UINT size, int slot, UINT offset, UINT first, UINT count, UINT stride)
 {
-	float *buff = (float*)map->pData;
-	uint32_t *buf32 = (uint32_t*)map->pData;
-	uint8_t *buf8 = (uint8_t*)map->pData;
+	float *buff = static_cast<float*>(map->pData);
+	uint32_t *buf32 = static_cast<uint32_t*>(map->pData);
+	uint8_t *buf8 = static_cast<uint8_t*>(map->pData);
 	UINT vertex, j, start, end, buf_idx;
 
 	start = offset / stride + first;
@@ -742,43 +742,43 @@ static float float16(uint16_t f16)
 		f32 |= biased_exponent << 23;
 	}
 
-	return *(float*)&f32;
+	return *reinterpret_cast<float*>(&f32);
 }
 
 static float unorm24(uint32_t val)
 {
-	return (float)val / (float)0xffffff;
+	return static_cast<float>(val) / static_cast<float>(0xffffff);
 }
 
 static float unorm16(uint16_t val)
 {
-	return (float)val / (float)0xffff;
+	return static_cast<float>(val) / static_cast<float>(0xffff);
 }
 
 static float snorm16(int16_t val)
 {
-	return (float)val / (float)0x7fff;
+	return static_cast<float>(val) / static_cast<float>(0x7fff);
 }
 
 static float unorm8(uint8_t val)
 {
-	return (float)val / (float)0xff;
+	return static_cast<float>(val) / static_cast<float>(0xff);
 }
 
 static float snorm8(int8_t val)
 {
-	return (float)val / (float)0x7f;
+	return static_cast<float>(val) / static_cast<float>(0x7f);
 }
 
 static int fprint_dxgi_format(FILE *fd, DXGI_FORMAT format, uint8_t *buf)
 {
-	float *f = (float*)buf;
-	uint32_t *u32 = (uint32_t*)buf;
-	int32_t *s32 = (int32_t*)buf;
-	uint16_t *u16 = (uint16_t*)buf;
-	int16_t *s16 = (int16_t*)buf;
-	uint8_t *u8 = (uint8_t*)buf;
-	int8_t *s8 = (int8_t*)buf;
+	float *f = reinterpret_cast<float*>(buf);
+	uint32_t *u32 = reinterpret_cast<uint32_t*>(buf);
+	int32_t *s32 = reinterpret_cast<int32_t*>(buf);
+	uint16_t *u16 = reinterpret_cast<uint16_t*>(buf);
+	int16_t *s16 = reinterpret_cast<int16_t*>(buf);
+	uint8_t *u8 = buf;
+	int8_t *s8 = reinterpret_cast<int8_t*>(buf);
 	unsigned i;
 
 	switch (format) {
@@ -1000,7 +1000,7 @@ static void dump_vb_known_layout(FILE *fd, D3D11_MAPPED_SUBRESOURCE *map,
 			if (layout_desc[elem].InputSlotClass != D3D11_INPUT_PER_VERTEX_DATA)
 				continue;
 
-			dump_vb_elem(fd, (uint8_t*)map->pData + stride*vertex,
+			dump_vb_elem(fd, static_cast<uint8_t*>(map->pData) + stride*vertex,
 					layout_desc, layout_elements, slot,
 					vertex - start, elem, stride);
 		}
@@ -1029,7 +1029,7 @@ static void dump_vb_instance_data(FILE *fd, D3D11_MAPPED_SUBRESOURCE *map,
 			else
 				idx = instance;
 
-			dump_vb_elem(fd, (uint8_t*)map->pData + stride*idx,
+			dump_vb_elem(fd, static_cast<uint8_t*>(map->pData) + stride*idx,
 					layout_desc, layout_elements, slot,
 					idx - start, elem, stride);
 		}
@@ -1137,8 +1137,8 @@ void FrameAnalysisContext::DumpIBTxt(wchar_t *filename, D3D11_MAPPED_SUBRESOURCE
 		D3D11_PRIMITIVE_TOPOLOGY topology)
 {
 	FILE *fd = nullptr;
-	uint16_t *buf16 = (uint16_t*)map->pData;
-	uint32_t *buf32 = (uint32_t*)map->pData;
+	uint16_t *buf16 = static_cast<uint16_t*>(map->pData);
+	uint32_t *buf32 = static_cast<uint32_t*>(map->pData);
 	UINT start, end, i;
 	errno_t err;
 	int grouping = 1;
@@ -1468,7 +1468,7 @@ const wchar_t* FrameAnalysisContext::dedupe_tex2d_filename(ID3D11Texture2D *reso
 	// Now using CalcTexture2DDataHashAccurate to take the full texture into consideration when generating the hash - necessary as our legacy texture hash is very broken
 	// (passable for texture filtering, but not for this) and doesn't hash anywhere near the full image,
 	// so changes in the mid to lower half of the image won't affect the hash.
-	hash = CalcTexture2DDataHashAccurate(orig_desc, (D3D11_SUBRESOURCE_DATA*)&map);
+	hash = CalcTexture2DDataHashAccurate(orig_desc, reinterpret_cast<D3D11_SUBRESOURCE_DATA*>(&map));
 	hash = CalcTexture2DDescHash(hash, orig_desc);
 
 	GetDumpingContext()->Unmap(resource, 0);
@@ -1583,7 +1583,7 @@ static bool create_shortcut(const wchar_t *filename, const wchar_t *dedupe_filen
 	HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLink, reinterpret_cast<LPVOID*>(&psl));
 	if (SUCCEEDED(hr)) {
 		psl->SetPath(dedupe_filename);
-		hr = psl->QueryInterface(IID_IPersistFile, (LPVOID*)&ppf);
+		hr = psl->QueryInterface(IID_IPersistFile, reinterpret_cast<LPVOID*>(&ppf));
 		if (SUCCEEDED(hr)) {
 			swprintf_s(lnk_path, MAX_PATH, L"%s.lnk", filename);
 			hr = ppf->Save(lnk_path, TRUE);
@@ -2069,8 +2069,8 @@ void FrameAnalysisContext::determine_vb_count(UINT *count, ID3D11Buffer *staged_
 		return;
 	}
 
-	buf16 = (uint16_t*)ib_map.pData;
-	buf32 = (uint32_t*)ib_map.pData;
+	buf16 = static_cast<uint16_t*>(ib_map.pData);
+	buf32 = static_cast<uint32_t*>(ib_map.pData);
 
 	staged_ib_for_vb->GetDesc(&ib_desc);
 
@@ -2082,7 +2082,7 @@ void FrameAnalysisContext::determine_vb_count(UINT *count, ID3D11Buffer *staged_
 			ib_end = std::min(ib_end, ib_start + call_info->IndexCount);
 
 		for (i = ib_start; i < ib_end; i++)
-			max_vertex = std::max(max_vertex, (UINT)buf16[i]);
+			max_vertex = std::max(max_vertex, static_cast<UINT>(buf16[i]));
 		*count = max_vertex + 1;
 		break;
 	case DXGI_FORMAT_R32_UINT:
@@ -2258,7 +2258,7 @@ void FrameAnalysisContext::DumpResource(ID3D11Resource *resource, wchar_t *filen
 	switch (dim) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
 			if (analyse_options & FrameAnalysisOptions::FMT_BUF_MASK)
-				DumpBuffer((ID3D11Buffer*)resource, filename, buf_type_mask, idx, format, stride, offset,
+				DumpBuffer(static_cast<ID3D11Buffer*>(resource), filename, buf_type_mask, idx, format, stride, offset,
 						0, 0, nullptr, D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED, nullptr, nullptr, nullptr, 0);
 			else
 				FALogInfo(L"Skipped dumping Buffer (No buffer formats enabled): %ls\n", filename);
