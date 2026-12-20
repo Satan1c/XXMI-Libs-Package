@@ -180,6 +180,7 @@ void LoadRenderingGlobals()
 		G->resources.cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
 	}
 
+	G->shaders.async_shader_regex = GetIniBool(L"Rendering", L"async_shader_regex", false, nullptr);
 	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
 
 	LoadAsyncFrameBudget();

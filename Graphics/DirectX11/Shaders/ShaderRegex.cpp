@@ -8,6 +8,12 @@
 #include <algorithm>
 #include <iterator>
 #include <map>
+#include "Graphics/DirectX11/util.h"
+#include "Core/Threading/BackgroundJobLog.h"
+#include "Core/Threading/Threading.h"
+#include <cassert>
+#include <exception>
+#include <utility>
 
 static D3D_SRV_DIMENSION dxbc_dimension_to_srv(D3D10_SB_RESOURCE_DIMENSION d)
 {
@@ -500,8 +506,7 @@ ShaderRegexOutcome ShaderRegexPattern::matches(std::string *asm_text) const
 
 	match_data = pcre2_match_data_create_from_pattern(regex.get(), nullptr);
 
-	// TODO: Consider using pcre2_jit_match - doco claims 10% faster, but
-	// has less sanity checks. TODO: Use callback to confirm JIT was used
+	// Uses the compiled JIT code when this matching mode is supported and otherwise falls back to the interpreter.
 	rc = shader_regex_match(regex.get(), reinterpret_cast<PCRE2_SPTR>(asm_text->c_str()), asm_text->length(), match_data);
 	if (rc == PCRE2_ERROR_NOMATCH)
 		goto out_free;
@@ -620,7 +625,7 @@ out_free:
 	return outcome;
 }
 
-ShaderRegexOutcome ShaderRegexGroup::apply_regex_patterns(std::string *asm_text, bool *patch) const
+ShaderRegexOutcome ShaderRegexRule::apply_regex_patterns(std::string *asm_text, bool *patch) const
 {
 	ShaderRegexPatterns::const_iterator i;
 	const ShaderRegexPattern *pattern;
@@ -838,9 +843,9 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, const
 	}
 }
 
-// Matches and patches asm_text with one group.
+// Matches and patches asm_text with one rule, for both the groups and the snapshot of them.
 // An Error outcome applies nothing, like NoMatch, but tells the caller not to cache the shader.
-static ShaderRegexOutcome match_shader_regex_rule(const ShaderRegexGroup &rule, std::string *asm_text, const std::string &shader_model,
+static ShaderRegexOutcome match_shader_regex_rule(const ShaderRegexRule &rule, std::string *asm_text, const std::string &shader_model,
 		const UINT64 hash, std::wstring *tagline, bool *patched)
 {
 	ShaderRegexOutcome outcome;
@@ -930,4 +935,158 @@ bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type
 		save_shader_regex_outcome(hash, shader_type, had_error, &match_ids, patched, asm_text, tagline);
 
 	return patched;
+}
+
+ShaderRegexMatches match_shader_regex_rules(const ShaderRegexRules &rules, std::string *asm_text,
+		const std::string &shader_model, const UINT64 hash)
+{
+	ShaderRegexMatches matches;
+	uint32_t j = 0;
+
+	for (const ShaderRegexRule &rule : rules.groups) {
+		record_shader_regex_outcome(&matches.match_ids, &matches.had_error, j,
+				match_shader_regex_rule(rule, asm_text, shader_model, hash, &matches.tagline, &matches.patched));
+		j++;
+	}
+
+	return matches;
+}
+
+void link_shader_regex_matches(const std::vector<uint32_t> &match_ids, const UINT64 hash)
+{
+	for (const uint32_t match_id : match_ids)
+		shader_regex_group_index[match_id]->link_command_lists_and_filter_index(hash);
+}
+
+namespace {
+	// Guarded by G->locks.mCriticalSection: readers hold it and a reload publishes under it.
+	std::shared_ptr<const ShaderRegexRules> published_rules;
+	uint64_t published_rules_serial = 0;
+}
+
+std::shared_ptr<const ShaderRegexRules> shader_regex_rules_snapshot()
+{
+	return published_rules;
+}
+
+void publish_shader_regex_rules()
+{
+	auto rules = std::make_shared<ShaderRegexRules>();
+
+	rules->serial = ++published_rules_serial;
+	rules->groups.reserve(shader_regex_groups.size());
+	for (const auto &group : shader_regex_groups)
+		rules->groups.push_back(group.second);
+
+	published_rules = std::move(rules);
+}
+
+// The assemble half of the analysis, as analyse_deferred_shader() does it in the synchronous path.
+// A failure leaves result->bytecode empty, which the render thread reads as "matched but not patched".
+static void assemble_patched_shader(const ShaderRegexJobInput &input, ShaderRegexJobResult *result)
+{
+	std::vector<char> asm_vector(result->asm_text.begin(), result->asm_text.end());
+	std::vector<AssemblerParseError> parse_errors;
+	HRESULT hr;
+
+	try {
+		hr = AssembleFluganWithSignatureParsing(&asm_vector, &result->bytecode, &parse_errors);
+		if (FAILED(hr)) {
+			LogOverlayW(LOG_WARNING, L"Assembling ShaderRegex replacement failed for %016I64x-%ls (hr=0x%08x)\n",
+					input.hash, input.shader_type.c_str(), hr);
+			result->bytecode.clear();
+			return;
+		}
+	} catch (const std::exception &e) {
+		LogOverlayW(LOG_WARNING, L"Error assembling ShaderRegex patched %016I64x-%ls\n%ls\n%S\n",
+				input.hash, input.shader_type.c_str(), result->tagline.c_str(), e.what());
+		result->bytecode.clear();
+		return;
+	}
+
+	// Parse errors are currently being treated as non-fatal on creation time replacement and ShaderRegex for backwards compatibility,
+	// (live shader reload is fatal).
+	for (const auto &parse_error : parse_errors)
+		LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: %S\n",
+				input.hash, input.shader_type.c_str(), result->tagline.c_str(), parse_error.what());
+
+	if (!parse_errors.empty()) {
+		log_shader_regex_not_cached(input.hash, input.shader_type.c_str(), result->tagline);
+		return;
+	}
+
+	result->cacheable = !result->had_error;
+}
+
+// A failed creation keeps the bytecode, so the render thread still caches the patch, but leaves shader null so nothing is published.
+static void create_patched_shader(const ShaderRegexJobInput &input, ShaderRegexJobResult *result)
+{
+	const HRESULT hr = input.create_shader(input.device.Get(), result->bytecode.data(), result->bytecode.size(),
+			input.linkage.Get(), result->shader.ReleaseAndGetAddressOf());
+
+	if (FAILED(hr)) {
+		result->shader.Reset();
+		log_shader_regex_create_failed(input.hash, input.shader_type.c_str(), hr);
+	}
+}
+
+static ShaderRegexJobResult analyse_shader(const ShaderRegexJobInput &input)
+{
+	ShaderRegexJobResult result;
+	ShaderRegexMatches matches;
+	std::string asm_text;
+
+	// The poster does not post without a snapshot.
+	assert(input.rules);
+
+	asm_text = BinaryToAsmText(input.bytecode.data(), input.bytecode.size(),
+			input.patch_cb_offsets, input.disassemble_undecipherable_custom_data);
+	if (asm_text.empty())
+		return result;
+
+	try {
+		matches = match_shader_regex_rules(*input.rules, &asm_text, input.shader_model, input.hash);
+	} catch (...) {
+		LogWarning("Exception while applying ShaderRegex patches to %S %016I64x\n", input.shader_type.c_str(), input.hash);
+		return result;
+	}
+
+	result.analysed = true;
+	result.match_ids = std::move(matches.match_ids);
+	result.patched = matches.patched;
+	result.had_error = matches.had_error;
+	result.tagline = std::move(matches.tagline);
+	result.asm_text = std::move(asm_text);
+
+	if (result.patched)
+		assemble_patched_shader(input, &result);
+
+	if (!result.bytecode.empty())
+		create_patched_shader(input, &result);
+
+	return result;
+}
+
+std::shared_ptr<ShaderRegexJobSlot> post_shader_regex_job(ShaderRegexJobInput input)
+{
+	auto slot = std::make_shared<ShaderRegexJobSlot>();
+
+	install_background_job_error_logger();
+
+	xxmi::core::background_worker().Post([slot, input = std::move(input)] {
+		ShaderRegexJobResult result;
+
+		// An escaped exception still completes the slot, as "not analysed", or the shader would stay pending for good.
+		// It then goes on to the worker's error logger:
+		try {
+			result = analyse_shader(input);
+		} catch (...) {
+			slot->Complete(input.rules->serial, ShaderRegexJobResult());
+			throw;
+		}
+
+		slot->Complete(input.rules->serial, std::move(result));
+	});
+
+	return slot;
 }
