@@ -572,7 +572,7 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc) const
 	if (ini_desc.override_height != -1)
 		desc->Height = ini_desc.override_height;
 	if (ini_desc.override_depth != -1)
-		desc->Height = ini_desc.override_depth;
+		desc->Depth = ini_desc.override_depth;
 	if (ini_desc.override_mips != -1)
 		desc->MipLevels = ini_desc.override_mips;
 	if (OverrideFormat() != static_cast<DXGI_FORMAT>(-1))
