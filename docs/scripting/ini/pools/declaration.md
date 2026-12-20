@@ -17,7 +17,7 @@ All pool options start with the `pool_` prefix. Any other option in a `[Pool]` s
 | Option                             | Default | Description                                                                                                            |
 | ---------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `pool_size`                        | `1`     | Number of elements in the pool. See [Pool Size](#pool-size).                                                           |
-| `pool_index_type`                  | `ring`  | Element lookup strategy: `ring`, `static`, `fifo` or `spatial`. See [Pool Index Types](#pool-index-types).            |
+| `pool_index_type`                  | `ring`  | Element lookup strategy: `ring`, `static`, `fifo`, `spatial` or `filter`. See [Pool Index Types](#pool-index-types).            |
 | `pool_lazy_initialization`         | `1`     | Initialize elements on first access instead of at parse time. See [Element Initialization](#element-initialization).  |
 | `pool_allocate_slot_on_missing`    | `0`     | `fifo` and `spatial` only: allocate a slot when an unknown key is **read**. See [Lookup Misses](#lookup-misses).      |
 | `pool_spatial_radius`              | `1`     | `spatial` only: reuse an existing slot within this many grid cells. See [Spatial](#spatial).                          |
@@ -126,6 +126,17 @@ pool_spatial_radius = 2 ; Reuse an element within 2 cells of the requested posit
 `pool_spatial_radius` is specified in grid cells at a reference frame rate of 120 FPS and is scaled with the frame time, so the allowed movement per frame stays roughly the same at any FPS. Values below `1` are clamped to `1`.
 
 See [Spatial Indexing](indexing.md#spatial-indexing) for more details.
+
+### Filter
+
+Keys are filters, and `PoolFoo->Match(x)` returns the stored resource whose filter matches `x`.
+
+```ini
+[PoolFoo]
+pool_index_type = filter
+```
+
+See [Filter Pools](filter-pools.md) for more details. `pool_size` and the expiration options do not apply.
 
 ## Lookup Misses
 

@@ -96,6 +96,7 @@ If `PoolFoo` is a proxy, drops the proxy and does nothing else: the pool's own e
 
 Otherwise, clears the pool's index state:
 
+* `filter` pools remove every entry.
 * `fifo` and `spatial` pools forget all key assignments, and the FIFO eviction order restarts from the first element.
 * [Expiration](declaration.md#element-expiration) records are cleared, so every element counts as expired. With `pool_expiration_reset_elements = 1` (default), all elements are reset on the next access to the pool.
 

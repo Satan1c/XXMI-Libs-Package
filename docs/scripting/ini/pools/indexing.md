@@ -8,6 +8,7 @@ Pool indexing strategy controls how pool elements are accessed and assigned.
 | `static`          | Element index        | Wraps around the pool size, resolved at parse time              |
 | `fifo`            | Key (UID)            | Same key returns the same element, oldest is evicted when full  |
 | `spatial`         | Key (spatial hash)   | Nearest element within `pool_spatial_radius`, FIFO when missing |
+| `filter`          | Filter               | Resource whose filter matches, see [Filter Pools](filter-pools.md) |
 
 The same strategy is used for both [resources](resources.md) and [variables](variables.md) of a pool.
 
