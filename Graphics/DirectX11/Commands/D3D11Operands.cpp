@@ -598,8 +598,8 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 
 	//LogDebug("ShaderTarget Member Evaluation hash=%016I64x\n", shader_it->second);
 
-	const auto it = G->shaders_d3d11.mShaderBindingsCache.find(shader_it->second);
-	if (it == G->shaders_d3d11.mShaderBindingsCache.end()) {
+	const ShaderBindings *bindings = find_shader_bindings(shader_it->second);
+	if (!bindings) {
 		assert(false);
 		return 0.0;  // Safety check, should never happen;
 	}
@@ -609,18 +609,18 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	case ShaderTargetEvaluationMode::DCL_CB_TYPE:
 	{
 		size_t slot_id;
-		if (!read_slot_id(state, shader_target, it->second.constant_buffers.size(), &slot_id))
+		if (!read_slot_id(state, shader_target, bindings->constant_buffers.size(), &slot_id))
 			return -1.0;
 
-		return (float)it->second.constant_buffers[slot_id].type;
+		return static_cast<float>(bindings->constant_buffers[slot_id].type);
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_SIZE:
 	{
 		size_t slot_id;
-		if (!read_slot_id(state, shader_target, it->second.constant_buffers.size(), &slot_id))
+		if (!read_slot_id(state, shader_target, bindings->constant_buffers.size(), &slot_id))
 			return -1.0;
 
-		const ShaderConstantBuffer& cb = it->second.constant_buffers[slot_id];
+		const ShaderConstantBuffer& cb = bindings->constant_buffers[slot_id];
 
 		if (cb.type == ShaderConstantBufferType::NONE)
 			return -1.0;  // Negative one means CB is not declared for this slot.
@@ -630,18 +630,18 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	case ShaderTargetEvaluationMode::DCL_SRV_TYPE:
 	{
 		size_t slot_id;
-		if (!read_slot_id(state, shader_target, it->second.resources.size(), &slot_id))
+		if (!read_slot_id(state, shader_target, bindings->resources.size(), &slot_id))
 			return -1.0;
 
-		return (float)it->second.resources[slot_id].type;
+		return static_cast<float>(bindings->resources[slot_id].type);
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_STRIDE:
 	{
 		size_t slot_id;
-		if (!read_slot_id(state, shader_target, it->second.resources.size(), &slot_id))
+		if (!read_slot_id(state, shader_target, bindings->resources.size(), &slot_id))
 			return -1.0;
 
-		const ShaderResource& t = it->second.resources[slot_id];
+		const ShaderResource& t = bindings->resources[slot_id];
 
 		if (t.type == ShaderResourceType::NONE)
 			return -1.0;  // Negative one means SRV is not declared for this slot.
@@ -651,10 +651,10 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	case ShaderTargetEvaluationMode::DCL_SRV_DIMENSION:
 	{
 		size_t slot_id;
-		if (!read_slot_id(state, shader_target, it->second.resources.size(), &slot_id))
+		if (!read_slot_id(state, shader_target, bindings->resources.size(), &slot_id))
 			return -1.0;
 
-		const ShaderResource& t = it->second.resources[slot_id];
+		const ShaderResource& t = bindings->resources[slot_id];
 
 		if (t.type == ShaderResourceType::NONE)
 			return -1.0;  // Negative one means SRV is not declared for this slot.
@@ -663,30 +663,30 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_SLOT_COUNT:
 	{
-		return static_cast<float>(it->second.constant_buffer_slots.count);
+		return static_cast<float>(bindings->constant_buffer_slots.count);
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_FIRST_SLOT:
 	{
-		const auto& range = it->second.constant_buffer_slots;
+		const auto& range = bindings->constant_buffer_slots;
 		return range.count ? static_cast<float>(range.first) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_LAST_SLOT:
 	{
-		const auto& range = it->second.constant_buffer_slots;
+		const auto& range = bindings->constant_buffer_slots;
 		return range.count ? static_cast<float>(range.last) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_SLOT_COUNT:
 	{
-		return static_cast<float>(it->second.resource_slots.count);
+		return static_cast<float>(bindings->resource_slots.count);
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_FIRST_SLOT:
 	{
-		const auto& range = it->second.resource_slots;
+		const auto& range = bindings->resource_slots;
 		return range.count ? static_cast<float>(range.first) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_LAST_SLOT:
 	{
-		const auto& range = it->second.resource_slots;
+		const auto& range = bindings->resource_slots;
 		return range.count ? static_cast<float>(range.last) : -1.0f;
 	}
 	}

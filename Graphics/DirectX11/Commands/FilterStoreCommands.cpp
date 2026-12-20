@@ -236,14 +236,10 @@ static const ShaderBindings* ResolvePixelShaderBindings(const CommandListState* 
 		return nullptr;
 
 	// Find the resource binding metadata associated with that shader hash.
-	const auto bindings_it = G->shaders_d3d11.mShaderBindingsCache.find(shader_it->second);
-	if (bindings_it == G->shaders_d3d11.mShaderBindingsCache.end())
-	{
-		assert(false);
-		return nullptr;
-	}
+	const ShaderBindings *bindings = find_shader_bindings(shader_it->second);
+	assert(bindings);
 
-	return &bindings_it->second;
+	return bindings;
 }
 
 void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)

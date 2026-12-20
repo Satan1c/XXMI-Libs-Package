@@ -233,6 +233,17 @@ static inline ShaderMap::iterator lookup_shader_hash(ID3D11DeviceChild *shader)
 	return Profiling::lookup_map(G->shaders_d3d11.mShaders, shader, &Profiling::shader_hash_lookup_overhead);
 }
 
+// Only the lookup needs the lock: entries are never erased and never change once inserted,
+// and unordered_map keeps node addresses stable across a rehash by a concurrent insert.
+static inline const ShaderBindings *find_shader_bindings(UINT64 hash)
+{
+	CriticalSectionGuard(&G->locks.mShaderBindingsLock);
+
+	const auto it = G->shaders_d3d11.mShaderBindingsCache.find(hash);
+
+	return it == G->shaders_d3d11.mShaderBindingsCache.end() ? nullptr : &it->second;
+}
+
 static inline ShaderReloadMap::iterator lookup_reloaded_shader(ID3D11DeviceChild *shader)
 {
 	return Profiling::lookup_map(G->shaders_d3d11.mReloadedShaders, shader, &Profiling::shader_reload_lookup_overhead);
