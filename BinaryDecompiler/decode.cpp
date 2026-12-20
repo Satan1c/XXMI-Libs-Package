@@ -143,7 +143,7 @@ void DecodeNameToken(const uint32_t* pui32NameToken, Operand* psOperand)
 
 // Find the declaration of the texture described by psTextureOperand and
 // mark it as a shadow type. (e.g. accessed via sampler2DShadow rather than sampler2D)
-void MarkTextureAsShadow(ShaderInfo* psShaderInfo, std::vector<Declaration> &psDeclList, const Operand* psTextureOperand)
+void MarkTextureAsShadow(const ShaderInfo* psShaderInfo, std::vector<Declaration> &psDeclList, const Operand* psTextureOperand)
 {
     ResourceBinding* psBinding = 0;
 	int found;
@@ -295,7 +295,7 @@ uint32_t DecodeOperand (const uint32_t *pui32Tokens, Operand* psOperand)
 
     for(i=0; i <psOperand->iIndexDims; ++i)
     {
-        OPERAND_INDEX_REPRESENTATION eRep = DecodeOperandIndexRepresentation(i ,*pui32Tokens);
+        const OPERAND_INDEX_REPRESENTATION eRep = DecodeOperandIndexRepresentation(i ,*pui32Tokens);
 
         psOperand->eIndexRep[i] = eRep;
 
@@ -610,7 +610,7 @@ const uint32_t* DecodeDeclaration(Shader* psShader, const uint32_t* pui32Token, 
 				int iTupleSrc = 0, iTupleDest = 0;
 				//const uint32_t ui32ConstCount = pui32Token[1] - 2;
 				//const uint32_t ui32TupleCount = (ui32ConstCount / 4);
-				CUSTOMDATA_CLASS eClass = DecodeCustomDataClass(pui32Token[0]);
+				const CUSTOMDATA_CLASS eClass = DecodeCustomDataClass(pui32Token[0]);
 
 				const uint32_t ui32NumVec4 = (ui32TokenLength - 2) / 4;
 				uint32_t uIdx = 0;
@@ -1383,13 +1383,13 @@ Shader* DecodeDXBC(uint32_t* data)
 	uint32_t chunkCount;
 	uint32_t* chunkOffsets;
     ReflectionChunks refChunks;
-    uint32_t* shaderChunk = 0;
+    const uint32_t* shaderChunk = 0;
 
 	if(header->fourcc != FOURCC_DXBC)
 	{
         //Could be SM1/2/3. If the shader type token
         //looks valid then we continue
-        uint32_t type = DecodeShaderTypeDX9(data[0]);
+        const uint32_t type = DecodeShaderTypeDX9(data[0]);
 
         if(type != INVALID_SHADER)
         {

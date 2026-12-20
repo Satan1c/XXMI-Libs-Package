@@ -4,7 +4,7 @@ static const uint32_t D3D9SHADER_TYPE_PIXEL = 0xFFFF0000;
 
 static SHADER_TYPE DecodeShaderTypeDX9(const uint32_t ui32Token)
 {
-    uint32_t ui32Type = ui32Token & 0xFFFF0000;
+    const uint32_t ui32Type = ui32Token & 0xFFFF0000;
     if(ui32Type == D3D9SHADER_TYPE_VERTEX)
         return VERTEX_SHADER;
 

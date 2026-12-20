@@ -78,7 +78,7 @@ static void DecodeOperandDX9(const Shader* psShader,
 	psOperand->eModifier = OPERAND_MODIFIER_NONE;
 	if(ui32Flags & DX9_DECODE_OPERAND_IS_SRC)
 	{
-		uint32_t ui32Modifier = DecodeSrcModifierDX9(ui32Token);
+		const uint32_t ui32Modifier = DecodeSrcModifierDX9(ui32Token);
 
 		switch(ui32Modifier)
 		{
@@ -397,7 +397,7 @@ static void DecodeOperandDX9(const Shader* psShader,
     }
 }
 
-static void DeclareNumTemps(Shader* psShader,
+static void DeclareNumTemps(const Shader* psShader,
     const uint32_t ui32NumTemps,
     Declaration* psDecl)
 {
@@ -409,10 +409,10 @@ static void SetupRegisterUsage(const Shader* psShader,
                                 const uint32_t ui32Token0,
                                 const uint32_t ui32Token1)
 {
-    DECLUSAGE_DX9 eUsage = DecodeUsageDX9(ui32Token0);
-    uint32_t ui32UsageIndex = DecodeUsageIndexDX9(ui32Token0);
-    uint32_t ui32RegNum = DecodeOperandRegisterNumberDX9(ui32Token1);
-    uint32_t ui32RegType = DecodeOperandTypeDX9(ui32Token1);
+    const DECLUSAGE_DX9 eUsage = DecodeUsageDX9(ui32Token0);
+    const uint32_t ui32UsageIndex = DecodeUsageIndexDX9(ui32Token0);
+    const uint32_t ui32RegNum = DecodeOperandRegisterNumberDX9(ui32Token1);
+    const uint32_t ui32RegType = DecodeOperandTypeDX9(ui32Token1);
 
 	if(ui32RegType == OPERAND_TYPE_DX9_INPUT)
 	{
@@ -428,12 +428,12 @@ static void DeclareConstantBuffer(const Shader* psShader,
                                 Declaration* psDecl)
 {
     DECLUSAGE_DX9 eUsage = static_cast<DECLUSAGE_DX9>(0);
-    uint32_t ui32UsageIndex = 0;
+    const uint32_t ui32UsageIndex = 0;
 	//Pick any constant register in the table. Might not start at c0 (e.g. when register(cX) is used).
 
 	// This code differs from upstream. Is this a bug fix? -DSS
 	if (psShader->sInfo->psConstantBuffers->asVars.size() > 0) {
-		uint32_t ui32RegNum = psShader->sInfo->psConstantBuffers->asVars[0].ui32StartOffset / 16;
+		const uint32_t ui32RegNum = psShader->sInfo->psConstantBuffers->asVars[0].ui32StartOffset / 16;
 		OPERAND_TYPE_DX9 ui32RegType = OPERAND_TYPE_DX9_CONST;
 
 		if (psShader->sInfo->psConstantBuffers->asVars[0].sType.Type == SVT_INT)
@@ -473,10 +473,10 @@ static void DecodeDeclarationDX9(const Shader* psShader,
                                 const uint32_t ui32Token1,
                                 Declaration* psDecl)
 {
-    DECLUSAGE_DX9 eUsage = DecodeUsageDX9(ui32Token0);
-    uint32_t ui32UsageIndex = DecodeUsageIndexDX9(ui32Token0);
-    uint32_t ui32RegNum = DecodeOperandRegisterNumberDX9(ui32Token1);
-    uint32_t ui32RegType = DecodeOperandTypeDX9(ui32Token1);
+    const DECLUSAGE_DX9 eUsage = DecodeUsageDX9(ui32Token0);
+    const uint32_t ui32UsageIndex = DecodeUsageIndexDX9(ui32Token0);
+    const uint32_t ui32RegNum = DecodeOperandRegisterNumberDX9(ui32Token1);
+    const uint32_t ui32RegType = DecodeOperandTypeDX9(ui32Token1);
 
 	if(psShader->eShaderType == VERTEX_SHADER)
 	{
@@ -520,7 +520,7 @@ static void DecodeDeclarationDX9(const Shader* psShader,
     }
 }
 
-static void DefineDX9(Shader* psShader,
+static void DefineDX9(const Shader* psShader,
                       const uint32_t ui32RegNum,
 					  const uint32_t ui32Flags,
                       const uint32_t c0,
@@ -555,7 +555,7 @@ static void DefineDX9(Shader* psShader,
 }
 
 static void CreateD3D10Instruction(
-    Shader* psShader,
+    const Shader* psShader,
     Instruction* psInst,
     const OPCODE_TYPE eType,
     const uint32_t bHasDest,
@@ -628,7 +628,7 @@ Shader* DecodeDX9BC(const uint32_t* pui32Tokens)
     //Work out how many instructions and declarations we need to allocate memory for.
 	while (1)
 	{
-		OPCODE_TYPE_DX9 eOpcode = DecodeOpcodeTypeDX9(pui32CurrentToken[0]);
+		const OPCODE_TYPE_DX9 eOpcode = DecodeOpcodeTypeDX9(pui32CurrentToken[0]);
 		uint32_t ui32InstLen = DecodeInstructionLengthDX9(pui32CurrentToken[0]);
 
         if(eOpcode == OPCODE_DX9_END)
@@ -717,7 +717,7 @@ Shader* DecodeDX9BC(const uint32_t* pui32Tokens)
     decl=0;
     while (1)
     {
-		OPCODE_TYPE_DX9 eOpcode = DecodeOpcodeTypeDX9(pui32CurrentToken[0]);
+		const OPCODE_TYPE_DX9 eOpcode = DecodeOpcodeTypeDX9(pui32CurrentToken[0]);
 		uint32_t ui32InstLen = DecodeInstructionLengthDX9(pui32CurrentToken[0]);
 
         if(eOpcode == OPCODE_DX9_END)

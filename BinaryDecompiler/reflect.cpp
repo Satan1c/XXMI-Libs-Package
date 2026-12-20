@@ -166,7 +166,7 @@ static void ReadPatchConstantSignatures(const uint32_t* pui32Tokens,
 
 static const uint32_t* ReadResourceBinding(const uint32_t* pui32FirstResourceToken, const uint32_t* pui32Tokens, ResourceBinding* psBinding)
 {
-    uint32_t ui32NameOffset = *pui32Tokens++;
+    const uint32_t ui32NameOffset = *pui32Tokens++;
 
     ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstResourceToken)+ui32NameOffset), psBinding->Name);
 
@@ -218,8 +218,8 @@ static void ReadShaderVariableType(const uint32_t ui32MajorVersion,
 
 		for(i=0; i< ui32MemberCount; ++i)
 		{
-			uint32_t ui32NameOffset = *pui32MemberTokens++;
-			uint32_t ui32MemberTypeOffset = *pui32MemberTokens++;
+			const uint32_t ui32NameOffset = *pui32MemberTokens++;
+			const uint32_t ui32MemberTypeOffset = *pui32MemberTokens++;
 			
 			varType->Members[i].Parent = varType;
 			varType->Members[i].ParentCount = varType->ParentCount + 1;
@@ -234,13 +234,13 @@ static void ReadShaderVariableType(const uint32_t ui32MajorVersion,
 	}
 }
 
-static const uint32_t* ReadConstantBuffer(ShaderInfo* psShaderInfo,
+static const uint32_t* ReadConstantBuffer(const ShaderInfo* psShaderInfo,
     const uint32_t* pui32FirstConstBufToken, const uint32_t* pui32Tokens, ConstantBuffer* psBuffer)
 {
     uint32_t i;
     uint32_t ui32NameOffset = *pui32Tokens++;
-    uint32_t ui32VarCount = *pui32Tokens++;
-    uint32_t ui32VarOffset = *pui32Tokens++;
+    const uint32_t ui32VarCount = *pui32Tokens++;
+    const uint32_t ui32VarOffset = *pui32Tokens++;
     const uint32_t* pui32VarToken = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32VarOffset);
 
     ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32NameOffset), psBuffer->Name);
@@ -283,10 +283,10 @@ static const uint32_t* ReadConstantBuffer(ShaderInfo* psShaderInfo,
 
 		if (psShaderInfo->ui32MajorVersion  >= 5)
 		{
-			uint32_t StartTexture = *pui32VarToken++;
-			uint32_t TextureSize = *pui32VarToken++;
-			uint32_t StartSampler = *pui32VarToken++;
-			uint32_t SamplerSize = *pui32VarToken++;
+			const uint32_t StartTexture = *pui32VarToken++;
+			const uint32_t TextureSize = *pui32VarToken++;
+			const uint32_t StartSampler = *pui32VarToken++;
+			const uint32_t SamplerSize = *pui32VarToken++;
 		}
 
 		psVar->haveDefaultValue = false;
@@ -338,10 +338,10 @@ static void ReadResources(const uint32_t* pui32Tokens,//in
 	const uint32_t ui32NumConstantBuffers = *pui32Tokens++;
     const uint32_t ui32ConstantBufferOffset = *pui32Tokens++;
 
-    uint32_t ui32NumResourceBindings = *pui32Tokens++;
-    uint32_t ui32ResourceBindingOffset = *pui32Tokens++;
-    uint32_t ui32ShaderModel = *pui32Tokens++;
-    uint32_t ui32CompileFlags = *pui32Tokens++;//D3DCompile flags? http://msdn.microsoft.com/en-us/library/gg615083(v=vs.85).aspx
+    const uint32_t ui32NumResourceBindings = *pui32Tokens++;
+    const uint32_t ui32ResourceBindingOffset = *pui32Tokens++;
+    const uint32_t ui32ShaderModel = *pui32Tokens++;
+    const uint32_t ui32CompileFlags = *pui32Tokens++;//D3DCompile flags? http://msdn.microsoft.com/en-us/library/gg615083(v=vs.85).aspx
 
     //Resources
     pui32ResourceBindings = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstToken) + ui32ResourceBindingOffset);
@@ -396,7 +396,7 @@ static void ReadResources(const uint32_t* pui32Tokens,//in
 static const uint16_t* ReadClassType(const uint32_t* pui32FirstInterfaceToken, const uint16_t* pui16Tokens, ClassType* psClassType)
 {
     const uint32_t* pui32Tokens = reinterpret_cast<const uint32_t*>(pui16Tokens);
-    uint32_t ui32NameOffset = *pui32Tokens;
+    const uint32_t ui32NameOffset = *pui32Tokens;
     pui16Tokens+= 2;
 
     psClassType->ui16ID = *pui16Tokens++;
@@ -524,7 +524,7 @@ int GetResourceFromBindingPoint(const ResourceGroup eGroup, uint32_t const ui32B
     return 0;
 }
 
-int GetInterfaceVarFromOffset(uint32_t ui32Offset, ShaderInfo* psShaderInfo, ShaderVar** ppsShaderVar)
+int GetInterfaceVarFromOffset(uint32_t ui32Offset, const ShaderInfo* psShaderInfo, ShaderVar** ppsShaderVar)
 {
     uint32_t i;
     ConstantBuffer* psThisPointerConstBuffer = psShaderInfo->psThisPointerConstBuffer;
@@ -544,7 +544,7 @@ int GetInterfaceVarFromOffset(uint32_t ui32Offset, ShaderInfo* psShaderInfo, Sha
 }
 
 // Added to calculate structure sizes rather than assume 4 bytes -DSS
-uint32_t ShaderVarSize(ShaderVarType* psType, uint32_t* singularSize)
+uint32_t ShaderVarSize(const ShaderVarType* psType, uint32_t* singularSize)
 {
 	uint32_t thisSize = 0;
 	uint32_t m = 0;
@@ -596,7 +596,7 @@ static int IsOffsetInType(ShaderVarType* psType,
 						  int32_t* pi32Index,
 						  int32_t* pi32Rebase)
 {
-	uint32_t thisOffset = parentOffset + psType->Offset;
+	const uint32_t thisOffset = parentOffset + psType->Offset;
 	// DarkStarSword: Changed this line to calculate arrays and nested struct sizes properly:
 	const uint32_t thisSize = ShaderVarSize(psType, nullptr);
 
@@ -649,8 +649,8 @@ int GetShaderVarFromNestedStructOffset(ShaderVarType* psType,
 									   int32_t* pi32Rebase)
 {
 	uint32_t singularSize = 0;
-	uint32_t thisSize = ShaderVarSize(psType, &singularSize);
-	uint32_t thisOffset = parentOffset + psType->Offset;
+	const uint32_t thisSize = ShaderVarSize(psType, &singularSize);
+	const uint32_t thisOffset = parentOffset + psType->Offset;
 	uint32_t m = 0;
 
 	if(ui32ByteOffset < thisOffset ||
@@ -837,8 +837,8 @@ void LoadShaderInfo(const uint32_t ui32MajorVersion,
         uint32_t i;
         for(i=0; i<psInfo->ui32NumConstantBuffers;++i)
         {
-            std::string cbufName = psInfo->psConstantBuffers[i].Name;
-            std::string cbufThisPointer = "$ThisPointer";
+            const std::string cbufName = psInfo->psConstantBuffers[i].Name;
+            const std::string cbufThisPointer = "$ThisPointer";
             if(cbufName.compare(cbufThisPointer) == 0)
             {
                 psInfo->psThisPointerConstBuffer = &psInfo->psConstantBuffers[i];
@@ -1068,7 +1068,7 @@ void LoadD3D9ConstantTable(const char* data,
 		{
 			// Create a resource if it is sampler in order to replicate the d3d10+
 			// method of separating samplers from general constants.
-			uint32_t ui32ResourceIndex = psInfo->ui32NumResourceBindings++;
+			const uint32_t ui32ResourceIndex = psInfo->ui32NumResourceBindings++;
 			ResourceBinding* res = &psInfo->psResourceBindings[ui32ResourceIndex];
 
 			res->Name = data + cinfos[constNum].name;
