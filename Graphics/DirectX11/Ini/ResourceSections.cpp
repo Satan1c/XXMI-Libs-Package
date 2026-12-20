@@ -305,7 +305,15 @@ static bool parse_shader_regex_section_pattern(const std::wstring *section_id, c
 	// TODO: Also check for overlapping named capture groups between
 	// patterns in a single regex group.
 
-	// TODO: Log the final computed value of PCRE2_INFO_ALLOPTIONS
+	// PCRE2_INFO_ALLOPTIONS reports the final compiled option set.
+	// Log it after compilation so users can see what pcre2 settled on
+	// (caseless, multiline, etc.) rather than what we requested.
+	{
+		uint32_t all_options = 0;
+		if (regex_pattern->regex &&
+				pcre2_pattern_info(regex_pattern->regex.get(), PCRE2_INFO_ALLOPTIONS, &all_options) == 0)
+			LogInfoW(L"  final PCRE2 options for [%ls]: 0x%08x\n", section_id->c_str(), all_options);
+	}
 
 	return true;
 }
