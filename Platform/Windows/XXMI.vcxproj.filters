@@ -256,6 +256,9 @@
     <ClCompile Include="..\..\Script\Commands\TargetParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Script\Commands\ResourceParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -263,9 +266,6 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Commands\FlowParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Commands\DrawParse.cpp">

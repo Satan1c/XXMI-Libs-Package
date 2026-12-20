@@ -23,6 +23,7 @@ public:
 	BackendObject *FindFilter(const std::wstring &key) override;
 	BackendObject *FindCustomShader(const std::wstring &key) override;
 	const std::wstring &FilterName(const BackendObject &filter) const override;
+	bool FilterHasMatchKey(const BackendObject &filter) const override;
 	ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) override;
 	PresetOverride *FindPreset(const std::wstring &key) override;
 	bool SectionNamespace(const wchar_t *section, std::wstring *ini_namespace) const override;
@@ -58,6 +59,7 @@ public:
 	std::unique_ptr<ScriptCommand> CreateResourceCopy(ResourceCopySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreatePoolCopy(PoolCopySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreatePoolVariableOperation(PoolVariableSpec &&spec) override;
+	std::unique_ptr<ScriptCommand> CreateFilterPoolStore(FilterPoolStoreSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateFilterCopy(FilterCopySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateSlotFilter(SlotFilterSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateSlotRangeCopy(SlotRangeSpec &&spec) override;

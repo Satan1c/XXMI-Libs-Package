@@ -261,6 +261,11 @@ private:
 	xxmi::core::PublishedFilterRules published_rules;
 };
 
+// Bumped whenever the rules of any filter may have changed,
+// so that a pool keyed by filters rebuilds its hash index.
+uint64_t FilterRulesRevision();
+void BumpFilterRulesRevision();
+
 typedef std::unordered_map<std::wstring, class ResourceFilter> ResourceFilters;
 extern ResourceFilters resourceFilters;
 
@@ -438,6 +443,12 @@ public:
 	size_t GetPoolSize();
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index);
 
+	// Filter index type: entries are links to custom resources, picked by the filter that matches a resource.
+	// Storing loads nothing; the file of the resource a match returns is loaded when it is bound.
+	void StoreFilterEntry(ResourceFilter* filter, CustomResource* resource);
+	void RemoveFilterEntry(ResourceFilter* filter);
+	CustomResource* MatchFilterEntry(CommandListState* state, ID3D11Resource* resource, ID3D11ShaderResourceView* view);
+
 	bool SetSourcePool(CustomResourcePool* source);
 	CustomResourcePool* ResolvePool();
 	void CopyMetadataFrom(const CustomResourcePool& other);
@@ -458,6 +469,12 @@ private:
 	CustomResourcePool* source_pool = nullptr;
 
 	size_t pool_size = 0;
+
+	xxmi::core::FilterPoolTable filter_table;
+	// Ids are positions here, so the table holds plain integers; an id stays valid while the pool lives.
+	// Few distinct filters and resources are stored, so a linear find beats a map.
+	// Keys are ResourceFilter and values CustomResource, which never share an address: one list holds both.
+	xxmi::core::FilterObjectRegistry filter_objects;
 
 	std::vector<PoolElement> elements;
 };
@@ -555,6 +572,9 @@ struct ResourceCopyInfo {
 	UINT offset = 0; // In bytes
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 	UINT size = 0;   // In bytes
+
+	// The custom resource a source resolved to, for the stage that needs more of it than the layout above.
+	CustomResource *custom_source = nullptr;
 
 	ResourceCopyInfo() {}
 	ResourceCopyInfo(ID3D11Resource *resource, ID3D11View *view) :
@@ -713,6 +733,8 @@ public:
 	StaticT* GetPoolObject(StaticT* static_object, CommandListState* state, bool is_assignment, Getter getter);
 
 	CustomResource* GetCustomResource(CommandListState* state, bool is_assignment = false);
+	// What PoolFoo->Match(x) holds: the entry matching x right now, or null.
+	CustomResource* MatchPoolResource(CommandListState* state);
 	CommandListVariable* GetPoolVariable(CommandListState* state, bool is_assignment = false);
 	ResourceFilter* GetSlotFilter() const { return slot_filter ? slot_filter->ResolveFilter() : nullptr; };
 

@@ -195,6 +195,8 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 			if (!custom_resource)
 				return nullptr;
 
+			info->custom_source = custom_resource;
+
 			custom_resource->expire(mOrigDevice1, mOrigContext1);
 
 			if (dst)

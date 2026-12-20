@@ -19,6 +19,8 @@ class FakeBackendObject : public xxmi::BackendObject {
 public:
 	std::wstring name;
 	int executions_this_frame = 0;
+	// What FilterHasMatchKey reports when this object is a filter:
+	bool match_key = true;
 };
 
 class FakeResource : public xxmi::BackendResource {
@@ -152,6 +154,10 @@ public:
 	const std::wstring &FilterName(const xxmi::BackendObject &filter) const override
 	{
 		return static_cast<const FakeBackendObject &>(filter).name;
+	}
+	bool FilterHasMatchKey(const xxmi::BackendObject &filter) const override
+	{
+		return static_cast<const FakeBackendObject &>(filter).match_key;
 	}
 	xxmi::ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) override { return Find(command_lists, key); }
 	xxmi::PresetOverride *FindPreset(const std::wstring &key) override { return Find(presets, key); }

@@ -64,11 +64,11 @@ add_library(xxmi_script STATIC
   Script/Commands/ArgumentReader.cpp
   Script/Commands/ExpressionParse.cpp
   Script/Commands/TargetParse.cpp
+  Script/Commands/ParseEnvironment.cpp
   Script/Commands/ResourceParse.cpp
   Script/Commands/PoolParse.cpp
   Script/Commands/DrawParse.cpp
   Script/Commands/FlowParse.cpp
-  Script/Commands/ParseEnvironment.cpp
   Script/Commands/RunShaderParse.cpp
   Script/Ini/IniParser.cpp
   Script/Ini/IniIncludes.cpp

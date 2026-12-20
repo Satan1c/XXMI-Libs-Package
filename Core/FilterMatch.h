@@ -5,6 +5,7 @@
 #include <vector>
 #include <atomic>
 #include <memory>
+#include "Core/PoolIndex.h"
 #include <cstddef>
 #include <mutex>
 
@@ -237,5 +238,12 @@ private:
 	std::atomic<std::shared_ptr<const State>> state;
 	std::mutex writer;
 };
+
+// Forgets the keys of a pool: the slot keys of the index and the filter keys of the table.
+inline void reset_pool_keys(PoolIndex &index, FilterPoolTable &filters)
+{
+	index.ResetSlotMetadata();
+	filters.Clear();
+}
 
 } // namespace xxmi::core

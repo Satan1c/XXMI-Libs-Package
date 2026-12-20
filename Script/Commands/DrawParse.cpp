@@ -97,6 +97,11 @@ bool ParseIndirectBuffer(const wchar_t *section, const wstring *ini_namespace, V
 	if (!ParseResourceTarget(text.c_str(), true, ini_namespace, scope, true, false, environment, &buffer))
 		return false;
 
+	if (buffer.spec.pool_match) {
+		environment.Warn(L"Pool->Match(x) cannot be an indirect argument buffer" + environment.LineSuffix(ini_namespace), false);
+		return false;
+	}
+
 	if (buffer.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE
 			&& !AddIndirectArgsFlag(buffer, section, ini_namespace, environment))
 		return false;

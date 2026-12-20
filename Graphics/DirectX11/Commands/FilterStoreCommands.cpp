@@ -8,6 +8,7 @@
 #include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
 #include <DDSTextureLoader.h>
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -27,6 +28,19 @@
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
 #include <array>
 
+// Atomic: a filter can be reassigned from a command list while another thread matches a pool.
+static std::atomic<uint64_t> filter_rules_revision = 0;
+
+uint64_t FilterRulesRevision()
+{
+	return filter_rules_revision.load();
+}
+
+void BumpFilterRulesRevision()
+{
+	filter_rules_revision.fetch_add(1);
+}
+
 ResourceFilter* ResourceFilter::ResolveFilter()
 {
 	return source_filter ? source_filter->ResolveFilter() : this;
@@ -40,6 +54,7 @@ bool ResourceFilter::SetSource(ResourceFilter* src)
 	if (!src)
 	{
 		source_filter = nullptr;
+		BumpFilterRulesRevision();
 		return true;
 	}
 
@@ -53,6 +68,7 @@ bool ResourceFilter::SetSource(ResourceFilter* src)
 	}
 
 	source_filter = root;
+	BumpFilterRulesRevision();
 	return true;
 }
 
@@ -64,6 +80,7 @@ void ResourceFilter::CopyMetadataFrom(const ResourceFilter& src)
 	match_format = src.match_format;
 	match_confidence = src.match_confidence;
 	published_rules.Publish(src.RulesSnapshot());
+	BumpFilterRulesRevision();
 }
 
 float ResourceFilterTarget::GetFilterId(CommandListState* state)

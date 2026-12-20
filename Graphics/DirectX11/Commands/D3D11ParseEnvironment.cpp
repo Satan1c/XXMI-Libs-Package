@@ -81,6 +81,12 @@ const std::wstring &D3D11ParseEnvironment::FilterName(const BackendObject &filte
 	return static_cast<const ResourceFilter &>(filter).name;
 }
 
+bool D3D11ParseEnvironment::FilterHasMatchKey(const BackendObject &filter) const
+{
+	const xxmi::core::FilterRules &rules = static_cast<const ResourceFilter &>(filter).rules;
+	return !rules.hashes.empty() || !rules.dhashes.empty();
+}
+
 ExplicitCommandListSection *D3D11ParseEnvironment::FindExplicitCommandList(const std::wstring &key)
 {
 	const auto section = explicitCommandListSections.find(key);

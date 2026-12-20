@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include "Core/Expressions/Expressions.h"
 #include "Core/Variables/Variables.h"
 #include "Common/EnumName.h"
@@ -29,6 +30,10 @@ bool ParseSlotMatchArgument(std::wstring_view text, const std::wstring *ini_name
 }
 
 namespace xxmi {
+
+// How many member arguments deep a resource target can nest, as in PoolF->Match(PoolF->Match(ps-t0)).
+// Each level parses a whole target again, so the hostile ini text would otherwise set the recursion depth.
+constexpr size_t kMaxResourceTargetNesting = 4;
 
 enum class IniParserResult : uint8_t {
 	TOKEN_NOT_FOUND = 0,
@@ -91,11 +96,12 @@ bool ParseMemberArguments(const wchar_t *keyword, const std::array<MemberArgType
 		const wchar_t *args_start, const wchar_t *args_end, const std::wstring *ini_namespace,
 		VariableScope *scope, ParseEnvironment &environment, ParsedMemberArgs &out);
 
-// Consumes a "->member" suffix of the target if it names one of members, filling out with its arguments.
-template <typename Mode, size_t N>
-IniParserResult ParseTargetMember(const MemberInfo<Mode> (&members)[N], const wchar_t *&target, size_t &length,
-		std::wstring &temp_target, Mode &evaluation_mode, ParsedMemberArgs &out, const std::wstring *ini_namespace,
-		VariableScope *scope, ParseEnvironment &environment)
+// Consumes a "->member" suffix of the target if it names one of the count members, filling out with its arguments.
+// Takes a range instead of an array reference, so a table of another size shares the instance of its Mode.
+template <typename Mode>
+IniParserResult ParseTargetMemberRange(const MemberInfo<Mode> *members, const size_t count, const wchar_t *&target,
+		size_t &length, std::wstring &temp_target, Mode &evaluation_mode, ParsedMemberArgs &out,
+		const std::wstring *ini_namespace, VariableScope *scope, ParseEnvironment &environment)
 {
 	const wchar_t *args_start = nullptr;
 	const wchar_t *args_end = nullptr;
@@ -108,7 +114,7 @@ IniParserResult ParseTargetMember(const MemberInfo<Mode> (&members)[N], const wc
 		return IniParserResult::SYNTAX_ERROR;
 	}
 
-	for (const auto &member : members) {
+	for (const MemberInfo<Mode> &member : std::span(members, count)) {
 		if (length < member.len + 2)
 			break;
 
@@ -134,6 +140,15 @@ IniParserResult ParseTargetMember(const MemberInfo<Mode> (&members)[N], const wc
 	}
 
 	return IniParserResult::TOKEN_NOT_FOUND;
+}
+
+template <typename Mode, size_t N>
+IniParserResult ParseTargetMember(const MemberInfo<Mode> (&members)[N], const wchar_t *&target, size_t &length,
+		std::wstring &temp_target, Mode &evaluation_mode, ParsedMemberArgs &out, const std::wstring *ini_namespace,
+		VariableScope *scope, ParseEnvironment &environment)
+{
+	return ParseTargetMemberRange(members, N, target, length, temp_target, evaluation_mode, out, ini_namespace, scope,
+			environment);
 }
 
 }

@@ -203,6 +203,7 @@ xxmi_add_test(FilterMatchTests
 xxmi_add_test(FilterPoolTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterPoolTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/FilterMatch.cpp
+            ${CMAKE_SOURCE_DIR}/Core/PoolIndex.cpp
             ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp
             ${CMAKE_SOURCE_DIR}/Core/Hash.cpp)
 xxmi_add_test(SlotMatchTests
@@ -225,6 +226,10 @@ xxmi_add_test(ResourceTargetParseTests
     LIBS xxmi_script)
 xxmi_add_test(SlotMatchParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/SlotMatchParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
+xxmi_add_test(FilterPoolParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FilterPoolParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
 xxmi_add_test(ResourceCopyParseTests

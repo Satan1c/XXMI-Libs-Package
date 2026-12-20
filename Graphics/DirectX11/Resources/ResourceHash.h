@@ -404,6 +404,11 @@ uint32_t get_hash_for_resource(ID3D11Resource* resource);
 // Returns false for a resource the filter cannot describe; result is then unset.
 bool EvaluateResourceFilter(xxmi::d3d11::D3D11Context* context, const xxmi::core::FilterRules& rules, ID3D11Resource* resource,
 		ID3D11ShaderResourceView* view, const DrawCallInfo* call_info, xxmi::core::FilterResult& result);
+// The entry of a filter pool that best matches the resource, as its table value.
+// False for no match, an empty source (no resource) or a resource the filters cannot describe.
+bool MatchFilterPoolEntry(xxmi::d3d11::D3D11Context* context, const xxmi::core::FilterPoolTable& table,
+		const xxmi::core::FilterPoolRules& rules, uint64_t revision, ID3D11Resource* resource,
+		ID3D11ShaderResourceView* view, const DrawCallInfo* call_info, uint32_t& value);
 bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT prefer_mip_size, bool rehash_updated_mip, uint64_t& out_hash, ID3D11View* view = nullptr);
 
 void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,

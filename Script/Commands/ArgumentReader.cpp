@@ -345,6 +345,13 @@ bool ArgumentReader::Fail(const wstring &ini_line) const
 	return false;
 }
 
+bool ArgumentReader::FailWith(const wstring &error, const wstring &ini_line)
+{
+	SetError(error, 0);
+
+	return Fail(ini_line);
+}
+
 void ArgumentReader::SetError(const wstring& error, const size_t pos)
 {
 	// Preserve the first syntax error encountered,

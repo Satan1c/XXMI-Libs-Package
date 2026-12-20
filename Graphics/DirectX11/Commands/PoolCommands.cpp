@@ -185,6 +185,43 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 	return operation;
 }
 
+// Resolved links, not views: storing an entry loads no file.
+// The pool, filter and resource are owned by the global maps, so the raw pointers outlive the command.
+// A null resource removes the entry.
+namespace {
+
+class FilterPoolStoreCommand : public xxmi::ScriptCommand {
+public:
+	FilterPoolStoreCommand(CustomResourcePool* pool, ResourceFilter* filter, CustomResource* resource) :
+		pool(pool), filter(filter), resource(resource)
+	{}
+
+	void run(xxmi::ExecutionContext& context) override
+	{
+		context.ScriptLog((ini_line + L"\n").c_str());
+
+		if (resource)
+			pool->StoreFilterEntry(filter, resource);
+		else
+			pool->RemoveFilterEntry(filter);
+
+		invalidate_resolved_resources(&dynamic_cast<CommandListState&>(context));
+	}
+
+private:
+	CustomResourcePool* pool;
+	ResourceFilter* filter;
+	CustomResource* resource;
+};
+
+}
+
+std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreateFilterPoolStore(xxmi::FilterPoolStoreSpec &&spec)
+{
+	return std::make_unique<FilterPoolStoreCommand>(static_cast<CustomResourcePool*>(spec.dst.pool),
+		static_cast<ResourceFilter*>(spec.dst.pool_filter), static_cast<CustomResource*>(spec.resource));
+}
+
 // The variable-write shape is portable (Core ResourceCommands.h):
 // it resolves the target and the pool size on each run,
 // then evaluates the expression. The target kind is fixed by the parsed dst:

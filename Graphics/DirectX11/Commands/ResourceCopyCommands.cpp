@@ -340,7 +340,7 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	// A custom resource source passes on the stride it recorded in turn,
 	// so that a chain of copies still reports the stride it started out with:
 	if (src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE) {
-		CustomResource* src_custom_resource = src.GetCustomResource(state);
+		const CustomResource* src_custom_resource = src.spec.pool_match ? src_info->custom_source : src.GetCustomResource(state);
 		custom_resource->source_stride = src_custom_resource->source_stride > 0 ? src_custom_resource->source_stride : src_info->stride;
 	} else {
 		custom_resource->source_stride = src_info->stride;
@@ -569,9 +569,16 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 		return;
 	}
 
+	// Matched once: the entry is what gets loaded, bound and referenced, as if it had been named on the right side.
+	CustomResource* matched = src.spec.pool_match ? src.GetCustomResource(state) : nullptr;
+	if (src.spec.pool_match && !matched) {
+		COMMAND_LIST_LOG(state, "  no entry matched, nothing assigned\n");
+		return;
+	}
+
 	ResourceCopyInfo src_info;
 
-	src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : nullptr);
+	src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : nullptr, matched);
 
 	CopyResolvedSource(state, src_info);
 }
@@ -689,6 +696,7 @@ static bool is_batchable_bind(const ResourceCopyOperation *op)
 	return op->dst.spec.type == ResourceCopyTargetType::SHADER_RESOURCE
 		&& op->dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE
 		&& !op->dst.slot_expression
+		&& !op->src.spec.pool_match
 		&& (op->src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE || op->src.spec.type == ResourceCopyTargetType::EMPTY)
 		&& op->src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE;
 }

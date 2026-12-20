@@ -303,6 +303,19 @@ static void TestMatchBesideWriters()
 	EXPECT_EQ(bad.load(), 0);
 }
 
+static void TestResetPoolKeys()
+{
+	Rig rig;
+	FilterPoolTable table;
+	rig.Store(table, rig.AddHashes({ 0x11 }), 1);
+
+	PoolIndex index;
+	reset_pool_keys(index, table);
+
+	EXPECT_EQ(table.Size(), 0u);
+	EXPECT_EQ(rig.Match(table, 0x11), -1);
+}
+
 static void TestEmptySourceAndEmptyTable()
 {
 	Rig rig;
@@ -346,6 +359,7 @@ int main()
 	TestRuleChangeNeedsRevision();
 	TestRegistryIds();
 	TestMatchBesideWriters();
+	TestResetPoolKeys();
 	TestEmptySourceAndEmptyTable();
 	TestManyEntries();
 	return 0;

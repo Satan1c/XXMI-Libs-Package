@@ -3,10 +3,10 @@
 #include "Core/Variables/Variables.h"
 #include "Script/Expressions/ExpressionParser.h"
 #include "Script/Commands/CommandSpecs.h"
+#include "Script/Commands/ParseEnvironment.h"
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/TargetParse.h"
 #include "Core/Commands/ScriptCommands.h"
-#include "Script/Commands/ParseEnvironment.h"
 
 using std::wstring;
 
@@ -28,6 +28,11 @@ bool LinkSourcePool(const wchar_t *section, const wstring *ini_namespace, const 
 {
 	if (!src.pool || !dst.pool)
 		return false;
+
+	if (environment.PoolIsFilterIndexed(*src.pool) || environment.PoolIsFilterIndexed(*dst.pool)) {
+		WarnLine(environment, ini_namespace, { L"A filter pool cannot be copied to or from another pool: store each entry with Pool[Filter.Name]" });
+		return false;
+	}
 
 	if (!(*options & ResourceCopyOptions::COPY_TYPE_MASK)) {
 		// Pool can be copied only to another pool, prefer proxy mode by default.
@@ -243,6 +248,67 @@ std::unique_ptr<ScriptCommand> ParseFilterTargetDirective(const wchar_t *section
 	//   FilterFoo = copy FilterFoo
 	//   FilterFoo = ref FilterFoo
 	return ParseFilterCopyOperation(section, ini_namespace, dst, src, options, environment, factory);
+}
+
+}
+
+using std::wstring;
+
+namespace xxmi {
+
+namespace {
+
+// Only a plain link to the resource is stored: no copy, view or bind option applies.
+constexpr int Bits(ResourceCopyOptions option)
+{
+	return static_cast<int>(option);
+}
+
+constexpr int UNSUPPORTED_OPTIONS = Bits(ResourceCopyOptions::COPY_MASK) | Bits(ResourceCopyOptions::UNLESS_NULL)
+		| Bits(ResourceCopyOptions::MONO) | Bits(ResourceCopyOptions::SET_VIEWPORT)
+		| Bits(ResourceCopyOptions::NO_VIEW_CACHE) | Bits(ResourceCopyOptions::RAW_VIEW);
+
+std::unique_ptr<ScriptCommand> RejectStore(ParseEnvironment &environment, const wstring *ini_namespace,
+		const std::initializer_list<std::wstring_view> parts)
+{
+	WarnLine(environment, ini_namespace, parts);
+	return nullptr;
+}
+
+bool IsStaticCustomResource(const ParsedResourceTarget &src)
+{
+	return src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE
+			&& src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE
+			&& !src.spec.pool_match && src.custom_resource;
+}
+
+}
+
+std::unique_ptr<ScriptCommand> ParseFilterPoolStore(const wchar_t *section, const wstring *ini_namespace,
+		ParsedResourceTarget &&dst, ParsedResourceTarget &&src, ResourceCopyOptions options,
+		ParseEnvironment &environment, CommandFactory &factory)
+{
+	const wstring &pool_name = environment.PoolName(*dst.pool);
+
+	FilterPoolStoreSpec spec;
+
+	if (src.spec.type != ResourceCopyTargetType::EMPTY) {
+		if (!IsStaticCustomResource(src))
+			return RejectStore(environment, ini_namespace, { L"A filter pool stores a custom resource: write ", pool_name, L"[",
+					environment.FilterName(*dst.pool_filter), L"] = ref Resource.Name, or null to remove it" });
+
+		if (Bits(options) & UNSUPPORTED_OPTIONS)
+			return RejectStore(environment, ini_namespace, { L"A filter pool stores a reference: use ref, not copy or other options" });
+
+		if (!LinkReferenceFlags(section, ini_namespace, src, dst, environment))
+			return nullptr;
+
+		spec.resource = src.custom_resource;
+	}
+
+	spec.dst = std::move(dst);
+
+	return factory.CreateFilterPoolStore(std::move(spec));
 }
 
 }

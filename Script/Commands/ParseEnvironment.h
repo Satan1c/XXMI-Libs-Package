@@ -8,6 +8,8 @@
 #include "Script/Commands/TargetSpecs.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Script/Ini/IniDocument.h"
+#include <initializer_list>
+#include <string_view>
 #include <optional>
 #include "Common/EnumName.h"
 
@@ -77,6 +79,8 @@ public:
 	virtual BackendObject *FindFilter(const std::wstring &key) = 0;
 	virtual BackendObject *FindCustomShader(const std::wstring &key) = 0;
 	virtual const std::wstring &FilterName(const BackendObject &filter) const = 0;
+	// True when the filter has a match_hash or match_dhash, which a filter pool key needs.
+	virtual bool FilterHasMatchKey(const BackendObject &filter) const = 0;
 	virtual ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) = 0;
 	virtual PresetOverride *FindPreset(const std::wstring &key) = 0;
 
@@ -190,6 +194,13 @@ inline void WarnAtSection(ParseEnvironment &environment, const std::wstring &mes
 {
 	environment.Warn(message + L"\n - [" + section + L"] @ [" + *ini_namespace + L"]\n", false);
 }
+
+// The parts are joined in one place: a message built with operator+ at each call site inlines a chain of string copies.
+std::wstring JoinText(std::initializer_list<std::wstring_view> parts);
+
+// Warns with the line suffix of the parser (section, namespace and the line being parsed).
+void WarnLine(ParseEnvironment &environment, const std::wstring *ini_namespace,
+		std::initializer_list<std::wstring_view> parts);
 
 }
 

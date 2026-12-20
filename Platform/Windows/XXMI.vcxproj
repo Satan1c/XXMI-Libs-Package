@@ -180,10 +180,10 @@
     <ClCompile Include="..\..\Script\Commands\ArgumentReader.cpp" />
     <ClCompile Include="..\..\Script\Commands\ExpressionParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\TargetParse.cpp" />
+    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp" />
     <ClCompile Include="..\..\Script\Commands\ResourceParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\PoolParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\FlowParse.cpp" />
-    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp" />
     <ClCompile Include="..\..\Script\Commands\DrawParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\RunShaderParse.cpp" />
     <ClCompile Include="..\..\Script\Ini\IniIncludes.cpp" />
