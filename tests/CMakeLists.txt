@@ -193,6 +193,8 @@ xxmi_add_test(PageVersionedCacheTests
 xxmi_add_test(FuzzyMatchTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FuzzyMatchTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp)
+xxmi_add_test(FilterIndexLookupTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterIndexLookupTests.cpp)
 xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
 xxmi_add_test(SlotCacheStateTests
