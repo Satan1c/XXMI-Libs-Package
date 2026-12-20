@@ -184,6 +184,14 @@ xxmi_add_test(InputLayoutHashTests
 xxmi_add_test(DrawRegionMathTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/DrawRegionMathTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/ResourceRegions.cpp)
+xxmi_add_test(DeferredBlockCountTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/DeferredBlockCountTests.cpp)
+xxmi_add_test(PreSkipLedgerTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PreSkipLedgerTests.cpp)
+xxmi_add_test(PairedLoadGateTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PairedLoadGateTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(PageVersionedCacheTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
 xxmi_add_test(FuzzyMatchTests
@@ -193,6 +201,19 @@ xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
 xxmi_add_test(SlotCacheStateTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SlotCacheStateTests.cpp)
+xxmi_add_test(BackgroundWorkerTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BackgroundWorkerTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Threading/Threading.cpp
+    LIBS Threads::Threads)
+xxmi_add_test(PendingResultTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingResultTests.cpp
+    LIBS Threads::Threads)
+xxmi_add_test(AsyncApplyBudgetTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AsyncApplyBudgetTests.cpp
+    LIBS Threads::Threads)
+xxmi_add_test(PendingGroupTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingGroupTests.cpp
+    LIBS Threads::Threads)
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)

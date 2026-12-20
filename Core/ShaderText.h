@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <string>
 #include <vector>
+#include <atomic>
 
 // Shader-assembly text transforms moved from Graphics/DirectX11/Shaders/ShaderRegex.cpp.
 // std::string only: no pcre2, no D3D. LogInfo calls dropped.
@@ -107,5 +108,32 @@ inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)
 
 	return true;
 }
+
+}
+
+namespace xxmi {
+
+// How many blocks of a one-shot list are still held back.
+// The count belongs to the list: it is cleared with the list, not when the gates are built again,
+// because a second build must not forget blocks that are still waiting.
+// Device creation and Present can touch it from different threads.
+class DeferredBlockCount {
+public:
+	void add() { count.fetch_add(1); }
+
+	// A block of a destroyed list can still be released after clear(), so the count stops at zero:
+	void remove()
+	{
+		size_t current = count.load();
+		while (current && !count.compare_exchange_weak(current, current - 1)) {
+		}
+	}
+
+	void clear() { count = 0; }
+	bool any() const { return count != 0; }
+
+private:
+	std::atomic<size_t> count{0};
+};
 
 }

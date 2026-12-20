@@ -79,6 +79,19 @@ void LoadDeviceGlobals()
 	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, nullptr, GetResolutionFromNames);
 }
 
+// An unparsable value is warned about by the getter and reads as the default.
+static void LoadAsyncFrameBudget()
+{
+	int async_frame_budget = GetIniInt(L"Rendering", L"async_frame_budget", 0, nullptr);
+
+	if (async_frame_budget < 0) {
+		IniWarning("async_frame_budget: %d is negative, using 0 (unlimited)\n", async_frame_budget);
+		async_frame_budget = 0;
+	}
+
+	G->async_apply_budget.set_limit(static_cast<unsigned>(async_frame_budget));
+}
+
 // Cross-cluster loader: the one place a loader interleaves shaders, resources and runtime writes.
 // Source order is preserved on purpose,
 // so the writes keep their original positions among each other rather than grouping per cluster.
@@ -142,6 +155,10 @@ void LoadRenderingGlobals()
 		// CB caching is not really required, but lets keep it there until everyone gets updated EFMI and XXMI Launcher.
 		G->resources.cache_resource_data |= DataCacheBindFlags::CONSTANT_BUFFER;  // TODO: Remove after a grace period.
 	}
+
+	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
+
+	LoadAsyncFrameBudget();
 
 	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, nullptr);
 	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, nullptr);

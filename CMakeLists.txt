@@ -50,8 +50,10 @@ add_library(xxmi_core STATIC
   Core/FuzzyMatch.cpp
   Core/Input/InputActions.cpp
   Core/Overrides/Overrides.cpp
-  Core/Hunting/HuntingActions.cpp)
-target_link_libraries(xxmi_core PUBLIC xxmi_portable)
+  Core/Hunting/HuntingActions.cpp
+  Core/Threading/Threading.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(xxmi_core PUBLIC xxmi_portable Threads::Threads)
 
 add_library(xxmi_script STATIC
   Core/Runtime/ScriptRuntime.cpp

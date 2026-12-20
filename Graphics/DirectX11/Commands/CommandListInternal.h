@@ -50,6 +50,10 @@ CommandListExpression &as_command_list_expression(xxmi::Expression &expression);
 
 std::string slot_log_name(const ResourceCopyTarget &target, unsigned slot);
 CustomResource* pool_element(CustomResourcePool *pool, int pool_first, unsigned index, bool is_assignment);
+bool pool_source_pending(const CustomResource *element);
+
+// Drops the references GetResource() took for a source that is not copied.
+void release_source_info(const ResourceCopyInfo &src_info);
 
 struct ViewInfo {
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;

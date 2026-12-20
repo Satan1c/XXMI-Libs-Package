@@ -14,6 +14,7 @@
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Commands/PendingBinds.h"
+#include "Graphics/DirectX11/Commands/SectionGates.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 #include <vector>
 #include <cwctype>
@@ -117,9 +118,11 @@ void ParseCommandList(const wchar_t *id,
 	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->config.user_config,
 		[&](const xxmi::IniCommandLine &line) {
 			const size_t command_count = line.destination->commands.size();
+			CommandNamespaceRecorder namespaces(id, line.pre, line.post);
 			if (!ParseCommandListLine(line.section, line.key, line.value, line.raw,
 					line.destination, line.explicit_destination, line.pre, line.post, line.name_space))
 				return false;
+			namespaces.Record(*line.name_space);
 
 			LogInfoW(L"  %ls\n", line.raw->c_str());
 			if (xxmi::IsBindHazardBarrier(line.key, *line.raw)) {
@@ -318,6 +321,7 @@ void LoadCommandListGlobals()
 {
 	G->runtime_d3d11.constants_command_list.clear();
 	G->runtime_d3d11.post_constants_command_list.clear();
+	ForgetPendingConstants();
 }
 
 void LoadPresentCommandListGlobals()

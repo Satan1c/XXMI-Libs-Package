@@ -10,6 +10,7 @@
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 #include "Graphics/DirectX11/Commands/Override.h"
+#include "Graphics/DirectX11/Commands/SectionGates.h"
 #include "Graphics/DirectX11/IniHandler.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Platform/Windows/Os/ReShadeRuntime.hpp"
@@ -226,7 +227,9 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// a pre-present command list. We have a separate post-present command
 	// list after the present call in case we need to restore state or
 	// affect something at the start of the frame.
-	RunCommandList(mDevice, mContext, &G->runtime_d3d11.present_command_list, nullptr, false, xxmi::GraphicsEventType::Present);
+	RetryPendingConstants(mDevice, mContext);
+	present_pre_skips.clear();
+	RunCommandList(mDevice, mContext, &G->runtime_d3d11.present_command_list, nullptr, false, xxmi::GraphicsEventType::Present, &present_pre_skips);
 
 	if (G->analysis.analyse_frame) {
 		// We don't allow hold to be changed mid-frame due to potential
@@ -264,8 +267,15 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// The config file is not safe to reload from within the input handler
 	// since it needs to change the key bindings, so it sets this flag
 	// instead and we handle it now.
-	if (G->config.gReloadConfigPending)
+	// The reload replaces both present lists and their gates, so the skips noted so far belong to the old ones.
+	// The new post list runs once without its pre list.
+	const auto reload_config = [this] {
 		ReloadConfig(mDevice);
+		present_pre_skips.clear();
+	};
+
+	if (G->config.gReloadConfigPending)
+		reload_config();
 
 	// Regular LoadConfigFile() on startup fails to properly load all resources in some edge cases 
 	// So, as bandaid solution, it has some sense to force ReloadConfig() after DLL is fully initialized
@@ -281,7 +291,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	else {
 		if (G->timing.gTime > G->config.gConfigInitializationDelay) {
 			G->config.gConfigInitialized = true;
-			ReloadConfig(mDevice);
+			reload_config();
 		}
 	}
 
@@ -298,6 +308,9 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// incremented when we call the original present call:
 	G->timing.frame_no++;
 	mContext->ResetCallCounters();
+	Profiling::async_applies += G->async_apply_budget.applied();
+	Profiling::async_deferred += G->async_apply_budget.deferred();
+	G->async_apply_budget.reset_frame();
 
 	// When not hunting most keybindings won't have been registered, but
 	// still skip the below logic that only applies while hunting.
@@ -553,7 +566,7 @@ void xxmi::d3d11::D3D11SwapChain::on_finish_present(const HRESULT hr, const UINT
 		// Run the post present command list now, which can be used to restore
 		// state changed in the pre-present command list, or to perform some
 		// action at the start of a frame:
-		RunCommandList(mDevice, mContext, &G->runtime_d3d11.post_present_command_list, nullptr, true, xxmi::GraphicsEventType::Present);
+		RunCommandList(mDevice, mContext, &G->runtime_d3d11.post_present_command_list, nullptr, true, xxmi::GraphicsEventType::Present, &present_pre_skips);
 
 		if (profiling)
 			Profiling::end(&profiling_state, &Profiling::present_overhead);

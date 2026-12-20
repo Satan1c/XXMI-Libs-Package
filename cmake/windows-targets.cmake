@@ -278,6 +278,9 @@ set(XXMI_D3D11_SOURCES
   "Core/Input/InputActions.cpp"
   "Core/Overrides/Overrides.cpp"
   "Core/Hunting/HuntingActions.cpp"
+  "Core/Threading/BackgroundJobLog.cpp"
+  "Core/Threading/Threading.cpp"
+  "Graphics/DirectX11/Commands/SectionGates.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES

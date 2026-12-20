@@ -149,6 +149,9 @@ public:
 	ScriptProgram activate_command_list;
 	ScriptProgram deactivate_command_list;
 
+	// The activation and its deactivation are one pre/post pair, however far apart the key events are:
+	PreSkips pre_skips;
+
 	OverrideParams mOverrideParams;
 	OverrideVars mOverrideVars;
 
@@ -174,9 +177,14 @@ private:
 	bool ConditionBlocks() const;
 };
 
+struct PendingPostRun {
+	ScriptProgram *program;
+	PreSkips *pre_skips;
+};
+
 // The post lists of type=activate / cycle overrides,
 // run after the next UpdateTransitions() so that they see the newly set values.
-extern std::vector<ScriptProgram*> pending_post_command_lists;
+extern std::vector<PendingPostRun> pending_post_command_lists;
 
 }
 
