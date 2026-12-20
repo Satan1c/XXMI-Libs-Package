@@ -699,6 +699,67 @@ float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
 	return ret;
 }
 
+// What one HASH or FILTER leaf of a Match expression needs, kept on the stack for the evaluation.
+struct SlotMatchLeafArgs {
+	CommandListState* state;
+	const xxmi::ParsedSlotMatch& match;
+	ID3D11Resource* resource;
+	ID3D11ShaderResourceView* srv;
+	// Read at most once, and only if a hash leaf is reached.
+	uint32_t hash = 0;
+	bool hash_read = false;
+};
+
+static bool match_leaf(void* context, const xxmi::core::SlotMatchNode& leaf)
+{
+	SlotMatchLeafArgs& leaves = *static_cast<SlotMatchLeafArgs*>(context);
+
+	if (leaf.op == xxmi::core::SlotMatchOp::HASH) {
+		if (!leaves.hash_read) {
+			leaves.hash = get_hash_for_resource(leaves.resource);
+			leaves.hash_read = true;
+		}
+
+		// A resource without a hash never matches one, as in a filter's match_hash.
+		return leaves.hash != 0 && leaves.hash == leaf.a;
+	}
+
+	const ResourceFilter* filter = static_cast<ResourceFilter*>(leaves.match.filters[leaf.a])->ResolveFilter();
+	const std::shared_ptr<const xxmi::core::FilterRules> rules = filter->RulesSnapshot();
+	xxmi::core::FilterResult result;
+
+	return EvaluateResourceFilter(leaves.state->mContext, *rules, leaves.resource, leaves.srv,
+			leaves.state->call_info, result) && result.matched;
+}
+
+// 1 when the resource in the slot satisfies the expression, else 0.
+// An empty slot is 0 whatever the expression says, so ~ cannot turn it into a match.
+float ResourceCopyTarget::GetResourceMatch(CommandListState* state)
+{
+	const xxmi::ParsedSlotMatch* match = member_args[0].match.get();
+	if (!match)
+		return 0.0f;
+
+	CustomResource* custom_resource;
+	if (!TryResolvePropertyMetadata(state, &custom_resource))
+		return 0.0f;
+
+	ResolvedResourceRead resolved(*this, state, custom_resource);
+	ID3D11Resource* resource = resolved->info.resource;
+
+	ID3D11ShaderResourceView* srv = nullptr;
+	if (resource && resolved->info.view)
+		resolved->info.view->QueryInterface(IID_PPV_ARGS(&srv));
+
+	SlotMatchLeafArgs leaves{ state, *match, resource, srv };
+	const bool matched = xxmi::core::EvaluateSlotMatch(match->tree, resource != nullptr, { match_leaf, &leaves });
+
+	if (srv)
+		srv->Release();
+
+	return matched ? 1.0f : 0.0f;
+}
+
 // Returns the D3D11_BIND_FLAGs of a resource.
 D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state)
 {

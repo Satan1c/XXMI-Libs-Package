@@ -498,6 +498,7 @@ struct MemberArg
 	uint64_t constant_hash;
 	std::unique_ptr<ResourceCopyTarget> resource;
 	std::unique_ptr<ResourceFilterTarget> filter;
+	std::unique_ptr<xxmi::ParsedSlotMatch> match;
 
 	float GetValue(CommandListState* state) const;
 	const std::wstring& GetString() const;
@@ -743,6 +744,7 @@ public:
 	float GetResourceArray(CommandListState* state);
 	float GetResourceMips(CommandListState* state);
 	float GetResourceHammingDistance(CommandListState* state);
+	float GetResourceMatch(CommandListState* state);
 	D3D11_BIND_FLAG GetResourceBindFlags(CommandListState *state);
 	float GetPoolElementLastFrame(CommandListState* state);
 

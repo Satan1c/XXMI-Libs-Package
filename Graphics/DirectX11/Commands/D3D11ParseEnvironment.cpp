@@ -219,6 +219,7 @@ void SyntaxTarget::AdoptMemberArgs(xxmi::ParsedMemberArgs &&parsed)
 			to.filter = std::make_unique<ResourceFilterTarget>();
 			to.filter->Adopt(std::move(*from.filter));
 		}
+		to.match = std::move(from.match);
 	}
 }
 
@@ -267,6 +268,7 @@ xxmi::ParsedMemberArgs SyntaxTarget::ReleaseMemberArgs()
 			to.resource = std::make_unique<xxmi::ParsedResourceTarget>(from.resource->Release());
 		if (from.filter)
 			to.filter = std::make_unique<xxmi::ParsedFilterTarget>(from.filter->Parsed());
+		to.match = std::move(from.match);
 	}
 
 	return parsed;
