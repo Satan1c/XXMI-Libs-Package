@@ -8,7 +8,6 @@
 
 #include <windows.h>
 #include <stdio.h>
-#include <set>
 
 static void wait_keypress(const char *msg)
 {
