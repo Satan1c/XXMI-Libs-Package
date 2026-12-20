@@ -326,6 +326,12 @@ private:
 //
 // The key and its hasher are template parameters,
 // so the backend keeps its RegionHashKeyL2/RegionHashKeyHasherL2 and tests can use a trivial key.
+//
+// Add sizes the cache as pages / (PAGE_SIZE / 2), floored at 2.
+// 1.4.6 has no floor: buffers of 1-255 pages (256 bytes to 65,280) get a table of size 1.
+// The second distinct region key looked up on such a buffer loops forever in find_ptr()
+// (no empty slot ends the probe).
+// Constant buffers in that range are ordinary, so the floor stays.
 
 
 
@@ -361,7 +367,7 @@ public:
 	{
 		if (!cache)
 			cache = std::make_unique<core::FlatHashMap<Key, Entry, Hasher>>(
-				page_versions.size() / (PAGE_SIZE / 2));
+				std::max<size_t>(page_versions.size() / (PAGE_SIZE / 2), 2));
 
 		const uint32_t page = key.offset / PAGE_SIZE;
 		if (page >= page_versions.size())
