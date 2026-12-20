@@ -89,6 +89,7 @@ public:
 	std::map<std::wstring, FakeBackendObject> filters;
 	std::map<std::wstring, FakeBackendObject> shaders;
 	std::set<std::wstring> static_pools;
+	std::set<std::wstring> filter_pools;
 	std::map<std::wstring, xxmi::ExplicitCommandListSection> command_lists;
 	std::map<std::wstring, xxmi::PresetOverride> presets;
 	std::vector<xxmi::ConditionalBranches *> registered_branches;
@@ -175,6 +176,13 @@ public:
 		for (const auto &entry : pools)
 			if (&entry.second == &pool)
 				return static_pools.contains(entry.first);
+		return false;
+	}
+	bool PoolIsFilterIndexed(const xxmi::BackendObject &pool) const override
+	{
+		for (const auto &entry : pools)
+			if (&entry.second == &pool)
+				return filter_pools.contains(entry.first);
 		return false;
 	}
 	xxmi::BackendResource *StaticPoolResource(xxmi::BackendObject &, const float index, const bool is_assignment) override

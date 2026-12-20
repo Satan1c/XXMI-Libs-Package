@@ -182,6 +182,9 @@ enum class ResourceCopyTargetEvaluationMode : uint32_t {
 	// PIPELINE SLOT
 	SLOT_RANGE                = 0b00010000000000000000000000000000, // ps-t[$a:$b]
 	SLOT_FILTER               = 0b00100000000000000000000000000000, // ps-t[FilterA]
+
+	// PoolFoo[Filter.A] as the destination of a filter pool; stores a link, not a resource.
+	POOL_FILTER_ENTRY         = 0b01000000000000000000000000000000,
 };
 SENSIBLE_ENUM(ResourceCopyTargetEvaluationMode);
 static constexpr EnumName_t<const wchar_t*, ResourceCopyTargetEvaluationMode> ResourceCopyTargetEvaluationModeNames[] = {
@@ -209,6 +212,7 @@ static constexpr EnumName_t<const wchar_t*, ResourceCopyTargetEvaluationMode> Re
 	{L"PoolFullRangeVariable", ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_VARIABLE},
 	{L"PoolRange", ResourceCopyTargetEvaluationMode::POOL_RANGE},
 	{L"SlotRange", ResourceCopyTargetEvaluationMode::SLOT_RANGE},
+	{L"PoolFilterEntry", ResourceCopyTargetEvaluationMode::POOL_FILTER_ENTRY},
 
 	{L"Variable", ResourceCopyTargetEvaluationMode::VARIABLE},
 
@@ -230,6 +234,8 @@ struct ResourceTargetSpec {
 	// Key of the custom resource or pool the target names:
 	std::wstring custom_resource_name;
 	bool forbid_view_cache = false;
+	// PoolFoo->Match(x) on a filter pool: a custom resource target whose resource is picked when it runs.
+	bool pool_match = false;
 
 	bool IsRange() const
 	{

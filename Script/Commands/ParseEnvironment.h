@@ -92,6 +92,8 @@ public:
 
 	// A pool of the static index type is indexed with a literal that resolves while parsing.
 	virtual bool PoolHasStaticIndex(const BackendObject &pool) const = 0;
+	// A pool of the filter index type is keyed by filters, and picked from with PoolFoo->Match(x).
+	virtual bool PoolIsFilterIndexed(const BackendObject &pool) const = 0;
 	virtual BackendResource *StaticPoolResource(BackendObject &pool, float index, bool is_assignment) = 0;
 	// The resource every element of the pool takes its flags from:
 	virtual BackendResource *PoolTemplateResource(BackendObject &pool) = 0;

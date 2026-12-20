@@ -369,6 +369,9 @@ enum class PoolIndexType : uint8_t {
 	SPATIAL          = 0b00001000,
 
 	INDEX_TABLE_MASK = 0b00001100,
+
+	// Keyed by filters, not by index; the index math does not apply.
+	FILTER           = 0b00010000,
 };
 SENSIBLE_ENUM(PoolIndexType);
 
@@ -377,6 +380,7 @@ static constexpr EnumName_t<const wchar_t*, PoolIndexType> PoolIndexTypeNames[] 
 	{L"fifo",    PoolIndexType::FIFO},
 	{L"static",  PoolIndexType::STATIC},
 	{L"spatial", PoolIndexType::SPATIAL},
+	{L"filter",  PoolIndexType::FILTER},
 	{nullptr, PoolIndexType::INVALID} // End of list marker
 };
 

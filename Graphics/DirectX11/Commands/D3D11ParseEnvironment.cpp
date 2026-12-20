@@ -118,6 +118,11 @@ bool D3D11ParseEnvironment::PoolHasStaticIndex(const BackendObject &pool) const
 	return static_cast<const CustomResourcePool &>(pool).index_type == PoolIndexType::STATIC;
 }
 
+bool D3D11ParseEnvironment::PoolIsFilterIndexed(const BackendObject &pool) const
+{
+	return static_cast<const CustomResourcePool &>(pool).index_type == PoolIndexType::FILTER;
+}
+
 BackendResource *D3D11ParseEnvironment::StaticPoolResource(BackendObject &pool, const float index, const bool is_assignment)
 {
 	return static_cast<CustomResourcePool &>(pool).GetResource(index, false, false, is_assignment);

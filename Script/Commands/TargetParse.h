@@ -156,6 +156,8 @@ struct ParsedResourceTarget {
 	std::unique_ptr<Expression> range_start;
 	std::unique_ptr<Expression> range_end;
 	BackendObject *slot_filter = nullptr;
+	// The filter that keys PoolFoo[Filter.A] on a filter pool:
+	BackendObject *pool_filter = nullptr;
 };
 
 // allow_range accepts ps-t[$a:$b], PoolFoo[$a:$b] and the bare forms, for commands that iterate the range.

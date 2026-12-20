@@ -30,6 +30,7 @@ public:
 	int *ExecutionsThisFrame(BackendObject &shader) override;
 
 	bool PoolHasStaticIndex(const BackendObject &pool) const override;
+	bool PoolIsFilterIndexed(const BackendObject &pool) const override;
 	BackendResource *StaticPoolResource(BackendObject &pool, float index, bool is_assignment) override;
 	BackendResource *PoolTemplateResource(BackendObject &pool) override;
 	ScriptVariable *StaticPoolVariable(BackendObject &pool, float index, bool is_assignment) override;
