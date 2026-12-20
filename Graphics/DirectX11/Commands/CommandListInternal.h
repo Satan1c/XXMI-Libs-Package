@@ -49,6 +49,9 @@ CommandListExpression &as_command_list_expression(xxmi::Expression &expression);
 
 std::string slot_log_name(const ResourceCopyTarget &target, unsigned slot);
 CustomResource* pool_element(CustomResourcePool *pool, int pool_first, unsigned index, bool is_assignment);
+bool optimise_range_bounds(const ResourceCopyTarget &target);
+// False when the two targets resolve to different pools:
+bool locate_pool_ring(const ResourceCopyTarget &dst, const ResourceCopyTarget &src, int src_first, int dst_first, xxmi::core::PoolRingPositions *ring);
 
 struct ViewInfo {
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;

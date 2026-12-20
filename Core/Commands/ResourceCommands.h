@@ -6,10 +6,11 @@
 #include <type_traits>
 #include <utility>
 #include "Core/Commands/ScriptCommand.h"
+#include <cmath>
+#include <string>
 #include "Core/Expressions/Expressions.h"
 #include "Core/Variables/Variables.h"
 #include <memory>
-#include <string>
 
 namespace xxmi {
 
@@ -151,13 +152,75 @@ public:
 
 }
 
-// Pure ring-order math for pool range copies.
-// PoolRangeCopyOperation::CopyOrder in Graphics/DirectX11/Commands/PoolCommands.cpp calls it.
-// The command itself stays in the backend:
+// Pure bounds, size and ring-order math for range copies.
+// PoolRangeCopyOperation::CopyOrder in Graphics/DirectX11/Commands/PoolCommands.cpp and PoolVariableOperation call it.
+// The resource command itself stays in the backend:
 // it drives per-element copies through ResourceCopyOperation.
 
 
 namespace xxmi::core {
+
+// Past this magnitude a float no longer holds every integer, and a cast to int is undefined for NaN, infinity and huge values.
+inline constexpr float MAX_RANGE_INDEX = 16777216.0f;
+
+// Inclusive bounds of a slot range (start and end inside [0, limit)) or of a pool range.
+// Pool indices wrap like PoolFoo[-1], so only the size is bounded:
+// it is checked on the truncated indices that count is taken from, as [0.9:4.5] spans less than 4 as floats, yet 5 elements as indices.
+inline bool ResolveRangeBounds(const float start, const float end, const unsigned limit, const bool wraps,
+	int *first, unsigned *count)
+{
+	if (!(std::fabs(start) <= MAX_RANGE_INDEX && std::fabs(end) <= MAX_RANGE_INDEX))
+		return false;
+
+	const bool valid = wraps
+		? end >= start && static_cast<float>(static_cast<int>(end) - static_cast<int>(start)) < static_cast<float>(limit)
+		: start >= 0 && end >= start && end < static_cast<float>(limit);
+
+	if (!valid)
+		return false;
+
+	*first = static_cast<int>(start);
+	*count = static_cast<unsigned>(static_cast<int>(end) - static_cast<int>(start) + 1);
+	return true;
+}
+
+// Resolves the source bounds, then the destination bounds, then compares the sizes, stopping at the first failure.
+// The resolvers warn about their own bounds, warn_sizes about a mismatch.
+template<typename ResolveSrc, typename ResolveDst, typename WarnSizes>
+bool ResolveEqualRanges(ResolveSrc &&resolve_src, ResolveDst &&resolve_dst, WarnSizes &&warn_sizes,
+	int *src_first, int *dst_first, unsigned *count)
+{
+	unsigned src_count = 0, dst_count = 0;
+
+	if (!resolve_src(src_first, &src_count) || !resolve_dst(dst_first, &dst_count))
+		return false;
+
+	if (src_count != dst_count) {
+		warn_sizes(dst_count, src_count);
+		return false;
+	}
+
+	*count = src_count;
+	return true;
+}
+
+inline std::wstring PoolRangeSizesDifferText(const unsigned dst_count, const unsigned src_count, const std::wstring &ini_line)
+{
+	return L"Pool range sizes differ (" + std::to_wstring(dst_count) + L" vs " + std::to_wstring(src_count)
+		+ L")\n - [" + ini_line + L"]\n";
+}
+
+inline std::wstring PoolRangeWrapsText(const std::wstring &ini_line)
+{
+	return L"Pool range wraps onto itself, skipping the copy\n - [" + ini_line + L"]\n";
+}
+
+// Where the starts of two ranges sit in the ring of the one pool they resolve to.
+struct PoolRingPositions {
+	size_t pool_size;
+	size_t dst_first_wrapped;
+	size_t src_first_wrapped;
+};
 
 enum class PoolRangeCopyOrder { FORWARD, BACKWARD, NONE, INVALID };
 
@@ -195,6 +258,20 @@ inline PoolRangeCopyOrder PoolRangeCopyOrderFor(
 
 	// The destination starts inside the source:
 	return PoolRangeCopyOrder::BACKWARD;
+}
+
+// ring is null when the two ranges resolve to different pools:
+inline PoolRangeCopyOrder PoolRangeCopyOrderIn(
+	const PoolRingPositions *ring,
+	const unsigned count,
+	void (*warn)(void*) = nullptr,
+	void *warn_context = nullptr)
+{
+	// Different root pools have no element in common, so no order can read an overwritten element:
+	if (!ring)
+		return PoolRangeCopyOrder::FORWARD;
+
+	return PoolRangeCopyOrderFor(ring->pool_size, ring->dst_first_wrapped, ring->src_first_wrapped, count, warn, warn_context);
 }
 
 }
