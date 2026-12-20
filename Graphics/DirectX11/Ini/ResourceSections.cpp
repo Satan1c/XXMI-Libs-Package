@@ -64,8 +64,8 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 	custom_resource->pool_index = -2;
 
 	xxmi::DxgiFormatCode runtime_format = static_cast<xxmi::DxgiFormatCode>(custom_resource->format);
-	xxmi::ParseResourceSectionDesc(section_name, custom_resource->ini_desc, runtime_format,
-		resolve_section_filename,
+	xxmi::ParseResourceSectionDesc(section_name, custom_resource->ini_desc, custom_resource->uav_counter,
+		runtime_format, resolve_section_filename,
 		[](wchar_t *option) { LogOverlayW(LOG_WARNING, L"WARNING: Unknown option: %s\n", option); },
 		[](const std::string &message) { IniWarning("%s", message.c_str()); });
 	custom_resource->format = static_cast<DXGI_FORMAT>(runtime_format);

@@ -20,6 +20,7 @@ public:
 
 	std::vector<xxmi::PoolCopySpec> pool_copies;
 	std::vector<xxmi::PoolVariableSpec> pool_variable_operations;
+	std::vector<xxmi::PoolBindingSpec> pool_bindings;
 
 	std::vector<xxmi::FilterCopySpec> filter_copies;
 	std::vector<xxmi::SlotFilterSpec> slot_filters;
@@ -63,6 +64,12 @@ public:
 	std::unique_ptr<xxmi::ScriptCommand> CreatePoolVariableOperation(xxmi::PoolVariableSpec &&spec) override
 	{
 		pool_variable_operations.push_back(std::move(spec));
+		return std::make_unique<NoopCommand>();
+	}
+
+	std::unique_ptr<xxmi::ScriptCommand> CreateBindPoolVariables(xxmi::PoolBindingSpec &&spec) override
+	{
+		pool_bindings.push_back(std::move(spec));
 		return std::make_unique<NoopCommand>();
 	}
 

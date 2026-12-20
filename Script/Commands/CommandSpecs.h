@@ -236,6 +236,12 @@ struct PoolVariableSpec {
 	std::unique_ptr<Expression> expression;
 };
 
+// ps-t0 = $Pool: the whole variable pool as one shader buffer.
+struct PoolBindingSpec {
+	ParsedResourceTarget dst;
+	BackendObject *pool = nullptr;
+};
+
 }
 
 namespace xxmi {
@@ -292,6 +298,7 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreateResourceCopy(ResourceCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreatePoolCopy(PoolCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreatePoolVariableOperation(PoolVariableSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreateBindPoolVariables(PoolBindingSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFilterCopy(FilterCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSlotFilter(SlotFilterSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSlotRangeCopy(SlotRangeSpec &&spec) = 0;

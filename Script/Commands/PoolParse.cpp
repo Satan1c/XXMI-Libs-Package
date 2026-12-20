@@ -3,10 +3,10 @@
 #include "Core/Variables/Variables.h"
 #include "Script/Expressions/ExpressionParser.h"
 #include "Script/Commands/CommandSpecs.h"
+#include "Script/Commands/ParseEnvironment.h"
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/TargetParse.h"
 #include "Core/Commands/ScriptCommands.h"
-#include "Script/Commands/ParseEnvironment.h"
 
 using std::wstring;
 
@@ -118,6 +118,26 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 	spec.dst = std::move(dst);
 
 	return factory.CreatePoolVariableOperation(std::move(spec));
+}
+
+std::unique_ptr<ScriptCommand> ParsePoolVariableBinding(ParsedResourceTarget &dst, const wstring &value,
+		const wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory)
+{
+	if (dst.spec.type != ResourceCopyTargetType::SHADER_RESOURCE
+		|| dst.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE
+		|| dst.slot_expression || !core::IsPoolBindingValue(value))
+		return nullptr;
+
+	BackendObject *pool = FindBySectionName(environment, value.substr(1), ini_namespace, nullptr,
+			[&environment](const wstring &key) { return environment.FindPool(key); });
+	if (!pool)
+		return nullptr;
+
+	PoolBindingSpec spec;
+	spec.dst = std::move(dst);
+	spec.pool = pool;
+
+	return factory.CreateBindPoolVariables(std::move(spec));
 }
 
 }

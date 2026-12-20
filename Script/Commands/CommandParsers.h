@@ -150,6 +150,10 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 		const std::wstring &value, const std::wstring *ini_namespace, VariableScope *scope,
 		ParsedResourceTarget &&dst, ParseEnvironment &environment, CommandFactory &factory);
 
+// Null, with dst untouched, when the line is not a pool binding, so the generic copy parser can have it.
+std::unique_ptr<ScriptCommand> ParsePoolVariableBinding(ParsedResourceTarget &dst, const std::wstring &value,
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory);
+
 }
 
 namespace xxmi {
