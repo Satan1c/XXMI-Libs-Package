@@ -4,6 +4,8 @@
 #include <cwchar>
 #include <string>
 #include <string_view>
+#include <optional>
+#include <vector>
 #include <algorithm>
 #include <cwctype>
 #include <cstdio>
@@ -80,6 +82,36 @@ inline std::wstring_view trim_trailing_spaces(std::wstring_view text)
 		text.remove_suffix(1);
 
 	return text;
+}
+
+// The path with its trailing extension swapped for another; nothing when it does not end with the old one.
+inline std::optional<std::wstring> replace_extension(const std::wstring_view path, const std::wstring_view from,
+		const std::wstring_view to)
+{
+	if (path.size() < from.size() || path.substr(path.size() - from.size()) != from)
+		return std::nullopt;
+
+	return std::wstring(path.substr(0, path.size() - from.size())).append(to);
+}
+
+// The sibling shader files that would shadow the given one.
+// An HLSL file (its name has "_replace") conflicts with assembly files;
+// an assembly file conflicts with HLSL files, text or binary.
+inline std::vector<std::wstring> conflicting_shader_paths(const std::wstring_view path)
+{
+	const size_t name_start = directory_part(path).size();
+	const std::wstring_view name = path.substr(name_start);
+	const size_t replace_pos = name.find(L"_replace");
+	const size_t dot_pos = name.find(L'.');
+	const bool is_hlsl = replace_pos != std::wstring_view::npos;
+
+	if (!is_hlsl && dot_pos == std::wstring_view::npos)
+		return {};
+
+	const std::wstring stem(path.substr(0, name_start + (is_hlsl ? replace_pos : dot_pos)));
+	const std::wstring_view suffix = is_hlsl ? L"" : L"_replace";
+
+	return { stem + std::wstring(suffix) + L".txt", stem + std::wstring(suffix) + L".bin" };
 }
 
 // A path of this many characters plus its terminator fits a buffer of the given capacity.

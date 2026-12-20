@@ -3,6 +3,7 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 
 #include <D3Dcompiler.h>
+#include <optional>
 #include <span>
 
 #include "Core/Logging/log.h"
@@ -108,7 +109,7 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 }
 
 
-static bool GetFileLastWriteTime(wchar_t *path, FILETIME *ftWrite)
+static bool GetFileLastWriteTime(const wchar_t *path, FILETIME *ftWrite)
 {
 	HANDLE f;
 
@@ -124,12 +125,14 @@ static bool GetFileLastWriteTime(wchar_t *path, FILETIME *ftWrite)
 static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETIME &pTimeStamp)
 {
 	FILETIME txtTime, binTime;
-	wchar_t txtPath[MAX_PATH], *end = nullptr;
 
-	wcscpy_s(txtPath, MAX_PATH, binPath);
-	end = wcsstr(txtPath, L".bin");
-	wcscpy_s(end, sizeof(L".bin"), L".txt");
-	if (GetFileLastWriteTime(txtPath, &txtTime) && GetFileTime(binHandle, nullptr, nullptr, &binTime)) {
+	const std::optional<std::wstring> txtPath = xxmi::replace_extension(binPath, L".bin", L".txt");
+	if (!txtPath) {
+		LogInfo("    WARNING: Unable to validate timestamp of %S - not a .bin file\n", binPath);
+		return true;
+	}
+
+	if (GetFileLastWriteTime(txtPath->c_str(), &txtTime) && GetFileTime(binHandle, nullptr, nullptr, &binTime)) {
 		// We need to compare the timestamp on the .bin and .txt files.
 		// This needs to be an exact match to ensure that the .bin file corresponds to this .txt file
 		// (and we need to explicitly set this timestamp when creating the .bin file).

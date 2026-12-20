@@ -3,6 +3,7 @@
 #include "tests/test_support.h"
 
 #include <string>
+#include <vector>
 
 using namespace xxmi;
 
@@ -30,6 +31,32 @@ int main()
 
 	EXPECT_EQ(std::wstring(without_extension(L"mod\\a.hlsl")), std::wstring(L"mod\\a"));
 	EXPECT_EQ(std::wstring(without_extension(L"mod.v2\\a")), std::wstring(L"mod.v2\\a"));
+
+	// Only the trailing extension is replaced, never a ".bin" in a directory name:
+	EXPECT_EQ(replace_extension(L"cache\\1234-vs.bin", L".bin", L".txt").value_or(L"?"), std::wstring(L"cache\\1234-vs.txt"));
+	EXPECT_EQ(replace_extension(L"mods.bin\\1234-vs.bin", L".bin", L".txt").value_or(L"?"), std::wstring(L"mods.bin\\1234-vs.txt"));
+	EXPECT_FALSE(replace_extension(L"mods.bin\\1234-vs", L".bin", L".txt").has_value());
+	EXPECT_FALSE(replace_extension(L"1234-vs.dat", L".bin", L".txt").has_value());
+	EXPECT_FALSE(replace_extension(L"", L".bin", L".txt").has_value());
+
+	// An HLSL file conflicts with assembly files and the other way round:
+	{
+		const std::vector<std::wstring> hlsl = conflicting_shader_paths(L"fixes\\1234-vs_replace.txt");
+		EXPECT_EQ(hlsl.size(), static_cast<size_t>(2));
+		EXPECT_EQ(hlsl[0], std::wstring(L"fixes\\1234-vs.txt"));
+		EXPECT_EQ(hlsl[1], std::wstring(L"fixes\\1234-vs.bin"));
+
+		const std::vector<std::wstring> assembly = conflicting_shader_paths(L"fixes\\1234-vs.txt");
+		EXPECT_EQ(assembly.size(), static_cast<size_t>(2));
+		EXPECT_EQ(assembly[0], std::wstring(L"fixes\\1234-vs_replace.txt"));
+		EXPECT_EQ(assembly[1], std::wstring(L"fixes\\1234-vs_replace.bin"));
+
+		// A dot in a directory name is not the extension, and a path at the buffer limit builds no overflow:
+		const std::vector<std::wstring> dotted = conflicting_shader_paths(L"mods.v2\\1234-vs.txt");
+		EXPECT_EQ(dotted[0], std::wstring(L"mods.v2\\1234-vs_replace.txt"));
+		EXPECT_EQ(conflicting_shader_paths(std::wstring(300, L'a') + L".txt").size(), static_cast<size_t>(2));
+		EXPECT_TRUE(conflicting_shader_paths(L"fixes\\1234-vs").empty());
+	}
 
 	// One character is kept for the terminator:
 	EXPECT_EQ(fits_path_buffer(259, 260), true);
