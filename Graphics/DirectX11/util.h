@@ -651,7 +651,7 @@ struct _declspec(uuid("3D585D5A-BD4A-489E-B1F4-3DBCB6452FFB")) IDXGISwapChain4;
 
 std::string NameFromIID(IID id);
 
-void WarnIfConflictingShaderExists(wchar_t *orig_path, const char *message = "");
+void WarnIfConflictingShaderExists(const wchar_t *orig_path, const char *message = "");
 static const char *end_user_conflicting_shader_msg =
 	"Conflicting shaders present - please use uninstall.bat and reinstall the fix.\n";
 

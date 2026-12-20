@@ -336,7 +336,7 @@ static void WarnIfConflictingFileExists(const wchar_t *path, const wchar_t *conf
 	LogOverlay(LOG_DIRE, "WARNING: %s\"%S\" conflicts with \"%S\"\n", message, conflicting_path, path);
 }
 
-void WarnIfConflictingShaderExists(wchar_t *orig_path, const char *message)
+void WarnIfConflictingShaderExists(const wchar_t *orig_path, const char *message)
 {
 	for (const std::wstring &conflicting_path : xxmi::conflicting_shader_paths(orig_path))
 		WarnIfConflictingFileExists(orig_path, conflicting_path.c_str(), message);

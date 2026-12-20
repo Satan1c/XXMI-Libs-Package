@@ -448,15 +448,14 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 	__out FILETIME* timeStamp, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText)
 {
 	*pCode = nullptr;
-	wchar_t fullName[MAX_PATH];
-	swprintf_s(fullName, MAX_PATH, L"%s\\%s", shaderFixPath, fileName);
+	const std::wstring fullName = std::wstring(shaderFixPath) + L"\\" + fileName;
 
-	WarnIfConflictingShaderExists(fullName);
+	WarnIfConflictingShaderExists(fullName.c_str());
 
-	HANDLE f = CreateFile(fullName, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	HANDLE f = CreateFile(fullName.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE)
 	{
-		LogInfo("    ReloadShader shader not found: %ls\n", fullName);
+		LogInfo("    ReloadShader shader not found: %ls\n", fullName.c_str());
 
 		return true;
 	}
@@ -502,7 +501,7 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 		// so that #include will work with a relative path from the shader itself.
 		// Later we could add a custom include handler to track dependencies,
 		// so that we can make reloading work better when using includes:
-		const string apath = xxmi::locale_narrow(fullName);
+		const string apath = xxmi::locale_narrow(fullName.c_str());
 		MigotoIncludeHandler include_handler(apath.c_str());
 		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
