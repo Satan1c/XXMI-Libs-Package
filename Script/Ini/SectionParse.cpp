@@ -215,11 +215,11 @@ static void ParseFilterSection(const wchar_t *section_name,
 void ParseFilterSections(IniSections &ini_sections, FilterLookup get_filter,
 		void (*log_section)(const std::wstring &), void (*warn)(const std::wstring &))
 {
-	IniSections::iterator lower = ini_sections.lower_bound(std::wstring(L"Filter"));
-	IniSections::iterator upper = prefix_upper_bound(ini_sections, std::wstring(L"Filter"));
+	const IniSections::iterator lower = ini_sections.lower_bound(std::wstring(L"Filter"));
+	const IniSections::iterator upper = prefix_upper_bound(ini_sections, std::wstring(L"Filter"));
 
 	for (IniSections::iterator i = lower; i != upper; i++) {
-		std::wstring section_name = i->first;
+		const std::wstring section_name = i->first;
 
 		log_section(L"[" + section_name + L"]\n");
 

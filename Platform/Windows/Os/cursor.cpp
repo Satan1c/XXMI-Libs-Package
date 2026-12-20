@@ -87,7 +87,7 @@ static BOOL WINAPI HideCursor_GetCursorInfo(
 	if (!trampoline_GetCursorInfo)
 		return FALSE;
 
-	BOOL rc = trampoline_GetCursorInfo(pci);
+	const BOOL rc = trampoline_GetCursorInfo(pci);
 
 	if (rc && pci && (pci->flags & CURSOR_SHOWING))
 		pci->hCursor = current_cursor.load();
@@ -130,7 +130,7 @@ static LRESULT Hooked_DefWindowProc(
 			// real DefWindowProc does. This may call back in here
 			// if the parent also doesn't handle this message, and
 			// we stop processing if the parent handled it.
-			LRESULT ret = SendMessage(parent, Msg, wParam, lParam);
+			const LRESULT ret = SendMessage(parent, Msg, wParam, lParam);
 			if (ret)
 				return ret;
 		}
@@ -197,7 +197,7 @@ void InstallMouseHooks(bool hide)
 	success &= QueueHook("DefWindowProcA", ::DefWindowProcA, Hooked_DefWindowProcA, &trampoline_DefWindowProcA);
 	success &= QueueHook("DefWindowProcW", ::DefWindowProcW, Hooked_DefWindowProcW, &trampoline_DefWindowProcW);
 
-	bool applied = InstallQueuedHooks();
+	const bool applied = InstallQueuedHooks();
 	hook_installed = success && applied;
 
 	LogInfo("Cursor: hook installation %s (hide_cursor=%d)\n",

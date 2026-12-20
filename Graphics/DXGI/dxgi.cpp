@@ -317,7 +317,7 @@ static bool ForceDisplayParams(DXGI_SWAP_CHAIN_DESC* pDesc)
 // We absolutely need the force full screen in order to enable 3D.  
 // Batman Telltale needs this.
 // The rest of the variants are less clear.
-static bool ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc)
+static bool ForceDisplayParams1(const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc)
 {
 	bool modified = false;
 
@@ -423,7 +423,7 @@ bool override_swapchain_desc(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLS
 	return modified;
 }
 
-static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device_api api, DXGI_SWAP_CHAIN_DESC &desc, [[maybe_unused]] UINT &sync_interval)
+static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device_api api, DXGI_SWAP_CHAIN_DESC &desc, [[maybe_unused]] const UINT &sync_interval)
 {
 	reshade::log::message(reshade::log::level::info, "> Dumping swap chain description:");
 	reshade::log::message(reshade::log::level::info, "  +-----------------------------------------+-----------------------------------------+");
@@ -445,7 +445,7 @@ static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device
 	reshade::log::message(reshade::log::level::info, "  | Flags                                   |"                               " %-#39x |", desc.Flags);
 	reshade::log::message(reshade::log::level::info, "  +-----------------------------------------+-----------------------------------------+");
 
-	bool modified = override_swapchain_desc(&desc);
+	const bool modified = override_swapchain_desc(&desc);
 
 #if RESHADE_ADDON
 	return modify_swapchain_desc(api, desc, sync_interval) || modified;
@@ -453,7 +453,7 @@ static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device
 	return modified;
 #endif
 }
-static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device_api api, DXGI_SWAP_CHAIN_DESC1 &desc, [[maybe_unused]] UINT &sync_interval, DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreen_desc = nullptr, [[maybe_unused]] HWND window = nullptr)
+static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device_api api, DXGI_SWAP_CHAIN_DESC1 &desc, [[maybe_unused]] const UINT &sync_interval, DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreen_desc = nullptr, [[maybe_unused]] HWND window = nullptr)
 {
 	reshade::log::message(reshade::log::level::info, "> Dumping swap chain description:");
 	reshade::log::message(reshade::log::level::info, "  +-----------------------------------------+-----------------------------------------+");
@@ -485,7 +485,7 @@ static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device
 	reshade::log::message(reshade::log::level::info, "  | Flags                                   |"                               " %-#39x |", desc.Flags);
 	reshade::log::message(reshade::log::level::info, "  +-----------------------------------------+-----------------------------------------+");
 
-	bool modified = override_swapchain_desc(&desc, fullscreen_desc, window);
+	const bool modified = override_swapchain_desc(&desc, fullscreen_desc, window);
 
 #if RESHADE_ADDON
 	return modify_swapchain_desc(api, desc, sync_interval, fullscreen_desc, window) || modified;

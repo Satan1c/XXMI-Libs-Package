@@ -170,7 +170,7 @@ bool xxmi::d3d11::D3D11SwapChain::check_and_upgrade_interface(REFIID riid)
 //#if RESHADE_VERBOSE_LOG
 //			reshade::log::message(reshade::log::level::debug, "Upgrading IDXGISwapChain%hu object %p to IDXGISwapChain%hu.", _interface_version, this, version);
 //#endif
-			IDXGISwapChain1* const previous = _orig;
+			const IDXGISwapChain1* const previous = _orig;
 			const unsigned short previous_version = _interface_version;
 
 			_orig->Release();
@@ -211,7 +211,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// so that the most lost will be one frame worth.  Tradeoff of performance to accuracy
 	if (LogFile) fflush(LogFile);
 
-	uint64_t system_tick_count = GetSystemTicks();
+	const uint64_t system_tick_count = GetSystemTicks();
 
 	G->timing.gFrameTime = (system_tick_count - G->timing.gSystemTickCount) / 1'000'000.0f;
 	G->timing.gTime = (system_tick_count - G->timing.ticks_at_launch) / 1'000'000.0f;
@@ -358,7 +358,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::QueryInterface(REFIID rii
 	}
 
 	// Everything else goes to the real object
-	HRESULT hr = _orig->QueryInterface(riid, ppvObj);
+	const HRESULT hr = _orig->QueryInterface(riid, ppvObj);
 	LogDebug("[D3D11SwapChain]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
 		NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
 
@@ -405,7 +405,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetPrivateData(REFGUID Na
 	LogInfo("D3D11SwapChain::SetPrivateData(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 	LogInfo("  DataSize = %d\n", DataSize);
 
-	HRESULT hr = _orig->SetPrivateData(Name, DataSize, pData);
+	const HRESULT hr = _orig->SetPrivateData(Name, DataSize, pData);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -414,7 +414,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetPrivateDataInterface(R
 {
 	LogInfo("D3D11SwapChain::SetPrivateDataInterface(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 
-	HRESULT hr = _orig->SetPrivateDataInterface(Name, pUnknown);
+	const HRESULT hr = _orig->SetPrivateDataInterface(Name, pUnknown);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -423,7 +423,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetPrivateData(REFGUID Na
 {
 	LogInfo("D3D11SwapChain::GetPrivateData(%s@%p) called with GUID: %s\n", type_name(this), this, NameFromIID(Name).c_str());
 
-	HRESULT hr = _orig->GetPrivateData(Name, pDataSize, pData);
+	const HRESULT hr = _orig->GetPrivateData(Name, pDataSize, pData);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -437,7 +437,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetParent(REFIID riid, vo
 
 	*ppParent = nullptr;
 
-	HRESULT hr = mFactory->QueryInterface(riid, ppParent);
+	const HRESULT hr = mFactory->QueryInterface(riid, ppParent);
 	if (FAILED(hr))
 	{
 		LogInfo("  failed result = %x for %p\n", hr, ppParent);
@@ -481,7 +481,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Present(const UINT SyncIn
 
 	assert(!g_in_dxgi_runtime);
 	g_in_dxgi_runtime = true;
-	HRESULT hr = _orig->Present(SyncInterval, Flags);
+	const HRESULT hr = _orig->Present(SyncInterval, Flags);
 	g_in_dxgi_runtime = false;
 
 	on_finish_present(hr, Flags);
@@ -496,7 +496,7 @@ void xxmi::d3d11::D3D11SwapChain::on_present(const UINT flags, [[maybe_unused]] 
 
 	if (!(flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
-		bool profiling = Profiling::mode == Profiling::Mode::SUMMARY;
+		const bool profiling = Profiling::mode == Profiling::Mode::SUMMARY;
 		if (profiling)
 			Profiling::start(&profiling_state);
 
@@ -538,7 +538,7 @@ void xxmi::d3d11::D3D11SwapChain::on_finish_present(const HRESULT hr, const UINT
 	Profiling::State profiling_state = { 0 };
 
 	if (!(flags & DXGI_PRESENT_TEST)) {
-		bool profiling = Profiling::mode == Profiling::Mode::SUMMARY;
+		const bool profiling = Profiling::mode == Profiling::Mode::SUMMARY;
 		if (profiling)
 			Profiling::start(&profiling_state);
 
@@ -556,7 +556,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetBuffer(const UINT Buff
 {
 	LogDebug("D3D11SwapChain::GetBuffer(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(riid).c_str());
 
-	HRESULT hr = _orig->GetBuffer(Buffer, riid, ppSurface);
+	const HRESULT hr = _orig->GetBuffer(Buffer, riid, ppSurface);
 	LogDebug("  returns %x\n", hr);
 	return hr;
 }
@@ -591,7 +591,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetFullscreenState(BOOL F
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
-	HRESULT hr = _orig->SetFullscreenState(Fullscreen, pTarget);
+	const HRESULT hr = _orig->SetFullscreenState(Fullscreen, pTarget);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
 	LogInfo("  returns %x\n", hr);
@@ -613,7 +613,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFullscreenState(BOOL* 
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
-	HRESULT hr = _orig->GetFullscreenState(pFullscreen, ppTarget);
+	const HRESULT hr = _orig->GetFullscreenState(pFullscreen, ppTarget);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
 	LogDebug("  returns result = %x\n", hr);
@@ -626,7 +626,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetDesc(DXGI_SWAP_CHAIN_D
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
-	HRESULT hr = _orig->GetDesc(pDesc);
+	const HRESULT hr = _orig->GetDesc(pDesc);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
 	if (hr == S_OK)
@@ -656,7 +656,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers(const UINT 
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
-	HRESULT hr = _orig->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
+	const HRESULT hr = _orig->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
 	LogInfo("  returns result = %x\n", hr);
@@ -689,7 +689,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeTarget(const DXGI_M
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
-	HRESULT hr = _orig->ResizeTarget(&new_desc);
+	const HRESULT hr = _orig->ResizeTarget(&new_desc);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
 	LogInfo("  returns result = %x\n", hr);
@@ -699,7 +699,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeTarget(const DXGI_M
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetContainingOutput(IDXGIOutput** ppOutput)
 {
 	LogInfo("D3D11SwapChain::GetContainingOutput(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->GetContainingOutput(ppOutput);
+	const HRESULT hr = _orig->GetContainingOutput(ppOutput);
 	LogInfo("  returns result = %#x\n", hr);
 	return hr;
 }
@@ -707,7 +707,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetContainingOutput(IDXGI
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFrameStatistics(DXGI_FRAME_STATISTICS* pStats)
 {
 	LogInfo("D3D11SwapChain::GetFrameStatistics(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->GetFrameStatistics(pStats);
+	const HRESULT hr = _orig->GetFrameStatistics(pStats);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -715,7 +715,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFrameStatistics(DXGI_F
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetLastPresentCount(UINT* pLastPresentCount)
 {
 	LogInfo("D3D11SwapChain::GetLastPresentCount(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->GetLastPresentCount(pLastPresentCount);
+	const HRESULT hr = _orig->GetLastPresentCount(pLastPresentCount);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -730,7 +730,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetDesc1(DXGI_SWAP_CHAIN_
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
-	HRESULT hr = _orig->GetDesc1(pDesc);
+	const HRESULT hr = _orig->GetDesc1(pDesc);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
 	if (hr == S_OK)
@@ -748,7 +748,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFullscreenDesc(DXGI_SW
 {
 	LogInfo("D3D11SwapChain::GetFullscreenDesc(%s@%p) called\n", type_name(this), this);
 
-	HRESULT hr = _orig->GetFullscreenDesc(pDesc);
+	const HRESULT hr = _orig->GetFullscreenDesc(pDesc);
 	if (hr == S_OK)
 	{
 		if (pDesc) LogInfo("  returns Windowed = %d\n", pDesc->Windowed);
@@ -763,7 +763,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFullscreenDesc(DXGI_SW
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetHwnd(HWND* pHwnd)
 {
 	LogInfo("D3D11SwapChain::GetHwnd(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->GetHwnd(pHwnd);
+	const HRESULT hr = _orig->GetHwnd(pHwnd);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -772,7 +772,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetCoreWindow(REFIID refi
 {
 	LogInfo("D3D11SwapChain::GetCoreWindow(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(refiid).c_str());
 
-	HRESULT hr = _orig->GetCoreWindow(refiid, ppUnk);
+	const HRESULT hr = _orig->GetCoreWindow(refiid, ppUnk);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -797,7 +797,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Present1(const UINT SyncI
 
 	assert(!g_in_dxgi_runtime);
 	g_in_dxgi_runtime = true;
-	HRESULT hr = _orig->Present1(SyncInterval, PresentFlags, pPresentParameters);
+	const HRESULT hr = _orig->Present1(SyncInterval, PresentFlags, pPresentParameters);
 	g_in_dxgi_runtime = false;
 
 
@@ -812,7 +812,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Present1(const UINT SyncI
 BOOL STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::IsTemporaryMonoSupported()
 {
 	LogInfo("D3D11SwapChain::IsTemporaryMonoSupported(%s@%p) called\n", type_name(this), this);
-	BOOL ret = _orig->IsTemporaryMonoSupported();
+	const BOOL ret = _orig->IsTemporaryMonoSupported();
 	LogInfo("  returns %d\n", ret);
 	return ret;
 }
@@ -820,7 +820,7 @@ BOOL STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::IsTemporaryMonoSupported()
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetRestrictToOutput(IDXGIOutput** ppRestrictToOutput)
 {
 	LogInfo("D3D11SwapChain::GetRestrictToOutput(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->GetRestrictToOutput(ppRestrictToOutput);
+	const HRESULT hr = _orig->GetRestrictToOutput(ppRestrictToOutput);
 	LogInfo("  returns result = %x, handle = %p\n", hr, *ppRestrictToOutput);
 	return hr;
 }
@@ -828,7 +828,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetRestrictToOutput(IDXGI
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetBackgroundColor(const DXGI_RGBA* pColor)
 {
 	LogInfo("D3D11SwapChain::SetBackgroundColor(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->SetBackgroundColor(pColor);
+	const HRESULT hr = _orig->SetBackgroundColor(pColor);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -836,7 +836,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetBackgroundColor(const 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetBackgroundColor(DXGI_RGBA* pColor)
 {
 	LogInfo("D3D11SwapChain::GetBackgroundColor(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->GetBackgroundColor(pColor);
+	const HRESULT hr = _orig->GetBackgroundColor(pColor);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -844,7 +844,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetBackgroundColor(DXGI_R
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetRotation(const DXGI_MODE_ROTATION Rotation)
 {
 	LogInfo("D3D11SwapChain::SetRotation(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->SetRotation(Rotation);
+	const HRESULT hr = _orig->SetRotation(Rotation);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -852,7 +852,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetRotation(const DXGI_MO
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetRotation(DXGI_MODE_ROTATION* pRotation)
 {
 	LogInfo("D3D11SwapChain::GetRotation(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = _orig->GetRotation(pRotation);
+	const HRESULT hr = _orig->GetRotation(pRotation);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -867,7 +867,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetSourceSize(const UINT 
 	assert(_interface_version >= 2);
 	LogInfo("  Width = %d\n", Width);
 	LogInfo("  Height = %d\n", Height);
-	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->SetSourceSize(Width, Height);
+	const HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->SetSourceSize(Width, Height);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
@@ -876,7 +876,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetSourceSize(UINT* pWidt
 {
 	LogInfo("D3D11SwapChain2::GetSourceSize(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
-	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetSourceSize(pWidth, pHeight);
+	const HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetSourceSize(pWidth, pHeight);
 	if (pWidth) LogInfo("  returns Width = %d\n", *pWidth);
 	if (pHeight) LogInfo("  returns Height = %d\n", *pHeight);
 	LogInfo("  returns result = %x\n", hr);
@@ -887,7 +887,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetMaximumFrameLatency(co
 {
 	LogInfo("D3D11SwapChain2::SetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
-	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->SetMaximumFrameLatency(MaxLatency);
+	const HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->SetMaximumFrameLatency(MaxLatency);
 	LogInfo("  MaxLatency = %d\n", MaxLatency);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -897,7 +897,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetMaximumFrameLatency(UI
 {
 	LogInfo("D3D11SwapChain2::GetMaximumFrameLatency(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
-	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetMaximumFrameLatency(pMaxLatency);
+	const HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetMaximumFrameLatency(pMaxLatency);
 	if (pMaxLatency) LogInfo("  returns MaxLatency = %d\n", *pMaxLatency);
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -919,7 +919,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetMatrixTransform(const 
 {
 	LogInfo("D3D11SwapChain2::SetMatrixTransform(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
-	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->SetMatrixTransform(pMatrix);
+	const HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->SetMatrixTransform(pMatrix);
 	if (pMatrix)
 		LogInfo("  Matrix = [[%f, %f], [%f, %f], [%f, %f]]\n", pMatrix->_11, pMatrix->_12, pMatrix->_21, pMatrix->_22, pMatrix->_31, pMatrix->_32);
 	else
@@ -932,7 +932,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetMatrixTransform(DXGI_M
 {
 	LogInfo("D3D11SwapChain2::GetMatrixTransform(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 2);
-	HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetMatrixTransform(pMatrix);
+	const HRESULT hr = static_cast<IDXGISwapChain2*>(_orig)->GetMatrixTransform(pMatrix);
 	if (hr == S_OK)
 	{
 		if (pMatrix)
@@ -952,7 +952,7 @@ UINT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetCurrentBackBufferIndex()
 {
 	LogInfo("D3D11SwapChain3::GetCurrentBackBufferIndex(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 3);
-	UINT index = static_cast<IDXGISwapChain3*>(_orig)->GetCurrentBackBufferIndex();
+	const UINT index = static_cast<IDXGISwapChain3*>(_orig)->GetCurrentBackBufferIndex();
 	LogInfo("  returns index = %u\n", index);
 	return index;
 }
@@ -961,7 +961,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::CheckColorSpaceSupport(co
 {
 	LogInfo("D3D11SwapChain3::CheckColorSpaceSupport(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 3);
-	HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->CheckColorSpaceSupport(ColorSpace, pColorSpaceSupport);
+	const HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->CheckColorSpaceSupport(ColorSpace, pColorSpaceSupport);
 	LogInfo("  ColorSpace = %d\n", (int)ColorSpace);
 	if (hr == S_OK)
 	{
@@ -978,7 +978,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetColorSpace1(const DXGI
 
 	assert(!g_in_dxgi_runtime);
 	g_in_dxgi_runtime = true;
-	HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->SetColorSpace1(ColorSpace);
+	const HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->SetColorSpace1(ColorSpace);
 	g_in_dxgi_runtime = false;
 
 	LogInfo("  ColorSpace = %d\n", (int)ColorSpace);
@@ -994,7 +994,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers1(const UINT
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
-	HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->ResizeBuffers1(BufferCount, Width, Height, NewFormat, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
+	const HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->ResizeBuffers1(BufferCount, Width, Height, NewFormat, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
 	LogInfo("  BufferCount = %d\n", (int)BufferCount);
@@ -1021,7 +1021,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers1(const UINT
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetHDRMetaData(const DXGI_HDR_METADATA_TYPE Type, const UINT Size, void* pMetaData)
 {
 	LogInfo("D3D11SwapChain4::SetHDRMetaData(%s@%p) called\n", type_name(this), this);
-	HRESULT hr = static_cast<IDXGISwapChain4*>(_orig)->SetHDRMetaData(Type, Size, pMetaData);
+	const HRESULT hr = static_cast<IDXGISwapChain4*>(_orig)->SetHDRMetaData(Type, Size, pMetaData);
 	LogInfo("  Type = %d\n", (int)Type);
 	LogInfo("  Size = %d\n", (int)Size);
 	if (pMetaData)

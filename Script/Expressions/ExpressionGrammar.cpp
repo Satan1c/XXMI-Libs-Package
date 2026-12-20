@@ -362,7 +362,7 @@ void tokenise(const std::wstring &expr, SyntaxTree &tree, OperandLexer &lexer, u
 
 		// A suffix view of `expr` is still null-terminated,
 		// which the wcstof fallback in ParseFloatToken relies on.
-		std::wstring_view remain = std::wstring_view(expr).substr(pos);
+		const std::wstring_view remain = std::wstring_view(expr).substr(pos);
 
 		if (const std::wstring_view op = lex_operator_or_function(remain); !op.empty()) {
 			mask |= operator_mask(op);
@@ -511,7 +511,7 @@ void transform_recursive(Token *tree, const Pass &pass)
 		return;
 
 	if (auto *syntax_tree = dynamic_cast<SyntaxTree *>(tree)) {
-		for (auto &token : syntax_tree->tokens)
+		for (const auto &token : syntax_tree->tokens)
 			transform_recursive(token.get(), pass);
 
 		transform_visit(*syntax_tree, pass);

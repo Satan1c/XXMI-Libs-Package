@@ -232,7 +232,7 @@ bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bo
 	if (allow_buffer_resize) 
 	{
 		// Handle buffer resize aka vertex limit raise feature.
-		int override_vertex_count = GetIniInt(id, L"override_vertex_count", -1, &found);
+		const int override_vertex_count = GetIniInt(id, L"override_vertex_count", -1, &found);
 		if (override_vertex_count > 0) {
 			// Ensure that stride is specified.
 			const int override_byte_stride = GetIniInt(id, L"override_byte_stride", -1, nullptr);

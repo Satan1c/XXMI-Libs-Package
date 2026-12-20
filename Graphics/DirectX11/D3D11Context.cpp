@@ -124,7 +124,7 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 	// Synchronous GPU readback is not supported on deferred contexts.
 	if (pContext1->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)
 	{
-		HRESULT hr = mDHasher.Initialize(pDevice1);
+		const HRESULT hr = mDHasher.Initialize(pDevice1);
 
 		if (FAILED(hr))
 			LogOverlayW(LOG_WARNING, L"Failed to initialize DHash64Gpu: 0x%08X\n", hr);
@@ -273,7 +273,7 @@ bool xxmi::d3d11::D3D11Context::check_and_upgrade_interface(REFIID riid)
 //#if RESHADE_VERBOSE_LOG
 //			reshade::log::message(reshade::log::level::debug, "Upgrading ID3D11DeviceContext%hu object %p to ID3D11DeviceContext%hu.", _interface_version, this, version);
 //#endif
-			ID3D11DeviceContext1* const previous = _orig;
+			const ID3D11DeviceContext1* const previous = _orig;
 			const unsigned short previous_version = _interface_version;
 
 			_orig->Release();
@@ -337,7 +337,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::QueryInterface(
 	//   ID3D11VideoContext2 {C4E7374C-6243-4D1B-AE87-52B4F740E261}
 	//   ID3D11VideoContext3 {A9E2FAA0-CB39-418F-A0B7-D8AAD4DE672E}
 
-	HRESULT hr = _orig->QueryInterface(riid, ppvObj);
+	const HRESULT hr = _orig->QueryInterface(riid, ppvObj);
 	LogDebug("[D3D11Context]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
 		NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
 
@@ -385,7 +385,7 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::GetPrivateData(THIS_
 {
 	LogDebug("D3D11Context::GetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
-	HRESULT hr = _orig->GetPrivateData(guid, pDataSize, pData);
+	const HRESULT hr = _orig->GetPrivateData(guid, pDataSize, pData);
 	LogDebug("  returns result = %x, DataSize = %d\n", hr, *pDataSize);
 
 	return hr;
@@ -402,7 +402,7 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::SetPrivateData(THIS_
 	LogInfo("D3D11Context::SetPrivateData(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 	LogInfo("  DataSize = %d\n", DataSize);
 
-	HRESULT hr = _orig->SetPrivateData(guid, DataSize, pData);
+	const HRESULT hr = _orig->SetPrivateData(guid, DataSize, pData);
 	LogInfo("  returns result = %x\n", hr);
 
 	return hr;
@@ -416,7 +416,7 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::SetPrivateDataInterface(THIS_
 {
 	LogInfo("D3D11Context::SetPrivateDataInterface(%s@%p) called with IID: %s\n", type_name(this), this, NameFromIID(guid).c_str());
 
-	HRESULT hr = _orig->SetPrivateDataInterface(guid, pData);
+	const HRESULT hr = _orig->SetPrivateDataInterface(guid, pData);
 	LogInfo("  returns result = %x\n", hr);
 
 	return hr;
@@ -618,7 +618,7 @@ STDMETHODIMP_(FLOAT) xxmi::d3d11::D3D11Context::GetResourceMinLOD(THIS_
 	/* [annotation] */
 	__in  ID3D11Resource *pResource)
 {
-	FLOAT ret = _orig->GetResourceMinLOD(pResource);
+	const FLOAT ret = _orig->GetResourceMinLOD(pResource);
 
 	return ret;
 }
@@ -1159,7 +1159,7 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 	/* [annotation] */
 	__out_opt  ID3D11CommandList **ppCommandList)
 {
-	BOOL ret = _orig->FinishCommandList(RestoreDeferredContextState, ppCommandList);
+	const BOOL ret = _orig->FinishCommandList(RestoreDeferredContextState, ppCommandList);
 
 	if (!RestoreDeferredContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we

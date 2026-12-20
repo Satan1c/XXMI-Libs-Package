@@ -16,7 +16,7 @@ static void wait_keypress(const char *msg)
 	getchar();
 }
 
-static void wait_exit(int code=0, char *msg="\nPress enter to close...\n")
+static void wait_exit(int code=0, const char *msg="\nPress enter to close...\n")
 {
 	wait_keypress(msg);
 	exit(code);
@@ -190,7 +190,7 @@ static void elevate_privileges()
 	wait_exit(EXIT_FAILURE);
 }
 
-wchar_t* deduce_working_directory(wchar_t *setting, wchar_t dir[MAX_PATH])
+wchar_t* deduce_working_directory(const wchar_t *setting, wchar_t dir[MAX_PATH])
 {
 	DWORD ret;
 	wchar_t *file_part = nullptr;

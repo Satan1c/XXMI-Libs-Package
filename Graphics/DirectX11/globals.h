@@ -213,7 +213,7 @@ inline bool EnsureCOM()
 	if (com_initialized)
 		return true;
 
-	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	const HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
 	if (hr == RPC_E_CHANGED_MODE)
 		return true;

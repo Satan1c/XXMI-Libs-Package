@@ -169,7 +169,7 @@ bool ArgumentReader::GetParsedTarget(ParsedResourceTarget* out, const bool is_so
 	if (!PeekToken(&token, mode))
 		return false;
 
-	bool has_prefix = token[0] == L'$' || token[0] == L'@' || token[0] == L'#';
+	const bool has_prefix = token[0] == L'$' || token[0] == L'@' || token[0] == L'#';
 
 	if (is_source && validate && FindResourceCopyTargetTokenEnd(token, has_prefix ? 1 : 0) != token.size())
 	{
@@ -250,7 +250,7 @@ bool ArgumentReader::ConsumeSeparator(const SeparatorMode separator_mode)
 	{
 	case SeparatorMode::Comma:
 	{
-		size_t pos = m_pos;
+		const size_t pos = m_pos;
 
 		SkipWhitespace();
 
@@ -269,7 +269,7 @@ bool ArgumentReader::ConsumeSeparator(const SeparatorMode separator_mode)
 
 	case SeparatorMode::Space:
 	{
-		size_t start = m_pos;
+		const size_t start = m_pos;
 
 		SkipWhitespace();
 
@@ -293,7 +293,7 @@ bool ArgumentReader::Finished()
 
 	while (pos < m_input.size())
 	{
-		wchar_t c = m_input[pos];
+		const wchar_t c = m_input[pos];
 
 		if (c != L' ' && c != L'\t' && c != L'\r' && c != L'\n')
 		{
@@ -338,7 +338,7 @@ void ArgumentReader::SkipWhitespace()
 {
 	while (m_pos < m_input.size())
 	{
-		wchar_t c = m_input[m_pos];
+		const wchar_t c = m_input[m_pos];
 
 		if (c != L' ' && c != L'\t' && c != L'\r' && c != L'\n')
 			break;
@@ -367,7 +367,7 @@ bool ArgumentReader::GetTokenInternal(size_t pos, wstring* token, size_t* token_
 	while (pos < m_input.size() && iswspace(m_input[pos]))
 		pos++;
 
-	size_t start = pos;
+	const size_t start = pos;
 
 	int square_depth = 0;
 	int paren_depth = 0;
@@ -376,7 +376,7 @@ bool ArgumentReader::GetTokenInternal(size_t pos, wstring* token, size_t* token_
 
 	while (pos < m_input.size())
 	{
-		wchar_t c = m_input[pos];
+		const wchar_t c = m_input[pos];
 
 		if (escaped)
 		{

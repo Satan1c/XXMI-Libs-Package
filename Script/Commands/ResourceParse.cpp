@@ -403,7 +403,7 @@ bool SlotRangeSidesFit(const wchar_t *section, const wstring *ini_namespace, con
 
 	if (bind) {
 		// ps-t[$a:$b] = ref PoolFoo[$c:$d] | ref ResourceFoo | null
-		bool src_ok = other_is_pool
+		const bool src_ok = other_is_pool
 			|| (src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE && src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE)
 			|| src.spec.type == ResourceCopyTargetType::EMPTY;
 		if (!src_ok) {

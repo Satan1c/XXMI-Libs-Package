@@ -248,7 +248,7 @@ static bool TryParseNumericLiteral(const std::wstring& val, std::string& narrow,
 
 	const char* first = narrow.data();
 	const char* last = first + narrow.size();
-	auto result = std::from_chars(first, last, out, args...);
+	const auto result = std::from_chars(first, last, out, args...);
 	ec = result.ec;
 
 	return result.ptr == last && ec != std::errc::invalid_argument;

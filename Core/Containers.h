@@ -168,7 +168,7 @@ public:
 		// Find the entry
 		while (true)
 		{
-			Entry& e = table[idx];
+			const Entry& e = table[idx];
 
 			if (e.generation != current_generation)
 				return false;
@@ -268,7 +268,7 @@ public:
 	template<typename F>
 	void for_each(F&& fn)
 	{
-		for (auto& e : table)
+		for (const auto& e : table)
 		{
 			if (e.generation == current_generation)
 				fn(e.key, e.value);
@@ -290,7 +290,7 @@ private:
 	void rehash(size_t new_capacity)
 	{
 		// Allocate new table
-		std::vector<Entry> old = std::move(table);
+		const std::vector<Entry> old = std::move(table);
 
 		new_capacity = NextPow2(new_capacity);
 
@@ -301,11 +301,11 @@ private:
 		count = 0;
 
 		// Reset generation space
-		uint32_t old_generation = current_generation;
+		const uint32_t old_generation = current_generation;
 		current_generation = 1;
 
 		// Reinsert all valid entries
-		for (auto& e : old)
+		for (const auto& e : old)
 		{
 			if (e.generation == old_generation)
 			{

@@ -132,7 +132,7 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 	if (line.empty() && raw_line)
 		line = *raw_line;
 
-	bool declare_local = !line.compare(0, 5, L"local");
+	const bool declare_local = !line.compare(0, 5, L"local");
 
 	if (!declare_local && line[0] != L'$')
 		return false;

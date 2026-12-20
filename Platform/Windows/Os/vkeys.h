@@ -172,7 +172,7 @@ static int ParseVKey(const wchar_t *name)
 	int i;
 
 	if (wcslen(name) == 1) {
-		wchar_t c = towupper(name[0]);
+		const wchar_t c = towupper(name[0]);
 		if ((c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z'))
 			return c;
 	}

@@ -161,7 +161,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 				continue;
 			}
 
-			GridPos slot_cell = UnpackCellCoords(pool_slot.key);
+			const GridPos slot_cell = UnpackCellCoords(pool_slot.key);
 
 			const uint32_t d = SpatialDistanceChebyshev(query_cell, slot_cell);
 

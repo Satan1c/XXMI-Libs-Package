@@ -25,14 +25,14 @@ xxmi::d3d11::D3D11Device::~D3D11Device()
 
 	if (mIniResourceView)
 	{
-		long result = mIniResourceView->Release();
+		const long result = mIniResourceView->Release();
 		mIniResourceView = 0;
 		LogInfo("  releasing ini parameters resource view, result = %d\n", result);
 	}
 
 	if (mIniTexture)
 	{
-		long result = mIniTexture->Release();
+		const long result = mIniTexture->Release();
 		mIniTexture = 0;
 		LogInfo("  releasing iniparams texture, result = %d\n", result);
 	}
@@ -70,7 +70,7 @@ bool xxmi::d3d11::D3D11Device::check_and_upgrade_interface(REFIID riid)
 //#if RESHADE_VERBOSE_LOG
 //			reshade::log::message(reshade::log::level::debug, "Upgrading ID3D11DeviceContext%hu object %p to ID3D11DeviceContext%hu.", _interface_version, this, version);
 //#endif
-			ID3D11Device1* const previous = _orig;
+			const ID3D11Device1* const previous = _orig;
 			const unsigned short previous_version = _interface_version;
 
 			_orig->Release();
@@ -468,7 +468,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::QueryInterface(REFIID riid, 
 		GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(_ReturnAddress()), &return_module) &&
 		return_module == GetModuleHandleW((get_system_path() / L"dxgi.dll").c_str()))
 	{
-		HRESULT hr = _orig->QueryInterface(riid, ppvObj);
+		const HRESULT hr = _orig->QueryInterface(riid, ppvObj);
 		LogDebug("[D3D11Device]: QueryInterface(%s) -> %p (hr=0x%08X via=dxgi_original this=%p@%p)\n",
 			NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
 		return hr;
@@ -548,7 +548,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::QueryInterface(REFIID riid, 
 	//
 	//   ID3D11VideoDevice2 {59C0CB01-35F0-4A70-8F67-87905C906A53}
 
-	HRESULT hr = _orig->QueryInterface(riid, ppvObj);
+	const HRESULT hr = _orig->QueryInterface(riid, ppvObj);
 	LogDebug("[D3D11Device]: QueryInterface(%s) -> %p (hr=0x%08X via=original this=%p@%p)\n",
 		NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(hr), this, _orig);
 
@@ -596,7 +596,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateSamplerState(const D3D
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateQuery(const D3D11_QUERY_DESC *pQueryDesc, ID3D11Query **ppQuery)
 {
-	HRESULT hr = _orig->CreateQuery(pQueryDesc, ppQuery);
+	const HRESULT hr = _orig->CreateQuery(pQueryDesc, ppQuery);
 	if (G->hunting.hunting && SUCCEEDED(hr) && ppQuery && *ppQuery)
 		G->resources_d3d11.mQueryTypes[*ppQuery] = AsyncQueryType::QUERY;
 	return hr;
@@ -604,7 +604,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateQuery(const D3D11_QUER
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreatePredicate(const D3D11_QUERY_DESC *pPredicateDesc, ID3D11Predicate **ppPredicate)
 {
-	HRESULT hr = _orig->CreatePredicate(pPredicateDesc, ppPredicate);
+	const HRESULT hr = _orig->CreatePredicate(pPredicateDesc, ppPredicate);
 	if (G->hunting.hunting && SUCCEEDED(hr) && ppPredicate && *ppPredicate)
 		G->resources_d3d11.mQueryTypes[*ppPredicate] = AsyncQueryType::PREDICATE;
 	return hr;
@@ -612,7 +612,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreatePredicate(const D3D11_
 
 HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCounter(const D3D11_COUNTER_DESC *pCounterDesc, ID3D11Counter **ppCounter)
 {
-	HRESULT hr = _orig->CreateCounter(pCounterDesc, ppCounter);
+	const HRESULT hr = _orig->CreateCounter(pCounterDesc, ppCounter);
 	if (G->hunting.hunting && SUCCEEDED(hr) && ppCounter && *ppCounter)
 		G->resources_d3d11.mQueryTypes[*ppCounter] = AsyncQueryType::COUNTER;
 	return hr;
@@ -671,7 +671,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::SetPrivateDataInterface(REFG
 
 D3D_FEATURE_LEVEL STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetFeatureLevel()
 {
-	D3D_FEATURE_LEVEL featureLevel = _orig->GetFeatureLevel();
+	const D3D_FEATURE_LEVEL featureLevel = _orig->GetFeatureLevel();
 
 	LogDebug("D3D11Device::GetFeatureLevel(%s@%p) returns FeatureLevel:%x\n", type_name(this), this, featureLevel);
 	return featureLevel;
@@ -730,7 +730,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDeferredContext(const 
 	LogInfo("D3D11Device::CreateDeferredContext(%s@%p) called with flags = %#x, ptr:%p\n", 
 		type_name(this), this, ContextFlags, ppDeferredContext);
 
-	HRESULT hr = _orig->CreateDeferredContext(ContextFlags, ppDeferredContext);
+	const HRESULT hr = _orig->CreateDeferredContext(ContextFlags, ppDeferredContext);
 	if (FAILED(hr))
 	{
 		LogInfo("  failed result = %x for %p\n", hr, ppDeferredContext);
@@ -742,7 +742,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDeferredContext(const 
 		analyse_iunknown(*ppDeferredContext);
 
 		ID3D11DeviceContext1* origContext1 = nullptr;
-		HRESULT res = (*ppDeferredContext)->QueryInterface(IID_PPV_ARGS(&origContext1));
+		const HRESULT res = (*ppDeferredContext)->QueryInterface(IID_PPV_ARGS(&origContext1));
 
 		if (SUCCEEDED(res))
 			(*ppDeferredContext)->Release();
@@ -842,7 +842,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDeferredContext1(const
 	LogInfo("D3D11Device::CreateDeferredContext1(%s@%p) called with flags = %#x, ptr:%p\n",
 		type_name(this), this, ContextFlags, ppDeferredContext);
 
-	HRESULT hr = _orig->CreateDeferredContext1(ContextFlags, ppDeferredContext);
+	const HRESULT hr = _orig->CreateDeferredContext1(ContextFlags, ppDeferredContext);
 	if (FAILED(hr))
 	{
 		LogInfo("  failed result = %x for %p\n", hr, ppDeferredContext);

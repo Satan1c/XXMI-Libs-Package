@@ -210,7 +210,7 @@ private:
         while (p < _end) {
             const auto e = line_end(p);
 
-            auto line = trim(std::string_view(p, static_cast<std::size_t>(e - p)));
+            const auto line = trim(std::string_view(p, static_cast<std::size_t>(e - p)));
 
             if (!line.empty()) {
                 // Stop at the next section.

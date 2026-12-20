@@ -456,7 +456,7 @@ IniParserResult ResourceTargetParser::ParsePool(const wchar_t *&target, size_t l
 	}
 
 	// Pool range: PoolFoo[$a:$b], resources only.
-	size_t colon = pool_index_text.find(L':');
+	const size_t colon = pool_index_text.find(L':');
 	if (colon != wstring::npos) {
 		if (m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE)
 			return IniParserResult::SYNTAX_ERROR;
@@ -568,7 +568,7 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 		return IniParserResult::TOKEN_FOUND;
 	}
 
-	size_t colon = inner.find(L':');
+	const size_t colon = inner.find(L':');
 
 	if (colon == wstring::npos) {
 		m_out.slot_expression = ParseCommandExpression(m_environment, inner, m_ini_namespace, m_scope);

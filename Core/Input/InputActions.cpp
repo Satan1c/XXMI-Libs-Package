@@ -48,7 +48,7 @@ bool RepeatingInputAction::Dispatch()
 	if (MonotonicMs() < lastTick + ms)
 		return false;
 
-	bool state = button->CheckState();
+	const bool state = button->CheckState();
 
 	// Only allow auto-repeat for down events.
 	if (state || state != last_state)

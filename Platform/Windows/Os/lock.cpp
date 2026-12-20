@@ -86,7 +86,7 @@ static uintptr_t apphelp_base, apphelp_end;
 static std::unordered_map<CRITICAL_SECTION*, std::string> lock_names;
 static const char* lock_name(CRITICAL_SECTION *lock, char buf[20])
 {
-	auto i = lock_names.find(lock);
+	const auto i = lock_names.find(lock);
 	if (i == lock_names.end()) {
 		_snprintf_s(buf, 20, _TRUNCATE, "%p", lock);
 		return buf;
@@ -193,7 +193,7 @@ static void log_held_locks(LockStack &held_locks, std::vector<LockStack> &other_
 
 // Should be called with the graph lock held
 static bool takes_lock_in_order(LockStack &other_stack,
-		CRITICAL_SECTION *first_lock, CRITICAL_SECTION *second_lock)
+		const CRITICAL_SECTION *first_lock, const CRITICAL_SECTION *second_lock)
 {
 	bool first_lock_seen = false;
 
@@ -275,7 +275,7 @@ static void validate_lock(LockStack &locks_held, CRITICAL_SECTION *new_lock)
 	// more way AB-BC-CA deadlocks as well. For now, if this doesn't find
 	// anything we just log that it might be a 3+ way deadlock.
 	for (auto &other_stack: cached_stacks) {
-		for (auto &issue: issues) {
+		for (const auto &issue: issues) {
 			if (takes_lock_in_order(other_stack.second, new_lock, issue.first)) {
 				other_sides.push_back(other_stack.second);
 				break;
@@ -288,7 +288,7 @@ static void validate_lock(LockStack &locks_held, CRITICAL_SECTION *new_lock)
 	// is going to take its own locks and can easily deadlock with us
 	_LeaveCriticalSection(&graph_lock);
 
-	for (auto &issue: issues) {
+	for (const auto &issue: issues) {
 		char buf1[20], buf2[20];
 		if (issue.second) {
 			LogOverlay(LOG_NOTICE, "%04x: Potential deadlock scenario detected: Lock %s taken after %s\n",
@@ -383,7 +383,7 @@ void _EnterCriticalSectionPretty(CRITICAL_SECTION *lock, const char *function, i
 
 static BOOL TryEnterCriticalSectionHook(CRITICAL_SECTION *lock)
 {
-    BOOL ret = _TryEnterCriticalSection(lock);
+    const BOOL ret = _TryEnterCriticalSection(lock);
     if (!ret)
         return ret;
 
@@ -446,7 +446,7 @@ static void DeleteCriticalSectionHook(CRITICAL_SECTION *lock)
 
 	for (auto stack = cached_stacks.begin(), next=stack; stack != cached_stacks.end(); stack = next) {
 		next++;
-		for (auto &info: stack->second) {
+		for (const auto &info: stack->second) {
 			if (info.lock == lock) {
 				next = cached_stacks.erase(stack);
 				reported_stacks.erase(stack->first);

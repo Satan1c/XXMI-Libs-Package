@@ -87,7 +87,7 @@ DLL_EXPORT int WaitForInjection(LPCWSTR module_path, LPCWSTR target_process, int
 
 // ----------------------------------------------------------------------------
 // Removes installed hook for given handle and removes the Local\\3DMigotoLoader mutex
-DLL_EXPORT int UnhookLibrary(HHOOK *hook, HANDLE* mutex)
+DLL_EXPORT int UnhookLibrary(const HHOOK *hook, const HANDLE* mutex)
 {
 	CloseHandle(*mutex);
 	if (UnhookWindowsHookEx(*hook)) {
@@ -158,7 +158,7 @@ DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 
 	// Length of module path in bytes
 	// Path is a wide string so the length must be multiplied by the size of a wide character
-	size_t module_path_length = (wcslen(module_path) + 1) * sizeof(wchar_t);
+	const size_t module_path_length = (wcslen(module_path) + 1) * sizeof(wchar_t);
 
 	// Allocate memory to hold the module path
 	memory = VirtualAllocEx(process, nullptr, module_path_length, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -185,7 +185,7 @@ DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 	}
 
 	// Wait for completion
-	DWORD wait_code = WaitForSingleObject(thread, timeout * 1000);
+	const DWORD wait_code = WaitForSingleObject(thread, timeout * 1000);
 
 	if (wait_code == WAIT_TIMEOUT) {
 		CloseHandle(thread);

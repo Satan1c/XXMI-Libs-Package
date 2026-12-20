@@ -33,7 +33,7 @@ int find_local_variable(const std::wstring &name, VariableScope *scope, ScriptVa
 		return false;
 
 	for (VariableScope::iterator it = scope->begin(); it != scope->end(); ++it) {
-		auto match = it->find(name);
+		const auto match = it->find(name);
 		if (match != it->end()) {
 			*var = match->second;
 			return true;
