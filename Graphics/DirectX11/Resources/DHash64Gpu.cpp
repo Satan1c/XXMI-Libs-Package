@@ -1,6 +1,6 @@
 #include <D3Dcompiler.h>
 
-#include "log.h"
+#include "Core/Logging/log.h"
 #include "Graphics/DirectX11/Resources/DHash64Gpu.h"
 
 using Microsoft::WRL::ComPtr;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Platform/Windows/Os/lock.h"
 #include <d3d11_1.h>
 #include <ctime>
 #include <vector>
@@ -8,93 +9,28 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <memory>
-#include "DllMain.h"
 #include "DirectXMath.h"
 #include "Graphics/DirectX11/util.h"
 #include "HLSLDecompiler/DecompileHLSL.h"
-#include "ResourceHash.h"
-#include "ShaderRegex.h"
-#include "CommandList.h"
-#include "profiling.h"
-#include "lock.h"
-#include <Windows.h>
-#include "util_min.h"
-#include <dxgi1_2.h>
+#include "Core/State/CoreState.h"
+#include "Core/Overrides/Overrides.h"
+#include "Graphics/DirectX11/Resources/ResourceHash.h"
+#include "Graphics/DirectX11/Shaders/ShaderRegex.h"
+#include "Commands/CommandListType.h"
+#include "Graphics/DirectX11/Diagnostics/profiling.h"
+#include "Platform/Windows/Os/System.h"
+#include "Graphics/DirectX11/Input/input.h"
 
-extern HMODULE migoto_handle;
+static_assert(PATH_CAPACITY == MAX_PATH);
+static_assert(sizeof(xxmi::core::Float4) == sizeof(DirectX::XMFLOAT4));
+static_assert(alignof(xxmi::core::Float4) == alignof(DirectX::XMFLOAT4));
 
-static EnumName_t<const wchar_t*, LogVerbosity> LogVerbosityNames[] = {
+static constexpr EnumName_t<const wchar_t*, LogVerbosity> LogVerbosityNames[] = {
 	{L"disabled", LogVerbosity::DISABLED},
 	{L"warning",  LogVerbosity::WARNING},
 	{L"info",     LogVerbosity::INFO},
 	{L"debug",    LogVerbosity::DEBUG},
-	{NULL,        LogVerbosity::INVALID} // End of list marker
-};
-
-// Resolve circular include dependency between Globals.h ->
-// CommandList.h -> HackerContext.h -> Globals.h
-class CommandListCommand;
-class CommandList;
-
-
-enum HuntingMode {
-	HUNTING_MODE_DISABLED = 0,
-	HUNTING_MODE_ENABLED = 1,
-	HUNTING_MODE_SOFT_DISABLED = 2,
-};
-
-enum class MarkingMode {
-	SKIP,
-	ORIGINAL,
-	PINK,
-	MONO,
-
-	INVALID, // Must be last - used for next_marking_mode
-};
-static EnumName_t<const wchar_t *, MarkingMode> MarkingModeNames[] = {
-	{L"skip", MarkingMode::SKIP},
-	{L"mono", MarkingMode::MONO},
-	{L"original", MarkingMode::ORIGINAL},
-	{L"pink", MarkingMode::PINK},
-	{NULL, MarkingMode::INVALID} // End of list marker
-};
-
-enum class MarkingAction {
-	INVALID    = 0,
-	CLIPBOARD  = 0x0000001,
-	HLSL       = 0x0000002,
-	ASM        = 0x0000004,
-	REGEX      = 0x0000008,
-	DUMP_MASK  = 0x000000e, // HLSL, Assembly and/or ShaderRegex is selected
-	MONO_SS    = 0x0000010,
-	SS_IF_PINK = 0x0000040,
-
-	DEFAULT    = 0x0000003,
-};
-SENSIBLE_ENUM(MarkingAction);
-static EnumName_t<const wchar_t *, MarkingAction> MarkingActionNames[] = {
-	{L"hlsl", MarkingAction::HLSL},
-	{L"asm", MarkingAction::ASM},
-	{L"assembly", MarkingAction::ASM},
-	{L"regex", MarkingAction::REGEX},
-	{L"ShaderRegex", MarkingAction::REGEX},
-	{L"clipboard", MarkingAction::CLIPBOARD},
-	{L"mono_snapshot", MarkingAction::MONO_SS},
-	{L"snapshot_if_pink", MarkingAction::SS_IF_PINK},
-	{NULL, MarkingAction::INVALID} // End of list marker
-};
-
-enum class ShaderHashType {
-	INVALID = -1,
-	FNV,
-	EMBEDDED,
-	BYTECODE,
-};
-static EnumName_t<const wchar_t *, ShaderHashType> ShaderHashNames[] = {
-	{L"3dmigoto", ShaderHashType::FNV},
-	{L"embedded", ShaderHashType::EMBEDDED},
-	{L"bytecode", ShaderHashType::BYTECODE},
-	{NULL, ShaderHashType::INVALID} // End of list marker
+	{nullptr,        LogVerbosity::INVALID} // End of list marker
 };
 
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every
@@ -142,200 +78,7 @@ typedef std::unordered_map<ID3D11DeviceChild *, ID3D11DeviceChild *> ShaderRepla
 // Key is shader, value is hash key.
 typedef std::unordered_map<ID3D11DeviceChild *, UINT64> ShaderMap;
 
-enum class FrameAnalysisOptions {
-	INVALID         = 0,
-
-	// Bind selection:
-	DUMP_RT         = 0x00000001,
-	DUMP_DEPTH      = 0x00000002,
-	DUMP_SRV        = 0x00000004,
-	DUMP_CB         = 0x00000008,
-	DUMP_VB         = 0x00000010,
-	DUMP_IB         = 0x00000020,
-
-	// Format selection:
-	FMT_2D_AUTO     = 0x00000040,
-	FMT_2D_JPS      = 0x00000080,
-	FMT_2D_DDS      = 0x00000100,
-	FMT_BUF_BIN     = 0x00000200,
-	FMT_BUF_TXT     = 0x00000400,
-	FMT_DESC        = 0x00000800,
-
-	// Masks:
-	DUMP_XB_MASK    = 0x00000038, // CB+VB+IB, to check if a user specified any of these
-	FMT_2D_MASK     = 0x000009c0, // Mask of Texture2D formats
-	FMT_BUF_MASK    = 0x00000e00, // Mask of Buffer formats
-
-	// Legacy bind + format combo options:
-	DUMP_RT_JPS     = 0x00000081,
-	DUMP_RT_DDS     = 0x00000301,
-	DUMP_DEPTH_JPS  = 0x00000082,
-	DUMP_DEPTH_DDS  = 0x00000302,
-	DUMP_TEX_JPS    = 0x00000084,
-	DUMP_TEX_DDS    = 0x00000304,
-	DUMP_CB_TXT     = 0x00000408,
-	DUMP_VB_TXT     = 0x00000410,
-	DUMP_IB_TXT     = 0x00000420,
-
-	// Misc options:
-	CLEAR_RT        = 0x00001000,
-	FILENAME_REG    = 0x00002000,
-	FILENAME_HANDLE = 0x00004000,
-	PERSIST         = 0x00008000, // Used by shader/texture triggers
-	MONO            = 0x00020000,
-	STEREO_MASK     = 0x00030000,
-	HOLD            = 0x00040000,
-	DUMP_ON_UNMAP   = 0x00080000,
-	DUMP_ON_UPDATE  = 0x00100000,
-	SHARE_DEDUPED   = 0x00200000,
-	DEFRD_CTX_IMM   = 0x00400000,
-	DEFRD_CTX_DELAY = 0x00800000,
-	DEFRD_CTX_MASK  = 0x00c00000,
-	SYMLINK         = 0x01000000,
-	DEPRECATED      = (signed)0x80000000,
-};
-SENSIBLE_ENUM(FrameAnalysisOptions);
-static EnumName_t<const wchar_t *, FrameAnalysisOptions> FrameAnalysisOptionNames[] = {
-	// Bind flag selection:
-	{L"dump_rt", FrameAnalysisOptions::DUMP_RT},
-	{L"dump_depth", FrameAnalysisOptions::DUMP_DEPTH},
-	{L"dump_tex", FrameAnalysisOptions::DUMP_SRV},
-	{L"dump_cb", FrameAnalysisOptions::DUMP_CB},
-	{L"dump_vb", FrameAnalysisOptions::DUMP_VB},
-	{L"dump_ib", FrameAnalysisOptions::DUMP_IB},
-
-	// Texture2D format selection:
-	{L"jps", FrameAnalysisOptions::FMT_2D_JPS},
-	{L"jpg", FrameAnalysisOptions::FMT_2D_JPS},
-	{L"jpeg", FrameAnalysisOptions::FMT_2D_JPS},
-	{L"dds", FrameAnalysisOptions::FMT_2D_DDS},
-	{L"jps_dds", FrameAnalysisOptions::FMT_2D_AUTO},
-	{L"jpg_dds", FrameAnalysisOptions::FMT_2D_AUTO},
-	{L"jpeg_dds", FrameAnalysisOptions::FMT_2D_AUTO},
-
-	// Buffer format selection:
-	{L"buf", FrameAnalysisOptions::FMT_BUF_BIN},
-	{L"txt", FrameAnalysisOptions::FMT_BUF_TXT},
-
-	{L"desc", FrameAnalysisOptions::FMT_DESC},
-
-	// Misc options:
-	{L"clear_rt", FrameAnalysisOptions::CLEAR_RT},
-	{L"persist", FrameAnalysisOptions::PERSIST},
-	{L"mono", FrameAnalysisOptions::MONO},
-	{L"filename_reg", FrameAnalysisOptions::FILENAME_REG},
-	{L"filename_handle", FrameAnalysisOptions::FILENAME_HANDLE},
-	{L"log", FrameAnalysisOptions::DEPRECATED}, // Left in the list for backwards compatibility, but this is now always enabled
-	{L"hold", FrameAnalysisOptions::HOLD},
-	{L"dump_on_unmap", FrameAnalysisOptions::DUMP_ON_UNMAP},
-	{L"dump_on_update", FrameAnalysisOptions::DUMP_ON_UPDATE},
-	{L"deferred_ctx_immediate", FrameAnalysisOptions::DEFRD_CTX_IMM},
-	{L"deferred_ctx_accurate", FrameAnalysisOptions::DEFRD_CTX_DELAY},
-	{L"share_dupes", FrameAnalysisOptions::SHARE_DEDUPED},
-	{L"symlink", FrameAnalysisOptions::SYMLINK},
-
-	// Legacy combo options:
-	{L"dump_rt_jps", FrameAnalysisOptions::DUMP_RT_JPS},
-	{L"dump_rt_dds", FrameAnalysisOptions::DUMP_RT_DDS},
-	{L"dump_depth_jps", FrameAnalysisOptions::DUMP_DEPTH_JPS}, // Doesn't work yet
-	{L"dump_depth_dds", FrameAnalysisOptions::DUMP_DEPTH_DDS},
-	{L"dump_tex_jps", FrameAnalysisOptions::DUMP_TEX_JPS},
-	{L"dump_tex_dds", FrameAnalysisOptions::DUMP_TEX_DDS},
-	{L"dump_cb_txt", FrameAnalysisOptions::DUMP_CB_TXT},
-	{L"dump_vb_txt", FrameAnalysisOptions::DUMP_VB_TXT},
-	{L"dump_ib_txt", FrameAnalysisOptions::DUMP_IB_TXT},
-
-	{NULL, FrameAnalysisOptions::INVALID} // End of list marker
-};
-
-enum class DepthBufferFilter {
-	INVALID = -1,
-	NONE,
-	DEPTH_ACTIVE,
-	DEPTH_INACTIVE,
-};
-static EnumName_t<const wchar_t *, DepthBufferFilter> DepthBufferFilterNames[] = {
-	{L"none", DepthBufferFilter::NONE},
-	{L"depth_active", DepthBufferFilter::DEPTH_ACTIVE},
-	{L"depth_inactive", DepthBufferFilter::DEPTH_INACTIVE},
-	{NULL, DepthBufferFilter::INVALID} // End of list marker
-};
-
-struct ShaderOverride {
-	std::wstring first_ini_section;
-	DepthBufferFilter depth_filter;
-	char model[20]; // More than long enough for even ps_4_0_level_9_0
-	int allow_duplicate_hashes;
-	float filter_index, backup_filter_index;
-
-	CommandList command_list;
-	CommandList post_command_list;
-
-	ShaderOverride() :
-		depth_filter(DepthBufferFilter::NONE),
-		allow_duplicate_hashes(1),
-		filter_index(FLT_MAX),
-		backup_filter_index(FLT_MAX)
-	{
-		model[0] = '\0';
-	}
-};
-typedef std::unordered_map<UINT64, struct ShaderOverride> ShaderOverrideMap;
-
-struct TextureOverride {
-	std::wstring ini_section;
-	int format;
-	int width;
-	int height;
-	float width_multiply;
-	float height_multiply;
-	int override_byte_width;
-	int override_num_elements;
-	std::vector<int> iterations;
-	bool expand_region_copy;
-	bool deny_cpu_read;
-	float filter_index;
-	float backup_filter_index;
-
-	bool has_draw_context_match;
-	bool has_match_priority;
-	int priority;
-	FuzzyMatch match_first_vertex;
-	FuzzyMatch match_first_index;
-	FuzzyMatch match_first_instance;
-	FuzzyMatch match_vertex_count;
-	FuzzyMatch match_index_count;
-	FuzzyMatch match_instance_count;
-
-	CommandList command_list;
-	CommandList post_command_list;
-
-	TextureOverride() :
-		format(-1),
-		width(-1),
-		height(-1),
-		width_multiply(1.0),
-		height_multiply(1.0),
-		override_byte_width(-1),
-		override_num_elements(-1),
-		expand_region_copy(false),
-		deny_cpu_read(false),
-		filter_index(FLT_MAX),
-		has_draw_context_match(false),
-		has_match_priority(false),
-		priority(0)
-	{}
-};
-
 typedef std::unordered_map<ID3D11Resource *, ResourceHandleInfo> ResourceMap;
-
-// The TextureOverrideList will be sorted because we want multiple [TextureOverrides] that share the same hash
-// (differentiated by draw context matching) to always be processed in the same order for consistent results.
-// We can't use a std::set to enforce this ordering,
-// as that makes the TextureOverrides const, but there are a few places we modify it.
-// Instead, we will sort it in the ini parser when we create the list.
-typedef std::vector<struct TextureOverride> TextureOverrideList;
-typedef std::unordered_map<uint32_t, TextureOverrideList> TextureOverrideMap;
 
 // We use this when collecting resource info for ShaderUsage.txt to take a
 // snapshot of the resource handle, hash and original hash. We used to just
@@ -370,236 +113,10 @@ struct ShaderInfoData
 	std::set<ResourceSnapshot> DepthTargets;
 };
 
-enum class GetResolutionFrom {
-	INVALID       = -1,
-	SWAP_CHAIN,
-	DEPTH_STENCIL,
-};
-static EnumName_t<const wchar_t *, GetResolutionFrom> GetResolutionFromNames[] = {
-	{L"swap_chain", GetResolutionFrom::SWAP_CHAIN},
-	{L"depth_stencil", GetResolutionFrom::DEPTH_STENCIL},
-	{NULL, GetResolutionFrom::INVALID} // End of list marker
-};
-
-struct ResolutionInfo
+struct Globals : RuntimeGlobals
 {
-	int width, height;
-	GetResolutionFrom from;
-
-	ResolutionInfo() :
-		from(GetResolutionFrom::INVALID),
-		width(-1),
-		height(-1)
-	{}
-};
-
-enum class AsyncQueryType
-{
-	QUERY,
-	PREDICATE,
-	COUNTER,
-};
-
-struct ShaderModelCacheEntry {
-	std::string shaderModel;
-};
-
-enum class InputDisableScope: int8_t {
-	INVALID = -1,
-	NONE    = 0,
-	MODS    = 1,
-	ALL     = 2,
-};
-static EnumName_t<const wchar_t*, InputDisableScope> InputDisableScopeNames[] = {
-	{L"mods", InputDisableScope::MODS},
-	{L"all", InputDisableScope::ALL},
-
-	{NULL, InputDisableScope::INVALID} // End of list marker
-};
-
-struct Globals
-{
-	std::string gDefaultLocale;
-	bool bIntendedTargetExe;
-	bool gReloadConfigPending;
-	bool gConfigInitialized;
-	bool gWipeUserConfig;
-	bool gShowWarnings;
-	bool dump_all_profiles;
-
-	bool clear_unknown_settings = true;
-	uint32_t current_unknown_settings_hash = 0;
-	uint32_t last_unknown_settings_hash = 0;
-
-	uint64_t ticks_at_launch;
-	uint64_t gSystemTickCount;
-	float gTime;
-	float gFrameTime;
-	float gSettingsSaveTime;
-
-	FPSCounter gFPSCounter{ 0.1f, 1.0f };
-
-	std::wstring additionalForegroundWindowTitle;
-	const std::wstring gDefaultNamespace = L"d3dx.ini";
-
-	wchar_t SHADER_PATH[MAX_PATH];
-	wchar_t SHADER_CACHE_PATH[MAX_PATH];
-
-	std::wstring user_config;
-	bool user_config_dirty;
-
-	int SCREEN_WIDTH;
-	int SCREEN_HEIGHT;
-	int SCREEN_REFRESH;
-	int SCREEN_FULLSCREEN;
-	int FILTER_REFRESH[11];
-	bool SCREEN_ALLOW_COMMANDS;
-	bool implicit_post_checktextureoverride_used;
-
-	MarkingMode marking_mode;
-	MarkingAction marking_actions;
-
-	UINT hunting;
-	int overlay_buffer_hash_lifetime;
-	bool fix_enabled;
-	bool config_reloadable;
-	bool show_original_enabled;
-	time_t huntTime;
-	bool verbose_overlay;
-	bool suppress_overlay;
-
-	bool deferred_contexts_enabled;
-
-	bool frame_analysis_registered;
-	bool analyse_frame;
-	unsigned analyse_frame_no;
-	wchar_t ANALYSIS_PATH[MAX_PATH];
-	FrameAnalysisOptions def_analyse_options, cur_analyse_options;
-	std::unordered_set<void*> frame_analysis_seen_rts;
-	bool dump_mips = true;
-
-	ShaderHashType shader_hash_type;
-	bool track_region_hashes;
-	DataCacheBindFlags cache_resource_data = (DataCacheBindFlags)0;
-	bool track_implicit_index_buffers;
-	bool allow_buffer_resize;
-	int texture_hash_version;
-	int dhash_mip_size = 0;
-	bool dhash_allow_rehash = false;
-	int EXPORT_HLSL;		// 0=off, 1=HLSL only, 2=HLSL+OriginalASM, 3= HLSL+OriginalASM+recompiledASM
-	bool EXPORT_SHADERS, EXPORT_FIXED, EXPORT_BINARY, CACHE_SHADERS, SCISSOR_DISABLE;
-	int track_texture_updates;
-	bool assemble_signature_comments;
-	bool disassemble_undecipherable_custom_data;
-	bool patch_cb_offsets;
-	int recursive_include;
-	uint32_t ZBufferHashToInject;
-	DecompilerSettings decompiler_settings;
-	bool DumpUsage;
-	bool ENABLE_TUNE;
-	float gTuneValue[4], gTuneStep;
-
-	std::vector<DirectX::XMFLOAT4> iniParams;
-	int iniParamsReserved;
-	int IniParamsReg;
-
-	ResolutionInfo mResolutionInfo;
-	CommandList present_command_list;
-	CommandList post_present_command_list;
-	CommandList clear_rtv_command_list;
-	CommandList post_clear_rtv_command_list;
-	CommandList clear_dsv_command_list;
-	CommandList post_clear_dsv_command_list;
-	CommandList clear_uav_float_command_list;
-	CommandList post_clear_uav_float_command_list;
-	CommandList clear_uav_uint_command_list;
-	CommandList post_clear_uav_uint_command_list;
-	CommandList constants_command_list;
-	CommandList post_constants_command_list;
-	bool constants_run;
-	unsigned frame_no;
-	HWND hWnd; // To translate mouse coordinates to the window
-	bool hide_cursor;
-	bool check_foreground_window;
-	InputDisableScope input_disable_scope;
-	bool disable_input;
-	int gDllInitializationDelay;
-	int gSettingsAutoSaveInterval;
-	int gConfigInitializationDelay;
-	bool gSkipEarlyIncludesLoad;
-	int gFallbackScreenWidth;
-	int gFallbackScreenHeight;
-	bool gForceDetectColorSpace;
-
-	CRITICAL_SECTION mCriticalSection;
-
-	std::set<uint32_t> gVisitedVertexBufferSlotIds;
-	INT gSelectedVertexBufferSlotId;
-	bool gResetSelectedVertexBufferSlotId;
-	DrawCallInfo gSelectedIndexBufferDrawInfo;
-	DrawCallInfo gSelectedVertexBufferDrawInfo;
-
-	float mVisitedBuffersLastPurgeTime;
-	std::unordered_map<uint32_t, unsigned> mVisitedIndexBuffersLastSeenFrame;
-	std::unordered_map<uint32_t, unsigned> mVisitedVertexBuffersLastSeenFrame;
-
-	std::set<uint32_t> mVisitedIndexBuffers;		        // std::set is sorted for consistent order while hunting
-	uint32_t mSelectedIndexBuffer;
-	int mSelectedIndexBufferPos;
-	std::set<UINT64> mSelectedIndexBuffer_VertexShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
-	std::set<UINT64> mSelectedIndexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
-
-	std::set<uint32_t> mVisitedVertexBuffers;		        // std::set is sorted for consistent order while hunting
-	uint32_t mSelectedVertexBuffer;
-	int mSelectedVertexBufferPos;
-	std::set<UINT64> mSelectedVertexBuffer_VertexShader;	// std::set so that shaders used with an index buffer will be sorted in log when marked
-	std::set<UINT64> mSelectedVertexBuffer_PixelShader;		// std::set so that shaders used with an index buffer will be sorted in log when marked
-
-	std::set<UINT64> mVisitedVertexShaders;					// Only shaders seen since last hunting timeout; std::set for consistent order while hunting
-	UINT64 mSelectedVertexShader;				 			// Hash.  -1 now for unselected state. The shader selected using Input object.
-	int mSelectedVertexShaderPos;							// -1 for unselected state.
-	std::set<uint32_t> mSelectedVertexShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-	std::set<uint32_t> mSelectedVertexShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-
-	std::set<UINT64> mVisitedPixelShaders;					// std::set is sorted for consistent order while hunting
-	UINT64 mSelectedPixelShader;							// Hash.  -1 now for unselected state.
-	int mSelectedPixelShaderPos;							// -1 for unselected state.
-	std::set<uint32_t> mSelectedPixelShader_IndexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-	std::set<uint32_t> mSelectedPixelShader_VertexBuffer;	// std::set so that index buffers used with a shader will be sorted in log when marked
-	ID3D11PixelShader* mPinkingShader;						// Special pixels shader to mark a selection with hot pink.
-
-	ShaderMap mShaders;										// All shaders ever registered with CreateXXXShader
-	ShaderReloadMap mReloadedShaders;						// Shaders that were reloaded live from ShaderFixes
-	ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
-
-	std::set<UINT64> mVisitedComputeShaders;
-	UINT64 mSelectedComputeShader;
-	int mSelectedComputeShaderPos;
-
-	std::set<UINT64> mVisitedGeometryShaders;
-	UINT64 mSelectedGeometryShader;
-	int mSelectedGeometryShaderPos;
-
-	std::set<UINT64> mVisitedDomainShaders;
-	UINT64 mSelectedDomainShader;
-	int mSelectedDomainShaderPos;
-
-	std::set<UINT64> mVisitedHullShaders;
-	UINT64 mSelectedHullShader;
-	int mSelectedHullShaderPos;
-
-	ShaderOverrideMap mShaderOverrideMap;
-	TextureOverrideMap mTextureOverrideMap;
-	FuzzyTextureOverrides mFuzzyTextureOverrides;
-
-	std::unordered_map<UINT64, ShaderModelCacheEntry> mShaderModelCache;
-
-	CRITICAL_SECTION mShaderBindingsLock;
-	std::unordered_map<UINT64, ShaderBindings> mShaderBindingsCache;
-
-	unordered_map<uint32_t, TextureOverrideFuzzyMatches> mTextureOverrideDrawIndexMap;  // Contains hash+TextureOverrides pairs indexed by match_index_count
-	unordered_map<uint32_t, TextureOverrideFuzzyMatches> mTextureOverrideDrawVertexMap; // Contains hash+TextureOverrides pairs indexed by match_vertex_count
-
+	struct Locks
+	{
 	// Statistics
 	///////////////////////////////////////////////////////////////////////
 	//                                                                   //
@@ -612,7 +129,7 @@ struct Globals
 	// Never call into DirectX while holding g->mResourcesLock. DirectX  //
 	// can take a lock of it's own, introducing a locking dependency. At //
 	// other times DirectX can call into our resource release tracker    //
-	// with their lock held, and we take the G->mResourcesLock, which    //
+	// with their lock held, and we take the G->locks.mResourcesLock, which    //
 	// is another locking order dependency in the other direction,       //
 	// leading to an AB-BA type deadlock.                                //
 	//                                                                   //
@@ -625,143 +142,61 @@ struct Globals
 	// the potential to lead to a deadlock if the timing is unfortunate. //
 	//                                                                   //
 	///////////////////////////////////////////////////////////////////////
-	CRITICAL_SECTION mResourcesLock;
-	ResourceMap mResources;
+		CRITICAL_SECTION mCriticalSection{};
+		CRITICAL_SECTION mShaderBindingsLock{};
+		CRITICAL_SECTION mResourcesLock{};
+	} locks;
 
-	std::unordered_map<ID3D11Asynchronous*, AsyncQueryType> mQueryTypes;
-
-	// These five items work with the *original* resource hash:
-	ResourceInfoMap mResourceInfo;
-	std::set<uint32_t> mRenderTargetInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::set<uint32_t> mUnorderedAccessInfo;				// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::set<uint32_t> mDepthTargetInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::set<uint32_t> mShaderResourceInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::set<uint32_t> mCopiedResourceInfo;					// std::set so that ShaderUsage.txt is sorted - lookup time is O(log N)
-
-	std::set<ID3D11Resource *> mVisitedRenderTargets;						// std::set is sorted for consistent order while hunting
-	ID3D11Resource *mSelectedRenderTarget;
-	int mSelectedRenderTargetPos;
-	// Snapshot of all targets for selection.
-	ID3D11Resource *mSelectedRenderTargetSnapshot;
-	std::set<ID3D11Resource *> mSelectedRenderTargetSnapshotList;			// std::set so that render targets will be sorted in log when marked
-	// Relations
-	std::map<UINT64, ShaderInfoData> mVertexShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mHullShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mDomainShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mGeometryShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mPixelShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-	std::map<UINT64, ShaderInfoData> mComputeShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
-
-	Globals() :
-
-		mSelectedRenderTargetSnapshot(0),
-		mSelectedRenderTargetPos(-1),
-		mSelectedRenderTarget((ID3D11Resource *)-1),
-		mSelectedPixelShader(-1),
-		mSelectedPixelShaderPos(-1),
-		mSelectedVertexShader(-1),
-		mSelectedVertexShaderPos(-1),
-		mSelectedIndexBuffer(-1),
-		mSelectedIndexBufferPos(-1),
-		mSelectedVertexBuffer(-1),
-		mSelectedVertexBufferPos(-1),
-		mSelectedComputeShader(-1),
-		mSelectedComputeShaderPos(-1),
-		mSelectedGeometryShader(-1),
-		mSelectedGeometryShaderPos(-1),
-		mSelectedDomainShader(-1),
-		mSelectedDomainShaderPos(-1),
-		mSelectedHullShader(-1),
-		mSelectedHullShaderPos(-1),
-		mPinkingShader(0),
-
-		hunting(HUNTING_MODE_DISABLED),
-		overlay_buffer_hash_lifetime(-1),
-		fix_enabled(true),
-		config_reloadable(false),
-		show_original_enabled(false),
-		huntTime(0),
-		verbose_overlay(false),
-		suppress_overlay(false),
-		gSelectedVertexBufferSlotId(-1),
-		gResetSelectedVertexBufferSlotId(false),
-
-		deferred_contexts_enabled(true),
-
-		frame_analysis_registered(false),
-		analyse_frame(false),
-		analyse_frame_no(0),
-		def_analyse_options(FrameAnalysisOptions::INVALID),
-		cur_analyse_options(FrameAnalysisOptions::INVALID),
-
-		shader_hash_type(ShaderHashType::FNV),
-		track_region_hashes(false),
-		track_implicit_index_buffers(false),
-		allow_buffer_resize(true),
-		texture_hash_version(0),
-		EXPORT_SHADERS(false),
-		EXPORT_HLSL(0),
-		EXPORT_FIXED(false),
-		EXPORT_BINARY(false),
-		CACHE_SHADERS(false),
-		DumpUsage(false),
-		ENABLE_TUNE(false),
-		gTuneStep(0.001f),
-
-		iniParamsReserved(0),
-
-		constants_run(false),
-		frame_no(0),
-		hWnd(NULL),
-		hide_cursor(false),
-		check_foreground_window(false),
-		disable_input(false),
-		input_disable_scope(InputDisableScope::INVALID),
-
-		SCREEN_WIDTH(-1),
-		SCREEN_HEIGHT(-1),
-		SCREEN_REFRESH(-1),
-		SCREEN_FULLSCREEN(0),
-		SCREEN_ALLOW_COMMANDS(false),
-		implicit_post_checktextureoverride_used(false),
-
-		marking_mode(MarkingMode::INVALID),
-		marking_actions(MarkingAction::INVALID),
-		ZBufferHashToInject(0),
-		SCISSOR_DISABLE(0),
-
-		bIntendedTargetExe(false),
-		gReloadConfigPending(false),
-		gConfigInitialized(false),
-		gWipeUserConfig(false),
-		user_config_dirty(false),
-		gShowWarnings(true),
-		gDllInitializationDelay(0),
-		gSettingsAutoSaveInterval(0),
-		gConfigInitializationDelay(0),
-		gSkipEarlyIncludesLoad(true),
-		gFallbackScreenWidth(0),
-		gFallbackScreenHeight(0),
-		gForceDetectColorSpace(false),
-		dump_all_profiles(false),
-		gSystemTickCount(0),
-		gTime(0),
-		gFrameTime(0)
+	struct HuntingD3D11
 	{
-		int i;
+		DrawCallInfo gSelectedIndexBufferDrawInfo{};
+		DrawCallInfo gSelectedVertexBufferDrawInfo{};
+		ID3D11PixelShader* mPinkingShader = nullptr;						// Special pixels shader to mark a selection with hot pink.
+		std::set<ID3D11Resource *> mVisitedRenderTargets;						// std::set is sorted for consistent order while hunting
+		ID3D11Resource *mSelectedRenderTarget = reinterpret_cast<ID3D11Resource *>(-1);
+		// Snapshot of all targets for selection.
+		ID3D11Resource *mSelectedRenderTargetSnapshot = nullptr;
+		std::set<ID3D11Resource *> mSelectedRenderTargetSnapshotList;			// std::set so that render targets will be sorted in log when marked
+	} hunting_d3d11;
 
-		SHADER_PATH[0] = 0;
-		SHADER_CACHE_PATH[0] = 0;
+	struct ResourcesD3D11
+	{
+		ResourceMap mResources;
 
-		ANALYSIS_PATH[0] = 0;
+		std::unordered_map<ID3D11Asynchronous*, AsyncQueryType> mQueryTypes;
+		ResourceInfoMap mResourceInfo;
+	} resources_d3d11;
 
-		for (i = 0; i < 4; i++)
-			gTuneValue[i] = 1.0f;
+	struct ShadersD3D11
+	{
+		ShaderMap mShaders;										// All shaders ever registered with CreateXXXShader
+		ShaderReloadMap mReloadedShaders;						// Shaders that were reloaded live from ShaderFixes
+		ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
+		ShaderOverrideMap mShaderOverrideMap;
+		TextureOverrideMap mTextureOverrideMap;
+		FuzzyTextureOverrides mFuzzyTextureOverrides;
 
-		for (i = 0; i < 11; i++)
-			FILTER_REFRESH[i] = 0;
+		std::unordered_map<UINT64, ShaderBindings> mShaderBindingsCache;
 
-		ticks_at_launch = GetSystemTicks();
+		unordered_map<uint32_t, TextureOverrideFuzzyMatches> mTextureOverrideDrawIndexMap;  // Contains hash+TextureOverrides pairs indexed by match_index_count
+		unordered_map<uint32_t, TextureOverrideFuzzyMatches> mTextureOverrideDrawVertexMap; // Contains hash+TextureOverrides pairs indexed by match_vertex_count
+		//
+		// Relations
+		std::map<UINT64, ShaderInfoData> mVertexShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mHullShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mDomainShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mGeometryShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mPixelShaderInfo;			// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+		std::map<UINT64, ShaderInfoData> mComputeShaderInfo;		// std::map so that ShaderUsage.txt is sorted - lookup time is O(log N)
+	} shaders_d3d11;
+
+	struct RuntimeWin32
+	{
+		HWND hWnd = nullptr; // To translate mouse coordinates to the window
+	} runtime_win32;
+	Globals()
+	{
+		timing.ticks_at_launch = GetSystemTicks();
 	}
 };
 
@@ -795,32 +230,34 @@ extern Globals *G;
 
 static inline ShaderMap::iterator lookup_shader_hash(ID3D11DeviceChild *shader)
 {
-	return Profiling::lookup_map(G->mShaders, shader, &Profiling::shader_hash_lookup_overhead);
+	return Profiling::lookup_map(G->shaders_d3d11.mShaders, shader, &Profiling::shader_hash_lookup_overhead);
 }
 
 static inline ShaderReloadMap::iterator lookup_reloaded_shader(ID3D11DeviceChild *shader)
 {
-	return Profiling::lookup_map(G->mReloadedShaders, shader, &Profiling::shader_reload_lookup_overhead);
+	return Profiling::lookup_map(G->shaders_d3d11.mReloadedShaders, shader, &Profiling::shader_reload_lookup_overhead);
 }
 
 static inline ShaderReplacementMap::iterator lookup_original_shader(ID3D11DeviceChild *shader)
 {
-	return Profiling::lookup_map(G->mOriginalShaders, shader, &Profiling::shader_original_lookup_overhead);
+	return Profiling::lookup_map(G->shaders_d3d11.mOriginalShaders, shader, &Profiling::shader_original_lookup_overhead);
 }
 
 static inline ShaderOverrideMap::iterator lookup_shaderoverride(UINT64 hash)
 {
-	return Profiling::lookup_map(G->mShaderOverrideMap, hash, &Profiling::shaderoverride_lookup_overhead);
+	return Profiling::lookup_map(G->shaders_d3d11.mShaderOverrideMap, hash, &Profiling::shaderoverride_lookup_overhead);
 }
 
 static inline ResourceMap::iterator lookup_resource_handle_info(ID3D11Resource *resource)
 {
-	return Profiling::lookup_map(G->mResources, resource, &Profiling::texture_handle_info_lookup_overhead);
+	return Profiling::lookup_map(G->resources_d3d11.mResources, resource, &Profiling::texture_handle_info_lookup_overhead);
 }
 
 static inline TextureOverrideMap::iterator lookup_textureoverride(uint32_t hash)
 {
-	return Profiling::lookup_map(G->mTextureOverrideMap, hash, &Profiling::textureoverride_lookup_overhead);
+	return Profiling::lookup_map(G->shaders_d3d11.mTextureOverrideMap, hash, &Profiling::textureoverride_lookup_overhead);
 }
 
+// Defined by the composition root (Platform/Windows/Root/DllMain.cpp):
+// a link-time seam, so the DX11 entry points need no Root include.
 void InitializeDLL();

@@ -1,64 +1,42 @@
 #pragma once
 
+#include "Graphics/DirectX11/D3D11Objects.h"
 #include <unordered_map>
-
 #include <d3d11_1.h>
 #include <INITGUID.h>
-
 #include "dxgi_device.hpp"
-
-#include "HackerContext.h"
-#include "HackerSwapChain.h"
+#include "Graphics/DirectX11/D3D11Context.h"
+#include "Graphics/DirectX11/D3D11SwapChain.h"
 
 // {83FFD841-A5C9-46F4-8109-BC259558FEF4}
-DEFINE_GUID(IID_HackerDevice,
+DEFINE_GUID(IID_D3D11Device,
 0x83ffd841, 0xa5c9, 0x46f4, 0x81, 0x9, 0xbc, 0x25, 0x95, 0x58, 0xfe, 0xf4);
 
-// Forward declaration to allow circular reference between HackerContext and HackerDevice. 
+
+namespace xxmi::d3d11 {
+
+// Forward declaration to allow circular reference between D3D11Context and D3D11Device.
 // We need this to allow each to reference the other as needed.
 
-class HackerContext;
-class HackerSwapChain;
+class D3D11SwapChain;
 
+// XXMI COM wrapper for ID3D11Device1.
 
-// 1-6-18:  Current approach will be to only create one level of wrapping,
-// specifically HackerDevice and HackerContext, based on the ID3D11Device1,
-// and ID3D11DeviceContext1.  ID3D11Device1/ID3D11DeviceContext1 is supported
-// on Win7+platform_update, and thus is a superset of what we need.  By
-// using the highest level object supported, we can kill off a lot of conditional
-// code that just complicates things. 
-//
-// The ID3D11Device1 will be supported on all OS except Win7 minus the 
-// platform_update.  In that scenario, we will save a reference to the 
-// ID3D11Device object instead, but store it and wrap it in HackerDevice.
-// 
-// Specifically decided to not name everything *1, because frankly that is 
-// was an awful choice on Microsoft's part to begin with.  Meaningless number
-// completely unrelated to version/revision or functionality.  Bad.
-// We will use the *1 notation for object names that are specific types,
-// like the mOrigDevice1 to avoid misleading types.
-//
-// Any HackerDevice will be the superset object ID3D11Device1 in all cases
-// except for Win7 missing the evil platform_update.
-
-// Hierarchy:
-//  HackerDevice <- ID3D11Device1 <- ID3D11Device <- IUnknown
-
-class DECLSPEC_UUID("83FFD841-A5C9-46F4-8109-BC259558FEF4") HackerDevice : public DXGIDevice, public ID3D11Device1
+class DECLSPEC_UUID("83FFD841-A5C9-46F4-8109-BC259558FEF4") D3D11Device : public DXGIDevice, public ID3D11Device1
 {
 private:
 	ID3D11Device1* _orig;
 	ID3D11DeviceContext1 *mOrigContext1 = nullptr;
 	LONG _ref = 1;
 
-	HackerContext *mHackerContext;
-	HackerSwapChain *mHackerSwapChain;
-	std::unordered_map<uint64_t, HackerInputLayout*> mInputLayoutCache;
+	D3D11Context *mContext;
+	D3D11SwapChain *mSwapChain;
+	std::unordered_map<uint64_t, D3D11InputLayout*> mInputLayoutCache;
 
 	bool mRegistered = false;
 
 	bool TryAddRef(ULONG* ref_after = nullptr, ULONG* orig_ref_after = nullptr);
-	static HackerDevice* Lookup(IUnknown * device);
+	static D3D11Device* Lookup(IUnknown * device);
 	HRESULT Initialize();
 	HRESULT EnsureImmediateContext();
 
@@ -120,30 +98,30 @@ private:
 		__out_opt  ID3D11Shader **ppShader,
 		const wchar_t *shaderType);
 
-	HackerInputLayout* FindCachedInputLayout(uint64_t hash);
-	void CacheInputLayout(uint64_t hash, HackerInputLayout* layout);
+	D3D11InputLayout* FindCachedInputLayout(uint64_t hash);
+	void CacheInputLayout(uint64_t hash, D3D11InputLayout* layout);
 	void ClearInputLayoutCache();
-	HRESULT CreateInputLayoutInternal(const D3D11_INPUT_ELEMENT_DESC* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, uint64_t hash, HackerInputLayout** ppLayout);
+	HRESULT CreateInputLayoutInternal(const D3D11_INPUT_ELEMENT_DESC* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, uint64_t hash, D3D11InputLayout** ppLayout);
 
 public:
 	ID3D11ShaderResourceView *mZBufferResourceView;
 	ID3D11Texture1D *mIniTexture;
 	ID3D11ShaderResourceView *mIniResourceView;
 
-	// Returns an AddRef'd HackerDevice.
-	// Creates and initializes one when the incoming object is not already associated with a live HackerDevice.
-	static HRESULT CreateOrGet(IUnknown* device, HackerDevice** ppHackerDevice, IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device);
+	// Returns an AddRef'd D3D11Device.
+	// Creates and initializes one when the incoming object is not already associated with a live D3D11Device.
+	static HRESULT CreateOrGet(IUnknown* device, D3D11Device** ppDevice, IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device);
 
-	HackerDevice(IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device, ID3D11Device1* original);
-	~HackerDevice();
+	D3D11Device(IDXGIAdapter* adapter, IDXGIDevice1* original_dxgi_device, ID3D11Device1* original);
+	~D3D11Device();
 
 	HRESULT CreateIniParamResources();
 	void Create3DMigotoResources();
-	void SetHackerContext(HackerContext *pHackerContext);
-	void SetHackerSwapChain(HackerSwapChain *pHackerSwapChain);
+	void SetD3D11Context(D3D11Context *pContext);
+	void SetSwapChain(D3D11SwapChain *pSwapChain);
 
-	HackerContext* GetHackerContext();
-	HackerSwapChain* GetHackerSwapChain();
+	D3D11Context* GetD3D11Context();
+	D3D11SwapChain* GetSwapChain();
 	ID3D11Device1* GetPassThroughOrigDevice1();
 	ID3D11DeviceContext1* GetPassThroughOrigContext1();
 
@@ -212,3 +190,42 @@ public:
 
 	bool check_and_upgrade_interface(REFIID riid);
 };
+
+}
+
+namespace xxmi::d3d11 {
+
+// The device whose Present is dispatching input and overrides.
+// The Core listeners and override logic carry no device,
+// so the DX11 code they call back into reads it from here.
+// Scopes nest, and are per thread like the Present that opens them.
+class DispatchDeviceScope {
+public:
+	explicit DispatchDeviceScope(D3D11Device *device) :
+		previous(current)
+	{
+		current = device;
+	}
+
+	~DispatchDeviceScope()
+	{
+		current = previous;
+	}
+
+	DispatchDeviceScope(const DispatchDeviceScope &) = delete;
+	DispatchDeviceScope &operator=(const DispatchDeviceScope &) = delete;
+
+	static D3D11Device *Current()
+	{
+		return current;
+	}
+
+private:
+	D3D11Device *previous;
+	static inline thread_local D3D11Device *current = nullptr;
+};
+
+// The device dispatching the current call; null outside a dispatch scope.
+D3D11Device *RequireDispatchDevice(const char *caller);
+
+}

@@ -487,12 +487,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11CustomResource.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11CustomResourcePool.cpp">
-      <Filter>Resource Handling</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayoutCache.cpp">
-      <Filter>Resource Handling</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ResourceCreation.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
@@ -1095,9 +1089,6 @@
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\ResourceCommands.h">
       <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\D3D11DispatchDevice.h">
-      <Filter>Input</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\DrawCallInfo.h">
       <Filter>COM Wrappers</Filter>

@@ -1,6 +1,21 @@
 #pragma once
 
-#include "HackerDevice.h"
+#include <windows.h>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "Core/Input/InputActions.h"
+#include "Graphics/DirectX11/D3D11Objects.h"
+#include "Graphics/Common/util_min.h"
+
+using xxmi::InputAction;
+using xxmi::InputButton;
+using xxmi::InputCallback;
+using xxmi::InputDisableScope;
+using xxmi::InputDisableScopeNames;
+using xxmi::InputListener;
 
 // The "input" files are a set of objects to handle user input for both gaming 
 // purposes and for tool purposes, like hunting for shaders.
@@ -13,27 +28,24 @@
 
 
 // -----------------------------------------------------------------------------
-// InputListener defines an abstract interface for receiving key events. Subclass 
-// it and override the DownEvent and/or UpEvent methods to add input handling to
-// another object, and register that object to a key binding with
-// RegisterKeyBinding(). e.g. the KeyOverride class implements this interface.
+// The InputListener interface (Core/Input) receives key events.
+// Subclass it and override DownEvent and/or UpEvent to add input handling,
+// and register that object to a key binding with RegisterKeyBinding().
+// e.g. the KeyOverride class implements this interface.
 // Once registered, the input subsystem will be responsible for freeing it
 // (though at the moment the input events are never freed).
 
-class InputListener {
-public:
-	virtual void DownEvent(HackerDevice *device) = 0;
-	virtual void UpEvent(HackerDevice *device);
+struct InputSettings {
+	std::wstring additional_foreground_window_title;
+	bool check_foreground_window = false;
+	bool disable_input = false;
+	InputDisableScope disable_scope = InputDisableScope::INVALID;
 };
 
+extern InputSettings input_settings;
 
 // -----------------------------------------------------------------------------
-// For cases where implementing InputListener is overkill (e.g. when a key
-// binding's handler does not need any instance specific information), a
-// callback function may be used with this type signature and registered via
-// RegisterIniKeyBinding:
-
-typedef void(*InputCallback)(HackerDevice *device, void *private_data);
+// Callbacks (xxmi::InputCallback) are registered via RegisterIniKeyBinding.
 
 // -----------------------------------------------------------------------------
 // InputCallbacks is a key descendant of InputListener, and is used primarily
@@ -50,16 +62,8 @@ private:
 public:
 	InputCallbacks(InputCallback down_cb, InputCallback up_cb, void *private_data);
 
-	void DownEvent(HackerDevice *device) override;
-	void UpEvent(HackerDevice *device) override;
-};
-
-
-// -----------------------------------------------------------------------------
-// Abstract base class of all input backend button classes
-class InputButton {
-public:
-	virtual bool CheckState() = 0;
+	void DownEvent() override;
+	void UpEvent() override;
 };
 
 // -----------------------------------------------------------------------------
@@ -98,7 +102,7 @@ public:
 // -----------------------------------------------------------------------------
 // InputButtonList allows multiple InputButtons to be combined:
 class InputButtonList : public InputButton {
-	vector<InputButton*> buttons;
+	std::vector<InputButton*> buttons;
 	void clear();
 
 public:
@@ -109,66 +113,17 @@ public:
 
 
 // -----------------------------------------------------------------------------
-// InputAction combines an InputButton and an InputListener together to create
-// an action.
-
-class InputAction {
-public:
-	bool last_state;
-	InputButton *button;
-	shared_ptr<InputListener> listener;
-	InputDisableScope disable_scope = InputDisableScope::INVALID;
-
-	InputAction(InputButton *button, shared_ptr<InputListener> listener);
-	virtual ~InputAction();
-
-	virtual bool Dispatch(HackerDevice *device);
-};
-
-// -----------------------------------------------------------------------------
-// RepeatingInputAction is used to provide auto-repeating functionality to
-// other key bindings.
-
-class RepeatingInputAction : public virtual InputAction {
-private:
-	int repeatRate = 8;			// repeats per second
-	ULONGLONG lastTick = 0;
-
-public:
-	RepeatingInputAction(InputButton *button, shared_ptr<InputListener> listener, int repeat);
-	bool Dispatch(HackerDevice *device) override;
-};
-
-// -----------------------------------------------------------------------------
-// DelayedInputAction is used to add delays to the activation of other key
-// bindings.
-class DelayedInputAction : public virtual InputAction {
-private:
-	int delay_down, delay_up;
-	bool effective_state;
-	ULONGLONG state_change_time;
-public:
-	DelayedInputAction(InputButton *button, shared_ptr<InputListener> listener, int delayDown, int delayUp);
-	bool Dispatch(HackerDevice *device) override;
-};
-
-
-// -----------------------------------------------------------------------------
 // At the moment RegisterKeyBinding takes a class implementing InputListener,
 // while RegisterIniKeyBinding takes a pair of callbacks and private_data.
 // Right now these are the only two combinations we need, but feel free to add 
 // more variants as needed.
 
 void RegisterKeyBinding(LPCWSTR iniKey, const wchar_t *keyName,
-		shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
+		std::shared_ptr<InputListener> listener, int auto_repeat, int down_delay,
 		int up_delay, InputDisableScope input_disable_scope = InputDisableScope::INVALID);
-bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR key,
-		InputCallback down_cb, InputCallback up_cb, int auto_repeat,
-		void *private_data, InputDisableScope input_disable_scope = InputDisableScope::INVALID);
-wstring user_friendly_ini_key_binding(LPCWSTR app, LPCWSTR iniKey);
 
 // Clears all current key bindings in preparation for reloading the config.
 // Note - this is not safe to call from within an input callback!
 void ClearKeyBindings();
 
-bool DispatchInputEvents(HackerDevice *device);
+bool DispatchInputEvents(xxmi::d3d11::D3D11Device *device);

@@ -1,32 +1,24 @@
 #pragma once
 
+#include "Graphics/DirectX11/D3D11Objects.h"
+
 #include <d3d11_1.h>
 #include <INITGUID.h>
 
 #include "Graphics/DirectX11/DrawCallInfo.h"
 
-#include "CommandList.h"
+#include "Commands/CommandListType.h"
+#include "Commands/InitialTexturesSnapshot.h"
 
-#include "HackerInputLayout.h"
-#include "HackerDevice.h"
-#include "Globals.h"
-#include "DHash64Gpu.h"
-#include "SlotCache.h"
+#include "Graphics/DirectX11/Resources/D3D11InputLayout.h"
+#include "Graphics/DirectX11/globals.h"
+#include "Graphics/DirectX11/Resources/DHash64Gpu.h"
+#include "Graphics/DirectX11/Resources/SlotCache.h"
 
 // {A3046B1E-336B-4D90-9FD6-234BC09B8687}
-DEFINE_GUID(IID_HackerContext,
+DEFINE_GUID(IID_D3D11Context,
 0xa3046b1e, 0x336b, 0x4d90, 0x9f, 0xd6, 0x23, 0x4b, 0xc0, 0x9b, 0x86, 0x87);
 
-
-// Self forward reference for the factory interface.
-class HackerContext;
-
-HackerContext* HackerContextFactory(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
-
-// Forward declaration to allow circular reference between HackerContext and HackerDevice. 
-// We need this to allow each to reference the other as needed.
-
-class HackerDevice;
 
 enum class FrameAnalysisOptions;
 struct ShaderOverride;
@@ -43,8 +35,8 @@ struct DrawContext
 			UINT VertexCount, UINT IndexCount, UINT InstanceCount,
 			UINT FirstVertex, UINT FirstIndex, UINT FirstInstance,
 			ID3D11Buffer **indirect_buffer, UINT args_offset) :
-		oldVertexShader(NULL),
-		oldPixelShader(NULL),
+		oldVertexShader(nullptr),
+		oldPixelShader(nullptr),
 		call_info(type, VertexCount, IndexCount, InstanceCount, FirstVertex, FirstIndex, FirstInstance,
 				indirect_buffer, args_offset)
 	{
@@ -58,12 +50,12 @@ struct DispatchContext
 	DrawCallInfo call_info;
 
 	DispatchContext(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ) :
-		post_commands(NULL),
-		call_info(DrawCall::Dispatch, 0, 0, 0, 0, 0, 0, NULL, 0, ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ)
+		post_commands(nullptr),
+		call_info(DrawCall::Dispatch, 0, 0, 0, 0, 0, 0, nullptr, 0, ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ)
 	{}
 
 	DispatchContext(ID3D11Buffer **indirect_buffer, UINT args_offset) :
-		post_commands(NULL),
+		post_commands(nullptr),
 		call_info(DrawCall::DispatchIndirect, 0, 0, 0, 0, 0, 0, indirect_buffer, args_offset)
 	{}
 };
@@ -84,7 +76,7 @@ struct MappedResourceInfo {
 	bool tracks_texture_subresource;
 
 	MappedResourceInfo() :
-		orig_pData(NULL),
+		orig_pData(nullptr),
 		size(0),
 		mapped_writable(false),
 		bind_flags(0),
@@ -95,35 +87,18 @@ struct MappedResourceInfo {
 };
 
 
-// 1-6-18:  Current approach will be to only create one level of wrapping,
-// specifically HackerDevice and HackerContext, based on the ID3D11Device1,
-// and ID3D11DeviceContext1.  ID3D11Device1/ID3D11DeviceContext1 is supported
-// on Win7+platform_update, and thus is a superset of what we need.  By
-// using the highest level object supported, we can kill off a lot of conditional
-// code that just complicates things. 
-//
-// The ID3D11DeviceContext1 will be supported on all OS except Win7 minus the 
-// platform_update.  In that scenario, we will save a reference to the 
-// ID3D11DeviceContext object instead, but store it and wrap it in HackerContext.
-// 
-// Specifically decided to not name everything *1, because frankly that is 
-// was an awful choice on Microsoft's part to begin with.  Meaningless number
-// completely unrelated to version/revision or functionality.  Bad.
-// We will use the *1 notation for object names that are specific types,
-// like the mOrigContext1 to avoid misleading types.
-//
-// Any HackerDevice will be the superset object ID3D11DeviceContext1 in all cases
-// except for Win7 missing the evil platform_update.
+namespace xxmi::d3d11 {
 
-// Hierarchy:
-//  HackerContext <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
+class D3D11Device;
 
-class DECLSPEC_UUID("A3046B1E-336B-4D90-9FD6-234BC09B8687") HackerContext : public ID3D11DeviceContext1
+// XXMI COM wrapper for ID3D11DeviceContext1.
+
+class DECLSPEC_UUID("A3046B1E-336B-4D90-9FD6-234BC09B8687") D3D11Context : public ID3D11DeviceContext1
 {
 private:
 	ID3D11Device1 *mOrigDevice1;
 	ID3D11DeviceContext1 * _orig;
-	HackerDevice *mHackerDevice;
+	D3D11Device *mDevice;
 
 	LONG _ref = 1;
 
@@ -146,9 +121,9 @@ private:
 	UINT mCurrentPSUAVStartSlot;
 	UINT mCurrentPSNumUAVs;
 
-	HackerInputLayout* mCurrentInputLayout;
-	HackerInputLayout* mOriginalInputLayout;
-	HackerInputLayout* mOverrideInputLayout;
+	D3D11InputLayout* mCurrentInputLayout;
+	D3D11InputLayout* mOriginalInputLayout;
+	D3D11InputLayout* mOverrideInputLayout;
 
 	InitialTexturesSnapshot mInitialTexturesSnapshot;
 
@@ -162,7 +137,7 @@ private:
 
 	FlatHashMap<UINT, ID3D11Buffer*> mReadbackBuffers = FlatHashMap<UINT, ID3D11Buffer*>(64);
 
-	// These private methods are utility routines for HackerContext.
+	// These private methods are utility routines for D3D11Context.
 	void BeforeDraw(DrawContext &data);
 	void AfterDraw(DrawContext &data);
 	bool BeforeDispatch(DispatchContext *context);
@@ -181,7 +156,7 @@ private:
 	bool MapDenyCPURead(ID3D11Resource *pResource, UINT Subresource,
 			D3D11_MAP MapType, UINT MapFlags,
 			D3D11_MAPPED_SUBRESOURCE *pMappedResource);
-	bool MapTrackRegionHashes(ID3D11Resource* pResource, D3D11_MAP MapType, D3D11_RESOURCE_DIMENSION* dim);
+	bool MapTrackRegionHashes(ID3D11Resource* pResource, D3D11_MAP MapType, const D3D11_RESOURCE_DIMENSION* dim);
 	void TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
 		UINT Subresource, D3D11_MAP MapType, UINT MapFlags,
 		D3D11_MAPPED_SUBRESOURCE *pMappedResource);
@@ -233,9 +208,8 @@ private:
 
 protected:
 	// Allow FrameAnalysisContext access to these as an interim measure
-	// until it has been further decoupled from HackerContext. Be wary of
-	// relying on these - they will be zero in release mode with no
-	// ShaderOverrides / ShaderRegex:
+	// until it has been further decoupled from D3D11Context.
+	// Be wary of relying on these - they will be zero in release mode with no ShaderOverrides / ShaderRegex:
 	UINT64 mCurrentVertexShader;
 	UINT64 mCurrentHullShader;
 	UINT64 mCurrentDomainShader;
@@ -246,14 +220,14 @@ protected:
 public:
 	// Takes ownership of one reference to pContext1.
 	// The caller must not release that reference after a successful call.
-	static HackerContext* Create(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, HackerDevice* pHackerDevice, bool immediate);
+	static D3D11Context* Create(ID3D11Device1* pDevice1, ID3D11DeviceContext1* pContext1, D3D11Device* pDevice, bool immediate);
 
-	HackerContext(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
-	virtual ~HackerContext();
+	D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1);
+	virtual ~D3D11Context();
 
-	void SetHackerDevice(HackerDevice *pDevice);
+	void SetD3D11Device(D3D11Device *pDevice);
 	void ReleaseDeviceReference();
-	HackerDevice* GetHackerDevice();
+	D3D11Device* GetD3D11Device();
 	void Bind3DMigotoResources();
 	void InitIniParams();
 	ID3D11DeviceContext1* GetPassThroughOrigContext1();
@@ -271,7 +245,7 @@ public:
 
 	ID3D11Buffer* GetReadbackBuffer(UINT size);
 
-	void DeferInputLayoutOverride(HackerInputLayout* pInputLayout);
+	void DeferInputLayoutOverride(D3D11InputLayout* pInputLayout);
 	void OverrideInputLayout();
 	void RestoreInputLayout();
 
@@ -1351,3 +1325,5 @@ public:
 
 	unsigned short _interface_version = 1;
 };
+
+}

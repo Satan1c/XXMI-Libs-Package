@@ -1,4 +1,4 @@
-#include <util.h>
+#include "Graphics/DirectX11/util.h"
 
 #include <sddl.h>
 #include <io.h>
@@ -7,13 +7,21 @@
 #include <shellscalingapi.h>
 #include <chrono>
 
+#include "Core/Text.h"
+
 // FIXME: Move any dependencies from these headers into common:
-#if MIGOTO_DX == 9
-#include "DirectX9\Overlay.h"
-#elif MIGOTO_DX == 11
-#include "DirectX11\HackerDevice.h"
-#include "DirectX11\HackerContext.h"
-#endif // MIGOTO_DX
+#include "Graphics/DirectX11/D3D11Device.h"
+#include "Graphics/DirectX11/D3D11Context.h"
+
+// This critical section must be held to avoid race conditions when creating any resource.
+// The nvapi functions used to set the resource creation mode affect global state.
+// If multiple threads create resources simultaneously,
+// a StereoMode override or stereo/mono copy on one thread could affect another.
+// This should be taken before setting the surface creation mode,
+// and released only after it has been restored.
+// If the creation mode is not being set,
+// it should still be taken around the actual CreateXXX call.
+CRITICAL_SECTION resource_creation_mode_lock;
 
 // Sometimes game directories get funny permissions that cause us problems. I
 // have no clue how or why this happens, and the usual way to deal with it is
@@ -40,7 +48,7 @@ static SECURITY_ATTRIBUTES* init_security_attributes(SECURITY_ATTRIBUTES *sa)
 {
 	sa->nLength = sizeof(SECURITY_ATTRIBUTES);
 	sa->bInheritHandle = FALSE;
-	sa->lpSecurityDescriptor = NULL;
+	sa->lpSecurityDescriptor = nullptr;
 
 	if (ConvertStringSecurityDescriptorToSecurityDescriptor(
 			L"D:" // Discretionary ACL
@@ -49,17 +57,17 @@ static SECURITY_ATTRIBUTES* init_security_attributes(SECURITY_ATTRIBUTES *sa)
 			L"(A;OICI;GA;;;AU)" // Allow full control to authenticated users (GRGWGX is not enough to delete contents?)
 			// Using "CO" for Creator/Owner instead of "AU" seems ineffective
 			L"(A;OICI;GA;;;BA)" // Allow full control to administrators
-			, SDDL_REVISION_1, &sa->lpSecurityDescriptor, NULL)) {
+			, SDDL_REVISION_1, &sa->lpSecurityDescriptor, nullptr)) {
 		return sa;
 	}
 
 	LogInfo("ConvertStringSecurityDescriptorToSecurityDescriptor failed\n");
-	return NULL;
+	return nullptr;
 }
 
 BOOL CreateDirectoryEnsuringAccess(LPCWSTR path)
 {
-	SECURITY_ATTRIBUTES sa, *psa = NULL;
+	SECURITY_ATTRIBUTES sa, *psa = nullptr;
 	BOOL ret = false;
 
 	psa = init_security_attributes(&sa);
@@ -75,19 +83,19 @@ BOOL CreateDirectoryEnsuringAccess(LPCWSTR path)
 // attributes. Supports write ("w") and append ("a") modes.
 errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wchar_t *mode)
 {
-	SECURITY_ATTRIBUTES sa, *psa = NULL;
-	HANDLE fh = NULL;
+	SECURITY_ATTRIBUTES sa, *psa = nullptr;
+	HANDLE fh = nullptr;
 	int fd = -1;
-	FILE *fp = NULL;
+	FILE *fp = nullptr;
 	int osf_flags = 0;
 	DWORD creation_disposition;
 
-	*pFile = NULL;
+	*pFile = nullptr;
 
-	if (wcsstr(mode, L"w") != NULL) {
+	if (wcsstr(mode, L"w") != nullptr) {
 		creation_disposition = CREATE_ALWAYS;
 	}
-	else if (wcsstr(mode, L"a") != NULL) {
+	else if (wcsstr(mode, L"a") != nullptr) {
 		creation_disposition = OPEN_ALWAYS;
 	}
 	else {
@@ -95,7 +103,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 		DoubleBeepExit();
 	}
 
-	if (wcsstr(mode, L"b") == NULL)
+	if (wcsstr(mode, L"b") == nullptr)
 		osf_flags |= _O_TEXT;
 
 	psa = init_security_attributes(&sa);
@@ -103,7 +111,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 	// CreateFile is used instead of _wfopen_s so we can supply our security
 	// attributes when creating the file. Convert the resulting HANDLE to a
 	// CRT file descriptor and then to a FILE* for normal stdio operations.
-	fh = CreateFile(filename, GENERIC_WRITE, 0, psa, creation_disposition, FILE_ATTRIBUTE_NORMAL, NULL);
+	fh = CreateFile(filename, GENERIC_WRITE, 0, psa, creation_disposition, FILE_ATTRIBUTE_NORMAL, nullptr);
 
 	LocalFree(sa.lpSecurityDescriptor);
 
@@ -119,7 +127,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 		return EIO;
 	}
 
-	if (wcsstr(mode, L"a") != NULL) {
+	if (wcsstr(mode, L"a") != nullptr) {
 		if (_lseeki64(fd, 0, SEEK_END) == -1) {
 			_close(fd);
 			return EIO;
@@ -148,11 +156,11 @@ void set_file_last_write_time(wchar_t *path, FILETIME *ftWrite, DWORD flags)
 {
 	HANDLE f;
 
-	f = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | flags, NULL);
+	f = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | flags, nullptr);
 	if (f == INVALID_HANDLE_VALUE)
 		return;
 
-	SetFileTime(f, NULL, NULL, ftWrite);
+	SetFileTime(f, nullptr, nullptr, ftWrite);
 	CloseHandle(f);
 }
 
@@ -185,22 +193,10 @@ std::string NameFromIID(IID id)
 	// FIXME: We should probably have these IIDs defined regardless of target
 	// to catch potential cases where multiple versions of 3DMigoto are
 	// coexisting and the devices get mixed up
-#if MIGOTO_DX == 11
-	if (IID_HackerDevice == id)
-		return "HackerDevice";
-	if (IID_HackerContext == id)
-		return "HackerContext";
-#elif MIGOTO_DX == 9
-	// FIXME: DX9 GUIDs are not using the correct macros, and need verification
-	// that they haven't been copy + pasted
-	//if (IID_D3D9Wrapper_IDirect3DDevice9 == id)
-	//	return "3DMigotoDevice9";
-#endif
-
-#ifdef _D3D9_H_
-	if (__uuidof(IDirect3DDevice9) == id)
-		return "IDirect3DDevice9";
-#endif // _D3D9_H_
+	if (IID_D3D11Device == id)
+		return "D3D11Device";
+	if (IID_D3D11Context == id)
+		return "D3D11Context";
 
 #ifdef __d3d10_h__
 	if (__uuidof(ID3D10Multithread) == id)
@@ -318,8 +314,7 @@ std::string NameFromIID(IID id)
 	wchar_t wiid[128];
 	if (SUCCEEDED(StringFromGUID2(id, wiid, 128)))
 	{
-		std::wstring convert = std::wstring(wiid);
-		iidString = std::string(convert.begin(), convert.end());
+		iidString = xxmi::narrow_low_bytes(wiid);
 	}
 	else
 	{
@@ -331,7 +326,7 @@ std::string NameFromIID(IID id)
 
 static void WarnIfConflictingFileExists(wchar_t *path, wchar_t *conflicting_path, const char *message)
 {
-	DWORD attrib = GetFileAttributes(conflicting_path);
+	const DWORD attrib = GetFileAttributes(conflicting_path);
 
 	if (attrib == INVALID_FILE_ATTRIBUTES)
 		return;
@@ -388,12 +383,12 @@ float get_effective_dpi()
 		// from the command line the error message doesn't really tell them
 		// what's actually wrong). Try to load it dynamically, and if it isn't
 		// available fall back to other methods to get the DPI.
-		HMODULE libShcore = LoadLibraryA("Shcore.dll");
+		const HMODULE libShcore = LoadLibraryA("Shcore.dll");
 		if (libShcore) {
 			fnGetDpiForMonitor = (tGetDpiForMonitor)GetProcAddress(libShcore, "GetDpiForMonitor");
 			fnGetProcessDpiAwareness = (tGetProcessDpiAwareness)GetProcAddress(libShcore, "GetProcessDpiAwareness");
 		}
-		HMODULE libUser32 = LoadLibraryA("user32.dll");
+		const HMODULE libUser32 = LoadLibraryA("user32.dll");
 		if (libUser32)
 			fnSetThreadDpiAwarenessContext = (tSetThreadDpiAwarenessContext)GetProcAddress(libUser32, "SetThreadDpiAwarenessContext");
 		if (!fnGetDpiForMonitor)
@@ -402,7 +397,7 @@ float get_effective_dpi()
 			LogInfo("Obsolete Windows version, SetThreadDpiAwarenessContext() unavailable, effective_dpi will be at the mercy of the process DPI awareness\n");
 		if (fnGetProcessDpiAwareness) {
 			PROCESS_DPI_AWARENESS awareness;
-			fnGetProcessDpiAwareness(NULL, &awareness);
+			fnGetProcessDpiAwareness(nullptr, &awareness);
 			LogInfo("Process DPI Awareness: %u\n", awareness);
 		}
 		init_done = true;
@@ -410,8 +405,8 @@ float get_effective_dpi()
 
 	if (fnGetDpiForMonitor) {
 		HMONITOR mon;
-		if (G->hWnd)
-			mon = MonitorFromWindow(G->hWnd, MONITOR_DEFAULTTONEAREST);
+		if (G->runtime_win32.hWnd)
+			mon = MonitorFromWindow(G->runtime_win32.hWnd, MONITOR_DEFAULTTONEAREST);
 		else
 			mon = MonitorFromPoint(POINT{ 0,0 }, MONITOR_DEFAULTTOPRIMARY);
 		UINT x = 0, y = 0;
@@ -465,44 +460,6 @@ float get_effective_dpi()
 	return fret;
 }
 
-#if MIGOTO_DX == 9
-void save_om_state(IDirect3DDevice9 *device, struct OMState *state)
-{
-	DWORD i;
-
-	// OMGetRenderTargetAndUnorderedAccessViews is a poorly designed API as
-	// to use it properly to get all RTVs and UAVs we need to pass it some
-	// information that we don't know. So, we have to do a few extra steps
-	// to find that info.
-	D3DCAPS9 caps;
-	device->GetDeviceCaps(&caps);
-	if (state->rtvs.size() != caps.NumSimultaneousRTs)
-		state->rtvs.resize(caps.NumSimultaneousRTs);
-	state->NumRTVs = 0;
-	for (i = 0; i < caps.NumSimultaneousRTs; i++) {
-		IDirect3DSurface9 *rt = NULL;
-		device->GetRenderTarget(i, &rt);
-		state->rtvs[i] = rt;
-		if (rt) {
-			state->NumRTVs = i + 1;
-		}
-	}
-	device->GetDepthStencilSurface(&state->dsv);
-}
-
-void restore_om_state(IDirect3DDevice9 *device, struct OMState *state)
-{
-	UINT i;
-	for (i = 0; i < state->NumRTVs; i++) {
-		device->SetRenderTarget(i, state->rtvs[i]);
-		if (state->rtvs[i])
-			state->rtvs[i]->Release();
-	}
-	device->SetDepthStencilSurface(state->dsv);
-	if (state->dsv)
-		state->dsv->Release();
-}
-#elif MIGOTO_DX == 11
 void save_om_state(ID3D11DeviceContext *context, struct OMState *state)
 {
 	int i;
@@ -528,7 +485,7 @@ void save_om_state(ID3D11DeviceContext *context, struct OMState *state)
 
 	// Finally get all the UAVs. Since we already retrieved the RTVs and
 	// DSV we can skip getting them:
-	context->OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, state->UAVStartSlot, state->NumUAVs, state->uavs);
+	context->OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, state->UAVStartSlot, state->NumUAVs, state->uavs);
 }
 
 void restore_om_state(ID3D11DeviceContext *context, struct OMState *state)
@@ -578,7 +535,7 @@ static DWORD WINAPI crash_handler_switch_to_window(_In_ LPVOID lpParameter)
 		LogInfo("Attempting emergency switch to windowed mode on swap chain %p\n",
 				last_fullscreen_swap_chain);
 
-		last_fullscreen_swap_chain->SetFullscreenState(FALSE, NULL);
+		last_fullscreen_swap_chain->SetFullscreenState(FALSE, nullptr);
 		//last_fullscreen_swap_chain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
 	}
 
@@ -635,7 +592,7 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 	// this could fail - if we really want a robust crash handler we could
 	// bring in something like breakpad
 
-	ltime = time(NULL);
+	ltime = time(nullptr);
 	localtime_s(&timestruct, &ltime);
 	wcsftime(path, MAX_PATH, L"3DM-%Y%m%d%H%M%S.dmp", &timestruct);
 
@@ -644,7 +601,7 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 	EnterCriticalSectionPretty(&crash_handler_lock);
 
 	auto fp = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ,
-			0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+			0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (fp != INVALID_HANDLE_VALUE) {
 		LogInfo("Writing minidump to %S...\n", path);
 
@@ -652,7 +609,7 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 			{ GetCurrentThreadId(), ExceptionInfo, FALSE };
 
 		if (MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(),
-				fp, MiniDumpWithHandleData, &dump_info, NULL, NULL))
+				fp, MiniDumpWithHandleData, &dump_info, nullptr, nullptr))
 			LogInfo("Succeeded\n");
 		else
 			LogInfo("Failed :(\n");
@@ -745,85 +702,12 @@ void install_crash_handler(int level)
 	LogInfo("  > Installed 3DMigoto crash handler, previous exception filter: %p, previous error mode: %x\n",
 			old_handler, old_mode);
 }
-#endif
-
-uint32_t popcount(uint32_t x)
-{
-	uint32_t count = 0;
-	while (x) {
-		x &= (x - 1); // Clears the lowest set bit.
-		count++;
-	}
-	return count;
-}
-
-static uint32_t random_call_counter = 0;
-
-static uint32_t hash32(uint32_t x)
-{
-	x ^= x >> 16;
-	x *= 0x7feb352d;
-	x ^= x >> 15;
-	x *= 0x846ca68b;
-	x ^= x >> 16;
-	return x;
-}
-
-float random(float max)
-{
-	if (max == 0.0f)
-		return 0.0f;
-
-	float sign = max < 0.0f ? -1.0f : 1.0f;
-	max = fabs(max);
-
-	uint32_t seed = G->frame_no;
-	seed += 0x9e3779b9 * random_call_counter++;
-	seed ^= static_cast<uint32_t>(G->gSystemTickCount);
-
-	uint32_t value = hash32(seed);
-
-	float normalized = (value & 0x00ffffff) / 16777216.0f;
-
-	return normalized * max * sign;
-}
 
 uint64_t GetSystemTicks()
 {
 	return std::chrono::duration_cast<std::chrono::microseconds>(
 		std::chrono::steady_clock::now().time_since_epoch()
 	).count();
-}
-
-void FPSCounter::Update(uint64_t system_tick_count)
-{
-	if (!m_initialized)
-	{
-		m_last_tick = system_tick_count;
-		m_initialized = true;
-		return;
-	}
-
-	const uint64_t delta = system_tick_count - m_last_tick;
-	m_last_tick = system_tick_count;
-
-	// Ignore zero frame times and long pauses.
-	if (delta == 0 || delta > m_max_delta)
-		return;
-
-	const float frame_time = delta / 1'000'000.0f;
-
-	if (m_average_frame_time == 0.0f)
-		m_average_frame_time = frame_time;
-	else
-		m_average_frame_time += (frame_time - m_average_frame_time) * m_smoothing;
-
-	m_fps = static_cast<float>(1.0f / m_average_frame_time);
-}
-
-float FPSCounter::GetFPS() const
-{
-	return m_fps;
 }
 
 bool iequals(std::string_view a, std::string_view b) noexcept

@@ -9,13 +9,13 @@
 #include "SimpleMath.h"
 #include "SpriteBatch.h"
 
-#include "log.h"
-#include "version.h"
-#include "Globals.h"
+#include "Core/Logging/log.h"
+#include "Graphics/Common/version.h"
+#include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 
-#include "HackerDevice.h"
-#include "HackerContext.h"
+#include "Graphics/DirectX11/D3D11Device.h"
+#include "Graphics/DirectX11/D3D11Context.h"
 
 #include <stdexcept>
 
@@ -75,20 +75,20 @@ struct LogLevelParams log_levels[] = {
 const int maxstring = 1024;
 
 
-Overlay::Overlay(HackerDevice *pDevice, HackerContext *pContext, IDXGISwapChain *pSwapChain)
+Overlay::Overlay(xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *pContext, IDXGISwapChain *pSwapChain)
 {
 	LogInfo("Overlay::Overlay created for %p\n", pSwapChain);
-	LogInfo("  on HackerDevice: %p, HackerContext: %p\n", pDevice, pContext);
+	LogInfo("  on D3D11Device: %p, D3D11Context: %p\n", pDevice, pContext);
 
 	// Drawing environment for this swap chain. This is the game environment.
-	// These should specifically avoid Hacker* objects, to avoid object
-	// callbacks or other problems. We just want to draw here, nothing tricky.
-	mHackerDevice = pDevice;
-	mHackerContext = pContext;
+	// These should specifically avoid D3D11* objects,
+	// to avoid object callbacks or other problems. We just want to draw here, nothing tricky.
+	mDevice = pDevice;
+	mContext = pContext;
 	mOrigSwapChain = pSwapChain;
 
 	// Must use trampoline context to prevent 3DMigoto hunting its own overlay:
-	mOrigDevice = mHackerDevice->GetPassThroughOrigDevice1();
+	mOrigDevice = mDevice->GetPassThroughOrigDevice1();
 	mOrigContext = pContext->GetPassThroughOrigContext1();
 
 	// The courierbold.spritefont is now included as binary resource data attached
@@ -97,7 +97,7 @@ Overlay::Overlay(HackerDevice *pDevice, HackerContext *pContext, IDXGISwapChain 
 	// handle by address to ensure we don't get some other d3d11.dll, which
 	// is of particular importance when we are injected into a Windows
 	// Store app and may not even be called that ourselves.
-	HMODULE handle = NULL;
+	HMODULE handle = nullptr;
 	GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
 			| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 			(LPCWSTR)LogOverlay, &handle);
@@ -174,18 +174,17 @@ Overlay::Overlay(HackerDevice *pDevice, HackerContext *pContext, IDXGISwapChain 
 	// now, so this is technically unecessary, but since the overlay code
 	// still accesses these it is more safer to leave this in place (more
 	// resistant to code changes in the swap chain breaking this).
-	mHackerDevice->AddRef();
-	mHackerContext->AddRef();
+	mDevice->AddRef();
+	mContext->AddRef();
 }
 
 Overlay::~Overlay()
 {
 	LogInfo("Overlay::~Overlay deleted for SwapChain %p\n", mOrigSwapChain);
 	// We Release the same interface we called AddRef on, and we use the
-	// Hacker interfaces to make sure that our cleanup code is run if this
-	// is the last reference.
-	mHackerContext->Release();
-	mHackerDevice->Release();
+	// D3D11 interfaces to make sure that our cleanup code is run if this is the last reference.
+	mContext->Release();
+	mDevice->Release();
 }
 
 
@@ -468,7 +467,7 @@ HRESULT Overlay::InitDrawState()
 
 	// use the back buffer address to create the render target
 	ID3D11RenderTargetView *backbuffer;
-	hr = mOrigDevice->CreateRenderTargetView(pBackBuffer, NULL, &backbuffer);
+	hr = mOrigDevice->CreateRenderTargetView(pBackBuffer, nullptr, &backbuffer);
 
 	pBackBuffer->Release();
 
@@ -476,7 +475,7 @@ HRESULT Overlay::InitDrawState()
 		return hr;
 
 	// set the first render target as the back buffer, with no stencil
-	mOrigContext->OMSetRenderTargets(1, &backbuffer, NULL);
+	mOrigContext->OMSetRenderTargets(1, &backbuffer, nullptr);
 
 	// Holding onto a view of the back buffer can cause a crash on
 	// ResizeBuffers, so it is very important we release it here - it will
@@ -569,21 +568,21 @@ static void CreateShaderCountString(wchar_t *counts)
 	// shaderhacking. VS and PS are the absolute most important, CS is
 	// pretty important, GS and DS show up from time to time and HS is not
 	// important at all since we have never needed to fix one.
-	AppendShaderText(counts, L"VS", G->mSelectedVertexShaderPos, G->mVisitedVertexShaders.size());
-	AppendShaderText(counts, L"PS", G->mSelectedPixelShaderPos, G->mVisitedPixelShaders.size());
-	AppendShaderText(counts, L"CS", G->mSelectedComputeShaderPos, G->mVisitedComputeShaders.size());
-	AppendShaderText(counts, L"GS", G->mSelectedGeometryShaderPos, G->mVisitedGeometryShaders.size());
-	AppendShaderText(counts, L"DS", G->mSelectedDomainShaderPos, G->mVisitedDomainShaders.size());
-	AppendShaderText(counts, L"HS", G->mSelectedHullShaderPos, G->mVisitedHullShaders.size());
-	if (G->mSelectedVertexBuffer != -1 || G->gSelectedVertexBufferSlotId != -1) {
+	AppendShaderText(counts, L"VS", G->hunting.mSelectedVertexShaderPos, G->hunting.mVisitedVertexShaders.size());
+	AppendShaderText(counts, L"PS", G->hunting.mSelectedPixelShaderPos, G->hunting.mVisitedPixelShaders.size());
+	AppendShaderText(counts, L"CS", G->hunting.mSelectedComputeShaderPos, G->hunting.mVisitedComputeShaders.size());
+	AppendShaderText(counts, L"GS", G->hunting.mSelectedGeometryShaderPos, G->hunting.mVisitedGeometryShaders.size());
+	AppendShaderText(counts, L"DS", G->hunting.mSelectedDomainShaderPos, G->hunting.mVisitedDomainShaders.size());
+	AppendShaderText(counts, L"HS", G->hunting.mSelectedHullShaderPos, G->hunting.mVisitedHullShaders.size());
+	if (G->hunting.mSelectedVertexBuffer != -1 || G->hunting.gSelectedVertexBufferSlotId != -1) {
 		wchar_t osdString[maxstring];
-		swprintf_s(osdString, maxstring, (G->gSelectedVertexBufferSlotId == -1) ? L"VB" : L"VB%u", G->gSelectedVertexBufferSlotId);
-		AppendShaderText(counts, osdString, G->mSelectedVertexBufferPos, G->mVisitedVertexBuffers.size());
+		swprintf_s(osdString, maxstring, (G->hunting.gSelectedVertexBufferSlotId == -1) ? L"VB" : L"VB%u", G->hunting.gSelectedVertexBufferSlotId);
+		AppendShaderText(counts, osdString, G->hunting.mSelectedVertexBufferPos, G->hunting.mVisitedVertexBuffers.size());
 	}
-	if (G->mSelectedIndexBuffer != -1)
-		AppendShaderText(counts, L"IB", G->mSelectedIndexBufferPos, G->mVisitedIndexBuffers.size());
-	if (G->mSelectedRenderTarget != (ID3D11Resource *)-1)
-		AppendShaderText(counts, L"RT", G->mSelectedRenderTargetPos, G->mVisitedRenderTargets.size());
+	if (G->hunting.mSelectedIndexBuffer != -1)
+		AppendShaderText(counts, L"IB", G->hunting.mSelectedIndexBufferPos, G->hunting.mVisitedIndexBuffers.size());
+	if (G->hunting_d3d11.mSelectedRenderTarget != reinterpret_cast<ID3D11Resource *>(-1))
+		AppendShaderText(counts, L"RT", G->hunting.mSelectedRenderTargetPos, G->hunting_d3d11.mVisitedRenderTargets.size());
 }
 
 
@@ -593,7 +592,7 @@ static void CreateShaderCountString(wchar_t *counts)
 
 static bool FindInfoText(wchar_t *info, UINT64 selectedShader)
 {
-	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> loaded : G->mReloadedShaders)
+	for (const pair<ID3D11DeviceChild *, OriginalShaderInfo> loaded : G->shaders_d3d11.mReloadedShaders)
 	{
 		if ((loaded.second.hash == selectedShader) && !loaded.second.infoText.empty())
 		{
@@ -655,25 +654,25 @@ void Overlay::DrawShaderInfoLine(const char *type, UINT64 selectedShader, float 
 		if (selectedShader == -1)
 			return;
 
-		if (G->verbose_overlay)
+		if (G->hunting.verbose_overlay)
 			swprintf_s(osdString, maxstring, L"%S %016llx:", type, selectedShader);
 		else
 			swprintf_s(osdString, maxstring, L"%S:", type);
 
-		if (!FindInfoText(osdString, selectedShader) && !G->verbose_overlay)
+		if (!FindInfoText(osdString, selectedShader) && !G->hunting.verbose_overlay)
 			return;
 	} else {
-		if (selectedShader == 0xffffffff || !G->verbose_overlay)
+		if (selectedShader == 0xffffffff || !G->hunting.verbose_overlay)
 			return;
 
 		DrawCallInfo* drawInfo;
 
 		if (strcmp(type, "VB") == 0) {
-			drawInfo = &G->gSelectedVertexBufferDrawInfo;
-			uint32_t fallback_slot_id = G->gSelectedVertexBufferSlotId >= 0 ? G->gSelectedVertexBufferSlotId : 0;
-			swprintf_s(osdString, maxstring, L"%S%s %08llx", type, FormatSet(G->gVisitedVertexBufferSlotIds, L"/", fallback_slot_id).c_str(), selectedShader);
+			drawInfo = &G->hunting_d3d11.gSelectedVertexBufferDrawInfo;
+			const uint32_t fallback_slot_id = G->hunting.gSelectedVertexBufferSlotId >= 0 ? G->hunting.gSelectedVertexBufferSlotId : 0;
+			swprintf_s(osdString, maxstring, L"%S%s %08llx", type, FormatSet(G->hunting.gVisitedVertexBufferSlotIds, L"/", fallback_slot_id).c_str(), selectedShader);
 		} else {
-			drawInfo = &G->gSelectedIndexBufferDrawInfo;
+			drawInfo = &G->hunting_d3d11.gSelectedIndexBufferDrawInfo;
 			swprintf_s(osdString, maxstring, L"%S %08llx", type, selectedShader);
 		}
 
@@ -687,7 +686,7 @@ void Overlay::DrawShaderInfoLine(const char *type, UINT64 selectedShader, float 
 
 	strSize = mFont->MeasureString(osdString);
 
-	if (!G->verbose_overlay)
+	if (!G->hunting.verbose_overlay)
 		x = std::max(float(mResolution.x - strSize.x) / 2.0f, 0.0f);
 
 	textPosition = Vector2(x, *y);
@@ -703,17 +702,17 @@ void Overlay::DrawShaderInfoLines(float *y)
 	// purposes). Since these only show up while hunting, it is better to
 	// have them reflect the actual order that they are run in. The summary
 	// line can stay in order of importance since it is always shown.
-	DrawShaderInfoLine("VB", G->mSelectedVertexBuffer, y, false);
-	DrawShaderInfoLine("IB", G->mSelectedIndexBuffer, y, false);
-	DrawShaderInfoLine("VS", G->mSelectedVertexShader, y, true);
-	DrawShaderInfoLine("HS", G->mSelectedHullShader, y, true);
-	DrawShaderInfoLine("DS", G->mSelectedDomainShader, y, true);
-	DrawShaderInfoLine("GS", G->mSelectedGeometryShader, y, true);
-	DrawShaderInfoLine("PS", G->mSelectedPixelShader, y, true);
-	DrawShaderInfoLine("CS", G->mSelectedComputeShader, y, true);
+	DrawShaderInfoLine("VB", G->hunting.mSelectedVertexBuffer, y, false);
+	DrawShaderInfoLine("IB", G->hunting.mSelectedIndexBuffer, y, false);
+	DrawShaderInfoLine("VS", G->hunting.mSelectedVertexShader, y, true);
+	DrawShaderInfoLine("HS", G->hunting.mSelectedHullShader, y, true);
+	DrawShaderInfoLine("DS", G->hunting.mSelectedDomainShader, y, true);
+	DrawShaderInfoLine("GS", G->hunting.mSelectedGeometryShader, y, true);
+	DrawShaderInfoLine("PS", G->hunting.mSelectedPixelShader, y, true);
+	DrawShaderInfoLine("CS", G->hunting.mSelectedComputeShader, y, true);
 	// FIXME? This one is stored as a handle, not a hash:
-	if (G->mSelectedRenderTarget != (ID3D11Resource *)-1)
-		DrawShaderInfoLine("RT", GetOrigResourceHash(G->mSelectedRenderTarget), y, false);
+	if (G->hunting_d3d11.mSelectedRenderTarget != reinterpret_cast<ID3D11Resource *>(-1))
+		DrawShaderInfoLine("RT", GetOrigResourceHash(G->hunting_d3d11.mSelectedRenderTarget), y, false);
 }
 
 void Overlay::DrawNotices(float *y)
@@ -728,7 +727,7 @@ void Overlay::DrawNotices(float *y)
 
 	has_notice = false;
 	for (level = 0; level < NUM_LOG_LEVELS; level++) {
-		if (log_levels[level].hide_in_release && G->hunting == HUNTING_MODE_DISABLED)
+		if (log_levels[level].hide_in_release && G->hunting.hunting == HUNTING_MODE_DISABLED)
 			continue;
 
 		for (notice = notices.notices[level].begin(); notice != notices.notices[level].end() && displayed < MAX_SIMULTANEOUS_NOTICES; ) {
@@ -778,7 +777,7 @@ void Overlay::DrawProfiling(float *y)
 static void CreateInfoString(wchar_t* info)
 {
 	const wchar_t* marking_mode;
-	marking_mode = lookup_enum_name(MarkingModeNames, G->marking_mode);
+	marking_mode = lookup_enum_name(MarkingModeNames, G->hunting.marking_mode);
 
 	swprintf_s(info, maxstring, L"Shader Hunting Mode (marking: %ls)", marking_mode);
 }
@@ -788,7 +787,7 @@ void Overlay::DrawOverlay(void)
 	Profiling::State profiling_state;
 	HRESULT hr;
 
-	if (G->hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED && !has_notice && Profiling::mode == Profiling::Mode::NONE)
 		return;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
@@ -810,7 +809,7 @@ void Overlay::DrawOverlay(void)
 			Vector2 textPosition;
 			float y = 10.0f;
 
-			if (G->hunting == HUNTING_MODE_ENABLED) {
+			if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 				// Top of screen
 				CreateShaderCountString(osdString);
 				strSize = mFont->MeasureString(osdString);
@@ -854,7 +853,7 @@ void ClearNotices()
 {
 	int level;
 
-	if (notice_cleared_frame == G->frame_no)
+	if (notice_cleared_frame == G->timing.frame_no)
 		return;
 
 	EnterCriticalSectionPretty(&notices.lock);
@@ -862,7 +861,7 @@ void ClearNotices()
 	for (level = 0; level < NUM_LOG_LEVELS; level++)
 		notices.notices[level].clear();
 
-	notice_cleared_frame = G->frame_no;
+	notice_cleared_frame = G->timing.frame_no;
 	has_notice = false;
 
 	LeaveCriticalSection(&notices.lock);
@@ -870,7 +869,7 @@ void ClearNotices()
 
 void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 {
-	bool show_overlay_message = (level == LOG_INFO) || G->gShowWarnings;
+	const bool show_overlay_message = (level == LOG_INFO) || G->config.gShowWarnings;
 
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;
@@ -910,7 +909,7 @@ void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 // format string correctly and convert the result to a wide string.
 void LogOverlay(LogLevel level, const char *fmt, ...)
 {
-	bool show_overlay_message = (level == LOG_INFO) || G->gShowWarnings;
+	const bool show_overlay_message = (level == LOG_INFO) || G->config.gShowWarnings;
 
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;
@@ -926,7 +925,7 @@ void LogOverlay(LogLevel level, const char *fmt, ...)
 		return;
 	}
 
-	if (!log_levels[level].hide_in_release || G->hunting) {
+	if (!log_levels[level].hide_in_release || G->hunting.hunting) {
 		char amsg[maxstring];
 		wchar_t wmsg[maxstring];
 

@@ -11,7 +11,8 @@
 #include "hook_manager.hpp"
 //#include "addon_manager.hpp"
 
-#include "HackerDevice.h"
+#include "Graphics/DirectX11/D3D11Device.h"
+#include "Graphics/DirectX11/globals.h"
 
  // Only where _DEBUG_LAYER=1, typically debug builds.  Set the flags to
  // enable GPU debugging.  This makes the GPU dramatically slower but can
@@ -88,7 +89,7 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 
 	InitializeDLL();
 
-	if (!G->bIntendedTargetExe) {
+	if (!G->config.bIntendedTargetExe) {
 		reshade::log::message(reshade::log::level::info, "Not intended target exe, passing through to real DX");
 		LogInfo("   Not intended target exe, passing through to real DX\n");
 		return trampoline(pAdapter, DriverType, Software, Flags, pFeatureLevels, FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel, ppImmediateContext);
@@ -209,7 +210,7 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 	}
 
 	// Create device proxy unless this is a software device (used by D2D for example)
-	HackerDevice* device_proxy = nullptr;
+	xxmi::d3d11::D3D11Device* device_proxy = nullptr;
 	if (DriverType == D3D_DRIVER_TYPE_WARP || DriverType == D3D_DRIVER_TYPE_REFERENCE)
 	{
 		reshade::log::message(reshade::log::level::warning, "Skipping device because the driver type is 'D3D_DRIVER_TYPE_WARP' or 'D3D_DRIVER_TYPE_REFERENCE'.");
@@ -222,19 +223,19 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 	}
 	else
 	{
-		const HRESULT wrap_hr = HackerDevice::CreateOrGet(device, &device_proxy, adapter.get(), dxgi_device.get());
+		const HRESULT wrap_hr = xxmi::d3d11::D3D11Device::CreateOrGet(device, &device_proxy, adapter.get(), dxgi_device.get());
 		if (SUCCEEDED(wrap_hr) && device_proxy != nullptr)
 		{
-			// Drop the native output reference and replace it with the AddRef'd HackerDevice returned by CreateOrGet.
+			// Drop the native output reference and replace it with the AddRef'd D3D11Device returned by CreateOrGet.
 			device->Release();
 			device = device_proxy;
 
-			LogInfo("  HackerDevice %p created/retrieved for device %p\n", device_proxy, device_proxy->GetPassThroughOrigDevice1());
+			LogInfo("  D3D11Device %p created/retrieved for device %p\n", device_proxy, device_proxy->GetPassThroughOrigDevice1());
 		}
 		else
 		{
-			reshade::log::message(reshade::log::level::warning, "Unable to create HackerDevice (HRESULT %#x); passing through the native device.", wrap_hr);
-			LogInfo("  HackerDevice creation failed: %#x\n", wrap_hr);
+			reshade::log::message(reshade::log::level::warning, "Unable to create D3D11Device (HRESULT %#x); passing through the native device.", wrap_hr);
+			LogInfo("  D3D11Device creation failed: %#x\n", wrap_hr);
 		}
 //#if RESHADE_ADDON >= 2
 //		if (feature_level > orig_feature_level)
@@ -249,7 +250,7 @@ extern "C" HRESULT WINAPI D3D11CreateDeviceAndSwapChain(IDXGIAdapter *pAdapter, 
 
 		reshade::log::message(reshade::log::level::info, "Calling IDXGIFactory::CreateSwapChain:");
 
-		// XXMI: HackerSwapChain Entry Point
+		// XXMI: D3D11SwapChain Entry Point
 		hr = factory->CreateSwapChain(device, const_cast<DXGI_SWAP_CHAIN_DESC *>(pSwapChainDesc), ppSwapChain);
 	}
 

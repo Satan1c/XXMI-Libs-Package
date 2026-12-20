@@ -257,8 +257,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\D3D11ContextHunting.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ContextResources.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11CustomResource.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11CustomResourcePool.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayoutCache.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ResourceCreation.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11CustomShader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderBindings.cpp" />
@@ -468,7 +466,6 @@
     <ClInclude Include="..\..\Core\SlotCacheState.h" />
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h" />
     <ClInclude Include="..\..\Core\Commands\ResourceCommands.h" />
-    <ClInclude Include="..\..\Graphics\DirectX11\D3D11DispatchDevice.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\DrawCallInfo.h" />
     <ClInclude Include="..\..\Core\Input\InputActions.h" />
     <ClInclude Include="..\..\Core\Overrides\Overrides.h" />

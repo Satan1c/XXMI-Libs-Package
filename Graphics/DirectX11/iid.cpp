@@ -26,16 +26,15 @@
 #include <dxgi1_2.h>
 #include <d3d11_1.h>
 #include <dxgidebug.h>
-#include <d3d9.h>
 #include <d3d10_1.h>
 #include <d3d10shader.h>
 
-#include "log.h"
+#include "Core/Logging/log.h"
 
 // For 3DMigoto IIDs:
-#include "DirectX11/HackerDevice.h"
-#include "DirectX11/HackerContext.h"
-#include "DirectX11/FrameAnalysis.h"
+#include "Graphics/DirectX11/D3D11Device.h"
+#include "Graphics/DirectX11/D3D11Context.h"
+#include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 
 struct IID_name {
 	IID iid;
@@ -57,8 +56,8 @@ static const struct IID_name known_interfaces[] = {
 	IID(IUnknown),
 
 	// 3DMigoto interfaces:
-	IID(HackerDevice),
-	IID(HackerContext),
+	IID(D3D11Device),
+	IID(D3D11Context),
 	IID(FrameAnalysisContext),
 
 	// Third party tools:
@@ -96,38 +95,6 @@ static const struct IID_name known_interfaces[] = {
 	IID(IDXGISurface2),
 	IID(IDXGISwapChain),
 	IID(IDXGISwapChain1),
-
-	// D3D9 https://msdn.microsoft.com/en-us/library/windows/desktop/ff471470(v=vs.85).aspx
-	// ??? IID(ID3DXFile),
-	// ??? IID(ID3DXFileData),
-	// ??? IID(ID3DXFileEnumObject),
-	// ??? IID(ID3DXFileSaveData),
-	// ??? IID(ID3DXFileSaveObject),
-	IID(IDirect3D9),
-	IID(IDirect3DBaseTexture9),
-	IID(IDirect3DCubeTexture9),
-	IID(IDirect3DDevice9),
-	IID(IDirect3DIndexBuffer9),
-	IID(IDirect3DPixelShader9),
-	IID(IDirect3DQuery9),
-	IID(IDirect3DResource9),
-	IID(IDirect3DStateBlock9),
-	IID(IDirect3DSurface9),
-	IID(IDirect3DSwapChain9),
-	IID(IDirect3DTexture9),
-	IID(IDirect3DVertexBuffer9),
-	IID(IDirect3DVertexDeclaration9),
-	IID(IDirect3DVertexShader9),
-	IID(IDirect3DVolume9),
-	IID(IDirect3DVolumeTexture9),
-	// D3D9Ex
-	IID(IDirect3D9Ex),
-	IID(IDirect3D9ExOverlayExtension),
-	IID(IDirect3DAuthenticatedChannel9),
-	IID(IDirect3DCryptoSession9),
-	IID(IDirect3DDevice9Ex),
-	IID(IDirect3DDevice9Video),
-	IID(IDirect3DSwapChain9Ex),
 
 	// D3D10 https://msdn.microsoft.com/en-us/library/windows/desktop/bb205152(v=vs.85).aspx
 	IID(ID3D10BlendState),
@@ -255,7 +222,7 @@ static IUnknown* _check_interface(IUnknown *unknown, REFIID riid)
 		return test;
 	}
 
-	return NULL;
+	return nullptr;
 }
 
 bool check_interface_supported(IUnknown *unknown, REFIID riid)
@@ -270,7 +237,7 @@ static void check_interface(IUnknown *unknown, REFIID riid, const char *iid_name
 
 	if (test) {
 		// Check for violations of the COM identity rule, as that may
-		// interfere with our ability to locate our HackerObjects:
+		// interfere with our ability to locate our D3D11 objects:
 		// https://docs.microsoft.com/en-gb/windows/desktop/com/rules-for-implementing-queryinterface
 		canonical_test = _check_interface(test, IID_IUnknown);
 		if (canonical_test == canonical)

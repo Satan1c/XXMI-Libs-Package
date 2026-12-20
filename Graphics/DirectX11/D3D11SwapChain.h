@@ -1,41 +1,44 @@
 #pragma once
 
+#include "Graphics/DirectX11/D3D11Objects.h"
+
 #include <dxgi1_2.h>
 #include <dxgi1_3.h>
 #include <dxgi1_4.h>
 #include <dxgi1_5.h>
 
-#include "HackerDevice.h"
-#include "HackerContext.h"
-#include "Overlay.h"
+#include "Graphics/DirectX11/D3D11Context.h"
+#include "Graphics/DirectX11/Diagnostics/Overlay.h"
 
 
-// Forward references required because of circular references from the
-// other 'Hacker' objects.
+// Forward reference required because of circular references from the other D3D11 objects.
 
-class HackerDevice;
-class HackerContext;
 class Overlay;
 
 
 void InstallSetWindowPosHook();
 
+
+namespace xxmi::d3d11 {
+
+class D3D11Device;
+
 // -----------------------------------------------------------------------------
 // Hierarchy:
-//	HackerSwapChain -> IDXGISwapChain1 -> IDXGISwapChain -> IDXGIDeviceSubObject -> IDXGIObject -> IUnknown
+//	D3D11SwapChain -> IDXGISwapChain1 -> IDXGISwapChain -> IDXGIDeviceSubObject -> IDXGIObject -> IUnknown
 
-class DECLSPEC_UUID("08C5AD16-F33B-4391-BEDB-84241F88BB73") HackerSwapChain : public IDXGISwapChain4
+class DECLSPEC_UUID("08C5AD16-F33B-4391-BEDB-84241F88BB73") D3D11SwapChain : public IDXGISwapChain4
 {
 protected:
 	IDXGISwapChain1* _orig;
 	IDXGIFactory* mFactory;
-	HackerDevice *mHackerDevice;
-	HackerContext *mHackerContext;
+	D3D11Device *mDevice;
+	D3D11Context *mContext;
 
 public:
-	HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, HackerDevice *pDevice, HackerContext *pContext);
-	HackerSwapChain(IDXGIFactory *pFactory, IDXGISwapChain *pSwapChain, HackerDevice *pDevice, HackerContext *pContext);
-	~HackerSwapChain();
+	D3D11SwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, D3D11Device *pDevice, D3D11Context *pContext);
+	D3D11SwapChain(IDXGIFactory *pFactory, IDXGISwapChain *pSwapChain, D3D11Device *pDevice, D3D11Context *pContext);
+	~D3D11SwapChain();
 
 	IDXGISwapChain1* GetOrigSwapChain1();
 	void DrawOverlay();
@@ -109,5 +112,7 @@ private:
 	void on_present(UINT flags, [[maybe_unused]] const DXGI_PRESENT_PARAMETERS * params = nullptr);
 	void on_finish_present(HRESULT hr, UINT flags);
 };
+
+}
 
 bool ForceDisplayMode(DXGI_MODE_DESC *BufferDesc);

@@ -268,7 +268,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Variables/Variables.cpp"  "Core/Expressions/Expressions.cpp"  "Core/Expressions/Operands.cpp"
   "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX11/Commands/D3D11DrawHooks.cpp"  "Graphics/DirectX11/Commands/D3D11ScriptResources.cpp"
   "Graphics/DirectX11/Diagnostics/D3D11ContextHunting.cpp"  "Graphics/DirectX11/Resources/D3D11ContextResources.cpp"  "Graphics/DirectX11/Resources/D3D11CustomResource.cpp"
-  "Graphics/DirectX11/Resources/D3D11CustomResourcePool.cpp"  "Graphics/DirectX11/Resources/D3D11InputLayoutCache.cpp"  "Graphics/DirectX11/Resources/D3D11ResourceCreation.cpp"
+  "Graphics/DirectX11/Resources/D3D11ResourceCreation.cpp"
   "Graphics/DirectX11/Shaders/D3D11CustomShader.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderBindings.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderOverrides.cpp"
   "Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp"  "Script/Ini/IniProgram.cpp"  "Script/Ini/DxgiFormatNames.cpp"  "Script/Ini/ConstantsParse.cpp"  "Script/Ini/FilterSectionParse.cpp"  "Script/Ini/ResourceDataParse.cpp"  "Script/Ini/ResourceSectionParse.cpp"  "Script/Ini/ShaderOverrideParse.cpp"  "Script/Ini/TextureOverrideParse.cpp"  "Script/Host/IniHost.cpp"  "Graphics/DirectX11/Commands/D3D11ParseEnvironment.cpp"  "Graphics/DirectX11/Commands/D3D11CommandFactory.cpp"
   "Core/Hash.cpp"  "Core/PoolIndex.cpp"  "Core/Commands/ScriptCommands.cpp"

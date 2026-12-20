@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Graphics/DirectX11/D3D11Objects.h"
+
 #include <d3d11_1.h>
 #include <stdint.h>
 #include <tuple>
@@ -9,327 +11,18 @@
 #include <memory>
 #include <atomic>
 
-#include "util.h"
-#include "DrawCallInfo.h"
+#include "Core/ResourceRegions.h"
+#include "Core/Containers.h"
+#include "Core/FuzzyMatch.h"
+#include "Core/Hash.h"
+#include "../../../Script/Ini/CustomResourceDesc.h"
+#include "Graphics/DirectX11/util.h"
+#include "Graphics/DirectX11/DrawCallInfo.h"
 
-// A cache-friendly hash table implementation using:
-// - Contiguous storage(std::vector)
-// - Open addressing(linear probing)
-// - No per-element heap allocations
-//
-// Design goals :
-// - Minimize cache misses
-// - Avoid pointer chasing
-// - Provide predictable performance for real-time systems
-// - Keep implementation simple and deterministic
-//
-// Characteristics :
-// - Average O(1) lookup and insert
-// - High performance at moderate load factors(<= ~0.5 recommended)
-// - Rehashing is O(n) but infrequent if capacity is preallocated
-// - Supports backward-shift deletion
-//
-// Thread safety :
-// - Not thread-safe.
+// The cache-friendly hash table moved verbatim to Core/FlatHashMap.h;
+// this alias keeps every call site unchanged:
 template<typename K, typename V, typename Hasher = std::hash<K>>
-class FlatHashMap
-{
-public:
-	// Entry represents a single slot in the hash table.
-	// 'occupied' indicates whether the slot contains a valid key-value pair.
-	// Empty slots are treated as termination points during probing.
-	struct Entry {
-		K key;
-		V value;
-		uint32_t generation = 0;
-	};
-
-	static size_t NextPow2(size_t v)
-	{
-		if (v <= 1) return 1;
-		v--;
-		v |= v >> 1;
-		v |= v >> 2;
-		v |= v >> 4;
-		v |= v >> 8;
-		v |= v >> 16;
-		if constexpr (sizeof(size_t) == 8)
-			v |= v >> 32;
-		v++;
-		return v;
-	}
-
-	// Constructs the hash map with an initial capacity.
-	// - Capacity should ideally be a power of two for optimal performance
-	//
-	// - Larger initial capacity reduces need for rehashing
-	FlatHashMap(size_t initial_capacity = 1024)
-	{
-		initial_capacity = NextPow2(initial_capacity);
-		table.resize(initial_capacity);
-		mask = initial_capacity - 1;
-		count = 0;
-		current_generation = 1; // 0 reserved as "empty"
-	}
-
-	// Inserts or updates a key-value pair.
-	// Behavior:
-	// - If the key already exists, its value is updated
-	//
-	// - Otherwise, a new entry is inserted
-	//
-	// Performance:
-	// - Amortized O(1)
-	//
-	// - May trigger rehash if load factor exceeds threshold
-	inline void insert(const K& key, const V& value)
-	{
-		// Maintain load factor <= 0.5
-		if ((count * 2) >= table.size()) {
-			rehash(table.size() * 2);
-		}
-
-		size_t idx = hasher(key) & mask;
-
-		while (true)
-		{
-			Entry& e = table[idx];
-
-			// Empty slot (generation mismatch)
-			if (e.generation != current_generation) {
-				e.key = key;
-				e.value = value;
-				e.generation = current_generation;
-				++count;
-				return;
-			}
-
-			// Update existing
-			if (e.key == key) {
-				e.value = value;
-				return;
-			}
-
-			idx = (idx + 1) & mask;
-		}
-	}
-
-	// Finds a value by key.
-	// Returns:
-	// - true if found (value written to 'out')
-	//
-	// - false if not found
-	//
-	// Performance:
-	// - Average O(1)
-	//
-	// - Depends on load factor and clustering
-	inline bool find(const K& key, V& out) const
-	{
-		size_t idx = hasher(key) & mask;
-
-		// Probe sequence
-		while (true)
-		{
-			const Entry& e = table[idx];
-
-			// Empty slot to key not present
-			if (e.generation != current_generation)
-				return false;
-
-			if (e.key == key)
-			{
-				out = e.value;
-				return true;
-			}
-
-			idx = (idx + 1) & mask;
-		}
-	}
-
-	// Finds value by key (no copy, faster)
-	inline V* find_ptr(const K& key)
-	{
-		size_t idx = hasher(key) & mask;
-
-		while (true)
-		{
-			Entry& e = table[idx];
-
-			if (e.generation != current_generation)
-				return nullptr;
-
-			if (e.key == key)
-				return &e.value;
-
-			idx = (idx + 1) & mask;
-		}
-	}
-
-	// Erases a key using backward-shift deletion.
-	//
-	// Behavior:
-	// - Removes the key if found
-	//
-	// - Shifts subsequent entries backward to preserve probe chains
-	//
-	// Performance:
-	// - Average O(1)
-	//
-	// - Worst case O(cluster length)
-	inline bool erase(const K& key)
-	{
-		size_t idx = hasher(key) & mask;
-
-		// Find the entry
-		while (true)
-		{
-			Entry& e = table[idx];
-
-			if (e.generation != current_generation)
-				return false;
-
-			if (e.key == key)
-				break;
-
-			idx = (idx + 1) & mask;
-		}
-
-		// Remove and compact the cluster
-		size_t hole = idx;
-		size_t next = (hole + 1) & mask;
-
-		while (true)
-		{
-			Entry& e = table[next];
-
-			// End of cluster
-			if (e.generation != current_generation)
-			{
-				table[hole].generation = 0;
-				break;
-			}
-
-			// Determine the natural bucket of this entry
-			size_t ideal = hasher(e.key) & mask;
-
-			// Check if this entry can be moved into the hole.
-			//
-			// If its probe sequence crosses the hole, moving it back keeps lookup correctness.
-			bool should_move;
-
-			if (hole <= next)
-			{
-				// Normal non-wrapping case
-				should_move = (ideal <= hole) || (ideal > next);
-			}
-			else
-			{
-				// Wrapped cluster
-				should_move = (ideal <= hole) && (ideal > next);
-			}
-
-			if (should_move)
-			{
-				table[hole] = std::move(e);
-				hole = next;
-			}
-
-			next = (next + 1) & mask;
-		}
-
-		--count;
-		return true;
-	}
-
-	// Clears the hash map.
-	// Behavior:
-	// - Instead of touching memory, we just bump generation
-	//
-	// - Does NOT shrink capacity
-	//
-	// - Keeps allocated memory for reuse
-	//
-	// Performance:
-	// - O(1) clear
-	inline void clear()
-	{
-		++current_generation;
-		count = 0;
-
-		// Handle rare wraparound (very unlikely: 2^32 clears)
-		if (current_generation == 0)
-		{
-			// Full reset fallback
-			for (auto& e : table)
-				e.generation = 0;
-
-			current_generation = 1;
-		}
-	}
-
-	// Returns the number of active entries.
-	size_t size() const
-	{
-		return count;
-	}
-
-	// Returns the total capacity of the table.
-	size_t capacity() const
-	{
-		return table.size();
-	}
-
-	// Iterates over active entries.
-	template<typename F>
-	void for_each(F&& fn)
-	{
-		for (auto& e : table)
-		{
-			if (e.generation == current_generation)
-				fn(e.key, e.value);
-		}
-	}
-
-private:
-	std::vector<Entry> table; // Contiguous storage for cache efficiency
-	size_t count = 0;         // Number of active entries
-	size_t mask = 0;
-	uint32_t current_generation = 1;
-	Hasher hasher;
-
-	// Rehashes the table into a larger capacity.
-	// Complexity:
-	// - O(n)
-	//
-	// - Should happen infrequently if capacity is sized appropriately
-	void rehash(size_t new_capacity)
-	{
-		// Allocate new table
-		std::vector<Entry> old = std::move(table);
-
-		new_capacity = NextPow2(new_capacity);
-
-		table.clear();
-		table.resize(new_capacity);
-
-		mask = new_capacity - 1;
-		count = 0;
-
-		// Reset generation space
-		uint32_t old_generation = current_generation;
-		current_generation = 1;
-
-		// Reinsert all valid entries
-		for (auto& e : old)
-		{
-			if (e.generation == old_generation)
-			{
-				insert(e.key, e.value);
-			}
-		}
-	}
-};
+using FlatHashMap = xxmi::core::FlatHashMap<K, V, Hasher>;
 
 struct RegionHashKeyL2
 {
@@ -374,46 +67,19 @@ struct RegionHashKeyHasherL3
 	}
 };
 
-struct RegionHashesCache
-{
-	struct RegionCacheEntry {
-		uint32_t hash;
-		uint32_t version;
-	};
-public:
-	// Data cache invalidation step size in bytes.
-	// So, for page size of 256 and buffer size of 16MB we'll get 16MB/256=65536 page count.
-	// Page size of 256 looks like a good balance between invalidation precision and memory usage.
-	static constexpr UINT PAGE_SIZE = 256;
-	// How many region hashes we expect to use per page.
-	// Controls initial L2 cache size.
-	// So, for 2 hashes per page, page size of 256 and 65536 pages we'll get 65536/(256/2)=512 size.
-	// If we're interested in region hashes only as entry points, 512 unique IB/VB0 per 16MB should be a good start.
-	static constexpr UINT HASHES_PER_PAGE = 2;
-
-	void Initialize(size_t buffer_size);
-	void Add(const RegionHashKeyL2& key, uint32_t hash);
-	uint32_t Get(const RegionHashKeyL2& key);
-	size_t GetSize();
-	void Invalidate(UINT start, UINT end);
-	void Clear();
-
-private:
-	// Cache of per-region hashes for given buffer.
-	// Key = region offset, Value = CRC32 hash of that region.
-	// Avoids recomputing hashes for the same draw-call regions.
-	std::unique_ptr <FlatHashMap<RegionHashKeyL2, RegionCacheEntry, RegionHashKeyHasherL2>> cache;
-	std::vector<UINT> page_versions;
-	size_t data_size;
-};
+// Page-versioned region cache moved verbatim to Core/PageVersionedCache.h;
+// this alias keeps every call site
+// (Initialize/Add/Get/GetSize/Invalidate/Clear) unchanged.
+// Key and hasher stay on the backend side.
+using RegionHashesCache = xxmi::PageVersionedCache<RegionHashKeyL2, RegionHashKeyHasherL2>;
 
 struct TextureOverride;
 
 // TextureOverride lookup memoised per resource. The resource description
 // never changes, so only the per-draw context filter such as
 // match_index_count still runs on each lookup. Lists keep the order of the
-// uncached lookup: hash_matches points into G->mTextureOverrideMap and
-// fuzzy_matches is the matching subset of G->mFuzzyTextureOverrides.
+// uncached lookup: hash_matches points into G->shaders_d3d11.mTextureOverrideMap;
+// fuzzy_matches is the matching subset of G->shaders_d3d11.mFuzzyTextureOverrides.
 struct TextureOverrideCandidates
 {
 	std::vector<TextureOverride>* hash_matches = nullptr;
@@ -460,15 +126,12 @@ struct ResourceHandleInfo
 		D3D11_TEXTURE3D_DESC desc3D;
 	};
 
-	// Texture subresource tracking.
+	// Texture subresource tracking. Moved to Core/SubresourceTracking.h;
+	// methods forward to the embedded state.
 	// Indexed using D3D11CalcSubresource(mip, arraySlice, mip_levels).
-	// These are the actual dimensions of the created resource, not
-	// necessarily the values from the original creation descriptor.
-	UINT mip_levels = 0;
-	UINT array_size = 0;
-	uint64_t resource_generation = 0;
-	// One entry per subresource. Access only while G->mResourcesLock is held.
-	std::vector<uint64_t> subresource_generations;
+	// The counters are the actual dimensions of the created resource,
+	// not necessarily the values from the original creation descriptor.
+	xxmi::SubresourceTracking subresource_tracking;
 
 	void InitializeDataCache(size_t size, size_t offset = 0);
 	void SetDataCache(void* src, size_t size);
@@ -481,15 +144,42 @@ struct ResourceHandleInfo
 	void CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash);
 	uint32_t GetCachedRegionHash(const RegionHashKeyL2& key);
 
-	void InitializeSubresourceTracking(UINT mipLevels, UINT arraySize, bool dataUploaded = false);
-	void ProcessSubresourceUpdate(UINT subresource, bool fullSubresource, bool discard);
+	void InitializeSubresourceTracking(const UINT mipLevels, const UINT arraySize, const bool dataUploaded = false)
+	{
+		subresource_tracking.InitializeSubresourceTracking(mipLevels, arraySize, dataUploaded);
+	}
+
+	void ProcessSubresourceUpdate(const UINT subresource, const bool fullSubresource, const bool discard)
+	{
+		subresource_tracking.ProcessSubresourceUpdate(subresource, fullSubresource, discard);
+	}
+
 	void ProcessResourceCopy(const ResourceHandleInfo* srcInfo);
-	void ProcessSubresourceCopy(UINT dstSubresource, bool sourceInitialized, bool fullDestinationSubresource, bool discard = false);
-	void ProcessGenerateMips(UINT mostDetailedMip, UINT viewMipLevels, UINT firstArraySlice, UINT viewArraySize);
-	
-	bool IsSubresourceUploaded(UINT subresource) const;
-	uint64_t GetSubresourceGeneration(UINT subresource) const;
-	UINT GetSubresourceIndex(UINT mip, UINT arraySlice = 0) const;
+
+	void ProcessSubresourceCopy(const UINT dstSubresource, const bool sourceInitialized, const bool fullDestinationSubresource, const bool discard = false)
+	{
+		subresource_tracking.ProcessSubresourceCopy(dstSubresource, sourceInitialized, fullDestinationSubresource, discard);
+	}
+
+	void ProcessGenerateMips(const UINT mostDetailedMip, const UINT viewMipLevels, const UINT firstArraySlice, const UINT viewArraySize)
+	{
+		subresource_tracking.ProcessGenerateMips(mostDetailedMip, viewMipLevels, firstArraySlice, viewArraySize);
+	}
+
+	bool IsSubresourceUploaded(const UINT subresource) const
+	{
+		return subresource_tracking.IsSubresourceUploaded(subresource);
+	}
+
+	uint64_t GetSubresourceGeneration(const UINT subresource) const
+	{
+		return subresource_tracking.GetSubresourceGeneration(subresource);
+	}
+
+	UINT GetSubresourceIndex(const UINT mip, const UINT arraySlice = 0) const
+	{
+		return subresource_tracking.GetSubresourceIndex(mip, arraySlice);
+	}
 
 	UINT FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT min_mip_size, uint64_t min_generation);
 };
@@ -603,14 +293,13 @@ struct ResourceHashInfo
 
 typedef std::unordered_map<uint32_t, struct ResourceHashInfo> ResourceInfoMap;
 
-class HackerContext;
 class CustomResource;
 
 // This is a COM object that can be attached to a resource via
 // ID3D11DeviceChild::SetPrivateDataInterface(), so that when the resource is
 // released this class will be as well, giving us a way to reliably know when a
-// resource is released and purge it from G->mResources to make sure that if
-// the address is later reused we won't use stale data.
+// resource is released and purge it from G->resources_d3d11.mResources,
+// to make sure that if the address is later reused we won't use stale data.
 //
 // This approach is a bit of an experiment - we know the performance of
 // Set/GetPrivateData sucks and must be avoided in fast paths, but we never
@@ -648,12 +337,51 @@ uint32_t CalcTexture3DDataHash(const D3D11_TEXTURE3D_DESC *pDesc, const D3D11_SU
 ResourceHandleInfo* GetResourceHandleInfo(ID3D11Resource *resource);
 uint32_t GetOrigResourceHash(ID3D11Resource *resource);
 uint32_t GetResourceHash(ID3D11Resource *resource);
-static bool CacheBufferData(HackerContext* context, ID3D11Buffer* buffer, ResourceHandleInfo* info);
+static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, ResourceHandleInfo* info);
 void ClearResourceRegionHashCache(ID3D11Resource* resource);
-UINT GetVertexBufferRegionOffset(UINT stride, DrawCallInfo* call_info, UINT byte_offset);
-UINT GetIndexBufferRegionOffset(DXGI_FORMAT format, DrawCallInfo* call_info, UINT byte_offset);
-UINT GetIndexBufferRegionSize(DXGI_FORMAT format, DrawCallInfo* call_info);
-UINT GetVertexBufferRegionSize(UINT stride, DrawCallInfo* call_info);
+// The region math moved to Core/DrawRegionMath.h;
+// these thin forwards keep the D3D11-facing signatures (DrawCallInfo*,
+// DXGI_FORMAT) at the call sites.
+namespace resource_hash_detail {
+
+inline xxmi::DrawRegionInfo ToDrawRegionInfo(const DrawCallInfo* call_info)
+{
+	xxmi::DrawRegionInfo region;
+	region.VertexCount = call_info->VertexCount;
+	region.IndexCount = call_info->IndexCount;
+	region.FirstVertex = call_info->FirstVertex;
+	region.FirstIndex = call_info->FirstIndex;
+	return region;
+}
+
+inline bool IsR32UintFormat(const DXGI_FORMAT format)
+{
+	return format == DXGI_FORMAT_R32_UINT;
+}
+
+}
+
+inline UINT GetVertexBufferRegionOffset(const UINT stride, const DrawCallInfo* call_info, const UINT byte_offset)
+{
+	return xxmi::GetVertexBufferRegionOffset(stride, resource_hash_detail::ToDrawRegionInfo(call_info), byte_offset);
+}
+
+inline UINT GetIndexBufferRegionOffset(const DXGI_FORMAT format, const DrawCallInfo* call_info, const UINT byte_offset)
+{
+	return xxmi::GetIndexBufferRegionOffset(resource_hash_detail::IsR32UintFormat(format),
+		resource_hash_detail::ToDrawRegionInfo(call_info), byte_offset);
+}
+
+inline UINT GetVertexBufferRegionSize(const UINT stride, const DrawCallInfo* call_info)
+{
+	return xxmi::GetVertexBufferRegionSize(stride, resource_hash_detail::ToDrawRegionInfo(call_info));
+}
+
+inline UINT GetIndexBufferRegionSize(const DXGI_FORMAT format, const DrawCallInfo* call_info)
+{
+	return xxmi::GetIndexBufferRegionSize(resource_hash_detail::IsR32UintFormat(format),
+		resource_hash_detail::ToDrawRegionInfo(call_info));
+}
 
 void UpdateTextureSubresourceState(ID3D11Resource* resource, UINT subresource, bool fullSubresource, bool discard);
 void UpdateTextureResourceStateFromCopy(ID3D11Resource* dstResource, ID3D11Resource* srcResource);
@@ -670,25 +398,12 @@ void UpdateTextureSubresourceStateFromCopy(
 	const D3D11_BOX* pSrcBox,
 	UINT CopyFlags = 0);
 
-float BitCastToFloat(uint32_t bits);
-uint32_t BitCastToUint(float bits);
-uint64_t HashPointer(const void* p);
-uint32_t HashUnsigned32(uint32_t u);
-float EncodeFloat30(const uint32_t hash);
+// Grid packing and the spatial-distance math moved to Core/Hash.h:
+using GridPos = xxmi::core::GridPos;
 
-struct GridPos
-{
-	uint32_t x;
-	uint32_t y;
-	uint32_t z;
-};
-GridPos UnpackCellCoords(uint32_t packed);
-uint32_t SpatialDistanceChebyshev(const GridPos& a, const GridPos& b);
-
-uint32_t GetRegionHash(HackerContext* context, ID3D11Buffer* buffer, UINT offset, UINT size, CustomResource* custom_resource = nullptr);
-uint32_t GetSpatialHash(HackerContext* context, ID3D11Buffer* buffer, UINT offset_x, UINT offset_y, UINT offset_z, float cell_size = 0.125f, CustomResource* custom_resource = nullptr);
-bool GetDhash(HackerContext* context, ID3D11Resource* resource, UINT prefer_mip_size, bool rehash_updated_mip, uint64_t& out_hash, ID3D11View* view = nullptr);
-unsigned HammingDistance(uint64_t a, uint64_t b);
+uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset, UINT size, CustomResource* custom_resource = nullptr);
+uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset_x, UINT offset_y, UINT offset_z, float cell_size = 0.125f, CustomResource* custom_resource = nullptr);
+bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT prefer_mip_size, bool rehash_updated_mip, uint64_t& out_hash, ID3D11View* view = nullptr);
 
 void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
 		ID3D11Resource *src, UINT srcSubresource, char type,
@@ -764,96 +479,20 @@ enum class ResourceCPUAccessFlags {
 	READ    = 0x00020000,
 };
 SENSIBLE_ENUM(ResourceCPUAccessFlags);
-static EnumName_t<const wchar_t *, ResourceCPUAccessFlags> ResourceCPUAccessFlagNames[] = {
+static constexpr EnumName_t<const wchar_t *, ResourceCPUAccessFlags> ResourceCPUAccessFlagNames[] = {
 	{L"write", ResourceCPUAccessFlags::WRITE},
 	{L"read", ResourceCPUAccessFlags::READ},
-	{NULL, ResourceCPUAccessFlags::INVALID} // End of list marker
+	{nullptr, ResourceCPUAccessFlags::INVALID} // End of list marker
 };
 
-enum class ResourceMiscFlags {
-	INVALID                          = 0,
-	GENERATE_MIPS                    = 0x00000001,
-	SHARED                           = 0x00000002,
-	TEXTURECUBE                      = 0x00000004,
-	DRAWINDIRECT_ARGS                = 0x00000010,
-	BUFFER_ALLOW_RAW_VIEWS           = 0x00000020,
-	BUFFER_STRUCTURED                = 0x00000040,
-	RESOURCE_CLAMP                   = 0x00000080,
-	SHARED_KEYEDMUTEX                = 0x00000100,
-	GDI_COMPATIBLE                   = 0x00000200,
-	SHARED_NTHANDLE                  = 0x00000800,
-	RESTRICTED_CONTENT               = 0x00001000,
-	RESTRICT_SHARED_RESOURCE         = 0x00002000,
-	RESTRICT_SHARED_RESOURCE_DRIVER  = 0x00004000,
-	GUARDED                          = 0x00008000,
-	TILE_POOL                        = 0x00020000,
-	TILED                            = 0x00040000,
-	HW_PROTECTED                     = 0x00080000,
-};
-SENSIBLE_ENUM(ResourceMiscFlags);
-static EnumName_t<const wchar_t *, ResourceMiscFlags> ResourceMiscFlagNames[] = {
-	{L"generate_mips", ResourceMiscFlags::GENERATE_MIPS},
-	{L"shared", ResourceMiscFlags::SHARED},
-	{L"texturecube", ResourceMiscFlags::TEXTURECUBE},
-	{L"drawindirect_args", ResourceMiscFlags::DRAWINDIRECT_ARGS},
-	{L"buffer_allow_raw_views", ResourceMiscFlags::BUFFER_ALLOW_RAW_VIEWS},
-	{L"buffer_structured", ResourceMiscFlags::BUFFER_STRUCTURED},
-	{L"resource_clamp", ResourceMiscFlags::RESOURCE_CLAMP},
-	{L"shared_keyedmutex", ResourceMiscFlags::SHARED_KEYEDMUTEX},
-	{L"gdi_compatible", ResourceMiscFlags::GDI_COMPATIBLE},
-	{L"shared_nthandle", ResourceMiscFlags::SHARED_NTHANDLE},
-	{L"restricted_content", ResourceMiscFlags::RESTRICTED_CONTENT},
-	{L"restrict_shared_resource", ResourceMiscFlags::RESTRICT_SHARED_RESOURCE},
-	{L"restrict_shared_resource_driver", ResourceMiscFlags::RESTRICT_SHARED_RESOURCE_DRIVER},
-	{L"guarded", ResourceMiscFlags::GUARDED},
-	{L"tile_pool", ResourceMiscFlags::TILE_POOL},
-	{L"tiled", ResourceMiscFlags::TILED},
-	{L"hw_protected", ResourceMiscFlags::HW_PROTECTED},
-	{NULL, ResourceMiscFlags::INVALID} // End of list marker
-};
+using xxmi::ResourceMiscFlags;
+using xxmi::ResourceMiscFlagNames;
 
-enum class FuzzyMatchOp {
-	ALWAYS,
-	EQUAL,
-	LESS,
-	LESS_EQUAL,
-	GREATER,
-	GREATER_EQUAL,
-	NOT_EQUAL,
-};
-
-enum class FuzzyMatchOperandType {
-	VALUE,
-	WIDTH,      // Width, Height & Depth useful for checking
-	HEIGHT,     // for square/cube/rectangular textures.
-	DEPTH,
-	ARRAY,      // Probably not useful, but similar to depth
-	RES_WIDTH,  // Useful for detecting full screen buffers
-	RES_HEIGHT, // including arbitrary multiples of the resolution
-};
-
-class FuzzyMatch {
-	bool matches_common(UINT lhs, UINT effective) const;
-public:
-	FuzzyMatchOp op;
-	FuzzyMatchOperandType rhs_type1;
-	FuzzyMatchOperandType rhs_type2;
-
-	// TODO: Support more operand types, such as texture/resolution
-	// width/height. Maybe for advanced usage even allow an operand to be an ini param,
-	// so it can be changed on the fly
-	// (might be useful for MEA to replace the mid-game profile switch,
-	// but I'd be surprised if there isn't a better way to achieve that).
-	UINT val;
-	UINT mask;
-	UINT numerator;
-	UINT denominator;
-
-	FuzzyMatch();
-	template <typename DescType>
-	bool matches(UINT lhs, const DescType *desc) const;
-	bool matches_uint(UINT lhs) const;
-};
+// The matcher lives in Core/FuzzyMatch.h;
+// these using-declarations keep existing includes working:
+using xxmi::core::FuzzyMatch;
+using xxmi::core::FuzzyMatchOp;
+using xxmi::core::FuzzyMatchOperandType;
 
 // Forward declaration to resolve circular dependency. One of these days we
 // really need to start splitting everything out of globals and making an
@@ -885,15 +524,15 @@ public:
 	FuzzyMatch CPUAccessFlags;      // Common
 	FuzzyMatch MiscFlags;           // Common
 	FuzzyMatch ByteWidth;           // Buffer+StructuredBuffer
-	FuzzyMatch StructureByteStride; //        StructuredBuffer XXX: I think I may have seen this later set to 0 if it was initially set on a regular buffer?
-	FuzzyMatch MipLevels;           // 1D+2D+3D XXX: Need to check what happens for resources created with mips=0 and mips generated later
+	FuzzyMatch StructureByteStride; //        StructuredBuffer open question: I think I may have seen this later set to 0 if it was initially set on a regular buffer?
+	FuzzyMatch MipLevels;           // 1D+2D+3D open question: need to check what happens for resources created with mips=0 and mips generated later
 	FuzzyMatch Format;              // 1D+2D+3D
 	FuzzyMatch Width;               // 1D+2D+3D
 	FuzzyMatch Height;              //    2D+3D
 	FuzzyMatch Depth;               //       3D
 	FuzzyMatch ArraySize;           // 1D+2D
 	FuzzyMatch SampleDesc_Count;    //    2D
-	FuzzyMatch SampleDesc_Quality;  //    2D    XXX Can anything change here if count=1?
+	FuzzyMatch SampleDesc_Quality;  //    2D    open question: can anything change here if count=1?
 
 	FuzzyMatchResourceDesc(std::wstring section);
 	~FuzzyMatchResourceDesc();
@@ -932,9 +571,9 @@ void find_texture_override_for_hash(uint32_t hash, TextureOverrideMatches* match
 void find_texture_overrides_by_hash_from_fuzzy_matches(uint32_t hash, TextureOverrideFuzzyMatches* fuzzy_matches, TextureOverrideMatches* matches, DrawCallInfo* call_info);
 void find_texture_overrides_for_resource_by_hash_from_fuzzy_matches(ID3D11Resource* resource, TextureOverrideFuzzyMatches* fuzzy_matches, TextureOverrideMatches* matches, DrawCallInfo* call_info);
 
-// Memoised lookup, see TextureOverrideCandidates. Returns NULL for resources
-// without handle info, i.e. created by 3DMigoto or the swap chain, which
-// never match a TextureOverride.
+// Memoised lookup, see TextureOverrideCandidates.
+// Returns nullptr for resources without handle info,
+// i.e. created by 3DMigoto or the swap chain, which never match a TextureOverride.
 TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource* resource);
 void find_fuzzy_texture_overrides_for_resource(ID3D11Resource* resource, TextureOverrideMatches* matches, DrawCallInfo* call_info);
 void InvalidateTextureOverrideCandidates();

@@ -2,8 +2,9 @@
 
 #include <algorithm>
 
-#include "log.h"
-#include "profiling.h"
+#include "Core/SlotCacheState.h"
+#include "Core/Logging/log.h"
+#include "Graphics/DirectX11/Diagnostics/profiling.h"
 
 enum StageIndex { VS, HS, DS, GS, PS, CS };
 
@@ -150,7 +151,7 @@ struct SlotCache::Helpers {
 	// A window is given in constants, and both ends must be multiples of 16 of them.
 	static bool valid_window(UINT first, UINT count)
 	{
-		return !(first % 16) && !(count % 16) && count && count <= D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT;
+		return xxmi::ValidConstantBufferWindow(first, count, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT);
 	}
 
 	// The runtime drops the whole call if any one buffer or window in it is invalid,

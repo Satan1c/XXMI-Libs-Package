@@ -3,21 +3,27 @@
 #include <typeinfo>
 #include <ctype.h>
 #include <wchar.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <map>
+#include <span>
 
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
 
 #include <D3Dcompiler.h>
-#include <d3d9.h>
 #include <DirectXMath.h>
 
-#include "version.h"
-#include "log.h"
+#include "Graphics/Common/version.h"
+#include "Core/Logging/log.h"
 #include "crc32c.h"
-#include "util_min.h"
+#include "Graphics/Common/util_min.h"
+#include "Core/Hash.h"
+#include "../../Script/Ini/DxgiFormatNames.h"
+#include "Core/Values.h"
+#include "Core/Runtime/ScriptRuntime.h"
+#include "Platform/Windows/Os/System.h"
 
 #include "D3D_Shaders/stdafx.h"
 
@@ -101,23 +107,11 @@ static uint32_t crc32c_hw(uint32_t seed, const void *buffer, size_t length)
 
 // Primary hash calculation for all shader file names.
 
-// 64 bit magic FNV-0 and FNV-1 prime
-#define FNV_64_PRIME ((UINT64)0x100000001b3ULL)
+// Moved to Core/Hash.cpp (same basis-0 start and byte sequence);
+// the thin wrapper keeps the backend call site unchanged:
 static UINT64 fnv_64_buf(const void *buf, size_t len)
 {
-	UINT64 hval = 0;
-	unsigned const char *bp = (unsigned const char *)buf;	/* start of buffer */
-	unsigned const char *be = bp + len;		/* beyond end of buffer */
-
-	// FNV-1 hash each octet of the buffer
-	while (bp < be)
-	{
-		// multiply by the 64 bit FNV magic prime mod 2^64 */
-		hval *= FNV_64_PRIME;
-		// xor the bottom with the current octet
-		hval ^= (UINT64)*bp++;
-	}
-	return hval;
+	return xxmi::core::fnv_64_buf(buf, len);
 }
 
 
@@ -149,38 +143,6 @@ static char *readStringParameter(wchar_t *val)
 	RightStripA(buf);
 	char *start = buf; while (isspace(*start)) start++;
 	return start;
-}
-
-// UTF-8 -> UTF-16 over [first, last) using the Win32 API.
-// Replaces std::wstring_convert (deprecated since C++17, removed in C++26).
-// Invalid sequences become U+FFFD instead of throwing.
-static std::wstring utf8_to_wstring(const char *first, const char *last)
-{
-	if (!first || last <= first)
-		return std::wstring();
-
-	int len = MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), NULL, 0);
-	if (len <= 0)
-		return std::wstring();
-
-	std::wstring ret(len, L'\0');
-	MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), &ret[0], len);
-	return ret;
-}
-static std::wstring utf8_to_wstring(const std::string &str)
-{
-	return utf8_to_wstring(str.data(), str.data() + str.size());
-}
-
-// Shader buffers are not null-terminated:
-// bound the search for the end of the first line by their size.
-static std::wstring utf8_first_line_to_wstring(const char *data, size_t size)
-{
-	if (!data || !size)
-		return std::wstring();
-
-	const char *newline = (const char *)memchr(data, '\n', size);
-	return utf8_to_wstring(data, newline ? newline : data + size);
 }
 
 static void BeepSuccess() 
@@ -238,62 +200,21 @@ static DECLSPEC_NORETURN void DoubleBeepExit()
 
 // -----------------------------------------------------------------------------------------------
 
-static int _autoicmp(const wchar_t *s1, const wchar_t *s2)
-{
-	return _wcsicmp(s1, s2);
-}
-static int _autoicmp(const char *s1, const char *s2)
-{
-	return _stricmp(s1, s2);
-}
-
-// To use this function be sure to terminate an EnumName_t list with {NULL, 0}
-// as it cannot use ArraySize on passed in arrays.
+// lookup_enum_val / lookup_enum_name / EnumName_t moved to Graphics/Common/EnumName.h;
+// the using-declarations below keep every call site unchanged,
+// including the explicit instantiations.
+// The Core bodies use ASCII towlower compares instead of _wcsicmp/_wcsnicmp
+// (all enum-name tables are ASCII).
+// lookup_enum_bit_names and parse_enum_option_string* stay here:
+// they need wsprintf and LogOverlayW.
 template <class T1, class T2>
-static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, T2 def, bool *found=NULL)
-{
-	for (; enum_names->name; enum_names++) {
-		if (!_autoicmp(name, enum_names->name)) {
-			if (found)
-				*found = true;
-			return enum_names->val;
-		}
-	}
+using EnumName_t = xxmi::EnumName_t<T1, T2>;
 
-	if (found)
-		*found = false;
-
-	return def;
-}
-template <class T1, class T2>
-static T2 lookup_enum_val(struct EnumName_t<T1, T2> *enum_names, T1 name, size_t len, T2 def, bool *found=NULL)
-{
-	for (; enum_names->name; enum_names++) {
-		if (!_wcsnicmp(name, enum_names->name, len)) {
-			if (found)
-				*found = true;
-			return enum_names->val;
-		}
-	}
-
-	if (found)
-		*found = false;
-
-	return def;
-}
-template <class T1, class T2>
-static T1 lookup_enum_name(struct EnumName_t<T1, T2> *enum_names, T2 val)
-{
-	for (; enum_names->name; enum_names++) {
-		if (val == enum_names->val)
-			return enum_names->name;
-	}
-
-	return NULL;
-}
+using xxmi::core::lookup_enum_val;
+using xxmi::core::lookup_enum_name;
 
 template <class T2>
-static wstring lookup_enum_bit_names(struct EnumName_t<const wchar_t*, T2> *enum_names, T2 val)
+static wstring lookup_enum_bit_names(EnumName_t<const wchar_t*, T2> const *enum_names, const T2 val)
 {
 	wstring ret;
 	T2 remaining = val;
@@ -322,21 +243,21 @@ static wstring lookup_enum_bit_names(struct EnumName_t<const wchar_t*, T2> *enum
 // Parses an option string of names given by enum_names. The enum used with
 // this function should have an INVALID entry, other flags declared as powers
 // of two, and the SENSIBLE_ENUM macro used to enable the bitwise and logical
-// operators. As above, the EnumName_t list must be terminated with {NULL, 0}
+// operators. As above, the EnumName_t list must be terminated with {nullptr, 0}
 //
 // If you wish to parse an option string that contains exactly one unrecognised
 // argument, provide a pointer to a pointer in the 'unrecognised' field and the
 // unrecognised option will be returned. Multiple unrecognised options are
 // still considered errors.
 template <class T1, class T2, class T3>
-static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T3 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string(EnumName_t<T1, T2> const *enum_names, const T3 option_string, T1 *unrecognised)
 {
 	T3 ptr = option_string, cur;
 	T2 ret = (T2)0;
 	T2 tmp = T2::INVALID;
 
 	if (unrecognised)
-		*unrecognised = NULL;
+		*unrecognised = nullptr;
 
 	while (*ptr) {
 		// Skip over whitespace:
@@ -377,7 +298,7 @@ static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T3 opt
 // cannot use const, so the three argument template version above is to allow
 // both const and non-const types passed in.
 template <class T1, class T2>
-static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T1 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string(EnumName_t<T1, T2> const *enum_names, const T1 option_string, T1 *unrecognised)
 {
 	return parse_enum_option_string<T1, T2, T1>(enum_names, option_string, unrecognised);
 }
@@ -386,7 +307,7 @@ static T2 parse_enum_option_string(struct EnumName_t<T1, T2> *enum_names, T1 opt
 // keyword and returns the position without throwing any errors. It also
 // doesn't modify the option_string, allowing it to be used with C++ strings.
 template <class T1, class T2>
-static T2 parse_enum_option_string_prefix(struct EnumName_t<T1, T2> *enum_names, T1 option_string, T1 *unrecognised)
+static T2 parse_enum_option_string_prefix(EnumName_t<T1, T2> const *enum_names, T1 option_string, T1 *unrecognised)
 {
 	T1 ptr = option_string, cur;
 	T2 ret = (T2)0;
@@ -394,7 +315,7 @@ static T2 parse_enum_option_string_prefix(struct EnumName_t<T1, T2> *enum_names,
 	size_t len;
 
 	if (unrecognised)
-		*unrecognised = NULL;
+		*unrecognised = nullptr;
 
 	while (*ptr) {
 		// Skip over whitespace:
@@ -426,170 +347,23 @@ static T2 parse_enum_option_string_prefix(struct EnumName_t<T1, T2> *enum_names,
 	return ret;
 }
 
-#if MIGOTO_DX == 11
-// http://msdn.microsoft.com/en-us/library/windows/desktop/bb173059(v=vs.85).aspx
-static const char *DXGIFormats[] = {
-	"UNKNOWN",
-	"R32G32B32A32_TYPELESS",
-	"R32G32B32A32_FLOAT",
-	"R32G32B32A32_UINT",
-	"R32G32B32A32_SINT",
-	"R32G32B32_TYPELESS",
-	"R32G32B32_FLOAT",
-	"R32G32B32_UINT",
-	"R32G32B32_SINT",
-	"R16G16B16A16_TYPELESS",
-	"R16G16B16A16_FLOAT",
-	"R16G16B16A16_UNORM",
-	"R16G16B16A16_UINT",
-	"R16G16B16A16_SNORM",
-	"R16G16B16A16_SINT",
-	"R32G32_TYPELESS",
-	"R32G32_FLOAT",
-	"R32G32_UINT",
-	"R32G32_SINT",
-	"R32G8X24_TYPELESS",
-	"D32_FLOAT_S8X24_UINT",
-	"R32_FLOAT_X8X24_TYPELESS",
-	"X32_TYPELESS_G8X24_UINT",
-	"R10G10B10A2_TYPELESS",
-	"R10G10B10A2_UNORM",
-	"R10G10B10A2_UINT",
-	"R11G11B10_FLOAT",
-	"R8G8B8A8_TYPELESS",
-	"R8G8B8A8_UNORM",
-	"R8G8B8A8_UNORM_SRGB",
-	"R8G8B8A8_UINT",
-	"R8G8B8A8_SNORM",
-	"R8G8B8A8_SINT",
-	"R16G16_TYPELESS",
-	"R16G16_FLOAT",
-	"R16G16_UNORM",
-	"R16G16_UINT",
-	"R16G16_SNORM",
-	"R16G16_SINT",
-	"R32_TYPELESS",
-	"D32_FLOAT",
-	"R32_FLOAT",
-	"R32_UINT",
-	"R32_SINT",
-	"R24G8_TYPELESS",
-	"D24_UNORM_S8_UINT",
-	"R24_UNORM_X8_TYPELESS",
-	"X24_TYPELESS_G8_UINT",
-	"R8G8_TYPELESS",
-	"R8G8_UNORM",
-	"R8G8_UINT",
-	"R8G8_SNORM",
-	"R8G8_SINT",
-	"R16_TYPELESS",
-	"R16_FLOAT",
-	"D16_UNORM",
-	"R16_UNORM",
-	"R16_UINT",
-	"R16_SNORM",
-	"R16_SINT",
-	"R8_TYPELESS",
-	"R8_UNORM",
-	"R8_UINT",
-	"R8_SNORM",
-	"R8_SINT",
-	"A8_UNORM",
-	"R1_UNORM",
-	"R9G9B9E5_SHAREDEXP",
-	"R8G8_B8G8_UNORM",
-	"G8R8_G8B8_UNORM",
-	"BC1_TYPELESS",
-	"BC1_UNORM",
-	"BC1_UNORM_SRGB",
-	"BC2_TYPELESS",
-	"BC2_UNORM",
-	"BC2_UNORM_SRGB",
-	"BC3_TYPELESS",
-	"BC3_UNORM",
-	"BC3_UNORM_SRGB",
-	"BC4_TYPELESS",
-	"BC4_UNORM",
-	"BC4_SNORM",
-	"BC5_TYPELESS",
-	"BC5_UNORM",
-	"BC5_SNORM",
-	"B5G6R5_UNORM",
-	"B5G5R5A1_UNORM",
-	"B8G8R8A8_UNORM",
-	"B8G8R8X8_UNORM",
-	"R10G10B10_XR_BIAS_A2_UNORM",
-	"B8G8R8A8_TYPELESS",
-	"B8G8R8A8_UNORM_SRGB",
-	"B8G8R8X8_TYPELESS",
-	"B8G8R8X8_UNORM_SRGB",
-	"BC6H_TYPELESS",
-	"BC6H_UF16",
-	"BC6H_SF16",
-	"BC7_TYPELESS",
-	"BC7_UNORM",
-	"BC7_UNORM_SRGB",
-	"AYUV",
-	"Y410",
-	"Y416",
-	"NV12",
-	"P010",
-	"P016",
-	"420_OPAQUE",
-	"YUY2",
-	"Y210",
-	"Y216",
-	"NV11",
-	"AI44",
-	"IA44",
-	"P8",
-	"A8P8",
-	"B4G4R4A4_UNORM"
-};
-
 static const char *TexFormatStr(unsigned int format)
 {
-	if (format < sizeof(DXGIFormats) / sizeof(DXGIFormats[0]))
-		return DXGIFormats[format];
-	return "UNKNOWN";
+	return xxmi::DxgiFormatName(format);
 }
 
 static DXGI_FORMAT ParseFormatString(const char *fmt, bool allow_numeric_format)
 {
-	size_t num_formats = sizeof(DXGIFormats) / sizeof(DXGIFormats[0]);
-	unsigned format;
-	int nargs, end;
-
-	if (allow_numeric_format) {
-		// Try parsing format string as decimal:
-		nargs = sscanf_s(fmt, "%u%n", &format, &end);
-		if (nargs == 1 && end == strlen(fmt))
-			return (DXGI_FORMAT)format;
-	}
-
-	if (!_strnicmp(fmt, "DXGI_FORMAT_", 12))
-		fmt += 12;
-
-	// Look up format string:
-	for (format = 0; format < num_formats; format++) {
-		if (!_strnicmp(fmt, DXGIFormats[format], 30))
-			return (DXGI_FORMAT)format;
-	}
-
-	// UNKNOWN/0 is a valid format (e.g. for structured buffers), so return
-	// -1 cast to a DXGI_FORMAT to signify an error:
-	return (DXGI_FORMAT)-1;
+	return static_cast<DXGI_FORMAT>(xxmi::ParseDxgiFormatCode(fmt, allow_numeric_format));
 }
 
 static DXGI_FORMAT ParseFormatString(const wchar_t *wfmt, bool allow_numeric_format)
 {
-	char afmt[42];
-
-	wcstombs(afmt, wfmt, 42);
-	afmt[41] = '\0';
-
-	return ParseFormatString(afmt, allow_numeric_format);
+	return static_cast<DXGI_FORMAT>(xxmi::ParseDxgiFormatCode(wfmt, allow_numeric_format));
 }
+
+// The portable table is indexed by value, so pin a few of them.
+static_assert(DXGI_FORMAT_R32G32B32A32_FLOAT == 2 && DXGI_FORMAT_R8G8B8A8_UNORM == 28 && DXGI_FORMAT_BC7_UNORM == 98);
 
 // From DirectXTK with extra formats added
 static DXGI_FORMAT EnsureNotTypeless( DXGI_FORMAT fmt )
@@ -735,34 +509,6 @@ static const char* type_name(T* object)
 		return "<NULL>";
 	}
 }
-#endif // MIGOTO_DX == 11
-
-#if MIGOTO_DX == 9
-static const char* type_name_dx9(IUnknown *object)
-{
-	IDirect3DDevice9 *device;
-
-	// Seems that not even try / catch is safe in all cases of this
-	// (grumble grumble poorly designed grumble...). The only cases where
-	// we should be called on an object without type information is while
-	// hooking the device and/or context, so check if it is one of those
-	// cases:
-
-	device = lookup_hooked_device_dx9((IDirect3DDevice9Ex*)object);
-	if (device)
-		return "Hooked_IDirect3DDevice9";
-
-	try {
-		return typeid(*object).name();
-	}
-	catch (__non_rtti_object) {
-		return "<NO_RTTI>";
-	}
-	catch (bad_typeid) {
-		return "<NULL>";
-	}
-}
-#endif // MIGOTO_DX == 9
 // -----------------------------------------------------------------------------------------------
 
 // Common routine to handle disassembling binary shaders to asm text.
@@ -785,12 +531,8 @@ static string BinaryToAsmText(const void *pShaderBytecode, size_t BytecodeLength
 	comments = "//   using 3Dmigoto v" + string(VER_FILE_VERSION_STR) + " on " + LogTime() + "//\n";
 	memcpy(byteCode.data(), pShaderBytecode, BytecodeLength);
 
-#if MIGOTO_DX == 9
-	r = disassemblerDX9(&byteCode, &disassembly, comments.c_str());
-#elif MIGOTO_DX == 11
 	r = disassembler(&byteCode, &disassembly, comments.c_str(), hexdump,
 			d3dcompiler_46_compat, disassemble_undecipherable_data, patch_cb_offsets);
-#endif // MIGOTO_DX
 	if (FAILED(r)) {
 		LogInfo("  disassembly failed. Error: %x\n", r);
 		return "";
@@ -852,7 +594,7 @@ static string BinaryToAsmText(const void *pShaderBytecode, size_t BytecodeLength
 
 static string GetShaderModel(const void *pShaderBytecode, size_t bytecodeLength)
 {
-	string asmText = BinaryToAsmText(pShaderBytecode, bytecodeLength, false);
+	const string asmText = BinaryToAsmText(pShaderBytecode, bytecodeLength, false);
 	if (asmText.empty())
 		return "";
 
@@ -913,9 +655,11 @@ static HRESULT CreateTextFile(wchar_t *fullPath, string *asmText, bool overwrite
 static HRESULT CreateAsmTextFile(wchar_t* fileDirectory, UINT64 hash, const wchar_t* shaderType, 
 	const void *pShaderBytecode, size_t bytecodeLength, bool patch_cb_offsets)
 {
-	// TODO: Poorly added try catch. Must replace for a more robust solution in line with the rest of the codebase
-	// Specifically added to avoid crashes when the following error displays in the log:
-	// error exporting original shader: invalid string position
+	// BinaryToAsmText throws on decompiler-internal errors
+	// (the known "invalid string position" case is a std::length_error from the disassembler path).
+	// There is no HRESULT-returning variant to convert to, so the catch stays:
+	// it is the codebase's standard handling for this call,
+	// logged and mapped to E_FAIL like any other failure here.
 	try {
 		string asmText = BinaryToAsmText(pShaderBytecode, bytecodeLength, patch_cb_offsets);
 		if (asmText.empty())
@@ -951,46 +695,26 @@ static HRESULT CreateHLSLTextFile(UINT64 hash, string hlslText)
 
 // -----------------------------------------------------------------------------------------------
 
-// Parses the name of one of the IniParam constants: x, y, z, w, x1, y1, ..., z7, w7
+// Parses the name of one of the IniParam constants: x, y, z, w, x1, y1, ...,
+// z7, w7. Moved to Core/IniParam.h
+// (plain float slot instead of the XMFLOAT4 member pointer);
+// the wrapper keeps the backend call sites unchanged:
 static bool ParseIniParamName(const wchar_t *name, int *idx, float DirectX::XMFLOAT4::**component)
 {
-	int ret, len1, len2;
-	wchar_t component_chr;
-	size_t length = wcslen(name);
+	xxmi::core::IniParamRef ref;
 
-	ret = swscanf_s(name, L"%lc%n%u%n", &component_chr, 1, &len1, idx, &len2);
-
-	// May or may not have matched index. Make sure entire string was
-	// matched either way and check index is valid if it was matched:
-	if (ret == 1 && len1 == length) {
-		*idx = 0;
-	} else if (ret == 2 && len2 == length) {
-#if MIGOTO_DX == 9
-		// Added gating for this DX9 specific limitation that we definitely do
-		// not want to enforce in DX11 as that would break a bunch of mods -DSS
-		if (*idx >= 225)
-			return false;
-#endif // MIGOTO_DX == 9
-	} else {
+	if (!xxmi::core::ParseIniParamName(name, &ref))
 		return false;
-	}
 
-	switch (towlower(component_chr)) {
-		case L'x':
-			*component = &DirectX::XMFLOAT4::x;
-			return true;
-		case L'y':
-			*component = &DirectX::XMFLOAT4::y;
-			return true;
-		case L'z':
-			*component = &DirectX::XMFLOAT4::z;
-			return true;
-		case L'w':
-			*component = &DirectX::XMFLOAT4::w;
-			return true;
-	}
+	*idx = ref.idx;
 
-	return false;
+	switch (ref.component) {
+		case xxmi::core::IniParamComponent::Type::X: *component = &DirectX::XMFLOAT4::x; return true;
+		case xxmi::core::IniParamComponent::Type::Y: *component = &DirectX::XMFLOAT4::y; return true;
+		case xxmi::core::IniParamComponent::Type::Z: *component = &DirectX::XMFLOAT4::z; return true;
+		case xxmi::core::IniParamComponent::Type::W: *component = &DirectX::XMFLOAT4::w; return true;
+		default: return false;
+	}
 }
 
 // -----------------------------------------------------------------------------------------------
@@ -1021,609 +745,20 @@ static const char *end_user_conflicting_shader_msg =
 
 struct OMState {
 	UINT NumRTVs;
-#if MIGOTO_DX == 9
-	vector<IDirect3DSurface9*> rtvs;
-	IDirect3DSurface9 *dsv;
-#elif MIGOTO_DX == 11
 	ID3D11RenderTargetView *rtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
 	ID3D11DepthStencilView *dsv;
 	UINT UAVStartSlot;
 	UINT NumUAVs;
 	ID3D11UnorderedAccessView *uavs[D3D11_PS_CS_UAV_REGISTER_COUNT];
-#endif // MIGOTO_DX
 };
 
-// TODO: Could use DX version specific typedefs for these differences
-#if MIGOTO_DX == 9
-void save_om_state(IDirect3DDevice9 *device, struct OMState *state);
-void restore_om_state(IDirect3DDevice9 *device, struct OMState *state);
-#elif MIGOTO_DX == 11
 void save_om_state(ID3D11DeviceContext *context, struct OMState *state);
 void restore_om_state(ID3D11DeviceContext *context, struct OMState *state);
-#endif // MIGOTO_DX
 
 // -----------------------------------------------------------------------------------------------
-#if MIGOTO_DX == 9
-static std::map<int, char*> D3DFORMATS = {
-	{ 0, "UNKNOWN" },
-	{ 20, "R8G8B8" },
-	{ 21, "A8R8G8B8" },
-	{ 22, "X8R8G8B8" },
-	{ 23, "R5G6B5" },
-	{ 24, "X1R5G5B5" },
-	{ 25, "A1R5G5B5" },
-	{ 26, "A4R4G4B4" },
-	{ 27, "R3G3B2" },
-	{ 28, "A8" },
-	{ 29, "A8R3G3B2" },
-	{ 30, "X4R4G4B4" },
-	{ 31, "A2B10G10R10" },
-	{ 32, "A8B8G8R8" },
-	{ 33, "X8B8G8R8" },
-	{ 34, "G16R16" },
-	{ 35, "A2R10G10B10" },
-	{ 36, "A16B16G16R16" },
-	{ 40, "A8P8" },
-	{ 41, "P8" },
-	{ 50, "L8" },
-	{ 51, "A8L8" },
-	{ 52, "A4L4" },
-	{ 60, "V8U8" },
-	{ 61, "L6V5U5" },
-	{ 62, "X8L8V8U8" },
-	{ 63, "Q8W8V8U8" },
-	{ 64, "V16U16" },
-	{ 67, "A2W10V10U10" },
-	{ 70, "D16_LOCKABLE" },
-	{ 71, "D32" },
-	{ 73, "D15S1" },
-	{ 75, "D24S8" },
-	{ 77, "D24X8" },
-	{ 79, "D24X4S4" },
-	{ 80, "D16" },
-	{ 82, "D32F_LOCKABLE" },
-	{ 83, "D24FS8" },
-	{ 84, "D32_LOCKABLE" },
-	{ 85, "S8_LOCKABLE" },
-	{ 81, "L16" },
-	{ 100, "VERTEXDATA" },
-	{ 101, "INDEX16" },
-	{ 102, "INDEX32" },
-	{ 110, "Q16W16V16U16" },
-	{ 111, "R16F" },
-	{ 112, "G16R16F" },
-	{ 113, "A16B16G16R16F" },
-	{ 114, "R32F" },
-	{ 115, "G32R32F" },
-	{ 116, "A32B32G32R32F" },
-	{ 117, "CxV8U8" },
-	{ 118, "A1" },
-	{ 119, "A2B10G10R10_XR_BIAS" },
-	{ 199, "BINARYBUFFER " }
-};
-
-static const char *TexFormatStrDX9(D3DFORMAT format)
-{
-	switch (format) {
-	case MAKEFOURCC('U', 'Y', 'V', 'Y'):
-		return "UYVY";
-	case MAKEFOURCC('R', 'G', 'B', 'G'):
-		return "R8G8_B8G8";
-	case MAKEFOURCC('Y', 'U', 'Y', '2'):
-		return "YUY2";
-	case MAKEFOURCC('G', 'R', 'G', 'B'):
-		return "G8R8_G8B8";
-	case MAKEFOURCC('D', 'X', 'T', '1'):
-		return "DXT1";
-	case MAKEFOURCC('D', 'X', 'T', '2'):
-		return "DXT2";
-	case MAKEFOURCC('D', 'X', 'T', '3'):
-		return "DXT3";
-	case MAKEFOURCC('D', 'X', 'T', '4'):
-		return "DXT4";
-	case MAKEFOURCC('D', 'X', 'T', '5'):
-		return "DXT5";
-	case MAKEFOURCC('M', 'E', 'T', '1'):
-		return "MULTI2_ARGB8";
-	default:
-		std::map<int, char*>::iterator it;
-		it = D3DFORMATS.find(format);
-		if (it != D3DFORMATS.end())
-			return it->second;
-		return "UNKNOWN";
-
-	}
-}
-
-static D3DFORMAT ParseFormatStringDX9(const char *fmt, bool allow_numeric_format)
-{
-	size_t num_formats = D3DFORMATS.size();
-	unsigned format;
-	int nargs, end;
-
-	if (allow_numeric_format) {
-		// Try parsing format string as decimal:
-		nargs = sscanf_s(fmt, "%u%n", &format, &end);
-		if (nargs == 1 && end == strlen(fmt))
-			return (D3DFORMAT)format;
-	}
-
-	if (!_strnicmp(fmt, "D3DFMT_", 7))
-		fmt += 7;
-
-	// Look up format string:
-	map<int, char*>::iterator it;
-	for (it = D3DFORMATS.begin(); it != D3DFORMATS.end(); it++)
-	{
-		if (!_strnicmp(fmt, it->second, 30))
-			return (D3DFORMAT)it->first;
-	}
-	// UNKNOWN/0 is a valid format (e.g. for structured buffers), so return
-	// -1 cast to a DXGI_FORMAT to signify an error:
-	return (D3DFORMAT) - 1;
-}
-
-static D3DFORMAT ParseFormatStringDX9(const wchar_t *wfmt, bool allow_numeric_format)
-{
-	char afmt[42];
-
-	wcstombs(afmt, wfmt, 42);
-	afmt[41] = '\0';
-
-	return ParseFormatStringDX9(afmt, allow_numeric_format);
-}
-inline size_t BitsPerPixel(_In_ D3DFORMAT fmt)
-{
-	switch (fmt)
-	{
-	case D3DFMT_A32B32G32R32F:
-	case D3DFMT_DXT2:
-	case D3DFMT_DXT3:
-	case D3DFMT_DXT4:
-	case D3DFMT_DXT5:
-		128;
-	case D3DFMT_A16B16G16R16:
-	case D3DFMT_Q16W16V16U16:
-	case D3DFMT_A16B16G16R16F:
-	case D3DFMT_G32R32F:
-	case D3DFMT_DXT1:
-		64;
-	case D3DFMT_A2B10G10R10:
-	case D3DFMT_A8B8G8R8:
-	case D3DFMT_X8B8G8R8:
-	case D3DFMT_G16R16:
-	case D3DFMT_A2R10G10B10:
-	case D3DFMT_V16U16:
-	case D3DFMT_A2W10V10U10:
-	case D3DFMT_A8R8G8B8:
-	case D3DFMT_X8R8G8B8:
-	case D3DFMT_X8L8V8U8:
-	case D3DFMT_Q8W8V8U8:
-	case D3DFMT_D32:
-	case D3DFMT_D24S8:
-	case D3DFMT_D24X8:
-	case D3DFMT_D24X4S4:
-	case D3DFMT_D32F_LOCKABLE:
-	case D3DFMT_D24FS8:
-	case D3DFMT_D32_LOCKABLE:
-	case D3DFMT_INDEX32:
-	case D3DFMT_G16R16F:
-	case D3DFMT_R32F:
-	case D3DFMT_A2B10G10R10_XR_BIAS:
-	case D3DFMT_UYVY:
-	case D3DFMT_YUY2:
-		32;
-	case D3DFMT_R8G8B8:
-		24;
-	case D3DFMT_R5G6B5:
-	case D3DFMT_X1R5G5B5:
-	case D3DFMT_A1R5G5B5:
-	case D3DFMT_A4R4G4B4:
-	case D3DFMT_A8R3G3B2:
-	case D3DFMT_X4R4G4B4:
-	case D3DFMT_A8P8:
-	case D3DFMT_A8L8:
-	case D3DFMT_V8U8:
-	case D3DFMT_L6V5U5:
-	case D3DFMT_D16_LOCKABLE:
-	case D3DFMT_D15S1:
-	case D3DFMT_D16:
-	case D3DFMT_L16:
-	case D3DFMT_INDEX16:
-	case D3DFMT_R16F:
-	case D3DFMT_CxV8U8:
-	case D3DFMT_R8G8_B8G8:
-	case D3DFMT_G8R8_G8B8:
-		16;
-	case D3DFMT_R3G3B2:
-	case D3DFMT_A8:
-	case D3DFMT_P8:
-	case D3DFMT_L8:
-	case D3DFMT_A4L4:
-	case D3DFMT_S8_LOCKABLE:
-		8;
-	default:
-		return 0;
-	}
-}
-static UINT d3d_format_bytes(D3DFORMAT format) {
-
-	switch (format) {
-	case D3DFMT_A32B32G32R32F:
-	case D3DFMT_DXT2:
-	case D3DFMT_DXT3:
-	case D3DFMT_DXT4:
-	case D3DFMT_DXT5:
-		16;
-	case D3DFMT_A16B16G16R16:
-	case D3DFMT_Q16W16V16U16:
-	case D3DFMT_A16B16G16R16F:
-	case D3DFMT_G32R32F:
-	case D3DFMT_DXT1:
-		8;
-	case D3DFMT_A2B10G10R10:
-	case D3DFMT_A8B8G8R8:
-	case D3DFMT_X8B8G8R8:
-	case D3DFMT_G16R16:
-	case D3DFMT_A2R10G10B10:
-	case D3DFMT_V16U16:
-	case D3DFMT_A2W10V10U10:
-	case D3DFMT_A8R8G8B8:
-	case D3DFMT_X8R8G8B8:
-	case D3DFMT_X8L8V8U8:
-	case D3DFMT_Q8W8V8U8:
-	case D3DFMT_D32:
-	case D3DFMT_D24S8:
-	case D3DFMT_D24X8:
-	case D3DFMT_D24X4S4:
-	case D3DFMT_D32F_LOCKABLE:
-	case D3DFMT_D24FS8:
-	case D3DFMT_D32_LOCKABLE:
-	case D3DFMT_INDEX32:
-	case D3DFMT_G16R16F:
-	case D3DFMT_R32F:
-	case D3DFMT_A2B10G10R10_XR_BIAS:
-	case D3DFMT_UYVY:
-	case D3DFMT_YUY2:
-		4;
-	case D3DFMT_R8G8B8:
-		3;
-	case D3DFMT_R5G6B5:
-	case D3DFMT_X1R5G5B5:
-	case D3DFMT_A1R5G5B5:
-	case D3DFMT_A4R4G4B4:
-	case D3DFMT_A8R3G3B2:
-	case D3DFMT_X4R4G4B4:
-	case D3DFMT_A8P8:
-	case D3DFMT_A8L8:
-	case D3DFMT_V8U8:
-	case D3DFMT_L6V5U5:
-	case D3DFMT_D16_LOCKABLE:
-	case D3DFMT_D15S1:
-	case D3DFMT_D16:
-	case D3DFMT_L16:
-	case D3DFMT_INDEX16:
-	case D3DFMT_R16F:
-	case D3DFMT_CxV8U8:
-	case D3DFMT_R8G8_B8G8:
-	case D3DFMT_G8R8_G8B8:
-		2;
-	case D3DFMT_R3G3B2:
-	case D3DFMT_A8:
-	case D3DFMT_P8:
-	case D3DFMT_L8:
-	case D3DFMT_A4L4:
-	case D3DFMT_S8_LOCKABLE:
-		1;
-	default:
-		return 0;
-	}
-
-}
-static UINT byteSizeFromD3DType(D3DDECLTYPE type) {
-	switch (type) {
-	case D3DDECLTYPE_FLOAT1:
-		return sizeof(float);
-	case D3DDECLTYPE_FLOAT2:
-		return 2 * sizeof(float);
-	case D3DDECLTYPE_FLOAT3:
-		return 3 * sizeof(float);
-	case D3DDECLTYPE_FLOAT4:
-		return 4 * sizeof(float);
-	case D3DDECLTYPE_D3DCOLOR:
-	case D3DDECLTYPE_UBYTE4:
-	case D3DDECLTYPE_UBYTE4N:
-		return 4 * sizeof(BYTE);
-	case D3DDECLTYPE_SHORT2:
-	case D3DDECLTYPE_SHORT2N:
-	case D3DDECLTYPE_USHORT2N:
-	case D3DDECLTYPE_FLOAT16_2:
-		return 2 * sizeof(short int);
-	case D3DDECLTYPE_SHORT4:
-	case D3DDECLTYPE_SHORT4N:
-	case D3DDECLTYPE_USHORT4N:
-	case D3DDECLTYPE_FLOAT16_4:
-		return 4 * sizeof(short int);
-	case D3DDECLTYPE_UDEC3:
-	case D3DDECLTYPE_DEC3N:
-		return 3 * sizeof(short int);
-	case D3DDECLTYPE_UNUSED:
-		return 0;
-	default:
-		return NULL;
-	}
-}
-
-static DWORD decl_type_to_FVF(D3DDECLTYPE type, D3DDECLUSAGE usage, BYTE usageIndex, int nWeights) {
-	switch (type) {
-	case D3DDECLTYPE_FLOAT3:
-		switch (usage) {
-		case D3DDECLUSAGE_POSITION:
-			return D3DFVF_XYZ;
-		case D3DDECLUSAGE_NORMAL:
-			return D3DFVF_NORMAL;
-		default:
-			return NULL;
-		}
-	case D3DDECLTYPE_FLOAT4:
-		if (usage == D3DDECLUSAGE_POSITIONT)
-			return D3DFVF_XYZRHW;
-		return NULL;
-	case D3DDECLTYPE_UBYTE4:
-		if (usage == D3DDECLUSAGE_BLENDINDICES)
-			switch (nWeights) {
-			case 0:
-				return D3DFVF_XYZB1;
-			case 1:
-				return D3DFVF_XYZB2;
-			case 2:
-				return D3DFVF_XYZB3;
-			case 3:
-				return D3DFVF_XYZB4;
-			case 4:
-				return D3DFVF_XYZB5;
-			default:
-				return D3DFVF_XYZB1;
-			}
-	case D3DDECLTYPE_FLOAT1:
-		if (usage == D3DDECLUSAGE_PSIZE)
-			return D3DFVF_PSIZE;
-		return NULL;
-	case D3DDECLTYPE_D3DCOLOR:
-		if (usage == D3DDECLUSAGE_COLOR) {
-			switch (usageIndex) {
-			case 0:
-				return D3DFVF_DIFFUSE;
-			case 1:
-				return D3DFVF_SPECULAR;
-			default:
-				return NULL;
-			}
-		}
-		else {
-			return NULL;
-		}
-	default:
-		return NULL;
-
-	}
-
-}
-
-static D3DDECLTYPE d3d_format_to_decl_type(D3DFORMAT format)
-{
-	switch (format) {
-	case D3DFMT_A32B32G32R32F:
-		return D3DDECLTYPE_FLOAT4;
-	case D3DFMT_A16B16G16R16:
-		return D3DDECLTYPE_SHORT4;
-	case D3DFMT_Q16W16V16U16:
-		return D3DDECLTYPE_SHORT4;
-	case D3DFMT_A16B16G16R16F:
-		return D3DDECLTYPE_FLOAT16_4;
-	case D3DFMT_G32R32F:
-		return D3DDECLTYPE_FLOAT2;
-	case D3DFMT_A2B10G10R10:
-		return D3DDECLTYPE_UDEC3;
-	case D3DFMT_A8B8G8R8:
-		return 	D3DDECLTYPE_UBYTE4;
-	case D3DFMT_X8B8G8R8:
-		return 	D3DDECLTYPE_UBYTE4;
-	case D3DFMT_G16R16:
-		return D3DDECLTYPE_USHORT2N;
-	case D3DFMT_A2R10G10B10:
-		return D3DDECLTYPE_UDEC3;
-	case D3DFMT_V16U16:
-		return D3DDECLTYPE_SHORT2;
-	case D3DFMT_A2W10V10U10:
-	case D3DFMT_A8R8G8B8:
-		return D3DDECLTYPE_D3DCOLOR;
-	case D3DFMT_X8R8G8B8:
-		return D3DDECLTYPE_UBYTE4;
-	case D3DFMT_X8L8V8U8:
-		return D3DDECLTYPE_UBYTE4;
-	case D3DFMT_Q8W8V8U8:
-		return D3DDECLTYPE_UBYTE4;
-	case D3DFMT_D32:
-	case D3DFMT_D24S8:
-	case D3DFMT_D24X8:
-	case D3DFMT_D24X4S4:
-	case D3DFMT_D32F_LOCKABLE:
-	case D3DFMT_D24FS8:
-	case D3DFMT_D32_LOCKABLE:
-	case D3DFMT_INDEX32:
-	case D3DFMT_G16R16F:
-		return D3DDECLTYPE_FLOAT16_2;
-	case D3DFMT_R32F:
-	case D3DFMT_A2B10G10R10_XR_BIAS:
-		return D3DDECLTYPE_UDEC3;
-	case D3DFMT_R8G8B8:
-	case D3DFMT_R5G6B5:
-	case D3DFMT_X1R5G5B5:
-	case D3DFMT_A1R5G5B5:
-	case D3DFMT_A4R4G4B4:
-	case D3DFMT_A8R3G3B2:
-	case D3DFMT_X4R4G4B4:
-	case D3DFMT_A8P8:
-	case D3DFMT_A8L8:
-	case D3DFMT_V8U8:
-	case D3DFMT_L6V5U5:
-	case D3DFMT_D16_LOCKABLE:
-	case D3DFMT_D15S1:
-	case D3DFMT_D16:
-	case D3DFMT_L16:
-	case D3DFMT_INDEX16:
-	case D3DFMT_R16F:
-	case D3DFMT_CxV8U8:
-	case D3DFMT_R8G8_B8G8:
-	case D3DFMT_G8R8_G8B8:
-	case D3DFMT_R3G3B2:
-	case D3DFMT_A8:
-	case D3DFMT_P8:
-	case D3DFMT_L8:
-	case D3DFMT_A4L4:
-	case D3DFMT_S8_LOCKABLE:
-	default:
-		return (D3DDECLTYPE) - 1;
-	}
-}
-
-
-static UINT strideForFVF(DWORD FVF) {
-	UINT totalBytes = 0;
-
-	if (FVF & D3DFVF_XYZ)
-		totalBytes += 3 * sizeof(float);
-	if (FVF & D3DFVF_XYZRHW)
-		totalBytes += 4 * sizeof(float);
-	if (FVF & D3DFVF_XYZW)
-		totalBytes += 4 * sizeof(float);
-	if (FVF & D3DFVF_XYZB5) {
-		totalBytes += 8 * sizeof(float);
-	}
-	if (FVF & D3DFVF_LASTBETA_UBYTE4) {
-		totalBytes += 8 * sizeof(float);
-	}
-	if (FVF & D3DFVF_LASTBETA_D3DCOLOR) {
-		totalBytes += 8 * sizeof(float);
-	}
-	if (FVF & D3DFVF_XYZB4) {
-		totalBytes += 7 * sizeof(float);
-	}
-	if (FVF & D3DFVF_XYZB3) {
-		totalBytes += 6 * sizeof(float);
-	}
-	if (FVF & D3DFVF_XYZB2) {
-		totalBytes += 5 * sizeof(float);
-	}
-	if (FVF & D3DFVF_XYZB1) {
-		totalBytes += 4 * sizeof(float);
-	}
-	if (FVF & D3DFVF_NORMAL) {
-		totalBytes += 3 * sizeof(float);
-	}
-	if (FVF & D3DFVF_PSIZE) {
-		totalBytes += sizeof(float);
-	}
-	if (FVF & D3DFVF_DIFFUSE) {
-		totalBytes += sizeof(float);
-	}
-	if (FVF & D3DFVF_SPECULAR) {
-		totalBytes += sizeof(float);
-	}
-
-	for (int x = 1; x < 8; x++) {
-		if (FVF & D3DFVF_TEXCOORDSIZE1(x)) {
-			totalBytes += sizeof(float);
-		}
-		if (FVF & D3DFVF_TEXCOORDSIZE2(x)) {
-			totalBytes += 2 * sizeof(float);
-		}
-		if (FVF & D3DFVF_TEXCOORDSIZE3(x)) {
-			totalBytes += 3 * sizeof(float);
-		}
-		if (FVF & D3DFVF_TEXCOORDSIZE4(x)) {
-			totalBytes += 4 * sizeof(float);
-		}
-	}
-
-	return totalBytes;
-
-}
-static UINT DrawVerticesCountToPrimitiveCount(UINT vCount, D3DPRIMITIVETYPE pType) {
-
-	switch (pType) {
-	case D3DPT_POINTLIST:
-		return vCount;
-	case D3DPT_LINELIST:
-		return vCount / 2;
-	case D3DPT_LINESTRIP:
-		return vCount - 1;
-	case D3DPT_TRIANGLELIST:
-		return vCount / 3;
-	case D3DPT_TRIANGLESTRIP:
-		return vCount - 2;
-	case D3DPT_TRIANGLEFAN:
-		return vCount - 2;
-	case D3DPT_FORCE_DWORD:
-		return vCount - 2;
-	default:
-		return vCount - 2;
-	}
-
-
-}
-static UINT DrawPrimitiveCountToVerticesCount(UINT pCount, D3DPRIMITIVETYPE pType) {
-
-	switch (pType) {
-	case D3DPT_POINTLIST:
-		return pCount;
-	case D3DPT_LINELIST:
-		return pCount * 2;
-	case D3DPT_LINESTRIP:
-		return pCount + 1;
-	case D3DPT_TRIANGLELIST:
-		return pCount * 3;
-	case D3DPT_TRIANGLESTRIP:
-		return pCount + 2;
-	case D3DPT_TRIANGLEFAN:
-		return pCount + 2;
-	case D3DPT_FORCE_DWORD:
-		return pCount + 2;
-	default:
-		return pCount + 2;
-	}
-}
-#endif // MIGOTO_DX == 9
-
-#if MIGOTO_DX == 11
 extern IDXGISwapChain *last_fullscreen_swap_chain;
-#endif // MIGOTO_DX == 11
 void install_crash_handler(int level);
 float get_effective_dpi();
-uint32_t popcount(uint32_t x);
-float random(float max);
 uint64_t GetSystemTicks();
-
-class FPSCounter
-{
-public:
-	FPSCounter(float smoothing = 0.1f, float min_fps = 1.0f) : 
-		m_smoothing((std::max)(0.0f, (std::min)(smoothing, 1.0f))), // TODO C++17: m_smoothing(std::clamp(smoothing, 0.0f, 1.0f))
-		m_max_delta(static_cast<uint64_t>(1'000'000.0f / (std::max)(min_fps, 0.001f)))
-	{}
-
-	void Update(uint64_t system_tick_count);
-	float GetFPS() const;
-
-private:
-	float m_smoothing;
-	uint64_t m_max_delta;
-
-	uint64_t m_last_tick = 0;
-	float m_average_frame_time = 0.0f;
-	float m_fps = 0.0f;
-	bool m_initialized = false;
-};
 
 bool iequals(std::string_view a, std::string_view b) noexcept;

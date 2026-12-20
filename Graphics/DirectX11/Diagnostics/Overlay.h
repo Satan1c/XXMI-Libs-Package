@@ -12,10 +12,12 @@
 #include "Effects.h"
 #include "VertexTypes.h"
 
-#include "HackerDevice.h"
-#include "HackerContext.h"
+#include "Graphics/DirectX11/D3D11Context.h"
 
-class HackerSwapChain;
+namespace xxmi::d3d11 {
+class D3D11Device;
+class D3D11SwapChain;
+}
 
 class OverlayNotice {
 public:
@@ -31,8 +33,8 @@ private:
 	IDXGISwapChain* mOrigSwapChain;
 	ID3D11Device* mOrigDevice;
 	ID3D11DeviceContext* mOrigContext;
-	HackerDevice* mHackerDevice;
-	HackerContext* mHackerContext;
+	xxmi::d3d11::D3D11Device* mDevice;
+	xxmi::d3d11::D3D11Context* mContext;
 
 	DirectX::XMUINT2 mResolution;
 	std::unique_ptr<DirectX::SpriteBatch> mSpriteBatch;
@@ -101,7 +103,7 @@ public:
 	std::unique_ptr<DirectX::SpriteFont> mFontNotifications;
 	std::unique_ptr<DirectX::SpriteFont> mFontProfiling;
 
-	Overlay(HackerDevice *pDevice, HackerContext *pContext, IDXGISwapChain *pSwapChain);
+	Overlay(xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *pContext, IDXGISwapChain *pSwapChain);
 	~Overlay();
 
 	void DrawOverlay(void);

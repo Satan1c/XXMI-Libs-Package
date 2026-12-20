@@ -6,13 +6,15 @@
 #include <string>
 #include <vector>
 
+namespace xxmi::d3d11 {
+
 uint64_t CalculateInputLayoutHash(const D3D11_INPUT_ELEMENT_DESC* pElements, UINT numElements, const void* shaderSignature, SIZE_T signatureSize);
 
-class HackerInputLayout final : public ID3D11InputLayout
+class D3D11InputLayout final : public ID3D11InputLayout
 {
 public:
-	HackerInputLayout(ID3D11InputLayout* orig, const D3D11_INPUT_ELEMENT_DESC* pElements, UINT numElements, const void* shaderSignature, SIZE_T signatureSize, uint64_t hash = 0);
-	~HackerInputLayout();
+	D3D11InputLayout(ID3D11InputLayout* orig, const D3D11_INPUT_ELEMENT_DESC* pElements, UINT numElements, const void* shaderSignature, SIZE_T signatureSize, uint64_t hash = 0);
+	~D3D11InputLayout();
 
 	ID3D11InputLayout* GetOrigInputLayout() const;
 
@@ -45,3 +47,5 @@ private:
 	std::vector<D3D11_INPUT_ELEMENT_DESC> mElements;
 	std::vector<std::string> mSemanticNames;
 };
+
+} // namespace xxmi::d3d11
