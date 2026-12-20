@@ -91,7 +91,8 @@ xxmi::d3d11::D3D11Context* xxmi::d3d11::D3D11Context::Create(ID3D11Device1* pDev
 	return context;
 }
 
-xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1)
+xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceContext1 *pContext1) :
+	mTracker(pContext1, pDevice1)
 {
 	mOrigDevice1 = pDevice1;
 	_orig = pContext1;
@@ -119,6 +120,7 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 	mCurrentInputLayout = nullptr;
 	mOriginalInputLayout = nullptr;
 	mOverrideInputLayout = nullptr;
+	mInputLayoutOverridden = false;
 
 	// Initialize DHash only for immediate contexts.
 	// Synchronous GPU readback is not supported on deferred contexts.
@@ -128,6 +130,39 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 
 		if (FAILED(hr))
 			LogOverlayW(LOG_WARNING, L"Failed to initialize DHash64Gpu: 0x%08X\n", hr);
+	}
+}
+
+void xxmi::d3d11::D3D11Context::ResetTrackedShaderState()
+{
+	// The native context has just dropped everything it tracked;
+	// mirror that in the wrapper so BeforeDraw does not dispatch overrides for shaders that are no longer bound.
+	// The shader hashes are not refs, so they only need clearing;
+	// the layout wrapper is refcounted and must be released the same way IASetInputLayout does it.
+	mCurrentVertexShader = 0;
+	mCurrentVertexShaderHandle = nullptr;
+	mCurrentPixelShader = 0;
+	mCurrentPixelShaderHandle = nullptr;
+	mCurrentComputeShader = 0;
+	mCurrentComputeShaderHandle = nullptr;
+	mCurrentGeometryShader = 0;
+	mCurrentGeometryShaderHandle = nullptr;
+	mCurrentDomainShader = 0;
+	mCurrentDomainShaderHandle = nullptr;
+	mCurrentHullShader = 0;
+	mCurrentHullShaderHandle = nullptr;
+
+	// Generation 0 never matches, so the next draw resolves them for hash 0:
+	mVertexShaderOverride = BoundShaderOverride();
+	mHullShaderOverride = BoundShaderOverride();
+	mDomainShaderOverride = BoundShaderOverride();
+	mGeometryShaderOverride = BoundShaderOverride();
+	mPixelShaderOverride = BoundShaderOverride();
+	mComputeShaderOverride = BoundShaderOverride();
+
+	if (mCurrentInputLayout) {
+		mCurrentInputLayout->Release();
+		mCurrentInputLayout = nullptr;
 	}
 }
 
@@ -439,6 +474,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
 	_orig->VSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	mTracker.RecordConstantBuffers(Stage::VS, StartSlot, NumBuffers, ppConstantBuffers, nullptr, nullptr);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetConstantBuffers(THIS_
@@ -450,6 +486,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->PSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	mTracker.RecordConstantBuffers(Stage::PS, StartSlot, NumBuffers, ppConstantBuffers, nullptr, nullptr);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetConstantBuffers(THIS_
@@ -461,6 +498,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->GSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	mTracker.RecordConstantBuffers(Stage::GS, StartSlot, NumBuffers, ppConstantBuffers, nullptr, nullptr);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetPrimitiveTopology(THIS_
@@ -468,6 +506,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetPrimitiveTopology(THIS_
 	__in D3D11_PRIMITIVE_TOPOLOGY Topology)
 {
 	 _orig->IASetPrimitiveTopology(Topology);
+	mTracker.RecordTopology(Topology);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetSamplers(THIS_
@@ -479,6 +518,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetSamplers(THIS_
 	__in_ecount(NumSamplers) ID3D11SamplerState *const *ppSamplers)
 {
 	 _orig->VSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	mTracker.RecordSamplers(Stage::VS, StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetSamplers(THIS_
@@ -490,6 +530,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetSamplers(THIS_
 	__in_ecount(NumSamplers) ID3D11SamplerState *const *ppSamplers)
 {
 	_orig->PSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	mTracker.RecordSamplers(Stage::PS, StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Begin(THIS_
@@ -537,6 +578,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetSamplers(THIS_
 	__in_ecount(NumSamplers) ID3D11SamplerState *const *ppSamplers)
 {
 	 _orig->GSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	mTracker.RecordSamplers(Stage::GS, StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetBlendState(THIS_
@@ -548,6 +590,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetBlendState(THIS_
 	__in  UINT SampleMask)
 {
 	 _orig->OMSetBlendState(pBlendState, BlendFactor, SampleMask);
+	mTracker.RecordBlendState(pBlendState, BlendFactor, SampleMask);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetDepthStencilState(THIS_
@@ -557,6 +600,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetDepthStencilState(THIS_
 	__in  UINT StencilRef)
 {
 	 _orig->OMSetDepthStencilState(pDepthStencilState, StencilRef);
+	mTracker.RecordDepthStencilState(pDepthStencilState, StencilRef);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SOSetTargets(THIS_
@@ -568,6 +612,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SOSetTargets(THIS_
 	__in_ecount_opt(NumBuffers)  const UINT *pOffsets)
 {
 	 _orig->SOSetTargets(NumBuffers, ppSOTargets, pOffsets);
+	mTracker.RecordStreamOutputTargets(NumBuffers, ppSOTargets);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::RSSetState(THIS_
@@ -575,6 +620,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::RSSetState(THIS_
 	__in_opt  ID3D11RasterizerState *pRasterizerState)
 {
 	 _orig->RSSetState(pRasterizerState);
+	mTracker.RecordRasterizerState(pRasterizerState);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::RSSetViewports(THIS_
@@ -584,6 +630,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::RSSetViewports(THIS_
 	__in_ecount_opt(NumViewports)  const D3D11_VIEWPORT *pViewports)
 {
 	 _orig->RSSetViewports(NumViewports, pViewports);
+	mTracker.RecordViewports(NumViewports, pViewports);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::RSSetScissorRects(THIS_
@@ -593,6 +640,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::RSSetScissorRects(THIS_
 	__in_ecount_opt(NumRects)  const D3D11_RECT *pRects)
 {
 	 _orig->RSSetScissorRects(NumRects, pRects);
+	mTracker.RecordScissorRects(NumRects, pRects);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyStructureCount(THIS_
@@ -628,13 +676,19 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ExecuteCommandList(THIS_
 	__in  ID3D11CommandList *pCommandList,
 	BOOL RestoreContextState)
 {
-	if (G->resources.deferred_contexts_enabled)
+	// Only a call that reached D3D can have reset its state:
+	if (G->resources.deferred_contexts_enabled) {
 		_orig->ExecuteCommandList(pCommandList, RestoreContextState);
+
+		if (!RestoreContextState)
+			mTracker.Reset();
+	}
 
 	if (!RestoreContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we
-		// need to rebind the 3DMigoto resources now. See also
-		// FinishCommandList's RestoreDeferredContextState:
+		// need to reset the tracked state and rebind the 3DMigoto resources now.
+		// See also FinishCommandList's RestoreDeferredContextState:
+		ResetTrackedShaderState();
 		Bind3DMigotoResources();
 	}
 }
@@ -648,6 +702,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetSamplers(THIS_
 	__in_ecount(NumSamplers)  ID3D11SamplerState *const *ppSamplers)
 {
 	 _orig->HSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	mTracker.RecordSamplers(Stage::HS, StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetConstantBuffers(THIS_
@@ -659,6 +714,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->HSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	mTracker.RecordConstantBuffers(Stage::HS, StartSlot, NumBuffers, ppConstantBuffers, nullptr, nullptr);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetSamplers(THIS_
@@ -670,6 +726,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetSamplers(THIS_
 	__in_ecount(NumSamplers)  ID3D11SamplerState *const *ppSamplers)
 {
 	 _orig->DSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	mTracker.RecordSamplers(Stage::DS, StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetConstantBuffers(THIS_
@@ -681,6 +738,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->DSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	mTracker.RecordConstantBuffers(Stage::DS, StartSlot, NumBuffers, ppConstantBuffers, nullptr, nullptr);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetUnorderedAccessViews(THIS_
@@ -703,6 +761,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetUnorderedAccessViews(THIS_
 	}
 
 	_orig->CSSetUnorderedAccessViews(StartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
+	mTracker.RecordComputeUavs(StartSlot, NumUAVs, ppUnorderedAccessViews);
 }
 
 
@@ -715,6 +774,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetSamplers(THIS_
 	__in_ecount(NumSamplers)  ID3D11SamplerState *const *ppSamplers)
 {
 	 _orig->CSSetSamplers(StartSlot, NumSamplers, ppSamplers);
+	mTracker.RecordSamplers(Stage::CS, StartSlot, NumSamplers, ppSamplers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetConstantBuffers(THIS_
@@ -726,6 +786,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->CSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	mTracker.RecordConstantBuffers(Stage::CS, StartSlot, NumBuffers, ppConstantBuffers, nullptr, nullptr);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSGetConstantBuffers(THIS_
@@ -1132,7 +1193,13 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSGetConstantBuffers(THIS_
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearState(THIS)
 {
-	 _orig->ClearState();
+	_orig->ClearState();
+	mTracker.Reset();
+
+	// ClearState() unbinds everything the wrapper tracks as well;
+	// reset the tracked state so BeforeDraw/IAGetInputLayout do not report stale shaders or layouts,
+	// then rebind our own resources.
+	ResetTrackedShaderState();
 
 	 // ClearState() will unbind StereoParams and IniParams, so we need to
 	 // rebind them now:
@@ -1161,10 +1228,14 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 {
 	const BOOL ret = _orig->FinishCommandList(RestoreDeferredContextState, ppCommandList);
 
+	if (!RestoreDeferredContextState)
+		mTracker.Reset();
+
 	if (!RestoreDeferredContextState) {
 		// This is equivalent to calling ClearState() afterwards, so we
-		// need to rebind the 3DMigoto resources now. See also
-		// ExecuteCommandList's RestoreContextState:
+		// need to reset the tracked state and rebind the 3DMigoto resources now.
+		// See also ExecuteCommandList's RestoreContextState:
+		ResetTrackedShaderState();
 		Bind3DMigotoResources();
 	}
 
@@ -1201,6 +1272,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::VSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->VSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	mTracker.RecordConstantBuffers(Stage::VS, StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1217,6 +1289,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::HSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->HSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	mTracker.RecordConstantBuffers(Stage::HS, StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1233,6 +1306,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::DSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->DSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	mTracker.RecordConstantBuffers(Stage::DS, StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1249,6 +1323,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::GSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->GSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	mTracker.RecordConstantBuffers(Stage::GS, StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1265,6 +1340,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::PSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->PSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	mTracker.RecordConstantBuffers(Stage::PS, StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1281,6 +1357,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::CSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->CSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	mTracker.RecordConstantBuffers(Stage::CS, StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1387,10 +1464,14 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::SwapDeviceContextState(
 	_Out_opt_  ID3DDeviceContextState **ppPreviousState)
 {
 	_orig->SwapDeviceContextState(pState, ppPreviousState);
+	mTracker.MarkAllUnknown();
 
-	// If a game or overlay creates separate context state objects we won't
-	// have had a chance to bind the 3DMigoto resources when it was
-	// first created, so do so now:
+	// Swapping the context state replaces the native context's tracked state;
+	// the wrapper's tracked shaders/layout no longer describe what is bound,
+	// so reset them too.
+	// If a game or overlay creates separate context state objects we won't have had a chance to bind the 3DMigoto resources when it was first created,
+	// so do so now:
+	ResetTrackedShaderState();
 	Bind3DMigotoResources();
 }
 

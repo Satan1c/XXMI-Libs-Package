@@ -439,6 +439,20 @@ ResolvedResourceScope::~ResolvedResourceScope()
 	owner->resolved_count = 0;
 }
 
+// Whether resolving the target, or reading a property off it, can flush the pending binds:
+// a t or cb slot is read from the pipeline, and an argument such as the offset of HashRegion is an expression that may read one.
+static bool resolve_may_flush(const ResourceCopyTarget &target)
+{
+	switch (target.spec.type) {
+		case ResourceCopyTargetType::SHADER_RESOURCE:
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+		case ResourceCopyTargetType::THIS_RESOURCE:
+			return true;
+	}
+
+	return target.member_args[0].type != MemberArg::Type::None;
+}
+
 // Resolves the target for a property read or a filter index comparison.
 // A resolve of the same resource made earlier in this run is handed back instead,
 // and a new one is kept for the rest of the run.
@@ -447,6 +461,12 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 {
 	ResolvedResource *entry = local;
 	const bool custom = spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE;
+
+	// Before the entry below is taken, never inside GetResource() or while it is in use:
+	// a flush empties the cache, which would release the entry under whoever holds it.
+	// The pipeline cannot be bound to again until this read is over, since expressions do not bind:
+	if (state && resolve_may_flush(*this))
+		FlushD3D11ScriptSlots(state);
 
 	// Resolved here rather than inside GetResource(),
 	// so that a dynamic pool index is evaluated once and its element can go in the key:
@@ -685,6 +705,10 @@ float ResourceCopyTarget::GetResourceHammingDistance(CommandListState* state)
 	uint64_t resource_dhash = 0;
 	bool has_resource_dhash = false;
 
+	// GetDhash() binds cs-t0.
+	// Flushed before the resolve, as a flush drops cached resolves:
+	FlushD3D11ScriptSlots(state);
+
 	ResourceCopyInfo info;
 	ID3D11Resource* resource = GetResource(state, &info);
 	ID3D11View* view = info.view;
@@ -850,7 +874,7 @@ float ResourceCopyTarget::GetPoolElementLastFrame(CommandListState* state)
 
 void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	ResourceCopyTarget *saved_this = nullptr;
 	bool saved_post;

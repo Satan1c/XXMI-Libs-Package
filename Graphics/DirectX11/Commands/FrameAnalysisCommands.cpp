@@ -22,7 +22,7 @@
 
 void FrameAnalysisChangeOptionsCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	const CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -210,7 +210,7 @@ void FillInMissingInfo(const ResourceCopyTargetType type, ID3D11Resource *resour
 
 void FrameAnalysisDumpCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	ResourceCopyInfo info;
 
@@ -275,7 +275,7 @@ bool FrameAnalysisDumpCommand::noop(bool post, bool ignore_cto_pre, bool ignore_
 
 void Draw3DMigotoOverlayCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	const CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "[%S] special = draw_3dmigoto_overlay\n", ini_section.c_str());
 

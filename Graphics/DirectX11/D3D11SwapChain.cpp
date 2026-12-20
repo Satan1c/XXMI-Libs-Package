@@ -483,6 +483,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Present(const UINT SyncIn
 	g_in_dxgi_runtime = true;
 	const HRESULT hr = _orig->Present(SyncInterval, Flags);
 	g_in_dxgi_runtime = false;
+	mContext->mTracker.MarkAllUnknown();
 
 	on_finish_present(hr, Flags);
 
@@ -807,6 +808,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Present1(const UINT SyncI
 	g_in_dxgi_runtime = true;
 	const HRESULT hr = _orig->Present1(SyncInterval, PresentFlags, pPresentParameters);
 	g_in_dxgi_runtime = false;
+	mContext->mTracker.MarkAllUnknown();
 
 
 	on_finish_present(hr, PresentFlags);

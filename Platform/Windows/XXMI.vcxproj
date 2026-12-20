@@ -171,7 +171,6 @@
       <ObjectFileName>$(IntDir)Commands_Override.obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp" />
-    <ClCompile Include="..\..\Graphics\DirectX11\Resources\SlotCache.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHashCache.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHashOverride.cpp" />
@@ -221,6 +220,7 @@
     <ClCompile Include="..\..\Core\Input\InputActions.cpp" />
     <ClCompile Include="..\..\Core\Overrides\Overrides.cpp" />
     <ClCompile Include="..\..\Core\Hunting\HuntingActions.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_resource_call_vtable.inl" />
@@ -300,11 +300,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListInternal.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
-    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h" />
-    <ClInclude Include="..\..\Graphics\DirectX11\Resources\SlotCache.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11ParseEnvironment.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
@@ -345,15 +343,15 @@
     <ClInclude Include="..\..\Core\FuzzyMatch.h" />
     <ClInclude Include="..\..\Core\BoundSlots.h" />
     <ClInclude Include="..\..\Core\ResourceRegions.h" />
-    <ClInclude Include="..\..\Core\SlotCacheState.h" />
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h" />
     <ClInclude Include="..\..\Core\Commands\ResourceCommands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\DrawCallInfo.h" />
     <ClInclude Include="..\..\Core\Input\InputActions.h" />
     <ClInclude Include="..\..\Core\Overrides\Overrides.h" />
     <ClInclude Include="..\..\Core\Hunting\HuntingActions.h" />
-    <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h" />
     <ClInclude Include="..\..\Core\FilterMatch.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Root\DirectX11.rc" />
