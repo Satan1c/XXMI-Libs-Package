@@ -218,7 +218,7 @@ struct ShaderDumpText
 
 // Each dump step returns nothing to move on to the next step,
 // or the final result of copying the shader.
-static std::optional<bool> copy_regex_patched_asm(ShaderDumpText &text, const UINT64 hash, OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
+static std::optional<bool> copy_regex_patched_asm(ShaderDumpText &text, const UINT64 hash, const OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
 {
 	// We don't have the patched assembly saved anywhere,
 	// and even if we did save it off while applying ShaderRegex that would only work when not loading from cache.
@@ -233,7 +233,14 @@ static std::optional<bool> copy_regex_patched_asm(ShaderDumpText &text, const UI
 	wstring tagline(L"// MANUALLY DUMPED ");
 	bool patched = false;
 	try {
-		patched = apply_shader_regex_groups(&text.asmText, info.shaderType.c_str(), &info.shaderModel, hash, &tagline);
+		// cache_result false:
+		// this path re-disassembles the original shader itself,
+		// so its match set is not the analysis the cache is meant to hold.
+		// Saving here would overwrite a good entry - and,
+		// because the match count can differ,
+		// orphan the old slice in the match pool.
+		// The deferred analysis path is the cache's only writer.
+		patched = apply_shader_regex_groups(&text.asmText, info.shaderType.c_str(), &info.shaderModel, hash, &tagline, false);
 	} catch (...) {
 		LogOverlay(LOG_WARNING, "Exception while patching shader\n");
 	}
@@ -262,7 +269,7 @@ static std::optional<bool> copy_decompiled_hlsl(ShaderDumpText &text, const UINT
 	return std::nullopt;
 }
 
-static bool copy_shader_to_fixes(const UINT64 hash, OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
+static bool copy_shader_to_fixes(const UINT64 hash, const OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
 {
 	const bool asm_enabled = !!(G->hunting.marking_actions & MarkingAction::ASM);
 	ShaderDumpText text;
@@ -297,7 +304,7 @@ void CopyToFixes(const UINT64 hash)
 	bool success = false;
 
 	// The key of the map is the actual shader, we thus need to do a linear search to find our marked hash.
-	for (auto &iter : G->shaders_d3d11.mReloadedShaders)
+	for (const auto &iter : G->shaders_d3d11.mReloadedShaders)
 	{
 		if (iter.second.hash != hash)
 			continue;

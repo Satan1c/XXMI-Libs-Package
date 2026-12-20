@@ -307,3 +307,26 @@ inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)
 }
 
 }
+
+namespace xxmi::core {
+
+// Error is a PCRE2 failure (e.g. MATCHLIMIT), not a verdict:
+// the shader stays unpatched this session, but the outcome must not be cached as NoMatch.
+enum class ShaderRegexOutcome { NoMatch, Matched, Error };
+
+inline void record_shader_regex_outcome(std::vector<uint32_t> *match_ids, bool *had_error,
+		const uint32_t group_index, const ShaderRegexOutcome outcome)
+{
+	switch (outcome) {
+	case ShaderRegexOutcome::Matched:
+		match_ids->push_back(group_index);
+		break;
+	case ShaderRegexOutcome::Error:
+		*had_error = true;
+		break;
+	case ShaderRegexOutcome::NoMatch:
+		break;
+	}
+}
+
+}
