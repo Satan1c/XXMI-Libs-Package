@@ -151,7 +151,7 @@ template <class T1, class T2, class T3>
 T2 ParseEnumOptionString(EnumName_t<T1, T2> const *enum_names, const T3 option_string, T1 *unrecognised, void (*warn)(T3))
 {
 	T3 ptr = option_string, cur;
-	T2 ret = (T2)0;
+	T2 ret = static_cast<T2>(0);
 	T2 tmp = T2::INVALID;
 
 	if (unrecognised)

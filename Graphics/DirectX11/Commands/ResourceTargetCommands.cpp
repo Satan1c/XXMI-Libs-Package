@@ -106,7 +106,7 @@ bool ResourceCopyTarget::ResolveRange(CommandListState *state, int *first, unsig
 		// Pool indices wrap like PoolFoo[-1], so only the size is bounded.
 		// The size is checked on the truncated indices that count is taken from:
 		// [0.9:4.5] spans less than 4 as floats, yet 5 elements as indices.
-		valid = end >= start && (float)((int)end - (int)start) < (float)limit;
+		valid = end >= start && static_cast<float>(static_cast<int>(end) - static_cast<int>(start)) < static_cast<float>(limit);
 	} else {
 		valid = start >= 0 && end >= start && end < (float)limit;
 	}
@@ -116,8 +116,8 @@ bool ResourceCopyTarget::ResolveRange(CommandListState *state, int *first, unsig
 		return false;
 	}
 
-	*first = (int)start;
-	*count = (unsigned)((int)end - (int)start + 1);
+	*first = static_cast<int>(start);
+	*count = static_cast<unsigned>(static_cast<int>(end) - static_cast<int>(start) + 1);
 	return true;
 }
 

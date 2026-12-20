@@ -47,7 +47,7 @@ static bool check_file_description(const char *buf, const char *module_path)
 	HRESULT hr;
 	unsigned i;
 
-	if (!VerQueryValueA(buf, "\\VarFileInfo\\Translation", (void**)&translate_query, &query_size))
+	if (!VerQueryValueA(buf, "\\VarFileInfo\\Translation", reinterpret_cast<void**>(&translate_query), &query_size))
 		wait_exit(EXIT_FAILURE, "3DMigoto file information query failed\n");
 
 	// Look for the 3DMigoto file description in all language blocks... We
@@ -62,7 +62,7 @@ static bool check_file_description(const char *buf, const char *module_path)
 		if (FAILED(hr))
 			wait_exit(EXIT_FAILURE, "3DMigoto file description query bugged\n");
 
-		if (!VerQueryValueA(buf, id, (void**)&file_description, &file_desc_size))
+		if (!VerQueryValueA(buf, id, reinterpret_cast<void**>(&file_description), &file_desc_size))
 			wait_exit(EXIT_FAILURE, "3DMigoto file description query failed\n");
 
 		// Only look for the 3Dmigoto prefix. We've had a whitespace
@@ -99,7 +99,7 @@ static void check_3dmigoto_version(const char *module_path, const char *ini_sect
 		wait_exit(EXIT_FAILURE);
 	}
 
-	if (!VerQueryValueA(buf, "\\", (void**)&query, &size))
+	if (!VerQueryValueA(buf, "\\", reinterpret_cast<void**>(&query), &size))
 		wait_exit(EXIT_FAILURE, "3DMigoto version query check failed\n");
 
 	printf("3DMigoto Version %lu.%lu.%lu\n",
@@ -294,7 +294,7 @@ int main()
 	}
 
 	hook_proc = find_ini_int_lite(ini_section, "hook_proc", WH_CBT);
-	hook = SetWindowsHookEx(hook_proc, (HOOKPROC)fn, module, 0);
+	hook = SetWindowsHookEx(hook_proc, reinterpret_cast<HOOKPROC>(fn), module, 0);
 	if (!hook)
 		wait_exit(EXIT_FAILURE, "Error installing hook\n");
 

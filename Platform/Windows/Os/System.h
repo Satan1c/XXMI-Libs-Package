@@ -23,7 +23,7 @@ inline std::wstring utf8_to_wstring(const char *first, const char *last)
 		return std::wstring();
 
 	std::wstring ret(len, L'\0');
-	MultiByteToWideChar(CP_UTF8, 0, first, (int)(last - first), &ret[0], len);
+	MultiByteToWideChar(CP_UTF8, 0, first, static_cast<int>(last - first), &ret[0], len);
 	return ret;
 }
 inline std::wstring utf8_to_wstring(const std::string &str)

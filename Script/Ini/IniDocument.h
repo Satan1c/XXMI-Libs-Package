@@ -13,7 +13,7 @@ namespace xxmi {
 
 inline std::size_t Utf8BomLength(const std::string_view bytes)
 {
-	if (bytes.size() >= 3 && (unsigned char)bytes[0] == 0xEF && (unsigned char)bytes[1] == 0xBB && (unsigned char)bytes[2] == 0xBF)
+	if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xEF && static_cast<unsigned char>(bytes[1]) == 0xBB && static_cast<unsigned char>(bytes[2]) == 0xBF)
 		return 3;
 	return 0;
 }

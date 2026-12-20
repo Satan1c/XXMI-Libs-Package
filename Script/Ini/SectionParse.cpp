@@ -28,7 +28,7 @@ template <class T1, class T2>
 static T2 parse_enum_option_string_prefix(EnumName_t<T1, T2> const *enum_names, const T1 option_string, T1 *unrecognised)
 {
 	T1 ptr = option_string, cur;
-	T2 ret = (T2)0;
+	T2 ret = static_cast<T2>(0);
 	T2 tmp = T2::INVALID;
 	size_t len;
 

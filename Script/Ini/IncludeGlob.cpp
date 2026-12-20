@@ -16,7 +16,7 @@ static pcre2_code* glob_to_regex(const wstring &pattern, void (*log_info)(const 
 	PCRE2_SIZE err_off;
 	int err;
 
-	if (pcre2_pattern_convert((PCRE2_SPTR)apattern.c_str(),
+	if (pcre2_pattern_convert(reinterpret_cast<PCRE2_SPTR>(apattern.c_str()),
 				apattern.length(), PCRE2_CONVERT_GLOB,
 				&converted, &blength, nullptr)) {
 		log_info(L"Bad pattern: exclude_recursive=" + pattern + L"\n");

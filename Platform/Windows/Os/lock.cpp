@@ -105,7 +105,7 @@ static void dump_stack_trace()
 	LogInfo("%04x call stack:\n", GetCurrentThreadId());
 	frames = CaptureStackBackTrace(0, 62, reinterpret_cast<void**>(trace), nullptr);
 	for (USHORT i = 0; i < frames; i++) {
-		if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)trace[i], &module)
+		if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(trace[i]), &module)
 		 && GetModuleFileName(module, path, MAX_PATH)
 		 && GetModuleInformation(GetCurrentProcess(), module, &mod_info, sizeof(MODULEINFO))) {
 			LogInfo("%04x: %S+0x%"PRIxPTR"\n",
@@ -131,7 +131,7 @@ static void log_held_locks(LockStack &held_locks, std::vector<LockStack> &other_
 			LogInfo("%04x: EnterCriticalSection(%s) %s(%d)\n",
 					GetCurrentThreadId(), lock_name(info->lock, buf), info->function, info->line);
 		} else {
-			if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)info->ret, &module)
+			if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(info->ret), &module)
 			 && GetModuleFileName(module, path, MAX_PATH)
 			 && GetModuleInformation(GetCurrentProcess(), module, &mod_info, sizeof(MODULEINFO))) {
 				LogInfo("%04x: EnterCriticalSection(%s) %S+0x%"PRIxPTR"\n",
@@ -153,7 +153,7 @@ static void log_held_locks(LockStack &held_locks, std::vector<LockStack> &other_
 				LogInfo("      EnterCriticalSection(%s) %s(%d)\n",
 						lock_name(info->lock, buf), info->function, info->line);
 			} else {
-				if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)info->ret, &module)
+				if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(info->ret), &module)
 				 && GetModuleFileName(module, path, MAX_PATH)
 				 && GetModuleInformation(GetCurrentProcess(), module, &mod_info, sizeof(MODULEINFO))) {
 					LogInfo("      EnterCriticalSection(%s) %S+0x%"PRIxPTR"\n",
@@ -345,7 +345,7 @@ static bool ignore_caller(uintptr_t ret)
 
 static void EnterCriticalSectionHook(CRITICAL_SECTION *lock)
 {
-	if (ignore_caller((uintptr_t)_ReturnAddress()))
+	if (ignore_caller(reinterpret_cast<uintptr_t>(_ReturnAddress())))
 		return _EnterCriticalSection(lock);
 
 	// Protect against reentrancy:
@@ -354,7 +354,7 @@ static void EnterCriticalSectionHook(CRITICAL_SECTION *lock)
 	hooking_quirk_protection = true;
 
 	LockStack& locks_held = get_thread_lock_stack();
-	push_lock(locks_held, lock, (uintptr_t)_ReturnAddress());
+	push_lock(locks_held, lock, reinterpret_cast<uintptr_t>(_ReturnAddress()));
 	validate_lock(locks_held, lock);
 
 	_EnterCriticalSection(lock);
@@ -373,7 +373,7 @@ void _EnterCriticalSectionPretty(CRITICAL_SECTION *lock, const char *function, i
 	hooking_quirk_protection = true;
 
 	LockStack& locks_held = get_thread_lock_stack();
-	push_lock(locks_held, lock, (uintptr_t)_ReturnAddress(), function, line);
+	push_lock(locks_held, lock, reinterpret_cast<uintptr_t>(_ReturnAddress()), function, line);
 	validate_lock(locks_held, lock);
 
 	_EnterCriticalSection(lock);
@@ -387,7 +387,7 @@ static BOOL TryEnterCriticalSectionHook(CRITICAL_SECTION *lock)
     if (!ret)
         return ret;
 
-    if (ignore_caller((uintptr_t)_ReturnAddress()))
+    if (ignore_caller(reinterpret_cast<uintptr_t>(_ReturnAddress())))
         return ret;
 
     // Protect against reentrancy:
@@ -399,7 +399,7 @@ static BOOL TryEnterCriticalSectionHook(CRITICAL_SECTION *lock)
     // Updating the lock stack, but not the dependency list since the try
     // lock is optional. TODO: Still check for applicable deadlocks
     LockStack& locks_held = get_thread_lock_stack();
-    push_lock(locks_held, lock, (uintptr_t)_ReturnAddress());
+    push_lock(locks_held, lock, reinterpret_cast<uintptr_t>(_ReturnAddress()));
 
     hooking_quirk_protection = false;
     return ret;
@@ -409,7 +409,7 @@ static void LeaveCriticalSectionHook(CRITICAL_SECTION *lock)
 {
 	_LeaveCriticalSection(lock);
 
-	if (ignore_caller((uintptr_t)_ReturnAddress()))
+	if (ignore_caller(reinterpret_cast<uintptr_t>(_ReturnAddress())))
 		return;
 
 	// Protect against reentrancy:
@@ -489,13 +489,13 @@ void enable_lock_dependency_checks()
 
 	if ((mod_handle = GetModuleHandleA("ntdll.dll"))
 	  && GetModuleInformation(GetCurrentProcess(), mod_handle, &mod_info, sizeof(MODULEINFO))) {
-		ntdll_base = (uintptr_t)mod_info.lpBaseOfDll;
+		ntdll_base = reinterpret_cast<uintptr_t>(mod_info.lpBaseOfDll);
 		ntdll_end = ntdll_base + mod_info.SizeOfImage;
 	}
 
 	if ((mod_handle = GetModuleHandleA("apphelp.dll"))
 		&& GetModuleInformation(GetCurrentProcess(), mod_handle, &mod_info, sizeof(MODULEINFO))) {
-		apphelp_base = (uintptr_t)mod_info.lpBaseOfDll;
+		apphelp_base = reinterpret_cast<uintptr_t>(mod_info.lpBaseOfDll);
 		apphelp_end = apphelp_base + mod_info.SizeOfImage;
 	}
 

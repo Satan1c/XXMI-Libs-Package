@@ -35,7 +35,7 @@ static bool ReferenceStartsWithNoCase(const std::wstring &text, const std::wstri
 // The 1.4.6 Utf8BomLength, verbatim.
 static size_t ReferenceUtf8BomLength(const std::string &bytes)
 {
-	if (bytes.size() >= 3 && (unsigned char)bytes[0] == 0xEF && (unsigned char)bytes[1] == 0xBB && (unsigned char)bytes[2] == 0xBF)
+	if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xEF && static_cast<unsigned char>(bytes[1]) == 0xBB && static_cast<unsigned char>(bytes[2]) == 0xBF)
 		return 3;
 	return 0;
 }
