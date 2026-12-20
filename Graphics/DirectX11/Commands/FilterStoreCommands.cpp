@@ -124,7 +124,7 @@ static void wire_filter_copy_operation(xxmi::ResourceFilterCopyOperation& portab
 		: xxmi::ResourceFilterCopyOperation::SourceKind::EMPTY;
 
 	portable.copy_filter_fields = [targets](xxmi::ExecutionContext &context) {
-		copy_filter_fields(*targets, &dynamic_cast<CommandListState &>(context));
+		copy_filter_fields(*targets, &as_d3d11_state(context));
 	};
 	portable.reset_filter = [targets]() {
 		// Reset filter proxy state.

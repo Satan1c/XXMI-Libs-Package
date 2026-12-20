@@ -51,15 +51,12 @@ void free_globbing_vector(const vector<pcre2_code*> &patterns)
 		pcre2_code_free(regex);
 }
 
-bool matches_globbing_vector(const string &filename, const vector<pcre2_code*> &patterns)
+bool ExcludeGlobMatchBuffers::Matches(const string &filename, const vector<pcre2_code*> &patterns) const
 {
-	pcre2_match_data *md;
 	int rc;
 
-	for (pcre2_code *regex : patterns) {
-		md = pcre2_match_data_create_from_pattern(regex, nullptr);
-		rc = pcre2_match(regex, (PCRE2_SPTR)filename.c_str(), PCRE2_ZERO_TERMINATED, 0, 0, md, nullptr);
-		pcre2_match_data_free(md);
+	for (size_t i = 0; i < patterns.size(); i++) {
+		rc = pcre2_match(patterns[i], reinterpret_cast<PCRE2_SPTR>(filename.c_str()), PCRE2_ZERO_TERMINATED, 0, 0, data[i], nullptr);
 		if (rc > 0)
 			return true;
 	}

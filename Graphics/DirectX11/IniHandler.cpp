@@ -232,9 +232,11 @@ static bool ReadIncludeDirectory(const wchar_t *migoto_path, const wstring &rel_
 	const wstring search_path = wstring(migoto_path) + rel_path + L"\\*";
 	LogInfo("    Searching \"%S\"\n", search_path.c_str());
 
+	xxmi::ExcludeGlobMatchBuffers match_data(exclude);
+
 	const bool found = EnumerateDirectoryEntries(search_path,
 		[&](const wchar_t *filename, const bool directory) {
-			if (xxmi::matches_globbing_vector(to_utf8(filename), exclude)) {
+			if (match_data.Matches(to_utf8(filename), exclude)) {
 				LogInfo("    Excluding \"%S\"\n", filename);
 				return;
 			}

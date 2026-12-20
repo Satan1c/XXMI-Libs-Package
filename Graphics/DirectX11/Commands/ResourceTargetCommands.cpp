@@ -396,15 +396,15 @@ void ResolvedResource::Release()
 ResolvedResourceScope::ResolvedResourceScope(CommandListState *state) :
 	owner(state)
 {
-	owner->resolved_resources = resolved;
-	owner->resolved_capacity = ARRAYSIZE(resolved);
+	owner->resolved_resources = reinterpret_cast<ResolvedResource*>(storage);
+	owner->resolved_capacity = CAPACITY;
 	owner->resolved_count = 0;
 }
 
 ResolvedResourceScope::~ResolvedResourceScope()
 {
 	for (unsigned i = 0; i < owner->resolved_count; i++)
-		resolved[i].Release();
+		owner->resolved_resources[i].Release();
 
 	owner->resolved_resources = nullptr;
 	owner->resolved_capacity = 0;
@@ -449,7 +449,7 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 		}
 
 		if (state->resolved_count < state->resolved_capacity) {
-			entry = &state->resolved_resources[state->resolved_count++];
+			entry = new (&state->resolved_resources[state->resolved_count++]) ResolvedResource();
 			entry->key = key;
 		}
 	}
@@ -838,26 +838,32 @@ void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 		return;
 
 	saved_this = state->this_target;
+	TextureOverrideMatches matches;
+	std::optional<ResourceCopyTarget> range_target;
 	for (unsigned s = 0; s < count; s++) {
-		TextureOverrideMatches matches;
+		matches.clear();
+
 		// Each slot or element of a range is checked through a local target,
 		// rather than rewriting the command's own, which every context running it shares:
-		ResourceCopyTarget range_target;
-		ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
+		range_target.reset();
+		if (target.IsRange())
+			range_target.emplace();
+		ResourceCopyTarget &checked = target.IsRange() ? *range_target : target;
 
 		if (target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE) {
 			// Range bounds are element indices on every pool type,
 			// and checking an element does not count as updating it:
 			CustomResource *element = pool_element(target.custom_resource_pool, first, s, false);
 
-			range_target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
-			range_target.SetCustomResource(element);
+			range_target->spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
+			range_target->SetCustomResource(element);
 			COMMAND_LIST_LOG(state, "  checktextureoverride = %S\n", element ? element->name.c_str() : L"null");
 		} else if (target.IsRange()) {
-			range_target.spec.type = target.spec.type;
-			range_target.spec.shader_type = target.spec.shader_type;
-			range_target.spec.slot = (unsigned)first + s;
-			COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(range_target, range_target.spec.slot).c_str());
+			range_target->spec.type = target.spec.type;
+			range_target->spec.shader_type = target.spec.shader_type;
+			range_target->spec.slot = static_cast<unsigned>(first) + s;
+			if (G->analysis.analyse_frame || gLogDebug)
+				COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(*range_target, range_target->spec.slot).c_str());
 		}
 
 		// A "this" resolved for the previous target would answer for this one:

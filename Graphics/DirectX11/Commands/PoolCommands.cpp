@@ -131,10 +131,10 @@ static void copy_pool_to_pool(PoolCopyTargets& targets, const CommandListState* 
 static void wire_pool_copy_operation(xxmi::PoolCopyOperation& portable, const std::shared_ptr<PoolCopyTargets>& targets)
 {
 	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
-		invalidate_resolved_resources(&dynamic_cast<CommandListState &>(context));
+		invalidate_resolved_resources(&as_d3d11_state(context));
 	};
 	portable.copy_pool_to_pool = [targets](xxmi::ExecutionContext &context) {
-		copy_pool_to_pool(*targets, &dynamic_cast<CommandListState &>(context));
+		copy_pool_to_pool(*targets, &as_d3d11_state(context));
 	};
 
 	if (targets->src.spec.type == ResourceCopyTargetType::POOL) {
@@ -212,7 +212,7 @@ static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, 
 
 	portable.target_kind = xxmi::PoolVariableOperation::TargetKind::VARIABLE;
 	portable.resolve_variable = [target](xxmi::ExecutionContext &context) {
-		return target->dst.GetPoolVariable(&dynamic_cast<CommandListState &>(context), true);
+		return target->dst.GetPoolVariable(&as_d3d11_state(context), true);
 	};
 }
 

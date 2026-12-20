@@ -100,6 +100,11 @@ ScriptProgram* ScriptProgram::ResolveCommandList()
 	return source_command_list ? source_command_list->ResolveCommandList() : this;
 }
 
+bool ScriptProgram::empty()
+{
+	return ResolveCommandList()->commands.empty();
+}
+
 bool ScriptProgram::noop()
 {
 	const ScriptProgram* resolved = ResolveCommandList();
