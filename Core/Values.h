@@ -1,9 +1,10 @@
 #pragma once
 
 #include <type_traits>
+#include <cstdint>
+#include <limits>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 
 namespace xxmi::core {
 
@@ -22,6 +23,23 @@ static_assert(sizeof(Float4) == 4 * sizeof(float));
 static_assert(alignof(Float4) == alignof(float));
 static_assert(std::is_standard_layout_v<Float4>);
 static_assert(std::is_trivially_copyable_v<Float4>);
+
+}
+
+namespace xxmi {
+
+// Multiplies two ints from an ini file; false when the product does not fit an int.
+// The output is left unchanged on failure.
+inline bool checked_int_product(const int a, const int b, int *out)
+{
+	const int64_t product = static_cast<int64_t>(a) * b;
+
+	if (product < std::numeric_limits<int>::min() || product > std::numeric_limits<int>::max())
+		return false;
+
+	*out = static_cast<int>(product);
+	return true;
+}
 
 }
 
