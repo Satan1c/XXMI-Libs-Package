@@ -101,7 +101,7 @@ bool xxmi::d3d11::D3D11Context::MapTrackRegionHashes(ID3D11Resource* pResource, 
 		return false;
 
 	D3D11_BUFFER_DESC buf_desc;
-	((ID3D11Buffer*)pResource)->GetDesc(&buf_desc);
+	(static_cast<ID3D11Buffer*>(pResource))->GetDesc(&buf_desc);
 
 	return (buf_desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) != 0;
 }
@@ -191,25 +191,25 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 
 	switch (dim) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
-			buf = (ID3D11Buffer*)pResource;
+			buf = static_cast<ID3D11Buffer*>(pResource);
 			buf->GetDesc(&buf_desc);
 			map_info->size = buf_desc.ByteWidth;
 			map_info->bind_flags = buf_desc.BindFlags;
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-			tex1d = (ID3D11Texture1D*)pResource;
+			tex1d = static_cast<ID3D11Texture1D*>(pResource);
 			tex1d->GetDesc(&tex1d_desc);
 			map_info->size = dxgi_format_size(tex1d_desc.Format) * tex1d_desc.Width;
 			map_info->bind_flags = tex1d_desc.BindFlags;
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			tex2d = (ID3D11Texture2D*)pResource;
+			tex2d = static_cast<ID3D11Texture2D*>(pResource);
 			tex2d->GetDesc(&tex2d_desc);
 			map_info->size = pMappedResource->RowPitch * tex2d_desc.Height;
 			map_info->bind_flags = tex2d_desc.BindFlags;
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-			tex3d = (ID3D11Texture3D*)pResource;
+			tex3d = static_cast<ID3D11Texture3D*>(pResource);
 			tex3d->GetDesc(&tex3d_desc);
 			map_info->size = pMappedResource->DepthPitch * tex3d_desc.Depth;
 			map_info->bind_flags = tex3d_desc.BindFlags;
@@ -359,8 +359,8 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, c
 		UINT DstY, ID3D11Resource *pSrcResource, const D3D11_BOX *pSrcBox,
 		UINT *replaceDstX, D3D11_BOX *replaceBox)
 {
-	ID3D11Texture2D *srcTex = (ID3D11Texture2D*)pSrcResource;
-	ID3D11Texture2D *dstTex = (ID3D11Texture2D*)pDstResource;
+	ID3D11Texture2D *srcTex = static_cast<ID3D11Texture2D*>(pSrcResource);
+	ID3D11Texture2D *dstTex = static_cast<ID3D11Texture2D*>(pDstResource);
 	D3D11_TEXTURE2D_DESC srcDesc, dstDesc;
 	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
 	uint32_t srcHash, dstHash;
@@ -410,7 +410,7 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 		return;
 
 	D3D11_BUFFER_DESC dst_desc;
-	((ID3D11Buffer*)pDstResource)->GetDesc(&dst_desc);
+	(static_cast<ID3D11Buffer*>(pDstResource))->GetDesc(&dst_desc);
 
 	// Cache the destination buffer only if at least one of its bind flags is selected for resource data caching.
 	if ((dst_desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) == 0)

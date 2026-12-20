@@ -10,8 +10,8 @@ CustomResource::CustomResource() :
 	view(nullptr),
 	is_null(true),
 	substantiated(false),
-	bind_flags((D3D11_BIND_FLAG)0),
-	misc_flags((D3D11_RESOURCE_MISC_FLAG)0),
+	bind_flags(static_cast<D3D11_BIND_FLAG>(0)),
+	misc_flags(static_cast<D3D11_RESOURCE_MISC_FLAG>(0)),
 	stride(0),
 	offset(0),
 	buf_size(0),
@@ -51,11 +51,11 @@ bool CustomResource::AddFlags(D3D11_BIND_FLAG extra_bind_flags, D3D11_RESOURCE_M
 	switch (result) {
 	case xxmi::UsageFlagsResult::CONSTANT_BUFFER_ADDED_TO_OTHER_FLAGS:
 		LogOverlayW(LOG_WARNING, L"Cannot add bind flag 'constant_buffer' to resource because it has incompatible bind flags '%ls'\n - [%ls]",
-			name.c_str(), lookup_enum_bit_names(CustomResourceBindFlagNames, (CustomResourceBindFlags)bind_flags).c_str());
+			name.c_str(), lookup_enum_bit_names(CustomResourceBindFlagNames, static_cast<CustomResourceBindFlags>(bind_flags)).c_str());
 		return false;
 	case xxmi::UsageFlagsResult::OTHER_FLAGS_ADDED_TO_CONSTANT_BUFFER:
 		LogOverlayW(LOG_WARNING, L"Cannot add bind flags '%ls' to resource '%ls' because it has incompatible bind flag 'constant_buffer'",
-			lookup_enum_bit_names(CustomResourceBindFlagNames, (CustomResourceBindFlags)extra_bind_flags).c_str(), name.c_str());
+			lookup_enum_bit_names(CustomResourceBindFlagNames, static_cast<CustomResourceBindFlags>(extra_bind_flags)).c_str(), name.c_str());
 		return false;
 	}
 
@@ -145,8 +145,8 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	// Add any extra bind flags necessary for the current assignment. This covers many
 	// (but not all) of the cases 3DMigoto cannot deduce earlier during parsing - it will cover custom resources copied by reference to other custom resources when the "this" resource target is assigned.
 	// There are some complicated cases that could still need bind_flags to be manually specified - where multiple bind flags are required and cannot be deduced at parse time.
-	this->bind_flags = (D3D11_BIND_FLAG)(this->bind_flags | bind_flags);
-	this->misc_flags = (D3D11_RESOURCE_MISC_FLAG)(this->misc_flags | misc_flags);
+	this->bind_flags = static_cast<D3D11_BIND_FLAG>(this->bind_flags | bind_flags);
+	this->misc_flags = static_cast<D3D11_RESOURCE_MISC_FLAG>(this->misc_flags | misc_flags);
 
 	// If the resource section has enough information to create a resource we do,
 	// so the first time it is loaded from.
@@ -205,7 +205,7 @@ void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 
 	SubstantiateBuffer(mOrigDevice1, &buf, size);
 
-	buf_size = (UINT)size;
+	buf_size = static_cast<UINT>(size);
 
 	// TODO: Research for possible usefulness of RAM caching of loaded files.
 	//if(G->resources.track_region_hashes)
@@ -230,9 +230,9 @@ bool CustomResource::HasPNGsRGBChunk(wstring filename)
 			uint32_t chunk_size_int;
 			while (true) {
 				if (!fread(chunk_size, 1, 4, f)) break; // Read chunk size or break from loop on read failure
-				chunk_size_int = ((uint32_t)chunk_size[0] << 24) |
-								 ((uint32_t)chunk_size[1] << 16) |
-								 ((uint32_t)chunk_size[2] << 8)  |
+				chunk_size_int = (static_cast<uint32_t>(chunk_size[0]) << 24) |
+								 (static_cast<uint32_t>(chunk_size[1]) << 16) |
+								 (static_cast<uint32_t>(chunk_size[2]) << 8)  |
 								 chunk_size[3];
 				if (!fread(chunk_type, 1, 4, f)) break; // Read chunk type or break from loop on read failure
 				if (memcmp(chunk_type, "sRGB", 4) == 0) { // sRGB found
@@ -385,7 +385,7 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), desc.BindFlags);
 		LogDebugResourceDesc(&desc);
-		resource = (ID3D11Resource*)buffer;
+		resource = static_cast<ID3D11Resource*>(buffer);
 		device = mOrigDevice1;
 		is_null = false;
 		OverrideOutOfBandInfo(&format, &stride);
@@ -413,7 +413,7 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), desc.BindFlags);
 		LogDebugResourceDesc(&desc);
-		resource = (ID3D11Resource*)tex1d;
+		resource = static_cast<ID3D11Resource*>(tex1d);
 		device = mOrigDevice1;
 		is_null = false;
 	} else {
@@ -440,7 +440,7 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), desc.BindFlags);
 		LogDebugResourceDesc(&desc);
-		resource = (ID3D11Resource*)tex2d;
+		resource = static_cast<ID3D11Resource*>(tex2d);
 		device = mOrigDevice1;
 		is_null = false;
 	} else {
@@ -467,7 +467,7 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), desc.BindFlags);
 		LogDebugResourceDesc(&desc);
-		resource = (ID3D11Resource*)tex3d;
+		resource = static_cast<ID3D11Resource*>(tex3d);
 		device = mOrigDevice1;
 		is_null = false;
 	} else {
@@ -698,7 +698,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 	switch (dimension) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
 		{
-			ID3D11Buffer *buf = (ID3D11Buffer*)src_res;
+			ID3D11Buffer *buf = static_cast<ID3D11Buffer*>(src_res);
 			D3D11_BUFFER_DESC buf_desc;
 			buf->GetDesc(&buf_desc);
 
@@ -737,7 +737,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 		}
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
 		{
-			ID3D11Texture1D *tex1d = (ID3D11Texture1D*)src_res;
+			ID3D11Texture1D *tex1d = static_cast<ID3D11Texture1D*>(src_res);
 			D3D11_TEXTURE1D_DESC tex1d_desc;
 			tex1d->GetDesc(&tex1d_desc);
 
@@ -792,7 +792,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 		}
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
 		{
-			ID3D11Texture2D *tex2d = (ID3D11Texture2D*)src_res;
+			ID3D11Texture2D *tex2d = static_cast<ID3D11Texture2D*>(src_res);
 			D3D11_TEXTURE2D_DESC tex2d_desc;
 			tex2d->GetDesc(&tex2d_desc);
 
@@ -855,7 +855,7 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 		}
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
 		{
-			ID3D11Texture3D *tex3d = (ID3D11Texture3D*)src_res;
+			ID3D11Texture3D *tex3d = static_cast<ID3D11Texture3D*>(src_res);
 			D3D11_TEXTURE3D_DESC tex3d_desc;
 			tex3d->GetDesc(&tex3d_desc);
 
@@ -1191,7 +1191,7 @@ void CustomResourcePool::InitializeResource(size_t pool_index)
 
 		element.resource->name = resource_id;
 		element.resource->pool = this;
-		element.resource->pool_index = (int)pool_index;
+		element.resource->pool_index = static_cast<int>(pool_index);
 	}
 
 	element.resource->CopyMetadataFrom(*resource_template);

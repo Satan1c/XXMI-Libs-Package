@@ -18,21 +18,21 @@
 static wstring TexBindFlags(UINT bind_flags)
 {
 	if (bind_flags)
-		return L"bind_flags=\"" + lookup_enum_bit_names(CustomResourceBindFlagNames, (CustomResourceBindFlags)bind_flags) + L"\"";
+		return L"bind_flags=\"" + lookup_enum_bit_names(CustomResourceBindFlagNames, static_cast<CustomResourceBindFlags>(bind_flags)) + L"\"";
 	return L"bind_flags=0";
 }
 
 static wstring TexCPUFlags(UINT cpu_flags)
 {
 	if (cpu_flags)
-		return L"cpu_access_flags=\"" + lookup_enum_bit_names(ResourceCPUAccessFlagNames, (ResourceCPUAccessFlags)cpu_flags) + L"\"";
+		return L"cpu_access_flags=\"" + lookup_enum_bit_names(ResourceCPUAccessFlagNames, static_cast<ResourceCPUAccessFlags>(cpu_flags)) + L"\"";
 	return L"cpu_access_flags=0";
 }
 
 static wstring TexMiscFlags(UINT misc_flags)
 {
 	if (misc_flags)
-		return L"misc_flags=\"" + lookup_enum_bit_names(ResourceMiscFlagNames, (ResourceMiscFlags)misc_flags) + L"\"";
+		return L"misc_flags=\"" + lookup_enum_bit_names(ResourceMiscFlagNames, static_cast<ResourceMiscFlags>(misc_flags)) + L"\"";
 	return L"misc_flags=0";
 }
 
@@ -164,19 +164,19 @@ void LogResourceDesc(ID3D11Resource *resource)
 	resource->GetType(&dim);
 	switch (dim) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
-			buffer = (ID3D11Buffer*)resource;
+			buffer = static_cast<ID3D11Buffer*>(resource);
 			buffer->GetDesc(&buffer_desc);
 			return LogResourceDesc(&buffer_desc);
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-			tex_1d = (ID3D11Texture1D*)resource;
+			tex_1d = static_cast<ID3D11Texture1D*>(resource);
 			tex_1d->GetDesc(&desc_1d);
 			return LogResourceDesc(&desc_1d);
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			tex_2d = (ID3D11Texture2D*)resource;
+			tex_2d = static_cast<ID3D11Texture2D*>(resource);
 			tex_2d->GetDesc(&desc_2d);
 			return LogResourceDesc(&desc_2d);
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-			tex_3d = (ID3D11Texture3D*)resource;
+			tex_3d = static_cast<ID3D11Texture3D*>(resource);
 			tex_3d->GetDesc(&desc_3d);
 			return LogResourceDesc(&desc_3d);
 	}
@@ -662,21 +662,21 @@ static uint32_t hash_tex2d_data(uint32_t hash, const void *data, size_t length,
 	if (!row_count)
 		return crc32c_hw(hash, data, length);
 
-	uint8_t *sptr = (uint8_t*)data;
-	size_t msize = std::min(row_pitch, (size_t)mapped_row_pitch);
+	const uint8_t *sptr = static_cast<const uint8_t*>(data);
+	size_t msize = std::min(row_pitch, static_cast<size_t>(mapped_row_pitch));
 
-	signed padding = (signed)mapped_row_pitch - (signed)row_pitch;
+	signed padding = static_cast<signed>(mapped_row_pitch) - static_cast<signed>(row_pitch);
 	uint8_t *zeroes = nullptr;
 	if (zero_padding && padding > 0) {
 		zeroes = new uint8_t[padding];
 		memset(zeroes, 0, padding);
 	}
 
-	signed remaining = (signed)length;
+	signed remaining = static_cast<signed>(length);
 	for (size_t h = 0; h < row_count && remaining > 0; h++) {
-		hash = crc32c_hw(hash, sptr, std::min(msize, (size_t)remaining));
+		hash = crc32c_hw(hash, sptr, std::min(msize, static_cast<size_t>(remaining)));
 		sptr += mapped_row_pitch;
-		remaining -= (signed)msize;
+		remaining -= static_cast<signed>(msize);
 
 		if (zeroes && remaining > 0) {
 			hash = crc32c_hw(hash, zeroes, std::min(padding, remaining));
@@ -1438,7 +1438,7 @@ void UpdateResourceHashFromCPU(ID3D11Resource *resource,
 	resource->GetType(&dim);
 	switch (dim) {
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			tex2D = (ID3D11Texture2D*)resource;
+			tex2D = static_cast<ID3D11Texture2D*>(resource);
 
 			desc2D = &info->desc2D;
 			// TODO: tex2D->GetDesc(&desc2D); then fix up mip-maps if necessary
@@ -1447,7 +1447,7 @@ void UpdateResourceHashFromCPU(ID3D11Resource *resource,
 			info->hash = CalcTexture2DDescHash(info->data_hash, desc2D);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-			tex3D = (ID3D11Texture3D*)resource;
+			tex3D = static_cast<ID3D11Texture3D*>(resource);
 
 			desc3D = &info->desc3D;
 			// TODO: tex3D->GetDesc(&desc3D); then fix up mip-maps if necessary
@@ -1945,25 +1945,25 @@ static void collect_fuzzy_texture_overrides_for_resource(ID3D11Resource *resourc
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
 		{
 			D3D11_BUFFER_DESC desc;
-			((ID3D11Buffer*)resource)->GetDesc(&desc);
+			(static_cast<ID3D11Buffer*>(resource))->GetDesc(&desc);
 			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
 		}
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
 		{
 			D3D11_TEXTURE1D_DESC desc;
-			((ID3D11Texture1D*)resource)->GetDesc(&desc);
+			(static_cast<ID3D11Texture1D*>(resource))->GetDesc(&desc);
 			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
 		}
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
 		{
 			D3D11_TEXTURE2D_DESC desc;
-			((ID3D11Texture2D*)resource)->GetDesc(&desc);
+			(static_cast<ID3D11Texture2D*>(resource))->GetDesc(&desc);
 			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
 		}
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
 		{
 			D3D11_TEXTURE3D_DESC desc;
-			((ID3D11Texture3D*)resource)->GetDesc(&desc);
+			(static_cast<ID3D11Texture3D*>(resource))->GetDesc(&desc);
 			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
 		}
 	}
@@ -2216,7 +2216,7 @@ void ResourceHandleInfo::SetDataCacheRegion(const void* src, size_t region_size,
 
 	// Invalidate only affected pages (cheap, avoids clearing the whole cache).
 	if (region_hashes_cache)
-		region_hashes_cache->Invalidate(offset, offset + (UINT)region_size);
+		region_hashes_cache->Invalidate(offset, offset + static_cast<UINT>(region_size));
 
 	//cached_data_hash = crc32c_hw(0, cached_data, cached_data_size);
 }
@@ -2401,7 +2401,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	}
 
 	// Lookup offset in fast L3 cache without any locking involved.
-	RegionHashKeyL3 level_3_cache_key{ (uint64_t)buffer, offset, size };
+	RegionHashKeyL3 level_3_cache_key{ reinterpret_cast<uint64_t>(buffer), offset, size };
 	if (uint32_t* h = region_hashes_global_cache.find_ptr(level_3_cache_key))
 	{
 		//LogInfo("GetRegionHash: From L3 cache: hash=%08lx, offset=%d, size=%d, pResource=0x%p, cache_size=%d \n", *h, offset, size, buffer, region_hashes_global_cache.size());
@@ -2420,7 +2420,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	uint32_t hash;
 
 	// Lookup offset in L2 cache. This one is slower and requires `handle_info` lookup.
-	RegionHashKeyL2 level_2_cache_key{ (uint64_t)offset, size };
+	RegionHashKeyL2 level_2_cache_key{ static_cast<uint64_t>(offset), size };
 	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
 	if (hash) {
 		region_hashes_global_cache.insert(level_3_cache_key, hash);
@@ -2452,7 +2452,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	}
 
 	// Upper bound of requested region must stay within the buffer size.
-	UINT max_region_size = (UINT)(handle_info->cached_data_size - offset);
+	UINT max_region_size = static_cast<UINT>(handle_info->cached_data_size - offset);
 	if (size > max_region_size) {
 		size = max_region_size;
 	}

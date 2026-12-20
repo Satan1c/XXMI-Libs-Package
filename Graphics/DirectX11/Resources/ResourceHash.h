@@ -61,8 +61,8 @@ struct RegionHashKeyHasherL3
 	size_t operator()(const RegionHashKeyL3& k) const
 	{
 		uint64_t h = k.ptr;            // Use 64-bit pointer as base
-		h ^= (uint64_t)k.offset << 32; // XOR offset with upper bits
-		h ^= (uint64_t)k.size;         // XOR size with lower bits
+		h ^= static_cast<uint64_t>(k.offset) << 32; // XOR offset with upper bits
+		h ^= static_cast<uint64_t>(k.size);         // XOR size with lower bits
 		h ^= h >> 32;                  // XOR ptr+size entropy with lower bits
 		return h;
 	}
@@ -96,7 +96,7 @@ struct ResourceHandleInfo
 	uint32_t data_hash = 0;	// Just the data hash for track_texture_updates
 	uint64_t dhash = 0;
 	uint64_t dhash_generation = 0;
-	uint64_t dhash_mip_level = (uint64_t)-1;
+	uint64_t dhash_mip_level = static_cast<uint64_t>(-1);
 
 	// Cleared on config reload, rebuilt on next lookup. The hash list is
 	// also rebuilt when track_texture_updates changes the hash:

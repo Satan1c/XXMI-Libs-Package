@@ -21,7 +21,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateUnorderedAccessView(ID
 				}
 			}
 
-			if (override_num_elements != -1 && pDesc->Buffer.NumElements < (UINT)override_num_elements) {
+			if (override_num_elements != -1 && pDesc->Buffer.NumElements < static_cast<UINT>(override_num_elements)) {
 				D3D11_UNORDERED_ACCESS_VIEW_DESC pNewDesc = *pDesc;
 				pNewDesc.Buffer.NumElements = override_num_elements;
 				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, override_num_elements);
@@ -61,7 +61,7 @@ static void override_resource_desc_common_2d_3d(DescType *desc, TextureOverride 
 {
 	if (textureOverride->format != -1) {
 		LogInfo("  setting custom format to %d\n", textureOverride->format);
-		desc->Format = (DXGI_FORMAT) textureOverride->format;
+		desc->Format = static_cast<DXGI_FORMAT>(textureOverride->format);
 	}
 
 	if (textureOverride->width != -1) {
@@ -70,7 +70,7 @@ static void override_resource_desc_common_2d_3d(DescType *desc, TextureOverride 
 	}
 
 	if (textureOverride->width_multiply != 1.0f) {
-		desc->Width = (UINT)(desc->Width * textureOverride->width_multiply);
+		desc->Width = static_cast<UINT>(desc->Width * textureOverride->width_multiply);
 		LogInfo("  multiplying custom width by %f to %d\n", textureOverride->width_multiply, desc->Width);
 	}
 
@@ -80,14 +80,14 @@ static void override_resource_desc_common_2d_3d(DescType *desc, TextureOverride 
 	}
 
 	if (textureOverride->height_multiply != 1.0f) {
-		desc->Height = (UINT)(desc->Height * textureOverride->height_multiply);
+		desc->Height = static_cast<UINT>(desc->Height * textureOverride->height_multiply);
 		LogInfo("  multiplying custom height by %f to %d\n", textureOverride->height_multiply, desc->Height);
 	}
 }
 
 static void override_resource_desc(D3D11_BUFFER_DESC *desc, TextureOverride *textureOverride) {
 	if (textureOverride->override_byte_width != -1) {
-		if (desc->ByteWidth < (UINT)textureOverride->override_byte_width) {
+		if (desc->ByteWidth < static_cast<UINT>(textureOverride->override_byte_width)) {
 			LogInfo("  resizing buffer: %d->%d\n", desc->ByteWidth, textureOverride->override_byte_width);
 			//LogOverlayW(LOG_WARNING, L"Buffer resized: %d->%d\n - [%s]\n", desc->ByteWidth, textureOverride->override_byte_width, textureOverride->ini_section.c_str());
 			desc->ByteWidth = textureOverride->override_byte_width;
