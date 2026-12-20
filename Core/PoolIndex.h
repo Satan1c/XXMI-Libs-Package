@@ -9,6 +9,7 @@
 // Frame time, frame number, and the spatial scale factor are supplied per call
 // (BackendClock) so Core reads no globals.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -35,6 +36,14 @@ enum class PoolIndexType : uint8_t {
 	INDEX_TABLE_MASK = 0b00001100,
 };
 SENSIBLE_ENUM(PoolIndexType)
+
+// Every element holds a resource, a variable and an index slot, and pool_size comes from an ini file.
+inline constexpr size_t MAX_POOL_SIZE = 65536;
+
+inline size_t limit_pool_size(const int requested)
+{
+	return std::min(static_cast<size_t>(requested), MAX_POOL_SIZE);
+}
 
 struct PoolSlot
 {

@@ -70,10 +70,15 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 
 static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 {
-	const int pool_size = GetIniInt(section_name, L"pool_size", 1, nullptr);
+	const int requested_pool_size = GetIniInt(section_name, L"pool_size", 1, nullptr);
 
-	if (pool_size < 1)
+	if (requested_pool_size < 1)
 		return nullptr;
+
+	const size_t pool_size = xxmi::core::limit_pool_size(requested_pool_size);
+	if (pool_size < static_cast<size_t>(requested_pool_size))
+		IniWarningW(L"pool_size %d is above the maximum %zu, using the maximum.\n - [%ls]\n",
+			requested_pool_size, pool_size, section_name);
 
 	wstring pool_id = section_name;
 	std::transform(pool_id.begin(), pool_id.end(), pool_id.begin(), ::towlower);

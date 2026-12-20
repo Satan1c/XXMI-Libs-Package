@@ -28,6 +28,14 @@ int main()
 		EXPECT_EQ(pool.RingIndex(-2.0f), static_cast<size_t>(1));
 	}
 
+	// A pool_size from an ini file is capped before any element is allocated:
+	{
+		EXPECT_EQ(limit_pool_size(1), static_cast<size_t>(1));
+		EXPECT_EQ(limit_pool_size(static_cast<int>(MAX_POOL_SIZE)), MAX_POOL_SIZE);
+		EXPECT_EQ(limit_pool_size(static_cast<int>(MAX_POOL_SIZE) + 1), MAX_POOL_SIZE);
+		EXPECT_EQ(limit_pool_size(std::numeric_limits<int>::max()), MAX_POOL_SIZE);
+	}
+
 	// Pool size before initialization, and Initialize(0) as a no-op:
 	{
 		PoolIndex pool;
