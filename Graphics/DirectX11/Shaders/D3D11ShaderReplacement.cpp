@@ -7,6 +7,7 @@
 
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/util.h"
+#include "Core/Text.h"
 #include "Core/shader.h"
 #include "HLSLDecompiler/DecompileHLSL.h"
 #include "D3D_Shaders/stdafx.h"
@@ -265,7 +266,6 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			// Way too many obscure interractions in this function,
 			// using another temporary variable to not modify anything already here and reduce the risk of breaking it in some subtle way:
 			const char *tmpShaderModel;
-			char apath[MAX_PATH];
 
 			if (pOverrideShaderModel)
 				tmpShaderModel = pOverrideShaderModel;
@@ -283,9 +283,9 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			// so that #include will work with a relative path from the shader itself.
 			// Later we could add a custom include handler to track dependencies,
 			// so that we can make reloading work better when using includes:
-			wcstombs(apath, path, MAX_PATH);
-			MigotoIncludeHandler include_handler(apath);
-			const HRESULT ret = D3DCompile(srcData, srcDataSize, apath, 0,
+			const string apath = xxmi::locale_narrow(path);
+			MigotoIncludeHandler include_handler(apath.c_str());
+			const HRESULT ret = D3DCompile(srcData, srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 				"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &compiledOutput, &errorMsgs);
 			delete[] srcData; srcData = 0;
@@ -542,7 +542,6 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	// Way too many obscure interractions in this function,
 	// using another temporary variable to not modify anything already here and reduce the risk of breaking it in some subtle way:
 	const char *tmpShaderModel;
-	char apath[MAX_PATH];
 
 	if (overrideShaderModel)
 		tmpShaderModel = overrideShaderModel;
@@ -558,8 +557,8 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	// Probably unecessary here since this shader is one we freshly decompiled,
 	// but for consistency pass the path here as well,
 	// so that the standard include handler can correctly handle includes with paths relative to the shader itself:
-	wcstombs(apath, val, MAX_PATH);
-	hr = D3DCompile(decompiledCode.c_str(), decompiledCode.size(), apath, 0, D3D_COMPILE_STANDARD_FILE_INCLUDE,
+	const string apath = xxmi::locale_narrow(val);
+	hr = D3DCompile(decompiledCode.c_str(), decompiledCode.size(), apath.c_str(), 0, D3D_COMPILE_STANDARD_FILE_INCLUDE,
 		"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pCompiledOutput, &pErrorMsgs);
 	LogInfo("    compile result of fixed HLSL shader: %x\n", hr);
 

@@ -15,6 +15,7 @@
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
+#include "Core/Text.h"
 
 //--------------------------------------------------------------------------------------------------
 
@@ -448,7 +449,6 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 {
 	*pCode = nullptr;
 	wchar_t fullName[MAX_PATH];
-	char apath[MAX_PATH];
 	swprintf_s(fullName, MAX_PATH, L"%s\\%s", shaderFixPath, fileName);
 
 	WarnIfConflictingShaderExists(fullName);
@@ -502,9 +502,9 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 		// so that #include will work with a relative path from the shader itself.
 		// Later we could add a custom include handler to track dependencies,
 		// so that we can make reloading work better when using includes:
-		wcstombs(apath, fullName, MAX_PATH);
-		MigotoIncludeHandler include_handler(apath);
-		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath, 0,
+		const string apath = xxmi::locale_narrow(fullName);
+		MigotoIncludeHandler include_handler(apath.c_str());
+		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pByteCode, &pErrorMsgs);
 
