@@ -171,79 +171,69 @@ static std::vector<T> string_to_typed_array(std::istringstream *tokens)
 }
 
 template <typename T>
-static void ConstructInitialData(CustomResourceDesc &resource, std::istringstream *tokens, const ResourceDataWarning warn_narrow)
+static void ConstructInitialData(CustomResourceDesc &resource, std::istringstream *tokens)
 {
-	std::vector<T> vals;
+	const std::vector<T> vals = string_to_typed_array<T>(tokens);
 
-	vals = string_to_typed_array<T>(tokens);
+	std::vector<unsigned char> bytes(sizeof(T) * vals.size());
+	if (!bytes.empty())
+		memcpy(bytes.data(), vals.data(), bytes.size());
 
-	// We use malloc() here,
-	// because the custom resource may realloc() the buffer to the correct size when substantiating:
-	resource.initial_data_size = sizeof(T) * vals.size();
-	resource.initial_data = malloc(resource.initial_data_size);
-	if (!resource.initial_data) {
-		warn_narrow("ERROR allocating initial data\n");
-		return;
-	}
-
-	memcpy(resource.initial_data, vals.data(), resource.initial_data_size);
+	resource.initial_data = std::make_shared<const std::vector<unsigned char>>(std::move(bytes));
 }
 
+template <typename Integer>
+static void StoreNormalized(unsigned char *dst, const Integer value)
+{
+	memcpy(dst, &value, sizeof(value));
+}
+
+static float ClampNormalized(float val, const bool snorm, const ResourceDataWarning warn_narrow)
+{
+	if (std::isnan(val)) {
+		warn_float(warn_narrow, "Special value unsupported as normalized integer: %f\n", val);
+		return 0;
+	}
+
+	if (snorm) {
+		if (val < -1.0 || val > 1.0)
+			warn_float(warn_narrow, "Value out of [-1, +1] range: %f\n", val);
+		return std::max(std::min(val, 1.0f), -1.0f);
+	}
+
+	if (val < 0.0 || val > 1.0)
+		warn_float(warn_narrow, "Value out of [0, +1] range: %f\n", val);
+	return std::max(std::min(val, 1.0f), 0.0f);
+}
+
+static void store_normalized_value(unsigned char *dst, const int bytes, const bool snorm, const float val)
+{
+	if (bytes == 2) {
+		if (snorm)
+			StoreNormalized(dst, static_cast<int16_t>(val * 0x7fff));
+		else
+			StoreNormalized(dst, static_cast<uint16_t>(val * 0xffff));
+	} else {
+		if (snorm)
+			StoreNormalized(dst, static_cast<int8_t>(val * 0x7f));
+		else
+			StoreNormalized(dst, static_cast<uint8_t>(val * 0xff));
+	}
+}
 
 static void ConstructInitialDataNorm(CustomResourceDesc &resource, std::istringstream *tokens, const int bytes, const bool snorm, const ResourceDataWarning warn_narrow)
 {
-	std::vector<float> vals;
-	union {
-		void *union_buf;
-		unsigned short *unorm16_buf;
-		signed short *snorm16_buf;
-		unsigned char *unorm8_buf;
-		signed char *snorm8_buf;
-	};
-	size_t i;
-	float val;
+	const std::vector<float> vals = string_to_typed_array<float>(tokens);
 
-	vals = string_to_typed_array<float>(tokens);
+	std::vector<unsigned char> buf(bytes * vals.size());
 
-	// We use malloc() here,
-	// because the custom resource may realloc() the buffer to the correct size when substantiating:
-	resource.initial_data_size = bytes * vals.size();
-	resource.initial_data = malloc(resource.initial_data_size);
-	if (!resource.initial_data) {
-		warn_narrow("ERROR allocating initial data\n");
-		return;
+	for (size_t i = 0; i < vals.size(); i++) {
+		const float val = ClampNormalized(vals[i], snorm, warn_narrow);
+
+		store_normalized_value(buf.data() + i * bytes, bytes, snorm, val);
 	}
 
-	union_buf = resource.initial_data;
-
-	for (i = 0; i < vals.size(); i++) {
-		val = vals[i];
-
-		if (std::isnan(val)) {
-			warn_float(warn_narrow, "Special value unsupported as normalized integer: %f\n", val);
-			val = 0;
-		} else if (snorm) {
-			if (val < -1.0 || val > 1.0)
-				warn_float(warn_narrow, "Value out of [-1, +1] range: %f\n", val);
-			val = std::max(std::min(val, 1.0f), -1.0f);
-		} else {
-			if (val < 0.0 || val > 1.0)
-				warn_float(warn_narrow, "Value out of [0, +1] range: %f\n", val);
-			val = std::max(std::min(val, 1.0f), 0.0f);
-		}
-
-		if (bytes == 2) {
-			if (snorm)
-				snorm16_buf[i] = (signed short)(val * 0x7fff);
-			else
-				unorm16_buf[i] = (unsigned short)(val * 0xffff);
-		} else {
-			if (snorm)
-				snorm8_buf[i] = (signed char)(val * 0x7f);
-			else
-				unorm8_buf[i] = (unsigned char)(val * 0xff);
-		}
-	}
+	resource.initial_data = std::make_shared<const std::vector<unsigned char>>(std::move(buf));
 }
 
 static void ConstructInitialDataString(CustomResourceDesc &resource, const std::string *data, DxgiFormatCode &runtime_format, const ResourceDataWarning warn_narrow)
@@ -258,13 +248,10 @@ static void ConstructInitialDataString(CustomResourceDesc &resource, const std::
 		// Fall through
 	case ResourceDataFormat::R8_UINT:
 	case ResourceDataFormat::R8_SINT:
-		resource.initial_data_size = data->length() - 2;
-		resource.initial_data = malloc(resource.initial_data_size);
-		if (!resource.initial_data) {
-			warn_narrow("ERROR allocating initial data\n");
+		// Drop the surrounding quotes; a shorter setting has no payload.
+		if (data->length() < 2)
 			return;
-		}
-		memcpy(resource.initial_data, data->c_str() + 1, resource.initial_data_size);
+		resource.initial_data = std::make_shared<const std::vector<unsigned char>>(data->begin() + 1, data->end() - 1);
 		return;
 	default:
 		warn_narrow("Unsupported format for specifying initial data as text\n");
@@ -282,21 +269,21 @@ static void construct_initial_data_for_format(CustomResourceDesc &resource, std:
 	case ResourceDataFormat::R32G32_FLOAT:
 	case ResourceDataFormat::D32_FLOAT:
 	case ResourceDataFormat::R32_FLOAT:
-		ConstructInitialData<float>(resource, tokens, warn_narrow);
+		ConstructInitialData<float>(resource, tokens);
 		break;
 
 	case ResourceDataFormat::R32G32B32A32_UINT:
 	case ResourceDataFormat::R32G32B32_UINT:
 	case ResourceDataFormat::R32G32_UINT:
 	case ResourceDataFormat::R32_UINT:
-		ConstructInitialData<unsigned int>(resource, tokens, warn_narrow);
+		ConstructInitialData<unsigned int>(resource, tokens);
 		break;
 
 	case ResourceDataFormat::R32G32B32A32_SINT:
 	case ResourceDataFormat::R32G32B32_SINT:
 	case ResourceDataFormat::R32G32_SINT:
 	case ResourceDataFormat::R32_SINT:
-		ConstructInitialData<signed int>(resource, tokens, warn_narrow);
+		ConstructInitialData<signed int>(resource, tokens);
 		break;
 
 	// TODO: 16-bit floats:
@@ -321,13 +308,13 @@ static void construct_initial_data_for_format(CustomResourceDesc &resource, std:
 	case ResourceDataFormat::R16G16B16A16_UINT:
 	case ResourceDataFormat::R16G16_UINT:
 	case ResourceDataFormat::R16_UINT:
-		ConstructInitialData<unsigned short>(resource, tokens, warn_narrow);
+		ConstructInitialData<unsigned short>(resource, tokens);
 		break;
 
 	case ResourceDataFormat::R16G16B16A16_SINT:
 	case ResourceDataFormat::R16G16_SINT:
 	case ResourceDataFormat::R16_SINT:
-		ConstructInitialData<signed short>(resource, tokens, warn_narrow);
+		ConstructInitialData<signed short>(resource, tokens);
 		break;
 
 	case ResourceDataFormat::R8G8B8A8_UNORM:
@@ -355,13 +342,13 @@ static void construct_initial_data_for_format(CustomResourceDesc &resource, std:
 	case ResourceDataFormat::R8G8B8A8_UINT:
 	case ResourceDataFormat::R8G8_UINT:
 	case ResourceDataFormat::R8_UINT:
-		ConstructInitialData<unsigned char>(resource, tokens, warn_narrow);
+		ConstructInitialData<unsigned char>(resource, tokens);
 		break;
 
 	case ResourceDataFormat::R8G8B8A8_SINT:
 	case ResourceDataFormat::R8G8_SINT:
 	case ResourceDataFormat::R8_SINT:
-		ConstructInitialData<signed char>(resource, tokens, warn_narrow);
+		ConstructInitialData<signed char>(resource, tokens);
 		break;
 
 	// TODO: case ResourceDataFormat::R1_UNORM:

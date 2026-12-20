@@ -1,8 +1,11 @@
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/globals.h"
+#include "Core/ResourceRegions.h"
 #include "Core/Text.h"
 #include <algorithm>
+#include <new>
+#include <vector>
 #include "Graphics/DirectX11/IniHandler.h"
 
 CustomResource::CustomResource() :
@@ -30,8 +33,6 @@ CustomResource::~CustomResource()
 		resource->Release();
 	if (view)
 		view->Release();
-	if (pool_index < 0)
-		free(ini_desc.initial_data);
 }
 
 bool CustomResource::AddFlags(D3D11_BIND_FLAG extra_bind_flags, D3D11_RESOURCE_MISC_FLAG extra_misc_flags, bool recursive)
@@ -162,7 +163,7 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 			case CustomResourceType::BUFFER:
 			case CustomResourceType::STRUCTURED_BUFFER:
 			case CustomResourceType::RAW_BUFFER:
-				SubstantiateBuffer(mOrigDevice1, nullptr, 0);
+				SubstantiateIniBuffer(mOrigDevice1);
 				break;
 			case CustomResourceType::TEXTURE1D:
 				SubstantiateTexture1D(mOrigDevice1);
@@ -180,43 +181,56 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	UnlockResourceCreationMode();
 }
 
+// Reads the whole file, or warns and returns false.
+// The size is checked because GetFileSize reports failure and files over 4GiB in-band.
+static bool read_file_bytes(const wstring &filename, std::vector<unsigned char> *bytes)
+{
+	const HANDLE f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (f == INVALID_HANDLE_VALUE) {
+		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", filename.c_str(), GetLastError());
+		return false;
+	}
+
+	DWORD size_high = 0;
+	const DWORD size = GetFileSize(f, &size_high);
+	if (size == INVALID_FILE_SIZE || size_high) {
+		LogOverlayW(LOG_WARNING, L"Cannot determine the size of custom buffer file %ls (or it is over 4GiB)\n", filename.c_str());
+		CloseHandle(f);
+		return false;
+	}
+
+	try {
+		bytes->resize(size);
+	} catch (const std::bad_alloc &) {
+		LogOverlayW(LOG_DIRE, L"Out of memory loading %ls\n", filename.c_str());
+		CloseHandle(f);
+		return false;
+	}
+
+	DWORD read_size = 0;
+	const bool read_ok = ReadFile(f, bytes->data(), size, &read_size, 0) && size == read_size;
+	CloseHandle(f);
+
+	if (!read_ok)
+		LogOverlayW(LOG_WARNING, L"Error reading custom buffer from file %ls\n", filename.c_str());
+
+	return read_ok;
+}
+
 void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 {
-	DWORD size, read_size;
-	void *buf = nullptr;
-	HANDLE f;
+	std::vector<unsigned char> bytes;
 
-	f = CreateFile(ini_desc.filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (f == INVALID_HANDLE_VALUE) {
-		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", ini_desc.filename.c_str(), GetLastError());
+	if (!read_file_bytes(ini_desc.filename, &bytes))
 		return;
-	}
 
-	size = GetFileSize(f, 0);
-	buf = malloc(size); // malloc to allow realloc to resize it if the user overrode the size
-	if (!buf) {
-		LogOverlayW(LOG_DIRE, L"Out of memory loading %ls\n", ini_desc.filename.c_str());
-		goto out_close;
-	}
+	SubstantiateBuffer(mOrigDevice1, bytes.data(), static_cast<DWORD>(bytes.size()));
 
-	if (!ReadFile(f, buf, size, &read_size, 0) || size != read_size) {
-		LogOverlayW(LOG_WARNING, L"Error reading custom buffer from file %ls\n", ini_desc.filename.c_str());
-		goto out_delete;
-	}
-
-	SubstantiateBuffer(mOrigDevice1, &buf, size);
-
-	buf_size = static_cast<UINT>(size);
+	buf_size = static_cast<UINT>(bytes.size());
 
 	// TODO: Research for possible usefulness of RAM caching of loaded files.
 	//if(G->resources.track_region_hashes)
 	//	InitializeHandleInfo(buf, buf_size);
-
-out_delete:
-	//if (!G->resources.track_region_hashes)
-	free(buf);
-out_close:
-	CloseHandle(f);
 }
 
 bool CustomResource::HasPNGsRGBChunk(wstring filename)
@@ -335,20 +349,25 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", ini_desc.filename.c_str(), hr);
 }
 
-void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
+// The optional initial data fills the buffer.
+// It is used even when none was specified, so that the buffer is initialised with zeroes for safety.
+void CustomResource::SubstantiateIniBuffer(ID3D11Device *mOrigDevice1)
+{
+	const auto &initial_data = ini_desc.initial_data;
+
+	if (!initial_data)
+		return SubstantiateBuffer(mOrigDevice1, nullptr, 0);
+
+	SubstantiateBuffer(mOrigDevice1, initial_data->data(), static_cast<DWORD>(initial_data->size()));
+}
+
+void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, const void *buf, DWORD size)
 {
 	D3D11_SUBRESOURCE_DATA data = {0}, *pInitialData = nullptr;
 	ID3D11Buffer *buffer;
 	D3D11_BUFFER_DESC desc;
+	std::vector<unsigned char> padded;
 	HRESULT hr;
-
-	if (!buf) {
-		// If no file is passed in, we use the optional initial data to initialise the buffer.
-		// We do this even if no initial data has been specified,
-		// so that the buffer will be initialised with zeroes for safety.
-		buf = &ini_desc.initial_data;
-		size = static_cast<DWORD>(ini_desc.initial_data_size);
-	}
 
 	memset(&desc, 0, sizeof(desc));
 	desc.Usage = D3D11_USAGE_DEFAULT;
@@ -371,18 +390,13 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 
 	if (desc.ByteWidth > 0) {
 		// Fill in size from the file/initial data, allowing for an override to make it larger or smaller,
-		// which may involve reallocating the buffer from the caller.
+		// which pads a private copy: buf may be shared with other resources.
 		if (desc.ByteWidth > size) {
-			void *new_buf = realloc(*buf, desc.ByteWidth);
-			if (!new_buf) {
-				LogInfo("Out of memory enlarging buffer: [%S]\n", name.c_str());
-				return;
-			}
-			memset((char*)new_buf + size, 0, desc.ByteWidth - size);
-			*buf = new_buf;
+			padded = xxmi::pad_buffer_data(buf, size, desc.ByteWidth);
+			buf = padded.data();
 		}
 
-		data.pSysMem = *buf;
+		data.pSysMem = buf;
 		pInitialData = &data;
 	}
 

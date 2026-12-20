@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <algorithm>
 #include <vector>
+#include <cstring>
 
 // VB/IB region math moved from Graphics/DirectX11/Resources/ResourceHash.cpp
 // (GetVertexBufferRegionOffset:2712, GetIndexBufferRegionOffset:2718,
@@ -240,5 +241,21 @@ public:
 	uint64_t resource_generation = 0;
 	std::vector<uint64_t> subresource_generations;
 };
+
+}
+
+namespace xxmi {
+
+// A private copy of the data, zero-filled to at least byte_width.
+// The initial data is shared between pool elements, so padding it must not reallocate it in place.
+inline std::vector<unsigned char> pad_buffer_data(const void *data, const size_t size, const size_t byte_width)
+{
+	std::vector<unsigned char> padded(std::max(size, byte_width), 0);
+
+	if (size)
+		std::memcpy(padded.data(), data, size);
+
+	return padded;
+}
 
 }

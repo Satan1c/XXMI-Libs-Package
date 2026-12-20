@@ -2,7 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <vector>
 #include "Common/EnumName.h"
 
 namespace xxmi {
@@ -202,8 +204,8 @@ struct CustomResourceDesc {
 	float width_multiply = 1.0f;
 	float height_multiply = 1.0f;
 
-	void *initial_data = nullptr;
-	size_t initial_data_size = 0;
+	// Shared and never modified: pool elements copy the template's desc and must not free or resize it.
+	std::shared_ptr<const std::vector<unsigned char>> initial_data;
 };
 
 }

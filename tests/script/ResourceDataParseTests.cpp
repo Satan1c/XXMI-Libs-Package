@@ -33,8 +33,8 @@ template <typename T>
 void ExpectData(const CustomResourceDesc &resource, const std::vector<T> &expected)
 {
 	EXPECT_TRUE(resource.initial_data != nullptr);
-	EXPECT_EQ(resource.initial_data_size, expected.size() * sizeof(T));
-	EXPECT_EQ(std::memcmp(resource.initial_data, expected.data(), resource.initial_data_size), 0);
+	EXPECT_EQ(resource.initial_data->size(), expected.size() * sizeof(T));
+	EXPECT_EQ(std::memcmp(resource.initial_data->data(), expected.data(), resource.initial_data->size()), 0);
 }
 }
 
@@ -65,26 +65,22 @@ int main()
 	EXPECT_EQ(warnings.size(), size_t(1));
 	EXPECT_EQ(warnings[0], std::wstring(L"String-to-typed-array parse error: invalid\n"));
 	EXPECT_EQ(runtime_format, 0);
-	free(resource.initial_data);
 
 	resource.override_format = ParseDxgiFormatCode("R16_UINT", false);
 	SetData(L"65535 0x01020304");
 	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
 	ExpectData(resource, std::vector<uint16_t>{65535, 0x0304});
 	EXPECT_TRUE(warnings.empty());
-	free(resource.initial_data);
 
 	SetData(L"R8_SNORM -1.2 -0.5 0.5 1.2");
 	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
 	ExpectData(resource, std::vector<int8_t>{-127, -63, 63, 127});
 	EXPECT_EQ(warnings.size(), size_t(2));
-	free(resource.initial_data);
 
 	SetData(L"R16_UNORM 0 0.5 1 nan");
 	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
 	ExpectData(resource, std::vector<uint16_t>{0, 32767, 65535, 0});
 	EXPECT_EQ(warnings.size(), size_t(1));
-	free(resource.initial_data);
 
 	resource.override_format = kFormatCodeUnset;
 	SetData(L"\"payload\"");
@@ -93,7 +89,9 @@ int main()
 	EXPECT_EQ(runtime_format, ParseDxgiFormatCode("R8_UINT", false));
 	EXPECT_EQ(resource.override_format, kFormatCodeUnset);
 	EXPECT_TRUE(warnings.empty());
-	free(resource.initial_data);
-	resource.initial_data = nullptr;
-	resource.initial_data_size = 0;
+
+	// A pool element's desc is a copy of the template's: both see the same bytes and neither owns them alone.
+	const CustomResourceDesc element = resource;
+	EXPECT_TRUE(element.initial_data == resource.initial_data);
+	EXPECT_EQ(resource.initial_data.use_count(), 2);
 }
