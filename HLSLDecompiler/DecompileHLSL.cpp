@@ -466,7 +466,7 @@ public:
 				sprintf(format2, "%s%d", format, 4);				// force to float4
 			else
 				if (strlen(mask) > 1)
-					sprintf(format2, "%s%d", format, (int)strlen(mask));	// e.g. float2
+					sprintf(format2, "%s%d", format, static_cast<int>(strlen(mask)));	// e.g. float2
 				else
 					strcpy(format2, format);
 			// Already used?
@@ -558,7 +558,7 @@ public:
 					sprintf(format2, "%s%d", format, 4);				// force to float4
 				else
 					if (strlen(mask) > 1)
-						sprintf(format2, "%s%d", format, (int)strlen(mask));	// e.g. float2
+						sprintf(format2, "%s%d", format, static_cast<int>(strlen(mask)));	// e.g. float2
 					else
 						strcpy(format2, format);
 				// Already used?
@@ -1519,7 +1519,7 @@ public:
 					else if (e.bt == DT_float || e.bt == DT_float2 || e.bt == DT_float3 || e.bt == DT_float4)
 					{
 						float v[4] = { 0, 0, 0, 0 };
-						numRead = sscanf_s(c + pos, "// = 0x%lx 0x%lx 0x%lx 0x%lx", (unsigned long*)v + 0, (unsigned long*)v + 1, (unsigned long*)v + 2, (unsigned long*)v + 3);
+						numRead = sscanf_s(c + pos, "// = 0x%lx 0x%lx 0x%lx 0x%lx", reinterpret_cast<unsigned long*>(v) + 0, reinterpret_cast<unsigned long*>(v) + 1, reinterpret_cast<unsigned long*>(v) + 2, reinterpret_cast<unsigned long*>(v) + 3);
 						NextLine(c, pos, size);
 
 						if (structLevel < 0)
@@ -1548,7 +1548,7 @@ public:
 						float v[16];
 						for (size_t i = 0; i < 4; i++)
 						{
-							numRead = sscanf_s(c + pos, "//%*[ =]0x%lx 0x%lx 0x%lx 0x%lx", (unsigned long*)&v[i * 4 + 0], (unsigned long*)&v[i * 4 + 1], (unsigned long*)&v[i * 4 + 2], (unsigned long*)&v[i * 4 + 3]);
+							numRead = sscanf_s(c + pos, "//%*[ =]0x%lx 0x%lx 0x%lx 0x%lx", reinterpret_cast<unsigned long*>(&v[i * 4 + 0]), reinterpret_cast<unsigned long*>(&v[i * 4 + 1]), reinterpret_cast<unsigned long*>(&v[i * 4 + 2]), reinterpret_cast<unsigned long*>(&v[i * 4 + 3]));
 							if (numRead != 4)
 							{
 								logDecompileError("Default values for float4x4 not read correctly, n:" + numRead);
@@ -1816,7 +1816,7 @@ public:
 					if (is_hex[idx[i]])
 						sprintf_s(right2 + strlen(right2), opcodeSize - strlen(right2), "0x%x,", hex_args[idx[i]]);
 					else
-						sprintf_s(right2 + strlen(right2), opcodeSize - strlen(right2), "%d,", int(args[idx[i]]));
+						sprintf_s(right2 + strlen(right2), opcodeSize - strlen(right2), "%d,", static_cast<int>(args[idx[i]]));
 				}
 				right2[strlen(right2) - 1] = 0;
 				strcat_s(right2, opcodeSize, ")");
@@ -1881,7 +1881,7 @@ public:
 		char idx[4] = { -1, -1, -1, -1 };
 		char map[4] = { 3, 0, 1, 2 };
 		size_t pos = 0;							// Used as index into string buffer
-		if (strPos == (const char *)1)
+		if (strPos == reinterpret_cast<const char *>(static_cast<uintptr_t>(1)))
 			strPos = "x";
 		while (*strPos && pos < 4)
 			idx[pos++] = map[*strPos++ - 'w'];
@@ -1993,7 +1993,7 @@ public:
 			//dx9
 
 			strPos = strrchr(right, '.') + 1;
-			if (strPos == (const char *)1) {
+			if (strPos == reinterpret_cast<const char *>(static_cast<uintptr_t>(1))) {
 				// If there's no '.' in the string, strrchr will have returned a null pointer.
 				// If we were to continue we would write a 0 to a random location,
 				// since right2[1-right] will run off the start of the buffer.
@@ -2400,7 +2400,7 @@ public:
 		if (floor(number) != number)
 			return input;
 		char buffer[64];
-		sprintf(buffer, "%d", (int)number);
+		sprintf(buffer, "%d", static_cast<int>(number));
 		return buffer;
 	}
 
@@ -2561,7 +2561,7 @@ public:
 		else // float1, float, etc
 			pos = 2;
 		char *cpos = strrchr(op, '.');
-		if (strlen(cpos) >= (size_t)pos)
+		if (strlen(cpos) >= static_cast<size_t>(pos))
 			cpos[pos] = 0;
 	}
 
@@ -2626,7 +2626,7 @@ public:
 		{
 			printed = sprintf_s(convert, sizeof(convert), "l(");
 
-			count = sscanf_s(target, "l(%x,%x,%x,%x)", (unsigned int*)&lit[0], (unsigned int*)&lit[1], (unsigned int*)&lit[2], (unsigned int*)&lit[3]);
+			count = sscanf_s(target, "l(%x,%x,%x,%x)", reinterpret_cast<unsigned int*>(&lit[0]), reinterpret_cast<unsigned int*>(&lit[1]), reinterpret_cast<unsigned int*>(&lit[2]), reinterpret_cast<unsigned int*>(&lit[3]));
 			if (count != 0)
 			{
 				for (int i = 0; i < count; i++)
@@ -2662,9 +2662,9 @@ public:
 			buffer[0] = 0;
 			if (isMinus) strcpy(buffer, "-");
 
-			if (size == 2) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "int2(%d,%d)", (int)f0, (int)f1);
-			else if (size == 3) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "int3(%d,%d,%d)", (int)f0, (int)f1, (int)f2);
-			else if (size == 4) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "int4(%d,%d,%d,%d)", (int)f0, (int)f1, (int)f2, (int)f3);
+			if (size == 2) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "int2(%d,%d)", static_cast<int>(f0), static_cast<int>(f1));
+			else if (size == 3) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "int3(%d,%d,%d)", static_cast<int>(f0), static_cast<int>(f1), static_cast<int>(f2));
+			else if (size == 4) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "int4(%d,%d,%d,%d)", static_cast<int>(f0), static_cast<int>(f1), static_cast<int>(f2), static_cast<int>(f3));
 
 			strcpy_s(target, opcodeSize, buffer);
 			return target;
@@ -2705,9 +2705,9 @@ public:
 			buffer[0] = 0;
 			if (isMinus) strcpy(buffer, "-");
 
-			if (size == 2) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "uint2(%d,%d)", (int)f0, (int)f1);
-			else if (size == 3) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "uint3(%d,%d,%d)", (int)f0, (int)f1, (int)f2);
-			else if (size == 4) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "uint4(%d,%d,%d,%d)", (int)f0, (int)f1, (int)f2, (int)f3);
+			if (size == 2) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "uint2(%d,%d)", static_cast<int>(f0), static_cast<int>(f1));
+			else if (size == 3) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "uint3(%d,%d,%d)", static_cast<int>(f0), static_cast<int>(f1), static_cast<int>(f2));
+			else if (size == 4) sprintf_s(buffer + strlen(buffer), opcodeSize - strlen(buffer), "uint4(%d,%d,%d,%d)", static_cast<int>(f0), static_cast<int>(f1), static_cast<int>(f2), static_cast<int>(f3));
 
 			strcpy_s(target, opcodeSize, buffer);
 			return target;
@@ -3668,7 +3668,7 @@ public:
 			std::string ret[4], bool *combined, char *idx, char *off, char *reg, Operand *texture, int swiz_offsets[4])
 	{
 		Operand dst0 = instr->asOperands[0];
-		ResourceGroup group = (ResourceGroup)-1;
+		ResourceGroup group = static_cast<ResourceGroup>(-1);
 		ResourceBinding *bindInfo;
 		char buffer[512];
 
@@ -3683,7 +3683,7 @@ public:
 			group = RGROUP_UAV;
 		// else 'g' = compute shader thread group shared memory, which will never have reflection info
 
-		if (group != (ResourceGroup)-1 && GetResourceFromBindingPoint(group, texture->ui32RegisterNumber, shader->sInfo, &bindInfo))
+		if (group != static_cast<ResourceGroup>(-1) && GetResourceFromBindingPoint(group, texture->ui32RegisterNumber, shader->sInfo, &bindInfo))
 		{
 			map<string, string>::iterator struct_type_i;
 
@@ -4138,10 +4138,10 @@ public:
 
 				ConstantValue value;
 				value.name = op1;
-				value.x = (float)atof(op2);
-				value.y = (float)atof(op3);
-				value.z = (float)atof(op4);
-				value.w = (float)atof(op5);
+				value.x = static_cast<float>(atof(op2));
+				value.y = static_cast<float>(atof(op3));
+				value.z = static_cast<float>(atof(op4));
+				value.w = static_cast<float>(atof(op5));
 
 				mConstantValues[registerIndex] = value;
 			} //dx9
@@ -6780,7 +6780,7 @@ const string DecompileBinaryHLSL(ParseParameters &params, bool &patched, std::st
 	// The termination handler approach does not catch those errors either.
 	try
 	{
-		Shader *shader = DecodeDXBC((uint32_t*)params.bytecode);
+		Shader *shader = DecodeDXBC(static_cast<uint32_t*>(const_cast<void*>(params.bytecode)));
 		if (!shader) return string();
 
 		if (shader->dx9Shader)

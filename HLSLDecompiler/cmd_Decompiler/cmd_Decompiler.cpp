@@ -242,7 +242,7 @@ static int validate_section(char section[4], unsigned char *old_section, unsigne
 	unsigned char *p1 = old_section, *p2 = new_section;
 	int rc = 0;
 	size_t pos;
-	size_t off = (size_t)(old_section - (unsigned char*)old_dxbc);
+	size_t off = static_cast<size_t>(old_section - reinterpret_cast<unsigned char*>(old_dxbc));
 
 	for (pos = 0; pos < size; pos++, p1++, p2++) {
 		if (*p1 == *p2)
@@ -296,17 +296,17 @@ static int validate_assembly(string *assembly, vector<char> *old_shader)
 	}
 
 	// Get some useful pointers into the buffers:
-	old_dxbc_header = (struct dxbc_header*)old_shader->data();
-	new_dxbc_header = (struct dxbc_header*)new_shader.data();
+	old_dxbc_header = reinterpret_cast<struct dxbc_header*>(old_shader->data());
+	new_dxbc_header = reinterpret_cast<struct dxbc_header*>(new_shader.data());
 
-	old_section_offset_ptr = (uint32_t*)((char*)old_dxbc_header + sizeof(struct dxbc_header));
+	old_section_offset_ptr = reinterpret_cast<uint32_t*>(reinterpret_cast<char*>(old_dxbc_header) + sizeof(struct dxbc_header));
 	for (i = 0; i < old_dxbc_header->num_sections; i++, old_section_offset_ptr++) {
-		old_section_header = (struct section_header*)((char*)old_dxbc_header + *old_section_offset_ptr);
+		old_section_header = reinterpret_cast<struct section_header*>(reinterpret_cast<char*>(old_dxbc_header) + *old_section_offset_ptr);
 
 		// Find the matching section in the new shader:
-		new_section_offset_ptr = (uint32_t*)((char*)new_dxbc_header + sizeof(struct dxbc_header));
+		new_section_offset_ptr = reinterpret_cast<uint32_t*>(reinterpret_cast<char*>(new_dxbc_header) + sizeof(struct dxbc_header));
 		for (j = 0; j < new_dxbc_header->num_sections; j++, new_section_offset_ptr++) {
-			new_section_header = (struct section_header*)((char*)new_dxbc_header + *new_section_offset_ptr);
+			new_section_header = reinterpret_cast<struct section_header*>(reinterpret_cast<char*>(new_dxbc_header) + *new_section_offset_ptr);
 
 			if (memcmp(old_section_header->signature, new_section_header->signature, 4)) {
 				// If it's a mismatch between SHDR and SHEX
@@ -330,8 +330,8 @@ static int validate_assembly(string *assembly, vector<char> *old_shader)
 			LogDebugNoNL(" Checking section %.4s...", old_section_header->signature);
 
 			size = min(old_section_header->size, new_section_header->size);
-			old_section = (unsigned char*)old_section_header + sizeof(struct section_header);
-			new_section = (unsigned char*)new_section_header + sizeof(struct section_header);
+			old_section = reinterpret_cast<unsigned char*>(old_section_header) + sizeof(struct section_header);
+			new_section = reinterpret_cast<unsigned char*>(new_section_header) + sizeof(struct section_header);
 
 			if (validate_section(old_section_header->signature, old_section, new_section, size, old_dxbc_header)) {
 				rc = 1;
@@ -372,13 +372,13 @@ static int validate_assembly(string *assembly, vector<char> *old_shader)
 	}
 
 	// List any sections in the new shader that weren't in the old (e.g. section version mismatches):
-	new_section_offset_ptr = (uint32_t*)((char*)new_dxbc_header + sizeof(struct dxbc_header));
+	new_section_offset_ptr = reinterpret_cast<uint32_t*>(reinterpret_cast<char*>(new_dxbc_header) + sizeof(struct dxbc_header));
 	for (i = 0; i < new_dxbc_header->num_sections; i++, new_section_offset_ptr++) {
-		new_section_header = (struct section_header*)((char*)new_dxbc_header + *new_section_offset_ptr);
+		new_section_header = reinterpret_cast<struct section_header*>(reinterpret_cast<char*>(new_dxbc_header) + *new_section_offset_ptr);
 
-		old_section_offset_ptr = (uint32_t*)((char*)old_dxbc_header + sizeof(struct dxbc_header));
+		old_section_offset_ptr = reinterpret_cast<uint32_t*>(reinterpret_cast<char*>(old_dxbc_header) + sizeof(struct dxbc_header));
 		for (j = 0; j < old_dxbc_header->num_sections; j++, old_section_offset_ptr++) {
-			old_section_header = (struct section_header*)((char*)old_dxbc_header + *old_section_offset_ptr);
+			old_section_header = reinterpret_cast<struct section_header*>(reinterpret_cast<char*>(old_dxbc_header) + *old_section_offset_ptr);
 			if (!memcmp(old_section_header->signature, new_section_header->signature, 4))
 				break;
 		}
