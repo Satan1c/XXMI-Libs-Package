@@ -331,7 +331,13 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderReplacement.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\SectionParse.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Script\Ini\ResourceDataParse.cpp">
+      <Filter>Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Script\Ini\TextureOverrideParse.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Host\IniHost.cpp">
@@ -664,6 +670,12 @@
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Objects.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\SectionParse.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Script\Ini\ResourceMatchNames.h">
+      <Filter>Configuration</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Script\Ini\IniIncludes.h">
       <Filter>Configuration</Filter>
     </ClInclude>
@@ -679,19 +691,19 @@
     <ClInclude Include="..\..\Core\Hash.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Values.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Containers.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\Common\EnumName.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\ShaderText.h">
-      <Filter>Core</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Core\Text.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Values.h">
+    <ClInclude Include="..\..\Core\ShaderText.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\State\CoreState.h">
