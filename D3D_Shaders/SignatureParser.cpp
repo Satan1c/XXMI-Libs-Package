@@ -231,7 +231,7 @@ static void* serialise_signature_section(const char *section24, const char *sect
 	entry1 = reinterpret_cast<struct sg1_entry_serialiased*>(entryn);
 
 	LogDebug("section: 0x%p, section_header: 0x%p, sgn_header: 0x%p, padding_ptr: 0x%p, entry: 0x%p\n",
-			section, (char*)section_header, sgn_header, padding_ptr, entryn);
+			section, reinterpret_cast<char*>(section_header), sgn_header, padding_ptr, entryn);
 
 	switch (entry_size) {
 		case 24:
@@ -708,7 +708,7 @@ static HRESULT manufacture_shader_binary(const void *pShaderAsm, size_t AsmLengt
 				for (uint32_t i = 0; i < section_size; i++) {
 					if (i && i % 16 == 0)
 						LogInfo("\n");
-					LogInfoNoNL("%02x ", ((unsigned char*)section)[i]);
+					LogInfoNoNL("%02x ", static_cast<unsigned char*>(section)[i]);
 				}
 				LogInfo("\n");
 			}

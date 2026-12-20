@@ -11,7 +11,7 @@ using namespace std;
 #endif
 
 // for sscanf_s convinience. Explanation in DecompileHLSL.cpp
-#define UCOUNTOF(...) (unsigned)_countof(__VA_ARGS__)
+#define UCOUNTOF(...) static_cast<unsigned>(_countof(__VA_ARGS__))
 
 static unordered_map<string, vector<DWORD>> codeBin;
 

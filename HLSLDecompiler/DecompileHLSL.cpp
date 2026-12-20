@@ -41,7 +41,7 @@
 // change the size of one of the buffers, but that returns a size_t, which does
 // not match the type scanf is expecting to find on the stack on x64 so we need
 // to cast it. That's a bit ugly, so we use this helper:
-#define UCOUNTOF(...) (unsigned)_countof(__VA_ARGS__)
+#define UCOUNTOF(...) static_cast<unsigned>(_countof(__VA_ARGS__))
 
 using namespace std;
 
