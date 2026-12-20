@@ -384,7 +384,7 @@ HRESULT DHash64Gpu::ComputeHash(
     }
 
     {
-        ScopedCSState savedState(context);
+        const ScopedCSState savedState(context);
 
         ID3D11ShaderResourceView* inputSrv = mipSrv.Get();
         ID3D11SamplerState* sampler = mSampler.Get();

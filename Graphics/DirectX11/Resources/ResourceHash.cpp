@@ -82,7 +82,7 @@ int StrResourceDesc(char *buf, size_t size, const D3D11_TEXTURE3D_DESC *desc)
 		TexMiscFlags(desc->MiscFlags).c_str());
 }
 
-int StrResourceDesc(char *buf, size_t size, struct ResourceHashInfo &info)
+int StrResourceDesc(char *buf, size_t size, const struct ResourceHashInfo &info)
 {
 	switch (info.type) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
@@ -415,8 +415,8 @@ void LogViewDesc(const D3D11_UNORDERED_ACCESS_VIEW_DESC *desc)
 
 static void AdjustForConstResolution(UINT *hashWidth, UINT *hashHeight)
 {
-	int width = *hashWidth;
-	int height = *hashHeight;
+	const int width = *hashWidth;
+	const int height = *hashHeight;
 
 	if (G->runtime.mResolutionInfo.from == GetResolutionFrom::INVALID)
 		return;
@@ -462,11 +462,11 @@ uint32_t CalcTexture2DDescHash(uint32_t initial_hash, const D3D11_TEXTURE2D_DESC
 
 	D3D11_TEXTURE2D_DESC* desc = const_cast<D3D11_TEXTURE2D_DESC*>(const_desc);
 
-	UINT saveWidth = desc->Width;
-	UINT saveHeight = desc->Height;
+	const UINT saveWidth = desc->Width;
+	const UINT saveHeight = desc->Height;
 	AdjustForConstResolution(&desc->Width, &desc->Height);
 
-	uint32_t hash = crc32c_hw(initial_hash, desc, sizeof(D3D11_TEXTURE2D_DESC));
+	const uint32_t hash = crc32c_hw(initial_hash, desc, sizeof(D3D11_TEXTURE2D_DESC));
 
 	desc->Width = saveWidth;
 	desc->Height = saveHeight;
@@ -481,11 +481,11 @@ uint32_t CalcTexture3DDescHash(uint32_t initial_hash, const D3D11_TEXTURE3D_DESC
 
 	D3D11_TEXTURE3D_DESC* desc = const_cast<D3D11_TEXTURE3D_DESC*>(const_desc);
 
-	UINT saveWidth = desc->Width;
-	UINT saveHeight = desc->Height;
+	const UINT saveWidth = desc->Width;
+	const UINT saveHeight = desc->Height;
 	AdjustForConstResolution(&desc->Width, &desc->Height);
 
-	uint32_t hash = crc32c_hw(initial_hash, desc, sizeof(D3D11_TEXTURE3D_DESC));
+	const uint32_t hash = crc32c_hw(initial_hash, desc, sizeof(D3D11_TEXTURE3D_DESC));
 
 	desc->Width = saveWidth;
 	desc->Height = saveHeight;
@@ -534,7 +534,7 @@ static size_t Texture1DLength(
 {
 	// At the moment we are only using the first mip-map level, but this
 	// should work if we wanted to use another:
-	UINT mip_width = std::max(pDesc->Width >> level, 1u);
+	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
 
 	// For Texture1Ds we can't use the row pitch, so we have to calculate
 	// the size ourselves based on the format size and mip-map width. This
@@ -560,8 +560,8 @@ static size_t Texture2DLength(
 
 	// At the moment we are only using the first mip-map level, but this
 	// should work if we wanted to use another:
-	UINT mip_width = std::max(pDesc->Width >> level, 1u);
-	UINT mip_height = std::max(pDesc->Height >> level, 1u);
+	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
+	const UINT mip_height = std::max(pDesc->Height >> level, 1u);
 
 	block_size = CompressedFormatBlockSize(pDesc->Format);
 
@@ -591,9 +591,9 @@ static size_t Texture3DLength(
 
 	// At the moment we are only using the first mip-map level, but this
 	// should work if we wanted to use another:
-	UINT mip_width = std::max(pDesc->Width >> level, 1u);
-	UINT mip_height = std::max(pDesc->Height >> level, 1u);
-	UINT mip_depth = std::max(pDesc->Depth >> level, 1u);
+	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
+	const UINT mip_height = std::max(pDesc->Height >> level, 1u);
+	const UINT mip_depth = std::max(pDesc->Depth >> level, 1u);
 
 	block_size = CompressedFormatBlockSize(pDesc->Format);
 
@@ -652,7 +652,7 @@ static uint32_t hash_tex2d_data(uint32_t hash, const void *data, size_t length,
 	if (!zero_padding && !skip_padding)
 		return crc32c_hw(hash, data, length);
 
-	HRESULT hr = DirectX::ComputePitch(pDesc->Format, pDesc->Width, pDesc->Height, row_pitch, slice_pitch);
+	const HRESULT hr = DirectX::ComputePitch(pDesc->Format, pDesc->Width, pDesc->Height, row_pitch, slice_pitch);
 
 	if (FAILED(hr))
 		return crc32c_hw(hash, data, length);
@@ -839,7 +839,7 @@ ResourceHandleInfo* GetResourceHandleInfo(ID3D11Resource *resource)
 // simultaneous reads & modifications
 uint32_t GetOrigResourceHash(ID3D11Resource *resource)
 {
-	ResourceHandleInfo *handle_info = GetResourceHandleInfo(resource);
+	const ResourceHandleInfo *handle_info = GetResourceHandleInfo(resource);
 	if (handle_info)
 		return handle_info->orig_hash;
 
@@ -850,7 +850,7 @@ uint32_t GetOrigResourceHash(ID3D11Resource *resource)
 // simultaneous reads & modifications
 uint32_t GetResourceHash(ID3D11Resource *resource)
 {
-	ResourceHandleInfo *handle_info = GetResourceHandleInfo(resource);
+	const ResourceHandleInfo *handle_info = GetResourceHandleInfo(resource);
 	if (handle_info)
 		return handle_info->hash;
 
@@ -872,7 +872,7 @@ static ResourceHandleInfo* FindTrackedTexture2DNoLock(ID3D11Resource* resource)
 	if (!resource)
 		return nullptr;
 
-	auto it = lookup_resource_handle_info(resource);
+	const auto it = lookup_resource_handle_info(resource);
 
 	if (it == G->resources_d3d11.mResources.end())
 		return nullptr;
@@ -915,7 +915,7 @@ void UpdateTextureResourceStateFromCopy(ID3D11Resource* dstResource, ID3D11Resou
 		if (!dstInfo)
 			return;
 
-		ResourceHandleInfo* srcInfo = srcResource ? FindTrackedTexture2DNoLock(srcResource) : nullptr;
+		const ResourceHandleInfo* srcInfo = srcResource ? FindTrackedTexture2DNoLock(srcResource) : nullptr;
 		dstInfo->ProcessResourceCopy(srcInfo);
 	}
 }
@@ -1027,7 +1027,7 @@ void UpdateTextureSubresourceStateFromResolve(ID3D11Resource* pDstResource, UINT
 		if (!dstInfo)
 			return;
 
-		ResourceHandleInfo* srcInfo = FindTrackedTexture2DNoLock(pSrcResource);
+		const ResourceHandleInfo* srcInfo = FindTrackedTexture2DNoLock(pSrcResource);
 
 		const bool sourceInitialized = srcInfo && srcInfo->IsSubresourceUploaded(SrcSubresource);
 
@@ -1125,7 +1125,7 @@ void UpdateTextureSubresourceStateFromCopy(
 		if (!dstInfo)
 			return;
 
-		ResourceHandleInfo* srcInfo = FindTrackedTexture2DNoLock(pSrcResource);
+		const ResourceHandleInfo* srcInfo = FindTrackedTexture2DNoLock(pSrcResource);
 
 		// Read source state before modifying destination state.
 		const bool sourceInitialized = srcInfo && srcInfo->IsSubresourceUploaded(SrcSubresource);
@@ -1207,7 +1207,7 @@ uint32_t CalcTexture3DDataHash(
 	return hash;
 }
 
-static bool supports_hash_tracking(ResourceHandleInfo *handle_info)
+static bool supports_hash_tracking(const ResourceHandleInfo *handle_info)
 {
 	// We only support hash tracking and contamination detection for 2D and
 	// 3D textures currently. We could probably add 1D textures relatively
@@ -1219,7 +1219,7 @@ static bool supports_hash_tracking(ResourceHandleInfo *handle_info)
 		handle_info->type == D3D11_RESOURCE_DIMENSION_TEXTURE3D);
 }
 
-static bool GetResourceInfoFields(struct ResourceHashInfo *info, UINT subresource,
+static bool GetResourceInfoFields(const struct ResourceHashInfo *info, UINT subresource,
 		UINT *width, UINT *height, UINT *depth,
 		UINT *idx, UINT *mip, UINT *array_size)
 {
@@ -1567,7 +1567,7 @@ ResourceReleaseTracker::ResourceReleaseTracker(ID3D11Resource *resource) :
 	resource(resource)
 {
 	ref = 0;
-	HRESULT hr = resource->SetPrivateDataInterface(ResourceReleaseTrackerGuid, this);
+	const HRESULT hr = resource->SetPrivateDataInterface(ResourceReleaseTrackerGuid, this);
 	// LogDebug("ResourceReleaseTracker %p tracking %p: 0x%x\n", this, resource, hr);
 }
 
@@ -1587,14 +1587,14 @@ HRESULT STDMETHODCALLTYPE ResourceReleaseTracker::QueryInterface(REFIID riid, _C
 
 ULONG STDMETHODCALLTYPE ResourceReleaseTracker::AddRef(void)
 {
-	ULONG ret = ++ref;
+	const ULONG ret = ++ref;
 	// LogDebug("ResourceReleaseTracker::AddRef(%p:%p) -> %lu\n", this, resource, ret);
 	return ret;
 }
 
 ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 {
-	ULONG ret = --ref;
+	const ULONG ret = --ref;
 	// LogDebug("ResourceReleaseTracker::Release(%p:%p) -> %lu\n", this, resource, ret);
 	if (ret == 0) {
 		// LogDebug("Removing %p from mResources\n", resource);
@@ -1823,7 +1823,7 @@ bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE3D_DESC *desc) const
 	return true;
 }
 
-static bool matches_draw_info(TextureOverride *tex_override, DrawCallInfo *call_info)
+static bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info)
 {
 	if (!tex_override->has_draw_context_match)
 		return true;
@@ -1874,7 +1874,7 @@ static uint32_t get_hash_for_resource(ID3D11Resource* resource)
 	return hash;
 }
 
-TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(DrawCallInfo* call_info)
+TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* call_info)
 {
 	if (call_info->IndexCount)
 	{
@@ -2012,7 +2012,7 @@ TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource *resou
 		candidates->hash_matches = nullptr;
 
 		if (handle_info->hash && !G->shaders_d3d11.mTextureOverrideMap.empty()) {
-			TextureOverrideMap::iterator i = lookup_textureoverride(handle_info->hash);
+			const TextureOverrideMap::iterator i = lookup_textureoverride(handle_info->hash);
 			if (i != G->shaders_d3d11.mTextureOverrideMap.end())
 				candidates->hash_matches = &i->second;
 		}
@@ -2040,7 +2040,7 @@ void find_fuzzy_texture_overrides_for_resource(ID3D11Resource *resource, Texture
 	}
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
+	const TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
 	if (candidates) {
 		for (TextureOverride *to : candidates->fuzzy_matches) {
 			if (matches_draw_info(to, call_info))
@@ -2117,7 +2117,7 @@ void find_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverri
 	// Resources without handle info (custom resources, back buffer, shared
 	// resources) have no candidates and match nothing:
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
+	const TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
 	if (candidates) {
 		if (candidates->hash_matches) {
 			for (TextureOverride &to : *candidates->hash_matches) {
@@ -2243,13 +2243,13 @@ void ResourceHandleInfo::ClearDataCache()
 		region_hashes_cache->Clear();
 }
 
-void ResourceHandleInfo::CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash)
+void ResourceHandleInfo::CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash) const
 {
 	if (region_hashes_cache)
 		region_hashes_cache->Add(key, hash);
 }
 
-uint32_t ResourceHandleInfo::GetCachedRegionHash(const RegionHashKeyL2& key)
+uint32_t ResourceHandleInfo::GetCachedRegionHash(const RegionHashKeyL2& key) const
 {
 	if (!region_hashes_cache)
 		return 0;
@@ -2261,7 +2261,7 @@ void ResourceHandleInfo::ProcessResourceCopy(const ResourceHandleInfo* srcInfo)
 	subresource_tracking.ProcessResourceCopy(srcInfo ? &srcInfo->subresource_tracking : nullptr);
 }
 
-UINT ResourceHandleInfo::FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT min_mip_size, uint64_t min_generation)
+UINT ResourceHandleInfo::FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT min_mip_size, uint64_t min_generation) const
 {
 	if (desc.ArraySize != 1 || desc.SampleDesc.Count != 1 || desc.MipLevels == 0)
 		return UINT_MAX;
@@ -2402,7 +2402,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 
 	// Lookup offset in fast L3 cache without any locking involved.
 	RegionHashKeyL3 level_3_cache_key{ reinterpret_cast<uint64_t>(buffer), offset, size };
-	if (uint32_t* h = region_hashes_global_cache.find_ptr(level_3_cache_key))
+	if (const uint32_t* h = region_hashes_global_cache.find_ptr(level_3_cache_key))
 	{
 		//LogInfo("GetRegionHash: From L3 cache: hash=%08lx, offset=%d, size=%d, pResource=0x%p, cache_size=%d \n", *h, offset, size, buffer, region_hashes_global_cache.size());
 		return *h;
@@ -2629,7 +2629,7 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, cons
 	// Compute outside the global critical section.
 	if (!has_resource_dhash && handle_info && mip_level != UINT_MAX)
 	{
-		HRESULT hr = context->ComputeDHash(texture, mip_level, format, out_hash);
+		const HRESULT hr = context->ComputeDHash(texture, mip_level, format, out_hash);
 
 		if (FAILED(hr))
 		{

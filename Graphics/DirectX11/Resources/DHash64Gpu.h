@@ -11,7 +11,7 @@ public:
 
     HRESULT ComputeHash(ID3D11DeviceContext* context, ID3D11Texture2D* texture, UINT mipLevel, DXGI_FORMAT srvFormat, uint64_t& outHash);
 
-    bool IsInitialized() noexcept
+    bool IsInitialized() const noexcept
     {
         return initialized;
     }

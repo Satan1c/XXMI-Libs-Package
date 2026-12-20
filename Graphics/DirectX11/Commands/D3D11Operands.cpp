@@ -80,8 +80,8 @@ static unsigned GetCursorFrame(HCURSOR cursor)
 	return (GetTickCount() * 6) / (period * 100) % frames;
 }
 
-static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
-		HBITMAP hbitmap, CommandListState *state,
+static void _CreateTextureFromBitmap(HDC dc, const BITMAP *bitmap_obj,
+		HBITMAP hbitmap, const CommandListState *state,
 		ID3D11Texture2D **tex, ID3D11ShaderResourceView **view)
 {
 	D3D11_SHADER_RESOURCE_VIEW_DESC rv_desc;
@@ -481,7 +481,7 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 			
 		case ResourceCopyTargetEvaluationMode::RESOURCE_SOURCE_STRIDE:
 		{
-			CustomResource* custom_resource = texture_filter_target.GetCustomResource(state);
+			const CustomResource* custom_resource = texture_filter_target.GetCustomResource(state);
 			if (custom_resource != nullptr)
 				return static_cast<float>(custom_resource->source_stride);
 			else
@@ -491,7 +491,7 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 
 		case ResourceCopyTargetEvaluationMode::POOL_INDEX:
 		{
-			CustomResource* custom_resource = texture_filter_target.GetCustomResource(state);
+			const CustomResource* custom_resource = texture_filter_target.GetCustomResource(state);
 			if (custom_resource != nullptr)
 				// Return X for ResourceCopyTarget with custom resource from pool
 				//
@@ -563,7 +563,7 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 
 	if (shader_target.evaluation_mode == ShaderTargetEvaluationMode::SHADER)
 	{
-		ShaderOverrideMap::iterator override = lookup_shaderoverride(shader_it->second);
+		const ShaderOverrideMap::iterator override = lookup_shaderoverride(shader_it->second);
 		if (override == G->shaders_d3d11.mShaderOverrideMap.end())
 			return 0.0;  // Positive zero means shader bound with no ShaderOverride.
 

@@ -9,7 +9,7 @@ xxmi::d3d11::D3D11InputLayout* xxmi::d3d11::D3D11Device::FindCachedInputLayout(c
 {
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	auto it = mInputLayoutCache.find(hash);
+	const auto it = mInputLayoutCache.find(hash);
 
 	if (it == mInputLayoutCache.end()) {
 		LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -31,7 +31,7 @@ void xxmi::d3d11::D3D11Device::CacheInputLayout(const uint64_t hash, D3D11InputL
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
-	auto result = mInputLayoutCache.emplace(hash, layout);
+	const auto result = mInputLayoutCache.emplace(hash, layout);
 
 	if (result.second)
 		layout->AddRef();
@@ -62,7 +62,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 	*ppLayout = nullptr;
 
 	ID3D11InputLayout* orig = nullptr;
-	HRESULT hr = _orig->CreateInputLayout(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, &orig);
+	const HRESULT hr = _orig->CreateInputLayout(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, &orig);
 
 	if (FAILED(hr))
 	{
@@ -131,7 +131,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateCustomInputLayout(cons
 	}
 
 	xxmi::d3d11::D3D11InputLayout* layout = nullptr;
-	HRESULT hr = CreateInputLayoutInternal(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, hash, &layout);
+	const HRESULT hr = CreateInputLayoutInternal(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, hash, &layout);
 
 	if (FAILED(hr))
 		return hr;
@@ -157,7 +157,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateInputLayout(const D3D1
 	*ppInputLayout = nullptr;
 
 	xxmi::d3d11::D3D11InputLayout* layout = nullptr;
-	HRESULT hr = CreateInputLayoutInternal(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, 0, &layout);
+	const HRESULT hr = CreateInputLayoutInternal(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, 0, &layout);
 
 	if (SUCCEEDED(hr))
 		*ppInputLayout = layout;
@@ -275,7 +275,7 @@ ULONG STDMETHODCALLTYPE D3D11InputLayout::AddRef()
 
 ULONG STDMETHODCALLTYPE D3D11InputLayout::Release()
 {
-	ULONG ref = --mRefCount;
+	const ULONG ref = --mRefCount;
 
 	if (ref == 0)
 	{

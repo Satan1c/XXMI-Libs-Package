@@ -142,8 +142,8 @@ struct ResourceHandleInfo
 	void ClearDataCache();
 	uint8_t* GetCachedData();
 
-	void CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash);
-	uint32_t GetCachedRegionHash(const RegionHashKeyL2& key);
+	void CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash) const;
+	uint32_t GetCachedRegionHash(const RegionHashKeyL2& key) const;
 
 	void InitializeSubresourceTracking(const UINT mipLevels, const UINT arraySize, const bool dataUploaded = false)
 	{
@@ -182,7 +182,7 @@ struct ResourceHandleInfo
 		return subresource_tracking.GetSubresourceIndex(mip, arraySlice);
 	}
 
-	UINT FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT min_mip_size, uint64_t min_generation);
+	UINT FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT min_mip_size, uint64_t min_generation) const;
 };
 
 struct CopySubresourceRegionContamination
@@ -421,7 +421,7 @@ int StrResourceDesc(char *buf, size_t size, const D3D11_BUFFER_DESC *desc);
 int StrResourceDesc(char *buf, size_t size, const D3D11_TEXTURE1D_DESC *desc);
 int StrResourceDesc(char *buf, size_t size, const D3D11_TEXTURE2D_DESC *desc);
 int StrResourceDesc(char *buf, size_t size, const D3D11_TEXTURE3D_DESC *desc);
-int StrResourceDesc(char *buf, size_t size, struct ResourceHashInfo &info);
+int StrResourceDesc(char *buf, size_t size, const struct ResourceHashInfo &info);
 
 void LogResourceDesc(const D3D11_BUFFER_DESC *desc);
 void LogResourceDesc(const D3D11_TEXTURE1D_DESC *desc);
@@ -514,7 +514,7 @@ struct TextureOverrideFuzzyMatch {
 };
 typedef std::vector<TextureOverrideFuzzyMatch> TextureOverrideFuzzyMatches;
 
-TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(DrawCallInfo* call_info);
+TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* call_info);
 
 template <typename DescType>
 void find_texture_overrides(uint32_t hash, const DescType *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);

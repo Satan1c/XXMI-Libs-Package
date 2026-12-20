@@ -70,13 +70,13 @@ void PropagateDeferredBindFlags()
 		changed = false;
 		for (const auto& edge : deferred_bind_flags) {
 			CustomResource* src = edge.first;
-			CustomResource* dst = edge.second;
+			const CustomResource* dst = edge.second;
 
 			if (!(dst->bind_flags & ~src->bind_flags) && !(dst->misc_flags & ~src->misc_flags))
 				continue;
 
-			D3D11_BIND_FLAG old_bind_flags = src->bind_flags;
-			D3D11_RESOURCE_MISC_FLAG old_misc_flags = src->misc_flags;
+			const D3D11_BIND_FLAG old_bind_flags = src->bind_flags;
+			const D3D11_RESOURCE_MISC_FLAG old_misc_flags = src->misc_flags;
 
 			// Incompatible flags (e.g. constant_buffer) are warned about by AddFlags and leave src unchanged,
 			// so they cannot loop forever.
@@ -266,7 +266,7 @@ static std::wstring pool_element_log_name(const ResourceCopyTarget &target, int 
 	return target.custom_resource_pool->name + L"[" + std::to_wstring(pool_first + static_cast<int>(index)) + L"]";
 }
 
-void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index)
+void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index) const
 {
 	ResourceCopyInfo src_info;
 	std::wstring dst_name, src_name;

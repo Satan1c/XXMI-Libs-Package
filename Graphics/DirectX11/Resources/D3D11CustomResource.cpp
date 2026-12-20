@@ -99,7 +99,7 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 	{
 		CriticalSectionGuard(&G->locks.mCriticalSection);
 
-		ResourceHandleInfo* src_handle_info = GetResourceHandleInfo(source);
+		const ResourceHandleInfo* src_handle_info = GetResourceHandleInfo(source);
 
 		if (!src_handle_info || !src_handle_info->cached_data || !src_handle_info->cached_data_size)
 			return;
@@ -115,7 +115,7 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 	}
 }
 
-ResourceHandleInfo* CustomResource::GetHandleInfo()
+ResourceHandleInfo* CustomResource::GetHandleInfo() const
 {
 	if (!handle_info || !handle_info->cached_data || !handle_info->cached_data_size) {
 		return nullptr;
@@ -127,7 +127,7 @@ ResourceHandleInfo* CustomResource::GetHandleInfo()
 void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 		D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags)
 {
-	bool restore_create_mode = false;
+	const bool restore_create_mode = false;
 
 	// We only allow a custom resource to be substantiated once.
 	// Otherwise we could end up reloading it again if it is later set to null.
@@ -262,7 +262,7 @@ DirectX::WIC_LOADER_FLAGS CustomResource::GetWICFlags(wstring filename)
 	return DirectX::WIC_LOADER_FLAGS::WIC_LOADER_DEFAULT;
 }
 
-DirectX::DDS_LOADER_FLAGS CustomResource::GetDDSFlags()
+DirectX::DDS_LOADER_FLAGS CustomResource::GetDDSFlags() const
 {
 	switch (ini_desc.override_color_space) {
 	case CustomColorSpace::LINEAR:
@@ -477,7 +477,7 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 	}
 }
 
-void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc)
+void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const
 {
 	switch (ini_desc.override_type) {
 		case CustomResourceType::STRUCTURED_BUFFER:
@@ -504,7 +504,7 @@ void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
 }
 
-void CustomResource::OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc)
+void CustomResource::OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc) const
 {
 	if (ini_desc.override_width != -1)
 		desc->Width = ini_desc.override_width;
@@ -523,7 +523,7 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
 }
 
-void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc)
+void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc) const
 {
 	if (ini_desc.override_width != -1)
 		desc->Width = ini_desc.override_width;
@@ -555,7 +555,7 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
 }
 
-void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc)
+void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc) const
 {
 	if (ini_desc.override_width != -1)
 		desc->Width = ini_desc.override_width;
@@ -577,7 +577,7 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
 }
 
-void CustomResource::OverrideOutOfBandInfo(DXGI_FORMAT *format, UINT *stride)
+void CustomResource::OverrideOutOfBandInfo(DXGI_FORMAT *format, UINT *stride) const
 {
 	if (OverrideFormat() != static_cast<DXGI_FORMAT>(-1))
 		*format = OverrideFormat();
@@ -665,7 +665,7 @@ static int is_dsv_format(DXGI_FORMAT fmt)
 //
 // TODO: Refactor this - the four cases are very similar with some differences
 //
-static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID3D11DeviceContext *dst_ctx, ID3D11Resource *src_res, wstring *name)
+static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID3D11DeviceContext *dst_ctx, ID3D11Resource *src_res, const wstring *name)
 {
 	ID3D11Device *src_dev = nullptr;
 	ID3D11DeviceContext *src_ctx = nullptr;
@@ -1185,7 +1185,7 @@ void CustomResourcePool::InitializeResource(size_t pool_index)
 	PoolElement& element = elements[pool_index];
 
 	if (!element.resource) {
-		wstring resource_id = wstring(name) + L"_" + std::to_wstring(pool_index);
+		const wstring resource_id = wstring(name) + L"_" + std::to_wstring(pool_index);
 
 		element.resource = &customResources[resource_id];
 
@@ -1202,7 +1202,7 @@ void CustomResourcePool::InitializeVariable(size_t pool_index)
 	PoolElement& element = elements[pool_index];
 
 	if (!element.variable) {
-		wstring variable_id = L"$" + name + L"[" + std::to_wstring(pool_index) + L"]";
+		const wstring variable_id = L"$" + name + L"[" + std::to_wstring(pool_index) + L"]";
 		element.variable = RegisterGlobalVariable(variable_id, variable_template->fval, variable_template->flags);
 	}
 	else {
@@ -1242,7 +1242,7 @@ void CustomResourcePool::ResetResource(CustomResource* custom_resource)
 	custom_resource->is_null = true;
 }
 
-void CustomResourcePool::ResetVariable(CommandListVariable* variable)
+void CustomResourcePool::ResetVariable(CommandListVariable* variable) const
 {
 	if (!variable)
 		return;

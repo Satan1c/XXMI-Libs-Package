@@ -22,7 +22,7 @@
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 
-static void SetViewportFromResource(CommandListState *state, ID3D11Resource *resource)
+static void SetViewportFromResource(const CommandListState *state, ID3D11Resource *resource)
 {
 	D3D11_RESOURCE_DIMENSION dimension;
 	ID3D11Texture1D *tex1d;
@@ -61,7 +61,7 @@ static void SetViewportFromResource(CommandListState *state, ID3D11Resource *res
 	state->mOrigContext1->RSSetViewports(1, &viewport);
 }
 
-static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resource, CommandListState *state)
+static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resource, const CommandListState *state)
 {
 	UINT item, level, index, support;
 	D3D11_RESOURCE_DIMENSION dst_dimension;
@@ -96,7 +96,7 @@ static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resour
 }
 
 static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource *src_resource,
-		CommandListState *state, UINT src_stride, UINT *src_offset,
+		const CommandListState *state, UINT src_stride, UINT *src_offset,
 		UINT buf_src_size, UINT buf_dst_size)
 {
 	// Copy a byte range from the source buffer into the destination, starting at destination offset 0.
@@ -107,8 +107,8 @@ static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource 
 	// D3D11_BOX::right is an exclusive end offset, whereas buf_dst_size is a byte count.
 	// Calculate the requested end and clamp it to the source buffer's total size,
 	// so the copy does not extend beyond the source.
-	UINT available_size = buf_src_size - *src_offset;
-	UINT copy_size = std::min(buf_dst_size, available_size);
+	const UINT available_size = buf_src_size - *src_offset;
+	const UINT copy_size = std::min(buf_dst_size, available_size);
 	src_box.left = *src_offset;
 	src_box.right = *src_offset + copy_size;
 
@@ -184,8 +184,8 @@ static ResourceCopyTargetType EquivTarget(ResourceCopyTargetType type)
 // it is a member of the range operation,
 // covers only shader resource and unordered access views, and returns a reference its caller owns,
 // where this borrows the source's.
-static ID3D11View* UsableRefView(ResourceCopyTarget *dst, CommandListState *state,
-		ID3D11View *view, ID3D11Resource *resource)
+static ID3D11View* UsableRefView(const ResourceCopyTarget *dst, const CommandListState *state,
+		ID3D11View *view, const ID3D11Resource *resource)
 {
 	ResourceCopyTargetType type = dst->spec.type;
 	const IID *iid;
@@ -373,12 +373,12 @@ bool ResourceCopyOperation::WithinCopyBudget(CommandListState* state, CustomReso
 // Frame analysis only:
 // view creation below usually fails on a missing bind flag,
 // so log both ends of the copy before trying it.
-void ResourceCopyOperation::LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info)
+void ResourceCopyOperation::LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info) const
 {
-	UINT src_bind_flags = get_resource_bind_flags(src_info.resource);
+	const UINT src_bind_flags = get_resource_bind_flags(src_info.resource);
 	// Reuse the already resolved custom resource,
 	// to avoid evaluating a dynamic pool index twice:
-	D3D11_BIND_FLAG dst_bind_flags = cache.custom_resource ? cache.custom_resource->bind_flags : dst_target.BindFlags(state);
+	const D3D11_BIND_FLAG dst_bind_flags = cache.custom_resource ? cache.custom_resource->bind_flags : dst_target.BindFlags(state);
 
 	COMMAND_LIST_LOG(state, "  src bind_flags=0x%03x [%S] dst bind_flags=0x%03x [%S]\n",
 		src_bind_flags, lookup_enum_bit_names(CustomResourceBindFlagNames, (CustomResourceBindFlags)src_bind_flags).c_str(),
@@ -529,7 +529,7 @@ void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const Re
 	}
 }
 
-void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding)
+void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const
 {
 	if (!deferred) {
 		dst_target.SetResource(state, binding);
@@ -1144,7 +1144,7 @@ static ResourceType* GetResourceFromPool(
 	return resource;
 }
 
-static bool IsConversionToStructuredBufferRequired(ID3D11View *view, UINT stride,
+static bool IsConversionToStructuredBufferRequired(const ID3D11View *view, UINT stride,
 		UINT offset, DXGI_FORMAT format, D3D11_BIND_FLAG bind_flags)
 {
 	// If we are copying a vertex buffer into a shader resource we need to convert it into a structured buffer,
@@ -1191,7 +1191,7 @@ static ID3D11Buffer *RecreateCompatibleBuffer(
 		UINT *buf_dst_size)
 {
 	D3D11_BUFFER_DESC new_desc;
-	ID3D11Buffer *buffer = nullptr;
+	const ID3D11Buffer *buffer = nullptr;
 
 	// Preserve an explicitly requested copy size before the compatibility logic below adjusts the destination size.
 	// Zero means use the default size.
@@ -1478,7 +1478,7 @@ static ResourceType* RecreateCompatibleTexture(
 	new_desc.MiscFlags &= ~D3D11_RESOURCE_MISC_GENERATE_MIPS;
 
 	if (dst && dst->spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE) {
-		CustomResource* dst_custom_resource = dst->GetCustomResource(state);
+		const CustomResource* dst_custom_resource = dst->GetCustomResource(state);
 		dst_custom_resource->OverrideTexDesc(&new_desc);
 	}
 
@@ -1507,7 +1507,7 @@ void RecreateCompatibleResource(
 	D3D11_BIND_FLAG bind_flags = static_cast<D3D11_BIND_FLAG>(0);
 	D3D11_RESOURCE_MISC_FLAG misc_flags = static_cast<D3D11_RESOURCE_MISC_FLAG>(0);
 	ID3D11Resource *res = nullptr;
-	bool restore_create_mode = false;
+	const bool restore_create_mode = false;
 
 	if (dst)
 		bind_flags = dst->BindFlags(state, &misc_flags);
@@ -1758,7 +1758,7 @@ D3D11_UNORDERED_ACCESS_VIEW_DESC* FillOutBufferDesc(ID3D11Buffer *buf,
 	return desc;
 }
 D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutBufferDesc(const ID3D11Buffer *buf,
-		D3D11_DEPTH_STENCIL_VIEW_DESC *desc, UINT stride,
+		const D3D11_DEPTH_STENCIL_VIEW_DESC *desc, UINT stride,
 		UINT offset, UINT buf_src_size, ResourceCopyOptions options)
 {
 	// Depth views don't support buffers:
@@ -1773,7 +1773,7 @@ D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutBufferDesc(const ID3D11Buffer *buf,
 // but it would make sense to use information from the source view if available instead.
 D3D11_SHADER_RESOURCE_VIEW_DESC* FillOutTex1DDesc(
 		D3D11_SHADER_RESOURCE_VIEW_DESC *view_desc,
-		D3D11_TEXTURE1D_DESC *resource_desc, DXGI_FORMAT format)
+		const D3D11_TEXTURE1D_DESC *resource_desc, DXGI_FORMAT format)
 {
 	view_desc->Format = MakeNonDSVFormat(format);
 
@@ -1793,7 +1793,7 @@ D3D11_SHADER_RESOURCE_VIEW_DESC* FillOutTex1DDesc(
 }
 D3D11_RENDER_TARGET_VIEW_DESC* FillOutTex1DDesc(
 		D3D11_RENDER_TARGET_VIEW_DESC *view_desc,
-		D3D11_TEXTURE1D_DESC *resource_desc, DXGI_FORMAT format)
+		const D3D11_TEXTURE1D_DESC *resource_desc, DXGI_FORMAT format)
 {
 	view_desc->Format = MakeNonDSVFormat(format);
 
@@ -1811,7 +1811,7 @@ D3D11_RENDER_TARGET_VIEW_DESC* FillOutTex1DDesc(
 }
 D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutTex1DDesc(
 		D3D11_DEPTH_STENCIL_VIEW_DESC *view_desc,
-		D3D11_TEXTURE1D_DESC *resource_desc, DXGI_FORMAT format)
+		const D3D11_TEXTURE1D_DESC *resource_desc, DXGI_FORMAT format)
 {
 	view_desc->Format = MakeDSVFormat(format);
 
@@ -1829,7 +1829,7 @@ D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutTex1DDesc(
 }
 D3D11_UNORDERED_ACCESS_VIEW_DESC* FillOutTex1DDesc(
 		D3D11_UNORDERED_ACCESS_VIEW_DESC *view_desc,
-		D3D11_TEXTURE1D_DESC *resource_desc, DXGI_FORMAT format)
+		const D3D11_TEXTURE1D_DESC *resource_desc, DXGI_FORMAT format)
 {
 	view_desc->Format = MakeNonDSVFormat(format);
 
@@ -1847,7 +1847,7 @@ D3D11_UNORDERED_ACCESS_VIEW_DESC* FillOutTex1DDesc(
 }
 D3D11_SHADER_RESOURCE_VIEW_DESC* FillOutTex2DDesc(
 		D3D11_SHADER_RESOURCE_VIEW_DESC *view_desc,
-		D3D11_TEXTURE2D_DESC *resource_desc, DXGI_FORMAT format)
+		const D3D11_TEXTURE2D_DESC *resource_desc, DXGI_FORMAT format)
 {
 	view_desc->Format = MakeNonDSVFormat(format);
 
@@ -1889,7 +1889,7 @@ D3D11_SHADER_RESOURCE_VIEW_DESC* FillOutTex2DDesc(
 }
 D3D11_RENDER_TARGET_VIEW_DESC* FillOutTex2DDesc(
 		D3D11_RENDER_TARGET_VIEW_DESC *view_desc,
-		D3D11_TEXTURE2D_DESC *resource_desc, DXGI_FORMAT format)
+		const D3D11_TEXTURE2D_DESC *resource_desc, DXGI_FORMAT format)
 {
 	view_desc->Format = MakeNonDSVFormat(format);
 
@@ -1917,7 +1917,7 @@ D3D11_RENDER_TARGET_VIEW_DESC* FillOutTex2DDesc(
 }
 D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutTex2DDesc(
 		D3D11_DEPTH_STENCIL_VIEW_DESC *view_desc,
-		D3D11_TEXTURE2D_DESC *resource_desc, DXGI_FORMAT format)
+		const D3D11_TEXTURE2D_DESC *resource_desc, DXGI_FORMAT format)
 {
 	view_desc->Format = MakeDSVFormat(format);
 	view_desc->Flags = 0; // TODO: Fill in from old view, and add keyword to override
@@ -1946,7 +1946,7 @@ D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutTex2DDesc(
 }
 D3D11_UNORDERED_ACCESS_VIEW_DESC* FillOutTex2DDesc(
 		D3D11_UNORDERED_ACCESS_VIEW_DESC *view_desc,
-		D3D11_TEXTURE2D_DESC *resource_desc, DXGI_FORMAT format)
+		const D3D11_TEXTURE2D_DESC *resource_desc, DXGI_FORMAT format)
 {
 	view_desc->Format = MakeNonDSVFormat(format);
 
@@ -1988,7 +1988,7 @@ D3D11_RENDER_TARGET_VIEW_DESC* FillOutTex3DDesc(
 	return view_desc;
 }
 D3D11_DEPTH_STENCIL_VIEW_DESC* FillOutTex3DDesc(
-		D3D11_DEPTH_STENCIL_VIEW_DESC *view_desc,
+		const D3D11_DEPTH_STENCIL_VIEW_DESC *view_desc,
 		DXGI_FORMAT format)
 {
 	// DSV cannot be a Texture3D
@@ -2124,7 +2124,7 @@ UINT get_resource_bind_flags(ID3D11Resource *resource)
 
 // info is by value: there was no view to describe the resource with,
 // so the gaps are filled in here from the resource itself.
-ID3D11View* ClearViewCommand::create_best_view(ID3D11Resource *resource, CommandListState *state, ResourceCopyInfo info)
+ID3D11View* ClearViewCommand::create_best_view(ID3D11Resource *resource, CommandListState *state, ResourceCopyInfo info) const
 {
 	UINT bind_flags;
 

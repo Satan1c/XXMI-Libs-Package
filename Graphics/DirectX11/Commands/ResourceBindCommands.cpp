@@ -123,7 +123,7 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 	D3D11_RESOURCE_MISC_FLAG misc_flags = static_cast<D3D11_RESOURCE_MISC_FLAG>(0);
 
 	// Shadows the member for the dynamic slot case (ps-t[$i]):
-	unsigned slot = ResolveSlot(state);
+	const unsigned slot = ResolveSlot(state);
 	if (slot == UINT_MAX)
 		return nullptr;
 
@@ -401,7 +401,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	UINT cb_first = 0, cb_count = 0;
 
 	// Shadows the member for the dynamic slot case (ps-t[$i]):
-	unsigned slot = ResolveSlot(state);
+	const unsigned slot = ResolveSlot(state);
 	if (slot == UINT_MAX)
 		return;
 
@@ -540,7 +540,7 @@ D3D11_BIND_FLAG ResourceCopyTarget::BindFlags(CommandListState *state, D3D11_RES
 			// before unless_null has had a chance to cancel it,
 			// and resolving an element postpones its expiration and can lazily create its resource.
 			// A statically indexed element is still returned directly.
-			CustomResource* custom_resource = GetCustomResource(nullptr);
+			const CustomResource* custom_resource = GetCustomResource(nullptr);
 			if (misc_flags)
 				*misc_flags = custom_resource->misc_flags;
 			return custom_resource->bind_flags;
@@ -665,7 +665,7 @@ struct SlotRangeBindings {
 
 // Whole-range pipeline access for the slot types that support ranges.
 // Returned views/buffers are AddRef'd like the single slot GetResource().
-static void GetSlotRange(CommandListState *state, ResourceCopyTarget &target, unsigned first, unsigned count, SlotRangeBindings &bindings)
+static void GetSlotRange(CommandListState *state, const ResourceCopyTarget &target, unsigned first, unsigned count, SlotRangeBindings &bindings)
 {
 	ID3D11DeviceContext1 *context = state->mOrigContext1;
 
@@ -687,7 +687,7 @@ static void GetSlotRange(CommandListState *state, ResourceCopyTarget &target, un
 	}
 }
 
-static void SetSlotRange(CommandListState *state, ResourceCopyTarget &target, unsigned first, unsigned count, const SlotRangeBindings &bindings)
+static void SetSlotRange(CommandListState *state, const ResourceCopyTarget &target, unsigned first, unsigned count, const SlotRangeBindings &bindings)
 {
 	ID3D11DeviceContext1 *context = state->mOrigContext1;
 
@@ -741,7 +741,7 @@ SlotRangeCopyOperation::~SlotRangeCopyOperation()
 bool SlotRangeCopyOperation::optimise(xxmi::d3d11::D3D11Device *device)
 {
 	bool ret = false;
-	for (ResourceCopyTarget *target : { &src, &dst }) {
+	for (const ResourceCopyTarget *target : { &src, &dst }) {
 		if (target->range_start)
 			ret = optimise_command_list_expression(*target->range_start) || ret;
 		if (target->range_end)
@@ -902,7 +902,7 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 void SlotRangeCopyOperation::RunBind(CommandListState *state, unsigned first, unsigned count, int pool_first)
 {
 	SlotRangeBindings bindings(dst.spec.type == ResourceCopyTargetType::CONSTANT_BUFFER);
-	bool use_slot_ops = UsesSlotOps();
+	const bool use_slot_ops = UsesSlotOps();
 
 	// Slots kept by unless_null are rebound exactly as fetched,
 	// including a cb region the game bound with XXSetConstantBuffers1:
@@ -955,7 +955,7 @@ void SlotRangeCopyOperation::FetchSlotOp(CommandListState *state, const SlotRang
 
 // Stores one slot's contents in the pool element,
 // as "PoolFoo[n] = ref <slot>" would.
-void SlotRangeCopyOperation::FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource)
+void SlotRangeCopyOperation::FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource) const
 {
 	ResourceCopyTarget target;
 
@@ -976,7 +976,7 @@ void SlotRangeCopyOperation::FetchSlotRef(CommandListState *state, const SlotRan
 void SlotRangeCopyOperation::RunFetch(CommandListState *state, unsigned first, unsigned count, int pool_first)
 {
 	SlotRangeBindings bindings(src.spec.type == ResourceCopyTargetType::CONSTANT_BUFFER);
-	bool use_slot_ops = UsesSlotOps();
+	const bool use_slot_ops = UsesSlotOps();
 
 	GetSlotRange(state, src, first, count, bindings);
 
@@ -1211,7 +1211,7 @@ std::optional<BindConflict> BindHazardTracker::OnCopy(ResourceCopyOperation &cop
 		return std::nullopt;
 	}
 
-	if (CustomResource *assigned = static_custom_resource_of(copy.dst)) {
+	if (const CustomResource *assigned = static_custom_resource_of(copy.dst)) {
 		OnResourceAssigned(assigned->name);
 		return std::nullopt;
 	}
@@ -1222,7 +1222,7 @@ std::optional<BindConflict> BindHazardTracker::OnCopy(ResourceCopyOperation &cop
 		return std::nullopt;
 	}
 
-	CustomResource *src = static_custom_resource_of(copy.src);
+	const CustomResource *src = static_custom_resource_of(copy.src);
 	if (src && (copy.options & ResourceCopyOptions::REFERENCE))
 		return OnSlotBind(copy.dst, src->name);
 
@@ -1237,8 +1237,8 @@ std::optional<BindConflict> BindHazardTracker::OnSlotBind(ResourceCopyTarget &sl
 		return std::nullopt;
 
 	const std::wstring &name = slot_description->name;
-	bool is_output = slot_description->is_output;
-	SlotClass slot_class = is_output ? SlotClass::OUTPUT : SlotClass::INPUT;
+	const bool is_output = slot_description->is_output;
+	const SlotClass slot_class = is_output ? SlotClass::OUTPUT : SlotClass::INPUT;
 	std::optional<BindConflict> conflict;
 
 	for (const auto &entry : bindings) {

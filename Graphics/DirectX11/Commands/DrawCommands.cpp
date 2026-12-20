@@ -121,7 +121,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 
 	xxmi::d3d11::D3D11Context *mContext = state->mContext;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
-	DrawCallInfo *info = state->call_info;
+	const DrawCallInfo *info = state->call_info;
 	UINT auto_count = 0;
 	INT eargs[5];
 
@@ -319,7 +319,7 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	struct OMState om_state;
 	UINT i;
 	D3D11_PRIMITIVE_TOPOLOGY saved_topology;
-	UINT num_sampler = D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT;
+	const UINT num_sampler = D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT;
 	ID3D11SamplerState* saved_sampler_states[D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT];
 
 	for (UINT i = 0; i < D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT; ++i)

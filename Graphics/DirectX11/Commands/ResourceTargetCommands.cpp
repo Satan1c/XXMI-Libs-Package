@@ -46,7 +46,7 @@ StaticT* ResourceCopyTarget::GetPoolObject(StaticT* static_object, CommandListSt
 	}
 
 	// Pool object with dynamic indexing (e.g. PoolFoo[$id])
-	float id = state ? pool_dynamic_index_expression->evaluate(state) : 0.0f;
+	const float id = state ? pool_dynamic_index_expression->evaluate(state) : 0.0f;
 
 	return getter(id, state == nullptr, is_assignment);
 }
@@ -77,12 +77,12 @@ CommandListVariable* ResourceCopyTarget::GetPoolVariable(CommandListState* state
 	);
 }
 
-unsigned ResourceCopyTarget::ResolveSlot(CommandListState *state)
+unsigned ResourceCopyTarget::ResolveSlot(CommandListState *state) const
 {
 	if (!slot_expression)
 		return spec.slot;
 
-	float value = slot_expression->evaluate(state);
+	const float value = slot_expression->evaluate(state);
 	if (value < 0 || value >= static_cast<float>(spec.max_slot)) {
 		LogOverlayW(LOG_WARNING, L"Slot index %f out of range for %lcs slot type (max %u)\n", value, spec.shader_type, spec.max_slot - 1);
 		return UINT_MAX;
@@ -90,16 +90,16 @@ unsigned ResourceCopyTarget::ResolveSlot(CommandListState *state)
 	return static_cast<unsigned>(value);
 }
 
-unsigned ResourceCopyTarget::RangeLimit()
+unsigned ResourceCopyTarget::RangeLimit() const
 {
 	return (spec.type == ResourceCopyTargetType::POOL) ? static_cast<unsigned>(custom_resource_pool->GetPoolSize()) : spec.max_slot;
 }
 
 bool ResourceCopyTarget::ResolveRange(CommandListState *state, int *first, unsigned *count)
 {
-	float start = range_start->evaluate(state);
-	float end = range_end->evaluate(state);
-	unsigned limit = RangeLimit();
+	const float start = range_start->evaluate(state);
+	const float end = range_end->evaluate(state);
+	const unsigned limit = RangeLimit();
 	bool valid;
 
 	if (spec.type == ResourceCopyTargetType::POOL) {
@@ -123,7 +123,7 @@ bool ResourceCopyTarget::ResolveRange(CommandListState *state, int *first, unsig
 
 // What `o0 == 1234` compares, and what CheckTextureOverride runs:
 // the [TextureOverride] sections matching a resource that has already been resolved.
-void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const ResourceCopyInfo &info, TextureOverrideMatches *matches)
+void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const ResourceCopyInfo &info, TextureOverrideMatches *matches) const
 {
 	ID3D11Resource *resource = info.resource;
 
@@ -274,7 +274,7 @@ float ResourceCopyTarget::GetResourceId(CommandListState* state)
 	return xxmi::core::EncodeFloat30(static_cast<uint32_t>(hash));
 }
 
-float ResourceCopyTarget::GetPoolId()
+float ResourceCopyTarget::GetPoolId() const
 {
 	CustomResourcePool* pool = custom_resource_pool;
 
@@ -507,7 +507,7 @@ float ResourceCopyTarget::ResourceProperty(CommandListState *state, ReadProperty
 // A vertex or index buffer is offset by the draw call as well as by the bind,
 // which is what the call_info is for;
 // a constant buffer carries only the offset it was bound at.
-UINT ResourceCopyTarget::BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info)
+UINT ResourceCopyTarget::BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info) const
 {
 	switch (spec.type) {
 		case ResourceCopyTargetType::VERTEX_BUFFER:
@@ -797,7 +797,7 @@ float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
 		UINT offset_x = region_offset + (UINT)member_args[0].GetValue(state);
 		UINT offset_y = region_offset + (UINT)member_args[1].GetValue(state);
 		UINT offset_z = region_offset + (UINT)member_args[2].GetValue(state);
-		float cell_size = member_args[3].GetValue(state);
+		const float cell_size = member_args[3].GetValue(state);
 
 		const uint32_t spatial_hash = GetSpatialHash(state->mContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
 				offset_x, offset_y, offset_z, cell_size, custom_resource);
@@ -813,7 +813,7 @@ float ResourceCopyTarget::GetPoolElementLastFrame(CommandListState* state)
 	if (!custom_resource_pool)
 		return 0.0f;
 
-	float id = member_args[0].GetValue(state);
+	const float id = member_args[0].GetValue(state);
 
 	CustomResourcePool* pool = custom_resource_pool->ResolvePool();
 

@@ -146,7 +146,7 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreateFil
 	return operation;
 }
 
-float MemberArg::GetValue(CommandListState* state)
+float MemberArg::GetValue(CommandListState* state) const
 {
 	if (expression)
 		return expression->evaluate(state);
@@ -220,7 +220,7 @@ void InitialTexturesSnapshot::Clear()
 
 // Resolve the binding metadata for the pixel shader currently bound to the context.
 // Returns nullptr if the current shader or its binding metadata cannot be found.
-static const ShaderBindings* ResolvePixelShaderBindings(CommandListState* state)
+static const ShaderBindings* ResolvePixelShaderBindings(const CommandListState* state)
 {
 	if (!state || !state->mContext)
 		return nullptr;
@@ -401,7 +401,7 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 
 // Calculate the Hamming distance between a filter and each captured initial SRV whose format matches the filter.
 // Returns the smallest valid distance, or 65 if no comparison succeeds.
-unsigned FindBestMatchingTextureDistance(CommandListState* state, ResourceFilter* slot_filter, std::array<uint8_t, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT>& distances)
+unsigned FindBestMatchingTextureDistance(CommandListState* state, const ResourceFilter* slot_filter, std::array<uint8_t, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT>& distances)
 {
 	// Initialize every slot as having no valid comparison.
 	// This also excludes undeclared slots and slots without initial SRVs.
@@ -738,7 +738,7 @@ bool StoreCommand::ReadValueFromGPU(
 	// Map the staging buffer so the requested value can be read by the CPU.
 	D3D11_MAPPED_SUBRESOURCE map = {};
 
-	HRESULT hr = orig_context->Map(staging, 0, D3D11_MAP_READ, 0, &map);
+	const HRESULT hr = orig_context->Map(staging, 0, D3D11_MAP_READ, 0, &map);
 
 	if (FAILED(hr))
 	{

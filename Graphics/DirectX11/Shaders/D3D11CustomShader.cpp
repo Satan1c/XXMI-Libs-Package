@@ -354,7 +354,7 @@ static void memcpy_masked_merge(void *dest, void *src, void *mask, size_t n)
 		c_dest[i] = c_dest[i] & ~c_mask[i] | c_src[i] & c_mask[i];
 }
 
-void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_blend_factor[4], UINT src_sample_mask, ID3D11Device *mOrigDevice1)
+void CustomShader::merge_blend_states(ID3D11BlendState *src_state, const FLOAT src_blend_factor[4], UINT src_sample_mask, ID3D11Device *mOrigDevice1)
 {
 	D3D11_BLEND_DESC src_desc;
 	int i;

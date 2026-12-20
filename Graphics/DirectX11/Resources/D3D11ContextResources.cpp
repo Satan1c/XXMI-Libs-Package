@@ -21,10 +21,10 @@ ID3D11Buffer* xxmi::d3d11::D3D11Context::GetReadbackBuffer(const UINT size)
 	// Round the requested size up to the next power of two,
 	// so buffers can be reused across similarly sized requests,
 	// instead of creating a unique staging buffer for every size.
-	UINT bucket = NextPow2(size);
+	const UINT bucket = NextPow2(size);
 
 	// Reuse an existing staging buffer for this size bucket if available.
-	ID3D11Buffer** existing = mReadbackBuffers.find_ptr(bucket);
+	ID3D11Buffer*const * existing = mReadbackBuffers.find_ptr(bucket);
 
 	if (existing && *existing)
 		return *existing;
@@ -41,7 +41,7 @@ ID3D11Buffer* xxmi::d3d11::D3D11Context::GetReadbackBuffer(const UINT size)
 
 	// Serialize resource creation with other device operations.
 	LockResourceCreationMode();
-	HRESULT hr = mOrigDevice1->CreateBuffer(&desc, nullptr, &buffer);
+	const HRESULT hr = mOrigDevice1->CreateBuffer(&desc, nullptr, &buffer);
 	UnlockResourceCreationMode();
 
 	if (FAILED(hr))
@@ -268,15 +268,15 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, c
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
 
-	auto resource_it = mMappedResources.find(pResource);
+	const auto resource_it = mMappedResources.find(pResource);
 
 	if (resource_it != mMappedResources.end())
 	{
-		auto subresource_it = resource_it->second.find(Subresource);
+		const auto subresource_it = resource_it->second.find(Subresource);
 
 		if (subresource_it != resource_it->second.end())
 		{
-			MappedResourceInfo* map_info = &subresource_it->second;
+			const MappedResourceInfo* map_info = &subresource_it->second;
 
 			bool deallocate_diverted_memory = true;
 

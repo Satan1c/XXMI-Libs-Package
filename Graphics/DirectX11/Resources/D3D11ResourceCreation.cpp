@@ -39,7 +39,7 @@ static bool check_texture_override_iteration(TextureOverride *textureOverride)
 		return true;
 
 	std::vector<int>::iterator k = textureOverride->iterations.begin();
-	int currentIteration = textureOverride->iterations[0] = textureOverride->iterations[0] + 1;
+	const int currentIteration = textureOverride->iterations[0] = textureOverride->iterations[0] + 1;
 	LogInfo("  current iteration = %d\n", currentIteration);
 
 	while (++k != textureOverride->iterations.end()) {
@@ -85,7 +85,7 @@ static void override_resource_desc_common_2d_3d(DescType *desc, TextureOverride 
 	}
 }
 
-static void override_resource_desc(D3D11_BUFFER_DESC *desc, TextureOverride *textureOverride) {
+static void override_resource_desc(D3D11_BUFFER_DESC *desc, const TextureOverride *textureOverride) {
 	if (textureOverride->override_byte_width != -1) {
 		if (desc->ByteWidth < static_cast<UINT>(textureOverride->override_byte_width)) {
 			LogInfo("  resizing buffer: %d->%d\n", desc->ByteWidth, textureOverride->override_byte_width);
@@ -94,7 +94,7 @@ static void override_resource_desc(D3D11_BUFFER_DESC *desc, TextureOverride *tex
 		}
 	}
 }
-static void override_resource_desc(D3D11_TEXTURE1D_DESC *desc, TextureOverride *textureOverride) {}
+static void override_resource_desc(const D3D11_TEXTURE1D_DESC *desc, const TextureOverride *textureOverride) {}
 static void override_resource_desc(D3D11_TEXTURE2D_DESC *desc, TextureOverride *textureOverride)
 {
 	override_resource_desc_common_2d_3d(desc, textureOverride);
@@ -166,7 +166,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 	pNewDesc = process_texture_override(hash, pDesc, &newDesc);
 
 	LockResourceCreationMode();
-	HRESULT hr = _orig->CreateBuffer(pNewDesc, pInitialData, ppBuffer);
+	const HRESULT hr = _orig->CreateBuffer(pNewDesc, pInitialData, ppBuffer);
 	UnlockResourceCreationMode();
 
 	if (hr == S_OK && ppBuffer && *ppBuffer)
@@ -211,7 +211,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture1D(const D3D11_
 	pNewDesc = process_texture_override(hash, pDesc, &newDesc);
 
 	LockResourceCreationMode();
-	HRESULT hr = _orig->CreateTexture1D(pNewDesc, pInitialData, ppTexture1D);
+	const HRESULT hr = _orig->CreateTexture1D(pNewDesc, pInitialData, ppTexture1D);
 	UnlockResourceCreationMode();
 
 	if (hr == S_OK && ppTexture1D && *ppTexture1D)
@@ -316,7 +316,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture2D(const D3D11_
 
 	// Actual creation:
 	LockResourceCreationMode();
-	HRESULT hr = _orig->CreateTexture2D(pNewDesc, pInitialData, ppTexture2D);
+	const HRESULT hr = _orig->CreateTexture2D(pNewDesc, pInitialData, ppTexture2D);
 	UnlockResourceCreationMode();
 
 	if (ppTexture2D) LogDebug("  returns result = %x, handle = %p\n", hr, *ppTexture2D);
@@ -386,7 +386,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateTexture3D(const D3D11_
 	pNewDesc = process_texture_override(hash, pDesc, &newDesc);
 
 	LockResourceCreationMode();
-	HRESULT hr = _orig->CreateTexture3D(pNewDesc, pInitialData, ppTexture3D);
+	const HRESULT hr = _orig->CreateTexture3D(pNewDesc, pInitialData, ppTexture3D);
 	UnlockResourceCreationMode();
 
 	// Register texture.
@@ -419,13 +419,13 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateShaderResourceView(ID3
 {
 	LogDebug("D3D11Device::CreateShaderResourceView called\n");
 
-	HRESULT hr = _orig->CreateShaderResourceView(pResource, pDesc, ppSRView);
+	const HRESULT hr = _orig->CreateShaderResourceView(pResource, pDesc, ppSRView);
 
 	// Check for depth buffer view.
 	if (hr == S_OK && G->resources.ZBufferHashToInject && ppSRView)
 	{
 		EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-		unordered_map<ID3D11Resource *, ResourceHandleInfo>::iterator i = lookup_resource_handle_info(pResource);
+		const unordered_map<ID3D11Resource *, ResourceHandleInfo>::iterator i = lookup_resource_handle_info(pResource);
 		if (i != G->resources_d3d11.mResources.end() && i->second.hash == G->resources.ZBufferHashToInject)
 		{
 			LogInfo("  resource view of z buffer found: handle = %p, hash = %08lx\n", *ppSRView, i->second.hash);

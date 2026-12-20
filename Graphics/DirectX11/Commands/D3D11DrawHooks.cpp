@@ -100,10 +100,10 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		{
 			// Register Index Buffer hash.
 			if (G->hunting.mSelectedIndexBuffer != 0 && G->hunting.mSelectedIndexBuffer != UINT32_MAX || G->hunting.mSelectedIndexBufferPos == INT_MAX) {
-				IndexBufferBinding& b = mCurrentIndexBufferBinding;
+				const IndexBufferBinding& b = mCurrentIndexBufferBinding;
 				if (b.buffer && b.offset) {
-					UINT region_offset = GetIndexBufferRegionOffset(b.format, &data.call_info, b.offset);
-					UINT region_size = GetIndexBufferRegionSize(b.format, &data.call_info);
+					const UINT region_offset = GetIndexBufferRegionOffset(b.format, &data.call_info, b.offset);
+					const UINT region_size = GetIndexBufferRegionSize(b.format, &data.call_info);
 					mCurrentIndexBuffer = GetRegionHash(this, b.buffer, region_offset, region_size);
 					RegisterVisitedIndexBuffer(mCurrentIndexBuffer);
 				}
@@ -116,10 +116,10 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 					end_pos = G->hunting.gSelectedVertexBufferSlotId + 1;
 				}
 				for (UINT i = start_pos; i < end_pos; i++) {
-					VertexBufferBinding& b = mCurrentVertexBuffersBindings[i];
+					const VertexBufferBinding& b = mCurrentVertexBuffersBindings[i];
 					if (b.buffer && b.stride) {
-						UINT region_offset = GetVertexBufferRegionOffset(b.stride, &data.call_info, b.offset);
-						UINT region_size = GetVertexBufferRegionSize(b.stride, &data.call_info);
+						const UINT region_offset = GetVertexBufferRegionOffset(b.stride, &data.call_info, b.offset);
+						const UINT region_size = GetVertexBufferRegionSize(b.stride, &data.call_info);
 						mCurrentVertexBuffers[i] = GetRegionHash(this, b.buffer, region_offset, region_size);
 					}
 				}

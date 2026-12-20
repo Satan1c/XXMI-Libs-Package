@@ -82,7 +82,7 @@ void ParseOverrideSection(Override &preset, const LPCWSTR section)
 	// harder to turn the entire section into a command list if we wanted
 	// to in the future, provided we can deal with the other problems.
 	if (GetIniStringAndLog(section, L"run", nullptr, buf, MAX_PATH)) {
-		wstring sbuf(buf);
+		const wstring sbuf(buf);
 
 		if (!xxmi::ParseRunCommandListCommand(section, L"run", sbuf, &ini_namespace,
 				{nullptr, nullptr, &preset.activate_command_list, &preset.deactivate_command_list}, xxmi::d3d11::GetD3D11ParseEnvironment()))
@@ -133,13 +133,13 @@ struct KeyOverrideCycleParam
 		return true;
 	}
 
-	void log(const wchar_t *name)
+	void log(const wchar_t *name) const
 	{
 		if (!cur.empty())
 			LogInfoNoNL(" %S=%s", name, cur.c_str());
 	}
 
-	float as_float(float def)
+	float as_float(float def) const
 	{
 		float val;
 		int n;
@@ -152,7 +152,7 @@ struct KeyOverrideCycleParam
 		return val;
 	}
 
-	int as_int(int def)
+	int as_int(int def) const
 	{
 		int val;
 		int n;
@@ -207,7 +207,7 @@ struct KeyOverrideCycleParam
 		return true;
 	}
 
-	void as_run_command(LPCWSTR section, CommandList *pre_command_list, CommandList *deactivate_command_list)
+	void as_run_command(LPCWSTR section, CommandList *pre_command_list, CommandList *deactivate_command_list) const
 	{
 		wstring scur(cur.begin(), cur.end());
 		wstring ini_namespace;

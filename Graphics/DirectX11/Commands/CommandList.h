@@ -187,7 +187,7 @@ public:
 	bool compile(char type, wchar_t *filename, const wstring *wname, const wstring *mod_namespace);
 	void substantiate(ID3D11Device *mOrigDevice);
 
-	void merge_blend_states(ID3D11BlendState *state, FLOAT blend_factor[4], UINT sample_mask, ID3D11Device *mOrigDevice);
+	void merge_blend_states(ID3D11BlendState *state, const FLOAT blend_factor[4], UINT sample_mask, ID3D11Device *mOrigDevice);
 	void merge_depth_stencil_states(ID3D11DepthStencilState *state, UINT stencil_ref, ID3D11Device *mOrigDevice);
 	void merge_rasterizer_states(ID3D11RasterizerState *state, ID3D11Device *mOrigDevice);
 };
@@ -317,13 +317,13 @@ public:
 	bool AddUsageFlags(const xxmi::ResourceUsageFlags &extra) override;
 	void InitializeHandleInfo(void* data, size_t data_size);
 	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size);
-	ResourceHandleInfo* GetHandleInfo();
+	ResourceHandleInfo* GetHandleInfo() const;
 	void Substantiate(ID3D11Device *mOrigDevice, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
-	void OverrideBufferDesc(D3D11_BUFFER_DESC *desc);
-	void OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc);
-	void OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc);
-	void OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc);
-	void OverrideOutOfBandInfo(DXGI_FORMAT *format, UINT *stride);
+	void OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const;
+	void OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc) const;
+	void OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc) const;
+	void OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc) const;
+	void OverrideOutOfBandInfo(DXGI_FORMAT *format, UINT *stride) const;
 	void ResetRuntimeState();
 	void CopyMetadataFrom(const CustomResource& src);
 	void expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOrigContext1);
@@ -331,7 +331,7 @@ public:
 private:
 	bool HasPNGsRGBChunk(wstring filename);
 	DirectX::WIC_LOADER_FLAGS GetWICFlags(wstring filename);
-	DirectX::DDS_LOADER_FLAGS GetDDSFlags();
+	DirectX::DDS_LOADER_FLAGS GetDDSFlags() const;
 	void LoadFromFile(ID3D11Device *mOrigDevice);
 	void LoadBufferFromFile(ID3D11Device *mOrigDevice);
 	void SubstantiateBuffer(ID3D11Device *mOrigDevice, void **buf, DWORD size);
@@ -434,7 +434,7 @@ private:
 	void SwitchElementType(PoolElement& element, PoolElement::Type new_type);
 
 	void ResetResource(CustomResource* custom_resource);
-	void ResetVariable(CommandListVariable* variable);
+	void ResetVariable(CommandListVariable* variable) const;
 	void ResetElement(size_t pool_index, PoolElement::ResetType reset_type = PoolElement::ResetType::All);
 
 	CustomResourcePool* source_pool = nullptr;
@@ -485,7 +485,7 @@ struct MemberArg
 	std::unique_ptr<ResourceCopyTarget> resource;
 	std::unique_ptr<ResourceFilterTarget> filter;
 
-	float GetValue(CommandListState* state);
+	float GetValue(CommandListState* state) const;
 	const std::wstring& GetString() const;
 };
 
@@ -686,12 +686,12 @@ public:
 
 	// Slot for this draw, or UINT_MAX (with a warning) if a dynamic slot
 	// expression is out of range:
-	unsigned ResolveSlot(CommandListState *state);
+	unsigned ResolveSlot(CommandListState *state) const;
 	// Range bounds for this draw; false (with a warning) if invalid. Pool
 	// bounds may be negative or past the end, they wrap like PoolFoo[-1]:
 	bool ResolveRange(CommandListState *state, int *first, unsigned *count);
 	// Pool size or slot count, whichever bounds this target's range:
-	unsigned RangeLimit();
+	unsigned RangeLimit() const;
 
 	void SetCustomResource(CustomResource* resource);
 
@@ -700,7 +700,7 @@ public:
 
 	CustomResource* GetCustomResource(CommandListState* state, bool is_assignment = false);
 	CommandListVariable* GetPoolVariable(CommandListState* state, bool is_assignment = false);
-	ResourceFilter* GetSlotFilter() { return slot_filter ? slot_filter->ResolveFilter() : nullptr; };
+	ResourceFilter* GetSlotFilter() const { return slot_filter ? slot_filter->ResolveFilter() : nullptr; };
 
 	// What the target holds right now, with the layout it is bound with filled into info.
 	// The caller owns a reference on the resource returned and on info->view,
@@ -718,11 +718,11 @@ public:
 			TextureOverrideMatches *matches);
 	// The same matching, for a resource already resolved,
 	// which is how a filter index comparison gets at it without resolving again:
-	void MatchTextureOverrides(CommandListState *state, const ResourceCopyInfo &info, TextureOverrideMatches *matches);
+	void MatchTextureOverrides(CommandListState *state, const ResourceCopyInfo &info, TextureOverrideMatches *matches) const;
 	float TextureFilterIndex(CommandListState *state);
 
 	float GetResourceId(CommandListState* state);
-	float GetPoolId();
+	float GetPoolId() const;
 	float GetResourceStride(CommandListState* state);
 	float GetResourceSize(CommandListState* state);
 	float GetResourceOffset(CommandListState* state);
@@ -750,7 +750,7 @@ private:
 	float ResourceProperty(CommandListState *state, ReadProperty read, CustomResource *custom_resource = nullptr);
 	ResolvedResource *ResolveForProperty(CommandListState *state, ResolvedResource *local, CustomResource *custom_resource = nullptr);
 	bool TryResolvePropertyMetadata(CommandListState *state, CustomResource **custom_resource);
-	UINT BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info);
+	UINT BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info) const;
 
 	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
 
@@ -766,7 +766,7 @@ public:
 	ResourceFilterTargetEvaluationMode evaluation_mode = ResourceFilterTargetEvaluationMode::INVALID;
 
 	bool ParseTarget(const wchar_t* target, bool is_source, const wstring* ini_namespace, CommandListScope* scope);
-	ResourceFilter* GetFilter() { return filter ? filter->ResolveFilter() : nullptr; }
+	ResourceFilter* GetFilter() const { return filter ? filter->ResolveFilter() : nullptr; }
 
 	float GetFilterId(CommandListState* state);
 
@@ -852,11 +852,11 @@ private:
 	// The stages of CopyResourceToTarget(), in the order it runs them:
 	bool PrepareDestination(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, ResourceCopyCache* cache);
 	bool WithinCopyBudget(CommandListState* state, CustomResource* custom_resource);
-	void LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info);
+	void LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info) const;
 	bool CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
-	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding);
+	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const;
 };
 
 // Adjacent resource copies between a contiguous range of shader resource
@@ -967,7 +967,7 @@ private:
 	void BindSlotOp(CommandListState *state, SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *source);
 	void BindSlotRef(CommandListState *state, SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *source);
 	void FetchSlotOp(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource);
-	void FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource);
+	void FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource) const;
 	ID3D11View* ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ID3D11View *src_view);
 };
 
@@ -989,7 +989,7 @@ private:
 
 	static void WarnWraps(void *context);
 	Order CopyOrder(int src_first, int dst_first, unsigned count);
-	void CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index);
+	void CopyElement(CommandListState *state, ResourceCopyOperation &element_op, int src_first, int dst_first, unsigned index) const;
 };
 
 class SnapshotInitialTexturesOperation : public D3D11ScriptCommand
@@ -1166,7 +1166,7 @@ public:
 
 	ClearViewCommand();
 
-	ID3D11View* create_best_view(ID3D11Resource *resource, CommandListState *state, ResourceCopyInfo info);
+	ID3D11View* create_best_view(ID3D11Resource *resource, CommandListState *state, ResourceCopyInfo info) const;
 	void clear_unknown_view(ID3D11View*, CommandListState *state);
 
 	void run(xxmi::ExecutionContext &context) override;
@@ -1206,7 +1206,7 @@ public:
 };
 
 bool ParseCommandListGeneralCommands(const wchar_t *section,
-		const wchar_t *key, wstring *val,
+		const wchar_t *key, const wstring *val,
 		CommandList *explicit_command_list,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace);

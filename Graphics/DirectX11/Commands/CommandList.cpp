@@ -128,7 +128,7 @@ ClearViewCommand::ClearViewCommand() :
 }
 
 bool ParseCommandListGeneralCommands(const wchar_t *section,
-		const wchar_t *key, wstring *val,
+		const wchar_t *key, const wstring *val,
 		CommandList *explicit_command_list,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wstring *ini_namespace)

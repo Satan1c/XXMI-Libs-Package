@@ -587,12 +587,12 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 
 	// If we are resizing IniParams we must release the old versions:
 	if (mIniResourceView) {
-		long refcount = mIniResourceView->Release();
+		const long refcount = mIniResourceView->Release();
 		mIniResourceView = nullptr;
 		LogInfo("  releasing ini parameters resource view, refcount = %d\n", refcount);
 	}
 	if (mIniTexture) {
-		long refcount = mIniTexture->Release();
+		const long refcount = mIniTexture->Release();
 		mIniTexture = nullptr;
 		LogInfo("  releasing iniparams texture, refcount = %d\n", refcount);
 	}
