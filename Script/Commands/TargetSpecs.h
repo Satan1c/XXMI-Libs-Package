@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Ini/CustomResourceDesc.h"
+#include "Script/Ini/ResourceDesc.h"
 #include <cstdint>
 #include "Graphics/Common/EnumName.h"
 #include <string>

@@ -1717,11 +1717,7 @@ static bool matches_desc(const FuzzyMatch &match, const UINT lhs, const DescType
 	return match.matches(lhs, to_fuzzy_desc(desc), fuzzy_resolution());
 }
 
-FuzzyMatchResourceDesc::FuzzyMatchResourceDesc(std::wstring section) :
-	matches_buffer(true),
-	matches_tex1d(true),
-	matches_tex2d(true),
-	matches_tex3d(true)
+FuzzyMatchResourceDesc::FuzzyMatchResourceDesc(const std::wstring section)
 {
 	// TODO: Statically contain this once we sort out our header files:
 	texture_override = new TextureOverride();
@@ -1825,58 +1821,6 @@ bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE3D_DESC *desc) const
 	if (!matches_desc(Depth, desc->Depth, desc))
 		return false;
 	return true;
-}
-
-void FuzzyMatchResourceDesc::set_resource_type(D3D11_RESOURCE_DIMENSION type)
-{
-	switch(type) {
-		case D3D11_RESOURCE_DIMENSION_BUFFER:
-			matches_tex1d = matches_tex2d = matches_tex3d = false;
-			return;
-		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-			matches_buffer = matches_tex2d = matches_tex3d = false;
-			return;
-		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-			matches_buffer = matches_tex1d = matches_tex3d = false;
-			return;
-		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-			matches_buffer = matches_tex1d = matches_tex2d = false;
-			return;
-	}
-}
-
-bool FuzzyMatchResourceDesc::update_types_matched()
-{
-	// This will remove the flags for types of resources we cannot match
-	// based on what fields we are matching and what resource types they
-	// apply to. We do not set a flag if it was already cleared, since the
-	// user may have already specified a specific resource type. If we are
-	// left with no possible resource types we can match we will return
-	// false so that the caller knows this is invalid.
-
-	if (FuzzyMatchOp::ALWAYS != ByteWidth.op
-	 || FuzzyMatchOp::ALWAYS != StructureByteStride.op)
-		matches_tex1d = matches_tex2d = matches_tex3d = false;
-
-	if (FuzzyMatchOp::ALWAYS != MipLevels.op
-	 || FuzzyMatchOp::ALWAYS != Format.op
-	 || FuzzyMatchOp::ALWAYS != Width.op)
-		matches_buffer = false;
-
-	if (FuzzyMatchOp::ALWAYS != Height.op)
-		matches_buffer = matches_tex1d = false;
-
-	if (FuzzyMatchOp::ALWAYS != Depth.op)
-		matches_buffer = matches_tex1d = matches_tex2d = false;
-
-	if (FuzzyMatchOp::ALWAYS != ArraySize.op)
-		matches_buffer = matches_tex3d = false;
-
-	if (FuzzyMatchOp::ALWAYS != SampleDesc_Count.op
-	 || FuzzyMatchOp::ALWAYS != SampleDesc_Quality.op)
-		matches_buffer = matches_tex1d = matches_tex3d = false;
-
-	return matches_buffer || matches_tex1d || matches_tex2d || matches_tex3d;
 }
 
 static bool matches_draw_info(TextureOverride *tex_override, DrawCallInfo *call_info)

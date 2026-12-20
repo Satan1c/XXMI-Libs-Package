@@ -1,85 +1,49 @@
-#include "HackerDevice.h"
+#pragma once
+
+#include "Graphics/DirectX11/D3D11Device.h"
+#include "Graphics/DirectX11/D3D11ScriptBackend.h"
+#include "Script/Host/IniHost.h"
+#include "Script/Ini/IniDocument.h"
+#include "Script/Ini/IniSettings.h"
+#include "Script/Ini/SectionParse.h"
+#include "Graphics/DirectX11/Input/input.h"
 
 #include <string_view>
 
-void FlagConfigReload(HackerDevice *device, void *private_data);
-void ToggleInput(HackerDevice *device, void *private_data);
+void FlagConfigReload(void *private_data);
+bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR key,
+		InputCallback down_cb, InputCallback up_cb, int auto_repeat,
+		void *private_data, InputDisableScope input_disable_scope = InputDisableScope::INVALID);
+std::wstring user_friendly_ini_key_binding(LPCWSTR app, LPCWSTR iniKey);
+
+void ToggleInput(void *private_data);
 void LoadConfigFile();
-void ReloadConfig(HackerDevice *device);
-void RegisterUnknownSetting(const wchar_t* name, float value);
+void ReloadConfig(xxmi::d3d11::D3D11Device *device);
 bool SavePersistentSettings(bool force = false);
 bool SaveUnknownPersistentSettings();
 
-struct IniLine {
-	// Same syntax as std::pair, whitespace stripped around each:
-	wstring first;
-	wstring second;
+using xxmi::IniSectionVector;
 
-	// For when we don't want whitespace around the equals sign stripped,
-	// or when there is no equals sign (whitespace at the start and end of the whole line is still stripped):
-	wstring raw_line;
+using xxmi::IniValueTypeName;
 
-	// Namespaced sections can determine the namespace from the section as a whole,
-	// but global sections like [Present] can have lines from many different namespaces,
-	// so each line stores the namespace it came from to resolve references within the namespace:
-	wstring ini_namespace;
+using xxmi::GetIniSection;
+using xxmi::GetIniInt;
+using xxmi::GetIniBool;
+using xxmi::GetIniFloat;
+using xxmi::GetIniString;
+using xxmi::GetIniStringAndLog;
+using xxmi::GetIniStringMultipleKeys;
+using xxmi::GetIniHash;
+using xxmi::GetIniHexString;
+using xxmi::EnumParseError;
+using xxmi::GetIniEnum;
+using xxmi::GetIniBoolOrInt;
+using xxmi::GetIniBoolIntOrEnum;
+using xxmi::GetIniEnumClass;
+using xxmi::ParseEnum;
+using xxmi::get_section_namespace;
 
-	IniLine(wstring &key, wstring &val, wstring &line, const wstring &ini_namespace) :
-		first(key),
-		second(val),
-		raw_line(line),
-		ini_namespace(ini_namespace)
-	{}
-};
+using xxmi::SectionPrefix;
+using xxmi::get_namespaced_section_name_lower;
 
-// Whereas settings within a section are in the same order they were in the ini file.
-// This will become more important as shader overrides gains more functionality and dependencies between different features form:
-typedef std::vector<IniLine> IniSectionVector;
-
-template<typename T>
-struct IniValueTypeName
-{
-	static constexpr const wchar_t* value = L"value";
-};
-
-template<>
-struct IniValueTypeName<float>
-{
-	static constexpr const wchar_t* value = L"floating-point";
-};
-
-template<>
-struct IniValueTypeName<int>
-{
-	static constexpr const wchar_t* value = L"integer";
-};
-
-template<>
-struct IniValueTypeName<bool>
-{
-	static constexpr const wchar_t* value = L"boolean";
-};
-
-void GetIniSection(IniSectionVector **key_vals, const wchar_t *section);
-int GetIniInt(const wchar_t *section, const wchar_t *key, int def, bool *found, bool warn=true);
-bool GetIniBool(const wchar_t *section, const wchar_t *key, bool def, bool *found, bool warn=true);
-float GetIniFloat(const wchar_t *section, const wchar_t *key, float def, bool *found);
-bool TryParseFloatLiteral(const wstring &val, float &out);
-float WcstofWithInfinity(const wchar_t *str, wchar_t **end);
-int GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def,
-		 wchar_t *ret, unsigned size);
-bool GetIniString(const wchar_t *section, const wchar_t *key, const wchar_t *def, std::string *ret);
-int GetIniStringAndLog(const wchar_t *section, const wchar_t *key, const wchar_t *def,
-		 wchar_t *ret, unsigned size);
-template <class T1, class T2>
-T2 GetIniEnumClass(const wchar_t *section, const wchar_t *key, T2 def, bool *found,
-		struct EnumName_t<T1, T2> *enum_names);
-
-bool ParseBinaryLiterals(std::wstring_view input, size_t start, uint64_t& out, size_t& length);
-
-inline wchar_t ascii_tolower(wchar_t c);
-bool get_namespaced_section_name_lower(const wstring *section, const wstring *ini_namespace, wstring *ret);
-bool get_section_namespace(const wchar_t *section, wstring *ret);
-wstring get_namespaced_var_name_lower(const wstring& low_name, const wstring* ini_namespace);
-
-CommandListVariable* RegisterGlobalVariable(wstring& name, float* fval, VariableFlags flags);
+using xxmi::RegisterGlobalVariable;

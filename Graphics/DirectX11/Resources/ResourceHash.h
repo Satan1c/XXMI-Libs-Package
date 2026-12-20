@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Script/Ini/ResourceMatchNames.h"
 #include "Graphics/DirectX11/D3D11Objects.h"
 
 #include <d3d11_1.h>
@@ -15,7 +16,7 @@
 #include "Core/Containers.h"
 #include "Core/FuzzyMatch.h"
 #include "Core/Hash.h"
-#include "../../../Script/Ini/CustomResourceDesc.h"
+#include "Script/Ini/ResourceDesc.h"
 #include "Graphics/DirectX11/util.h"
 #include "Graphics/DirectX11/DrawCallInfo.h"
 
@@ -449,22 +450,9 @@ static void LogDebugViewDesc(DescType *desc)
 //                       Fuzzy Texture Override Matching Support
 // -----------------------------------------------------------------------------------------------
 
-// https://msdn.microsoft.com/en-us/library/windows/desktop/ff476202(v=vs.85).aspx
-static const wchar_t *ResourceDimensions[] = {
-	L"UNKNOWN",
-	L"BUFFER",
-	L"TEXTURE1D",
-	L"TEXTURE2D",
-	L"TEXTURE3D",
-};
+using xxmi::ResourceDimensions;
+using xxmi::ResourceUsage;
 
-// https://msdn.microsoft.com/en-us/library/windows/desktop/ff476259(v=vs.85).aspx
-static const wchar_t *ResourceUsage[] = {
-	L"DEFAULT",
-	L"IMMUTABLE",
-	L"DYNAMIC",
-	L"STAGING"
-};
 static const wchar_t *TexResourceUsage(UINT usage)
 {
 	if (usage < sizeof(ResourceUsage) / sizeof(ResourceUsage[0]))
@@ -472,18 +460,8 @@ static const wchar_t *TexResourceUsage(UINT usage)
 	return L"UNKNOWN";
 }
 
-// https://msdn.microsoft.com/en-us/library/windows/desktop/ff476106(v=vs.85).aspx
-enum class ResourceCPUAccessFlags {
-	INVALID = 0,
-	WRITE   = 0x00010000,
-	READ    = 0x00020000,
-};
-SENSIBLE_ENUM(ResourceCPUAccessFlags);
-static constexpr EnumName_t<const wchar_t *, ResourceCPUAccessFlags> ResourceCPUAccessFlagNames[] = {
-	{L"write", ResourceCPUAccessFlags::WRITE},
-	{L"read", ResourceCPUAccessFlags::READ},
-	{nullptr, ResourceCPUAccessFlags::INVALID} // End of list marker
-};
+using xxmi::ResourceCPUAccessFlags;
+using xxmi::ResourceCPUAccessFlagNames;
 
 using xxmi::ResourceMiscFlags;
 using xxmi::ResourceMiscFlagNames;
@@ -503,7 +481,7 @@ using xxmi::core::FuzzyMatchOperandType;
 // FrameAnalysis.h to make that work, and that is an area that diverged from 1.2:
 struct TextureOverride;
 
-class FuzzyMatchResourceDesc {
+class FuzzyMatchResourceDesc : public xxmi::core::FuzzyResourceMatch {
 private:
 	template <typename DescType>
 	bool check_common_resource_fields(const DescType *desc) const;
@@ -512,37 +490,12 @@ private:
 public:
 	struct TextureOverride *texture_override;
 
-	bool matches_buffer;
-	bool matches_tex1d;
-	bool matches_tex2d;
-	bool matches_tex3d;
-
-	// TODO: Consider making this a vector we iterate over so we only
-	// process tests specified in this texture override
-	FuzzyMatch Usage;               // Common
-	FuzzyMatch BindFlags;           // Common
-	FuzzyMatch CPUAccessFlags;      // Common
-	FuzzyMatch MiscFlags;           // Common
-	FuzzyMatch ByteWidth;           // Buffer+StructuredBuffer
-	FuzzyMatch StructureByteStride; //        StructuredBuffer open question: I think I may have seen this later set to 0 if it was initially set on a regular buffer?
-	FuzzyMatch MipLevels;           // 1D+2D+3D open question: need to check what happens for resources created with mips=0 and mips generated later
-	FuzzyMatch Format;              // 1D+2D+3D
-	FuzzyMatch Width;               // 1D+2D+3D
-	FuzzyMatch Height;              //    2D+3D
-	FuzzyMatch Depth;               //       3D
-	FuzzyMatch ArraySize;           // 1D+2D
-	FuzzyMatch SampleDesc_Count;    //    2D
-	FuzzyMatch SampleDesc_Quality;  //    2D    open question: can anything change here if count=1?
-
 	FuzzyMatchResourceDesc(std::wstring section);
 	~FuzzyMatchResourceDesc();
 	bool matches(const D3D11_BUFFER_DESC *desc) const;
 	bool matches(const D3D11_TEXTURE1D_DESC *desc) const;
 	bool matches(const D3D11_TEXTURE2D_DESC *desc) const;
 	bool matches(const D3D11_TEXTURE3D_DESC *desc) const;
-
-	void set_resource_type(D3D11_RESOURCE_DIMENSION type);
-	bool update_types_matched();
 };
 bool TextureOverrideLess(const struct TextureOverride &lhs, const struct TextureOverride &rhs);
 struct FuzzyMatchResourceDescLess {

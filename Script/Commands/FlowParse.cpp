@@ -11,7 +11,7 @@
 #include "Script/Commands/ParseEnvironment.h"
 #include <cwctype>
 #include "Script/Commands/CommandSpecs.h"
-#include "../Ini/SectionNamespace.h"
+#include "Script/Ini/IniDocument.h"
 
 namespace xxmi {
 

@@ -1203,7 +1203,7 @@ void CustomResourcePool::InitializeVariable(size_t pool_index)
 
 	if (!element.variable) {
 		wstring variable_id = L"$" + name + L"[" + std::to_wstring(pool_index) + L"]";
-		element.variable = RegisterGlobalVariable(variable_id, &variable_template->fval, variable_template->flags);
+		element.variable = RegisterGlobalVariable(variable_id, variable_template->fval, variable_template->flags);
 	}
 	else {
 		element.variable->fval = variable_template->fval;

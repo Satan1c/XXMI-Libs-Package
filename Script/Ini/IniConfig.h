@@ -1,10 +1,9 @@
 #pragma once
 
-#include <cstdio>
+#include "Script/Ini/IniDocument.h"
+
 #include <filesystem>
-#include <memory>
 #include <optional>
-#include <share.h>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,49 +41,13 @@ public:
         _has_modified_at = false;
         _path = path;
 
-        using File = std::unique_ptr<FILE, decltype(&std::fclose)>;
-
-        File file(_wfsopen(_path.c_str(), L"rb", _SH_DENYWR),  &std::fclose);
-
-        if (!file)
+        if (!ReadFile(_path, _buffer))
             return false;
 
-        // Determine file size.
-        if (_fseeki64(file.get(), 0, SEEK_END) != 0)
-            return false;
-
-        const auto file_size = _ftelli64(file.get());
-
-        if (file_size < 0 ||
-            static_cast<unsigned long long>(file_size) > _buffer.max_size())
-            return false;
-
-        if (_fseeki64(file.get(), 0, SEEK_SET) != 0)
-            return false;
-
-        // Read the entire file into a contiguous buffer.
-        const auto size = static_cast<std::size_t>(file_size);
-
-        _buffer.resize(size);
-
-        if (size != 0) {
-            const auto bytes_read = std::fread(_buffer.data(), 1, size, file.get());
-
-            if (bytes_read != size || std::ferror(file.get())) {
-                _buffer.clear();
-                return false;
-            }
-        }
+        const auto size = _buffer.size();
 
         // Skip UTF-8 BOM if present.
-        std::size_t offset = 0;
-
-        if (size >= 3 &&
-            static_cast<unsigned char>(_buffer[0]) == 0xEF &&
-            static_cast<unsigned char>(_buffer[1]) == 0xBB &&
-            static_cast<unsigned char>(_buffer[2]) == 0xBF) {
-            offset = 3;
-        }
+        const std::size_t offset = xxmi::Utf8BomLength(std::string_view(_buffer.data(), size));
 
         _begin = _buffer.data() + offset;
         _end = _buffer.data() + size;
@@ -124,6 +87,8 @@ public:
     }
 
 private:
+    static bool ReadFile(const std::filesystem::path& path, std::string& buffer);
+
     struct Section {
         std::string_view name;
         const char* begin = nullptr;

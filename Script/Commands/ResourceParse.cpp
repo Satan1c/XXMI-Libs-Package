@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cwctype>
 #include "Script/Expressions/ExpressionParser.h"
-#include "../Ini/DxgiFormatNames.h"
+#include "Script/Ini/ResourceDesc.h"
 #include <bit>
 #include <cwchar>
 #include <sstream>

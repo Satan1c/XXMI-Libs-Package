@@ -3,7 +3,7 @@
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
 #include "Script/Commands/CommandParsers.h"
-#include "../../../Script/Ini/IniSettings.h"
+#include "Script/Ini/IniSettings.h"
 
 #include <strsafe.h>
 #include <algorithm>

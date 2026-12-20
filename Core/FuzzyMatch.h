@@ -93,4 +93,37 @@ public:
 	[[nodiscard]] bool matches_uint(uint32_t lhs) const;
 };
 
+// Resource type codes follow the legacy INI dimension vocabulary.
+enum class FuzzyResourceType {
+	UNKNOWN, BUFFER, TEXTURE1D, TEXTURE2D, TEXTURE3D,
+};
+
+// The per-field constraints and the types of resources that can satisfy them.
+struct FuzzyResourceMatch {
+	bool matches_buffer = true;
+	bool matches_tex1d = true;
+	bool matches_tex2d = true;
+	bool matches_tex3d = true;
+
+	// TODO: Consider making this a vector we iterate over so we only
+	// process tests specified in this texture override
+	FuzzyMatch Usage;               // Common
+	FuzzyMatch BindFlags;           // Common
+	FuzzyMatch CPUAccessFlags;      // Common
+	FuzzyMatch MiscFlags;           // Common
+	FuzzyMatch ByteWidth;           // Buffer+StructuredBuffer
+	FuzzyMatch StructureByteStride; //        StructuredBuffer open question: I think I may have seen this later set to 0 if it was initially set on a regular buffer?
+	FuzzyMatch MipLevels;           // 1D+2D+3D open question: need to check what happens for resources created with mips=0 and mips generated later
+	FuzzyMatch Format;              // 1D+2D+3D
+	FuzzyMatch Width;               // 1D+2D+3D
+	FuzzyMatch Height;              //    2D+3D
+	FuzzyMatch Depth;               //       3D
+	FuzzyMatch ArraySize;           // 1D+2D
+	FuzzyMatch SampleDesc_Count;    //    2D
+	FuzzyMatch SampleDesc_Quality;  //    2D    open question: can anything change here if count=1?
+
+	void set_resource_type(FuzzyResourceType type);
+	bool update_types_matched();
+};
+
 } // namespace xxmi

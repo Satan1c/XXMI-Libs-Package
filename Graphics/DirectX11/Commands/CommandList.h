@@ -30,7 +30,8 @@
 #include "Script/Commands/TargetSpecs.h"
 #include "Script/Commands/TargetParse.h"
 #include "Script/Commands/CommandSpecs.h"
-#include "../../../Script/Ini/CustomResourceDesc.h"
+#include "Script/Ini/ResourceDesc.h"
+#include "Script/Ini/SectionParse.h"
 
 // Forward declarations instead of #includes to resolve circular includes (we
 // include D3D11*.h, which includes Globals.h, which includes us):
@@ -235,16 +236,9 @@ static_assert(static_cast<int>(CustomColorSpace::DEFAULT) == DirectX::WIC_LOADER
 static_assert(static_cast<int>(CustomColorSpace::SRGB) == DirectX::WIC_LOADER_FLAGS::WIC_LOADER_FORCE_SRGB);
 static_assert(static_cast<int>(CustomColorSpace::LINEAR) == DirectX::WIC_LOADER_FLAGS::WIC_LOADER_IGNORE_SRGB);
 
-class ResourceFilter : public xxmi::BackendObject
+class ResourceFilter : public xxmi::BackendObject, public xxmi::FilterDesc
 {
 public:
-	wstring name;
-	bool is_empty = true;
-
-	uint64_t match_dhash = 0;
-	DXGI_FORMAT match_format = DXGI_FORMAT_UNKNOWN;
-	float match_confidence = 0.75f;
-
 	ResourceFilter* ResolveFilter();
 	bool SetSource(ResourceFilter* source);
 	void CopyMetadataFrom(const ResourceFilter& src);

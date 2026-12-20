@@ -94,4 +94,55 @@ bool FuzzyMatch::matches_common(const uint32_t lhs, uint32_t effective) const
 	return false;
 }
 
+void FuzzyResourceMatch::set_resource_type(FuzzyResourceType type)
+{
+	switch(type) {
+		case FuzzyResourceType::BUFFER:
+			matches_tex1d = matches_tex2d = matches_tex3d = false;
+			return;
+		case FuzzyResourceType::TEXTURE1D:
+			matches_buffer = matches_tex2d = matches_tex3d = false;
+			return;
+		case FuzzyResourceType::TEXTURE2D:
+			matches_buffer = matches_tex1d = matches_tex3d = false;
+			return;
+		case FuzzyResourceType::TEXTURE3D:
+			matches_buffer = matches_tex1d = matches_tex2d = false;
+			return;
+		case FuzzyResourceType::UNKNOWN:
+			return;
+	}
+}
+
+bool FuzzyResourceMatch::update_types_matched()
+{
+	// This will remove the flags for types of resources we cannot match based on what fields we are matching and what resource types they apply to.
+	// We do not set a flag if it was already cleared, since the user may have already specified a specific resource type.
+	// If we are left with no possible resource types we can match we will return false so that the caller knows this is invalid.
+
+	if (FuzzyMatchOp::ALWAYS != ByteWidth.op
+	 || FuzzyMatchOp::ALWAYS != StructureByteStride.op)
+		matches_tex1d = matches_tex2d = matches_tex3d = false;
+
+	if (FuzzyMatchOp::ALWAYS != MipLevels.op
+	 || FuzzyMatchOp::ALWAYS != Format.op
+	 || FuzzyMatchOp::ALWAYS != Width.op)
+		matches_buffer = false;
+
+	if (FuzzyMatchOp::ALWAYS != Height.op)
+		matches_buffer = matches_tex1d = false;
+
+	if (FuzzyMatchOp::ALWAYS != Depth.op)
+		matches_buffer = matches_tex1d = matches_tex2d = false;
+
+	if (FuzzyMatchOp::ALWAYS != ArraySize.op)
+		matches_buffer = matches_tex3d = false;
+
+	if (FuzzyMatchOp::ALWAYS != SampleDesc_Count.op
+	 || FuzzyMatchOp::ALWAYS != SampleDesc_Quality.op)
+		matches_buffer = matches_tex1d = matches_tex3d = false;
+
+	return matches_buffer || matches_tex1d || matches_tex2d || matches_tex3d;
+}
+
 } // namespace xxmi

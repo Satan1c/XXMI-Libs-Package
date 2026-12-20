@@ -10,7 +10,7 @@
 #include <string>
 #include "Core/Expressions/Expressions.h"
 #include "Core/State/CoreState.h"
-#include "../Ini/CustomResourceDesc.h"
+#include "Script/Ini/ResourceDesc.h"
 #include "Core/Variables/Variables.h"
 #include "Core/Commands/ScriptCommand.h"
 

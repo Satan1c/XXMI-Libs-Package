@@ -20,7 +20,8 @@
 #include "crc32c.h"
 #include "Graphics/Common/util_min.h"
 #include "Core/Hash.h"
-#include "../../Script/Ini/DxgiFormatNames.h"
+#include "Script/Ini/ResourceDesc.h"
+#include "Script/Ini/IniSettings.h"
 #include "Core/Values.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Platform/Windows/Os/System.h"
@@ -240,55 +241,12 @@ static wstring lookup_enum_bit_names(EnumName_t<const wchar_t*, T2> const *enum_
 	return ret;
 }
 
-// Parses an option string of names given by enum_names. The enum used with
-// this function should have an INVALID entry, other flags declared as powers
-// of two, and the SENSIBLE_ENUM macro used to enable the bitwise and logical
-// operators. As above, the EnumName_t list must be terminated with {nullptr, 0}
-//
-// If you wish to parse an option string that contains exactly one unrecognised
-// argument, provide a pointer to a pointer in the 'unrecognised' field and the
-// unrecognised option will be returned. Multiple unrecognised options are
-// still considered errors.
+// The backend supplies the warning sink for the shared option parser.
 template <class T1, class T2, class T3>
 static T2 parse_enum_option_string(EnumName_t<T1, T2> const *enum_names, const T3 option_string, T1 *unrecognised)
 {
-	T3 ptr = option_string, cur;
-	T2 ret = (T2)0;
-	T2 tmp = T2::INVALID;
-
-	if (unrecognised)
-		*unrecognised = nullptr;
-
-	while (*ptr) {
-		// Skip over whitespace:
-		for (; *ptr == L' '; ptr++) {}
-
-		// Mark start of current entry:
-		cur = ptr;
-
-		// Scan until the next whitespace or end of string:
-		for (; *ptr && *ptr != L' '; ptr++) {}
-
-		if (*ptr) {
-			// NULL terminate the current entry and advance pointer:
-			*ptr = L'\0';
-			ptr++;
-		}
-
-		// Lookup the value of the current entry:
-		tmp = lookup_enum_val<T1, T2> (enum_names, cur, T2::INVALID);
-		if (tmp != T2::INVALID) {
-			ret |= tmp;
-		} else {
-			if (unrecognised && !(*unrecognised)) {
-				*unrecognised = cur;
-			} else {
-				LogOverlayW(LOG_WARNING, L"WARNING: Unknown option: %s\n", cur);
-				ret |= T2::INVALID;
-			}
-		}
-	}
-	return ret;
+	return xxmi::ParseEnumOptionString<T1, T2, T3>(enum_names, option_string, unrecognised,
+		[](const T3 option) { LogOverlayW(LOG_WARNING, L"WARNING: Unknown option: %s\n", option); });
 }
 
 // Two template argument version is the typical case for now. We probably want
@@ -301,50 +259,6 @@ template <class T1, class T2>
 static T2 parse_enum_option_string(EnumName_t<T1, T2> const *enum_names, const T1 option_string, T1 *unrecognised)
 {
 	return parse_enum_option_string<T1, T2, T1>(enum_names, option_string, unrecognised);
-}
-
-// This is similar to the above, but stops parsing when it hits an unrecognised
-// keyword and returns the position without throwing any errors. It also
-// doesn't modify the option_string, allowing it to be used with C++ strings.
-template <class T1, class T2>
-static T2 parse_enum_option_string_prefix(EnumName_t<T1, T2> const *enum_names, T1 option_string, T1 *unrecognised)
-{
-	T1 ptr = option_string, cur;
-	T2 ret = (T2)0;
-	T2 tmp = T2::INVALID;
-	size_t len;
-
-	if (unrecognised)
-		*unrecognised = nullptr;
-
-	while (*ptr) {
-		// Skip over whitespace:
-		for (; *ptr == L' '; ptr++) {}
-
-		// Mark start of current entry:
-		cur = ptr;
-
-		// Scan until the next whitespace or end of string:
-		for (; *ptr && *ptr != L' '; ptr++) {}
-
-		// Note word length:
-		len = ptr - cur;
-
-		// Advance pointer if not at end of string:
-		if (*ptr)
-			ptr++;
-
-		// Lookup the value of the current entry:
-		tmp = lookup_enum_val<T1, T2> (enum_names, cur, len, T2::INVALID);
-		if (tmp != T2::INVALID) {
-			ret |= tmp;
-		} else {
-			if (unrecognised)
-				*unrecognised = cur;
-			return ret;
-		}
-	}
-	return ret;
 }
 
 static const char *TexFormatStr(unsigned int format)

@@ -9,8 +9,7 @@
 #include "Script/Commands/ParseEnvironment.h"
 #include "Core/Text.h"
 #include "Graphics/Common/EnumName.h"
-#include "../Ini/CustomResourceDesc.h"
-#include "../Ini/DxgiFormatNames.h"
+#include "Script/Ini/ResourceDesc.h"
 
 using std::wstring;
 

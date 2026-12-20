@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Ini/IniDocument.h"
+#include "Script/Ini/IniDocument.h"
 #include "Script/Commands/CommandRegistry.h"
 
 #include <span>

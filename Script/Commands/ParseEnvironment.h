@@ -7,7 +7,7 @@
 #include "Core/Variables/Variables.h"
 #include "Script/Commands/TargetSpecs.h"
 #include "Core/Runtime/ScriptRuntime.h"
-#include "../Ini/SectionNamespace.h"
+#include "Script/Ini/IniDocument.h"
 #include <optional>
 #include "Graphics/Common/EnumName.h"
 
