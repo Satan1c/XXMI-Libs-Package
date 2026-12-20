@@ -125,6 +125,7 @@ void LoadRenderingGlobals()
 		}
 		// Create directory?
 		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
+		const ScopedPhaseTimer index_timer("ShaderFixes index");
 		RebuildShaderFixesIndex();
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
