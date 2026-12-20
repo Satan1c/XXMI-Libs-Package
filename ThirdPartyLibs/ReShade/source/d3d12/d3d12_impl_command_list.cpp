@@ -7,7 +7,7 @@
 #include "d3d12_impl_command_list.hpp"
 #include "d3d12_impl_type_convert.hpp"
 #include "dll_log.hpp"
-#include <cstring> // std::strlen, std::strncpy
+#include <cstring> // std::strlen
 #include <algorithm> // std::copy_n, std::fill, std::max, std::min
 
 void encode_pix3blob(UINT64(&pix3blob)[64], const char *label, const float color[4])
@@ -17,7 +17,7 @@ void encode_pix3blob(UINT64(&pix3blob)[64], const char *label, const float color
 	if (color != nullptr)
 		pix3blob[1] |= ((static_cast<DWORD>(color[0] * 255) & 0xFF) << 16) | ((static_cast<DWORD>(color[1] * 255) & 0xFF) << 8) | (static_cast<DWORD>(color[2] * 255) & 0xFF);
 	pix3blob[2] = (8ull /* copyChunkSize */ << 55) | (1ull /* isANSI */ << 54);
-	std::strncpy(reinterpret_cast<char *>(pix3blob + 3), label, sizeof(pix3blob) - (4 * sizeof(UINT64)));
+	strncpy_s(reinterpret_cast<char *>(pix3blob + 3), sizeof(pix3blob) - (4 * sizeof(UINT64)), label, _TRUNCATE);
 	pix3blob[63] = 0;
 }
 
@@ -1237,7 +1237,7 @@ void reshade::d3d12::command_list_impl::begin_debug_event(const char *label, con
 	// Metadata is WINPIX_EVENT_ANSI_VERSION
 	_orig->BeginEvent(1, label, static_cast<UINT>(std::strlen(label)));
 #else
-	UINT64 pix3blob[64];
+	UINT64 pix3blob[64] = {};
 	encode_pix3blob(pix3blob, label, color);
 	// Metadata is WINPIX_EVENT_PIX3BLOB_VERSION
 	_orig->BeginEvent(2, pix3blob, sizeof(pix3blob));
@@ -1254,7 +1254,7 @@ void reshade::d3d12::command_list_impl::insert_debug_marker(const char *label, c
 #if 0
 	_orig->SetMarker(1, label, static_cast<UINT>(std::strlen(label)));
 #else
-	UINT64 pix3blob[64];
+	UINT64 pix3blob[64] = {};
 	encode_pix3blob(pix3blob, label, color);
 	_orig->SetMarker(2, pix3blob, sizeof(pix3blob));
 #endif

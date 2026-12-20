@@ -208,13 +208,6 @@ ULONG   STDMETHODCALLTYPE D3D12Device::Release()
 		return ref;
 	}
 
-	if (_downlevel != nullptr)
-	{
-		//// Release the reference that was added when the downlevel interface was first queried in 'QueryInterface' above
-		//_downlevel->_orig->Release();
-		delete _downlevel;
-	}
-
 #if RESHADE_ADDON >= 2
 	if (_vkd3d_ext != nullptr)
 		delete _vkd3d_ext;
