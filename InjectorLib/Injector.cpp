@@ -140,8 +140,10 @@ DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 		return 100;
 
 	// Validate DLL path
-	if (!module_path || GetFileAttributesW(module_path) == INVALID_FILE_ATTRIBUTES)
+	if (!module_path || GetFileAttributesW(module_path) == INVALID_FILE_ATTRIBUTES) {
+		CloseHandle(process);
 		return 110;
+	}
 
 	// Resolve LoadLibraryW
 	HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
@@ -187,16 +189,16 @@ DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 	// Wait for completion
 	const DWORD wait_code = WaitForSingleObject(thread, timeout * 1000);
 
+	// The remote thread may still be reading the path after a timeout or a failed wait,
+	// so the allocation is left in the target: freeing it could crash the game.
 	if (wait_code == WAIT_TIMEOUT) {
 		CloseHandle(thread);
-		VirtualFreeEx(process, memory, 0, MEM_RELEASE);
 		CloseHandle(process);
 		return 500;
 	}
 
 	if (wait_code == WAIT_FAILED) {
 		CloseHandle(thread);
-		VirtualFreeEx(process, memory, 0, MEM_RELEASE);
 		CloseHandle(process);
 		return 510;
 	}
