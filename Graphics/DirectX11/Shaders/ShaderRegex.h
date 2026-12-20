@@ -1,11 +1,19 @@
 #pragma once
 
-#include "CommandList.h"
+#include "Graphics/DirectX11/Commands/CommandListType.h"
+#include "Graphics/DirectX11/util.h"
+#include "Core/ShaderText.h"
+#include <array>
+#include <cfloat>
+#include <cstdint>
 #include <map>
 #include <set>
 #include <string>
 #include <vector>
+#include <d3d11_1.h>
 #include <pcre2.h>
+
+namespace xxmi { class RunLinkedCommandList; }
 
 enum class ShaderRegexCache {
 	NO_CACHE,
@@ -113,7 +121,9 @@ public:
 // These are sorted to make sure we get consistent results between runs
 // in case the user does something that winds up depending on the order:
 typedef std::map<std::wstring, ShaderRegexPattern> ShaderRegexPatterns;
-typedef std::vector<std::string> ShaderRegexDeclarations;
+
+// ShaderRegexDeclarations moved to Core/ShaderRegexText.h:
+using ShaderRegexDeclarations = xxmi::core::ShaderRegexDeclarations;
 
 class ShaderRegexGroup {
 public:
@@ -128,8 +138,8 @@ public:
 
 	CommandList command_list;
 	CommandList post_command_list;
-	std::shared_ptr<RunLinkedCommandList> link;
-	std::shared_ptr<RunLinkedCommandList> post_link;
+	std::shared_ptr<xxmi::RunLinkedCommandList> link;
+	std::shared_ptr<xxmi::RunLinkedCommandList> post_link;
 
 	void apply_regex_patterns(std::string *asm_text, bool *match, bool *patch);
 	void link_command_lists_and_filter_index(UINT64 shader_hash);

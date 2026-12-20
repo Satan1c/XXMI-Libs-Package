@@ -361,9 +361,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11CustomShader.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderBindings.cpp">
-      <Filter>Shader Handling</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderOverrides.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>

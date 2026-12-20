@@ -41,4 +41,4 @@ should add to or customize.
 
 Created as a way to access the Decompiler via the Cmd window/console.  
 This will allow us to test and Debug the Decompiler without needing anything except an ASM file,
-and will also allows us to create some unit tests of previously known good shaders.
+and will also allow us to create some unit tests of previously known good shaders.

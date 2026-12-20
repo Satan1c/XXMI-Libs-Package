@@ -1,8 +1,8 @@
 #include "um/d3d11TokenizedProgramFormat.hpp"
-#include "globals.h"
+#include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
-#include "CommandList.h"
-#include "log.h"
+#include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Core/Logging/log.h"
 #include <algorithm>
 #include <iterator>
 
@@ -279,84 +279,42 @@ static void log_pcre2_error_nonl(int err, const char *fmt, ...)
 	LogInfo(": %s\n", buf);
 }
 
-static bool get_shader_model(std::string *asm_text, std::string *shader_model)
-{
-	size_t shader_model_pos;
-
-	for (
-		shader_model_pos = asm_text->find("\n");
-		shader_model_pos != std::string::npos && (*asm_text)[shader_model_pos + 1] == '/';
-		shader_model_pos = asm_text->find("\n", shader_model_pos + 1)
-	) {}
-
-	if (shader_model_pos == std::string::npos)
-		return false;
-
-	*shader_model = asm_text->substr(shader_model_pos + 1, asm_text->find("\n", shader_model_pos + 1) - shader_model_pos - 1);
-	return true;
-}
+// The std::string-only text transforms
+// (get_shader_model, find_dcl_end, insert_declarations, find_dcl_temps,
+// get_dcl_temps, update_dcl_temps) live in Core/ShaderRegexText.h,
+// which ShaderRegex.h includes.
+// The portable header cannot log,
+// so the wrappers below keep the LogInfo lines the originals printed.
+using xxmi::core::find_dcl_temps;
 
 static bool find_dcl_end(std::string *asm_text, size_t *dcl_end_pos)
 {
-	// FIXME: Might be better to scan forwards
+	if (xxmi::core::find_dcl_end(asm_text, dcl_end_pos))
+		return true;
 
-	*dcl_end_pos = asm_text->rfind("\ndcl_");
-	*dcl_end_pos = asm_text->find("\n", *dcl_end_pos + 1);
-
-	if (*dcl_end_pos == std::string::npos) {
-		LogInfo("WARNING: Unable to locate end of shader declarations!\n");
-		return false;
-	}
-
-	return true;
+	LogInfo("WARNING: Unable to locate end of shader declarations!\n");
+	return false;
 }
 
 static bool insert_declarations(std::string *asm_text, ShaderRegexDeclarations *declarations)
 {
-	ShaderRegexDeclarations::iterator i;
-	std::string insert_str;
 	size_t dcl_end;
-	bool patch = false;
 
 	if (!find_dcl_end(asm_text, &dcl_end))
 		return false;
 
-	for (i = declarations->begin(); i != declarations->end(); i++) {
-		insert_str = std::string("\n") + *i;
-
-		if (asm_text->find(insert_str + std::string("\n")) != std::string::npos)
-			continue;
-
-		asm_text->insert(dcl_end, insert_str);
-		dcl_end += insert_str.size();
-
-		patch = true;
-	}
-
-	return patch;
-}
-
-static bool find_dcl_temps(std::string *asm_text, size_t *dcl_temps_pos)
-{
-	// Could use regex for this as well, but given we only need to find a
-	// constant string it will be more efficient to just do this:
-	*dcl_temps_pos = asm_text->find("\ndcl_temps ", 0);
-
-	if (*dcl_temps_pos == std::string::npos)
-		return false;
-
-	return true;
+	return xxmi::core::insert_declarations(asm_text, declarations);
 }
 
 static unsigned get_dcl_temps(std::string *asm_text)
 {
 	size_t dcl_temps;
-	unsigned tmp_regs = 0;
+	unsigned tmp_regs;
 
 	if (!find_dcl_temps(asm_text, &dcl_temps))
 		return 0;
 
-	tmp_regs = stoul(asm_text->substr(dcl_temps + 10, 4));
+	tmp_regs = xxmi::core::get_dcl_temps(asm_text);
 	LogInfo("Found dcl_temps %d\n", tmp_regs);
 
 	return tmp_regs;
@@ -364,30 +322,22 @@ static unsigned get_dcl_temps(std::string *asm_text)
 
 static bool update_dcl_temps(std::string *asm_text, size_t new_val)
 {
-	size_t dcl_temps, dcl_temps_end, dcl_end;
-	std::string insert_str;
+	size_t dcl_temps, dcl_end;
 
 	if (find_dcl_temps(asm_text, &dcl_temps)) {
-		dcl_temps += 11;
-		dcl_temps_end = asm_text->find("\n", dcl_temps);
 		LogInfo("Updating dcl_temps %Iu\n", new_val);
-		asm_text->replace(dcl_temps, dcl_temps_end - dcl_temps, std::to_string(new_val));
-		return true;
+		return xxmi::core::update_dcl_temps(asm_text, new_val);
 	}
 
 	if (!find_dcl_end(asm_text, &dcl_end))
 		return false;
 
-	insert_str = std::string("\ndcl_temps ") + std::to_string(new_val);
 	LogInfo("Inserting dcl_temps %Iu\n", new_val);
-	asm_text->insert(dcl_end, insert_str);
-	dcl_end += insert_str.size();
-
-	return true;
+	return xxmi::core::update_dcl_temps(asm_text, new_val);
 }
 
 ShaderRegexPattern::ShaderRegexPattern() :
-	regex(NULL),
+	regex(nullptr),
 	do_replace(false)
 {
 }
@@ -412,7 +362,7 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 	regex = pcre2_compile((PCRE2_SPTR)pattern->c_str(),
 			pattern->length(), // or PCRE2_ZERO_TERMINATED
 			PCRE2_CASELESS | PCRE2_MULTILINE,
-			&err, &err_off, NULL);
+			&err, &err_off, nullptr);
 	if (!regex) {
 		log_pcre2_error_nonl(err, "  WARNING: PCRE2 regex compilation failed at offset %u", (unsigned)err_off);
 		return false;
@@ -450,7 +400,7 @@ bool ShaderRegexPattern::named_group_overlaps(ShaderRegexTemps &other_set)
 
 bool ShaderRegexPattern::matches(std::string *asm_text)
 {
-	pcre2_match_data *match_data = NULL;
+	pcre2_match_data *match_data = nullptr;
 	bool match = false;
 	int rc;
 
@@ -458,11 +408,11 @@ bool ShaderRegexPattern::matches(std::string *asm_text)
 	// insufficient. Can probably store this in the context, as that is
 	// supposed to be per-thread, or use thread local storage.
 
-	match_data = pcre2_match_data_create_from_pattern(regex, NULL);
+	match_data = pcre2_match_data_create_from_pattern(regex, nullptr);
 
 	// TODO: Consider using pcre2_jit_match - doco claims 10% faster, but
 	// has less sanity checks. TODO: Use callback to confirm JIT was used
-	rc = pcre2_match(regex, (PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0, 0, match_data, NULL);
+	rc = pcre2_match(regex, (PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0, 0, match_data, nullptr);
 	if (rc == PCRE2_ERROR_NOMATCH)
 		goto out_free;
 	if (rc < 0) {
@@ -508,10 +458,10 @@ static void substitute_temp_regs(std::string &replacement, ShaderRegexTemps *tem
 
 bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_regs, unsigned dcl_temps)
 {
-	pcre2_match_data *match_data = NULL;
+	pcre2_match_data *match_data = nullptr;
 	PCRE2_SIZE est_size, output_size;
 	std::string replace_copy;
-	PCRE2_UCHAR *buf = NULL;
+	PCRE2_UCHAR *buf = nullptr;
 	bool patch = false;
 	uint32_t options;
 	int rc;
@@ -532,14 +482,14 @@ bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_reg
 	// which needs extended substitution processing to be enabled:
 	options = PCRE2_SUBSTITUTE_EXTENDED;
 
-	match_data = pcre2_match_data_create_from_pattern(regex, NULL);
+	match_data = pcre2_match_data_create_from_pattern(regex, nullptr);
 
 	output_size = est_size = asm_text->length() + replace_copy.length() + 1024;
 	buf = new PCRE2_UCHAR[output_size];
 	rc = pcre2_substitute(regex,
 			(PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0,
 			options | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH,
-			match_data, NULL,
+			match_data, nullptr,
 			(PCRE2_SPTR)replace_copy.c_str(), replace_copy.length(),
 			buf, &output_size);
 
@@ -556,7 +506,7 @@ bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_reg
 		rc = pcre2_substitute(regex,
 				(PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0,
 				options, // No PCRE2_SUBSTITUTE_OVERFLOW_LENGTH this time
-				match_data, NULL,
+				match_data, nullptr,
 				(PCRE2_SPTR)replace_copy.c_str(), replace_copy.length(),
 				buf, &output_size);
 	}
@@ -620,7 +570,7 @@ void ShaderRegexGroup::apply_regex_patterns(std::string *asm_text, bool *match, 
 
 void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 {
-	ShaderOverride *shader_override = NULL;
+	ShaderOverride *shader_override = nullptr;
 	wstring ini_section, ini_line;
 	CommandList::Commands::reverse_iterator i;
 
@@ -631,7 +581,7 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 	if (command_list.noop() && post_command_list.noop() && filter_index == FLT_MAX)
 		return;
 
-	shader_override = &G->mShaderOverrideMap[shader_hash];
+	shader_override = &G->shaders_d3d11.mShaderOverrideMap[shader_hash];
 
 	// Initialise the ShaderOverride's command lists if they aren't already:
 	if (shader_override->command_list.ini_section.empty()) {
@@ -682,13 +632,13 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 
 bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 {
-	ShaderOverride *shader_override = NULL;
+	ShaderOverride *shader_override = nullptr;
 	CommandList::Commands::iterator i, next;
-	RunLinkedCommandList *link;
+	xxmi::RunLinkedCommandList *link;
 	bool ret = false;
 
-	auto shader_override_i = G->mShaderOverrideMap.find(shader_hash);
-	if (shader_override_i == G->mShaderOverrideMap.end())
+	const auto shader_override_i = G->shaders_d3d11.mShaderOverrideMap.find(shader_hash);
+	if (shader_override_i == G->shaders_d3d11.mShaderOverrideMap.end())
 		return false;
 
 	shader_override = &shader_override_i->second;
@@ -696,7 +646,7 @@ bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 	for (i = shader_override->command_list.commands.begin(), next = i;
 	    i != shader_override->command_list.commands.end(); i = next) {
 		next++;
-		link = dynamic_cast<RunLinkedCommandList*>(i->get());
+		link = dynamic_cast<xxmi::RunLinkedCommandList*>(i->get());
 		if (link) {
 			next = shader_override->command_list.commands.erase(i);
 			ret = true;
@@ -706,7 +656,7 @@ bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
 	for (i = shader_override->post_command_list.commands.begin(), next = i;
 	    i != shader_override->post_command_list.commands.end(); i = next) {
 		next++;
-		link = dynamic_cast<RunLinkedCommandList*>(i->get());
+		link = dynamic_cast<xxmi::RunLinkedCommandList*>(i->get());
 		if (link) {
 			next = shader_override->post_command_list.commands.erase(i);
 			ret = true;
@@ -739,13 +689,13 @@ ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type
 	wchar_t path[MAX_PATH];
 	uint32_t *match_ids;
 	DWORD size, size2;
-	byte_t *buf = NULL;
+	byte_t *buf = nullptr;
 	size_t suffix;
 	uint32_t i;
 
-	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->SHADER_CACHE_PATH, hash, shader_type);
+	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
 	wcscpy_s(path+suffix, MAX_PATH-suffix, L"dat");
-	meta_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	meta_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (meta_f == INVALID_HANDLE_VALUE)
 		return ret;
 
@@ -755,7 +705,7 @@ ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type
 
 	buf = new byte_t[size];
 
-	if (!ReadFile(meta_f, buf, size, &size2, NULL) || size != size2)
+	if (!ReadFile(meta_f, buf, size, &size2, nullptr) || size != size2)
 		goto out;
 
 	header = (ShaderRegexCacheHeader*)buf;
@@ -797,12 +747,12 @@ ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type
 
 	if (header->patched) {
 		wcscpy_s(path+suffix, MAX_PATH-suffix, L"bin");
-		bin_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+		bin_f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 		if (bin_f == INVALID_HANDLE_VALUE)
 			goto out;
 		size = GetFileSize(bin_f, 0);
 		bytecode->resize(size);
-		if (!size || !ReadFile(bin_f, bytecode->data(), size, &size2, NULL) || size != size2)
+		if (!size || !ReadFile(bin_f, bytecode->data(), size, &size2, nullptr) || size != size2)
 			goto out;
 		ret = ShaderRegexCache::PATCH;
 	} else
@@ -823,15 +773,15 @@ static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type
 {
 	ShaderRegexCacheHeader header;
 	wchar_t path[MAX_PATH];
-	FILE *f = NULL;
+	FILE *f = nullptr;
 	size_t suffix;
 
-	if (!G->SHADER_CACHE_PATH[0] || (!G->CACHE_SHADERS && !G->EXPORT_FIXED))
+	if (!G->shaders.SHADER_CACHE_PATH[0] || (!G->shaders.CACHE_SHADERS && !G->shaders.EXPORT_FIXED))
 		return;
 
-	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->SHADER_CACHE_PATH, hash, shader_type);
+	suffix = swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
 
-	if (G->CACHE_SHADERS) {
+	if (G->shaders.CACHE_SHADERS) {
 		// TODO: When we have a condition field in ShaderRegex: The evaluations
 		// of *all* valid conditions (not just those matched) must qualify the
 		// cache, either by encoding them in the filename or extending the
@@ -860,7 +810,7 @@ static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type
 		fclose(f);
 	}
 
-	if (G->EXPORT_FIXED) {
+	if (G->shaders.EXPORT_FIXED) {
 		wcscpy_s(path+suffix, MAX_PATH-suffix, L"txt");
 		if (patched) {
 			wfopen_ensuring_access(&f, path, L"wb");
@@ -884,12 +834,12 @@ static void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type
 void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode)
 {
 	wchar_t path[MAX_PATH];
-	FILE *f = NULL;
+	FILE *f = nullptr;
 
-	if (!G->CACHE_SHADERS || !G->SHADER_CACHE_PATH[0])
+	if (!G->shaders.CACHE_SHADERS || !G->shaders.SHADER_CACHE_PATH[0])
 		return;
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.bin", G->SHADER_CACHE_PATH, hash, shader_type);
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_regex.bin", G->shaders.SHADER_CACHE_PATH, hash, shader_type);
 
 	wfopen_ensuring_access(&f, path, L"wb");
 	if (!f)
@@ -947,9 +897,9 @@ bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* 
 		uint32_t versionToken;
 		memcpy(&versionToken, chunk + 8, 4);
 
-		uint32_t type = (versionToken >> 16) & 0xFFFF;
-		uint32_t major = (versionToken >> 4) & 0xF;
-		uint32_t minor = (versionToken >> 0) & 0xF;
+		const uint32_t type = (versionToken >> 16) & 0xFFFF;
+		const uint32_t major = (versionToken >> 4) & 0xF;
+		const uint32_t minor = (versionToken >> 0) & 0xF;
 
 		const char* prefix = "xx";
 		switch (type)
