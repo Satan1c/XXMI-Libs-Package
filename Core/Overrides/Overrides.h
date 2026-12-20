@@ -1,7 +1,7 @@
 #pragma once
 
 #include <map>
-#include "../../Graphics/Common/EnumName.h"
+#include "Graphics/Common/EnumName.h"
 #include "Core/Values.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Core/Variables/Variables.h"

@@ -442,9 +442,7 @@
     <ClInclude Include="..\..\Script\Ini\IniParser.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptRuntime.h" />
     <ClInclude Include="..\..\Core\Variables\Variables.h" />
-    <ClInclude Include="..\..\Graphics\Common\GraphicsApi.h" />
     <ClInclude Include="..\..\Graphics\Common\GraphicsEvent.h" />
-    <ClInclude Include="..\..\Graphics\Common\GraphicsMetadata.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Objects.h" />
     <ClInclude Include="..\..\Script\Ini\IniProgram.h" />

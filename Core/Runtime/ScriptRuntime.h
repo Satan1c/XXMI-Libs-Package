@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
-#include "../../Graphics/Common/GraphicsEvent.h"
+#include "Graphics/Common/GraphicsEvent.h"
 #include <memory>
 #include <cstddef>
 #include <forward_list>

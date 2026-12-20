@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_set>
-#include "../../Graphics/Common/EnumName.h"
+#include "Graphics/Common/EnumName.h"
 #include <ctime>
 #include <set>
 #include <unordered_map>

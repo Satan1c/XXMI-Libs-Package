@@ -1015,13 +1015,7 @@
     <ClInclude Include="..\..\Core\Variables\Variables.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\Common\GraphicsApi.h">
-      <Filter>COM Wrappers</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Graphics\Common\GraphicsEvent.h">
-      <Filter>COM Wrappers</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\Common\GraphicsMetadata.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.h">
