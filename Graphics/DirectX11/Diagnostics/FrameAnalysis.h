@@ -1,7 +1,7 @@
 #pragma once
 
 #include <d3d11_1.h>
-#include "HackerContext.h"
+#include "Graphics/DirectX11/D3D11Context.h"
 
 // {2AEE5B3A-68ED-44E9-AA4D-9EAA6315D72B}
 DEFINE_GUID(IID_FrameAnalysisContext,
@@ -19,7 +19,7 @@ struct FrameAnalysisDeferredDumpBufferArgs {
 	// to override the default copy and/or move constructors and operator=
 	// just to properly handle the refcounting on a raw COM pointer.
 	Microsoft::WRL::ComPtr<ID3D11Buffer> staging;
-	Microsoft::WRL::ComPtr<HackerInputLayout> layout;
+	Microsoft::WRL::ComPtr<xxmi::d3d11::D3D11InputLayout> layout;
 	Microsoft::WRL::ComPtr<ID3D11Buffer> staged_ib_for_vb;
 
 	D3D11_BUFFER_DESC orig_desc;
@@ -37,7 +37,7 @@ struct FrameAnalysisDeferredDumpBufferArgs {
 
 	FrameAnalysisDeferredDumpBufferArgs(FrameAnalysisOptions analyse_options, ID3D11Buffer *staging,
 			D3D11_BUFFER_DESC *orig_desc, wchar_t *filename, FrameAnalysisOptions buf_type_mask, int idx,
-			DXGI_FORMAT ib_fmt, UINT stride, UINT offset, UINT first, UINT count, HackerInputLayout *layout,
+			const DXGI_FORMAT ib_fmt, const UINT stride, const UINT offset, const UINT first, const UINT count, xxmi::d3d11::D3D11InputLayout *layout,
 			D3D11_PRIMITIVE_TOPOLOGY topology, DrawCallInfo *call_info,
 			ID3D11Buffer *staged_ib_for_vb, UINT ib_off_for_vb) :
 		analyse_options(analyse_options), staging(staging),
@@ -85,7 +85,7 @@ typedef std::unique_ptr<FrameAnalysisDeferredTex2D> FrameAnalysisDeferredTex2DPt
 // straight forward object implementing an interface. Accessing it as
 // ID3D11DeviceContext will work just as well thanks to interface inheritance.
 
-class FrameAnalysisContext : public HackerContext
+class FrameAnalysisContext : public xxmi::d3d11::D3D11Context
 {
 private:
 	template <class ID3D11Shader>
@@ -129,7 +129,7 @@ private:
 			UINT size, char type, int idx, UINT stride, UINT offset);
 	void DumpVBTxt(wchar_t *filename, D3D11_MAPPED_SUBRESOURCE *map,
 			UINT size, int idx, UINT stride, UINT offset,
-			UINT first, UINT count, HackerInputLayout *layout,
+			UINT first, UINT count, xxmi::d3d11::D3D11InputLayout *layout,
 			D3D11_PRIMITIVE_TOPOLOGY topology, DrawCallInfo *call_info);
 	void DumpIBTxt(wchar_t *filename, D3D11_MAPPED_SUBRESOURCE *map,
 			UINT size, DXGI_FORMAT ib_fmt, UINT offset,
@@ -137,19 +137,19 @@ private:
 
 	void DumpBuffer(ID3D11Buffer *buffer, wchar_t *filename,
 			FrameAnalysisOptions buf_type_mask, int idx, DXGI_FORMAT ib_fmt,
-			UINT stride, UINT offset, UINT first, UINT count, HackerInputLayout *layout,
+			UINT stride, UINT offset, UINT first, UINT count, xxmi::d3d11::D3D11InputLayout *layout,
 			D3D11_PRIMITIVE_TOPOLOGY topology, DrawCallInfo *call_info,
 			ID3D11Buffer **staged_ib_ret, ID3D11Buffer *staged_ib_for_vb, UINT ib_off_for_vb);
 	bool DeferDumpBuffer(ID3D11Buffer *staging,
 			D3D11_BUFFER_DESC *orig_desc, wchar_t *filename,
 			FrameAnalysisOptions buf_type_mask, int idx, DXGI_FORMAT ib_fmt,
-			UINT stride, UINT offset, UINT first, UINT count, HackerInputLayout *layout,
+			UINT stride, UINT offset, UINT first, UINT count, xxmi::d3d11::D3D11InputLayout *layout,
 			D3D11_PRIMITIVE_TOPOLOGY topology, DrawCallInfo *call_info,
 			ID3D11Buffer *staged_ib_for_vb, UINT ib_off_for_vb);
 	void DumpBufferImmediateCtx(ID3D11Buffer *staging, D3D11_BUFFER_DESC *orig_desc,
 			wstring filename, FrameAnalysisOptions buf_type_mask,
 			int idx, DXGI_FORMAT ib_fmt, UINT stride, UINT offset,
-			UINT first, UINT count, HackerInputLayout *layout,
+			UINT first, UINT count, xxmi::d3d11::D3D11InputLayout *layout,
 			D3D11_PRIMITIVE_TOPOLOGY topology, DrawCallInfo *call_info,
 			ID3D11Buffer *staged_ib_for_vb, UINT ib_off_for_vb);
 
@@ -190,7 +190,7 @@ private:
 			UINT stride, UINT offset);
 	void dedupe_buf_filename_vb_txt(const wchar_t *bin_filename,
 			wchar_t *txt_filename, size_t size, int idx,
-			UINT stride, UINT offset, UINT first, UINT count, HackerInputLayout *layout,
+			UINT stride, UINT offset, UINT first, UINT count, xxmi::d3d11::D3D11InputLayout *layout,
 			D3D11_PRIMITIVE_TOPOLOGY topology, DrawCallInfo *call_info);
 	void dedupe_buf_filename_ib_txt(const wchar_t *bin_filename,
 			wchar_t *txt_filename, size_t size, DXGI_FORMAT ib_fmt,
@@ -1289,3 +1289,15 @@ public:
 		_In_reads_opt_(NumRects)  const D3D11_RECT *pRects,
 		UINT NumRects);
 };
+
+// Shared by the FrameAnalysis*.cpp files that make up frame analysis.
+
+
+#define FALogInfo(fmt, ...) { \
+	FrameAnalysisLogW("3DMigoto " fmt, __VA_ARGS__); \
+} while (0)
+
+#define FALogErr(fmt, ...) { \
+	LogInfoW("Frame Analysis: " fmt, __VA_ARGS__); \
+	FrameAnalysisLogW("3DMigoto " fmt, __VA_ARGS__); \
+} while (0)
