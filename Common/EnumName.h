@@ -2,20 +2,27 @@
 
 #include <cstddef>
 #include <cwctype>
+#include <type_traits>
 
 // Less dependencies for inclusion in portable Core translation units:
 // moved here from Common/util_min.h,
 // so the portable half of the tree can use it without pulling in backend headers.
 
-// Grant enums sensible powers that were taken away when C++ ignored C
+// Grant enums sensible powers that were taken away when C++ ignored C.
+// MS defines DEFINE_ENUM_FLAG_OPERATORS, but it only covers the bitwise operators and returns enum types,
+// so a plain 'if (enum & mask)' still fails.
+// The compound assignments go through the underlying type:
+// writing an int through a uint8_t or uint16_t enum overruns the object.
+// The other operators go through int, so wider enums are rejected at compile time.
 #define SENSIBLE_ENUM(ENUMTYPE) \
+static_assert(sizeof(std::underlying_type_t<ENUMTYPE>) <= sizeof(int), "SENSIBLE_ENUM operators work on int"); \
 inline int operator | (ENUMTYPE a, ENUMTYPE b) { return (static_cast<int>(a) | static_cast<int>(b)); } \
 inline int operator & (ENUMTYPE a, ENUMTYPE b) { return (static_cast<int>(a) & static_cast<int>(b)); } \
 inline int operator ^ (ENUMTYPE a, ENUMTYPE b) { return (static_cast<int>(a) ^ static_cast<int>(b)); } \
 inline int operator ~ (ENUMTYPE a) { return (~static_cast<int>(a)); } \
-inline ENUMTYPE &operator |= (ENUMTYPE &a, ENUMTYPE b) { return (ENUMTYPE &)(((int &)a) |= ((int)b)); } \
-inline ENUMTYPE &operator &= (ENUMTYPE &a, ENUMTYPE b) { return (ENUMTYPE &)(((int &)a) &= ((int)b)); } \
-inline ENUMTYPE &operator ^= (ENUMTYPE &a, ENUMTYPE b) { return (ENUMTYPE &)(((int &)a) ^= ((int)b)); } \
+inline ENUMTYPE &operator |= (ENUMTYPE &a, ENUMTYPE b) { return a = static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) | static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
+inline ENUMTYPE &operator &= (ENUMTYPE &a, ENUMTYPE b) { return a = static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) & static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
+inline ENUMTYPE &operator ^= (ENUMTYPE &a, ENUMTYPE b) { return a = static_cast<ENUMTYPE>(static_cast<std::underlying_type_t<ENUMTYPE>>(a) ^ static_cast<std::underlying_type_t<ENUMTYPE>>(b)); } \
 inline bool operator || (ENUMTYPE a,  ENUMTYPE b) { return (static_cast<int>(a) || static_cast<int>(b)); } \
 inline bool operator || (    bool a,  ENUMTYPE b) { return (static_cast<int>(a) || static_cast<int>(b)); } \
 inline bool operator || (ENUMTYPE a,      bool b) { return (static_cast<int>(a) || static_cast<int>(b)); } \

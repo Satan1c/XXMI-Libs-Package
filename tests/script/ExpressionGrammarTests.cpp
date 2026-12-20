@@ -2,6 +2,7 @@
 // constant folding and parse errors, through the same registry the backends fill.
 #include "Core/Expressions/Expressions.h"
 #include "Core/State/CoreState.h"
+#include "Script/Expressions/ExpressionLexer.h"
 #include "Script/Expressions/ExpressionParser.h"
 #include "tests/test_support.h"
 
@@ -295,6 +296,9 @@ static void test_errors()
 	expect_error(L"nosuchoperand", L"Unrecognised identifier: nosuchoperand", 0);
 	expect_error(L"1 + nosuchoperand", L"Unrecognised identifier: nosuchoperand", 4);
 	expect_error(L"$nosuchvariable", L"Variable not recognized: $nosuchvariable", 0);
+	expect_error(L"$poolfoo[$a]", L"Variable not recognized: $poolfoo[$a]", 0);
+	expect_error(L"$poolfoo[$a:$b]", POOL_VARIABLE_RANGE_ERROR + std::wstring(L"$poolfoo[$a:$b]"), 0);
+	expect_error(L"1 + $poolfoo[0:3] * 2", POOL_VARIABLE_RANGE_ERROR + std::wstring(L"$poolfoo[0:3]"), 4);
 	expect_error(L"", L"Empty expression", 0);
 	expect_error(L"()", L"Empty expression", 0);
 	expect_error(L"1 +", L"Unexpected", 2);

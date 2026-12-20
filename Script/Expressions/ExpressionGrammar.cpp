@@ -266,10 +266,12 @@ private:
 
 	LexedOperand lex_variable(const std::wstring_view remain, const size_t pos)
 	{
+		size_t pool_length = 0;
+
 		if (remain.size() >= 6 && remain.starts_with(L"$pool")) {
 			// More loose pool variable identifier match with hyphens, brackets and UTF-8.
 			// Allows strings like `$Pool\path like\namespace\chars_UTF-8[$index]`.
-			if (size_t pool_length = FindResourceCopyTargetTokenEnd(remain, 1)) {
+			if ((pool_length = FindResourceCopyTargetTokenEnd(remain, 1))) {
 				token.assign(remain.substr(0, pool_length));
 
 				if (const ExpressionNodePtr node = resolve(OperandStage::Target))
@@ -283,6 +285,9 @@ private:
 			if (const ExpressionNodePtr node = resolve(OperandStage::Variable))
 				return {.node = node, .length = variable_length};
 		}
+
+		if (pool_length && HasPoolIndexRange(remain.substr(0, pool_length)))
+			throw ExpressionSyntaxError(POOL_VARIABLE_RANGE_ERROR + std::wstring(remain.substr(0, pool_length)), pos);
 
 		throw ExpressionSyntaxError(L"Variable not recognized: " + std::wstring(remain), pos);
 	}

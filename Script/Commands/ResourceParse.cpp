@@ -2,6 +2,7 @@
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/TargetParse.h"
 #include "Script/Commands/ParseEnvironment.h"
+#include "Script/Expressions/ExpressionLexer.h"
 #include "Script/Commands/CommandSpecs.h"
 #include <algorithm>
 #include <cwctype>
@@ -339,6 +340,11 @@ bool ParseResourceCopyTargetDirective(const wchar_t *section, const wchar_t *key
 	if (!ParseResourceTarget(key, false, ini_namespace, list.scope, true, true, environment, &dst)
 			&& dst.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::VARIABLE)
 		return false;
+
+	if (dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::VARIABLE && HasPoolIndexRange(key)) {
+		WarnAtSection(environment, POOL_VARIABLE_RANGE_ERROR + wstring(key) + L" = " + value, section, ini_namespace);
+		return false;
+	}
 
 	return AddToList(environment, ParseOperationByDestination(line, std::move(dst)), list, section, key, value);
 }

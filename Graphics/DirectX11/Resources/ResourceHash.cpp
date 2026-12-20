@@ -9,6 +9,7 @@
 #include "Graphics/DirectX11/Diagnostics/Overlay.h"
 #include <DirectXTex.h>
 #include <INITGUID.h>
+#include <wrl/client.h>
 
 // This special case of texture resolution is to improve the behavior of special full-screen textures.
 // Textures can be created dynamically of course,

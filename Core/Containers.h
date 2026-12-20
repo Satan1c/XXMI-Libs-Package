@@ -360,6 +360,8 @@ public:
 		{
 			Clear();
 		}
+
+		data_size = buffer_size;
 	}
 
 	void Add(const Key &key, const uint32_t hash)

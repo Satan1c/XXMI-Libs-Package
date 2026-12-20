@@ -91,6 +91,39 @@ static void TestPoolVariableDestinations()
 	EXPECT_TRUE(f.env.warnings.empty());
 }
 
+static void TestPoolVariableRangeRejects()
+{
+	Fixture f;
+
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[$a:$b]", L"1"));
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[0:3]", L"$x * 2"));
+	EXPECT_TRUE(f.list.commands.empty());
+	EXPECT_EQ(f.Built(), 0u);
+	EXPECT_EQ(f.env.warnings.size(), 2u);
+	EXPECT_TRUE(!f.env.warnings[0].monospace);
+	EXPECT_TRUE(f.env.warnings[0].message.find(L"single index or [*]") != std::wstring::npos);
+	EXPECT_TRUE(f.env.warnings[0].message.find(L"$poolfoo[$a:$b] = 1") != std::wstring::npos);
+	EXPECT_TRUE(f.env.warnings[0].message.find(L"[CommandListTest] @ [mod]") != std::wstring::npos);
+
+	// A single index and [*] still build:
+	EXPECT_TRUE(f.Copy(L"$poolfoo[$a]", L"1"));
+	EXPECT_TRUE(f.Copy(L"$poolfoo[*]", L"1"));
+	EXPECT_EQ(f.Built(), 2u);
+	EXPECT_EQ(f.env.warnings.size(), 2u);
+}
+
+// The range is read from a pool variable (a source) rather than written to it.
+static void TestPoolVariableRangeInExpressionRejects()
+{
+	Fixture f;
+
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[1]", L"$poolbar[$a:$b]"));
+	EXPECT_EQ(f.Built(), 0u);
+	EXPECT_EQ(f.env.warnings.size(), 1u);
+	EXPECT_TRUE(f.env.warnings[0].message.find(L"single index or [*]") != std::wstring::npos);
+	EXPECT_TRUE(f.env.warnings[0].message.find(L"$poolbar[$a:$b]") != std::wstring::npos);
+}
+
 static void TestFullRangeVariableNullIsAPoolReset()
 {
 	Fixture f;
@@ -232,6 +265,8 @@ int main()
 	TestLayoutElementDestination();
 	TestInvalidLayoutValueIsRejectedByItsParser();
 	TestPoolVariableDestinations();
+	TestPoolVariableRangeRejects();
+	TestPoolVariableRangeInExpressionRejects();
 	TestFullRangeVariableNullIsAPoolReset();
 	TestUnparsableVariableExpressionRejects();
 	TestResourceCopies();

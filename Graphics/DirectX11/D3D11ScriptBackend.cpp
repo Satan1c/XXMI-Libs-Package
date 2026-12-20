@@ -7,6 +7,7 @@
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Core/Runtime/ScriptRuntime.h"
 
+#include <cassert>
 #include <cstdarg>
 
 // Command lists and commands register themselves in the profiling sets the first time they run in a collection window.
@@ -148,19 +149,32 @@ std::uint64_t xxmi::MonotonicMs()
 
 xxmi::d3d11::D3D11Device *xxmi::d3d11::RequireDispatchDevice(const char *caller)
 {
-	return DispatchDeviceScope::Current();
+	D3D11Device *device = DispatchDeviceScope::Current();
+
+	if (!device) {
+		LogOverlay(LOG_DIRE, "BUG: %s called with no dispatch device\n", caller);
+		assert(device);
+	}
+
+	return device;
 }
 
 void xxmi::RunOverrideProgram(ScriptProgram &program, const bool post)
 {
-	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::DispatchDeviceScope::Current();
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
+
+	if (!device)
+		return;
 
 	RunCommandList(device, device->GetD3D11Context(), &program, nullptr, post);
 }
 
 void xxmi::UploadIniParams()
 {
-	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::DispatchDeviceScope::Current();
+	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
+	if (!device)
+		return;
+
 	ID3D11DeviceContext1 *real_context = device->GetPassThroughOrigContext1();
 	D3D11_MAPPED_SUBRESOURCE mapped_resource;
 
@@ -221,9 +235,11 @@ static void RealignInputLayoutOffsets(
 		if (element.AlignedByteOffset == D3D11_APPEND_ALIGNED_ELEMENT)
 			continue;
 
-		UINT boundary = original_format + dxgi_format_size(original_format);
-
-		if (element.AlignedByteOffset >= boundary) {
+		// Elements at or after the modified element's original byte offset shift by the size delta.
+		// original_offset is already a byte offset;
+		// adding the format enum to it
+		// (as this used to do) produced a meaningless boundary that moved unrelated elements.
+		if (element.AlignedByteOffset >= original_offset) {
 			element.AlignedByteOffset = static_cast<UINT>(static_cast<INT>(element.AlignedByteOffset) + size_delta);
 		}
 	}
@@ -399,9 +415,10 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	// however many conditions and properties ask for it, until something binds:
 	const ResolvedResourceScope resolved(&state);
 
-	if (!post && !state.input_layout_overrides.empty())
-		UpdateInputLayout(command_list->ini_section.c_str(), &state);
-
+	// Commit any input-layout overrides the script queued.
+	// The check used to run before RunD3D11Script on a fresh state,
+	// so input_layout_overrides was always empty and this never fired;
+	// queued overrides are applied by DrawCommand::run just before the injected draw instead.
 	RunD3D11Script(command_list, &state);
 
 	FlushD3D11ScriptState(&state);
