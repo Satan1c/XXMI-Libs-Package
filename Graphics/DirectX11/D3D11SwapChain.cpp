@@ -635,7 +635,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetDesc(DXGI_SWAP_CHAIN_D
 		if (pDesc) LogDebug("  returns Width = %d\n", pDesc->BufferDesc.Width);
 		if (pDesc) LogDebug("  returns Height = %d\n", pDesc->BufferDesc.Height);
 		if (pDesc) LogDebug("  returns Refresh rate = %f\n",
-			(float)pDesc->BufferDesc.RefreshRate.Numerator / (float)pDesc->BufferDesc.RefreshRate.Denominator);
+			static_cast<float>(pDesc->BufferDesc.RefreshRate.Numerator) / static_cast<float>(pDesc->BufferDesc.RefreshRate.Denominator));
 	}
 
 	LogDebug("  returns result = %x\n", hr);
@@ -670,7 +670,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeTarget(const DXGI_M
 	LogInfo("D3D11SwapChain::ResizeTarget(%s@%p) called\n", type_name(this), this);
 	LogInfo("  Width: %d, Height: %d\n", pNewTargetParameters->Width, pNewTargetParameters->Height);
 	LogInfo("     Refresh rate = %f\n",
-		(float)pNewTargetParameters->RefreshRate.Numerator / (float)pNewTargetParameters->RefreshRate.Denominator);
+		static_cast<float>(pNewTargetParameters->RefreshRate.Numerator) / static_cast<float>(pNewTargetParameters->RefreshRate.Denominator));
 
 	// Historically we have only forced the refresh rate when full-screen.
 	// I don't know if we ever had a good reason for that, but it
@@ -753,7 +753,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::GetFullscreenDesc(DXGI_SW
 	{
 		if (pDesc) LogInfo("  returns Windowed = %d\n", pDesc->Windowed);
 		if (pDesc) LogInfo("  returns Refresh rate = %f\n",
-			(float)pDesc->RefreshRate.Numerator / (float)pDesc->RefreshRate.Denominator);
+			static_cast<float>(pDesc->RefreshRate.Numerator) / static_cast<float>(pDesc->RefreshRate.Denominator));
 	}
 	LogInfo("  returns result = %x\n", hr);
 
@@ -962,7 +962,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::CheckColorSpaceSupport(co
 	LogInfo("D3D11SwapChain3::CheckColorSpaceSupport(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 3);
 	const HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->CheckColorSpaceSupport(ColorSpace, pColorSpaceSupport);
-	LogInfo("  ColorSpace = %d\n", (int)ColorSpace);
+	LogInfo("  ColorSpace = %d\n", static_cast<int>(ColorSpace));
 	if (hr == S_OK)
 	{
 		if (pColorSpaceSupport) LogInfo("  Support flags = 0x%08X\n", *pColorSpaceSupport);
@@ -981,7 +981,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetColorSpace1(const DXGI
 	const HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->SetColorSpace1(ColorSpace);
 	g_in_dxgi_runtime = false;
 
-	LogInfo("  ColorSpace = %d\n", (int)ColorSpace);
+	LogInfo("  ColorSpace = %d\n", static_cast<int>(ColorSpace));
 
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
@@ -997,10 +997,10 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers1(const UINT
 	const HRESULT hr = static_cast<IDXGISwapChain3*>(_orig)->ResizeBuffers1(BufferCount, Width, Height, NewFormat, SwapChainFlags, pCreationNodeMask, ppPresentQueue);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
-	LogInfo("  BufferCount = %d\n", (int)BufferCount);
-	LogInfo("  Width = %d\n", (int)Width);
-	LogInfo("  Height = %d\n", (int)Height);
-	LogInfo("  NewFormat = %d\n", (int)NewFormat);
+	LogInfo("  BufferCount = %d\n", static_cast<int>(BufferCount));
+	LogInfo("  Width = %d\n", static_cast<int>(Width));
+	LogInfo("  Height = %d\n", static_cast<int>(Height));
+	LogInfo("  NewFormat = %d\n", static_cast<int>(NewFormat));
 	LogInfo("  SwapChainFlags = 0x%08X\n", SwapChainFlags);
 	if (pCreationNodeMask)
 		LogInfo("  CreationNodeMask = 0x%08X\n", *pCreationNodeMask);
@@ -1022,8 +1022,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetHDRMetaData(const DXGI
 {
 	LogInfo("D3D11SwapChain4::SetHDRMetaData(%s@%p) called\n", type_name(this), this);
 	const HRESULT hr = static_cast<IDXGISwapChain4*>(_orig)->SetHDRMetaData(Type, Size, pMetaData);
-	LogInfo("  Type = %d\n", (int)Type);
-	LogInfo("  Size = %d\n", (int)Size);
+	LogInfo("  Type = %d\n", static_cast<int>(Type));
+	LogInfo("  Size = %d\n", static_cast<int>(Size));
 	if (pMetaData)
 		LogInfo("  MetaData ptr = %p\n", pMetaData);
 	else

@@ -988,7 +988,7 @@ void SlotRangeCopyOperation::RunFetch(CommandListState *state, unsigned first, u
 		// which postpones the element's expiration and can lazily create its resource even though nothing is written to it.
 		if (!resource && (options & ResourceCopyOptions::UNLESS_NULL)) {
 			SLOT_RANGE_LOG(state, "  %S[%d] = %s %s: source is NULL, keeping current resource\n",
-				dst.custom_resource_pool->name.c_str(), pool_first + (int)i, copy_type_name(options), slot_log_name(src, first + i).c_str());
+				dst.custom_resource_pool->name.c_str(), pool_first + static_cast<int>(i), copy_type_name(options), slot_log_name(src, first + i).c_str());
 			continue;
 		}
 

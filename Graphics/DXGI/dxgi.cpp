@@ -252,7 +252,7 @@ bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 		BufferDesc->RefreshRate.Numerator = G->config.SCREEN_REFRESH;
 		BufferDesc->RefreshRate.Denominator = 1;
 		LogInfo("->Forcing refresh rate to = %f\n",
-			(float)BufferDesc->RefreshRate.Numerator / (float)BufferDesc->RefreshRate.Denominator);
+			static_cast<float>(BufferDesc->RefreshRate.Numerator) / static_cast<float>(BufferDesc->RefreshRate.Denominator));
 	}
 	if (G->config.SCREEN_WIDTH >= 0)
 	{
@@ -284,7 +284,7 @@ static bool ForceDisplayParams(DXGI_SWAP_CHAIN_DESC* pDesc)
 	LogInfo("     Width = %d\n", pDesc->BufferDesc.Width);
 	LogInfo("     Height = %d\n", pDesc->BufferDesc.Height);
 	LogInfo("     Refresh rate = %f\n",
-		(float)pDesc->BufferDesc.RefreshRate.Numerator / (float)pDesc->BufferDesc.RefreshRate.Denominator);
+		static_cast<float>(pDesc->BufferDesc.RefreshRate.Numerator) / static_cast<float>(pDesc->BufferDesc.RefreshRate.Denominator));
 	LogInfo("     BufferCount = %d\n", pDesc->BufferCount);
 	LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 	LogInfo("     Flags = 0x%x\n", pDesc->Flags);
@@ -324,7 +324,7 @@ static bool ForceDisplayParams1(const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CH
 	if (pFullscreenDesc) {
 		LogInfo("     Windowed = %d\n", pFullscreenDesc->Windowed);
 		LogInfo("     Refresh rate = %f\n",
-			(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
+			static_cast<float>(pFullscreenDesc->RefreshRate.Numerator) / static_cast<float>(pFullscreenDesc->RefreshRate.Denominator));
 
 		if (G->config.SCREEN_FULLSCREEN > 0)
 		{
@@ -348,7 +348,7 @@ static bool ForceDisplayParams1(const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CH
 			pFullscreenDesc->RefreshRate.Numerator = G->config.SCREEN_REFRESH;
 			pFullscreenDesc->RefreshRate.Denominator = 1;
 			LogInfo("->Forcing refresh rate to = %f\n",
-				(float)pFullscreenDesc->RefreshRate.Numerator / (float)pFullscreenDesc->RefreshRate.Denominator);
+				static_cast<float>(pFullscreenDesc->RefreshRate.Numerator) / static_cast<float>(pFullscreenDesc->RefreshRate.Denominator));
 		}
 	}
 

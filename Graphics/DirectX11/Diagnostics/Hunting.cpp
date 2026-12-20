@@ -41,7 +41,7 @@ static void AnalyseFrame(void *private_data)
 	if (!device)
 		return;
 
-	if (FAILED(device->GetD3D11Context()->QueryInterface(IID_FrameAnalysisContext, (void**)&factx))) {
+	if (FAILED(device->GetD3D11Context()->QueryInterface(IID_FrameAnalysisContext, reinterpret_cast<void**>(&factx)))) {
 		LogOverlay(LOG_DIRE, "Frame Analysis Context is missing: Restart the game with hunting enabled\n");
 		return;
 	}

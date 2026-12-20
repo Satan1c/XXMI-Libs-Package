@@ -217,7 +217,7 @@ static IUnknown* _check_interface(IUnknown *unknown, REFIID riid)
 {
 	IUnknown *test;
 
-	if (SUCCEEDED(unknown->QueryInterface(riid, (void**)&test))) {
+	if (SUCCEEDED(unknown->QueryInterface(riid, reinterpret_cast<void**>(&test)))) {
 		test->Release();
 		return test;
 	}

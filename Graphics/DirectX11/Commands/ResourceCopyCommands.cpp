@@ -381,8 +381,8 @@ void ResourceCopyOperation::LogBindFlags(CommandListState* state, ResourceCopyTa
 	const D3D11_BIND_FLAG dst_bind_flags = cache.custom_resource ? cache.custom_resource->bind_flags : dst_target.BindFlags(state);
 
 	COMMAND_LIST_LOG(state, "  src bind_flags=0x%03x [%S] dst bind_flags=0x%03x [%S]\n",
-		src_bind_flags, lookup_enum_bit_names(CustomResourceBindFlagNames, (CustomResourceBindFlags)src_bind_flags).c_str(),
-		dst_bind_flags, lookup_enum_bit_names(CustomResourceBindFlagNames, (CustomResourceBindFlags)dst_bind_flags).c_str());
+		src_bind_flags, lookup_enum_bit_names(CustomResourceBindFlagNames, static_cast<CustomResourceBindFlags>(src_bind_flags)).c_str(),
+		dst_bind_flags, lookup_enum_bit_names(CustomResourceBindFlagNames, static_cast<CustomResourceBindFlags>(dst_bind_flags)).c_str());
 
 	if (!(options & ResourceCopyOptions::COPY_MASK) && (dst_bind_flags & ~src_bind_flags))
 		COMMAND_LIST_LOG(state, "  WARNING: referenced resource is missing bind flags required by destination, view creation will fail\n");

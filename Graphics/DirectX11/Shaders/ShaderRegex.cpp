@@ -494,8 +494,8 @@ bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_reg
 			buf, &output_size);
 
 	if (rc == PCRE2_ERROR_NOMEMORY) {
-		LogInfo("  NOTICE: regex replace requires a %u byte buffer\n", (unsigned)output_size);
-		LogInfo("  NOTICE: We underestimated by %u bytes and have to start over\n", (unsigned)(output_size - est_size));
+		LogInfo("  NOTICE: regex replace requires a %u byte buffer\n", static_cast<unsigned>(output_size));
+		LogInfo("  NOTICE: We underestimated by %u bytes and have to start over\n", static_cast<unsigned>(output_size - est_size));
 		LogInfo("  NOTICE: What kind of crazy are you doing to get down this code path?\n");
 		LogInfo("  NOTICE: You didn't inject a matrix inverse or two in assembly did you?\n");
 		LogInfo("  NOTICE: Once more, with passion!\n");

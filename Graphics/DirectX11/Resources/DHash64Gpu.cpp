@@ -366,13 +366,13 @@ HRESULT DHash64Gpu::ComputeHash(
 
     if (FAILED(hr))
     {
-        LogDebug("DHash64Gpu::ComputeHash: CheckFormatSupport failed: 0x%08X\n", (UINT)hr);
+        LogDebug("DHash64Gpu::ComputeHash: CheckFormatSupport failed: 0x%08X\n", static_cast<UINT>(hr));
         return hr;
     }
 
     if (!(support & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE))
     {
-        LogDebug("DHash64Gpu::ComputeHash: Format does not support shader sampling: %u\n", (UINT)format);
+        LogDebug("DHash64Gpu::ComputeHash: Format does not support shader sampling: %u\n", static_cast<UINT>(format));
     }
 
     hr = mOrigDevice1->CreateShaderResourceView(texture, &srvDesc, mipSrv.GetAddressOf());
