@@ -368,8 +368,18 @@ struct ShaderModelCacheEntry {
 	std::string shaderModel;
 };
 
+// The packed ShaderRegex cache is used only while cache_shaders is on;
+// disable_shader_regex_cache then turns it off for diagnostics.
+// Reads and writes share this so they cannot disagree:
+inline bool shader_regex_cache_enabled(const bool cache_shaders, const bool disable_regex_cache)
+{
+	return cache_shaders && !disable_regex_cache;
+}
+
 struct ShaderState
 {
+	static constexpr uint64_t DEFAULT_SHADER_CACHE_READ_AHEAD = 128 * 1024;
+
 	wchar_t SHADER_PATH[PATH_CAPACITY]{};
 	wchar_t SHADER_CACHE_PATH[PATH_CAPACITY]{};
 	int EXPORT_HLSL = 0;		// 0=off, 1=HLSL only, 2=HLSL+OriginalASM, 3= HLSL+OriginalASM+recompiledASM
@@ -377,6 +387,8 @@ struct ShaderState
 	bool EXPORT_FIXED = false;
 	bool EXPORT_BINARY = false;
 	bool CACHE_SHADERS = false;
+	uint64_t SHADER_CACHE_READ_AHEAD = DEFAULT_SHADER_CACHE_READ_AHEAD;	// bytes; the ini loader always sets it
+	bool DISABLE_REGEX_CACHE = false;
 	bool DumpUsage = false;
 	bool assemble_signature_comments{};
 	bool disassemble_undecipherable_custom_data{};

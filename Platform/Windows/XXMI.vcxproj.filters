@@ -52,6 +52,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp">
       <Filter>COM Wrappers</Filter>
     </ClCompile>
@@ -358,6 +361,9 @@
     <ClCompile Include="..\..\Core\PoolIndex.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\ShaderCacheFormat.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Commands\ScriptCommands.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -431,6 +437,9 @@
       <Filter>Third-Party Dependencies\WindowsSDK</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.h">
@@ -710,6 +719,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ShaderText.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderCacheFormat.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\State\CoreState.h">

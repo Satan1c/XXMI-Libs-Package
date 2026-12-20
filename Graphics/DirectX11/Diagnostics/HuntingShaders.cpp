@@ -15,6 +15,7 @@
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
+#include "Graphics/DirectX11/Shaders/ShaderCache.h"
 
 //--------------------------------------------------------------------------------------------------
 
@@ -61,6 +62,8 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 		LogInfo("    error storing marked shader to %S\n", fullName);
 		return false;
 	}
+
+	ShaderFixesIndexAdd(fullName);
 
 	if (tagline)
 		fprintf_s(f, "%S\n", tagline->c_str());
@@ -131,6 +134,7 @@ static bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 	}
 
 	LogInfoW(L"    storing patched shader to %s\n", fullName);
+	ShaderFixesIndexAdd(fullName);
 
 	fwrite(hlslText->c_str(), 1, hlslText->size(), fw);
 
@@ -844,6 +848,8 @@ void ReloadFixes(void *private_data)
 
 		for (ShaderReloadMap::iterator iter = G->shaders_d3d11.mReloadedShaders.begin(); iter != G->shaders_d3d11.mReloadedShaders.end(); iter++)
 			iter->second.found = false;
+
+		RebuildShaderFixesIndex();
 
 		// Strict file name format, to allow renaming out of the way.
 		// "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt" Will still blow up if the first characters are not hex.

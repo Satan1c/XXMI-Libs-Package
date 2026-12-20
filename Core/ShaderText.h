@@ -1,8 +1,206 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <cwctype>
+#include <mutex>
 #include <string>
+#include <string_view>
+#include <unordered_set>
 #include <vector>
+
+// Shared enumeration of the D3D11 shader stages, used as the bounded,
+// iterable key space for per-stage cache data (records, per-model regex hashes,
+// etc).
+// The underlying type is kept to a single byte so it can be stored in on-disk records without changing their layout.
+
+
+namespace xxmi::core {
+
+enum class ShaderStage : uint8_t {
+	VS,
+	HS,
+	DS,
+	GS,
+	PS,
+	CS,
+	COUNT,            // number of valid stages; keep before INVALID
+	INVALID = 0xff,
+};
+
+struct ShaderStageInfo {
+	const wchar_t *label;        // "vs", "hs", ... (cache types, overrides)
+	wchar_t letter;              // 'v', 'h', ... ([CustomShader] compile keys)
+	const char *model_prefix;    // shader model string prefix (ps_5_0, ...)
+	uint32_t dxbc_type;          // DXBC SHEX/SHDR version token type field
+};
+
+// Order must match ShaderStage exactly so the table can be indexed by stage.
+inline constexpr ShaderStageInfo shader_stage_info[] = {
+	{.label = L"vs", .letter = L'v', .model_prefix = "vs", .dxbc_type = 1},
+	{.label = L"hs", .letter = L'h', .model_prefix = "hs", .dxbc_type = 3},
+	{.label = L"ds", .letter = L'd', .model_prefix = "ds", .dxbc_type = 4},
+	{.label = L"gs", .letter = L'g', .model_prefix = "gs", .dxbc_type = 2},
+	{.label = L"ps", .letter = L'p', .model_prefix = "ps", .dxbc_type = 0},
+	{.label = L"cs", .letter = L'c', .model_prefix = "cs", .dxbc_type = 5},
+};
+
+static_assert(std::size(shader_stage_info) == static_cast<size_t>(ShaderStage::COUNT),
+		"shader_stage_info must be indexed by ShaderStage");
+
+// Fallback row for ShaderStage::INVALID so callers can ask for metadata about an unknown stage without doing their own bounds checking:
+inline const ShaderStageInfo &shader_stage_info_at(const ShaderStage stage)
+{
+	static constexpr ShaderStageInfo invalid = {.label = L"xx", .letter = 0, .model_prefix = "xx", .dxbc_type = 0xffffffff};
+	const auto i = static_cast<size_t>(stage);
+	return i < static_cast<size_t>(ShaderStage::COUNT) ? shader_stage_info[i] : invalid;
+}
+
+// The labels are plain ASCII, so fold case by hand:
+// the CRT's _wcsicmp is not available to the portable build.
+inline bool shader_stage_label_equals(const wchar_t *a, const wchar_t *b)
+{
+	for (; *a && *b; a++, b++) {
+		const wchar_t ca = *a >= L'A' && *a <= L'Z' ? *a + (L'a' - L'A') : *a;
+		const wchar_t cb = *b >= L'A' && *b <= L'Z' ? *b + (L'a' - L'A') : *b;
+		if (ca != cb)
+			return false;
+	}
+	return *a == *b;
+}
+
+inline ShaderStage shader_stage_from_label(const wchar_t *label)
+{
+	if (label) {
+		for (size_t i = 0; i < static_cast<size_t>(ShaderStage::COUNT); i++)
+			if (shader_stage_label_equals(label, shader_stage_info[i].label))
+				return static_cast<ShaderStage>(i);
+	}
+	return ShaderStage::INVALID;
+}
+
+inline ShaderStage shader_stage_from_letter(const wchar_t letter)
+{
+	for (size_t i = 0; i < static_cast<size_t>(ShaderStage::COUNT); i++)
+		if (shader_stage_info[i].letter == letter)
+			return static_cast<ShaderStage>(i);
+	return ShaderStage::INVALID;
+}
+
+// Named for the DXBC version token's type subfield, not DXIL:
+// this is read out of the shader bytecode itself by get_shader_model_from_bytecode().
+inline ShaderStage shader_stage_from_dxbc_type(const uint32_t type)
+{
+	for (size_t i = 0; i < static_cast<size_t>(ShaderStage::COUNT); i++)
+		if (shader_stage_info[i].dxbc_type == type)
+			return static_cast<ShaderStage>(i);
+	return ShaderStage::INVALID;
+}
+
+} // namespace xxmi::core
+
+// Index of the file names in the ShaderFixes directory:
+// shader creation skips file system probes for shaders with no replacement.
+
+
+namespace xxmi::core {
+
+// Every member takes `lock_`, a leaf lock: nothing else is acquired while it is held,
+// so callers may hold any other lock.
+class ShaderFixesIndex {
+public:
+	// Call before listing the directory, then finish with Rebuild() or Invalidate().
+	// Files added in between are kept: the listing may predate them.
+	// Rebuilds are counted, so overlapping ones are safe.
+	void BeginRebuild()
+	{
+		const std::lock_guard lock(lock_);
+		rebuilds_in_progress_++;
+	}
+
+	// The names of the directory's files, without their path.
+	// An empty or failed scan is not the same as an empty directory:
+	// use Invalidate() when the directory could not be listed.
+	void Rebuild(const std::vector<std::wstring> &file_names)
+	{
+		std::unordered_set<std::wstring> names;
+		for (const std::wstring &file_name : file_names)
+			names.insert(Key(file_name));
+
+		const std::lock_guard lock(lock_);
+		valid_ = true;
+		names_ = std::move(names);
+		names_.insert(pending_adds_.begin(), pending_adds_.end());
+		EndRebuildLocked();
+	}
+
+	// Callers then probe the file system as before.
+	void Invalidate()
+	{
+		const std::lock_guard lock(lock_);
+		valid_ = false;
+		names_.clear();
+		EndRebuildLocked();
+	}
+
+	size_t Size() const
+	{
+		const std::lock_guard lock(lock_);
+		return names_.size();
+	}
+
+	// 'path' is a file inside the directory; only its file name is looked up.
+	// Reports true while the index is invalid.
+	bool MayContain(const std::wstring_view path) const
+	{
+		const std::wstring key = Key(path);
+
+		const std::lock_guard lock(lock_);
+		return !valid_ || names_.contains(key);
+	}
+
+	// Record a file that was just written into the directory.
+	void Add(const std::wstring_view path)
+	{
+		std::wstring key = Key(path);
+
+		const std::lock_guard lock(lock_);
+		if (rebuilds_in_progress_)
+			pending_adds_.push_back(key);
+		if (valid_)
+			names_.insert(std::move(key));
+	}
+
+	// Windows file names are case-insensitive.
+	static std::wstring Key(const std::wstring_view path)
+	{
+		const size_t leaf = path.find_last_of(L"\\/");
+		std::wstring key(leaf == std::wstring_view::npos ? path : path.substr(leaf + 1));
+
+		for (wchar_t &c : key)
+			c = static_cast<wchar_t>(std::towlower(c));
+
+		return key;
+	}
+
+private:
+	// The adds stay listed until the last rebuild in progress ends:
+	// every one of those rebuilds may have scanned before them.
+	void EndRebuildLocked()
+	{
+		if (rebuilds_in_progress_ && --rebuilds_in_progress_ == 0)
+			pending_adds_.clear();
+	}
+
+	mutable std::mutex lock_;
+	bool valid_ = false;
+	std::unordered_set<std::wstring> names_;
+	unsigned rebuilds_in_progress_ = 0;
+	std::vector<std::wstring> pending_adds_;
+};
+
+} // namespace xxmi::core
 
 // Shader-assembly text transforms moved from Graphics/DirectX11/Shaders/ShaderRegex.cpp.
 // std::string only: no pcre2, no D3D. LogInfo calls dropped.

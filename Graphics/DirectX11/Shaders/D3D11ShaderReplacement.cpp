@@ -11,6 +11,7 @@
 #include "HLSLDecompiler/DecompileHLSL.h"
 #include "D3D_Shaders/stdafx.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
+#include "Graphics/DirectX11/Shaders/ShaderCache.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 
 // For any given vertex or pixel shader from the ShaderFixes folder,
@@ -209,12 +210,12 @@ static bool LoadBinaryShaders(__in UINT64 hash, const wchar_t *pShaderType,
 	wchar_t path[MAX_PATH];
 
 	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->shaders.SHADER_PATH, hash, pShaderType);
-	if (LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp))
+	if (ShaderFixesMayContain(path) && LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp))
 		return true;
 
 	// If we can't find an HLSL compiled version, look for ASM assembled one.
 	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->shaders.SHADER_PATH, hash, pShaderType);
-	return LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp);
+	return ShaderFixesMayContain(path) && LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp);
 }
 
 
@@ -230,7 +231,9 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 	string shaderModel;
 
 	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->shaders.SHADER_PATH, hash, pShaderType);
-	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	f = ShaderFixesMayContain(path)
+		? CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)
+		: INVALID_HANDLE_VALUE;
 	if (f != INVALID_HANDLE_VALUE)
 	{
 		LogInfo("    Replacement shader found. Loading replacement HLSL code.\n");
@@ -319,6 +322,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 				if (fw)
 				{
 					LogInfo("    storing compiled shader to %S\n", path);
+					ShaderFixesIndexAdd(path);
 					fwrite(pCode, 1, pCodeSize, fw);
 					fclose(fw);
 
@@ -362,7 +366,9 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 	string shaderModel;
 
 	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.txt", G->shaders.SHADER_PATH, hash, pShaderType);
-	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	f = ShaderFixesMayContain(path)
+		? CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)
+		: INVALID_HANDLE_VALUE;
 	if (f != INVALID_HANDLE_VALUE)
 	{
 		LogInfo("    Replacement ASM shader found. Assembling replacement ASM code.\n");
@@ -417,6 +423,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 						if (fw)
 						{
 							LogInfoW(L"    storing reassembled binary to %s\n", path);
+							ShaderFixesIndexAdd(path);
 							fwrite(byteCode.data(), 1, byteCode.size(), fw);
 							fclose(fw);
 
@@ -473,7 +480,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	// Skip?
 	swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_bad.txt", G->shaders.SHADER_PATH, hash, shaderType);
-	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES) {
+	if (ShaderFixesMayContain(val) && GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES) {
 		LogInfo("    skipping shader marked bad. %S\n", val);
 		return false;
 	}
@@ -485,7 +492,8 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		swprintf_s(val, MAX_PATH, L"%ls\\%016llx-%ls_replace.txt", G->shaders.SHADER_PATH, hash, shaderType);
 
 	// If we can open the file already, it exists, and thus we should skip doing this slow operation again.
-	if (GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES)
+	// With EXPORT_HLSL the file is in ShaderCache, which the ShaderFixes index does not cover.
+	if ((G->shaders.EXPORT_HLSL >= 1 || ShaderFixesMayContain(val)) && GetFileAttributes(val) != INVALID_FILE_ATTRIBUTES)
 		return false;
 
 	// Disassemble old shader for fixing.
@@ -521,6 +529,9 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		}
 
 		LogInfo("    storing patched shader to %S\n", val);
+		if (G->shaders.EXPORT_HLSL < 1)
+			ShaderFixesIndexAdd(val);
+
 		// Save decompiled HLSL code to that new file.
 		fwrite(decompiledCode.c_str(), 1, decompiledCode.size(), fw);
 

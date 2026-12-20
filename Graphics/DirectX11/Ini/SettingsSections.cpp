@@ -11,6 +11,7 @@
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
+#include "Graphics/DirectX11/Shaders/ShaderCache.h"
 
 #include <vector>
 
@@ -82,6 +83,25 @@ void LoadDeviceGlobals()
 // Cross-cluster loader: the one place a loader interleaves shaders, resources and runtime writes.
 // Source order is preserved on purpose,
 // so the writes keep their original positions among each other rather than grouping per cluster.
+// Read-ahead target for the packed cache blob, in bytes. 0 disables it.
+// Clamped here as well as at the read site so a bad value is rejected once, rather than silently on every read.
+static void LoadShaderCacheReadAhead()
+{
+	int read_ahead = GetIniInt(L"Rendering", L"shader_cache_read_ahead", static_cast<int>(BlobStore::read_ahead_default()), nullptr);
+
+	if (read_ahead < 0) {
+		LogWarning("shader_cache_read_ahead: %d is negative, using 0 (read-ahead off)\n", read_ahead);
+		read_ahead = 0;
+	}
+
+	const uint64_t clamped = BlobStore::clamp_read_ahead(static_cast<uint64_t>(read_ahead));
+
+	if (clamped != static_cast<uint64_t>(read_ahead))
+		LogWarning("shader_cache_read_ahead: %d exceeds the %Iu byte maximum, clamping\n",
+				read_ahead, BlobStore::read_ahead_max());
+	G->shaders.SHADER_CACHE_READ_AHEAD = clamped;
+}
+
 void LoadRenderingGlobals()
 {
 	wchar_t setting[MAX_PATH];
@@ -105,6 +125,7 @@ void LoadRenderingGlobals()
 		}
 		// Create directory?
 		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
+		RebuildShaderFixesIndex();
 	}
 	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
 	{
@@ -122,6 +143,9 @@ void LoadRenderingGlobals()
 	}
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
+	G->shaders.DISABLE_REGEX_CACHE = GetIniBool(L"Rendering", L"disable_shader_regex_cache", false, nullptr);
+
+	LoadShaderCacheReadAhead();
 
 	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, nullptr);
 	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, nullptr);
