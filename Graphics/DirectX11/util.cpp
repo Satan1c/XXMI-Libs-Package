@@ -1,5 +1,4 @@
 #include "Graphics/DirectX11/util.h"
-
 #include <sddl.h>
 #include <io.h>
 #include <fcntl.h>
@@ -8,12 +7,13 @@
 #include <chrono>
 #include <cstdlib>
 #include <exception>
-
 #include "Core/Text.h"
-
 // FIXME: Move any dependencies from these headers into common:
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/D3D11Context.h"
+#include <windows.h>
+#include "Platform/Windows/Os/System.h"
+#include "Core/Logging/log.h"
 
 // This critical section must be held to avoid race conditions when creating any resource.
 // The nvapi functions used to set the resource creation mode affect global state.
@@ -154,7 +154,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 	return 0;
 }
 
-void set_file_last_write_time(wchar_t *path, const FILETIME *ftWrite, DWORD flags)
+void set_file_last_write_time(const wchar_t *path, const FILETIME *ftWrite, DWORD flags)
 {
 	HANDLE f;
 
@@ -752,4 +752,48 @@ bool iequals(std::string_view a, std::string_view b) noexcept
 	}
 
 	return true;
+}
+
+std::wstring install_directory()
+{
+	std::wstring path(MAX_PATH, L'\0');
+
+	for (;;) {
+		const DWORD length = GetModuleFileName(migoto_handle, path.data(), static_cast<DWORD>(path.size()));
+
+		if (!length)
+			return {};
+
+		if (length < path.size()) {
+			path.resize(length);
+			return std::wstring(xxmi::directory_part(path));
+		}
+
+		// The path was cut to fit the buffer; retry with a larger one.
+		if (path.size() >= MAX_WIDE_PATH)
+			return {};
+
+		path.resize(path.size() * 2);
+	}
+}
+
+std::wstring install_path(std::initializer_list<std::wstring_view> parts)
+{
+	std::wstring path = install_directory();
+
+	for (const std::wstring_view part : parts)
+		path += part;
+
+	return path;
+}
+
+bool check_path_length(const std::wstring &path, const wchar_t *what, size_t reserve)
+{
+	if (xxmi::fits_path_buffer(path.size() + reserve, MAX_PATH))
+		return true;
+
+	LogOverlayW(LOG_WARNING, L"Path for %ls is too long (%zu characters, the limit is %zu): %ls\n",
+			what, path.size(), MAX_PATH - 1 - reserve, path.c_str());
+
+	return false;
 }
