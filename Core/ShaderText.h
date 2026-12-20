@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -85,7 +87,16 @@ inline unsigned get_dcl_temps(const std::string *asm_text)
 	if (!find_dcl_temps(asm_text, &dcl_temps))
 		return 0;
 
-	return static_cast<unsigned>(std::stoul(asm_text->substr(dcl_temps + 10, 4)));
+	const size_t digits_start = std::min(dcl_temps + 11, asm_text->size());
+	const size_t digits_end = std::min(digits_start + 4, asm_text->size());
+	unsigned count = 0;
+
+	// A malformed count is treated as no dcl_temps; std::stoul would throw out of the hook.
+	const auto parsed = std::from_chars(asm_text->data() + digits_start, asm_text->data() + digits_end, count);
+	if (parsed.ec != std::errc())
+		return 0;
+
+	return count;
 }
 
 inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)
