@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cassert>
 #include <mutex>
+#include "Core/Values.h"
 #include "Script/Commands/TargetParse.h"
 #include <algorithm>
 #include <cmath>
@@ -523,6 +524,28 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 	}
 }
 
+namespace {
+
+// The slot is an expression, so it is only known at run time;
+// an out of range value reads as "not declared" and warns once rather than every draw.
+bool read_slot_id(CommandListState *state, ShaderTarget &shader_target, const size_t slot_count, size_t *slot_id)
+{
+	static bool warned = false;
+
+	if (slot_from_float(shader_target.member_args[0].GetValue(state), slot_count, slot_id))
+		return true;
+
+	if (!warned) {
+		warned = true;
+		LogOverlay(LOG_WARNING, "WARNING: Shader slot out of range (valid slots are 0-%zu), reading as not declared\n",
+				slot_count - 1);
+	}
+
+	return false;
+}
+
+}
+
 float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 {
 	const xxmi::d3d11::D3D11Context *mContext = state->mContext;
@@ -581,19 +604,23 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 		return 0.0;  // Safety check, should never happen;
 	}
 
-	UINT slot_id = (UINT)shader_target.member_args[0].GetValue(state);
-
 	switch (shader_target.evaluation_mode)
 	{
 	case ShaderTargetEvaluationMode::DCL_CB_TYPE:
 	{
-		ShaderConstantBuffer& cb = it->second.constant_buffers[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, it->second.constant_buffers.size(), &slot_id))
+			return -1.0;
 
-		return static_cast<float>(cb.type);
+		return (float)it->second.constant_buffers[slot_id].type;
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_SIZE:
 	{
-		ShaderConstantBuffer& cb = it->second.constant_buffers[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, it->second.constant_buffers.size(), &slot_id))
+			return -1.0;
+
+		const ShaderConstantBuffer& cb = it->second.constant_buffers[slot_id];
 
 		if (cb.type == ShaderConstantBufferType::NONE)
 			return -1.0;  // Negative one means CB is not declared for this slot.
@@ -602,13 +629,19 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_TYPE:
 	{
-		ShaderResource& t = it->second.resources[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, it->second.resources.size(), &slot_id))
+			return -1.0;
 
-		return static_cast<float>(t.type);
+		return (float)it->second.resources[slot_id].type;
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_STRIDE:
 	{
-		ShaderResource& t = it->second.resources[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, it->second.resources.size(), &slot_id))
+			return -1.0;
+
+		const ShaderResource& t = it->second.resources[slot_id];
 
 		if (t.type == ShaderResourceType::NONE)
 			return -1.0;  // Negative one means SRV is not declared for this slot.
@@ -617,7 +650,11 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_DIMENSION:
 	{
-		ShaderResource& t = it->second.resources[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, it->second.resources.size(), &slot_id))
+			return -1.0;
+
+		const ShaderResource& t = it->second.resources[slot_id];
 
 		if (t.type == ShaderResourceType::NONE)
 			return -1.0;  // Negative one means SRV is not declared for this slot.

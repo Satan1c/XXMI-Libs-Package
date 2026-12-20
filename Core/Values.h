@@ -1,6 +1,7 @@
 #pragma once
 
 #include <type_traits>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -21,6 +22,22 @@ static_assert(sizeof(Float4) == 4 * sizeof(float));
 static_assert(alignof(Float4) == alignof(float));
 static_assert(std::is_standard_layout_v<Float4>);
 static_assert(std::is_trivially_copyable_v<Float4>);
+
+}
+
+namespace xxmi {
+
+// Slot numbers come from ini expressions, so they can be negative, NaN or huge.
+// A plain (UINT) cast of those is undefined, and the result indexes fixed-size tables.
+inline bool slot_from_float(const float value, const size_t slot_count, size_t *slot)
+{
+	if (!std::isfinite(value) || value < 0.0f || value >= static_cast<float>(slot_count))
+		return false;
+
+	*slot = static_cast<size_t>(value);
+
+	return true;
+}
 
 }
 
