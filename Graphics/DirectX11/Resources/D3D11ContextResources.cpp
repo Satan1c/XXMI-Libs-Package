@@ -126,12 +126,15 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 	bool write = false, read = false, deny = false;
 	bool track_texture_state = false;
 	Profiling::State profiling_state;
+	Profiling::Overhead *profiling_path = nullptr;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
 
-	if (FAILED(map_hr) || !pResource || !pMappedResource || !pMappedResource->pData)
+	if (FAILED(map_hr) || !pResource || !pMappedResource || !pMappedResource->pData) {
+		profiling_path = &Profiling::map_early_out_overhead;
 		goto out_profile;
+	}
 
 	switch (MapType) {
 		case D3D11_MAP_READ_WRITE:
@@ -148,12 +151,18 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 			// (necessary for FC4), so we still go ahead and track the mapping.
 			// We might actually be able to get rid of diverting altogether for all these and only use tracking - seems like it might be safe to read from all these IO mapped addresses,
 			// but not sure about performance or if there might be any unintended consequences like uninitialised data:
-			divert = track = MapTrackResourceHashUpdate(pResource, Subresource);
+			{
+				const Profiling::ScopedTimer timer(&Profiling::map_track_hash_overhead);
+				divert = track = MapTrackResourceHashUpdate(pResource, Subresource);
+			}
 			break;
 
 		case D3D11_MAP_READ:
 			read = divertable = true;
-			divert = deny = MapDenyCPURead(pResource, Subresource, MapType, MapFlags, pMappedResource);
+			{
+				const Profiling::ScopedTimer timer(&Profiling::map_deny_read_overhead);
+				divert = deny = MapDenyCPURead(pResource, Subresource, MapType, MapFlags, pMappedResource);
+			}
 			break;
 	}
 
@@ -172,11 +181,15 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 
 	// Divert CB or IB or VB buffer for use in region hashes system cache.
 	// Data will be copied during TrackAndDivertUnmap from allocated replacement.
-	if (!divert && G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
+	if (!divert && G->resources.cache_resource_data != DataCacheBindFlags::INVALID) {
+		const Profiling::ScopedTimer timer(&Profiling::map_region_hashes_overhead);
 		divert = MapTrackRegionHashes(pResource, MapType, &dim);
+	}
 
-	if (!track && !divert && !track_texture_state)
+	if (!track && !divert && !track_texture_state) {
+		profiling_path = &Profiling::map_early_out_overhead;
 		goto out_profile;
+	}
 
 	map_info = &mMappedResources[pResource][Subresource];
 
@@ -219,14 +232,18 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 			goto out_profile;
 	}
 
-	replace = malloc(map_info->size);
-	if (!replace) {
-		LogInfo("TrackAndDivertMap out of memory\n");
-		goto out_profile;
-	}
+	{
+		const Profiling::ScopedTimer timer(&Profiling::map_divert_copy_overhead);
 
-	if (read && !deny)
-		memcpy(replace, pMappedResource->pData, map_info->size);
+		replace = malloc(map_info->size);
+		if (!replace) {
+			LogInfo("TrackAndDivertMap out of memory\n");
+			goto out_profile;
+		}
+
+		if (read && !deny)
+			memcpy(replace, pMappedResource->pData, map_info->size);
+	}
 
 	map_info->orig_pData = pMappedResource->pData;
 	map_info->map.pData = replace;
@@ -234,7 +251,7 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 
 out_profile:
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
-		Profiling::end(&profiling_state, &Profiling::map_overhead);
+		Profiling::end(&profiling_state, &Profiling::map_overhead, profiling_path);
 }
 
 void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_t size, bool* deallocate_diverted_memory)
@@ -265,6 +282,7 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, const UINT Subresource)
 {
 	Profiling::State profiling_state;
+	Profiling::Overhead *profiling_path = &Profiling::unmap_early_out_overhead;
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::start(&profiling_state);
@@ -278,16 +296,23 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, c
 		if (subresource_it != resource_it->second.end())
 		{
 			const MappedResourceInfo* map_info = &subresource_it->second;
+			profiling_path = nullptr;
 
 			bool deallocate_diverted_memory = true;
 
-			if ((map_info->bind_flags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0)
+			if ((map_info->bind_flags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) != 0) {
+				const Profiling::ScopedTimer timer(&Profiling::unmap_data_cache_overhead);
 				UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
+			}
 
-			if (G->resources.track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
+			if (G->resources.track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable) {
+				const Profiling::ScopedTimer timer(&Profiling::unmap_rehash_overhead);
 				UpdateResourceHashFromCPU(pResource, map_info->map.pData, map_info->map.RowPitch, map_info->map.DepthPitch);
+			}
 
 			if (map_info->orig_pData) {
+				const Profiling::ScopedTimer timer(&Profiling::unmap_copy_back_overhead);
+
 				if (map_info->mapped_writable)
 					memcpy(map_info->orig_pData, map_info->map.pData, map_info->size);
 
@@ -300,6 +325,8 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, c
 			// Treat it as an upload to this subresource.
 			if (map_info->tracks_texture_subresource && map_info->mapped_writable)
 			{
+				const Profiling::ScopedTimer timer(&Profiling::unmap_texture_state_overhead);
+
 				const bool discard = map_info->map_type == D3D11_MAP_WRITE_DISCARD;
 
 				// Map doesn't tell us which pixels/bytes were written.
@@ -317,7 +344,7 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, c
 	}
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
-		Profiling::end(&profiling_state, &Profiling::map_overhead);
+		Profiling::end(&profiling_state, &Profiling::map_overhead, profiling_path);
 }
 
 STDMETHODIMP xxmi::d3d11::D3D11Context::Map(THIS_

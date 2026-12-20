@@ -502,6 +502,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h">
       <Filter>Overlay</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Platform\Windows\Profiling\ScopedPhaseTimer.h">
+      <Filter>Platform\Windows\Profiling</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Logging\log.h">
       <Filter>Core\Logging</Filter>
     </ClInclude>
@@ -857,6 +860,15 @@
     </Filter>
     <Filter Include="Composition Root">
       <UniqueIdentifier>{b98d27f7-c882-39e1-a379-de627973ab7c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Platform">
+      <UniqueIdentifier>{1F7F8BF3-E691-56A2-930A-6581BECF0287}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Platform\Windows">
+      <UniqueIdentifier>{1EF2A1B2-DF24-5EEA-A933-17B808BED756}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Platform\Windows\Profiling">
+      <UniqueIdentifier>{CEB457DF-E03F-5D96-9489-548A8E50046F}</UniqueIdentifier>
     </Filter>
     <Filter Include="Core\Logging">
       <UniqueIdentifier>{E31B4A5B-D30D-5944-9432-1C68050EFCA4}</UniqueIdentifier>

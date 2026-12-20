@@ -54,6 +54,7 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 
 static CustomResource* ParseResourceSection(const wchar_t* section_name, const wchar_t* resource_id_suffix)
 {
+	const AccumulatedPhaseTimer::Slice slice(reload_sub_timers.resource_parse);
 	const wstring resource_id = xxmi::ResourceSectionId(section_name, resource_id_suffix);
 
 	// Empty Resource sections are valid (think of them as a sort of variable declaration),
@@ -65,7 +66,10 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 
 	xxmi::DxgiFormatCode runtime_format = static_cast<xxmi::DxgiFormatCode>(custom_resource->format);
 	xxmi::ParseResourceSectionDesc(section_name, custom_resource->ini_desc, runtime_format,
-		resolve_section_filename,
+		[](const wchar_t *section, const wchar_t *filename) {
+			const AccumulatedPhaseTimer::Slice lookup_slice(reload_sub_timers.resource_file_lookup);
+			return resolve_section_filename(section, filename);
+		},
 		[](wchar_t *option) { LogOverlayW(LOG_WARNING, L"WARNING: Unknown option: %s\n", option); },
 		[](const std::string &message) { IniWarning("%s", message.c_str()); });
 	custom_resource->format = static_cast<DXGI_FORMAT>(runtime_format);
@@ -515,9 +519,13 @@ static const xxmi::TextureOverrideParsePolicy texture_override_parse_policy = {
 
 static void parse_texture_override_common(const wchar_t *id, TextureOverride *override, bool register_command_lists)
 {
-	if (!xxmi::ParseTextureOverrideCommon(id, override, G->resources.allow_buffer_resize, texture_override_parse_policy))
-		return;
+	{
+		const AccumulatedPhaseTimer::Slice getters_slice(reload_sub_timers.texture_override_getters);
+		if (!xxmi::ParseTextureOverrideCommon(id, override, G->resources.allow_buffer_resize, texture_override_parse_policy))
+			return;
+	}
 
+	const AccumulatedPhaseTimer::Slice command_list_slice(reload_sub_timers.texture_override_command_list);
 	ParseCommandList(id, &override->command_list, &override->post_command_list, xxmi::TextureOverrideIniKeys, register_command_lists);
 }
 
@@ -609,19 +617,26 @@ static void parse_hashed_texture_override(const wchar_t *id, const uint32_t hash
 {
 	TextureOverride *override;
 
-	G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
-	override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
-	override->ini_section = id;
+	{
+		const AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_register);
+		G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
+		override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
+		override->ini_section = id;
+	}
 
 	// Important that we do *not* register the command lists yet:
 	parse_texture_override_common(id, override, false);
 
-	// Warn if same hash is used two or more times in sections that do not have a draw context match or match_priority:
-	warn_if_duplicate_texture_hash(override, hash);
+	{
+		const AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_register);
 
-	// Record the largest `override_byte_width` value for the hash.
-	if (override->override_byte_width != -1) {
-		index_byte_width_override(override, hash, max_byte_width_map);
+		// Warn if same hash is used two or more times in sections that do not have a draw context match or match_priority:
+		warn_if_duplicate_texture_hash(override, hash);
+
+		// Record the largest `override_byte_width` value for the hash.
+		if (override->override_byte_width != -1) {
+			index_byte_width_override(override, hash, max_byte_width_map);
+		}
 	}
 }
 
@@ -675,9 +690,14 @@ void ParseTextureOverrideSections()
 
 		LogInfo("[%S]\n", id);
 
-		hash = static_cast<uint32_t>(GetIniHash(id, L"Hash", 0, &found));
+		bool has_fuzzy_match_keys;
+		{
+			const AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
+			hash = static_cast<uint32_t>(GetIniHash(id, L"Hash", 0, &found));
+			has_fuzzy_match_keys = xxmi::TextureOverrideHasFuzzyKeys(ini_sections, id);
+		}
 		if (!found) {
-			if (xxmi::TextureOverrideHasFuzzyKeys(ini_sections, id)) {
+			if (has_fuzzy_match_keys) {
 				parse_texture_override_fuzzy_match(id);
 				continue;
 			}
@@ -686,11 +706,13 @@ void ParseTextureOverrideSections()
 			continue;
 		}
 
-		if (xxmi::TextureOverrideHasFuzzyKeys(ini_sections, id))
+		if (has_fuzzy_match_keys)
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);
 
 		parse_hashed_texture_override(id, hash, max_byte_width_map);
 	}
+
+	const AccumulatedPhaseTimer::Slice finish_slice(reload_sub_timers.texture_override_finish);
 
 	// Apply the largest per-hash buffer size overridesto all relevant TextureOverride sections.
 	update_byte_width_overrides(max_byte_width_map);

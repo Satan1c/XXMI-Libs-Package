@@ -3,6 +3,7 @@
 #include "Graphics/DirectX11/IniHandler.h"
 #include "Script/Ini/IniDocument.h"
 #include "Core/Logging/log.h"
+#include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
 #include <string>
 #include <unordered_set>
 #include "Graphics/DirectX11/Commands/CommandList.h"
@@ -39,6 +40,41 @@ extern bool ini_warned;
 } while (0)
 
 extern const xxmi::IniParsePolicy ini_parse_policy;
+
+// Reset when a config load starts and logged when it ends,
+// so each reload reports its own sub-phases.
+struct ReloadSubPhaseTimers {
+	AccumulatedPhaseTimer include_find_calls{"include find calls", "calls"};
+	AccumulatedPhaseTimer include_exclude_match{"include exclude matching", "entries"};
+	AccumulatedPhaseTimer resource_file_lookup{"Resource file lookup", "files"};
+	AccumulatedPhaseTimer resource_parse{"Resource parse excluding file lookup", "sections"};
+	AccumulatedPhaseTimer texture_override_hash{"TextureOverride hash and fuzzy key check", "calls"};
+	AccumulatedPhaseTimer texture_override_getters{"TextureOverride common getters", "calls"};
+	AccumulatedPhaseTimer texture_override_command_list{"TextureOverride command list", "calls"};
+	AccumulatedPhaseTimer texture_override_register{"TextureOverride registration", "calls"};
+	AccumulatedPhaseTimer texture_override_finish{"TextureOverride sort and register lists", "calls"};
+	AccumulatedPhaseTimer command_list_parse{"command list parse", "lists"};
+	AccumulatedPhaseTimer command_list_compile{"command list parser chain", "lists"};
+
+	void Log()
+	{
+		resource_parse.Exclude(resource_file_lookup);
+
+		include_find_calls.Log();
+		include_exclude_match.Log();
+		resource_file_lookup.Log();
+		resource_parse.Log();
+		texture_override_hash.Log();
+		texture_override_getters.Log();
+		texture_override_command_list.Log();
+		texture_override_register.Log();
+		texture_override_finish.Log();
+		command_list_parse.Log();
+		command_list_compile.Log();
+	}
+};
+
+extern ReloadSubPhaseTimers reload_sub_timers;
 
 void emit_ini_warning_tone();
 void WarnIniParser(const std::wstring &message);

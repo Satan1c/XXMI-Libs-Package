@@ -578,6 +578,7 @@ static HRESULT CreateAsmTextFile(const wchar_t* fileDirectory, UINT64 hash, cons
 		string asmText = BinaryToAsmText(pShaderBytecode, bytecodeLength, patch_cb_offsets);
 		if (asmText.empty())
 		{
+			LogInfoW(L"    error: disassembly of shader came back empty\n");
 			return E_OUTOFMEMORY;
 		}
 

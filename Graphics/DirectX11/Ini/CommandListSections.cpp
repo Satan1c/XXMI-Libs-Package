@@ -97,6 +97,8 @@ void ParseCommandList(const wchar_t *id,
 		CommandList *pre_command_list, CommandList *post_command_list,
 		const wchar_t *whitelist[], const bool register_command_lists)
 {
+	const AccumulatedPhaseTimer::Slice parse_slice(reload_sub_timers.command_list_parse);
+
 	// Catch command-list section names missing from CommandListSections.
 	if (!IsCommandListSection(id)) {
 		LogInfoW(L"BUG: ParseCommandList() called on a section not in the CommandListSections list: %s\n", id);
@@ -114,6 +116,7 @@ void ParseCommandList(const wchar_t *id,
 	GetIniSection(&section, id);
 	BindHazardTracker pre_hazards, post_hazards;
 
+	const AccumulatedPhaseTimer::Slice compile_slice(reload_sub_timers.command_list_compile);
 	xxmi::CompileIniProgram(id, *section, *pre_command_list, post_command_list, whitelist, G->config.user_config,
 		[&](const xxmi::IniCommandLine &line) {
 			const size_t command_count = line.destination->commands.size();
