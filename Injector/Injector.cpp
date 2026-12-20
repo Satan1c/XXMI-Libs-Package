@@ -3,11 +3,11 @@
 
 #include "stdafx.h"
 #include "Injector/Injector.h"
-#include "util_min.h"
+#include "Injector/InjectionCheck.h"
+#include "Graphics/Common/util_min.h"
 
 #include <windows.h>
 #include <stdio.h>
-#include <tlhelp32.h>
 #include <set>
 
 static void wait_keypress(const char *msg)
@@ -79,7 +79,7 @@ static bool check_file_description(const char *buf, const char *module_path)
 
 static void check_3dmigoto_version(const char *module_path, const char *ini_section)
 {
-	VS_FIXEDFILEINFO *query = NULL;
+	VS_FIXEDFILEINFO *query = nullptr;
 	DWORD pointless_handle = 0;
 	unsigned int size;
 	char *buf;
@@ -102,7 +102,7 @@ static void check_3dmigoto_version(const char *module_path, const char *ini_sect
 	if (!VerQueryValueA(buf, "\\", (void**)&query, &size))
 		wait_exit(EXIT_FAILURE, "3DMigoto version query check failed\n");
 
-	printf("3DMigoto Version %d.%d.%d\n",
+	printf("3DMigoto Version %lu.%lu.%lu\n",
 			query->dwProductVersionMS >> 16,
 			query->dwProductVersionMS & 0xffff,
 			query->dwProductVersionLS >> 16);
@@ -115,120 +115,29 @@ static void check_3dmigoto_version(const char *module_path, const char *ini_sect
 	delete [] buf;
 }
 
-static bool verify_injection(PROCESSENTRY32 *pe, const wchar_t *module, bool log_name)
+// The shared scan lives in InjectionCheck.cpp.
+// A duplicate 3DMigoto copy is reported by the scan, so the console loader only terminates.
+static void on_duplicate_copy_console(const wchar_t *module_path)
 {
-	HANDLE snapshot;
-	MODULEENTRY32 me;
-	const wchar_t *basename = wcsrchr(module, '\\');
-	bool rc = false;
-	static std::set<DWORD> pids;
-	wchar_t exe_path[MAX_PATH], mod_path[MAX_PATH];
-
-	if (basename)
-		basename++;
-	else
-		basename = module;
-
-	do {
-		snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pe->th32ProcessID);
-	} while (snapshot == INVALID_HANDLE_VALUE && GetLastError() == ERROR_BAD_LENGTH);
-	if (snapshot == INVALID_HANDLE_VALUE) {
-		printf("%S (%d): Unable to verify if 3DMigoto was successfully loaded: %d\n",
-				pe->szExeFile, pe->th32ProcessID, GetLastError());
-		return false;
-	}
-
-	me.dwSize = sizeof(MODULEENTRY32);
-	if (!Module32First(snapshot, &me)) {
-		printf("%S (%d): Unable to verify if 3DMigoto was successfully loaded: %d\n",
-				pe->szExeFile, pe->th32ProcessID, GetLastError());
-		goto out_close;
-	}
-
-	// First module is the executable, and this is how we get the full path:
-	if (log_name)
-		printf("Target process found (%i): %S\n", pe->th32ProcessID, me.szExePath);
-	wcscpy_s(exe_path, MAX_PATH, me.szExePath);
-
-	rc = false;
-	while (Module32Next(snapshot, &me)) {
-		if (_wcsicmp(me.szModule, basename))
-			continue;
-
-		if (!_wcsicmp(me.szExePath, module)) {
-			if (!pids.count(pe->th32ProcessID)) {
-				printf("%d: 3DMigoto loaded :)\n", pe->th32ProcessID);
-				pids.insert(pe->th32ProcessID);
-			}
-			rc = true;
-		} else {
-			wcscpy_s(mod_path, MAX_PATH, me.szExePath);
-			wcsrchr(exe_path, L'\\')[1] = '\0';
-			wcsrchr(mod_path, L'\\')[1] = '\0';
-			if (!_wcsicmp(exe_path, mod_path)) {
-				printf("\n\n\n"
-				       "WARNING: Found a second copy of 3DMigoto loaded from the game directory:\n"
-				       "%S\n"
-				       "This may crash - please remove the copy in the game directory and try again\n\n\n",
-				       me.szExePath);
-				wait_exit(EXIT_FAILURE);
-			}
-		}
-	}
-
-out_close:
-	CloseHandle(snapshot);
-	return rc;
-}
-
-static bool check_for_running_target(wchar_t *target, const wchar_t *module)
-{
-	// https://docs.microsoft.com/en-us/windows/desktop/ToolHelp/taking-a-snapshot-and-viewing-processes
-	HANDLE snapshot;
-	PROCESSENTRY32 pe;
-	bool rc = false;
-	wchar_t *basename = wcsrchr(target, '\\');
-	static std::set<DWORD> pids;
-
-	if (basename)
-		basename++;
-	else
-		basename = target;
-
-	snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-	if (snapshot == INVALID_HANDLE_VALUE) {
-		printf("Unable to verify if 3DMigoto was successfully loaded: %d\n", GetLastError());
-		return false;
-	}
-
-	pe.dwSize = sizeof(PROCESSENTRY32);
-	if (!Process32First(snapshot, &pe)) {
-		printf("Unable to verify if 3DMigoto was successfully loaded: %d\n", GetLastError());
-		goto out_close;
-	}
-
-	do {
-		if (_wcsicmp(pe.szExeFile, basename))
-			continue;
-
-		rc = verify_injection(&pe, module, !pids.count(pe.th32ProcessID)) || rc;
-		pids.insert(pe.th32ProcessID);
-	} while (Process32Next(snapshot, &pe));
-
-out_close:
-	CloseHandle(snapshot);
-	return rc;
+	wait_exit(EXIT_FAILURE);
 }
 
 static void wait_for_target(const char *target_a, const wchar_t *module_path, bool wait, int delay, bool launched)
 {
 	wchar_t target_w[MAX_PATH];
+	const InjectionCheckPolicy policy = {
+		L"Unable to verify if 3DMigoto was successfully loaded:",
+		L"Unable to verify if 3DMigoto was successfully loaded:",
+		L"Unable to verify if 3DMigoto was successfully loaded:",
+		L"Unable to verify if 3DMigoto was successfully loaded:",
+		on_duplicate_copy_console
+	};
 
 	if (!MultiByteToWideChar(CP_UTF8, 0, target_a, -1, target_w, MAX_PATH))
 		return;
 
 	for (int seconds = 0; wait || delay == -1; seconds++) {
-		if (check_for_running_target(target_w, module_path) && delay != -1)
+		if (check_for_running_target(target_w, module_path, policy) && delay != -1)
 			break;
 		Sleep(1000);
 
@@ -242,7 +151,7 @@ static void wait_for_target(const char *target_a, const wchar_t *module_path, bo
 	for (int i = delay; i > 0; i--) {
 		printf("Shutting down loader in %i...\r", i);
 		Sleep(1000);
-		check_for_running_target(target_w, module_path);
+		check_for_running_target(target_w, module_path, policy);
 	}
 	printf("\n");
 }
@@ -252,7 +161,7 @@ static void elevate_privileges()
 	DWORD size = sizeof(TOKEN_ELEVATION);
 	TOKEN_ELEVATION Elevation;
 	wchar_t path[MAX_PATH];
-	HANDLE token = NULL;
+	HANDLE token = nullptr;
 	int rc;
 
 	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
@@ -268,11 +177,11 @@ static void elevate_privileges()
 	if (Elevation.TokenIsElevated)
 		return;
 
-	if (!GetModuleFileName(NULL, path, MAX_PATH))
+	if (!GetModuleFileName(nullptr, path, MAX_PATH))
 		return;
 
-	CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-	rc = (int)(uintptr_t)ShellExecute(NULL, L"runas", path, NULL, NULL, SW_SHOWNORMAL);
+	CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+	rc = static_cast<int>(reinterpret_cast<uintptr_t>(ShellExecute(nullptr, L"runas", path, nullptr, nullptr, SW_SHOWNORMAL)));
 	if (rc > 32) // Success
 		exit(0);
 	if (rc == SE_ERR_ACCESSDENIED)
@@ -284,15 +193,15 @@ static void elevate_privileges()
 wchar_t* deduce_working_directory(wchar_t *setting, wchar_t dir[MAX_PATH])
 {
 	DWORD ret;
-	wchar_t *file_part = NULL;
+	wchar_t *file_part = nullptr;
 
 	ret = GetFullPathName(setting, MAX_PATH, dir, &file_part);
 	if (!ret || ret >= MAX_PATH)
-		return NULL;
+		return nullptr;
 
 	ret = GetFileAttributes(dir);
 	if (ret == INVALID_FILE_ATTRIBUTES)
-		return NULL;
+		return nullptr;
 
 	if (!(ret & FILE_ATTRIBUTE_DIRECTORY) && file_part)
 		*file_part = '\0';
@@ -305,7 +214,8 @@ wchar_t* deduce_working_directory(wchar_t *setting, wchar_t dir[MAX_PATH])
 int main()
 {
 	char *buf, target[MAX_PATH], setting[MAX_PATH], module_path[MAX_PATH];
-	wchar_t setting_w[MAX_PATH], working_dir[MAX_PATH], *working_dir_p = NULL;
+	wchar_t setting_w[MAX_PATH], working_dir[MAX_PATH];
+	const wchar_t *working_dir_p = nullptr;
 	DWORD filesize, readsize;
 	const char *ini_section;
 	wchar_t module_full_path[MAX_PATH];
@@ -323,11 +233,11 @@ int main()
 
 	printf("\n------------------------------- 3DMigoto Loader ------------------------------\n\n");
 
-	ini_file = CreateFile(L"d3dx.ini", GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	ini_file = CreateFile(L"d3dx.ini", GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (ini_file == INVALID_HANDLE_VALUE)
 		exit_usage("Unable to open d3dx.ini\n");
 
-	filesize = GetFileSize(ini_file, NULL);
+	filesize = GetFileSize(ini_file, nullptr);
 	buf = new char[filesize + 1];
 	if (!buf)
 		wait_exit(EXIT_FAILURE, "Unable to allocate d3dx.ini buffer\n");
@@ -393,14 +303,14 @@ int main()
 	launch = find_ini_setting_lite(ini_section, "launch", setting, MAX_PATH);
 	if (launch) {
 		printf("3DMigoto ready, launching \"%s\"...\n", setting);
-		CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+		CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
 		if (!MultiByteToWideChar(CP_UTF8, 0, setting, -1, setting_w, MAX_PATH))
 			wait_exit(EXIT_FAILURE, "Invalid launch setting\n");
 
 		working_dir_p = deduce_working_directory(setting_w, working_dir);
 
-		ShellExecute(NULL, NULL, setting_w, NULL, working_dir_p, SW_SHOWNORMAL);
+		ShellExecute(nullptr, nullptr, setting_w, nullptr, working_dir_p, SW_SHOWNORMAL);
 	} else {
 		printf("3DMigoto ready - Now run the game.\n");
 	}
