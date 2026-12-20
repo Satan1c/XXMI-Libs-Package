@@ -94,7 +94,7 @@ static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 	
 	const int expiration_timeout_frames = GetIniInt(section_name, L"pool_expiration_timeout_frames", -1, nullptr);
 	if (expiration_timeout_frames >= 0)
-		pool->expiration_timeout_frames = (unsigned)expiration_timeout_frames;
+		pool->expiration_timeout_frames = static_cast<unsigned>(expiration_timeout_frames);
 	pool->reset_expired_elements = GetIniBool(section_name, L"pool_expiration_reset_elements", true, nullptr);
 	pool->read_refreshes_expiration = GetIniBool(section_name, L"pool_expiration_refresh_on_read", false, nullptr);
 	
@@ -615,7 +615,7 @@ void ParseTextureOverrideSections()
 
 		LogInfo("[%S]\n", id);
 
-		hash = (uint32_t)GetIniHash(id, L"Hash", 0, &found);
+		hash = static_cast<uint32_t>(GetIniHash(id, L"Hash", 0, &found));
 		if (!found) {
 			if (xxmi::TextureOverrideHasFuzzyKeys(ini_sections, id)) {
 				parse_texture_override_fuzzy_match(id);

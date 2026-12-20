@@ -54,28 +54,28 @@ static void ParseBlendOp(wchar_t *key, wchar_t *val, D3D11_BLEND_OP *op, D3D11_B
 	int i;
 
 	i = swscanf_s(val, L"%s %s %s",
-			op_buf, (unsigned)ARRAYSIZE(op_buf),
-			src_buf, (unsigned)ARRAYSIZE(src_buf),
-			dst_buf, (unsigned)ARRAYSIZE(dst_buf));
+			op_buf, static_cast<unsigned>(ARRAYSIZE(op_buf)),
+			src_buf, static_cast<unsigned>(ARRAYSIZE(src_buf)),
+			dst_buf, static_cast<unsigned>(ARRAYSIZE(dst_buf)));
 	if (i != 3) {
 		IniWarningW(L"Unrecognised %ls=%ls\n", key, val);
 		return;
 	}
 
 	try {
-		*op = (D3D11_BLEND_OP)ParseEnum(op_buf, L"D3D11_BLEND_OP_", BlendOPs, ARRAYSIZE(BlendOPs), 1);
+		*op = static_cast<D3D11_BLEND_OP>(ParseEnum(op_buf, L"D3D11_BLEND_OP_", BlendOPs, ARRAYSIZE(BlendOPs), 1));
 	} catch (EnumParseError) {
 		IniWarningW(L"Unrecognised blend operation %ls\n", op_buf);
 	}
 
 	try {
-		*src = (D3D11_BLEND)ParseEnum(src_buf, L"D3D11_BLEND_", BlendFactors, ARRAYSIZE(BlendFactors), 1);
+		*src = static_cast<D3D11_BLEND>(ParseEnum(src_buf, L"D3D11_BLEND_", BlendFactors, ARRAYSIZE(BlendFactors), 1));
 	} catch (EnumParseError) {
 		IniWarningW(L"Unrecognised blend source factor %ls\n", src_buf);
 	}
 
 	try {
-		*dst = (D3D11_BLEND)ParseEnum(dst_buf, L"D3D11_BLEND_", BlendFactors, ARRAYSIZE(BlendFactors), 1);
+		*dst = static_cast<D3D11_BLEND>(ParseEnum(dst_buf, L"D3D11_BLEND_", BlendFactors, ARRAYSIZE(BlendFactors), 1));
 	} catch (EnumParseError) {
 		IniWarningW(L"Unrecognised blend destination factor %ls\n", dst_buf);
 	}
@@ -108,9 +108,9 @@ static bool ParseBlendRenderTarget(
 				&desc->BlendOp,
 				&desc->SrcBlend,
 				&desc->DestBlend);
-		mask->BlendOp = (D3D11_BLEND_OP)0;
-		mask->SrcBlend = (D3D11_BLEND)0;
-		mask->DestBlend = (D3D11_BLEND)0;
+		mask->BlendOp = static_cast<D3D11_BLEND_OP>(0);
+		mask->SrcBlend = static_cast<D3D11_BLEND>(0);
+		mask->DestBlend = static_cast<D3D11_BLEND>(0);
 	}
 
 	wcscpy(key, L"alpha");
@@ -122,9 +122,9 @@ static bool ParseBlendRenderTarget(
 				&desc->BlendOpAlpha,
 				&desc->SrcBlendAlpha,
 				&desc->DestBlendAlpha);
-		mask->BlendOpAlpha = (D3D11_BLEND_OP)0;
-		mask->SrcBlendAlpha = (D3D11_BLEND)0;
-		mask->DestBlendAlpha = (D3D11_BLEND)0;
+		mask->BlendOpAlpha = static_cast<D3D11_BLEND_OP>(0);
+		mask->SrcBlendAlpha = static_cast<D3D11_BLEND>(0);
+		mask->DestBlendAlpha = static_cast<D3D11_BLEND>(0);
 	}
 
 	wcscpy(key, L"mask");
@@ -248,35 +248,35 @@ static void ParseStencilOp(wchar_t *key, wchar_t *val, D3D11_DEPTH_STENCILOP_DES
 	int i;
 
 	i = swscanf_s(val, L"%s %s %s %s",
-			func_buf, (unsigned)ARRAYSIZE(func_buf),
-			both_pass_buf, (unsigned)ARRAYSIZE(both_pass_buf),
-			depth_fail_buf, (unsigned)ARRAYSIZE(depth_fail_buf),
-			stencil_fail_buf, (unsigned)ARRAYSIZE(stencil_fail_buf));
+			func_buf, static_cast<unsigned>(ARRAYSIZE(func_buf)),
+			both_pass_buf, static_cast<unsigned>(ARRAYSIZE(both_pass_buf)),
+			depth_fail_buf, static_cast<unsigned>(ARRAYSIZE(depth_fail_buf)),
+			stencil_fail_buf, static_cast<unsigned>(ARRAYSIZE(stencil_fail_buf)));
 	if (i != 4) {
 		IniWarningW(L"Unrecognised %ls=%ls\n", key, val);
 		return;
 	}
 
 	try {
-		desc->StencilFunc = (D3D11_COMPARISON_FUNC)ParseEnum(func_buf, L"D3D11_COMPARISON_", ComparisonFuncs, ARRAYSIZE(ComparisonFuncs), 1);
+		desc->StencilFunc = static_cast<D3D11_COMPARISON_FUNC>(ParseEnum(func_buf, L"D3D11_COMPARISON_", ComparisonFuncs, ARRAYSIZE(ComparisonFuncs), 1));
 	} catch (EnumParseError) {
 		IniWarningW(L"Unrecognised stencil function %ls\n", func_buf);
 	}
 
 	try {
-		desc->StencilPassOp = (D3D11_STENCIL_OP)ParseEnum(both_pass_buf, L"D3D11_STENCIL_OP_", StencilOps, ARRAYSIZE(StencilOps), 1);
+		desc->StencilPassOp = static_cast<D3D11_STENCIL_OP>(ParseEnum(both_pass_buf, L"D3D11_STENCIL_OP_", StencilOps, ARRAYSIZE(StencilOps), 1));
 	} catch (EnumParseError) {
 		IniWarningW(L"Unrecognised stencil + depth pass operation %ls\n", both_pass_buf);
 	}
 
 	try {
-		desc->StencilDepthFailOp = (D3D11_STENCIL_OP)ParseEnum(depth_fail_buf, L"D3D11_STENCIL_OP_", StencilOps, ARRAYSIZE(StencilOps), 1);
+		desc->StencilDepthFailOp = static_cast<D3D11_STENCIL_OP>(ParseEnum(depth_fail_buf, L"D3D11_STENCIL_OP_", StencilOps, ARRAYSIZE(StencilOps), 1));
 	} catch (EnumParseError) {
 		IniWarningW(L"Unrecognised stencil pass / depth fail operation %ls\n", depth_fail_buf);
 	}
 
 	try {
-		desc->StencilFailOp = (D3D11_STENCIL_OP)ParseEnum(stencil_fail_buf, L"D3D11_STENCIL_OP_", StencilOps, ARRAYSIZE(StencilOps), 1);
+		desc->StencilFailOp = static_cast<D3D11_STENCIL_OP>(ParseEnum(stencil_fail_buf, L"D3D11_STENCIL_OP_", StencilOps, ARRAYSIZE(StencilOps), 1));
 	} catch (EnumParseError) {
 		IniWarningW(L"Unrecognised stencil fail operation %ls\n", stencil_fail_buf);
 	}
@@ -309,18 +309,18 @@ void ParseDepthStencilState(CustomShader *shader, const wchar_t *section)
 		mask->DepthEnable = 0;
 	}
 
-	desc->DepthWriteMask = (D3D11_DEPTH_WRITE_MASK)GetIniEnum(section, L"depth_write_mask", D3D11_DEPTH_WRITE_MASK_ALL, &found,
-			L"D3D11_DEPTH_WRITE_MASK_", DepthWriteMasks, ARRAYSIZE(DepthWriteMasks), 0);
+	desc->DepthWriteMask = static_cast<D3D11_DEPTH_WRITE_MASK>(GetIniEnum(section, L"depth_write_mask", D3D11_DEPTH_WRITE_MASK_ALL, &found,
+			L"D3D11_DEPTH_WRITE_MASK_", DepthWriteMasks, ARRAYSIZE(DepthWriteMasks), 0));
 	if (found) {
 		shader->depth_stencil_override = 1;
-		mask->DepthWriteMask = (D3D11_DEPTH_WRITE_MASK)0;
+		mask->DepthWriteMask = static_cast<D3D11_DEPTH_WRITE_MASK>(0);
 	}
 
-	desc->DepthFunc = (D3D11_COMPARISON_FUNC)GetIniEnum(section, L"depth_func", D3D11_COMPARISON_LESS, &found,
-			L"D3D11_COMPARISON_", ComparisonFuncs, ARRAYSIZE(ComparisonFuncs), 1);
+	desc->DepthFunc = static_cast<D3D11_COMPARISON_FUNC>(GetIniEnum(section, L"depth_func", D3D11_COMPARISON_LESS, &found,
+			L"D3D11_COMPARISON_", ComparisonFuncs, ARRAYSIZE(ComparisonFuncs), 1));
 	if (found) {
 		shader->depth_stencil_override = 1;
-		mask->DepthFunc = (D3D11_COMPARISON_FUNC)0;
+		mask->DepthFunc = static_cast<D3D11_COMPARISON_FUNC>(0);
 	}
 
 	desc->StencilEnable = GetIniBool(section, L"stencil_enable", false, &found);
@@ -393,22 +393,22 @@ void ParseRSState(CustomShader *shader, const wchar_t *section)
 
 	memset(mask, 0xff, sizeof(D3D11_RASTERIZER_DESC));
 
-	desc->FillMode = (D3D11_FILL_MODE)GetIniEnum(section, L"fill", D3D11_FILL_SOLID, &found,
-			L"D3D11_FILL_", FillModes, ARRAYSIZE(FillModes), 2);
+	desc->FillMode = static_cast<D3D11_FILL_MODE>(GetIniEnum(section, L"fill", D3D11_FILL_SOLID, &found,
+			L"D3D11_FILL_", FillModes, ARRAYSIZE(FillModes), 2));
 	if (found) {
 		shader->rs_override = 1;
-		mask->FillMode = (D3D11_FILL_MODE)0;
+		mask->FillMode = static_cast<D3D11_FILL_MODE>(0);
 	}
 
-	desc->CullMode = (D3D11_CULL_MODE)GetIniEnum(section, L"cull", D3D11_CULL_BACK, &found,
-			L"D3D11_CULL_", CullModes, ARRAYSIZE(CullModes), 1);
+	desc->CullMode = static_cast<D3D11_CULL_MODE>(GetIniEnum(section, L"cull", D3D11_CULL_BACK, &found,
+			L"D3D11_CULL_", CullModes, ARRAYSIZE(CullModes), 1));
 	if (found) {
 		shader->rs_override = 1;
-		mask->CullMode = (D3D11_CULL_MODE)0;
+		mask->CullMode = static_cast<D3D11_CULL_MODE>(0);
 	}
 
-	desc->FrontCounterClockwise = (BOOL)GetIniEnum(section, L"front", 0, &found,
-			nullptr, FrontDirection, ARRAYSIZE(FrontDirection), 0);
+	desc->FrontCounterClockwise = static_cast<BOOL>(GetIniEnum(section, L"front", 0, &found,
+			nullptr, FrontDirection, ARRAYSIZE(FrontDirection), 0));
 	if (found) {
 		shader->rs_override = 1;
 		mask->FrontCounterClockwise = 0;
@@ -531,7 +531,7 @@ void ParseTopology(CustomShader *shader, const wchar_t *section)
 
 	for (i = 1; i < ARRAYSIZE(PrimitiveTopologies); i++) {
 		if (!_wcsicmp(ptr, PrimitiveTopologies[i].name)) {
-			shader->topology = (D3D11_PRIMITIVE_TOPOLOGY)PrimitiveTopologies[i].val;
+			shader->topology = static_cast<D3D11_PRIMITIVE_TOPOLOGY>(PrimitiveTopologies[i].val);
 			return;
 		}
 

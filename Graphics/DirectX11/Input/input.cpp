@@ -44,8 +44,8 @@ static void SwitchToXinpuGetStateEx()
 	}
 
 	// Unnamed and undocumented exports FTW
-	LPCSTR XInputGetStateExOrdinal = (LPCSTR)100;
-	XInputGetStateEx = (tXInputGetState)GetProcAddress(xinput_lib, XInputGetStateExOrdinal);
+	LPCSTR XInputGetStateExOrdinal = reinterpret_cast<LPCSTR>(static_cast<uintptr_t>(100));
+	XInputGetStateEx = reinterpret_cast<tXInputGetState>(GetProcAddress(xinput_lib, XInputGetStateExOrdinal));
 	if (!XInputGetStateEx) {
 		LogInfo("ERROR: Unable to get XInputGetStateEx: Guide button will not be available\n");
 		return;
