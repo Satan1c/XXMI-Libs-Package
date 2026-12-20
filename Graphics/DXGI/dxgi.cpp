@@ -4,10 +4,8 @@
  */
 
 #include "dxgi_factory.hpp"
-#include "dxgi_swapchain.hpp"
 //#include "d3d10/d3d10_device.hpp"
 #include "d3d11/d3d11_device.hpp"
-#include "d3d12/d3d12_command_queue.hpp"
 #include "dll_log.hpp" // Include late to get 'hr_to_string' helper function
 #include "com_utils.hpp"
 #include "hook_manager.hpp"
@@ -20,7 +18,7 @@
 extern bool is_windows7();
 
 // Needs to be set whenever a DXGI call can end up in 'CDXGISwapChain::EnsureChildDeviceInternal', to avoid hooking internal D3D device creation
-extern thread_local bool g_in_dxgi_runtime;
+thread_local bool g_in_dxgi_runtime = false;
 
 #if RESHADE_ADDON
 static auto floating_point_to_rational(float value) -> DXGI_RATIONAL
@@ -523,14 +521,6 @@ reshade::api::device_api get_device_proxy_d3dx(IUnknown*& device, com_ptr<IUnkno
 		device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(device_d3d11));
 		return reshade::api::device_api::d3d11;
 	}
-	if (com_ptr<D3D12CommandQueue> command_queue_d3d12;
-		SUCCEEDED(device->QueryInterface(&command_queue_d3d12)))
-	{
-		reshade::log::message(reshade::log::level::info, "    QueryDevice -> Hooked D3D12Device");
-		device = command_queue_d3d12->_orig;
-		device_proxy = std::move(reinterpret_cast<com_ptr<IUnknown> &>(command_queue_d3d12));
-		return reshade::api::device_api::d3d12;
-	}
 
 	//// Fall back to checking private data in case original device pointer was passed in (e.g. because D3D11 device was created with video support and then queried though 'D3D11Device::QueryInterface')
 	//// Note that D3D11 devices can expose the 'ID3D10Device' interface too, if 'ID3D11Device::CreateDeviceContextState' has been called
@@ -639,27 +629,6 @@ static void init_swapchain_proxy(IDXGIFactory *factory, reshade::api::device_api
 			}
 		}
 	}
-
-	else if (direct3d_version == reshade::api::device_api::d3d12)
-	{
-		if (com_ptr<IDXGISwapChain3> swapchain3;
-			SUCCEEDED(swapchain->QueryInterface(&swapchain3)))
-		{
-			const com_ptr<D3D12CommandQueue> &command_queue = reinterpret_cast<const com_ptr<D3D12CommandQueue> &>(device_proxy);
-
-			DXGISwapChain *reshade_swapchain = new DXGISwapChain(factory, command_queue.get(), swapchain3.get());
-
-			if (reshade_swapchain != nullptr)
-			{
-				reshade::log::message(reshade::log::level::debug, "Returning IDXGISwapChain%hu object %p (%p).", reshade_swapchain->_interface_version, reshade_swapchain, reshade_swapchain->_orig);
-				swapchain_proxy = reshade_swapchain;
-			}
-		}
-		else
-		{
-			reshade::log::message(reshade::log::level::warning, "Skipping swap chain because it is missing support for the IDXGISwapChain3 interface.");
-		}
-	}
 	else
 	{
 		reshade::log::message(reshade::log::level::warning, "Skipping swap chain because it was created without a proxy Direct3D device.");
@@ -757,10 +726,6 @@ HRESULT STDMETHODCALLTYPE IDXGIFactory2_CreateSwapChainForHwnd_Impl(IDXGIFactory
 	else
 		fullscreen_desc.Windowed = TRUE;
 	const bool modified = dump_and_modify_swapchain_desc(direct3d_version, desc, sync_interval, &fullscreen_desc, hWnd);
-
-	// Space Engineers 2 does not set any usage flags, change default to at least include render target output support
-	if (0 == desc.BufferUsage && direct3d_version == reshade::api::device_api::d3d12)
-		desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
 
 	g_in_dxgi_runtime = true;
 	const HRESULT hr = trampoline(pFactory, pDevice, hWnd, &desc, &fullscreen_desc, pRestrictToOutput, ppSwapChain);
@@ -891,7 +856,7 @@ HRESULT STDMETHODCALLTYPE IDXGIFactory2_CreateSwapChainForComposition_Impl(IDXGI
 static bool use_dxgi_factory_vtable_hooks()
 {
 	// Have to use vtable hooks when Ubisoft Connect in-game overlay is loaded, because it installs hooks on the vtable entries of every factory returned,
-	// but those hooks always call back to the original functions of the last factory returned. So if an application first creates its own factory and then an internal one is created by D3D12,
+	// but those hooks always call back to the original functions of the last factory returned. So if an application first creates its own factory and then an internal one is created by the graphics runtime,
 	// any calls the application is doing end up redirected to the vtable entries of the internal factory. Should that first factory be proxied, but the internal one not, then the call chain gets messed up and things crash.
 #ifndef _WIN64
 	if (GetModuleHandleW(L"overlay.dll") != nullptr)
