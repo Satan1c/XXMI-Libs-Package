@@ -709,13 +709,17 @@ void BuildTextureOverrideDrawMaps()
 
 		for (TextureOverride& ov : list)
 		{
-			if (ov.match_index_count.op == FuzzyMatchOp::EQUAL && ov.match_index_count.rhs_type1 == FuzzyMatchOperandType::VALUE) {
-				G->shaders_d3d11.mTextureOverrideDrawIndexMap[ov.match_index_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
+			std::vector<uint32_t> values;
+
+			if (ov.match_index_count.exact_values(values)) {
+				for (const uint32_t value : values)
+					G->shaders_d3d11.mTextureOverrideDrawIndexMap[value].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
 				continue;
 			}
 
-			if (ov.match_vertex_count.op == FuzzyMatchOp::EQUAL && ov.match_vertex_count.rhs_type1 == FuzzyMatchOperandType::VALUE) {
-				G->shaders_d3d11.mTextureOverrideDrawVertexMap[ov.match_vertex_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
+			if (ov.match_vertex_count.exact_values(values)) {
+				for (const uint32_t value : values)
+					G->shaders_d3d11.mTextureOverrideDrawVertexMap[value].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
 				continue;
 			}
 		}

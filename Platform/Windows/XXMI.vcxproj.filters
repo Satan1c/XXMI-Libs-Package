@@ -721,6 +721,9 @@
     <ClInclude Include="..\..\Core\FuzzyMatch.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\FilterMatch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\BoundSlots.h">
       <Filter>Core</Filter>
     </ClInclude>

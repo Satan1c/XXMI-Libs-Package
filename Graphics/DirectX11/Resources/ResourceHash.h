@@ -12,6 +12,7 @@
 #include <atomic>
 #include "Core/ResourceRegions.h"
 #include "Core/Containers.h"
+#include "Core/FilterMatch.h"
 #include "Core/FuzzyMatch.h"
 #include "Core/Hash.h"
 #include "Script/Ini/ResourceDesc.h"
@@ -474,11 +475,6 @@ using xxmi::core::FuzzyMatchOperandType;
 struct TextureOverride;
 
 class FuzzyMatchResourceDesc : public xxmi::core::FuzzyResourceMatch {
-private:
-	template <typename DescType>
-	bool check_common_resource_fields(const DescType *desc) const;
-	template <typename DescType>
-	bool check_common_texture_fields(const DescType *desc) const;
 public:
 	struct TextureOverride *texture_override;
 
@@ -529,4 +525,5 @@ size_t Texture1DLength(const D3D11_TEXTURE1D_DESC *pDesc, const D3D11_SUBRESOURC
 size_t Texture3DLength(const D3D11_TEXTURE3D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, UINT level);
 xxmi::core::FuzzyResolution fuzzy_resolution();
 uint32_t get_hash_for_resource(ID3D11Resource *resource);
+xxmi::core::DrawCallCounts to_draw_counts(const DrawCallInfo *call_info);
 bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info);

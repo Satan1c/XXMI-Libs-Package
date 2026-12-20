@@ -356,12 +356,6 @@ xxmi::core::FuzzyResolution fuzzy_resolution()
 			G->runtime.mResolutionInfo.height);
 }
 
-template <typename DescType>
-static bool matches_desc(const FuzzyMatch &match, const UINT lhs, const DescType *desc)
-{
-	return match.matches(lhs, to_fuzzy_desc(desc), fuzzy_resolution());
-}
-
 FuzzyMatchResourceDesc::FuzzyMatchResourceDesc(const std::wstring section)
 {
 	// TODO: Statically contain this once we sort out our header files:
@@ -374,122 +368,42 @@ FuzzyMatchResourceDesc::~FuzzyMatchResourceDesc()
 	delete texture_override;
 }
 
-template <typename DescType>
-bool FuzzyMatchResourceDesc::check_common_resource_fields(const DescType *desc) const
-{
-	if (!matches_desc(Usage, desc->Usage, desc))
-		return false;
-	if (!matches_desc(BindFlags, desc->BindFlags, desc))
-		return false;
-	if (!matches_desc(CPUAccessFlags, desc->CPUAccessFlags, desc))
-		return false;
-	if (!matches_desc(MiscFlags, desc->MiscFlags, desc))
-		return false;
-	return true;
-}
-
-template <typename DescType>
-bool FuzzyMatchResourceDesc::check_common_texture_fields(const DescType *desc) const
-{
-	if (!matches_desc(MipLevels, desc->MipLevels, desc))
-		return false;
-	if (!matches_desc(Format, desc->Format, desc))
-		return false;
-	if (!matches_desc(Width, desc->Width, desc))
-		return false;
-	return true;
-}
-
 bool FuzzyMatchResourceDesc::matches(const D3D11_BUFFER_DESC *desc) const
 {
-	if (!matches_buffer)
-		return false;
-
-	if (!check_common_resource_fields(desc))
-		return false;
-
-	if (!matches_desc(ByteWidth, desc->ByteWidth, desc))
-		return false;
-	if (!matches_desc(StructureByteStride, desc->StructureByteStride, desc))
-		return false;
-	return true;
+	return FuzzyResourceMatch::matches(xxmi::core::FuzzyResourceType::BUFFER, to_fuzzy_desc(desc), fuzzy_resolution());
 }
 
 bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE1D_DESC *desc) const
 {
-	if (!matches_tex1d)
-		return false;
-
-	if (!check_common_resource_fields(desc))
-		return false;
-	if (!check_common_texture_fields(desc))
-		return false;
-
-	if (!matches_desc(ArraySize, desc->ArraySize, desc))
-		return false;
-	return true;
+	return FuzzyResourceMatch::matches(xxmi::core::FuzzyResourceType::TEXTURE1D, to_fuzzy_desc(desc), fuzzy_resolution());
 }
 
 bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE2D_DESC *desc) const
 {
-	if (!matches_tex2d)
-		return false;
-
-	if (!check_common_resource_fields(desc))
-		return false;
-	if (!check_common_texture_fields(desc))
-		return false;
-
-	if (!matches_desc(Height, desc->Height, desc))
-		return false;
-	if (!matches_desc(ArraySize, desc->ArraySize, desc))
-		return false;
-	if (!matches_desc(SampleDesc_Count, desc->SampleDesc.Count, desc))
-		return false;
-	if (!matches_desc(SampleDesc_Quality, desc->SampleDesc.Quality, desc))
-		return false;
-	return true;
+	return FuzzyResourceMatch::matches(xxmi::core::FuzzyResourceType::TEXTURE2D, to_fuzzy_desc(desc), fuzzy_resolution());
 }
 
 bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE3D_DESC *desc) const
 {
-	if (!matches_tex3d)
-		return false;
+	return FuzzyResourceMatch::matches(xxmi::core::FuzzyResourceType::TEXTURE3D, to_fuzzy_desc(desc), fuzzy_resolution());
+}
 
-	if (!check_common_resource_fields(desc))
-		return false;
-	if (!check_common_texture_fields(desc))
-		return false;
-
-	if (!matches_desc(Height, desc->Height, desc))
-		return false;
-	if (!matches_desc(Depth, desc->Depth, desc))
-		return false;
-	return true;
+xxmi::core::DrawCallCounts to_draw_counts(const DrawCallInfo *call_info)
+{
+	xxmi::core::DrawCallCounts counts;
+	counts.FirstVertex = call_info->FirstVertex;
+	counts.FirstIndex = call_info->FirstIndex;
+	counts.FirstInstance = call_info->FirstInstance;
+	counts.VertexCount = call_info->VertexCount;
+	counts.IndexCount = call_info->IndexCount;
+	counts.InstanceCount = call_info->InstanceCount;
+	return counts;
 }
 
 bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info)
 {
-	if (!tex_override->has_draw_context_match)
-		return true;
-
-	if (!call_info)
-		return false;
-
-	if (!tex_override->match_index_count.matches_uint(call_info->IndexCount))
-		return false;
-	if (!tex_override->match_first_index.matches_uint(call_info->FirstIndex))
-		return false;
-	if (!tex_override->match_vertex_count.matches_uint(call_info->VertexCount))
-		return false;
-	if (!tex_override->match_first_vertex.matches_uint(call_info->FirstVertex))
-		return false;
-	if (!tex_override->match_instance_count.matches_uint(call_info->InstanceCount))
-		return false;
-	if (!tex_override->match_first_instance.matches_uint(call_info->FirstInstance))
-		return false;
-
-	return true;
+	const xxmi::core::DrawCallCounts counts = call_info ? to_draw_counts(call_info) : xxmi::core::DrawCallCounts();
+	return tex_override->matches_draw(call_info ? &counts : nullptr);
 }
 
 void find_texture_override_for_hash(uint32_t hash, TextureOverrideMatches *matches, DrawCallInfo *call_info)
