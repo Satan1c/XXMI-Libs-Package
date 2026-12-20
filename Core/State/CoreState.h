@@ -307,6 +307,8 @@ static constexpr xxmi::EnumName_t<const wchar_t*, DataCacheBindFlags> DataCacheB
 	{.name = L"vertex_buffer", .val = DataCacheBindFlags::VERTEX_BUFFER},
 	{.name = L"index_buffer", .val = DataCacheBindFlags::INDEX_BUFFER},
 	{.name = L"constant_buffer", .val = DataCacheBindFlags::CONSTANT_BUFFER},
+	{.name = L"shader_resource", .val = DataCacheBindFlags::SHADER_RESOURCE},
+	{.name = L"unordered_access", .val = DataCacheBindFlags::UNORDERED_ACCESS},
 	{.name = L"all", .val = DataCacheBindFlags::ALL_MASK},
 	{.name = nullptr, .val = DataCacheBindFlags::INVALID} // End of list marker
 };
