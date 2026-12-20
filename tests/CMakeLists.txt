@@ -186,6 +186,8 @@ xxmi_add_test(DrawRegionMathTests
             ${CMAKE_SOURCE_DIR}/Core/ResourceRegions.cpp)
 xxmi_add_test(PageVersionedCacheTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
+xxmi_add_test(CacheCopyRangeTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheCopyRangeTests.cpp)
 xxmi_add_test(PathTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PathTextTests.cpp)
 xxmi_add_test(SlotIndexTests

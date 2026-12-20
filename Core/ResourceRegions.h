@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstddef>
 #include <algorithm>
 #include <vector>
 
@@ -26,6 +27,46 @@ uint32_t GetVertexBufferRegionOffset(uint32_t stride, const DrawCallRange &call_
 uint32_t GetIndexBufferRegionOffset(bool is_r32_uint, const DrawCallRange &call_info, uint32_t byte_offset);
 uint32_t GetVertexBufferRegionSize(uint32_t stride, const DrawCallRange &call_info);
 uint32_t GetIndexBufferRegionSize(bool is_r32_uint, const DrawCallRange &call_info);
+
+}
+
+namespace xxmi {
+
+struct CacheCopyRange {
+	size_t offset = 0;
+	size_t size = 0;
+};
+
+enum class CacheCopyResult {
+	COPY,
+	NOTHING,
+	UNCACHED,
+};
+
+// The bytes of a cached source buffer that a CopySubresourceRegion box covers.
+// A missing box covers the whole source; an empty box covers nothing,
+// so it must not fall back to "whole source from the box offset".
+inline CacheCopyResult resolve_cache_copy_range(const bool has_box, const uint32_t left, const uint32_t right,
+		const size_t source_size, CacheCopyRange *range)
+{
+	if (!source_size)
+		return CacheCopyResult::UNCACHED;
+
+	if (!has_box) {
+		*range = { 0, source_size };
+		return CacheCopyResult::COPY;
+	}
+
+	if (left >= right)
+		return CacheCopyResult::NOTHING;
+
+	if (right > source_size)
+		return CacheCopyResult::UNCACHED;
+
+	*range = { left, static_cast<size_t>(right) - left };
+
+	return CacheCopyResult::COPY;
+}
 
 }
 

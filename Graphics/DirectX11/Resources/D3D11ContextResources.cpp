@@ -3,6 +3,7 @@
 #include <bit>
 #include <numeric>
 
+#include "Core/ResourceRegions.h"
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/globals.h"
@@ -416,16 +417,6 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 	if ((dst_desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) == 0)
 		return;
 
-	UINT src_offset = 0;
-	UINT region_size = 0;
-
-	// Calculate src data copy range.
-	if (pSrcBox) {
-		// Use range from D3D11_BOX.
-		src_offset = pSrcBox->left;
-		region_size = pSrcBox->right - pSrcBox->left;
-	}
-
 	{
 		CriticalSectionGuard(&G->locks.mCriticalSection);
 
@@ -436,21 +427,24 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 			return;
 		}
 
-		if (!src_info->cached_data_size || src_offset + region_size > src_info->cached_data_size) {
+		xxmi::CacheCopyRange range;
+		const xxmi::CacheCopyResult result = xxmi::resolve_cache_copy_range(pSrcBox != nullptr, pSrcBox ? pSrcBox->left : 0,
+				pSrcBox ? pSrcBox->right : 0, src_info->cached_data ? src_info->cached_data_size : 0, &range);
+
+		if (result == xxmi::CacheCopyResult::NOTHING)
+			return;
+
+		if (result == xxmi::CacheCopyResult::UNCACHED) {
 			// Copy is happening from uncached data -> reset dst cache and leave it to slow fallback path.
 			dst_info->ClearDataCache();
 			return;
 		}
 
-		// If range is not specified, we must copy the entire src buffer.
-		if (!region_size)
-			region_size = (UINT)src_info->cached_data_size;
-
 		// Initialize new cache of dst size.
 		if (!dst_info->cached_data_size)
 			dst_info->InitializeDataCache(dst_desc.ByteWidth);
 
-		dst_info->SetDataCacheRegion(src_info->GetCachedData() + src_offset, region_size, DstX);
+		dst_info->SetDataCacheRegion(src_info->GetCachedData() + range.offset, range.size, DstX);
 
 	}
 
