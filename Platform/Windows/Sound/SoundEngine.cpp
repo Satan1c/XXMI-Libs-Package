@@ -1,0 +1,562 @@
+#include "Platform/Windows/Sound/SoundEngine.h"
+#include "Core/Sound/Sound.h"
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <vector>
+#include "Core/Logging/log.h"
+#include <algorithm>
+#include <mutex>
+#include <unordered_map>
+
+namespace SoundEngine {
+
+	// The headers are all that is judged, so the rest of the file is not read:
+	constexpr DWORD head_size = 64 * 1024;
+
+	static bool read_head(const std::wstring &path, std::vector<uint8_t> *head, DWORD *error)
+	{
+		HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+				OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		DWORD read = 0;
+
+		if (file == INVALID_HANDLE_VALUE) {
+			*error = GetLastError();
+			return false;
+		}
+
+		head->resize(head_size);
+
+		if (!ReadFile(file, head->data(), static_cast<DWORD>(head->size()), &read, nullptr))
+			*error = GetLastError();
+
+		CloseHandle(file);
+		head->resize(read);
+
+		return !*error;
+	}
+
+	std::wstring wav_problem(const std::wstring &path)
+	{
+		std::vector<uint8_t> head;
+		DWORD error = 0;
+		wchar_t detail[64];
+
+		if (!read_head(path, &head, &error)) {
+			swprintf_s(detail, L"it cannot be read (error %u)", error);
+			return detail;
+		}
+
+		return xxmi::core::DescribeWavProblem(head);
+	}
+}
+
+namespace SoundEngine {
+
+	// The lock over the engine, the sounds it loaded and the sections below.
+	// Which functions take it is laid out in the header;
+	// everything static here assumes it is already held.
+	static std::mutex &lock()
+	{
+		static std::mutex mutex;
+		return mutex;
+	}
+
+	// Destroyed by the CRT on FreeLibrary, under the loader lock.
+	// An explicit shutdown from DllMain was deliberately removed upstream,
+	// and no safe point is left to put it back.
+	static std::unique_ptr<DirectX::AudioEngine> engine;
+	static std::unordered_map<std::wstring, std::unique_ptr<Sound>> sounds;
+	static std::unordered_map<std::wstring, std::unique_ptr<SoundSection>> sections;
+	// Set once the engine has been asked for, whether or not it came up:
+	// a machine with no audio device must not be asked again every frame.
+	static bool attempted = false;
+	// Counts the engine resets, since a reset takes every voice down with it.
+	static uint32_t engine_generation = 0;
+	// True from a logged reset failure until the next successful reset,
+	// so the retries do not log the same outage again.
+	static bool reset_failure_logged = false;
+	// When the last reset was tried, to space out the retries:
+	static LARGE_INTEGER last_reset = {};
+	// A reset builds a new XAudio2, which is too much for every frame.
+	static constexpr double device_retry_ms = 1000.0;
+
+	// Both maps below are keyed in lower case:
+	// an ini may name a sound in whatever case it likes, as it may a resource,
+	// and a path on Windows is case insensitive as well.
+	static std::wstring key_of(const std::wstring &name)
+	{
+		std::wstring key(name);
+
+		std::transform(key.begin(), key.end(), key.begin(), ::towlower);
+		return key;
+	}
+
+	// Milliseconds the performance counter has advanced since `from`.
+	static double elapsed_ms(const LARGE_INTEGER &from)
+	{
+		LARGE_INTEGER now, freq;
+
+		QueryPerformanceCounter(&now);
+		QueryPerformanceFrequency(&freq);
+
+		return static_cast<double>(now.QuadPart - from.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+	}
+
+	static DirectX::AudioEngine *get_engine()
+	{
+		LARGE_INTEGER before;
+
+		if (attempted)
+			return engine.get();
+
+		attempted = true;
+
+		QueryPerformanceCounter(&before);
+
+#if _DEBUG
+		const DirectX::AUDIO_ENGINE_FLAGS flags = DirectX::AudioEngine_Default | DirectX::AudioEngine_Debug;
+#else
+		const DirectX::AUDIO_ENGINE_FLAGS flags = DirectX::AudioEngine_Default;
+#endif
+
+		try {
+			engine = std::make_unique<DirectX::AudioEngine>(flags);
+		} catch (const std::exception &e) {
+			LogInfo("Sound: audio engine unavailable: %s\n", e.what());
+			return nullptr;
+		}
+
+		// No audio device is not an error:
+		// DirectXTK runs silent, and sound_engine_update() asks for a device again.
+		LogInfo("Sound: audio engine started in %.1fms%s\n", elapsed_ms(before),
+				engine->IsAudioDevicePresent() ? "" : " (no audio device, silent)");
+		return engine.get();
+	}
+
+	bool Started()
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		return !!engine;
+	}
+
+	// The wav at this path, loaded on the first ask and cached.
+	// nullptr with a logged reason if it will not load,
+	// so that a missing file is a silent sound rather than a dead mod.
+	static Sound *load_locked(const std::wstring &path)
+	{
+		LARGE_INTEGER before;
+		const std::wstring key = key_of(path);
+
+		const auto cached = sounds.find(key);
+		if (cached != sounds.end())
+			return cached->second.get();
+
+		DirectX::AudioEngine *audio = get_engine();
+		if (!audio)
+			return nullptr;
+
+		QueryPerformanceCounter(&before);
+
+		std::unique_ptr<DirectX::SoundEffect> effect;
+		try {
+			effect = std::make_unique<DirectX::SoundEffect>(audio, path.c_str());
+		} catch (const std::exception &e) {
+			LogOverlayW(LOG_NOTICE, L"Sound: cannot load %ls: %ls\n", path.c_str(), wav_problem(path).c_str());
+			LogInfo("Sound: %s\n", e.what());
+			// Remembered as unloadable:
+			// a per draw call sound must not open a missing file every frame.
+			sounds.emplace(key, nullptr);
+			return nullptr;
+		}
+
+		LogInfo("Sound: loaded %S: %zu ms of audio, read in %.1fms\n",
+				path.c_str(), effect->GetSampleDurationMS(), elapsed_ms(before));
+
+		const auto added = sounds.emplace(key, std::make_unique<Sound>(std::move(effect)));
+		return added.first->second.get();
+	}
+
+	// Counted before the reset, which destroys the old XAudio2 and its voices:
+	// a Track that sees the new count drops its voice without touching it.
+	// The failure is logged once per outage, as the update retries until a reset succeeds.
+	static void reset_engine()
+	{
+		const char *failure = "no audio device";
+		std::string what;
+
+		engine_generation++;
+		QueryPerformanceCounter(&last_reset);
+
+		try {
+			if (engine->Reset()) {
+				reset_failure_logged = false;
+				return;
+			}
+		} catch (const std::exception &e) {
+			what = e.what();
+			failure = what.c_str();
+		}
+
+		if (!reset_failure_logged)
+			LogInfo("Sound: cannot reset the audio engine: %s\n", failure);
+		reset_failure_logged = true;
+	}
+
+	// Update() throws if its wait on the voice events fails,
+	// which must not unwind into the game's Present().
+	// Such a failure is no lost device, so there is nothing to reset.
+	static bool update_engine()
+	{
+		static bool failure_logged = false;
+
+		try {
+			return engine->Update();
+		} catch (const std::exception &e) {
+			if (!failure_logged)
+				LogInfo("Sound: cannot update the audio engine: %s\n", e.what());
+			failure_logged = true;
+			return true;
+		}
+	}
+
+	void sound_engine_update()
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		if (!engine)
+			return;
+
+		if (update_engine())
+			return;
+
+		// Update() returns false when the device is lost, and for as long as there is none.
+		// Reset() takes whatever device is there now:
+		// the sounds themselves stay loaded either way.
+		if (engine->IsCriticalError()) {
+			LogInfo("Sound: audio device lost, resetting\n");
+			reset_engine();
+			return;
+		}
+
+		if (!engine->IsAudioDevicePresent() && elapsed_ms(last_reset) >= device_retry_ms)
+			reset_engine();
+	}
+
+	SoundSection *Declare(const std::wstring &name, const std::wstring &path,
+			const float volume, const float speed, const bool loop, const bool overlap)
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		const auto added = sections.emplace(key_of(name), std::make_unique<SoundSection>(name, path, volume, speed, loop, overlap));
+		SoundSection *section = added.first->second.get();
+
+		// The engine and the file are wanted now, while the ini is being read:
+		// a device opening and a file being read are a few ms either way,
+		// and the first play is inside a frame, where that is a hitch.
+		section->Preload();
+
+		return section;
+	}
+
+	SoundSection *Find(const std::wstring &name)
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		const auto found = sections.find(key_of(name));
+		return found == sections.end() ? nullptr : found->second.get();
+	}
+
+	void forget_sounds()
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		// The sections own the voices,
+		// so they go before the sounds those voices are playing.
+		// Commands of the old lists hold a SoundSection* until later in the same load,
+		// which is safe as it is for custom resources:
+		// the reload runs under the lock on the Present thread, and destroying a command does not touch its section.
+		sections.clear();
+		sounds.clear();
+	}
+
+	SoundSection::SoundSection(const std::wstring &name, const std::wstring &path,
+			const float volume, const float speed, const bool loop, const bool overlap) :
+		name(name),
+		path(path),
+		volume(volume),
+		speed(speed),
+		loop(loop),
+		overlap(overlap)
+	{
+	}
+
+	bool SoundSection::Preload()
+	{
+		return !!Loaded();
+	}
+
+	Sound *SoundSection::Loaded()
+	{
+		if (sound || load_failed)
+			return sound;
+
+		sound = load_locked(path);
+		load_failed = !sound;
+		return sound;
+	}
+
+	void SoundSection::Play(const double start_ms)
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		Sound *loaded = Loaded();
+		if (!loaded)
+			return;
+
+		if (overlap) {
+			// Nothing to seek or restart:
+			// each play is its own voice, which the engine takes back at the end.
+			loaded->PlayOneShot(volume, speed, 0.0f);
+			return;
+		}
+
+		if (!track.Start(loaded, loop, volume, speed, start_ms))
+			LogInfo("Sound: cannot play %S\n", name.c_str());
+	}
+
+	void SoundSection::Stop()
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		if (!overlap)
+			track.Stop();
+	}
+
+	bool SoundSection::Playing()
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		// A one shot has no voice of its own to ask,
+		// so the engine's count of the plays still sounding stands in.
+		// That count belongs to the wav rather than to this section,
+		// so two sections naming one file answer for each other.
+		if (overlap)
+			return sound && sound->InUse();
+
+		return track.Playing();
+	}
+
+	double SoundSection::PositionMs()
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		return overlap ? 0.0 : track.PositionMs();
+	}
+
+	double SoundSection::LengthMs()
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		const Sound *loaded = Loaded();
+		return loaded ? static_cast<double>(loaded->Milliseconds()) : 0.0;
+	}
+
+	void Sound::PlayOneShot(const float volume, const float speed, const float pan)
+	{
+		// DirectXTK asks for the speed as a shift in octaves,
+		// which is the same resampling the other way around:
+		const float pitch = xxmi::core::speed_to_octaves(speed);
+
+		// DirectXTK throws when it cannot get a voice:
+		// a sound too many, not a reason to take the game down with us.
+		try {
+			effect->Play(volume, pitch, pan);
+		} catch (const std::exception &e) {
+			LogInfo("Sound: cannot play one shot: %s\n", e.what());
+		}
+	}
+
+	bool Sound::InUse() const
+	{
+		return effect->IsInUse();
+	}
+
+	size_t Sound::Samples() const
+	{
+		return effect->GetSampleDuration();
+	}
+
+	size_t Sound::Milliseconds() const
+	{
+		return effect->GetSampleDurationMS();
+	}
+
+	const WAVEFORMATEX *Sound::Format() const
+	{
+		return effect->GetFormat();
+	}
+
+	bool Sound::FillSubmitBuffer(XAUDIO2_BUFFER *buffer, XAUDIO2_BUFFER_WMA *wma) const
+	{
+		return effect->FillSubmitBuffer(*buffer, *wma);
+	}
+
+	Track::~Track()
+	{
+		Stop();
+
+		if (Live() && engine)
+			engine->DestroyVoice(voice);
+	}
+
+	// Returns the offset the track starts at, which is 0 when it falls outside the sound.
+	static double apply_start_offset(XAUDIO2_BUFFER *buffer, Sound *sound, const uint32_t rate, const double start_ms)
+	{
+		if (start_ms == 0.0)
+			return start_ms;
+
+		UINT32 begin;
+
+		// Outside the sound would be rejected by XAudio2,
+		// so it reads as "from the start" instead:
+		if (!xxmi::core::offset_to_sample(start_ms, rate, sound->Samples(), &begin)) {
+			LogInfo("Sound: start offset %g ms is outside the sound, playing from the start\n", start_ms);
+			return 0.0;
+		}
+
+		buffer->PlayBegin = begin;
+		buffer->PlayLength = 0; // To the end
+
+		return start_ms;
+	}
+
+	static bool submit_and_start(IXAudio2SourceVoice *voice, XAUDIO2_BUFFER *buffer, XAUDIO2_BUFFER_WMA *wma, const bool have_wma, const float volume, const float speed)
+	{
+		HRESULT hr = voice->SubmitSourceBuffer(buffer, have_wma ? wma : nullptr);
+		if (FAILED(hr)) {
+			LogInfo("Sound: cannot queue the sound: 0x%08x\n", static_cast<unsigned>(hr));
+			return false;
+		}
+
+		voice->SetVolume(volume);
+		// SamplesPlayed counts the buffer's own samples, not the mixer's,
+		// so the position stays in the sound's own time whatever the speed:
+		voice->SetFrequencyRatio(speed);
+
+		hr = voice->Start(0);
+		if (FAILED(hr)) {
+			LogInfo("Sound: cannot start the voice: 0x%08x\n", static_cast<unsigned>(hr));
+			// Stop() would not flush a voice that never started,
+			// and the queued buffer would play on the next Start():
+			voice->FlushSourceBuffers();
+			return false;
+		}
+
+		return true;
+	}
+
+	bool Track::Start(Sound *sound, bool loop, float volume, float speed, double start_ms)
+	{
+		XAUDIO2_BUFFER buffer = {};
+		XAUDIO2_BUFFER_WMA wma = {};
+		XAUDIO2_VOICE_STATE voice_state;
+
+		if (!sound)
+			return false;
+
+		Stop();
+
+		if (!engine)
+			return false;
+
+		if (!voice) {
+			// Throws once the engine is out of instance voices:
+			// a mod with too many sounds, not a reason to take the game down.
+			try {
+				engine->AllocateVoice(sound->Format(), DirectX::SoundEffectInstance_Default, false, &voice);
+			} catch (const std::exception &e) {
+				LogInfo("Sound: cannot allocate a voice: %s\n", e.what());
+				return false;
+			}
+
+			if (!voice)
+				return false;
+
+			generation = engine_generation;
+			rate = sound->Format()->nSamplesPerSec;
+		}
+
+		// A voice counts the samples it has played since it was created,
+		// across stops and starts, so the position is measured from here:
+		voice->GetState(&voice_state);
+		samples_at_start = voice_state.SamplesPlayed;
+
+		const bool have_wma = sound->FillSubmitBuffer(&buffer, &wma);
+		buffer.LoopCount = loop ? XAUDIO2_LOOP_INFINITE : 0;
+
+		// Where in the sound to begin, in samples:
+		this->start_ms = apply_start_offset(&buffer, sound, rate, start_ms);
+
+		const xxmi::core::LoopRegion region = xxmi::core::usable_loop_region(
+				{.begin = buffer.LoopBegin, .length = buffer.LoopLength}, loop, buffer.PlayBegin, sound->Samples());
+		buffer.LoopBegin = region.begin;
+		buffer.LoopLength = region.length;
+
+		if (!submit_and_start(voice, &buffer, &wma, have_wma, volume, speed))
+			return false;
+
+		started = true;
+		return true;
+	}
+
+	// A voice from before an engine reset belongs to an XAudio2 that is gone:
+	// it must not be touched at all, not even to be destroyed.
+	bool Track::Live() const
+	{
+		return voice && generation == engine_generation;
+	}
+
+	void Track::DropStale()
+	{
+		if (voice && !Live()) {
+			voice = nullptr;
+			started = false;
+		}
+	}
+
+	void Track::Stop()
+	{
+		DropStale();
+
+		if (!voice || !started)
+			return;
+
+		voice->Stop(0);
+		voice->FlushSourceBuffers();
+		started = false;
+	}
+
+	bool Track::Playing() const
+	{
+		XAUDIO2_VOICE_STATE voice_state;
+
+		if (!Live() || !started)
+			return false;
+
+		voice->GetState(&voice_state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
+		return voice_state.BuffersQueued > 0;
+	}
+
+	double Track::PositionMs() const
+	{
+		XAUDIO2_VOICE_STATE voice_state;
+
+		if (!Live() || !started || !rate)
+			return 0.0;
+
+		voice->GetState(&voice_state);
+		return xxmi::core::track_position_ms(start_ms, voice_state.SamplesPlayed, samples_at_start, rate);
+	}
+}

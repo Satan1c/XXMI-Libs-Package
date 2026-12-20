@@ -570,6 +570,7 @@ void LoadConfigFile()
 	// Must be done before any command lists that may refer to them:
 	ParseFilterSections();
 	ParseResourceSections();
+	ParseSoundSections();
 
 	// Second pass for the Constants command list:
 	LoadCommandListGlobals();

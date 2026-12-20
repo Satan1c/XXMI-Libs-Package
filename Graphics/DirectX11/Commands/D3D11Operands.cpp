@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cassert>
 #include <mutex>
+#include "Graphics/DirectX11/Commands/SoundCommands.h"
 #include "Script/Commands/TargetParse.h"
 #include <algorithm>
 #include <cmath>
@@ -983,6 +984,7 @@ void register_resolvers(OperandRegistry &registry)
 	registry.add_resolver(OperandStage::Scissor, resolve_scissor);
 	registry.add_resolver(OperandStage::Target, resolve_target);
 	registry.add_resolver(OperandStage::Filter, resolve_resource_filter);
+	registry.add_resolver(OperandStage::Sound, ResolveSoundOperand);
 	registry.add_resolver(OperandStage::Shader, resolve_shader);
 }
 

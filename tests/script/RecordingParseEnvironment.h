@@ -91,6 +91,8 @@ public:
 	std::set<std::wstring> static_pools;
 	std::map<std::wstring, xxmi::ExplicitCommandListSection> command_lists;
 	std::map<std::wstring, xxmi::PresetOverride> presets;
+	std::map<std::wstring, FakeBackendObject> sounds;
+	std::set<std::wstring> overlapping_sounds;
 	std::vector<xxmi::ConditionalBranches *> registered_branches;
 	std::map<std::wstring, std::wstring> section_namespaces;
 
@@ -141,6 +143,8 @@ public:
 			return L"commandlist";
 		if (section.rfind(L"preset", 0) == 0)
 			return L"preset";
+		if (section.rfind(L"sound", 0) == 0)
+			return L"sound";
 		return nullptr;
 	}
 
@@ -154,6 +158,11 @@ public:
 	}
 	xxmi::ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) override { return Find(command_lists, key); }
 	xxmi::PresetOverride *FindPreset(const std::wstring &key) override { return Find(presets, key); }
+	xxmi::BackendObject *FindSound(const std::wstring &key) override { return Find(sounds, key); }
+	bool SoundOverlaps(const xxmi::BackendObject &sound) const override
+	{
+		return overlapping_sounds.count(static_cast<const FakeBackendObject &>(sound).name) != 0;
+	}
 	void RegisterConditionalBranches(xxmi::ConditionalBranches &branches) override { registered_branches.push_back(&branches); }
 	bool SectionNamespace(const wchar_t *section, std::wstring *ini_namespace) const override
 	{

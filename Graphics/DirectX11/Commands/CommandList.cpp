@@ -67,6 +67,14 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		return xxmi::ParseResetPerFrameLimitsCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
 				xxmi::d3d11::GetD3D11ParseEnvironment());
 
+	if (!wcscmp(key, L"play"))
+		return xxmi::ParsePlaySoundCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
+				xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());
+
+	if (!wcscmp(key, L"stop"))
+		return xxmi::ParseStopSoundCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
+				xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());
+
 	if (!wcscmp(key, L"clear"))
 		return xxmi::ParseClearViewCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
 				xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());

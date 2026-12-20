@@ -11,5 +11,6 @@
 * [Filters](filters/README.md) — reusable resource-matching criteria, currently focused on dHash-based texture identification and filtering
 * [Pools](pools/README.md) — indexed storage for resources and variables
 * [Input Layouts](input-layouts/README.md) — vertex input layout overrides
+* [Sounds](sounds/README.md) - INI-declared sounds played through DirectXTK
 * [Examples](examples/README.md) — practical scripts combining the extensions above
 * [Deprecated and Removed Features](deprecated.md): INI lines that are old, ignored or removed

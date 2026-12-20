@@ -91,6 +91,12 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceTargetCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundCommands.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Platform\Windows\Sound\SoundEngine.cpp">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -274,6 +280,9 @@
     <ClCompile Include="..\..\Script\Commands\RunShaderParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Commands\SoundParse.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Script\Ini\IniIncludes.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
@@ -379,6 +388,9 @@
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\Sound.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
@@ -453,6 +465,12 @@
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListInternal.h">
       <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundCommands.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Platform\Windows\Sound\SoundEngine.h">
+      <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">
       <Filter>INI Runtime</Filter>
@@ -721,6 +739,9 @@
     <ClInclude Include="..\..\Core\FuzzyMatch.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\Sound.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\BoundSlots.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -845,6 +866,9 @@
     </Filter>
     <Filter Include="Composition Root">
       <UniqueIdentifier>{b98d27f7-c882-39e1-a379-de627973ab7c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Platform\Windows\Sound">
+      <UniqueIdentifier>{97109177-9BCF-5524-9C1C-2DD857389359}</UniqueIdentifier>
     </Filter>
     <Filter Include="Core\Logging">
       <UniqueIdentifier>{E31B4A5B-D30D-5944-9432-1C68050EFCA4}</UniqueIdentifier>

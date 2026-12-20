@@ -48,6 +48,7 @@ add_library(xxmi_core STATIC
   Core/BoundSlots.cpp
   Core/ResourceRegions.cpp
   Core/FuzzyMatch.cpp
+  Core/Sound/Sound.cpp
   Core/Input/InputActions.cpp
   Core/Overrides/Overrides.cpp
   Core/Hunting/HuntingActions.cpp)
@@ -66,6 +67,7 @@ add_library(xxmi_script STATIC
   Script/Commands/PoolParse.cpp
   Script/Commands/DrawParse.cpp
   Script/Commands/FlowParse.cpp
+  Script/Commands/SoundParse.cpp
   Script/Commands/ParseEnvironment.cpp
   Script/Commands/RunShaderParse.cpp
   Script/Ini/IniParser.cpp
