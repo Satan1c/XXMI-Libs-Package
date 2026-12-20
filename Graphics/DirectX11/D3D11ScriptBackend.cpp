@@ -421,6 +421,9 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	// queued overrides are applied by DrawCommand::run just before the injected draw instead.
 	RunD3D11Script(command_list, &state);
 
+	if (!post && !state.input_layout_overrides.empty())
+		UpdateInputLayout(command_list->ini_section.c_str(), &state);
+
 	FlushD3D11ScriptState(&state);
 }
 
