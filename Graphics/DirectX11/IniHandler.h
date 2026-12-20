@@ -16,14 +16,12 @@ struct IniLine {
 	wstring second;
 
 	// For when we don't want whitespace around the equals sign stripped,
-	// or when there is no equals sign (whitespace at the start and end of
-	// the whole line is still stripped):
+	// or when there is no equals sign (whitespace at the start and end of the whole line is still stripped):
 	wstring raw_line;
 
-	// Namespaced sections can determine the namespace from the section as
-	// a whole, but global sections like [Present] can have lines from many
-	// different namespaces, so each line stores the namespace it came from
-	// to resolve references within the namespace:
+	// Namespaced sections can determine the namespace from the section as a whole,
+	// but global sections like [Present] can have lines from many different namespaces,
+	// so each line stores the namespace it came from to resolve references within the namespace:
 	wstring ini_namespace;
 
 	IniLine(wstring &key, wstring &val, wstring &line, const wstring &ini_namespace) :
@@ -34,9 +32,8 @@ struct IniLine {
 	{}
 };
 
-// Whereas settings within a section are in the same order they were in the ini
-// file. This will become more important as shader overrides gains more
-// functionality and dependencies between different features form:
+// Whereas settings within a section are in the same order they were in the ini file.
+// This will become more important as shader overrides gains more functionality and dependencies between different features form:
 typedef std::vector<IniLine> IniSectionVector;
 
 template<typename T>

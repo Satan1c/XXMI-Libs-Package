@@ -28,18 +28,16 @@
 
 #define INI_FILENAME L"d3dx.ini"
 
-// List all the section prefixes which may contain a command list here and
-// whether they are a prefix or an exact match. Listing a section here will not
-// automatically treat it as a command list (call ParseCommandList on it to do
-// that), but will mean that it will not be checked for duplicate keys (since
-// it is legal for a command list to contain duplicate keys).
+// List all the section prefixes which may contain a command list here and whether they are a prefix or an exact match.
+// Listing a section here will not automatically treat it as a command list
+// (call ParseCommandList on it to do that), but will mean that it will not be checked for duplicate keys
+// (since it is legal for a command list to contain duplicate keys).
 //
-// Keys within these sections that are not part of the command list must be
-// explicitly whitelisted, and these keys will be checked for duplicates by
-// ParseCommandList.
+// Keys within these sections that are not part of the command list must be explicitly whitelisted,
+// and these keys will be checked for duplicates by ParseCommandList.
 //
-// ParseCommandList will terminate the program if it is called on a section not
-// listed here to make sure we never forget to update this.
+// ParseCommandList will terminate the program,
+// if it is called on a section not listed here to make sure we never forget to update this.
 struct Section {
 	const wchar_t *section;
 	bool prefix;
@@ -60,10 +58,10 @@ static Section CommandListSections[] = {
 	{L"ClearUnorderedAccessViewFloat", false},
 };
 
-// List all remaining sections so we can verify that every section listed in
-// the d3dx.ini is valid and warn about any typos. As above, the boolean value
-// indicates that this is a prefix, false if it is an exact match. No need to
-// list a section in both lists - put it above if it is a command list section,
+// List all remaining sections,
+// so we can verify that every section listed in the d3dx.ini is valid and warn about any typos.
+// As above, the boolean value indicates that this is a prefix, false if it is an exact match.
+// No need to list a section in both lists - put it above if it is a command list section,
 // and in this list if it is not:
 static Section RegularSections[] = {
 	{L"Pool", true},
@@ -84,9 +82,8 @@ static Section RegularSections[] = {
 	{L"ConvergenceMap", false},
 };
 
-// List of sections that will not trigger a warning if they contain a line
-// without an equals sign. All command lists are also permitted this privilege
-// to allow for cleaner flow control syntax (if/else/endif)
+// List of sections that will not trigger a warning if they contain a line without an equals sign.
+// All command lists are also permitted this privilege to allow for cleaner flow control syntax (if/else/endif)
 static Section AllowLinesWithoutEquals[] = {
 	{L"ShaderRegex", true},
 	{L"Profile", false},
@@ -209,11 +206,11 @@ struct IniSection {
 	IniSectionMap kv_map;
 	IniSectionVector kv_vec;
 
-	// Stores the ini namespace/path that this section came from. ini_path
-	// is only set if a shader overrides it's namespace so we can still
-	// find shaders & resources loaded from disk next to the ini. Note that
-	// there is also an ini_namespace in the IniLine structure for global
-	// sections where the namespacing can be per-line:
+	// Stores the ini namespace/path that this section came from.
+	// ini_path is only set if a shader overrides it's namespace,
+	// so we can still find shaders & resources loaded from disk next to the ini.
+	// Note that there is also an ini_namespace in the IniLine structure for global sections,
+	// where the namespacing can be per-line:
 	wstring ini_namespace;
 	wstring ini_path;
 };
@@ -224,10 +221,9 @@ typedef std::map<wstring, IniSection, WStringInsensitiveLess> IniSections;
 IniSections ini_sections;
 std::unordered_set<wstring> recursive_includes;
 
-// Returns an iterator to the first element in a set that does not begin with
-// prefix in a case insensitive way. Combined with set::lower_bound, this can
-// be used to iterate over all elements in the sections set that begin with a
-// given prefix.
+// Returns an iterator to the first element in a set that does not begin with prefix in a case insensitive way.
+// Combined with set::lower_bound,
+// this can be used to iterate over all elements in the sections set that begin with a given prefix.
 static IniSections::iterator prefix_upper_bound(IniSections &sections, const wstring &prefix)
 {
 	IniSections::iterator i;
@@ -382,9 +378,8 @@ static void ParseIniSectionLine(wstring *wline, wstring *section,
 	*warn_lines_without_equals = true;
 	*section_entry = NULL;
 
-	// To match the behaviour of GetPrivateProfileString, we use up until
-	// the first ] as the section name. If there is no ] character, we use
-	// the rest of the line.
+	// To match the behaviour of GetPrivateProfileString, we use up until the first ] as the section name.
+	// If there is no ] character, we use the rest of the line.
 	last = wline->find(L']');
 	if (last == wline->npos)
 		last = wline->length();
@@ -394,10 +389,9 @@ static void ParseIniSectionLine(wstring *wline, wstring *section,
 	last = wline->find_last_not_of(L" \t", last - 1);
 	*section = wline->substr(first, last - first + 1);
 
-	// Config files aside from the main one are namespaced to reduce the
-	// potential of mod conflicts. Only sections that have prefixes can be
-	// namespaced, since global sections are always global, but we do allow
-	// these config files to append/override values in global sections:
+	// Config files aside from the main one are namespaced to reduce the potential of mod conflicts.
+	// Only sections that have prefixes can be namespaced, since global sections are always global,
+	// but we do allow these config files to append/override values in global sections:
 	if (!ini_namespace->empty()) {
 		if (get_namespaced_section_name(section, ini_namespace, section)) {
 			namespaced_section = true;
@@ -433,18 +427,16 @@ static void ParseIniSectionLine(wstring *wline, wstring *section,
 	IniSection* entry = &result.first->second;
 	*section_entry = entry;
 
-	// Record the namespace so we can use it later when looking up any
-	// referenced sections. Only for namespaced sections, not global
-	// sections:
+	// Record the namespace so we can use it later when looking up any referenced sections.
+	// Only for namespaced sections, not global sections:
 	if (namespaced_section) {
 		entry->ini_namespace = *ini_namespace;
 		if (*ini_path != *ini_namespace)
 			entry->ini_path = *ini_path;
 	}
 
-	// Sections that utilise a command list are allowed to have duplicate
-	// keys, while other sections are not. The command list parser will
-	// still check for duplicate keys that are not part of the command list.
+	// Sections that utilise a command list are allowed to have duplicate keys, while other sections are not.
+	// The command list parser will still check for duplicate keys that are not part of the command list.
 	if (IsCommandListSection(section->c_str())) {
 		if (*warn_duplicates == 1)
 			*warn_duplicates = 0;
@@ -542,13 +534,10 @@ static void ParseIniKeyValLine(wstring *wline, wstring *section,
 		}
 
 		if (warn_duplicates == 2) {
-			// Recursively loaded config files are permitted to
-			// override values from the main d3dx.ini:
+			// Recursively loaded config files are permitted to override values from the main d3dx.ini:
 			section_entry->kv_map[key] = val;
 		} else {
-			// Only the first item with a given key is inserted to
-			// match the behaviour of GetPrivateProfileString for
-			// duplicate keys within a single section:
+			// Only the first item with a given key is inserted to match the behaviour of GetPrivateProfileString for duplicate keys within a single section:
 			inserted = section_entry->kv_map.emplace(key, val).second;
 
 			if ((warn_duplicates == 1) && !inserted && !whitelisted_duplicate_key(section->c_str(), key.c_str())) {
@@ -556,10 +545,8 @@ static void ParseIniKeyValLine(wstring *wline, wstring *section,
 			}
 		}
 	} else {
-		// No = on line, don't store in key lookup maps to
-		// match the behaviour of GetPrivateProfileString, but
-		// we will store it in the section vector structure for the
-		// profile parser to process.
+		// No = on line, don't store in key lookup maps to match the behaviour of GetPrivateProfileString,
+		// but we will store it in the section vector structure for the profile parser to process.
 		if (warn_lines_without_equals) {
 			IniWarningW(L"Malformed line: \"%ls\"\n - [%ls] @ [%ls]\n", wline->c_str(), section->c_str(), ini_namespace->c_str());
 			return;
@@ -1648,13 +1635,10 @@ static void ParseIncludedIniFiles()
 	exclude = globbing_vector_to_regex(GetIniStringMultipleKeys(L"Include", L"exclude_recursive"));
 
 	do {
-		// To safely allow included files to include more files, we
-		// transfer the includes we currently know about into a
-		// separate data structure and remove them from the global
-		// ini_sections data structure. Then, after parsing more
-		// included files anything new in the ini_sections data
-		// will be included from one of the newly parsed files. We
-		// repeat this process until no more include files appear.
+		// To safely allow included files to include more files,
+		// we transfer the includes we currently know about into a separate data structure and remove them from the global ini_sections data structure.
+		// Then, after parsing more included files anything new in the ini_sections data will be included from one of the newly parsed files.
+		// We repeat this process until no more include files appear.
 		lower = ini_sections.lower_bound(wstring(L"Include"));
 		upper = prefix_upper_bound(ini_sections, wstring(L"Include"));
 		include_sections.clear();
@@ -2173,9 +2157,9 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 	custom_resource->max_copies_per_frame = GetIniInt(section_name, L"max_copies_per_frame", 0, NULL);
 
 	if (GetIniStringAndLog(section_name, L"filename", 0, setting, MAX_PATH)) {
-		// If this section was not in the main d3dx.ini, look
-		// for a file relative to the config it came from
-		// first, then try relative to the 3DMigoto directory:
+		// If this section was not in the main d3dx.ini,
+		// look for a file relative to the config it came from first,
+		// then try relative to the 3DMigoto directory:
 		wstring namespace_path;
 		get_namespaced_section_path(section_name, &namespace_path);
 		bool found = false;

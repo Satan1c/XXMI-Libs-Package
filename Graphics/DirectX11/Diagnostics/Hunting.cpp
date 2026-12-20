@@ -547,10 +547,10 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 		// TODO: Add #defines for IniParams
 
 		ID3DBlob* pErrorMsgs = nullptr;
-		// Pass the real filename and use the standard include handler so that
-		// #include will work with a relative path from the shader itself.
-		// Later we could add a custom include handler to track dependencies so
-		// that we can make reloading work better when using includes:
+		// Pass the real filename and use the standard include handler,
+		// so that #include will work with a relative path from the shader itself.
+		// Later we could add a custom include handler to track dependencies,
+		// so that we can make reloading work better when using includes:
 		wcstombs(apath, fullName, MAX_PATH);
 		MigotoIncludeHandler include_handler(apath);
 		HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath, 0,

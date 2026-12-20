@@ -61,6 +61,7 @@ public:
 
 	// Constructs the hash map with an initial capacity.
 	// - Capacity should ideally be a power of two for optimal performance
+	//
 	// - Larger initial capacity reduces need for rehashing
 	FlatHashMap(size_t initial_capacity = 1024)
 	{
@@ -74,9 +75,12 @@ public:
 	// Inserts or updates a key-value pair.
 	// Behavior:
 	// - If the key already exists, its value is updated
+	//
 	// - Otherwise, a new entry is inserted
+	//
 	// Performance:
 	// - Amortized O(1)
+	//
 	// - May trigger rehash if load factor exceeds threshold
 	inline void insert(const K& key, const V& value)
 	{
@@ -113,9 +117,12 @@ public:
 	// Finds a value by key.
 	// Returns:
 	// - true if found (value written to 'out')
+	//
 	// - false if not found
+	//
 	// Performance:
 	// - Average O(1)
+	//
 	// - Depends on load factor and clustering
 	inline bool find(const K& key, V& out) const
 	{
@@ -163,10 +170,12 @@ public:
 	//
 	// Behavior:
 	// - Removes the key if found
+	//
 	// - Shifts subsequent entries backward to preserve probe chains
 	//
 	// Performance:
 	// - Average O(1)
+	//
 	// - Worst case O(cluster length)
 	inline bool erase(const K& key)
 	{
@@ -206,8 +215,7 @@ public:
 
 			// Check if this entry can be moved into the hole.
 			//
-			// If its probe sequence crosses the hole, moving it back
-			// keeps lookup correctness.
+			// If its probe sequence crosses the hole, moving it back keeps lookup correctness.
 			bool should_move;
 
 			if (hole <= next)
@@ -237,8 +245,11 @@ public:
 	// Clears the hash map.
 	// Behavior:
 	// - Instead of touching memory, we just bump generation
+	//
 	// - Does NOT shrink capacity
+	//
 	// - Keeps allocated memory for reuse
+	//
 	// Performance:
 	// - O(1) clear
 	inline void clear()
@@ -290,6 +301,7 @@ private:
 	// Rehashes the table into a larger capacity.
 	// Complexity:
 	// - O(n)
+	//
 	// - Should happen infrequently if capacity is sized appropriately
 	void rehash(size_t new_capacity)
 	{
@@ -828,10 +840,10 @@ public:
 	FuzzyMatchOperandType rhs_type2;
 
 	// TODO: Support more operand types, such as texture/resolution
-	// width/height. Maybe for advanced usage even allow an operand to be
-	// an ini param so it can be changed on the fly (might be useful for
-	// MEA to replace the mid-game profile switch, but I'd be surprised if
-	// there isn't a better way to achieve that).
+	// width/height. Maybe for advanced usage even allow an operand to be an ini param,
+	// so it can be changed on the fly
+	// (might be useful for MEA to replace the mid-game profile switch,
+	// but I'd be surprised if there isn't a better way to achieve that).
 	UINT val;
 	UINT mask;
 	UINT numerator;

@@ -247,8 +247,8 @@ static FARPROC WINAPI DliNotifyHook2(unsigned dliNotify, PDelayLoadInfo pdli)
 // See https://learn.microsoft.com/cpp/build/reference/understanding-the-helper-function
 extern "C" const PfnDliHook __pfnDliNotifyHook2 = DliNotifyHook2;
 
-// This callback proc allows us to hook into any application we need. It is
-// installed from an external program (of matching bit size) with code like:
+// This callback proc allows us to hook into any application we need.
+// It is installed from an external program (of matching bit size) with code like:
 //
 // HMODULE module = LoadLibraryA("d3d11.dll");
 // HOOKPROC fn = (HOOKPROC)GetProcAddress(module, "CBTProc");
@@ -256,18 +256,17 @@ extern "C" const PfnDliHook __pfnDliNotifyHook2 = DliNotifyHook2;
 // ... launch the game ...
 // UnhookWindowsHookEx(hook);
 //
-// If it loads us named d3d11.dll it seems we may actually be able to just work
-// with no further heroics (confirmed in Unity games at least), but beware that
-// we will be hooked into *every* application, including core OS components,
+// If it loads us named d3d11.dll it seems we may actually be able to just work with no further heroics
+// (confirmed in Unity games at least),
+// but beware that we will be hooked into *every* application, including core OS components,
 // which we may want to bail from in DllMain.
 //
-// This method can even get us into Windows Store apps, if the external program
-// installing the hook has the permissions to do so (UIAccess=true, digitally
-// signed by a trusted root certificate, run from Program Files), but beware
-// that by itself is not enough for us to be functional inside a Windows Store
-// app - we don't automatically intercept the real d3d11.dll, and any attempt
-// to breach the container (say, by accessing one of our files outside of where
-// the container allows) may result in us being mercilessly killed.
+// This method can even get us into Windows Store apps,
+// if the external program installing the hook has the permissions to do so (UIAccess=true,
+// digitally signed by a trusted root certificate, run from Program Files),
+// but beware that by itself is not enough for us to be functional inside a Windows Store app - we don't automatically intercept the real d3d11.dll,
+// and any attempt to breach the container (say,
+// by accessing one of our files outside of where the container allows) may result in us being mercilessly killed.
 
 // Keep track of whether this process has pinned the DLL.
 // 0 = Not checked

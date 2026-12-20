@@ -329,12 +329,11 @@ struct TextureOverride {
 
 typedef std::unordered_map<ID3D11Resource *, ResourceHandleInfo> ResourceMap;
 
-// The TextureOverrideList will be sorted because we want multiple
-// [TextureOverrides] that share the same hash (differentiated by draw context
-// matching) to always be processed in the same order for consistent results.
-// We can't use a std::set to enforce this ordering, as that makes the
-// TextureOverrides const, but there are a few places we modify it. Instead, we
-// will sort it in the ini parser when we create the list.
+// The TextureOverrideList will be sorted because we want multiple [TextureOverrides] that share the same hash
+// (differentiated by draw context matching) to always be processed in the same order for consistent results.
+// We can't use a std::set to enforce this ordering,
+// as that makes the TextureOverrides const, but there are a few places we modify it.
+// Instead, we will sort it in the ini parser when we create the list.
 typedef std::vector<struct TextureOverride> TextureOverrideList;
 typedef std::unordered_map<uint32_t, TextureOverrideList> TextureOverrideMap;
 

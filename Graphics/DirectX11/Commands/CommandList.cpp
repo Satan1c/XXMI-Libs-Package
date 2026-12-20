@@ -37,9 +37,8 @@ std::unordered_set<CommandListCommand*> command_lists_cmd_profiling;
 std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 
 
-// Adds consistent "3DMigoto" prefix to frame analysis log with appropriate
-// level of indentation for the current recursion level. Using a
-// macro instead of a function for this to concatenate static strings:
+// Adds consistent "3DMigoto" prefix to frame analysis log with appropriate level of indentation for the current recursion level.
+// Using a macro instead of a function for this to concatenate static strings:
 #define COMMAND_LIST_LOG(state, fmt, ...) \
 	do { \
 		(state)->mHackerContext->FrameAnalysisLog("3DMigoto%*s " fmt, state->recursion + state->extra_indent, "", __VA_ARGS__); \
@@ -774,17 +773,16 @@ bool declare_local_variable(const wchar_t* section, wstring& name,
 
 	if (find_local_variable(name, pre_command_list->scope, &var)) {
 		// Could allow this at different scope levels, but... no.
-		// You can declare local variables of the same name in
-		// independent scopes (if {local $tmp} else {local $tmp}), but
-		// we won't allow masking a local variable from a parent scope,
+		// You can declare local variables of the same name in independent scopes
+		// (if {local $tmp} else {local $tmp}),
+		// but we won't allow masking a local variable from a parent scope,
 		// because that's usually a bug. Choose a different name son.
 		LogOverlayW(LOG_WARNING, L"Illegal redeclaration of local variable \"%ls\"\n - [%ls]\n", name.c_str(), section);
 		return false;
 	}
 
 	if (parse_command_list_var_name(name, ini_namespace, &var)) {
-		// Not making this fatal since this could clash between say a
-		// global in the d3dx.ini and a local variable in another ini.
+		// Not making this fatal since this could clash between say a global in the d3dx.ini and a local variable in another ini.
 		// Just issue a notice in hunting mode and carry on.
 		LogOverlayW(LOG_NOTICE, L"Local \"%ls\" masks a global variable with the same name\n - [%ls]\n", name.c_str(), section);
 	}
@@ -1018,10 +1016,9 @@ static ExplicitCommandListSection* FindExplicitCommandListSection(const wchar_t*
 
 	wstring namespaced_section;
 
-	// We need value in lower case so our keys will be consistent in the
-	// unordered_map. ParseCommandList will have already done this, but the
-	// Key/Preset parsing code will not have, and rather than require it to
-	// we do it here:
+	// We need value in lower case so our keys will be consistent in the unordered_map.
+	// ParseCommandList will have already done this,
+	// but the Key/Preset parsing code will not have, and rather than require it to we do it here:
 	wstring section_id(val);
 	std::transform(section_id.begin(), section_id.end(), section_id.begin(), ::towlower);
 
@@ -1476,8 +1473,8 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
-	// A range checks every slot or element in turn, as the equivalent single
-	// lines would. "this" refers to the one being checked:
+	// A range checks every slot or element in turn,
+	// as the equivalent single lines would. "this" refers to the one being checked:
 	int first = (int)target.slot;
 	unsigned count = 1;
 	if (target.IsRange() && !target.ResolveRange(state, &first, &count))
@@ -1487,14 +1484,13 @@ void CheckTextureOverrideCommand::run(CommandListState *state)
 	for (unsigned s = 0; s < count; s++) {
 		TextureOverrideMatches matches;
 		// Each slot or element of a range is checked through a local target,
-		// rather than rewriting the command's own, which every context
-		// running it shares:
+		// rather than rewriting the command's own, which every context running it shares:
 		ResourceCopyTarget range_target;
 		ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
 
 		if (target.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE) {
-			// Range bounds are element indices on every pool type, and
-			// checking an element does not count as updating it:
+			// Range bounds are element indices on every pool type,
+			// and checking an element does not count as updating it:
 			CustomResource *element = pool_element(target.custom_resource_pool, first, s, false);
 
 			range_target.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
@@ -2541,8 +2537,8 @@ static const D3D_SHADER_MACRO gs_macros[] = { "GEOMETRY_SHADER", "", NULL, NULL 
 static const D3D_SHADER_MACRO ps_macros[] = { "PIXEL_SHADER", "", NULL, NULL };
 static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", NULL, NULL };
 
-// This is similar to the other compile routines, but still distinct enough to
-// get it's own function for now - TODO: Refactor out the common code
+// This is similar to the other compile routines,
+// but still distinct enough to get it's own function for now - TODO: Refactor out the common code
 bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, const wstring *namespace_path)
 {
 	wchar_t wpath[MAX_PATH], cache_path[MAX_PATH];
@@ -2602,9 +2598,9 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	if (!_wcsicmp(filename, L"null"))
 		return false;
 
-	// If this section was not in the main d3dx.ini, look
-	// for a file relative to the config it came from
-	// first, then try relative to the 3DMigoto directory:
+	// If this section was not in the main d3dx.ini,
+	// look for a file relative to the config it came from first,
+	// then try relative to the 3DMigoto directory:
 	found = false;
 	if (!namespace_path->empty()) {
 		GetModuleFileName(migoto_handle, wpath, MAX_PATH);
@@ -2629,13 +2625,11 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 		goto err;
 	}
 
-	// Currently always using shader model 5, could allow this to be
-	// overridden in the future:
+	// Currently always using shader model 5, could allow this to be overridden in the future:
 	_snprintf_s(shaderModel, 7, 7, "%cs_5_0", type);
 
 	// XXX: If we allow the compilation to be customised further (e.g. with
-	// addition preprocessor defines), make the cache filename unique for
-	// each possible combination
+	// addition preprocessor defines), make the cache filename unique for each possible combination
 	ext = wcsrchr(wpath, L'.');
 	if (ext > wcsrchr(wpath, L'\\'))
 		swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", (int)(ext - wpath), wpath, shaderModel, (UINT)compile_flags);
@@ -2659,13 +2653,12 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	CloseHandle(f);
 
 	// TODO: Add #defines for IniParams. Define a macro
-	// for the type of shader, and maybe allow more defines to be specified
-	// in the ini
+	// for the type of shader, and maybe allow more defines to be specified in the ini
 
-	// Pass the real filename and use the standard include handler so that
-	// #include will work with a relative path from the shader itself.
-	// Later we could add a custom include handler to track dependencies so
-	// that we can make reloading work better when using includes:
+	// Pass the real filename and use the standard include handler,
+	// so that #include will work with a relative path from the shader itself.
+	// Later we could add a custom include handler to track dependencies,
+	// so that we can make reloading work better when using includes:
 	wcstombs(apath, wpath, MAX_PATH);
 	{
 		MigotoIncludeHandler include_handler(apath);
@@ -2765,9 +2758,9 @@ void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
 		mOrigDevice1->CreateSamplerState(&sampler_desc, &sampler_state);
 }
 
-// Similar to memcpy, but also takes a mask. Any bits in the mask that are set
-// to 0 will be unchanged in the destination, while bits that are set to 1 will
-// be copied from the source buffer.
+// Similar to memcpy, but also takes a mask.
+// Any bits in the mask that are set to 0 will be unchanged in the destination,
+// while bits that are set to 1 will be copied from the source buffer.
 static void memcpy_masked_merge(void *dest, void *src, void *mask, size_t n)
 {
 	char *c_dest = (char*)dest;
@@ -2794,9 +2787,8 @@ void CustomShader::merge_blend_states(ID3D11BlendState *src_state, FLOAT src_ble
 	if (src_state) {
 		src_state->GetDesc(&src_desc);
 	} else {
-		// There is no state set, so DX will be using defaults. Set the
-		// source description to the defaults so the merge will still
-		// work as expected:
+		// There is no state set, so DX will be using defaults.
+		// Set the source description to the defaults so the merge will still work as expected:
 		src_desc.AlphaToCoverageEnable = FALSE;
 		src_desc.IndependentBlendEnable = FALSE;
 		for (i = 0; i < 8; i++) {
@@ -2836,9 +2828,8 @@ void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state
 	if (src_state) {
 		src_state->GetDesc(&src_desc);
 	} else {
-		// There is no state set, so DX will be using defaults. Set the
-		// source description to the defaults so the merge will still
-		// work as expected:
+		// There is no state set, so DX will be using defaults.
+		// Set the source description to the defaults so the merge will still work as expected:
 		src_desc.DepthEnable = TRUE;
 		src_desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
 		src_desc.DepthFunc = D3D11_COMPARISON_LESS;
@@ -2875,9 +2866,8 @@ void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3
 	if (src_state) {
 		src_state->GetDesc(&src_desc);
 	} else {
-		// There is no state set, so DX will be using defaults. Set the
-		// source description to the defaults so the merge will still
-		// work as expected:
+		// There is no state set, so DX will be using defaults.
+		// Set the source description to the defaults so the merge will still work as expected:
 		src_desc.FillMode = D3D11_FILL_SOLID;
 		src_desc.CullMode = D3D11_CULL_BACK;
 		src_desc.FrontCounterClockwise = FALSE;
@@ -3267,8 +3257,11 @@ float CommandListOperand::process_texture_filter(CommandListState *state)
 			CustomResource* custom_resource = texture_filter_target.GetCustomResource(state);
 			if (custom_resource != nullptr)
 				// Return X for ResourceCopyTarget with custom resource from pool
+				//
 				//   * X in range [0, texture_filter_target.custom_resource_pool->resources.size() - 1]
+				//
 				// Return -1 for ResourceCopyTarget with pool template resource
+				//
 				// Return -2 for ResourceCopyTarget with regular custom resource
 				return (float)custom_resource->pool_index;
 			else
@@ -3582,9 +3575,7 @@ static void UpdateCursorInfoEx(CommandListState *state)
 	GetIconInfo(state->cursor_info.hCursor, &state->cursor_info_ex);
 }
 
-// Uses an undocumented Windows API to get info about animated cursors and
-// calculate the current frame based on the global tick count
-// https://stackoverflow.com/questions/6969801/how-do-i-determine-if-the-current-mouse-cursor-is-animated
+// Uses an undocumented Windows API to get info about animated cursors and calculate the current frame based on the global tick count https://stackoverflow.com/questions/6969801/how-do-i-determine-if-the-current-mouse-cursor-is-animated
 static unsigned GetCursorFrame(HCURSOR cursor)
 {
 	typedef HCURSOR(WINAPI* GET_CURSOR_FRAME_INFO)(HCURSOR, LPCWSTR, DWORD, DWORD*, DWORD*);
@@ -3608,9 +3599,9 @@ static unsigned GetCursorFrame(HCURSOR cursor)
 	if (!period || !frames)
 		return 0;
 
-	// period is a multiple of 1/60 seconds. We should really use the ms
-	// since this cursor was most recently displayed, but the global tick
-	// count works well enough and means we have less state to track:
+	// period is a multiple of 1/60 seconds.
+	// We should really use the ms since this cursor was most recently displayed,
+	// but the global tick count works well enough and means we have less state to track:
 	return (GetTickCount() * 6) / (period * 100) % frames;
 }
 
@@ -3627,12 +3618,9 @@ static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
 	bmp_info.biSize = sizeof(BITMAPINFOHEADER);
 	bmp_info.biWidth = bitmap_obj->bmWidth;
 	bmp_info.biHeight = bitmap_obj->bmHeight;
-	// Requesting 32bpp here to simplify the conversion process - the
-	// R1_UNORM format can't be used for the 1bpp mask because that format
-	// has a special purpose, and requesting 8 or 16bpp would require an
-	// array of RGBQUADs after the BITMAPINFO structure for the pallette
-	// that I don't want to deal with, and there is no DXGI_FORMAT for
-	// 24bpp... 32bpp should work for both the mask and palette:
+	// Requesting 32bpp here to simplify the conversion process - the R1_UNORM format can't be used for the 1bpp mask because that format has a special purpose,
+	// and requesting 8 or 16bpp would require an array of RGBQUADs after the BITMAPINFO structure for the pallette that I don't want to deal with,
+	// and there is no DXGI_FORMAT for 24bpp... 32bpp should work for both the mask and palette:
 	bmp_info.biBitCount = 32;
 	bmp_info.biPlanes = 1;
 	bmp_info.biCompression = BI_RGB;
@@ -3643,9 +3631,9 @@ static void _CreateTextureFromBitmap(HDC dc, BITMAP *bitmap_obj,
 	bmp_info.biClrUsed = 0;
 	bmp_info.biClrImportant = 0;
 
-	// This padding came from an example on MSDN, but I can't find
-	// the documentation that indicates exactly what it is supposed
-	// to be. Since we're using 32bpp, this shouldn't matter anyway:
+	// This padding came from an example on MSDN,
+	// but I can't find the documentation that indicates exactly what it is supposed to be.
+	// Since we're using 32bpp, this shouldn't matter anyway:
 	data.SysMemPitch = ((bitmap_obj->bmWidth * bmp_info.biBitCount + 31) / 32) * 4;
 
 	data.pSysMem = new char[data.SysMemPitch * bitmap_obj->bmHeight];
@@ -3745,9 +3733,8 @@ static void CreateTextureFromAnimatedCursor(
 
 	frame = GetCursorFrame(cursor);
 
-	// To get a frame from an animated cursor we have to use DrawIconEx to
-	// draw it to another bitmap, then we can create a texture from that
-	// bitmap:
+	// To get a frame from an animated cursor we have to use DrawIconEx to draw it to another bitmap,
+	// then we can create a texture from that bitmap:
 	SelectObject(dc_mem, ani_bitmap);
 	if (!DrawIconEx(dc_mem, 0, 0, cursor, bitmap_obj.bmWidth, bitmap_obj.bmHeight, frame, NULL, flags)) {
 		LogInfo("Software Mouse: DrawIconEx failed\n");
@@ -3785,8 +3772,8 @@ static void UpdateCursorResources(CommandListState *state)
 	}
 
 	if (state->cursor_info_ex.hbmColor) {
-		// Colour cursor, which may or may not be animated, but the
-		// animated routine will work either way:
+		// Colour cursor, which may or may not be animated,
+		// but the animated routine will work either way:
 		CreateTextureFromAnimatedCursor(
 				dc,
 				state->cursor_info.hCursor,
@@ -3797,9 +3784,8 @@ static void UpdateCursorResources(CommandListState *state)
 				&state->cursor_color_view);
 
 		if (state->cursor_info_ex.hbmMask) {
-			// Since it's a colour cursor the mask bitmap will be
-			// the regular height, which will work with the
-			// animated routine:
+			// Since it's a colour cursor the mask bitmap will be the regular height,
+			// which will work with the animated routine:
 			CreateTextureFromAnimatedCursor(
 					dc,
 					state->cursor_info.hCursor,
@@ -3810,9 +3796,9 @@ static void UpdateCursorResources(CommandListState *state)
 					&state->cursor_mask_view);
 		}
 	} else if (state->cursor_info_ex.hbmMask) {
-		// Black and white cursor, which means the hbmMask bitmap is
-		// double height and won't work with the animated cursor
-		// routines, so just turn the bitmap into a texture directly:
+		// Black and white cursor,
+		// which means the hbmMask bitmap is double height and won't work with the animated cursor routines,
+		// so just turn the bitmap into a texture directly:
 		CreateTextureFromBitmap(
 				dc,
 				state->cursor_info_ex.hbmMask,
@@ -4563,8 +4549,8 @@ bool CommandArgumentReader::PeekToken(wstring* token, PeekMode mode)
 {
 	if (!m_has_peek_token || m_peek_mode != mode)
 	{
-		// Cache the last peeked token so PeekToken() can be called repeatedly
-		// without rescanning the input until ConsumeToken() advances the parser.
+		// Cache the last peeked token so PeekToken() can be called repeatedly without rescanning the input,
+		// until ConsumeToken() advances the parser.
 		m_peek_start_pos = m_pos;
 		m_peek_mode = mode;
 
@@ -4800,8 +4786,8 @@ bool CommandArgumentReader::GetExpression(unique_ptr<CommandListExpression>* out
 bool CommandArgumentReader::ConsumeSeparator(SeparatorMode separator_mode)
 {
 	// Consumes the separator expected between arguments.
-	// The parser does not infer separator style; callers specify whether
-	// arguments are whitespace- or comma-separated.
+	// The parser does not infer separator style;
+	// callers specify whether arguments are whitespace- or comma-separated.
 	switch (separator_mode)
 	{
 	case SeparatorMode::Comma:
@@ -4882,8 +4868,8 @@ bool CommandArgumentReader::Fail() const
 
 void CommandArgumentReader::SetError(const wstring& error, size_t pos)
 {
-	// Preserve the first syntax error encountered, since subsequent
-	// parsing failures are typically a consequence of the original one.
+	// Preserve the first syntax error encountered,
+	// since subsequent parsing failures are typically a consequence of the original one.
 	if (!m_error.empty())
 		return;
 
@@ -4909,14 +4895,17 @@ bool CommandArgumentReader::GetTokenInternal(size_t pos, wstring* token, size_t*
 	// Scan until the next argument delimiter while respecting:
 	//
 	//   - quoted strings
+	//
 	//   - escaped characters (namespaces)
+	//
 	//   - nested [] blocks
+	//
 	//   - nested () blocks
 	//
 	// Delimiters only terminate a token when not inside any nested structure.
 
-	// token_trimmed_end_pos receives the position immediately after the
-	// token, excluding trailing whitespace but before any separator.
+	// token_trimmed_end_pos receives the position immediately after the token,
+	// excluding trailing whitespace but before any separator.
 
 	while (pos < m_input.size() && iswspace(m_input[pos]))
 		pos++;
@@ -6197,10 +6186,9 @@ bool parse_command_list_var_name(const wstring &name, const wstring *ini_namespa
 	if (name.length() < 2 || name[0] != L'$')
 		return false;
 
-	// We need value in lower case so our keys will be consistent in the
-	// unordered_map. ParseCommandList will have already done this, but the
-	// Key/Preset parsing code will not have, and rather than require it to
-	// we do it here:
+	// We need value in lower case so our keys will be consistent in the unordered_map.
+	// ParseCommandList will have already done this,
+	// but the Key/Preset parsing code will not have, and rather than require it to we do it here:
 	wstring low_name(name);
 
 	for (wchar_t& c : low_name)
@@ -6351,6 +6339,7 @@ bool CommandListOperand::parse_ini_keywords(const wstring* operand, const wstrin
 }
 
 // Parse IniParams overrides, in forms such as
+//
 // x = 0.3 (set parameter to specific value, e.g. for shader partner filtering)
 // y2 = ps-t0 (use parameter for texture filtering based on texture slot of shader type)
 // z3 = rt_width / rt_height (set parameter to render target width/height)
@@ -6432,8 +6421,8 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 	bool loading_user_config = *ini_namespace == G->user_config;
 
 	// Persistent user config may only assign variables that are still persistent.
-	// Treat variables that lost the "persist" flag since the previous config load
-	// as unknown so their stale values can be handled by HandleUnknownPersistentSettings().
+	// Treat variables that lost the "persist" flag since the previous config load as unknown,
+	// so their stale values can be handled by HandleUnknownPersistentSettings().
 	if (!args.GetVariable(var, false, CommandArgumentReader::PeekMode::Argument)
 		|| (loading_user_config && !(var->flags & VariableFlags::PERSIST)))
 	{
@@ -6866,6 +6855,7 @@ bool ParseCommandListResourceFilterTargetDirective(
 	// 1. Copy NULL to Filter (reset filter proxy mode).
 	//   FilterFoo = null
 	// 2. Copy Filter To Filter
+	//
 	//   FilterFoo = copy FilterFoo
 	//   FilterFoo = ref FilterFoo
 	operation = parse_resource_filter_copy_operation(section, dst, src, options, command_list, ini_namespace);
@@ -7022,37 +7012,29 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 {
 	bool restore_create_mode = false;
 
-	// We only allow a custom resource to be substantiated once. Otherwise
-	// we could end up reloading it again if it is later set to null. Also
-	// prevents us from endlessly retrying to load a custom resource from a
-	// file that doesn't exist:
+	// We only allow a custom resource to be substantiated once.
+	// Otherwise we could end up reloading it again if it is later set to null.
+	// Also prevents us from endlessly retrying to load a custom resource from a file that doesn't exist:
 	if (substantiated)
 		return;
 	substantiated = true;
 
-	// If this custom resource has already been set through other means we
-	// won't overwrite it:
+	// If this custom resource has already been set through other means we won't overwrite it:
 	if (resource || view)
 		return;
 
 	Profiling::resources_created++;
 
-	// Add any extra bind flags necessary for the current assignment. This
-	// covers many (but not all) of the cases 3DMigoto cannot deduce
-	// earlier during parsing - it will cover custom resources copied by
-	// reference to other custom resources when the "this" resource target
-	// is assigned. There are some complicated cases that could still need
-	// bind_flags to be manually specified - where multiple bind flags are
-	// required and cannot be deduced at parse time.
+	// Add any extra bind flags necessary for the current assignment. This covers many
+	// (but not all) of the cases 3DMigoto cannot deduce earlier during parsing - it will cover custom resources copied by reference to other custom resources when the "this" resource target is assigned.
+	// There are some complicated cases that could still need bind_flags to be manually specified - where multiple bind flags are required and cannot be deduced at parse time.
 	this->bind_flags = (D3D11_BIND_FLAG)(this->bind_flags | bind_flags);
 	this->misc_flags = (D3D11_RESOURCE_MISC_FLAG)(this->misc_flags | misc_flags);
 
-	// If the resource section has enough information to create a resource
-	// we do so the first time it is loaded from. The reason we do it this
-	// late is to make sure we know which device is actually being used to
-	// render the game - FC4 creates about a dozen devices with different
-	// parameters while probing the hardware before it settles on the one
-	// it will actually use.
+	// If the resource section has enough information to create a resource we do,
+	// so the first time it is loaded from.
+	// The reason we do it this late is to make sure we know which device is actually being used to render the game - FC4 creates about a dozen devices with different parameters,
+	// while probing the hardware before it settles on the one it will actually use.
 
 	LockResourceCreationMode();
 
@@ -7187,28 +7169,24 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 			return LoadBufferFromFile(mOrigDevice1);
 	}
 
-	// This code path doesn't get a chance to override the resource
-	// description, since DirectXTK takes care of that, but we can pass in
-	// bind flags at least, which is sometimes necessary in complex
-	// situations where 3DMigoto cannot automatically determine these or
-	// when manipulating driver heuristics:
+	// This code path doesn't get a chance to override the resource description,
+	// since DirectXTK takes care of that, but we can pass in bind flags at least,
+	// which is sometimes necessary in complex situations,
+	// where 3DMigoto cannot automatically determine these or when manipulating driver heuristics:
 	if (override_bind_flags != CustomResourceBindFlags::INVALID)
 		bind_flags = (D3D11_BIND_FLAG)override_bind_flags;
 	if (override_misc_flags != ResourceMiscFlags::INVALID)
 		misc_flags = (D3D11_RESOURCE_MISC_FLAG)override_misc_flags;
 
 	// XXX: We are not creating a view with DirecXTK because
-	// 1) it assumes we want a shader resource view, which is an
-	//    assumption that doesn't fit with the goal of this code to
-	//    allow for arbitrary resource copying, and
-	// 2) we currently won't use the view in a source custom
-	//    resource, even if we are referencing it into a compatible
-	//    slot. We might improve this, and if we do, I don't want
-	//    any surprises caused by a view of the wrong type we
-	//    happen to have created here and forgotten about.
-	// If we do start using the source custom resource's view, we
-	// could do something smart here, like only using it if the
-	// bind_flags indicate it will be used as a shader resource.
+	// 1) it assumes we want a shader resource view,
+	//    which is an assumption that doesn't fit with the goal of this code to allow for arbitrary resource copying, and
+	//
+	// 2) we currently won't use the view in a source custom resource,
+	//    even if we are referencing it into a compatible slot. We might improve this, and if we do,
+	//    I don't want any surprises caused by a view of the wrong type we happen to have created here and forgotten about.
+	// If we do start using the source custom resource's view, we could do something smart here,
+	// like only using it if the bind_flags indicate it will be used as a shader resource.
 
 	// Needs to be called at some point before CreateXXXTextureFromFile:
 	EnsureCOM();
@@ -7244,10 +7222,9 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 	HRESULT hr;
 
 	if (!buf) {
-		// If no file is passed in, we use the optional initial data to
-		// initialise the buffer. We do this even if no initial data
-		// has been specified, so that the buffer will be initialised
-		// with zeroes for safety.
+		// If no file is passed in, we use the optional initial data to initialise the buffer.
+		// We do this even if no initial data has been specified,
+		// so that the buffer will be initialised with zeroes for safety.
 		buf = &initial_data;
 		size = (DWORD)initial_data_size;
 	}
@@ -7258,11 +7235,10 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 	desc.MiscFlags = misc_flags;
 
 	// Allow the buffer size to be set from the file / initial data size,
-	// but it can be overridden if specified explicitly. If it's a
-	// structured buffer, we assume just a single structure by default, but
-	// again this can be overridden. The reason for doing this here, and
-	// not in OverrideBufferDesc, is that this only applies if we are
-	// substantiating the resource from scratch, not when copying a resource.
+	// but it can be overridden if specified explicitly. If it's a structured buffer,
+	// we assume just a single structure by default, but again this can be overridden.
+	// The reason for doing this here, and not in OverrideBufferDesc,
+	// is that this only applies if we are substantiating the resource from scratch, not when copying a resource.
 	if (size) {
 		desc.ByteWidth = size;
 		if (override_type == CustomResourceType::STRUCTURED_BUFFER)
@@ -7272,9 +7248,8 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 	OverrideBufferDesc(&desc);
 
 	if (desc.ByteWidth > 0) {
-		// Fill in size from the file/initial data, allowing for an
-		// override to make it larger or smaller, which may involve
-		// reallocating the buffer from the caller.
+		// Fill in size from the file/initial data, allowing for an override to make it larger or smaller,
+		// which may involve reallocating the buffer from the caller.
 		if (desc.ByteWidth > size) {
 			void *new_buf = realloc(*buf, desc.ByteWidth);
 			if (!new_buf) {
@@ -7549,7 +7524,9 @@ void CustomResource::CopyMetadataFrom(const CustomResource& src)
 }
 
 // Returns 1 for definite dsv formats
+//
 // Returns 2 for typeless variants of dsv formats (have a stencil buffer)
+//
 // Returns -1 for possible typecast depth formats, but with no stencil buffer they may not be
 static int is_dsv_format(DXGI_FORMAT fmt)
 {
@@ -7577,22 +7554,23 @@ static int is_dsv_format(DXGI_FORMAT fmt)
 	}
 }
 
-// Transfer a resource from one device to another. First came across this
-// possibility in DOAXVV where showing the news creates a new temporary device
-// & context, and due to another bug [Constants] would be re-run, which allowed
-// certain mods to copy one resource to another crashing the game. For that
-// game we want to disallow re-running [Constants], but the possibility of
-// running into more of these issues remains, particularly given that many
-// games tend to create & destroy devices on startup where we would actually
-// prefer the final device to own resources (in contrast to DOAXVV where we
-// want the first device to remain the owner). This attempts to transfer
-// resources between devices on demand so that whichever device is currently in
-// use will own the resources, however this is very slow and if it ever crops
-// up in a fast path we'd need to look for ways to avoid this.
+// Transfer a resource from one device to another.
+// First came across this possibility in DOAXVV,
+// where showing the news creates a new temporary device & context,
+// and due to another bug [Constants] would be re-run,
+// which allowed certain mods to copy one resource to another crashing the game.
+// For that game we want to disallow re-running [Constants],
+// but the possibility of running into more of these issues remains,
+// particularly given that many games tend to create & destroy devices on startup,
+// where we would actually prefer the final device to own resources
+// (in contrast to DOAXVV where we want the first device to remain the owner).
+// This attempts to transfer resources between devices on demand,
+// so that whichever device is currently in use will own the resources,
+// however this is very slow and if it ever crops up in a fast path we'd need to look for ways to avoid this.
 //
-// This does not handle all edge cases (depth buffers, dynamic destinations and
-// MSAA are not supported by UpdateSubresource), and knowing DirectX there will
-// probably be more undocumented surprise combinations that don't work either.
+// This does not handle all edge cases (depth buffers,
+// dynamic destinations and MSAA are not supported by UpdateSubresource),
+// and knowing DirectX there will probably be more undocumented surprise combinations that don't work either.
 //
 // TODO: Refactor this - the four cases are very similar with some differences
 //
@@ -7610,13 +7588,9 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 
 	Profiling::inter_device_copies++;
 
-	// Not really anything sensible we can do with the resource creation
-	// mode in the general case here as yet - if we copy via the CPU we
-	// will lose the 2nd perspective, but we have no way to even know if
-	// one even exists. Tbh we might be
-	// better off just trying to avoid getting down this code path - maybe
-	// just discarding resources for re-substantiation and re-running
-	// Contants will be sufficient in most cases
+	// Not really anything sensible we can do with the resource creation mode in the general case here as yet - if we copy via the CPU we will lose the 2nd perspective,
+	// but we have no way to even know if one even exists.
+	// Tbh we might be better off just trying to avoid getting down this code path - maybe just discarding resources for re-substantiation and re-running Contants will be sufficient in most cases
 	LockResourceCreationMode();
 
 	src_res->GetDevice(&src_dev);
@@ -7682,10 +7656,9 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 			if (tex1d_desc.Usage == D3D11_USAGE_IMMUTABLE)
 				tex1d_desc.Usage = D3D11_USAGE_DEFAULT;
 
-			// It's not clear to me from the UpdateSubresource documentation if the
-			// reason depth/stencil buffers aren't supported is down to the bind flags,
-			// or the format... For now, erring on the side of throwing an error either
-			// way, but trying to continue if it is just the format
+			// It's not clear to me from the UpdateSubresource documentation if the reason depth/stencil buffers aren't supported is down to the bind flags,
+			// or the format... For now, erring on the side of throwing an error either way,
+			// but trying to continue if it is just the format
 			if ((tex1d_desc.BindFlags & D3D11_BIND_DEPTH_STENCIL)) {
 				reason = "depth/stencil buffers unsupported";
 				goto err;
@@ -7739,17 +7712,16 @@ static ID3D11Resource * inter_device_resource_transfer(ID3D11Device *dst_dev, ID
 				tex2d_desc.Usage = D3D11_USAGE_DEFAULT;
 
 			if (tex2d_desc.SampleDesc.Count > 1) {
-				// Not sure how to handle this one - I'd be surprised if it works for map/unmap
-				// and while we can resolve MSAA (for supported formats) on the source device,
+				// Not sure how to handle this one - I'd be surprised if it works for map/unmap and while we can resolve MSAA
+				// (for supported formats) on the source device,
 				// what do we do to restore the lost samples on the destination?
 				reason = "MSAA resources unsupported";
 				goto err;
 			}
 
-			// It's not clear to me from the UpdateSubresource documentation if the
-			// reason depth/stencil buffers aren't supported is down to the bind flags,
-			// or the format... For now, erring on the side of throwing an error either
-			// way, but trying to continue if it is just the format
+			// It's not clear to me from the UpdateSubresource documentation if the reason depth/stencil buffers aren't supported is down to the bind flags,
+			// or the format... For now, erring on the side of throwing an error either way,
+			// but trying to continue if it is just the format
 			if ((tex2d_desc.BindFlags & D3D11_BIND_DEPTH_STENCIL)) {
 				reason = "depth/stencil buffers unsupported";
 				goto err;
@@ -7862,26 +7834,22 @@ void CustomResource::expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOr
 	if (!resource || is_null)
 		return;
 
-	// Check for device mismatches and handle via expiring cached
-	// resources, flagging for re-substantiation and/or performing
-	// inter-device transfers if necessary. We cache the device rather than
-	// querying it from the resource via GetDevice(), because if ReShade is
-	// in use GetDevice() will return the real device, but we will compare
-	// it with the ReShade device and think there has been a device swap
-	// when there has not been.
+	// Check for device mismatches and handle via expiring cached resources,
+	// flagging for re-substantiation and/or performing inter-device transfers if necessary.
+	// We cache the device rather than querying it from the resource via GetDevice(),
+	// because if ReShade is in use GetDevice() will return the real device,
+	// but we will compare it with the ReShade device and think there has been a device swap when there has not been.
 	if (device == mOrigDevice1)
 		return;
 
-	// Attempt to transfer resource to new device by staging to the CPU and
-	// back. Rather slow, but ensures the contents are up to date.
+	// Attempt to transfer resource to new device by staging to the CPU and back.
+	// Rather slow, but ensures the contents are up to date.
 	// TODO: Search other custom resources for references to this resource
-	//       and update those. Not urgent as yet, but will be important if
-	//       we allow the === and !== operators to check if one custom
-	//       resource matches another.
+	//       and update those. Not urgent as yet,
+	//       but will be important if we allow the === and !== operators to check if one custom resource matches another.
 	// TODO: Track if resource is dirty (used as render/depth target/UAV,
 	//       ever assigned or copied to) and re-substantiate if clean.
-	// TODO: Use sharable resources to skip copy back to CPU (limited to 2D
-	//       non-mip-mapped resources)
+	// TODO: Use sharable resources to skip copy back to CPU (limited to 2D non-mip-mapped resources)
 	// TODO: Option to skip inter-device copies instead of transfer
 	// TODO: Option to discard individual resources instead of transfer
 	// TODO: Option to discard all custom resources and re-run [Constants]
@@ -7900,8 +7868,8 @@ void CustomResource::expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOr
 		substantiated = true;
 	}
 	else {
-		// Inter-device copy failed / skipped. Flag resource for
-		// re-substantiation (if possible for this resource):
+		// Inter-device copy failed / skipped.
+		// Flag resource for re-substantiation (if possible for this resource):
 		is_null = true;
 	}
 }
@@ -7983,8 +7951,11 @@ size_t CustomResourcePool::GetElementIndex(float id, bool use_ring_index, bool i
 	case PoolIndexType::STATIC:
 	{
 		// Allows to continuously loop through a pool
+		//
 		// For pool [ResourceA, ResourceB, ResourceC]
+		//
 		//   ResourcePoolFoo[-1] returns ResourceC pool_index (2)
+		//
 		//   ResourcePoolFoo[3] returns ResourceA pool_index (0)
 		pool_index = RingIndex(id);
 
@@ -8003,9 +7974,13 @@ size_t CustomResourcePool::GetElementIndex(float id, bool use_ring_index, bool i
 		// 
 		// For pool_size of 2 [ResourcePoolFoo_0, ResourcePoolFoo_1]:
 		//   ResourcePoolFoo[11] -> ResourcePoolFoo_0 (pool_index 0)
+		//
 		//   ResourcePoolFoo[22] -> ResourcePoolFoo_1 (pool_index 1)
+		//
 		//	 ResourcePoolFoo[33] -> ResourcePoolFoo_0 (pool_index 0, evicts UID 11)
+		//
 		//   ResourcePoolFoo[22] -> ResourcePoolFoo_1 (pool_index 1, existing assignment)
+		//
 		//   ResourcePoolFoo[44] -> ResourcePoolFoo_1 (pool_index 1, evicts UID 22)
 		uint32_t key = BitCastToUint(id);
 
@@ -8065,8 +8040,8 @@ size_t CustomResourcePool::GetElementIndex(float id, bool use_ring_index, bool i
 		// 
 		//   distance = max(abs(a.x - b.x), abs(a.y - b.y), ...)
 		//
-		// Unlike Euclidean distance, diagonal movement does not cost more than
-		// axis-aligned movement, which matches grid-cell adjacency.
+		// Unlike Euclidean distance, diagonal movement does not cost more than axis-aligned movement,
+		// which matches grid-cell adjacency.
 		uint32_t closest_distance = UINT32_MAX;
 
 		size_t nearest_slot = SIZE_MAX;
@@ -8102,8 +8077,8 @@ size_t CustomResourcePool::GetElementIndex(float id, bool use_ring_index, bool i
 			}
 		}
 
-		// Scale the spatial reuse radius with frame time so the allowed cell
-		// displacement remains approximately consistent across different FPS.
+		// Scale the spatial reuse radius with frame time,
+		// so the allowed cell displacement remains approximately consistent across different FPS.
 		// `spatial_radius` is defined relative to a 120 FPS reference frame.
 		// A longer frame therefore permits a proportionally larger cell distance.
 		float frame_scale = G->gFrameTime * 120.0f;
@@ -8157,7 +8132,7 @@ CustomResource* CustomResourcePool::GetResource(float id, bool template_lookup, 
 	if (source_pool)
 		return source_pool->GetResource(id, template_lookup, use_ring_index, is_assignment);
 
-	// During static evaluation (parsing time) we cannot evaluate dynamic indexes
+	// During static evaluation (parsing time) we cannot evaluate dynamic indexes.
 	// So parsing-time config has to be applied to the entire pool
 	if (template_lookup)
 		return resource_template;
@@ -8183,7 +8158,7 @@ CommandListVariable* CustomResourcePool::GetVariable(float id, bool template_loo
 	if (source_pool)
 		return source_pool->GetVariable(id, template_lookup, use_ring_index, is_assignment);
 
-	// During static evaluation (parsing time) we cannot evaluate dynamic indexes
+	// During static evaluation (parsing time) we cannot evaluate dynamic indexes.
 	// So parsing-time config has to be applied to the entire pool
 	if (template_lookup)
 		return variable_template.get();
@@ -8899,8 +8874,8 @@ IniParserResult ResourceCopyTarget::ParseTargetCustomResource(const wchar_t*& ta
 	return IniParserResult::TOKEN_FOUND;
 }
 
-// Bounds of a range written as "<start>:<end>" inside brackets, for
-// PoolFoo[$a:$b] and ps-t[$a:$b] alike. `colon` is their separator in `text`.
+// Bounds of a range written as "<start>:<end>" inside brackets,
+// for PoolFoo[$a:$b] and ps-t[$a:$b] alike. `colon` is their separator in `text`.
 // Both bounds are left unset when either expression does not parse.
 bool ResourceCopyTarget::ParseRangeBounds(const wstring& text, size_t colon, const wstring* ini_namespace, CommandListScope* scope)
 {
@@ -9243,11 +9218,10 @@ IniParserResult ResourceCopyTarget::ParseTargetPipelineSlot(const wchar_t*& targ
 			type = t.type;
 
 			if (type & ResourceCopyTargetType::SWAP_CHAIN_MASK) {
-				// Holding a reference on the back buffer will prevent
-				// ResizeBuffers() from working, so forbid caching any views of
-				// the back buffer. Leaving it bound could also be a problem,
-				// but since this is usually only used from custom shader
-				// sections they will take care of unbinding it automatically:
+				// Holding a reference on the back buffer will prevent ResizeBuffers() from working,
+				// so forbid caching any views of the back buffer.
+				// Leaving it bound could also be a problem,
+				// but since this is usually only used from custom shader sections they will take care of unbinding it automatically:
 				forbid_view_cache = true;
 			}
 
@@ -9904,29 +9878,22 @@ static CommandListCommand* parse_resource_copy_operation(
 
 	if (!(options & ResourceCopyOptions::COPY_TYPE_MASK)) {
 		// If the copy method was not speficied make a guess.
-		// References aren't always safe (e.g. a resource can't be both
-		// an input and an output), and a resource may not have been
-		// created with the right usage flags, so we'll err on the side
-		// of doing a full copy if we aren't fairly sure.
+		// References aren't always safe (e.g. a resource can't be both an input and an output),
+		// and a resource may not have been created with the right usage flags,
+		// so we'll err on the side of doing a full copy if we aren't fairly sure.
 		//
-		// If we're merely copying a resource from one shader to
-		// another without changnig the usage (e.g. giving the vertex
-		// shader access to a constant buffer or texture from the pixel
-		// shader) a reference is probably safe (unless the game
-		// reassigns it to a different usage later and doesn't know
-		// that our reference is still bound somewhere), but it would
-		// not be safe to give a vertex shader access to the depth
-		// buffer of the output merger stage, for example.
+		// If we're merely copying a resource from one shader to another without changnig the usage
+		// (e.g. giving the vertex shader access to a constant buffer or texture from the pixel shader) a reference is probably safe
+		// (unless the game reassigns it to a different usage later and doesn't know that our reference is still bound somewhere),
+		// but it would not be safe to give a vertex shader access to the depth buffer of the output merger stage, for example.
 		//
 		// If we are copying a resource into a custom resource (e.g.
-		// for use from another draw call), do a full copy by default
-		// in case the game alters the original.
+		// for use from another draw call), do a full copy by default in case the game alters the original.
 		//
-		// If we are assigning a render target, do so by reference
-		// since we probably want the result reflected in the resource
-		// we assigned to it. Mostly this would already work due to the
-		// custom resource rules, but adding this rule should make
-		// assigning the back buffer to a render target work.
+		// If we are assigning a render target,
+		// do so by reference since we probably want the result reflected in the resource we assigned to it.
+		// Mostly this would already work due to the custom resource rules,
+		// but adding this rule should make assigning the back buffer to a render target work.
 		if (dst.type == ResourceCopyTargetType::CUSTOM_RESOURCE
 			|| dst.type == ResourceCopyTargetType::POOL)
 			options |= ResourceCopyOptions::COPY;
@@ -9946,15 +9913,12 @@ static CommandListCommand* parse_resource_copy_operation(
 	}
 
 	// FIXME: If custom resources are copied to other custom resources by
-	// reference that are in turn bound to the pipeline we may not
-	// propagate all the bind flags correctly depending on the order
-	// everything is parsed. We'd need to construct a dependency graph
-	// to fix this, but it's not clear that this combination would really
-	// be used in practice, so for now this will do. Update: We now
-	// or in the bind flags in use when the custom resource is first
-	// Substantiate()ed, which will cover most of these missing cases - the
-	// remaining exceptions would be where differing bind flags are used at
-	// different times and we still can't deduce it here
+	// reference that are in turn bound to the pipeline we may not propagate all the bind flags correctly depending on the order everything is parsed.
+	// We'd need to construct a dependency graph to fix this,
+	// but it's not clear that this combination would really be used in practice, so for now this will do.
+	// Update: We now or in the bind flags in use when the custom resource is first Substantiate()ed,
+	// which will cover most of these missing cases - the remaining exceptions would be where differing bind flags are used at different times and we still can't deduce it here
+	//
 	// FIXME: The constant buffer bind flag can't be combined with others
 	if (src.type == ResourceCopyTargetType::CUSTOM_RESOURCE && (options & ResourceCopyOptions::REFERENCE)) {
 		CustomResource* src_custom_resource = src.GetCustomResource(nullptr, true);
@@ -14550,8 +14514,8 @@ static CommandListCommand* parse_slot_range_operation(
 		return nullptr;
 	}
 
-	// Each side states its own bounds, so that a range is visible in the ini
-	// line without reading the other side of the assignment:
+	// Each side states its own bounds,
+	// so that a range is visible in the ini line without reading the other side of the assignment:
 	if (other_is_pool && other.evaluation_mode != ResourceCopyTargetEvaluationMode::POOL_RANGE) {
 		LogOverlayW(LOG_WARNING, L"A pool opposite a slot range needs explicit bounds\n - [%ls] @ [%ls]\n", section, ini_namespace->c_str());
 		return nullptr;

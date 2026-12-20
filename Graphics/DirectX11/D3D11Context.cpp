@@ -171,9 +171,8 @@ ID3D11DeviceContext1* HackerContext::GetPassThroughOrigContext1(void)
 // -----------------------------------------------------------------------------
 
 
-// Records the hash of this shader resource view for later lookup. Returns the
-// handle to the resource, but be aware that it no longer has a reference and
-// should only be used for map lookups.
+// Records the hash of this shader resource view for later lookup. Returns the handle to the resource,
+// but be aware that it no longer has a reference and should only be used for map lookups.
 ID3D11Resource* HackerContext::RecordResourceViewStats(ID3D11View *view, std::set<uint32_t> *resource_info)
 {
 	ID3D11Resource *resource = NULL;
@@ -188,8 +187,7 @@ ID3D11Resource* HackerContext::RecordResourceViewStats(ID3D11View *view, std::se
 
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
-		// We are using the original resource hash for stat collection - things
-		// get tricky otherwise
+		// We are using the original resource hash for stat collection - things get tricky otherwise
 		orig_hash = GetOrigResourceHash(resource);
 
 		resource->Release();
@@ -302,8 +300,7 @@ void HackerContext::RecordGraphicsShaderStats()
 	}
 
 	if (mCurrentPixelShader) {
-		// This API is poorly designed, because we have to know the
-		// current UAV start slot.
+		// This API is poorly designed, because we have to know the current UAV start slot.
 		OMGetRenderTargetsAndUnorderedAccessViews(0, NULL, NULL, mCurrentPSUAVStartSlot, mCurrentPSNumUAVs, uavs);
 
 		RecordShaderResourceUsage<&ID3D11DeviceContext::PSGetShaderResources>
@@ -395,8 +392,7 @@ void HackerContext::RecordRenderTargetInfo(ID3D11RenderTargetView *target, UINT 
 
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
-		// We are using the original resource hash for stat collection - things
-		// get tricky otherwise
+		// We are using the original resource hash for stat collection - things get tricky otherwise
 		orig_hash = GetOrigResourceHash((ID3D11Texture2D *)resource);
 
 		resource->Release();
@@ -429,8 +425,7 @@ void HackerContext::RecordDepthStencil(ID3D11DepthStencilView *target)
 
 	EnterCriticalSectionPretty(&G->mCriticalSection);
 
-		// We are using the original resource hash for stat collection - things
-		// get tricky otherwise
+		// We are using the original resource hash for stat collection - things get tricky otherwise
 		orig_hash = GetOrigResourceHash(resource);
 
 		resource->Release();
@@ -482,14 +477,12 @@ void HackerContext::ProcessShaderOverride(ShaderOverride *shaderOverride, bool i
 
 	LogDebug("  override found for shader\n");
 
-	// We really want to start deprecating all the old filters and switch
-	// to using the command list for much greater flexibility. This if()
-	// will be optimised out by the compiler, but is here to remind anyone
-	// looking at this that we don't want to extend this code further.
+	// We really want to start deprecating all the old filters and switch to using the command list for much greater flexibility.
+	// This if() will be optimised out by the compiler,
+	// but is here to remind anyone looking at this that we don't want to extend this code further.
 	if (ENABLE_LEGACY_FILTERS) {
-		// Deprecated: The texture filtering support in the command
-		// list can match oD for the depth buffer, which will return
-		// negative zero -0.0 if no depth buffer is assigned.
+		// Deprecated: The texture filtering support in the command list can match oD for the depth buffer,
+		// which will return negative zero -0.0 if no depth buffer is assigned.
 		if (shaderOverride->depth_filter != DepthBufferFilter::NONE) {
 			ID3D11DepthStencilView *pDepthStencilView = NULL;
 
@@ -530,19 +523,15 @@ void HackerContext::ProcessShaderOverride(ShaderOverride *shaderOverride, bool i
 	}
 }
 
-// This function will run the ShaderRegex engine to automatically patch shaders
-// on the fly and/or insert command lists on the fly. This may seem like a
-// slightly unusual place to run this, but the reason is because of another
-// upcoming feature that may decide to patch shaders at the last possible
-// moment once the pipeline state is known, and this is the best point to do
-// that. Later we can look into running the ShaderRegex engine earlier (at
-// least on initial load when not hunting), but for now to keep things simpler
-// we will do all the auto patching from one place.
+// This function will run the ShaderRegex engine to automatically patch shaders on the fly and/or insert command lists on the fly.
+// This may seem like a slightly unusual place to run this,
+// but the reason is because of another upcoming feature that may decide to patch shaders at the last possible moment once the pipeline state is known,
+// and this is the best point to do that. Later we can look into running the ShaderRegex engine earlier
+// (at least on initial load when not hunting),
+// but for now to keep things simpler we will do all the auto patching from one place.
 //
-// We do want to avoid replacing a shader that has already been replaced from
-// ShaderFixes, either at shader creation time, or dynamically by the
-// mReloadedShaders map - user replaced shaders should always take priority
-// over automatically replaced shaders.
+// We do want to avoid replacing a shader that has already been replaced from ShaderFixes,
+// either at shader creation time, or dynamically by the mReloadedShaders map - user replaced shaders should always take priority over automatically replaced shaders.
 template <class ID3D11Shader,
 	void (__stdcall ID3D11DeviceContext::*GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
 	void (__stdcall ID3D11DeviceContext::*SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance*const*, UINT),
@@ -651,9 +640,9 @@ void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 
 			goto out_drop;
 		}
 
-		// No longer logging this since we can output to ShaderFixes
-		// via hunting if marking_actions = regex, or it could be
-		// disassembled from the regex cache with cmd_Decompiler
+		// No longer logging this since we can output to ShaderFixes via hunting if marking_actions = regex,
+		// or it could be disassembled from the regex cache with cmd_Decompiler
+		//
 		// LogInfo("Patched Shader:\n%s\n", asm_text.c_str());
 
 		asm_vector.assign(asm_text.begin(), asm_text.end());
@@ -665,9 +654,7 @@ void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 
 				LogInfo("    *** Assembling patched shader failed\n");
 				goto out_drop;
 			}
-			// Parse errors are currently being treated as non-fatal on
-			// creation time replacement and ShaderRegex for backwards
-			// compatibility (live shader reload is fatal).
+			// Parse errors are currently being treated as non-fatal on creation time replacement and ShaderRegex for backwards compatibility (live shader reload is fatal).
 			for (auto &parse_error : parse_errors)
 				LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: %S\n",
 						hash, shader_type, tagline.c_str(), parse_error.what());
@@ -689,25 +676,23 @@ void HackerContext::DeferredShaderReplacement(ID3D11DeviceChild *shader, UINT64 
 	}
 
 	// Update replacement map so we don't have to repeat this process.
-	// Not updating the bytecode in the replaced shader map - we do that
-	// elsewhere, but I think that is a bug. Need to untangle that first.
+	// Not updating the bytecode in the replaced shader map - we do that elsewhere,
+	// but I think that is a bug. Need to untangle that first.
 	if (orig_info->replacement)
 		orig_info->replacement->Release();
 	orig_info->replacement = patched_shader;
 	orig_info->infoText = tagline;
 
-	// Now that we've finished updating our data structures we can drop the
-	// critical section before calling into DirectX to bind the replacement
-	// shader. This was necessary to avoid a deadlock with the resource
-	// release tracker, but that now uses a different lock.
+	// Now that we've finished updating our data structures we can drop the critical section,
+	// before calling into DirectX to bind the replacement shader.
+	// This was necessary to avoid a deadlock with the resource release tracker,
+	// but that now uses a different lock.
 	LeaveCriticalSection(&G->mCriticalSection);
 
 	// And bind the replaced shader in time for this draw call:
-	// VSBUGWORKAROUND: VS2013 toolchain has a bug that mistakes a member
-	// pointer called "SetShader" for the SetShader we have in
-	// HackerContext, even though the member pointer we were passed very
-	// clearly points to a member function of ID3D11DeviceContext. VS2015
-	// toolchain does not suffer from this bug.
+	// VSBUGWORKAROUND: VS2013 toolchain has a bug that mistakes a member pointer called "SetShader" for the SetShader we have in HackerContext,
+	// even though the member pointer we were passed very clearly points to a member function of ID3D11DeviceContext.
+	// VS2015 toolchain does not suffer from this bug.
 	(_orig->*GetShaderVS2013BUGWORKAROUND)(&orig_shader, class_instances, &num_instances);
 	(_orig->*SetShaderVS2013BUGWORKAROUND)(patched_shader, class_instances, num_instances);
 	if (orig_shader)
@@ -806,9 +791,9 @@ static UINT NextPow2(UINT v)
 
 ID3D11Buffer* HackerContext::GetReadbackBuffer(UINT size)
 {
-	// Round the requested size up to the next power of two so buffers
-	// can be reused across similarly sized requests instead of creating
-	// a unique staging buffer for every size.
+	// Round the requested size up to the next power of two,
+	// so buffers can be reused across similarly sized requests,
+	// instead of creating a unique staging buffer for every size.
 	UINT bucket = NextPow2(size);
 
 	// Reuse an existing staging buffer for this size bucket if available.
@@ -952,8 +937,7 @@ void HackerContext::BeforeDraw(DrawContext &data)
 		UINT selectedRenderTargetPos;
 		UINT i;
 
-		// In some cases stat collection can have a significant
-		// performance impact or may result in a runaway memory leak,
+		// In some cases stat collection can have a significant performance impact or may result in a runaway memory leak,
 		// so only do it if dump_usage is enabled.
 		if (G->DumpUsage)
 			RecordGraphicsShaderStats();
@@ -1036,11 +1020,10 @@ void HackerContext::BeforeDraw(DrawContext &data)
 				{
 					data.call_info.skip = true;
 
-					// If we have transferred the draw call to a custom shader via "handling =
-					// skip" and "draw = from_caller" we still want a way to skip it for hunting.
-					// We can't reuse call_info.skip for that, as that is also set by
-					// "handling=skip", which may happen before the "draw=from_caller", so we
-					// use a second skip flag specifically for hunting:
+					// If we have transferred the draw call to a custom shader via "handling = skip" and "draw = from_caller" we still want a way to skip it for hunting.
+					// We can't reuse call_info.skip for that, as that is also set by "handling=skip",
+					// which may happen before the "draw=from_caller",
+					// so we use a second skip flag specifically for hunting:
 					data.call_info.hunting_skip = true;
 				}
 				else if (G->marking_mode == MarkingMode::PINK)
@@ -1439,8 +1422,8 @@ bool HackerContext::MapDenyCPURead(
 	uint32_t hash;
 	TextureOverrideMap::iterator i;
 
-	// Currently only replacing first subresource to simplify map type, and
-	// only on read access as it is unclear how to handle a read/write access.
+	// Currently only replacing first subresource to simplify map type,
+	// and only on read access as it is unclear how to handle a read/write access.
 	if (Subresource != 0)
 		return false;
 
@@ -1506,17 +1489,11 @@ void HackerContext::TrackAndDivertMap(HRESULT map_hr, ID3D11Resource *pResource,
 		case D3D11_MAP_WRITE:
 		case D3D11_MAP_WRITE_NO_OVERWRITE:
 			write = true;
-			// We can't divert these last two since we have no way
-			// to know which addresses the application wrote to,
-			// and trying anyway crashes FC4. We still need the
-			// hash tracking code to run on these though (necessary
-			// for FC4), so we still go ahead and track the
-			// mapping. We might actually be able to get rid of
-			// diverting altogether for all these and only use
-			// tracking - seems like it might be safe to read from
-			// all these IO mapped addresses, but not sure about
-			// performance or if there might be any unintended
-			// consequences like uninitialised data:
+			// We can't divert these last two since we have no way to know which addresses the application wrote to,
+			// and trying anyway crashes FC4. We still need the hash tracking code to run on these though
+			// (necessary for FC4), so we still go ahead and track the mapping.
+			// We might actually be able to get rid of diverting altogether for all these and only use tracking - seems like it might be safe to read from all these IO mapped addresses,
+			// but not sure about performance or if there might be any unintended consequences like uninitialised data:
 			divert = track = MapTrackResourceHashUpdate(pResource, Subresource);
 			break;
 
@@ -1963,9 +1940,8 @@ bool HackerContext::BeforeDispatch(DispatchContext *context)
 		if (i != G->mShaderOverrideMap.end()) {
 			context->post_commands = &i->second.post_command_list;
 			// XXX: Not using ProcessShaderOverride() as a
-			// lot of it's logic doesn't really apply to
-			// compute shaders. The main thing we care
-			// about is the command list, so just run that:
+			// lot of it's logic doesn't really apply to compute shaders.
+			// The main thing we care about is the command list, so just run that:
 			RunCommandListInScope(mHackerDevice, this, &i->second.command_list, &context->call_info, false);
 			FlushSlotCache(this);
 			return !context->call_info.skip;
@@ -2216,6 +2192,7 @@ STDMETHODIMP_(void) HackerContext::CopyResource(THIS_
 
 	if (!matches.empty()) {
 		// Use CopySubresourceRegion when copying to resized buffer
+		//
 		// Otherwise CopyResource fails on buffers size mismatch
 
 		TextureOverride* textureOverride = NULL;
@@ -2555,17 +2532,14 @@ STDMETHODIMP_(void) HackerContext::SetShader(THIS_
 {
 	ID3D11Shader *repl_shader = pShader;
 
-	// Always update the current shader handle no matter what so we can
-	// reliably check if a shader of a given type is bound and for certain
-	// types of old style filtering:
+	// Always update the current shader handle no matter what so we can reliably check if a shader of a given type is bound and for certain types of old style filtering:
 	*currentShaderHandle = pShader;
 
 	if (pShader) {
-		// Store as current shader. Need to do this even while
-		// not hunting for ShaderOverride section in BeforeDraw
+		// Store as current shader. Need to do this even while not hunting for ShaderOverride section in BeforeDraw
+		//
 		// We also set the current shader hash, but as an optimization,
-		// we skip the lookup if there are no ShaderOverride The
-		// lookup/find takes measurable amounts of CPU time.
+		// we skip the lookup if there are no ShaderOverride The lookup/find takes measurable amounts of CPU time.
 		//
 		// grumble grumble this optimisation caught me out *TWICE* grumble grumble -DSS
 		if (!G->mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting == HUNTING_MODE_ENABLED)) {
@@ -2583,9 +2557,7 @@ STDMETHODIMP_(void) HackerContext::SetShader(THIS_
 			else
 				LogDebug("  shader %p not found\n", pShader);
 		} else {
-			// Not accurate, but if we have a bug where we
-			// reference this at least make sure we don't use the
-			// *wrong* hash
+			// Not accurate, but if we have a bug where we reference this at least make sure we don't use the *wrong* hash
 			*currentShaderHash = 0;
 		}
 
@@ -2595,14 +2567,13 @@ STDMETHODIMP_(void) HackerContext::SetShader(THIS_
 		if (it != G->mReloadedShaders.end() && it->second.replacement != NULL) {
 			LogDebug("  shader replaced by: %p\n", it->second.replacement);
 
-			// It might make sense to Release() the original shader, to recover memory on GPU
-			//   -Bo3b
-			// No - we're already not incrementing the refcount since we don't bind it, and if we
-			// released the original it would mean the game has an invalid pointer and can crash.
-			// I wouldn't worry too much about GPU memory usage beyond leaks - the driver has a
-			// full virtual memory system and can swap rarely used resources out to system memory.
-			// If we did want to do better here we could return a wrapper object when the game
-			// creates the original shader, and manage original/replaced/reverted/etc from there.
+			// It might make sense to Release() the original shader, to recover memory on GPU -Bo3b
+			//
+			// No - we're already not incrementing the refcount since we don't bind it,
+			// and if we released the original it would mean the game has an invalid pointer and can crash.
+			// I wouldn't worry too much about GPU memory usage beyond leaks - the driver has a full virtual memory system and can swap rarely used resources out to system memory.
+			// If we did want to do better here we could return a wrapper object when the game creates the original shader,
+			// and manage original/replaced/reverted/etc from there.
 			//   -DSS
 			repl_shader = (ID3D11Shader*)it->second.replacement;
 		}
@@ -3142,17 +3113,14 @@ void HackerContext::BindResources()
 
 void HackerContext::Bind3DMigotoResources()
 {
-	// Third generation of binding the stereo resources. We used to do this
-	// in the SetShader calls, but that was problematic in certain games
-	// like Akiba's Trip that would unbind all resources between then and
-	// the following draw call. We then did this in the draw/dispatch
-	// calls, which was very succesful, but cost a few percent CPU time
-	// which can add up to a significant drop in framerate in CPU bound
-	// games.
+	// Third generation of binding the stereo resources. We used to do this in the SetShader calls,
+	// but that was problematic in certain games like Akiba's Trip that would unbind all resources between then and the following draw call.
+	// We then did this in the draw/dispatch calls, which was very succesful,
+	// but cost a few percent CPU time which can add up to a significant drop in framerate in CPU bound games.
 	//
-	// Our new strategy is to bind them when the context is created, then
-	// make sure that they stay bound in the SetShaderResource() calls. We
-	// do this after the SetHackerDevice call because we need mHackerDevice
+	// Our new strategy is to bind them when the context is created,
+	// then make sure that they stay bound in the SetShaderResource() calls.
+	// We do this after the SetHackerDevice call because we need mHackerDevice
 	BindResources<&ID3D11DeviceContext::VSSetShaderResources>();
 	BindResources<&ID3D11DeviceContext::HSSetShaderResources>();
 	BindResources<&ID3D11DeviceContext::DSSetShaderResources>();
@@ -3166,36 +3134,30 @@ void HackerContext::InitIniParams()
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	HRESULT hr;
 
-	// Only the immediate context is allowed to perform [Constants]
-	// initialisation, as otherwise creating a deferred context could
-	// clobber any changes since then. The only exception I can think of is
-	// if a deferred context is created before the immediate context, but
-	// an immediate context will have to be created before the frame ends
-	// to execute that deferred context, so the worst case is that a
-	// deferred context may run for one frame without the constants command
-	// list being run. This situation is unlikely, and even if it does
-	// happen is unlikely to cause any issues in practice, so let's not try
-	// to do anything heroic to deal with it.
+	// Only the immediate context is allowed to perform [Constants] initialisation,
+	// as otherwise creating a deferred context could clobber any changes since then.
+	// The only exception I can think of is if a deferred context is created before the immediate context,
+	// but an immediate context will have to be created before the frame ends to execute that deferred context,
+	// so the worst case is that a deferred context may run for one frame without the constants command list being run.
+	// This situation is unlikely, and even if it does happen is unlikely to cause any issues in practice,
+	// so let's not try to do anything heroic to deal with it.
 	if (_orig->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE) {
 		LogInfo("BUG: InitIniParams called on a deferred context\n");
 		DoubleBeepExit();
 	}
 
-	// The command list only changes ini params that are defined, but for
-	// consistency we want all other ini params to be initialised as well:
+	// The command list only changes ini params that are defined,
+	// but for consistency we want all other ini params to be initialised as well:
 	memset(G->iniParams.data(), 0, sizeof(DirectX::XMFLOAT4) * G->iniParams.size());
 
-	// Update the IniParams resource on the GPU before executing the
-	// [Constants] command list. This ensures that it does get updated,
+	// Update the IniParams resource on the GPU before executing the [Constants] command list.
+	// This ensures that it does get updated,
 	// even if the [Constants] command list doesn't initialise any IniParam
-	// (to non-zero), and we do this first in case [Constants] runs any
-	// custom shaders that may check IniParams. This is a bit wasteful
-	// since in most cases we will update the resource twice in a row, and
-	// the alternative is setting a flag to force update_params in the
-	// [Constants] command list, but this is a cold path so a little extra
-	// overhead won't matter and I don't want to forget about this if
-	// further command list optimisations cause [Constants] to bail out
-	// early and not consider update_params at all.
+	// (to non-zero), and we do this first in case [Constants] runs any custom shaders that may check IniParams.
+	// This is a bit wasteful since in most cases we will update the resource twice in a row,
+	// and the alternative is setting a flag to force update_params in the [Constants] command list,
+	// but this is a cold path so a little extra overhead won't matter and I don't want to forget about this,
+	// if further command list optimisations cause [Constants] to bail out early and not consider update_params at all.
 	if (mHackerDevice->mIniTexture) {
 		hr = _orig->Map(mHackerDevice->mIniTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 		if (SUCCEEDED(hr)) {
@@ -3209,34 +3171,29 @@ void HackerContext::InitIniParams()
 
 	// The command list will take care of initialising any non-zero values:
 	RunCommandList(mHackerDevice, this, &G->constants_command_list, NULL, false);
-	// We don't consider persistent globals set in the [Constants] pre
-	// command list as making the user config file dirty, because this
-	// command list includes the user config file's [Constants] itself.
+	// We don't consider persistent globals set in the [Constants] pre command list as making the user config file dirty,
+	// because this command list includes the user config file's [Constants] itself.
 	G->user_config_dirty = false;
 	RunCommandList(mHackerDevice, this, &G->post_constants_command_list, NULL, true);
 
-	// Only want to run [Constants] on initial load and config reload. In
-	// some games we see additional DirectX devices & contexts being
-	// created (e.g. this happens in DOAXVV when displaying any news) and
-	// we don't want to re-run Constants at that time since it may reset
-	// variables and resources back to default.
+	// Only want to run [Constants] on initial load and config reload.
+	// In some games we see additional DirectX devices & contexts being created (e.g.
+	// this happens in DOAXVV when displaying any news) and we don't want to re-run Constants at that time,
+	// since it may reset variables and resources back to default.
 	//
-	// This may also happen in some game's init paths if they create some
-	// throwaway devices (e.g. to probe the system's capabilities) or
-	// potentially due to some overlays or other 3rd party tools. In most
-	// of those cases running [Constants] once at launch still should be
-	// the preferred option so that variables don't get reset unexpectedly,
-	// though it is conceivable that in some cases we might want to reinit
-	// custom resources, shaders, discard caches and re-run [Constants] at
-	// that time. That could simplify cases where we create a custom
-	// resource on one device and later need it on another (which we now do
-	// through on-demand inter-device transfers - which has some
-	// limitations), but I might wait until we have a proven need for that.
+	// This may also happen in some game's init paths if they create some throwaway devices (e.g.
+	// to probe the system's capabilities) or potentially due to some overlays or other 3rd party tools.
+	// In most of those cases running [Constants] once at launch still should be the preferred option,
+	// so that variables don't get reset unexpectedly,
+	// though it is conceivable that in some cases we might want to reinit custom resources,
+	// shaders, discard caches and re-run [Constants] at that time.
+	// That could simplify cases where we create a custom resource on one device and later need it on another
+	// (which we now do through on-demand inter-device transfers - which has some limitations),
+	// but I might wait until we have a proven need for that.
 	G->constants_run = true;
 }
 
-// This function makes sure that the StereoParams and IniParams resources
-// remain pinned whenever the game assigns shader resources:
+// This function makes sure that the StereoParams and IniParams resources remain pinned whenever the game assigns shader resources:
 template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 		UINT StartSlot,
 		UINT NumViews,

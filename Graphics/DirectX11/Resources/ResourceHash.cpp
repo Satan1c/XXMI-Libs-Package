@@ -1720,8 +1720,8 @@ bool FuzzyMatch::matches_uint(UINT lhs) const
 bool FuzzyMatch::matches_common(UINT lhs, UINT effective) const
 {
 	// For now just supporting a single integer numerator and denominator,
-	// which should be sufficient to match most aspect ratios, downsampled
-	// textures and so on. TODO: Add a full expression evaluator.
+	// which should be sufficient to match most aspect ratios,
+	// downsampled textures and so on. TODO: Add a full expression evaluator.
 	if (!denominator)
 		return false;
 	effective = effective * numerator / denominator;
@@ -3181,8 +3181,7 @@ unsigned HammingDistance(uint64_t a, uint64_t b)
 	// A zero dHash is produced when:
 	// * All 64 luminance comparison operations produce zero bits.
 	// * The flat-color fallback produces an all-zero RGBA value.
-	// This safeguard prevents false near-matches between zero-hash images
-	// and non-zero hashes that differ in only a few bits.
+	// This safeguard prevents false near-matches between zero-hash images and non-zero hashes that differ in only a few bits.
 	if ((a == 0) != (b == 0))
 		return 64;
 

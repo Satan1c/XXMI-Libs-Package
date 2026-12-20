@@ -59,9 +59,7 @@ public:
 	// The context's t and cb slots, as the run sees them:
 	SlotCache *slot_cache;
 
-	// Used to avoid querying the render target dimensions twice in the
-	// common case we are going to store both width & height in separate
-	// ini params:
+	// Used to avoid querying the render target dimensions twice in the common case we are going to store both width & height in separate ini params:
 	float rt_width, rt_height;
 	DrawCallInfo *call_info;
 	bool post;
@@ -70,18 +68,16 @@ public:
 	bool scissor_valid;
 	D3D11_RECT scissor_rects[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
 
-	// If set this resource is in some way related to the command list
-	// invocation - a constant buffer we are analysing, a render target
-	// being cleared, etc.
+	// If set this resource is in some way related to the command list invocation - a constant buffer we are analysing,
+	// a render target being cleared, etc.
 	ResourceCopyTarget *this_target;
 	ID3D11Resource **resource;
 	ID3D11View *view;
 	std::vector<InputLayoutElementOverride*> input_layout_overrides;
 
 	// TODO: Cursor info and resources would be better off being cached
-	// somewhere that is updated at most once per frame rather than once
-	// per command list execution, and we would ideally skip the resource
-	// creation if the cursor is unchanged.
+	// somewhere that is updated at most once per frame rather than once per command list execution,
+	// and we would ideally skip the resource creation if the cursor is unchanged.
 	CURSORINFO cursor_info;
 	POINT cursor_window_coords;
 	ICONINFO cursor_info_ex;
@@ -166,31 +162,27 @@ extern CommandListVariables command_list_globals;
 extern std::vector<CommandListVariable*> persistent_variables;
 extern std::map<std::wstring, float> unknown_variables;
 
-// The scope object is used to declare local variables in a command list. The
-// multiple levels are to isolate variables declared inside if blocks from
-// being accessed in a parent or sibling scope, while allowing variables
-// declared in a parent scope to be used in an if block. This scope object is
-// only used during command list parsing - once allocated the commands and
-// operands referencing these variables will point directly to the variable
-// objects to avoid slow lookups at runtime, and the scope object will be
-// cleared to save memory (with some refactoring we could potentially even
-// remove it from the CommandList class altogether).
+// The scope object is used to declare local variables in a command list.
+// The multiple levels are to isolate variables declared inside if blocks from being accessed in a parent or sibling scope,
+// while allowing variables declared in a parent scope to be used in an if block.
+// This scope object is only used during command list parsing - once allocated the commands and operands referencing these variables will point directly to the variable objects to avoid slow lookups at runtime,
+// and the scope object will be cleared to save memory
+// (with some refactoring we could potentially even remove it from the CommandList class altogether).
 typedef std::forward_list<std::unordered_map<std::wstring, CommandListVariable*>> CommandListScope;
 
 class CommandList {
 public:
-	// Using vector of pointers to allow mixed types, and shared_ptr to handle
-	// destruction of each object:
+	// Using vector of pointers to allow mixed types, and shared_ptr to handle destruction of each object:
 	typedef std::vector<std::shared_ptr<CommandListCommand>> Commands;
 	Commands commands;
 
-	// For local/static variables. These are only used in the main pre
-	// command list as the post command list and any sub command lists (if
-	// blocks, etc) shares the same local variables and scope object as the
-	// pre list. static_vars used to hold the variables in the pre command
-	// list so they can be freed along with the command list, but at
-	// runtime they are accessed directly by pointer. forward_list is used
-	// because it doesn't invalidate pointers on insertion like vectors do.
+	// For local/static variables.
+	// These are only used in the main pre command list as the post command list and any sub command lists
+	// (if blocks, etc) shares the same local variables and scope object as the pre list.
+	// static_vars used to hold the variables in the pre command list,
+	// so they can be freed along with the command list,
+	// but at runtime they are accessed directly by pointer.
+	// forward_list is used because it doesn't invalidate pointers on insertion like vectors do.
 	std::forward_list<CommandListVariable> static_vars;
 	CommandListScope *scope;
 
@@ -476,9 +468,8 @@ enum class CustomResourceType {
 	CUBE,
 };
 static EnumName_t<const wchar_t *, CustomResourceType> CustomResourceTypeNames[] = {
-	// Use the same names as HLSL here since they are what shaderhackers
-	// will see in the shaders, even if some of these have no distinction
-	// from our point of view, or are just a misc flag:
+	// Use the same names as HLSL here since they are what shaderhackers will see in the shaders,
+	// even if some of these have no distinction from our point of view, or are just a misc flag:
 	{L"Buffer", CustomResourceType::BUFFER},
 	{L"StructuredBuffer", CustomResourceType::STRUCTURED_BUFFER},
 	{L"AppendStructuredBuffer", CustomResourceType::STRUCTURED_BUFFER},
@@ -511,13 +502,13 @@ static EnumName_t<const wchar_t *, CustomColorSpace> CustomColorSpaceNames[] = {
 	{NULL, CustomColorSpace::DEFAULT} // End of list marker
 };
 
-// The bind flags are usually set automatically, but there are cases where
-// these can be used to influence driver heuristics (e.g. a buffer that
-// includes a render target or UAV bind flag may be stereoised), so we allow
-// them to be set manually as well. If specified these will *replace* the bind
-// flags 3DMigoto sets automatically - if you use these, you presumably know
-// what you are doing. This enumeration is essentially the same as
-// D3D11_BIND_FLAG, but this allows us to use parse_enum_option_string.
+// The bind flags are usually set automatically,
+// but there are cases where these can be used to influence driver heuristics (e.g.
+// a buffer that includes a render target or UAV bind flag may be stereoised),
+// so we allow them to be set manually as well.
+// If specified these will *replace* the bind flags 3DMigoto sets automatically - if you use these,
+// you presumably know what you are doing. This enumeration is essentially the same as D3D11_BIND_FLAG,
+// but this allows us to use parse_enum_option_string.
 enum class CustomResourceBindFlags {
 	INVALID         = 0x00000000,
 	VERTEX_BUFFER   = D3D11_BIND_VERTEX_BUFFER,
@@ -642,8 +633,7 @@ public:
 	wstring filename;
 	bool substantiated;
 
-	// Used to override description when copying or synthesise resources
-	// from scratch:
+	// Used to override description when copying or synthesise resources from scratch:
 	CustomResourceType override_type;
 	CustomResourceBindFlags override_bind_flags;
 	ResourceMiscFlags override_misc_flags;
@@ -829,6 +819,7 @@ enum class ResourceCopyTargetType : uint32_t {
 	EMPTY                  = 0b00000000000000000000000000000001, // 0x00000001
 	CONSTANT_BUFFER        = 0b00000000000000000000000000000010, // 0x00000002
 	SHADER_RESOURCE        = 0b00000000000000000000000000000100, // 0x00000004
+	//
 	// SAMPLER             = 0b00000000000000000000000000001000, // 0x00000008
 	VERTEX_BUFFER          = 0b00000000000000000000000000010000, // 0x00000010
 	INDEX_BUFFER           = 0b00000000000000000000000000100000, // 0x00000020
@@ -1370,27 +1361,29 @@ static EnumName_t<const wchar_t *, ResourceCopyOptions> ResourceCopyOptionNames[
 	{L"no_view_cache", ResourceCopyOptions::NO_VIEW_CACHE},
 	{L"raw", ResourceCopyOptions::RAW_VIEW},
 
-	// This one currently depends on device support for resolving the
-	// given texture format (D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE), and
-	// currently has no fallback, so we can't rely on it - don't encourage
-	// people to use it and don't document it. TODO: Implement a fallback
-	// using a shader to resolve any unsupported formats.
+	// This one currently depends on device support for resolving the given texture format
+	// (D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE), and currently has no fallback,
+	// so we can't rely on it - don't encourage people to use it and don't document it.
+	// TODO: Implement a fallback using a shader to resolve any unsupported formats.
 	{L"resolve_msaa", ResourceCopyOptions::RESOLVE_MSAA},
 
 	{NULL, ResourceCopyOptions::INVALID} // End of list marker
 };
 // TODO: Add support for more behaviour modifiers, here's a few ideas
-// off the top of my head - I don't intend to implement all these
-// unless we have a proven need for them or maybe if they are trivial
-// and have real potential to be useful later. For now they are just
-// food for thought:
+// off the top of my head - I don't intend to implement all these unless we have a proven need for them,
+// or maybe if they are trivial and have real potential to be useful later.
+// For now they are just food for thought:
 //
 // view_format= - override DXGI Format when creating a view
 // if_dest_is_null - only perform the operation if the destination is not currently assigned
+//
 // if_dest_is_compatible - only perform the operation if the destination exists, and is compatible with the source
+//
 // if_dest_is_null_or_incompatible - only perform the operation if the destination is not currently assigned, or is incompatible
+//
 // copy_subresource_region=... - Use copy_subresource_region instead of copy_resource
 // mip_map, array, etc. - create a view that exposes only part of the resource
+//
 // overwrite - instead of creating a new resource for a copy operation, overwrite the resource already assigned to the destination (if it exists and is compatible)
 
 
