@@ -7,7 +7,7 @@
 
 static void ReadStringFromTokenStream(const uint32_t* tokens, std::string &str)
 {
-    char* charTokens = (char*) tokens;
+    const char* charTokens = reinterpret_cast<const char*>(tokens);
     char nextCharacter = *charTokens++;
 	str.clear();
 
@@ -50,8 +50,8 @@ static void ReadInputSignatures(const uint32_t* pui32Tokens,
 
 		ui32SemanticNameOffset = *pui32Tokens++;
         psCurrentSignature->ui32SemanticIndex = *pui32Tokens++;
-        psCurrentSignature->eSystemValueType = (SPECIAL_NAME) *pui32Tokens++;
-        psCurrentSignature->eComponentType = (INOUT_COMPONENT_TYPE) *pui32Tokens++;
+        psCurrentSignature->eSystemValueType = static_cast<SPECIAL_NAME>(*pui32Tokens++);
+        psCurrentSignature->eComponentType = static_cast<INOUT_COMPONENT_TYPE>(*pui32Tokens++);
         psCurrentSignature->ui32Register = *pui32Tokens++;
         
         ui32ComponentMasks = *pui32Tokens++;
@@ -60,9 +60,9 @@ static void ReadInputSignatures(const uint32_t* pui32Tokens,
         psCurrentSignature->ui32ReadWriteMask = (ui32ComponentMasks & 0x7F00) >> 8;
 
 		if(extended)
-			psCurrentSignature->eMinPrec = (MIN_PRECISION) *pui32Tokens++;
+			psCurrentSignature->eMinPrec = static_cast<MIN_PRECISION>(*pui32Tokens++);
 
-        ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstSignatureToken+ui32SemanticNameOffset), psCurrentSignature->SemanticName);
+        ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstSignatureToken)+ui32SemanticNameOffset), psCurrentSignature->SemanticName);
     }
 }
 
@@ -96,8 +96,8 @@ static void ReadOutputSignatures(const uint32_t* pui32Tokens,
 
 		ui32SemanticNameOffset = *pui32Tokens++;
         psCurrentSignature->ui32SemanticIndex = *pui32Tokens++;
-        psCurrentSignature->eSystemValueType = (SPECIAL_NAME)*pui32Tokens++;
-        psCurrentSignature->eComponentType = (INOUT_COMPONENT_TYPE) *pui32Tokens++;
+        psCurrentSignature->eSystemValueType = static_cast<SPECIAL_NAME>(*pui32Tokens++);
+        psCurrentSignature->eComponentType = static_cast<INOUT_COMPONENT_TYPE>(*pui32Tokens++);
         psCurrentSignature->ui32Register = *pui32Tokens++;
 
         ui32ComponentMasks = *pui32Tokens++;
@@ -106,9 +106,9 @@ static void ReadOutputSignatures(const uint32_t* pui32Tokens,
         psCurrentSignature->ui32ReadWriteMask = (ui32ComponentMasks & 0x7F00) >> 8;
 
 		if(minPrec)
-			psCurrentSignature->eMinPrec = (MIN_PRECISION) *pui32Tokens++;
+			psCurrentSignature->eMinPrec = static_cast<MIN_PRECISION>(*pui32Tokens++);
 
-        ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstSignatureToken+ui32SemanticNameOffset), psCurrentSignature->SemanticName);
+        ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstSignatureToken)+ui32SemanticNameOffset), psCurrentSignature->SemanticName);
     }
 }
 
@@ -142,8 +142,8 @@ static void ReadPatchConstantSignatures(const uint32_t* pui32Tokens,
 
 		ui32SemanticNameOffset = *pui32Tokens++;
         psCurrentSignature->ui32SemanticIndex = *pui32Tokens++;
-        psCurrentSignature->eSystemValueType = (SPECIAL_NAME)*pui32Tokens++;
-        psCurrentSignature->eComponentType = (INOUT_COMPONENT_TYPE) *pui32Tokens++;
+        psCurrentSignature->eSystemValueType = static_cast<SPECIAL_NAME>(*pui32Tokens++);
+        psCurrentSignature->eComponentType = static_cast<INOUT_COMPONENT_TYPE>(*pui32Tokens++);
         psCurrentSignature->ui32Register = *pui32Tokens++;
 
 		// Massage some special inputs/outputs to match the types of GLSL counterparts
@@ -158,9 +158,9 @@ static void ReadPatchConstantSignatures(const uint32_t* pui32Tokens,
         psCurrentSignature->ui32ReadWriteMask = (ui32ComponentMasks & 0x7F00) >> 8;
 
 		if(minPrec)
-			psCurrentSignature->eMinPrec = (MIN_PRECISION) *pui32Tokens++;
+			psCurrentSignature->eMinPrec = static_cast<MIN_PRECISION>(*pui32Tokens++);
 
-        ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstSignatureToken+ui32SemanticNameOffset), psCurrentSignature->SemanticName);
+        ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstSignatureToken)+ui32SemanticNameOffset), psCurrentSignature->SemanticName);
     }
 }
 
@@ -168,11 +168,11 @@ static const uint32_t* ReadResourceBinding(const uint32_t* pui32FirstResourceTok
 {
     uint32_t ui32NameOffset = *pui32Tokens++;
 
-    ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstResourceToken+ui32NameOffset), psBinding->Name);
+    ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstResourceToken)+ui32NameOffset), psBinding->Name);
 
-    psBinding->eType = (ResourceType) *pui32Tokens++;
+    psBinding->eType = static_cast<ResourceType>(*pui32Tokens++);
     psBinding->ui32ReturnType = *pui32Tokens++;
-    psBinding->eDimension = (REFLECT_RESOURCE_DIMENSION)*pui32Tokens++;
+    psBinding->eDimension = static_cast<REFLECT_RESOURCE_DIMENSION>(*pui32Tokens++);
     psBinding->ui32NumSamples = *pui32Tokens++;
     psBinding->ui32BindPoint = *pui32Tokens++;
     psBinding->ui32BindCount = *pui32Tokens++;
@@ -186,14 +186,14 @@ static void ReadShaderVariableType(const uint32_t ui32MajorVersion,
 								   const uint32_t* pui32FirstConstBufToken,
 								   const uint32_t* pui32tokens, ShaderVarType* varType)
 {
-    const uint16_t* pui16Tokens = (const uint16_t*) pui32tokens;
+    const uint16_t* pui16Tokens = reinterpret_cast<const uint16_t*>(pui32tokens);
     uint16_t ui32MemberCount;
     uint32_t ui32MemberOffset;
 	const uint32_t* pui32MemberTokens;
 	uint32_t i;
 
-    varType->Class = (SHADER_VARIABLE_CLASS)pui16Tokens[0];
-    varType->Type = (SHADER_VARIABLE_TYPE)pui16Tokens[1];
+    varType->Class = static_cast<SHADER_VARIABLE_CLASS>(pui16Tokens[0]);
+    varType->Type = static_cast<SHADER_VARIABLE_TYPE>(pui16Tokens[1]);
     varType->Rows = pui16Tokens[2];
     varType->Columns = pui16Tokens[3];
     varType->Elements = pui16Tokens[4];
@@ -214,7 +214,7 @@ static void ReadShaderVariableType(const uint32_t ui32MajorVersion,
 
 		ui32MemberOffset = pui32tokens[3];
 	
-		pui32MemberTokens = (const uint32_t*)((const char*)pui32FirstConstBufToken+ui32MemberOffset);
+		pui32MemberTokens = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32MemberOffset);
 
 		for(i=0; i< ui32MemberCount; ++i)
 		{
@@ -226,10 +226,10 @@ static void ReadShaderVariableType(const uint32_t ui32MajorVersion,
 
 			varType->Members[i].Offset = *pui32MemberTokens++;
 
-			ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstConstBufToken+ui32NameOffset), varType->Members[i].Name);
+			ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32NameOffset), varType->Members[i].Name);
 
 			ReadShaderVariableType(ui32MajorVersion, pui32FirstConstBufToken, 
-				(const uint32_t*)((const char*)pui32FirstConstBufToken+ui32MemberTypeOffset), &varType->Members[i]);
+				reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32MemberTypeOffset), &varType->Members[i]);
 		}
 	}
 }
@@ -241,9 +241,9 @@ static const uint32_t* ReadConstantBuffer(ShaderInfo* psShaderInfo,
     uint32_t ui32NameOffset = *pui32Tokens++;
     uint32_t ui32VarCount = *pui32Tokens++;
     uint32_t ui32VarOffset = *pui32Tokens++;
-    const uint32_t* pui32VarToken = (const uint32_t*)((const char*)pui32FirstConstBufToken+ui32VarOffset);
+    const uint32_t* pui32VarToken = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32VarOffset);
 
-    ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstConstBufToken+ui32NameOffset), psBuffer->Name);
+    ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32NameOffset), psBuffer->Name);
 
     psBuffer->asVars.resize(ui32VarCount);
 
@@ -262,7 +262,7 @@ static const uint32_t* ReadConstantBuffer(ShaderInfo* psShaderInfo,
 
         ui32NameOffset = *pui32VarToken++;
 
-        ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstConstBufToken+ui32NameOffset), psVar->Name);
+        ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32NameOffset), psVar->Name);
 
         psVar->ui32StartOffset = *pui32VarToken++;
         psVar->ui32Size = *pui32VarToken++;
@@ -276,7 +276,7 @@ static const uint32_t* ReadConstantBuffer(ShaderInfo* psShaderInfo,
 		psVar->sType.Offset = 0;
 
         ReadShaderVariableType(psShaderInfo->ui32MajorVersion, pui32FirstConstBufToken, 
-			(const uint32_t*)((const char*)pui32FirstConstBufToken+ui32TypeOffset), &psVar->sType);
+			reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32TypeOffset), &psVar->sType);
 
         ui32DefaultValueOffset = *pui32VarToken++;
 
@@ -295,7 +295,7 @@ static const uint32_t* ReadConstantBuffer(ShaderInfo* psShaderInfo,
         {
 			uint32_t i = 0;
 			const uint32_t ui32NumDefaultValues = psVar->ui32Size / 4;
-			const uint32_t* pui32DefaultValToken = (const uint32_t*)((const char*)pui32FirstConstBufToken+ui32DefaultValueOffset);
+			const uint32_t* pui32DefaultValToken = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstConstBufToken)+ui32DefaultValueOffset);
 
 			//Always a sequence of 4-bytes at the moment.
 			//bool const becomes 0 or 0xFFFFFFFF int, int & float are 4-bytes.
@@ -344,7 +344,7 @@ static void ReadResources(const uint32_t* pui32Tokens,//in
     uint32_t ui32CompileFlags = *pui32Tokens++;//D3DCompile flags? http://msdn.microsoft.com/en-us/library/gg615083(v=vs.85).aspx
 
     //Resources
-    pui32ResourceBindings = (const uint32_t*)((const char*)pui32FirstToken + ui32ResourceBindingOffset);
+    pui32ResourceBindings = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstToken) + ui32ResourceBindingOffset);
 
     psResBindings = new ResourceBinding[ui32NumResourceBindings];
 
@@ -358,7 +358,7 @@ static void ReadResources(const uint32_t* pui32Tokens,//in
 	}
 
     //Constant buffers
-    pui32ConstantBuffers = (const uint32_t*)((const char*)pui32FirstToken + ui32ConstantBufferOffset);
+    pui32ConstantBuffers = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstToken) + ui32ConstantBufferOffset);
 
     psConstantBuffers = new ConstantBuffer[ui32NumConstantBuffers];
 
@@ -395,7 +395,7 @@ static void ReadResources(const uint32_t* pui32Tokens,//in
 
 static const uint16_t* ReadClassType(const uint32_t* pui32FirstInterfaceToken, const uint16_t* pui16Tokens, ClassType* psClassType)
 {
-    const uint32_t* pui32Tokens = (const uint32_t*)pui16Tokens;
+    const uint32_t* pui32Tokens = reinterpret_cast<const uint32_t*>(pui16Tokens);
     uint32_t ui32NameOffset = *pui32Tokens;
     pui16Tokens+= 2;
 
@@ -404,7 +404,7 @@ static const uint16_t* ReadClassType(const uint32_t* pui32FirstInterfaceToken, c
     psClassType->ui16Texture = *pui16Tokens++;
     psClassType->ui16Sampler = *pui16Tokens++;
 
-    ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstInterfaceToken+ui32NameOffset), psClassType->Name);
+    ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstInterfaceToken)+ui32NameOffset), psClassType->Name);
 
     return pui16Tokens;
 }
@@ -420,7 +420,7 @@ static const uint16_t* ReadClassInstance(const uint32_t* pui32FirstInterfaceToke
     psClassInstance->ui16Texture = *pui16Tokens++;
     psClassInstance->ui16Sampler = *pui16Tokens++;
 
-    ReadStringFromTokenStream((const uint32_t*)((const char*)pui32FirstInterfaceToken+ui32NameOffset), psClassInstance->Name);
+    ReadStringFromTokenStream(reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstInterfaceToken)+ui32NameOffset), psClassInstance->Name);
 
     return pui16Tokens;
 }
@@ -440,9 +440,9 @@ static void ReadInterfaces(const uint32_t* pui32Tokens,
     const uint32_t ui32ClassTypeOffset = *pui32Tokens++;
     const uint32_t ui32InterfaceSlotOffset = *pui32Tokens++;
 
-    const uint16_t* pui16ClassTypes = (const uint16_t*)((const char*)pui32FirstInterfaceToken + ui32ClassTypeOffset);
-    const uint16_t* pui16ClassInstances = (const uint16_t*)((const char*)pui32FirstInterfaceToken + ui32ClassInstanceOffset);
-    const uint32_t* pui32InterfaceSlots = (const uint32_t*)((const char*)pui32FirstInterfaceToken + ui32InterfaceSlotOffset);
+    const uint16_t* pui16ClassTypes = reinterpret_cast<const uint16_t*>(reinterpret_cast<const char*>(pui32FirstInterfaceToken) + ui32ClassTypeOffset);
+    const uint16_t* pui16ClassInstances = reinterpret_cast<const uint16_t*>(reinterpret_cast<const char*>(pui32FirstInterfaceToken) + ui32ClassInstanceOffset);
+    const uint32_t* pui32InterfaceSlots = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstInterfaceToken) + ui32InterfaceSlotOffset);
 
     const uint32_t* pui32InterfaceSlotTokens = pui32InterfaceSlots;
 
@@ -453,7 +453,7 @@ static void ReadInterfaces(const uint32_t* pui32Tokens,
     for(i=0; i<ui32ClassTypeCount; ++i)
     {
         pui16ClassTypes = ReadClassType(pui32FirstInterfaceToken, pui16ClassTypes, psClassTypes+i);
-        psClassTypes[i].ui16ID = (uint16_t)i;
+        psClassTypes[i].ui16ID = static_cast<uint16_t>(i);
     }
 
     psClassInstances = new ClassInstance[ui32ClassInstanceCount];
@@ -473,8 +473,8 @@ static void ReadInterfaces(const uint32_t* pui32Tokens,
         const uint32_t ui32TypeIDOffset = *pui32InterfaceSlotTokens++;
         const uint32_t ui32TableIDOffset = *pui32InterfaceSlotTokens++;
 
-        const uint16_t* pui16TypeID = (const uint16_t*)((const char*)pui32FirstInterfaceToken+ui32TypeIDOffset);
-        const uint32_t* pui32TableID = (const uint32_t*)((const char*)pui32FirstInterfaceToken+ui32TableIDOffset);
+        const uint16_t* pui16TypeID = reinterpret_cast<const uint16_t*>(reinterpret_cast<const char*>(pui32FirstInterfaceToken)+ui32TypeIDOffset);
+        const uint32_t* pui32TableID = reinterpret_cast<const uint32_t*>(reinterpret_cast<const char*>(pui32FirstInterfaceToken)+ui32TableIDOffset);
 
         for(k=0; k < ui32Count; ++k)
         {
@@ -529,7 +529,7 @@ int GetInterfaceVarFromOffset(uint32_t ui32Offset, ShaderInfo* psShaderInfo, Sha
     uint32_t i;
     ConstantBuffer* psThisPointerConstBuffer = psShaderInfo->psThisPointerConstBuffer;
 
-    const uint32_t ui32NumVars = (uint32_t)psThisPointerConstBuffer->asVars.size();
+    const uint32_t ui32NumVars = static_cast<uint32_t>(psThisPointerConstBuffer->asVars.size());
 
     for(i=0; i<ui32NumVars; ++i)
     {
@@ -694,7 +694,7 @@ int GetShaderVarFromOffset(const uint32_t ui32Vec4Offset,
     uint32_t i;
     uint32_t ui32ByteOffset = ui32Vec4Offset * 16;
 
-    const uint32_t ui32NumVars = (uint32_t)psCBuf->asVars.size();
+    const uint32_t ui32NumVars = static_cast<uint32_t>(psCBuf->asVars.size());
 
 	if(psCBuf->iUnsized && ui32NumVars == 1 && psCBuf->asVars[0].sType.Class != SVC_STRUCT)
 	{
@@ -950,16 +950,16 @@ typedef struct StructMemberInfoD3D9_TAG
 void LoadD3D9ConstantTable(const char* data,
     ShaderInfo* psInfo)
 {
-    ConstantTableD3D9* ctab;
+    const ConstantTableD3D9* ctab;
     uint32_t constNum;
-    ConstantInfoD3D9* cinfos;
+    const ConstantInfoD3D9* cinfos;
     ConstantBuffer* psConstantBuffer;
     uint32_t ui32ConstantBufferSize = 0;
 	uint32_t numResourceBindingsNeeded = 0;
 
-    ctab = (ConstantTableD3D9*)data;
+    ctab = reinterpret_cast<const ConstantTableD3D9*>(data);
 
-    cinfos = (ConstantInfoD3D9*) (data + ctab->constantInfos);
+    cinfos = reinterpret_cast<const ConstantInfoD3D9*>(data + ctab->constantInfos);
 
     psInfo->ui32NumConstantBuffers++;
 
@@ -985,7 +985,7 @@ void LoadD3D9ConstantTable(const char* data,
 
     for(constNum = 0; constNum < ctab->constants; ++constNum)
     {
-		TypeInfoD3D9* typeInfo = (TypeInfoD3D9*) (data + cinfos[constNum].typeInfo);
+		const TypeInfoD3D9* typeInfo = reinterpret_cast<const TypeInfoD3D9*>(data + cinfos[constNum].typeInfo);
 		ShaderVar var;
 
 		if(cinfos[constNum].registerSet != RS_SAMPLER)

@@ -119,7 +119,7 @@ typedef enum
 
 static OPCODE_TYPE_DX9 DecodeOpcodeTypeDX9(const uint32_t ui32Token)
 {
-    return (OPCODE_TYPE_DX9)(ui32Token & 0x0000FFFF);
+    return static_cast<OPCODE_TYPE_DX9>(ui32Token & 0x0000FFFF);
 }
 
 static uint32_t DecodeInstructionLengthDX9(const uint32_t ui32Token)
@@ -166,7 +166,7 @@ typedef enum
 
 static OPERAND_TYPE_DX9 DecodeOperandTypeDX9(const uint32_t ui32Token)
 {
-    return (OPERAND_TYPE_DX9)(((ui32Token & 0x70000000) >> 28) |
+    return static_cast<OPERAND_TYPE_DX9>(((ui32Token & 0x70000000) >> 28) |
             ((ui32Token & 0x00001800) >> 8));
 }
 
@@ -197,7 +197,7 @@ typedef enum {
 
 static DECLUSAGE_DX9 DecodeUsageDX9(const uint32_t ui32Token)
 {
-    return (DECLUSAGE_DX9) (ui32Token & 0x0000000f);
+    return static_cast<DECLUSAGE_DX9>(ui32Token & 0x0000000f);
 }
 
 static uint32_t DecodeUsageIndexDX9(const uint32_t ui32Token)
@@ -295,5 +295,5 @@ typedef enum
 
 static COMPARISON_DX9 DecodeComparisonDX9(const uint32_t ui32Token)
 {
-    return (COMPARISON_DX9)((ui32Token & (0x07<<16))>>16);
+    return static_cast<COMPARISON_DX9>((ui32Token & (0x07<<16))>>16);
 }

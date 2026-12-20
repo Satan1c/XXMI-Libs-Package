@@ -205,7 +205,7 @@ uint32_t DecodeOperand (const uint32_t *pui32Tokens, Operand* psOperand)
         if(DecodeExtendedOperandType(pui32Tokens[1]) == EXTENDED_OPERAND_MODIFIER)
         {
             psOperand->eModifier = DecodeExtendedOperandModifier(pui32Tokens[1]);
-            psOperand->eMinPrecision = (OPERAND_MIN_PRECISION) DecodeOperandMinPrecision(pui32Tokens[1]);
+            psOperand->eMinPrecision = static_cast<OPERAND_MIN_PRECISION>(DecodeOperandMinPrecision(pui32Tokens[1]));
         }
 
 	}
@@ -279,7 +279,7 @@ uint32_t DecodeOperand (const uint32_t *pui32Tokens, Operand* psOperand)
     {
         for(i=0; i< psOperand->iNumComponents; ++i)
         {
-            psOperand->afImmediates[i] = *((float*)(&pui32Tokens[ui32NumTokens]));
+            psOperand->afImmediates[i] = *(reinterpret_cast<const float*>(&pui32Tokens[ui32NumTokens]));
             ui32NumTokens ++;
         }
     }
@@ -288,7 +288,7 @@ uint32_t DecodeOperand (const uint32_t *pui32Tokens, Operand* psOperand)
     {
         for(i=0; i< psOperand->iNumComponents; ++i)
         {
-            psOperand->adImmediates[i] = *((double*)(&pui32Tokens[ui32NumTokens]));
+            psOperand->adImmediates[i] = *(reinterpret_cast<const double*>(&pui32Tokens[ui32NumTokens]));
             ui32NumTokens +=2;
         }
     }
@@ -615,7 +615,7 @@ const uint32_t* DecodeDeclaration(Shader* psShader, const uint32_t* pui32Token, 
 				const uint32_t ui32NumVec4 = (ui32TokenLength - 2) / 4;
 				uint32_t uIdx = 0;
 
-				ICBVec4 const *pVec4Array = (ICBVec4 const *) (pui32Token + 2);
+				ICBVec4 const *pVec4Array = reinterpret_cast<ICBVec4 const *>(pui32Token + 2);
 
 				//The buffer will contain at least one value, but not more than 4096 scalars/1024 vec4's.
 				ASSERT(ui32NumVec4 < MAX_IMMEDIATE_CONST_BUFFER_VEC4_SIZE);
@@ -634,7 +634,7 @@ const uint32_t* DecodeDeclaration(Shader* psShader, const uint32_t* pui32Token, 
 		}
         case OPCODE_DCL_HS_MAX_TESSFACTOR:
         {
-            psDecl->value.fMaxTessFactor = *((float*)&pui32Token[1]);
+            psDecl->value.fMaxTessFactor = *(reinterpret_cast<const float*>(&pui32Token[1]));
             break;
         }
         case OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED:
@@ -1378,7 +1378,7 @@ void Decode(const uint32_t* pui32Tokens, Shader* psShader)
 Shader* DecodeDXBC(uint32_t* data)
 {
     Shader* psShader;
-	DXBCContainerHeader* header = (DXBCContainerHeader*)data;
+	DXBCContainerHeader* header = reinterpret_cast<DXBCContainerHeader*>(data);
 	uint32_t i;
 	uint32_t chunkCount;
 	uint32_t* chunkOffsets;
@@ -1407,7 +1407,7 @@ Shader* DecodeDXBC(uint32_t* data)
 	refChunks.pui32OutputsWithStreams = nullptr;
 	refChunks.pui32PatchConstants = nullptr;
 
-	chunkOffsets = (uint32_t*)(header + 1);
+	chunkOffsets = reinterpret_cast<uint32_t*>(header + 1);
 
 	chunkCount = header->chunkCount;
 
@@ -1415,54 +1415,54 @@ Shader* DecodeDXBC(uint32_t* data)
 	{
 		uint32_t offset = chunkOffsets[i];
 
-		DXBCChunkHeader* chunk = (DXBCChunkHeader*)((char*)data + offset);
+		DXBCChunkHeader* chunk = reinterpret_cast<DXBCChunkHeader*>(reinterpret_cast<char*>(data) + offset);
 
         switch(chunk->fourcc)
         {
             case FOURCC_ISGN:
             {
-                refChunks.pui32Inputs = (uint32_t*)(chunk + 1);
+                refChunks.pui32Inputs = reinterpret_cast<uint32_t*>(chunk + 1);
                 break;
             }
 			case FOURCC_ISG1:
 			{
-                refChunks.pui32Inputs11 = (uint32_t*)(chunk + 1);
+                refChunks.pui32Inputs11 = reinterpret_cast<uint32_t*>(chunk + 1);
                 break;
 			}
             case FOURCC_RDEF:
             {
-                refChunks.pui32Resources = (uint32_t*)(chunk + 1);
+                refChunks.pui32Resources = reinterpret_cast<uint32_t*>(chunk + 1);
                 break;
             }
             case FOURCC_IFCE:
             {
-                refChunks.pui32Interfaces = (uint32_t*)(chunk + 1);
+                refChunks.pui32Interfaces = reinterpret_cast<uint32_t*>(chunk + 1);
                 break;
             }
             case FOURCC_OSGN:
             {
-                refChunks.pui32Outputs = (uint32_t*)(chunk + 1);
+                refChunks.pui32Outputs = reinterpret_cast<uint32_t*>(chunk + 1);
                 break;
             }
 			case FOURCC_OSG1:
             {
-                refChunks.pui32Outputs11 = (uint32_t*)(chunk + 1);
+                refChunks.pui32Outputs11 = reinterpret_cast<uint32_t*>(chunk + 1);
                 break;
             }
 			case FOURCC_OSG5:
 			{
-                refChunks.pui32OutputsWithStreams = (uint32_t*)(chunk + 1);
+                refChunks.pui32OutputsWithStreams = reinterpret_cast<uint32_t*>(chunk + 1);
 				break;
 			}
             case FOURCC_SHDR:
             case FOURCC_SHEX:
             {
-                shaderChunk = (uint32_t*)(chunk + 1);
+                shaderChunk = reinterpret_cast<uint32_t*>(chunk + 1);
                 break;
             }
 			case FOURCC_PSGN:
 			{
-				refChunks.pui32PatchConstants = (uint32_t*)(chunk + 1);
+				refChunks.pui32PatchConstants = reinterpret_cast<uint32_t*>(chunk + 1);
 				break;
 			}
             default:

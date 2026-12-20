@@ -16,7 +16,7 @@ typedef enum
 
 static SHADER_TYPE DecodeShaderType(uint32_t ui32Token)
 {
-	return (SHADER_TYPE)((ui32Token & 0xffff0000) >> 16);
+	return static_cast<SHADER_TYPE>((ui32Token & 0xffff0000) >> 16);
 }
 
 static uint32_t DecodeProgramMajorVersion(uint32_t ui32Token)
@@ -49,7 +49,7 @@ typedef enum EXTENDED_OPCODE_TYPE
 
 static EXTENDED_OPCODE_TYPE DecodeExtendedOpcodeType(uint32_t ui32Token)
 {
-    return (EXTENDED_OPCODE_TYPE)(ui32Token & 0x0000003f);
+    return static_cast<EXTENDED_OPCODE_TYPE>(ui32Token & 0x0000003f);
 }
 
 typedef enum RESOURCE_RETURN_TYPE
@@ -67,12 +67,12 @@ typedef enum RESOURCE_RETURN_TYPE
 
 static RESOURCE_RETURN_TYPE DecodeResourceReturnType(uint32_t ui32Coord, uint32_t ui32Token)
 {
-    return (RESOURCE_RETURN_TYPE)((ui32Token>>(ui32Coord * 4))&0xF);
+    return static_cast<RESOURCE_RETURN_TYPE>((ui32Token>>(ui32Coord * 4))&0xF);
 }
 
 static RESOURCE_RETURN_TYPE DecodeExtendedResourceReturnType(uint32_t ui32Coord, uint32_t ui32Token)
 {
-    return (RESOURCE_RETURN_TYPE)((ui32Token>>(ui32Coord * 4 + 6))&0xF);
+    return static_cast<RESOURCE_RETURN_TYPE>((ui32Token>>(ui32Coord * 4 + 6))&0xF);
 }
 
 typedef enum
@@ -343,7 +343,7 @@ typedef enum
 
 static OPCODE_TYPE DecodeOpcodeType(uint32_t ui32Token)
 {
-    return (OPCODE_TYPE)(ui32Token & 0x00007ff);
+    return static_cast<OPCODE_TYPE>(ui32Token & 0x00007ff);
 }
 
 typedef enum
@@ -356,7 +356,7 @@ typedef enum
 
 static OPERAND_INDEX_DIMENSION DecodeOperandIndexDimension(uint32_t ui32Token)
 {
-	return (OPERAND_INDEX_DIMENSION)((ui32Token & 0x00300000) >> 20);
+	return static_cast<OPERAND_INDEX_DIMENSION>((ui32Token & 0x00300000) >> 20);
 }
 
 typedef enum OPERAND_TYPE
@@ -425,12 +425,12 @@ typedef enum OPERAND_TYPE
 
 static OPERAND_TYPE DecodeOperandType(uint32_t ui32Token)
 {
-	return (OPERAND_TYPE)((ui32Token & 0x000ff000) >> 12);
+	return static_cast<OPERAND_TYPE>((ui32Token & 0x000ff000) >> 12);
 }
 
 static SPECIAL_NAME DecodeOperandSpecialName(uint32_t ui32Token)
 {
-	return (SPECIAL_NAME)(ui32Token & 0x0000ffff);
+	return static_cast<SPECIAL_NAME>(ui32Token & 0x0000ffff);
 }
 
 typedef enum OPERAND_INDEX_REPRESENTATION
@@ -448,7 +448,7 @@ typedef enum OPERAND_INDEX_REPRESENTATION
 
 static OPERAND_INDEX_REPRESENTATION DecodeOperandIndexRepresentation(uint32_t ui32Dimension, uint32_t ui32Token)
 {
-	return (OPERAND_INDEX_REPRESENTATION)((ui32Token & (0x3<<(22+3*((ui32Dimension)&3)))) >> (22+3*((ui32Dimension)&3)));
+	return static_cast<OPERAND_INDEX_REPRESENTATION>((ui32Token & (0x3<<(22+3*((ui32Dimension)&3)))) >> (22+3*((ui32Dimension)&3)));
 }
 
 typedef enum OPERAND_NUM_COMPONENTS
@@ -461,7 +461,7 @@ typedef enum OPERAND_NUM_COMPONENTS
 
 static OPERAND_NUM_COMPONENTS DecodeOperandNumComponents(uint32_t ui32Token)
 {
-	return (OPERAND_NUM_COMPONENTS)(ui32Token & 0x00000003);
+	return static_cast<OPERAND_NUM_COMPONENTS>(ui32Token & 0x00000003);
 }
 
 typedef enum OPERAND_4_COMPONENT_SELECTION_MODE
@@ -473,7 +473,7 @@ typedef enum OPERAND_4_COMPONENT_SELECTION_MODE
 
 static OPERAND_4_COMPONENT_SELECTION_MODE DecodeOperand4CompSelMode(uint32_t ui32Token)
 {
-	return (OPERAND_4_COMPONENT_SELECTION_MODE)((ui32Token & 0x0000000c) >> 2);
+	return static_cast<OPERAND_4_COMPONENT_SELECTION_MODE>((ui32Token & 0x0000000c) >> 2);
 }
 
 #define OPERAND_4_COMPONENT_MASK_X      0x00000001
@@ -488,17 +488,17 @@ static OPERAND_4_COMPONENT_SELECTION_MODE DecodeOperand4CompSelMode(uint32_t ui3
 
 static uint32_t DecodeOperand4CompMask(uint32_t ui32Token)
 {
-	return (uint32_t)((ui32Token & 0x000000f0) >> 4);
+	return ((ui32Token & 0x000000f0) >> 4);
 }
 
 static uint32_t DecodeOperand4CompSwizzle(uint32_t ui32Token)
 {
-	return (uint32_t)((ui32Token & 0x00000ff0) >> 4);
+	return ((ui32Token & 0x00000ff0) >> 4);
 }
 
 static uint32_t DecodeOperand4CompSel1(uint32_t ui32Token)
 {
-	return (uint32_t)((ui32Token & 0x00000030) >> 4);
+	return ((ui32Token & 0x00000030) >> 4);
 }
 
 #define OPERAND_4_COMPONENT_X      0
@@ -515,7 +515,7 @@ static uint32_t WWWW_SWIZZLE = (((OPERAND_4_COMPONENT_W) | (OPERAND_4_COMPONENT_
 
 static uint32_t DecodeOperand4CompSwizzleSource(uint32_t ui32Token, uint32_t comp)
 {
-    return (uint32_t)(((ui32Token)>>(4+2*((comp)&3)))&3);
+    return (((ui32Token)>>(4+2*((comp)&3)))&3);
 }
 
 typedef enum RESOURCE_DIMENSION
@@ -537,12 +537,12 @@ typedef enum RESOURCE_DIMENSION
 
 static RESOURCE_DIMENSION DecodeResourceDimension(uint32_t ui32Token)
 {
-	return (RESOURCE_DIMENSION)((ui32Token & 0x0000f800) >> 11);
+	return static_cast<RESOURCE_DIMENSION>((ui32Token & 0x0000f800) >> 11);
 }
 
 static RESOURCE_DIMENSION DecodeExtendedResourceDimension(uint32_t ui32Token)
 {
-	return (RESOURCE_DIMENSION)((ui32Token & 0x000007C0) >> 6);
+	return static_cast<RESOURCE_DIMENSION>((ui32Token & 0x000007C0) >> 6);
 }
 
 typedef enum INSTRUCTION_TEST_BOOLEAN
@@ -553,7 +553,7 @@ typedef enum INSTRUCTION_TEST_BOOLEAN
 
 static INSTRUCTION_TEST_BOOLEAN DecodeInstrTestBool(uint32_t ui32Token)
 {
-	return (INSTRUCTION_TEST_BOOLEAN)((ui32Token & 0x00040000) >> 18);
+	return static_cast<INSTRUCTION_TEST_BOOLEAN>((ui32Token & 0x00040000) >> 18);
 }
 
 static uint32_t DecodeIsOperandExtended(uint32_t ui32Token)
@@ -569,7 +569,7 @@ typedef enum EXTENDED_OPERAND_TYPE
 
 static EXTENDED_OPERAND_TYPE DecodeExtendedOperandType(uint32_t ui32Token)
 {
-	return (EXTENDED_OPERAND_TYPE)(ui32Token & 0x0000003f);
+	return static_cast<EXTENDED_OPERAND_TYPE>(ui32Token & 0x0000003f);
 }
 
 typedef enum OPERAND_MODIFIER
@@ -582,7 +582,7 @@ typedef enum OPERAND_MODIFIER
 
 static OPERAND_MODIFIER DecodeExtendedOperandModifier(uint32_t ui32Token)
 {
-	return (OPERAND_MODIFIER)((ui32Token & 0x00003fc0) >> 6);
+	return static_cast<OPERAND_MODIFIER>((ui32Token & 0x00003fc0) >> 6);
 }
 
 static const uint32_t GLOBAL_FLAG_REFACTORING_ALLOWED = (1<<11);
@@ -596,12 +596,12 @@ static const uint32_t GLOBAL_FLAG_ENABLE_SHADER_EXTENSIONS = (1<<18);
 
 static uint32_t DecodeGlobalFlags(uint32_t ui32Token)
 {
-	return (uint32_t)(ui32Token & 0x00fff800);
+	return (ui32Token & 0x00fff800);
 }
 
 static INTERPOLATION_MODE DecodeInterpolationMode(uint32_t ui32Token)
 {
-	return (INTERPOLATION_MODE)((ui32Token & 0x00007800) >> 11);
+	return static_cast<INTERPOLATION_MODE>((ui32Token & 0x00007800) >> 11);
 }
 
 
@@ -623,7 +623,7 @@ typedef enum PRIMITIVE_TOPOLOGY
 
 static PRIMITIVE_TOPOLOGY DecodeGSOutputPrimitiveTopology(uint32_t ui32Token)
 {
-	return (PRIMITIVE_TOPOLOGY)((ui32Token & 0x0001f800) >> 11);
+	return static_cast<PRIMITIVE_TOPOLOGY>((ui32Token & 0x0001f800) >> 11);
 }
 
 typedef enum PRIMITIVE
@@ -671,12 +671,12 @@ typedef enum PRIMITIVE
 
 static PRIMITIVE DecodeGSInputPrimitive(uint32_t ui32Token)
 {
-	return (PRIMITIVE)((ui32Token & 0x0001f800) >> 11);
+	return static_cast<PRIMITIVE>((ui32Token & 0x0001f800) >> 11);
 }
 
 static TESSELLATOR_PARTITIONING DecodeTessPartitioning(uint32_t ui32Token)
 {
-	return (TESSELLATOR_PARTITIONING)((ui32Token & 0x00003800) >> 11);
+	return static_cast<TESSELLATOR_PARTITIONING>((ui32Token & 0x00003800) >> 11);
 }
 
 typedef enum TESSELLATOR_DOMAIN
@@ -689,12 +689,12 @@ typedef enum TESSELLATOR_DOMAIN
 
 static TESSELLATOR_DOMAIN DecodeTessDomain(uint32_t ui32Token)
 {
-	return (TESSELLATOR_DOMAIN)((ui32Token & 0x00001800) >> 11);
+	return static_cast<TESSELLATOR_DOMAIN>((ui32Token & 0x00001800) >> 11);
 }
 
 static TESSELLATOR_OUTPUT_PRIMITIVE DecodeTessOutPrim(uint32_t ui32Token)
 {
-	return (TESSELLATOR_OUTPUT_PRIMITIVE)((ui32Token & 0x00003800) >> 11);
+	return static_cast<TESSELLATOR_OUTPUT_PRIMITIVE>((ui32Token & 0x00003800) >> 11);
 }
 
 static const uint32_t SYNC_THREADS_IN_GROUP = 0x00000800;
@@ -710,13 +710,13 @@ static uint32_t DecodeSyncFlags(uint32_t ui32Token)
 // The number of types that implement this interface
 static uint32_t DecodeInterfaceTableLength(uint32_t ui32Token)
 {
-	return (uint32_t)((ui32Token & 0x0000ffff) >> 0);
+	return ((ui32Token & 0x0000ffff) >> 0);
 }
 
 // The number of interfaces that are defined in this array.
 static uint32_t DecodeInterfaceArrayLength(uint32_t ui32Token)
 {
-	return (uint32_t)((ui32Token & 0xffff0000) >> 16);
+	return static_cast<uint32_t>((ui32Token & 0xffff0000) >> 16);
 }
 
 typedef enum CUSTOMDATA_CLASS
@@ -730,7 +730,7 @@ typedef enum CUSTOMDATA_CLASS
 
 static CUSTOMDATA_CLASS DecodeCustomDataClass(uint32_t ui32Token)
 {
-	return (CUSTOMDATA_CLASS)((ui32Token & 0xfffff800) >> 11);
+	return static_cast<CUSTOMDATA_CLASS>((ui32Token & 0xfffff800) >> 11);
 }
 
 static uint32_t DecodeInstructionSaturate(uint32_t ui32Token)
@@ -791,7 +791,7 @@ typedef enum RESINFO_RETURN_TYPE
 
 static RESINFO_RETURN_TYPE DecodeResInfoReturnType(uint32_t ui32Token)
 {
-    return (RESINFO_RETURN_TYPE)((ui32Token & 0x00001800) >> 11);
+    return static_cast<RESINFO_RETURN_TYPE>((ui32Token & 0x00001800) >> 11);
 }
 
 #include "tokensDX9.h"

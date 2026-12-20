@@ -427,7 +427,7 @@ static void SetupRegisterUsage(const Shader* psShader,
 static void DeclareConstantBuffer(const Shader* psShader,
                                 Declaration* psDecl)
 {
-    DECLUSAGE_DX9 eUsage = (DECLUSAGE_DX9)0;
+    DECLUSAGE_DX9 eUsage = static_cast<DECLUSAGE_DX9>(0);
     uint32_t ui32UsageIndex = 0;
 	//Pick any constant register in the table. Might not start at c0 (e.g. when register(cX) is used).
 
@@ -548,10 +548,10 @@ static void DefineDX9(Shader* psShader,
     psDecl->asOperands[1].eType = OPERAND_TYPE_IMMEDIATE32;
     psDecl->asOperands[1].iNumComponents = 4;
 	psDecl->asOperands[1].iIntegerImmediate = (ui32Flags & (DX9_DECODE_OPERAND_IS_ICONST|DX9_DECODE_OPERAND_IS_BCONST)) ? 1 : 0;
-    psDecl->asOperands[1].afImmediates[0] = *((float*)&c0);
-    psDecl->asOperands[1].afImmediates[1] = *((float*)&c1);
-    psDecl->asOperands[1].afImmediates[2] = *((float*)&c2);
-    psDecl->asOperands[1].afImmediates[3] = *((float*)&c3);
+    psDecl->asOperands[1].afImmediates[0] = *(reinterpret_cast<const float*>(&c0));
+    psDecl->asOperands[1].afImmediates[1] = *(reinterpret_cast<const float*>(&c1));
+    psDecl->asOperands[1].afImmediates[2] = *(reinterpret_cast<const float*>(&c2));
+    psDecl->asOperands[1].afImmediates[3] = *(reinterpret_cast<const float*>(&c3));
 }
 
 static void CreateD3D10Instruction(
@@ -644,7 +644,7 @@ Shader* DecodeDX9BC(const uint32_t* pui32Tokens)
             ui32InstLen = DecodeCommentLengthDX9(pui32CurrentToken[0]);
             if(pui32CurrentToken[1] == FOURCC_CTAB)
             {
-                LoadD3D9ConstantTable((char*)(&pui32CurrentToken[2]), psShader->sInfo);
+                LoadD3D9ConstantTable(reinterpret_cast<const char*>(&pui32CurrentToken[2]), psShader->sInfo);
 
 				ASSERT(psShader->sInfo->ui32NumConstantBuffers);
 
