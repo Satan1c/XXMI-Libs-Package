@@ -164,6 +164,23 @@ bool FuzzyResourceMatch::matches(const FuzzyResourceType type, const FuzzyResour
 	}
 }
 
+bool FuzzyResourceMatch::constrains_anything() const
+{
+	if (!(matches_buffer && matches_tex1d && matches_tex2d && matches_tex3d))
+		return true;
+
+	const FuzzyMatch *const fields[] = {
+		&Usage, &BindFlags, &CPUAccessFlags, &MiscFlags, &ByteWidth, &StructureByteStride, &MipLevels,
+		&Format, &Width, &Height, &Depth, &ArraySize, &SampleDesc_Count, &SampleDesc_Quality,
+	};
+	for (const FuzzyMatch *field : fields) {
+		if (field->op != FuzzyMatchOp::ALWAYS)
+			return true;
+	}
+
+	return false;
+}
+
 void FuzzyResourceMatch::set_resource_type(FuzzyResourceType type)
 {
 	switch(type) {

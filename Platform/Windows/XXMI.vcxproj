@@ -218,6 +218,7 @@
     <ClCompile Include="..\..\Core\BoundSlots.cpp" />
     <ClCompile Include="..\..\Core\ResourceRegions.cpp" />
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />
+    <ClCompile Include="..\..\Core\FilterMatch.cpp" />
     <ClCompile Include="..\..\Core\Input\InputActions.cpp" />
     <ClCompile Include="..\..\Core\Overrides\Overrides.cpp" />
     <ClCompile Include="..\..\Core\Hunting\HuntingActions.cpp" />

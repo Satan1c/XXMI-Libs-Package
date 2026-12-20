@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Core/FuzzyMatch.h"
+#include <cstdint>
+#include <vector>
 
 // The draw call options of an override or a filter:
 // match_first_vertex, match_first_index, match_first_instance,
@@ -45,5 +47,66 @@ struct DrawCallMatch {
 			&& match_first_instance.matches_uint(counts->FirstInstance);
 	}
 };
+
+} // namespace xxmi::core
+
+// The match_ options of a Filter section and the one function that tests them:
+// the TextureOverride description and draw call options, plus match_hash, match_dhash and match_confidence.
+// All options of a filter must match.
+
+
+
+namespace xxmi::core {
+
+struct FilterRules {
+	FuzzyResourceMatch resource;
+	DrawCallMatch draw;
+
+	// match_hash: the texture hash must be one of these.
+	std::vector<uint64_t> hashes;
+
+	// match_dhash: the smallest distance to any of these counts.
+	std::vector<uint64_t> dhashes;
+	float confidence = 0.75f;
+
+	// Filters with no match option, or only match_confidence, compared the dhash against 0.
+	// This keeps that behaviour for them.
+	bool legacy_zero_dhash = false;
+
+	// Set when an option failed to parse or the description cannot match any resource.
+	bool never_matches = false;
+
+	bool has_priority = false;
+	int priority = 0;
+};
+
+struct FilterResource {
+	// The texture hash; 0 for resources that have none.
+	uint32_t hash = 0;
+	FuzzyResourceType type = FuzzyResourceType::UNKNOWN;
+	FuzzyResourceDesc desc;
+};
+
+// Computes the resource dhash when the filter needs it, so filters without match_dhash never pay for it.
+struct DhashSource {
+	bool (*get)(void *context, uint64_t &dhash) = nullptr;
+	void *context = nullptr;
+};
+
+struct FilterResult {
+	bool matched = false;
+	bool by_hash = false;
+	// 0 when the filter has no match_dhash.
+	unsigned dhash_distance = 0;
+	int priority = 0;
+};
+
+// Order: hash, description, draw call, then the dhash, which is only computed when the rest passed.
+// Draw call options without a draw call never match.
+[[nodiscard]] FilterResult EvaluateFilter(const FilterRules &rules, const FilterResource &resource, const DrawCallCounts *draw,
+		const FuzzyResolution &resolution, const DhashSource &dhash_source);
+
+// The largest dhash distance a confidence from 0 to 1 accepts, inclusive.
+[[nodiscard]] unsigned MaxDhashDistance(float confidence);
 
 } // namespace xxmi::core
