@@ -342,20 +342,26 @@ static void InsertBuiltInIniSections()
 	ParseIniExcerpt(text);
 }
 
-static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
+static void warn_of_conflicting_d3dx(const wchar_t *dll_ini_path)
 {
-	wchar_t exe_ini_path[MAX_PATH];
+	std::wstring exe_ini_path(MAX_WIDE_PATH, L'\0');
 	DWORD attrib;
 
-	if (!GetModuleFileName(nullptr, exe_ini_path, MAX_PATH))
+	const DWORD length = GetModuleFileName(nullptr, exe_ini_path.data(), static_cast<DWORD>(exe_ini_path.size()));
+	if (!length || length >= exe_ini_path.size())
 		return;
-	wcsrchr(exe_ini_path, L'\\')[1] = 0;
-	wcscat(exe_ini_path, L"d3dx.ini");
+	exe_ini_path.resize(length);
 
-	if (!wcscmp(dll_ini_path, exe_ini_path))
+	const size_t last_slash = exe_ini_path.rfind(L'\\');
+	if (last_slash == std::wstring::npos)
+		return;
+	exe_ini_path.resize(last_slash + 1);
+	exe_ini_path += L"d3dx.ini";
+
+	if (exe_ini_path == dll_ini_path)
 		return;
 
-	attrib = GetFileAttributes(exe_ini_path);
+	attrib = GetFileAttributes(exe_ini_path.c_str());
 	if (attrib == INVALID_FILE_ATTRIBUTES)
 		return;
 
@@ -365,18 +371,15 @@ static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 
 void LoadConfigFile()
 {
-	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 	wchar_t setting[MAX_PATH];
 
 	setlocale(LC_CTYPE, "en_US.UTF-8");
 
-	if (!GetModuleFileName(migoto_handle, iniFile, MAX_PATH))
+	if (install_directory().empty())
 		DoubleBeepExit();
-	wcsrchr(iniFile, L'\\')[1] = 0;
-	wcscpy(logFilename, iniFile);
-	wcscat(iniFile, INI_FILENAME);
-	wcscat(logFilename, L"d3d11_log.txt");
-	warn_of_conflicting_d3dx(iniFile);
+	const std::wstring iniFile = install_path({ INI_FILENAME });
+	const std::wstring logFilename = install_path({ L"d3d11_log.txt" });
+	warn_of_conflicting_d3dx(iniFile.c_str());
 
 	// Log all settings that are _enabled_, in order, 
 	// so that there is no question what settings we are using.
@@ -387,7 +390,7 @@ void LoadConfigFile()
 
 	// GetPrivateProfileString is used because we need to initialize LogFile before using GetIni* helpers.
 	static wchar_t log_level[MAX_PATH] = { 0 };
-	GetPrivateProfileString(L"Logging", L"log_level", L"", log_level, MAX_PATH, iniFile);
+	GetPrivateProfileString(L"Logging", L"log_level", L"", log_level, MAX_PATH, iniFile.c_str());
 	const bool log_level_specified = log_level[0] != L'\0';
 
 	if (log_level_specified)
@@ -399,14 +402,14 @@ void LoadConfigFile()
 	if (early_level == LogVerbosity::INVALID)
 	{
 		// Handle legacy `calls` option.
-		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile);
+		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile.c_str());
 		if (log_calls)
 		{
 			early_level = LogVerbosity::INFO;  // `calls` option historically toggles logging.
 		}
 
 		// Handle legacy `debug` option.
-		const bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile);
+		const bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile.c_str());
 		if (log_debug && log_calls)  // `debug` option historically relies on `calls = 1` set.
 		{
 			early_level = LogVerbosity::DEBUG;
@@ -416,9 +419,9 @@ void LoadConfigFile()
 	// Only d3dx.ini is readable before the ini is parsed.
 	// gLogVerbosity still has its old value here, which is only enabled while the file is open,
 	// so the log policy behind the bool read cannot write to a null file.
-	ApplyLogVerbosity(early_level, logFilename, ReadEarlyIniBool(L"Logging", L"unbuffered", false, iniFile));
+	ApplyLogVerbosity(early_level, logFilename.c_str(), ReadEarlyIniBool(L"Logging", L"unbuffered", false, iniFile.c_str()));
 
-	ParseIniFile(iniFile);
+	ParseIniFile(iniFile.c_str());
 	InsertBuiltInIniSections();
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
@@ -457,7 +460,7 @@ void LoadConfigFile()
 		// User config is loaded very last to allow it to override all other ini files.
 		ParsePersistentSettings();
 
-		ApplyIncludedLogLevel(logFilename);
+		ApplyIncludedLogLevel(logFilename.c_str());
 	}
 
 	// [System]
