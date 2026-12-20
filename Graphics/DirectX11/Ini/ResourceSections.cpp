@@ -139,7 +139,7 @@ void ParseResourceSections()
 	IniSections::iterator upper = prefix_upper_bound(ini_sections, wstring(L"Pool"));
 
 	for (IniSections::iterator i = lower; i != upper; i++) {
-		wstring section_name = i->first;
+		const wstring section_name = i->first;
 
 		LogInfoW(L"[%s]\n", section_name.c_str());
 
@@ -150,7 +150,7 @@ void ParseResourceSections()
 	upper = prefix_upper_bound(ini_sections, wstring(L"Resource"));
 
 	for (IniSections::iterator i = lower; i != upper; i++) {
-		wstring section_name = i->first;
+		const wstring section_name = i->first;
 
 		LogInfoW(L"[%s]\n", section_name.c_str());
 
@@ -367,7 +367,7 @@ static bool parse_shader_regex_section_replace(const std::wstring *section_id, c
 	return true;
 }
 
-static ShaderRegexGroup* get_regex_group(std::wstring *regex_id, bool allow_creation)
+static ShaderRegexGroup* get_regex_group(const std::wstring *regex_id, bool allow_creation)
 {
 	if (allow_creation)
 		return &shader_regex_groups[*regex_id];
@@ -384,7 +384,7 @@ static ShaderRegexGroup* get_regex_group(std::wstring *regex_id, bool allow_crea
 //   If we have a bad parse,
 //	 we could wind up with a dangling half-baked command list that would crash.
 //	 Now also clearing them on error exit.
-static void delete_regex_group(std::wstring* regex_id)
+static void delete_regex_group(const std::wstring* regex_id)
 {
 	ShaderRegexGroups::iterator i;
 
@@ -522,7 +522,7 @@ static void parse_texture_override_fuzzy_match(const wchar_t *section)
 	}
 }
 
-static void warn_if_duplicate_texture_hash(TextureOverride *override, uint32_t hash)
+static void warn_if_duplicate_texture_hash(const TextureOverride *override, uint32_t hash)
 {
 	TextureOverrideMap::iterator i;
 	TextureOverrideList::iterator j;
@@ -552,7 +552,7 @@ static void warn_if_duplicate_texture_hash(TextureOverride *override, uint32_t h
 	}
 }
 
-static void index_byte_width_override(TextureOverride* override, uint32_t hash, map<uint32_t, int>& max_byte_width_map)
+static void index_byte_width_override(const TextureOverride* override, uint32_t hash, map<uint32_t, int>& max_byte_width_map)
 {
 	map<uint32_t, int>::iterator max_byte_width;
 
@@ -681,7 +681,7 @@ void BuildTextureOverrideDrawMaps()
 
 	for (auto& pair : G->shaders_d3d11.mTextureOverrideMap)
 	{
-		uint32_t hash = pair.first;
+		const uint32_t hash = pair.first;
 		TextureOverrideList& list = pair.second;
 
 		for (TextureOverride& ov : list)

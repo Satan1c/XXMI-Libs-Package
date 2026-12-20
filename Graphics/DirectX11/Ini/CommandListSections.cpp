@@ -395,9 +395,9 @@ void RegisterPresetKeyBindings()
 
 		if (type == KeyOverrideType::CYCLE) {
 			cycle_preset = make_shared<KeyOverrideCycle>();
-			shared_ptr<KeyOverrideCycleBack> cycle_back = make_shared<KeyOverrideCycleBack>(cycle_preset);
+			const shared_ptr<KeyOverrideCycleBack> cycle_back = make_shared<KeyOverrideCycleBack>(cycle_preset);
 			preset = cycle_preset;
-			for (wstring key : back)
+			for (const wstring key : back)
 				RegisterKeyBinding(L"Back", key.c_str(), cycle_back, 0, delay, release_delay, input_disable_scope);
 		} else {
 			key_preset = make_shared<KeyOverride>(type);
@@ -409,7 +409,7 @@ void RegisterPresetKeyBindings()
 		else
 			ParseOverrideSection(*key_preset, id);
 
-		for (wstring key : keys)
+		for (const wstring key : keys)
 			RegisterKeyBinding(L"Key", key.c_str(), preset, 0, delay, release_delay, input_disable_scope);
 	}
 }
@@ -469,7 +469,7 @@ bool RegisterIniKeyBinding(LPCWSTR app, LPCWSTR iniKey,
 		InputCallback down_cb, InputCallback up_cb, int auto_repeat,
 		void *private_data, InputDisableScope input_disable_scope)
 {
-	shared_ptr<InputCallbacks> callbacks = make_shared<InputCallbacks>(down_cb, up_cb, private_data);
+	const shared_ptr<InputCallbacks> callbacks = make_shared<InputCallbacks>(down_cb, up_cb, private_data);
 	wchar_t keyName[MAX_PATH];
 
 	if (!GetIniString(app, iniKey, 0, keyName, MAX_PATH))

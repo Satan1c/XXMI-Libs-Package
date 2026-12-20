@@ -48,7 +48,7 @@ static const wchar_t *BlendFactors[] = {
 	L"INV_SRC1_ALPHA",
 };
 
-static void ParseBlendOp(wchar_t *key, wchar_t *val, D3D11_BLEND_OP *op, D3D11_BLEND *src, D3D11_BLEND *dst)
+static void ParseBlendOp(const wchar_t *key, const wchar_t *val, D3D11_BLEND_OP *op, D3D11_BLEND *src, D3D11_BLEND *dst)
 {
 	wchar_t op_buf[32], src_buf[32], dst_buf[32];
 	int i;
@@ -242,7 +242,7 @@ static const wchar_t *StencilOps[] = {
 	L"DECR",
 };
 
-static void ParseStencilOp(wchar_t *key, wchar_t *val, D3D11_DEPTH_STENCILOP_DESC *desc)
+static void ParseStencilOp(wchar_t *key, const wchar_t *val, D3D11_DEPTH_STENCILOP_DESC *desc)
 {
 	wchar_t func_buf[32], both_pass_buf[32], depth_fail_buf[32], stencil_fail_buf[32];
 	int i;

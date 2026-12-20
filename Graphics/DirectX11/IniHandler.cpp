@@ -86,7 +86,7 @@ void ParseIniExcerpt(const wchar_t *excerpt)
 
 const std::wstring& GetIniSectionNamespace(const wchar_t* section)
 {
-	auto it = ini_sections.find(section);
+	const auto it = ini_sections.find(section);
 
 	if (it != ini_sections.end() && !it->second.ini_namespace.empty())
 		return it->second.ini_namespace;
@@ -673,7 +673,7 @@ static void ShowUnknownSettingsNotification()
 		it->first.c_str(),
 		it->second);
 
-	for (auto& entry : unknown_variables)
+	for (const auto& entry : unknown_variables)
 		LogWarningW(L"Unrecognised persistent variable: %ls = %f\n", entry.first.c_str(), entry.second);
 }
 
@@ -748,7 +748,7 @@ bool SaveUnknownPersistentSettings()
 
 	LogInfo("Saving unknown user settings to %S\n", G->config.user_config.c_str());
 
-	for (auto& entry : unknown_variables)
+	for (const auto& entry : unknown_variables)
 		fprintf_s(f, "%ls = %.9g\n", entry.first.c_str(), entry.second);
 
 	fclose(f);
@@ -844,7 +844,7 @@ static void MarkAllShadersDeferredUnprocessed()
 
 void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 {
-	auto start = std::chrono::high_resolution_clock::now();
+	const auto start = std::chrono::high_resolution_clock::now();
 
 	xxmi::d3d11::D3D11Context *context = device->GetD3D11Context();
 

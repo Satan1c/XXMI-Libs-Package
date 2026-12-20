@@ -113,9 +113,9 @@ struct XInputState_t {
 };
 static XInputState_t XInputState[4];
 
-bool XInputButton::_CheckState(int controller)
+bool XInputButton::_CheckState(int controller) const
 {
-	XINPUT_GAMEPAD *gamepad = &XInputState[controller].state.Gamepad;
+	const XINPUT_GAMEPAD *gamepad = &XInputState[controller].state.Gamepad;
 
 	if (!XInputState[controller].connected)
 		return false; // Don't invert if it's not connected

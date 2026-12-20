@@ -93,7 +93,7 @@ private:
 	BYTE right_trigger;
 	bool invert;
 
-	bool _CheckState(int controller);
+	bool _CheckState(int controller) const;
 public:
 	XInputButton(const wchar_t *keyName);
 	bool CheckState() override;
