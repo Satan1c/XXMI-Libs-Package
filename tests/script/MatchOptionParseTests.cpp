@@ -5,6 +5,7 @@
 #include "Script/Ini/IniSettings.h"
 #include "tests/test_support.h"
 
+#include <algorithm>
 #include <climits>
 #include <string>
 #include <vector>
@@ -570,6 +571,36 @@ static void TestFilterOptions()
 	EXPECT_TRUE(parsed.is_empty);
 }
 
+static TextureOverride MakeOverride(const wchar_t *section, const int priority)
+{
+	TextureOverride override;
+	override.ini_section = section;
+	override.priority = priority;
+	return override;
+}
+
+static void TestOverrideSortOrder()
+{
+	const TextureOverride low = MakeOverride(L"TextureOverrideZ", -1);
+	const TextureOverride mid_a = MakeOverride(L"TextureOverrideA", 0);
+	const TextureOverride mid_b = MakeOverride(L"TextureOverrideB", 0);
+	const TextureOverride high = MakeOverride(L"TextureOverrideA", 5);
+
+	EXPECT_TRUE(TextureOverrideLess(low, mid_a));
+	EXPECT_FALSE(TextureOverrideLess(mid_a, low));
+	EXPECT_TRUE(TextureOverrideLess(mid_a, mid_b));
+	EXPECT_FALSE(TextureOverrideLess(mid_b, mid_a));
+	EXPECT_FALSE(TextureOverrideLess(mid_a, mid_a));
+	EXPECT_TRUE(TextureOverrideLess(mid_b, high));
+
+	TextureOverrideList list = {high, mid_b, low, mid_a};
+	std::sort(list.begin(), list.end(), TextureOverrideLess);
+	EXPECT_TRUE(list[0].ini_section == L"TextureOverrideZ");
+	EXPECT_TRUE(list[1].ini_section == L"TextureOverrideA" && list[1].priority == 0);
+	EXPECT_TRUE(list[2].ini_section == L"TextureOverrideB");
+	EXPECT_TRUE(list[3].priority == 5);
+}
+
 int main()
 {
 	TestPlainNumbersAndOperators();
@@ -588,5 +619,6 @@ int main()
 	TestDrawCallOptions();
 	TestRejectedDrawCallOption();
 	TestFilterOptions();
+	TestOverrideSortOrder();
 	return 0;
 }

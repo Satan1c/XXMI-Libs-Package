@@ -273,17 +273,6 @@ void find_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverri
 	}
 }
 
-bool TextureOverrideLess(const struct TextureOverride &lhs, const struct TextureOverride &rhs)
-{
-	// For texture create time overrides we want the highest priority texture override to take precedence,
-	// which will happen if it is processed last. Same goes for texture filtering.
-	// If the priorities are equal, we use the ini section name for sorting to make sure that we get consistent results.
-
-	if (lhs.priority != rhs.priority)
-		return lhs.priority < rhs.priority;
-	return lhs.ini_section < rhs.ini_section;
-}
-
 bool FuzzyMatchResourceDescLess::operator() (const std::shared_ptr<FuzzyMatchResourceDesc> &lhs, const std::shared_ptr<FuzzyMatchResourceDesc> &rhs) const
 {
 	return TextureOverrideLess(*lhs->texture_override, *rhs->texture_override);

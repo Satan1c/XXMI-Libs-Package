@@ -346,6 +346,16 @@ struct TextureOverride {
 	{}
 };
 
+// The highest priority override must be processed last so it takes precedence,
+// for texture create time overrides and for texture filtering alike.
+// Equal priorities fall back to the ini section name for consistent results.
+inline bool TextureOverrideLess(const TextureOverride &lhs, const TextureOverride &rhs)
+{
+	if (lhs.priority != rhs.priority)
+		return lhs.priority < rhs.priority;
+	return lhs.ini_section < rhs.ini_section;
+}
+
 // The TextureOverrideList will be sorted because we want multiple [TextureOverrides] that share the same hash
 // (differentiated by draw context matching) to always be processed in the same order for consistent results.
 // We can't use a std::set to enforce this ordering,

@@ -489,7 +489,6 @@ public:
 	bool matches(const D3D11_TEXTURE2D_DESC *desc) const;
 	bool matches(const D3D11_TEXTURE3D_DESC *desc) const;
 };
-bool TextureOverrideLess(const struct TextureOverride &lhs, const struct TextureOverride &rhs);
 struct FuzzyMatchResourceDescLess {
 	bool operator() (const std::shared_ptr<FuzzyMatchResourceDesc> &lhs, const std::shared_ptr<FuzzyMatchResourceDesc> &rhs) const;
 };
