@@ -10,11 +10,24 @@
 #include "tests/test_support.h"
 
 #include <cstddef>
+#include <limits>
 
 using namespace xxmi::core;
 
 int main()
 {
+	// Ids that are not representable as integers still land inside the ring:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::RING;
+		pool.Initialize(3);
+		EXPECT_EQ(pool.RingIndex(std::numeric_limits<float>::quiet_NaN()), static_cast<size_t>(0));
+		EXPECT_TRUE(pool.RingIndex(std::numeric_limits<float>::infinity()) < 3);
+		EXPECT_TRUE(pool.RingIndex(-std::numeric_limits<float>::infinity()) < 3);
+		EXPECT_TRUE(pool.RingIndex(3.0e30f) < 3);
+		EXPECT_EQ(pool.RingIndex(-2.0f), static_cast<size_t>(1));
+	}
+
 	// Pool size before initialization, and Initialize(0) as a no-op:
 	{
 		PoolIndex pool;

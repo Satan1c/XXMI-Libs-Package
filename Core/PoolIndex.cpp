@@ -1,7 +1,9 @@
 #include "Core/PoolIndex.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 
 namespace xxmi::core {
 
@@ -29,12 +31,27 @@ void PoolIndex::Initialize(const size_t new_pool_size)
 	}
 }
 
+// Converting a NaN or out of range float to an integer is undefined behaviour.
+// Ids come from ini expressions, so a mod can produce either.
+static int64_t truncate_id(const float id)
+{
+	constexpr float LIMIT = 9.0e18f;
+
+	if (std::isnan(id))
+		return 0;
+
+	return static_cast<int64_t>(std::clamp(id, -LIMIT, LIMIT));
+}
+
 size_t PoolIndex::RingIndex(const float id) const
 {
-	// Signed arithmetic: an unsigned pool_size makes a negative id huge.
-	const int size = static_cast<int>(pool_size);
+	if (pool_size == 0 || pool_size > static_cast<size_t>(INT64_MAX))
+		return 0;
 
-	return static_cast<size_t>((static_cast<int>(id) % size + size) % size);
+	// Signed arithmetic: an unsigned pool_size makes a negative id huge.
+	const int64_t size = static_cast<int64_t>(pool_size);
+
+	return static_cast<size_t>((truncate_id(id) % size + size) % size);
 }
 
 size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, const bool is_assignment,
