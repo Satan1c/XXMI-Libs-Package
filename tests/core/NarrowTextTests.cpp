@@ -14,6 +14,14 @@ static std::string ReferenceNarrow(const std::wstring &text)
 	return out;
 }
 
+static void TestLocaleNarrowIsTerminatedWhenLong()
+{
+	// A long value must come back whole instead of cut at a fixed buffer size:
+	const std::wstring long_text(500, L'a');
+	EXPECT_EQ(locale_narrow(long_text.c_str()), std::string(500, 'a'));
+	EXPECT_EQ(locale_narrow(L""), std::string());
+}
+
 static void TestAsciiPassesThrough()
 {
 	EXPECT_EQ(narrow_low_bytes(L""), std::string());
@@ -40,6 +48,7 @@ static void TestEmbeddedNulIsKept()
 int main()
 {
 	TestAsciiPassesThrough();
+	TestLocaleNarrowIsTerminatedWhenLong();
 	TestHighCharactersKeepTheLowByte();
 	TestEmbeddedNulIsKept();
 	return 0;

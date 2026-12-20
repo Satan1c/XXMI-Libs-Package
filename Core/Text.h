@@ -1,11 +1,12 @@
 #pragma once
 
+#include <climits>
+#include <cwchar>
 #include <string>
 #include <string_view>
 #include <algorithm>
 #include <cwctype>
 #include <cstdio>
-#include <cwchar>
 
 namespace xxmi {
 
@@ -18,6 +19,26 @@ inline std::string narrow_low_bytes(const std::wstring_view text)
 
 	for (const wchar_t c : text) {
 		out.push_back(static_cast<char>(c));
+	}
+
+	return out;
+}
+
+// The text in the current locale's multibyte encoding, whole and terminated.
+// It stops at the first character the locale cannot convert, as the wcstombs calls it replaces did.
+inline std::string locale_narrow(const wchar_t *text)
+{
+	std::string out;
+	std::mbstate_t state{};
+	char converted[MB_LEN_MAX];
+
+	for (; *text; ++text) {
+		const size_t length = std::wcrtomb(converted, *text, &state);
+
+		if (length == static_cast<size_t>(-1))
+			break;
+
+		out.append(converted, length);
 	}
 
 	return out;
@@ -38,6 +59,33 @@ inline std::wstring_view file_extension(const std::wstring_view path)
 		return {};
 
 	return name.substr(dot);
+}
+
+// The directory with its trailing backslash, or empty when the path has no separator.
+inline std::wstring_view directory_part(const std::wstring_view path)
+{
+	const size_t separator = path.find_last_of(L"\\/");
+
+	return separator == std::wstring_view::npos ? std::wstring_view() : path.substr(0, separator + 1);
+}
+
+inline std::wstring_view without_extension(const std::wstring_view path)
+{
+	return path.substr(0, path.size() - file_extension(path).size());
+}
+
+inline std::wstring_view trim_trailing_spaces(std::wstring_view text)
+{
+	while (!text.empty() && text.back() == L' ')
+		text.remove_suffix(1);
+
+	return text;
+}
+
+// A path of this many characters plus its terminator fits a buffer of the given capacity.
+inline bool fits_path_buffer(const size_t chars, const size_t capacity)
+{
+	return chars < capacity;
 }
 
 }
