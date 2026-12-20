@@ -276,6 +276,7 @@ set(XXMI_D3D11_SOURCES
   "Core/BoundSlots.cpp"  "Core/ResourceRegions.cpp"
   "Core/FuzzyMatch.cpp"
   "Core/FilterMatch.cpp"
+  "Core/SlotMatch.cpp"
   "Core/Input/InputActions.cpp"
   "Core/Overrides/Overrides.cpp"
   "Core/Hunting/HuntingActions.cpp"
