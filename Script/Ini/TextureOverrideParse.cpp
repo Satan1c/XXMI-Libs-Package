@@ -381,8 +381,12 @@ bool TextureOverrideHasFuzzyKeys(const IniSections &sections, const wchar_t *sec
 {
 	int i;
 
+	const auto found = sections.find(section);
+	if (found == sections.end())
+		return false;
+
 	for (i = 0; TextureOverrideFuzzyMatchesIniKeys[i]; i++) {
-		if (sections.at(section).kv_map.count(TextureOverrideFuzzyMatchesIniKeys[i]))
+		if (found->second.kv_map.count(TextureOverrideFuzzyMatchesIniKeys[i]))
 			return true;
 	}
 
