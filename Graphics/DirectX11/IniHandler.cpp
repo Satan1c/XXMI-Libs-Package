@@ -16,6 +16,7 @@
 #include "Graphics/DirectX11/Ini/Sections.h"
 #include "Script/Ini/IncludeGlob.h"
 #include <pcre2.h>
+#include "Graphics/DirectX11/util.h"
 #include <iterator>
 #include <cerrno>
 #include <optional>
@@ -248,7 +249,7 @@ static bool ReadIncludeDirectory(const wchar_t *migoto_path, const wstring &rel_
 	return found;
 }
 
-static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude)
+static void ParseIniFilesRecursive(const wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude)
 {
 	xxmi::WalkIncludedIniFiles(rel_path,
 		[&](const wstring &path, xxmi::IniDirectoryEntries &entries) {
@@ -268,7 +269,7 @@ static void GetUserConfigPath(const wchar_t *migoto_path)
 
 	GetIniString(L"Include", L"user_config", L"d3dx_user.ini", &tmp);
 	rel_path = wstring(tmp.begin(), tmp.end()); // TODO: Sort out wide character mess
-	if (tmp[1] != ':' && tmp[0] != '\\')
+	if ((tmp.size() < 2 || tmp[1] != ':') && (tmp.empty() || tmp[0] != '\\'))
 		G->config.user_config = wstring(migoto_path) + rel_path;
 	else
 		G->config.user_config = rel_path;
@@ -276,16 +277,14 @@ static void GetUserConfigPath(const wchar_t *migoto_path)
 
 void ParseIncludedIniFiles()
 {
-	wchar_t migoto_path[MAX_PATH];
 	vector<pcre2_code*> exclude;
 
 	recursive_includes.clear();
 
-	GetModuleFileName(migoto_handle, migoto_path, MAX_PATH);
-	wcsrchr(migoto_path, L'\\')[1] = 0;
+	const wstring migoto_path = install_directory();
 
 	// Grab the user_config path before the below code removes it from the ini_sections data structure:
-	GetUserConfigPath(migoto_path);
+	GetUserConfigPath(migoto_path.c_str());
 
 	// Do this before removing [Include] from ini_sections. TODO:
 	// Allow recursively included files to modify the exclude mid-recursion:
@@ -298,7 +297,7 @@ void ParseIncludedIniFiles()
 			ParseNamespacedIniFile(ini_path.c_str(), &rel_path);
 		},
 		[&](const wstring &rel_path) {
-			ParseIniFilesRecursive(migoto_path, rel_path, exclude);
+			ParseIniFilesRecursive(migoto_path.c_str(), rel_path, exclude);
 		},
 		[](const wstring &message) { LogInfo("%S", message.c_str()); }, WarnIniParser);
 

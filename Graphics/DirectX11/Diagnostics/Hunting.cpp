@@ -30,11 +30,14 @@ static void _AnalyseFrameStop()
 	LogOverlayW(LOG_INFO, L"Frame analysis saved to %ls\n", G->analysis.ANALYSIS_PATH);
 }
 
+// Room for the log file names that the frame analysis code formats into MAX_PATH buffers.
+static constexpr size_t FRAME_ANALYSIS_FILE_RESERVE = 32;
+
 static void AnalyseFrame(void *private_data)
 {
 	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
 	FrameAnalysisContext *factx = nullptr;
-	wchar_t path[MAX_PATH], subdir[MAX_PATH];
+	wchar_t subdir[MAX_PATH];
 	time_t ltime;
 	struct tm tm;
 
@@ -61,22 +64,21 @@ static void AnalyseFrame(void *private_data)
 	_localtime64_s(&tm, &ltime);
 	wcsftime(subdir, MAX_PATH, L"FrameAnalysis-%Y-%m-%d-%H%M%S", &tm);
 
-	if (!GetModuleFileName(migoto_handle, path, MAX_PATH))
+	const wstring path = install_path({ subdir });
+	if (!check_path_length(path, L"the frame analysis directory", FRAME_ANALYSIS_FILE_RESERVE))
 		return;
-	wcsrchr(path, L'\\')[1] = 0;
-	wcscat_s(path, MAX_PATH, subdir);
 
-	LogInfoW(L"Frame analysis directory: %s\n", path);
+	LogInfoW(L"Frame analysis directory: %s\n", path.c_str());
 
 	// Bail if the analysis directory already exists or can't be created.
 	// This currently limits us to one / second, but that's probably enough.
 	// We can always increase the granuality if needed.
-	if (!CreateDirectoryEnsuringAccess(path)) {
+	if (!CreateDirectoryEnsuringAccess(path.c_str())) {
 		LogInfoW(L"Error creating frame analysis directory: %i\n", GetLastError());
 		return;
 	}
 
-	wcscpy(G->analysis.ANALYSIS_PATH, path);
+	wcscpy_s(G->analysis.ANALYSIS_PATH, path.c_str());
 
 	G->analysis.cur_analyse_options = G->analysis.def_analyse_options;
 	G->analysis.frame_analysis_seen_rts.clear();

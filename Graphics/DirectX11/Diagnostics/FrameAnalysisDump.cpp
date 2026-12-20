@@ -14,6 +14,7 @@
 #include <shlguid.h>
 #include <stdexcept>
 #include <DirectXTex.h>
+#include "Graphics/DirectX11/util.h"
 #include <unordered_map>
 
 // Include before util.h (or any header that includes util.h),
@@ -1244,10 +1245,13 @@ static BOOL CreateDeferredFADirectory(LPCWSTR path)
 void FrameAnalysisContext::get_deduped_dir(wchar_t *path, size_t size)
 {
 	if (analyse_options & FrameAnalysisOptions::SHARE_DEDUPED) {
-		if (!GetModuleFileName(migoto_handle, path, (DWORD)size))
+		const wstring dir = install_path({ L"FrameAnalysisDeduped" });
+		if (dir.size() >= size) {
+			LogOverlayW(LOG_WARNING, L"Path for the deduped frame analysis directory is too long: %ls\n", dir.c_str());
+			path[0] = 0;
 			return;
-		wcsrchr(path, L'\\')[1] = 0;
-		wcscat_s(path, size, L"FrameAnalysisDeduped");
+		}
+		wcscpy_s(path, size, dir.c_str());
 	} else {
 		_snwprintf_s(path, size, size, L"%ls\\deduped", G->analysis.ANALYSIS_PATH);
 	}

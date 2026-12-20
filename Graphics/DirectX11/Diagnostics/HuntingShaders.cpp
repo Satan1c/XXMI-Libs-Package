@@ -1093,17 +1093,12 @@ static void DumpShaderUsageInfo(HANDLE f, std::map<UINT64, ShaderInfoData> *info
 // Expects the caller to have entered the critical section.
 void DumpUsage(const wchar_t *dir)
 {
-	wchar_t path[MAX_PATH];
-	if (dir) {
-		wcscpy(path, dir);
-		wcscat(path, L"\\");
-	} else {
-		if (!GetModuleFileName(migoto_handle, path, MAX_PATH))
-			return;
-		wcsrchr(path, L'\\')[1] = 0;
-	}
-	wcscat(path, L"ShaderUsage.txt");
-	HANDLE f = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	wstring path = dir ? wstring(dir) + L"\\" : install_directory();
+	path += L"ShaderUsage.txt";
+	if (!check_path_length(path, L"ShaderUsage.txt"))
+		return;
+
+	HANDLE f = CreateFile(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		LogInfo("Error dumping ShaderUsage.txt\n");
 		return;
