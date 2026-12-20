@@ -101,6 +101,7 @@ void LoadRenderingGlobals();
 void LoadExportGlobals();
 void LoadIniParamGlobals();
 void LoadDecompilerGlobals();
+void apply_cache_resource_data();
 
 void ParseShaderOverrideSections();
 void ParseShaderRegexSections();

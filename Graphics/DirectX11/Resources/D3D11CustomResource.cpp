@@ -101,8 +101,12 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 
 		const ResourceHandleInfo* src_handle_info = GetResourceHandleInfo(source);
 
-		if (!src_handle_info || !src_handle_info->cached_data || !src_handle_info->cached_data_size)
+		// A source without cached data must not leave the data of the previous one:
+		if (!src_handle_info || !src_handle_info->cached_data || !src_handle_info->cached_data_size) {
+			if (handle_info)
+				handle_info->ClearDataCache();
 			return;
+		}
 
 		if (!handle_info)
 			handle_info = std::make_unique<ResourceHandleInfo>();

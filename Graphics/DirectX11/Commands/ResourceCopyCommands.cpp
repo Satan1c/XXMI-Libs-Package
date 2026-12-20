@@ -1752,6 +1752,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 		COMMAND_LIST_LOG(state, "  clearing RTV\n");
 		Profiling::views_cleared++;
 		state->mOrigContext1->ClearRenderTargetView(rtv, fval);
+		state->mContext->InvalidateViewWrites(rtv);
 	}
 	if (dsv) {
 		D3D11_CLEAR_FLAG flags = static_cast<D3D11_CLEAR_FLAG>(0);
@@ -1779,6 +1780,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 			COMMAND_LIST_LOG(state, "  clearing UAV (float)\n");
 			state->mOrigContext1->ClearUnorderedAccessViewFloat(uav, fval);
 		}
+		state->mContext->InvalidateViewWrites(uav);
 		Profiling::views_cleared++;
 	}
 

@@ -1,10 +1,40 @@
 #pragma once
 
 #include <d3d11_1.h>
-
+#include "Graphics/DirectX11/globals.h"
 #include <cstring>
-
 #include "Core/BoundSlots.h"
+
+namespace xxmi::d3d11 {
+
+// The buffer a resource is, when its bind flags select it for the resource data cache; null for anything else.
+inline ID3D11Resource *CachedBufferOf(ID3D11Resource *resource)
+{
+	D3D11_RESOURCE_DIMENSION dim;
+	resource->GetType(&dim);
+	if (dim != D3D11_RESOURCE_DIMENSION_BUFFER)
+		return nullptr;
+
+	D3D11_BUFFER_DESC desc;
+	static_cast<ID3D11Buffer *>(resource)->GetDesc(&desc);
+
+	return (desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) ? resource : nullptr;
+}
+
+// The pointer outlives the reference taken to read it: the view holds one for as long as it lives.
+inline ID3D11Resource *CachedBufferOf(ID3D11View *view)
+{
+	ID3D11Resource *resource = nullptr;
+	view->GetResource(&resource);
+	if (!resource)
+		return nullptr;
+
+	ID3D11Resource *buffer = CachedBufferOf(resource);
+	resource->Release();
+	return buffer;
+}
+
+} // namespace xxmi::d3d11
 
 // Every tracker read also asks the real context and reports a difference,
 // which is how a bind that got past the tracker shows up.
@@ -142,6 +172,10 @@ public:
 	XXMI_TRACKER_NOINLINE void RecordBlendState(ID3D11BlendState *state, const FLOAT *factor, UINT sample_mask);
 	XXMI_TRACKER_NOINLINE void RecordDepthStencilState(ID3D11DepthStencilState *state, UINT stencil_ref);
 
+	// The buffers behind the UAVs and stream output targets bound now, which a draw or dispatch may write:
+	// only those the resource data cache holds, and only when it is on.
+	const xxmi::GpuWriteTargets &GpuWrites() const { return mGpuWriteTargets; }
+
 	// ClearState, and a command list that is executed or finished without restoring the state:
 	// everything unbound, and known.
 	XXMI_TRACKER_NOINLINE void Reset();
@@ -208,6 +242,7 @@ private:
 	xxmi::PointerTable<kRtvSlots> mRenderTargets;
 	xxmi::BoundValue<ID3D11DepthStencilView *> mDepthStencil;
 	xxmi::PointerTable<kSoSlots> mStreamOutputTargets;
+	xxmi::GpuWriteTargets mGpuWriteTargets;
 	VertexBufferTable mVertexBuffers;
 	xxmi::BoundValue<IndexBufferBinding> mIndexBuffer;
 	xxmi::BoundValue<D3D11_PRIMITIVE_TOPOLOGY> mTopology;

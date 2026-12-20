@@ -188,6 +188,14 @@ xxmi_add_test(DrawRegionMathTests
             ${CMAKE_SOURCE_DIR}/Core/ResourceRegions.cpp)
 xxmi_add_test(PageVersionedCacheTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
+xxmi_add_test(ResourceRegionCacheTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResourceRegionCacheTests.cpp)
+xxmi_add_test(CacheReadTypesTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheReadTypesTests.cpp)
+xxmi_add_test(SpareBufferTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SpareBufferTests.cpp)
+xxmi_add_test(GpuWriteTargetsTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GpuWriteTargetsTests.cpp)
 xxmi_add_test(FuzzyMatchTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FuzzyMatchTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp)

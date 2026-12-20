@@ -282,6 +282,9 @@ bool ReadArguments(ArgumentReader &args, ParseEnvironment &environment, StoreSpe
 	if (!args.GetParsedTarget(&spec.source, true))
 		return false;
 
+	// Without a cached copy of its source, store falls back to a GPU readback.
+	environment.NoteCacheReadTarget(spec.source.spec);
+
 	return args.ConsumeSeparator(SeparatorMode::Comma);
 }
 

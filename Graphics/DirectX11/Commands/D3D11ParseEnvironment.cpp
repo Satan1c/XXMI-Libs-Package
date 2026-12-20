@@ -166,6 +166,11 @@ void D3D11ParseEnvironment::FinaliseCommand(ScriptCommand &command)
 		d3d11_command->finalise();
 }
 
+void D3D11ParseEnvironment::NoteCacheReadTarget(const ResourceTargetSpec &spec)
+{
+	::NoteCacheReadTarget(spec);
+}
+
 const OperandRegistry *D3D11ParseEnvironment::Operands(const char *caller)
 {
 	return GetExpressionOperands(caller);

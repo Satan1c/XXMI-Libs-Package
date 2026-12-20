@@ -297,8 +297,10 @@ enum class DataCacheBindFlags {
 	VERTEX_BUFFER = 0x1,
 	INDEX_BUFFER = 0x2,
 	CONSTANT_BUFFER = 0x4,
+	SHADER_RESOURCE = 0x8,
+	UNORDERED_ACCESS = 0x80,
 
-	ALL_MASK = 0x1 | 0x2 | 0x4,
+	ALL_MASK = 0x1 | 0x2 | 0x4 | 0x8 | 0x80,
 };
 SENSIBLE_ENUM(DataCacheBindFlags);
 static constexpr xxmi::EnumName_t<const wchar_t*, DataCacheBindFlags> DataCacheBindFlagNames[] = {

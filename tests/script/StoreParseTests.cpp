@@ -74,6 +74,19 @@ static void TestPoolVariableDestination()
 	EXPECT_TRUE(factory.stores[0].pool_variable->pool == &env.pools[L"poolfoo"]);
 }
 
+static void TestSourceIsNotedForCaching()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	AddVariable(L"$result");
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+
+	EXPECT_TRUE(Store(env, factory, lists, L"$result, resourcebuf, 0"));
+	EXPECT_EQ(env.cache_read_notes.size(), 1u);
+	EXPECT_TRUE(env.cache_read_notes[0].type == ResourceCopyTargetType::CUSTOM_RESOURCE);
+}
+
 static void TestRejectedLines()
 {
 	RecordingParseEnvironment env;
@@ -121,6 +134,7 @@ int main()
 {
 	TestVariableDestination();
 	TestPoolVariableDestination();
+	TestSourceIsNotedForCaching();
 	TestRejectedLines();
 	TestBadOffsetReportsTheSyntaxError();
 	TestListChoice();
