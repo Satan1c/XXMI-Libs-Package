@@ -3,7 +3,7 @@
 
 #include "structs.h"
 
-Shader* DecodeDXBC(uint32_t* data);
+Shader* DecodeDXBC(uint32_t* data, size_t dataSize);
 
 //You don't need to call this directly because DecodeDXBC
 //will call DecodeDX9BC if the shader looks

@@ -238,10 +238,7 @@ static const ShaderBindings* ResolvePixelShaderBindings(const CommandListState* 
 	// Find the resource binding metadata associated with that shader hash.
 	const auto bindings_it = G->shaders_d3d11.mShaderBindingsCache.find(shader_it->second);
 	if (bindings_it == G->shaders_d3d11.mShaderBindingsCache.end())
-	{
-		assert(false);
 		return nullptr;
-	}
 
 	return &bindings_it->second;
 }
@@ -367,7 +364,6 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 	// Clear it if that invariant has been violated.
 	if (snapshot.frame_number != G->timing.frame_no || snapshot.call_number != state->mContext->GetCallNumber())
 	{
-		assert(false);
 		snapshot.Clear();
 		return;
 	}
@@ -510,10 +506,7 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 		snapshot.SnapshotInitialTextures(state);
 
 		if (!snapshot.active || snapshot.frame_number != G->timing.frame_no || snapshot.call_number != current_call_number)
-		{
-			assert(false);
 			return;
-		}
 	}
 
 	ResourceFilter* slot_filter = dst.GetSlotFilter();

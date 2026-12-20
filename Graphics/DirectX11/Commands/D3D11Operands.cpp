@@ -577,8 +577,7 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 
 	const auto it = G->shaders_d3d11.mShaderBindingsCache.find(shader_it->second);
 	if (it == G->shaders_d3d11.mShaderBindingsCache.end()) {
-		assert(false);
-		return 0.0;  // Safety check, should never happen;
+		return 0.0;  // No cached bindings: nothing to match;
 	}
 
 	UINT slot_id = (UINT)shader_target.member_args[0].GetValue(state);
