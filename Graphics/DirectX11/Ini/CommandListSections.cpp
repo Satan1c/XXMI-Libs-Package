@@ -2,6 +2,7 @@
 #include "Script/Ini/IniIncludes.h"
 #include "Script/Ini/IniSettings.h"
 #include "Script/Ini/IniDocument.h"
+#include "Script/Expressions/ExpressionLexer.h"
 #include "Script/Commands/CommandParsers.h"
 #include "Script/Commands/CommandRegistry.h"
 #include "Script/Host/IniHost.h"
@@ -35,6 +36,12 @@ bool ParseCommandListLine(const wchar_t *ini_section,
 {
 	using xxmi::IniCommandLine;
 	static constexpr xxmi::CommandParser parsers[] = {
+		// An invalid compound line is already reported:
+		// the plain parsers would take its key "$x +" for "$x".
+		[](const IniCommandLine &line) {
+			return xxmi::ParseCompoundAssignment(line.section, line.key, line.value, line.raw,
+					line.destination, line.pre, line.name_space, *line.environment, *line.factory) != xxmi::CompoundAssignmentResult::NOT_COMPOUND;
+		},
 		[](const IniCommandLine &line) {
 			return xxmi::ParseVariableAssignment(line.section, line.key, line.value, line.raw,
 					line.destination, line.pre, line.name_space, *line.environment);
@@ -50,6 +57,10 @@ bool ParseCommandListLine(const wchar_t *ini_section,
 		},
 		[](const IniCommandLine &line) {
 			return xxmi::ParseIniParamOverride(line.section, line.key, line.value, line.destination, line.name_space, *line.environment);
+		},
+		// An invalid indexed key is already reported.
+		[](const IniCommandLine &line) {
+			return xxmi::IndexedIniParamPrefixLength(line.key) != 0;
 		},
 		[](const IniCommandLine &line) {
 			return xxmi::ParseResourceCopyTargetDirective(line.section, line.key, *line.value, line.name_space, *line.destination,

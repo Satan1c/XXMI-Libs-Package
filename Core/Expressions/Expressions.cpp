@@ -67,6 +67,16 @@ bool OperatorNode::static_evaluate(float *ret, const bool evaluate_variables)
 	return true;
 }
 
+std::shared_ptr<OperatorNode> TakeOperator(ExpressionNodePtr &node)
+{
+	auto op = std::dynamic_pointer_cast<OperatorNode>(node);
+	if (!op)
+		return nullptr;
+
+	node = op->rhs;
+	return op;
+}
+
 bool OperatorNode::optimise(ExpressionNodePtr *replacement)
 {
 	ExpressionNodePtr lhs_replacement;

@@ -93,6 +93,10 @@ public:
 	// Set by anything that changed an ini param, for the backend to upload once the run is over.
 	bool update_params = false;
 	bool aborted = false;
+
+	// Counts the reads of an indexed ini param that were out of range:
+	// an assignment compares it before and after to tell that a nested read failed.
+	unsigned invalid_ini_param_reads = 0;
 	int recursion = 0;
 	int extra_indent = 0;
 };
@@ -151,6 +155,9 @@ ScriptRunObserver *ScriptObserver();
 // The storage of one ini param component, as a flat index (IniParamRef::slot()).
 float *IniParamSlot(std::size_t slot);
 
+// How many rows of four floats the ini params currently hold.
+std::size_t IniParamRows();
+
 // Milliseconds on a clock that only moves forward, read live:
 // input repeat and override transitions time themselves against it,
 // not against the per-frame sample in TimingState.
@@ -162,6 +169,9 @@ void RunOverrideProgram(ScriptProgram &program, bool post);
 
 // Writes the ini params to the GPU after an override changed them.
 void UploadIniParams();
+
+// Shows a warning on the overlay, and logs it.
+void LogOverlayWarning(const std::wstring &message);
 
 // printf-style lines for the backend log, dropped below the named verbosity.
 void LogInfoMessage(const char *format, ...) XXMI_PRINTF_FORMAT(1, 2);

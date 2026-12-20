@@ -2,9 +2,12 @@
 
 #include <memory>
 #include <span>
+#include "Core/Runtime/ScriptRuntime.h"
+#include "Core/Values.h"
+#include <optional>
+#include <string>
 #include <cstddef>
 #include <cstdint>
-#include <string>
 #include <vector>
 #include "Core/Variables/Variables.h"
 
@@ -109,9 +112,18 @@ public:
 	bool static_evaluate(float *ret, bool evaluate_variables) override;
 	bool optimise(ExpressionNodePtr *replacement) override;
 
+	// Applies the operator to values the caller already has:
+	// a compound assignment over a range evaluates its right hand side once.
+	[[nodiscard]] float combine(const float lhs_value, const float rhs_value) const { return apply(lhs_value, rhs_value); }
+
 private:
 	OperatorFunction apply;
 };
+
+// Takes the operator apart from its right hand side:
+// returns the operator and leaves the right hand side in `node`,
+// or returns null and leaves `node` alone when it is no operator.
+std::shared_ptr<OperatorNode> TakeOperator(ExpressionNodePtr &node);
 
 struct OperatorDefinition {
 	const wchar_t *pattern;
@@ -137,6 +149,71 @@ public:
 	// The tree must be set: a parse that failed never produces an expression.
 	bool optimise();
 };
+
+}
+
+// An ini param addressed as `param[index]` or `x[row]`, optionally as a `[first:last]` range.
+// `param[index]` counts single floats across rows, `x[row]` counts rows of one component.
+// The text is parsed in Script/Expressions/ExpressionParser.h.
+
+
+
+namespace xxmi {
+
+// D3D11_REQ_TEXTURE1D_U_DIMENSION: the ini params are uploaded as a 1D texture.
+constexpr int MAX_INI_PARAM_ROWS = 16384;
+
+// Validates before converting to int, including for NaN and infinity.
+// Returns -1 for an index outside [0, limit).
+int CheckedIniParamIndex(float value, int limit);
+
+struct IndexedIniParamBound {
+	// Null when the bound is a literal.
+	ExpressionNodePtr node;
+	int literal = -1;
+
+	int Resolve(int limit, ExecutionContext *context) const;
+};
+
+struct IndexedIniParam {
+	IndexedIniParamBound first;
+	std::optional<IndexedIniParamBound> last;
+	// INVALID for `param[index]`.
+	core::IniParamComponent::Type component = core::IniParamComponent::Type::INVALID;
+	std::wstring name;
+	// Resolve() runs every time the command list does, so it warns only once.
+	bool warned = false;
+
+	[[nodiscard]] int Row(int index) const;
+	[[nodiscard]] int Limit(int rows) const;
+
+	// Literal indices and bounds reserve their rows when the INI loads.
+	void Reserve() const;
+
+	// False when an index is out of range, a range is reversed, or a nested read failed.
+	bool Resolve(ExecutionContext *context, int *start, int *end);
+	[[nodiscard]] float &At(int index) const;
+	float Read(ExecutionContext *context);
+};
+
+// Reads one element, and needs no command list when its index does not.
+class IndexedIniParamOperand final : public OperandNode {
+public:
+	IndexedIniParam param;
+
+	[[nodiscard]] bool allowed_outside_command_list() const override { return true; }
+	float evaluate(ExecutionContext *context) override { return param.Read(context); }
+};
+
+// Evaluates an ini param assignment, returning false if a nested indexed read failed.
+// Inline so that the commands that use it link without the rest of this file.
+inline bool EvaluateIniParamAssignment(Expression &expression, ExecutionContext &context, float *value)
+{
+	const unsigned invalid_reads = context.invalid_ini_param_reads;
+
+	*value = expression.evaluate(context);
+	return invalid_reads == context.invalid_ini_param_reads;
+}
 
 }
 

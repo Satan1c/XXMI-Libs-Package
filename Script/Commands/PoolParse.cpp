@@ -2,11 +2,11 @@
 #include "Core/State/CoreState.h"
 #include "Core/Variables/Variables.h"
 #include "Script/Expressions/ExpressionParser.h"
+#include "Script/Commands/ParseEnvironment.h"
 #include "Script/Commands/CommandSpecs.h"
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/TargetParse.h"
 #include "Core/Commands/ScriptCommands.h"
-#include "Script/Commands/ParseEnvironment.h"
 
 using std::wstring;
 
@@ -68,6 +68,15 @@ void RememberUnknownPoolVariable(const wchar_t *key, const wstring &value)
 		RegisterUnknownSetting(key, parsed);
 }
 
+std::unique_ptr<Expression> ParseValue(const wstring &value, const wstring *ini_namespace, VariableScope *scope,
+		const CompoundAssignment *compound, ParseEnvironment &environment)
+{
+	if (compound)
+		return ParseCompoundCommandExpression(environment, *compound, value, ini_namespace, scope);
+
+	return ParseCommandExpression(environment, value, ini_namespace, scope);
+}
+
 }
 
 std::unique_ptr<ScriptCommand> ParsePoolCopyOperation(const wchar_t *section, const wstring *ini_namespace,
@@ -97,13 +106,16 @@ std::unique_ptr<ScriptCommand> ParsePoolCopyOperation(const wchar_t *section, co
 
 std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section, const wchar_t *key,
 		const wstring &value, const wstring *ini_namespace, VariableScope *scope,
-		ParsedResourceTarget &&dst, ParseEnvironment &environment, CommandFactory &factory)
+		const CompoundAssignment *compound, ParsedResourceTarget &&dst, ParseEnvironment &environment,
+		CommandFactory &factory)
 {
 	const bool loading_user_config = *ini_namespace == core_state().config.user_config;
 
 	if (!IsKnownPoolVariable(dst, loading_user_config, environment)) {
 		if (loading_user_config)
 			RememberUnknownPoolVariable(key, value);
+		if (compound)
+			ReportCompoundError(environment, L"Unknown compound assignment target", compound->line, section, ini_namespace);
 		return nullptr;
 	}
 
@@ -111,13 +123,43 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 		return nullptr;
 
 	PoolVariableSpec spec;
-	spec.expression = ParseCommandExpression(environment, value, ini_namespace, scope);
+	spec.expression = ParseValue(value, ini_namespace, scope, compound, environment);
 	if (!spec.expression)
 		return nullptr;
 
 	spec.dst = std::move(dst);
 
 	return factory.CreatePoolVariableOperation(std::move(spec));
+}
+
+std::unique_ptr<ScriptCommand> ParseCompoundPoolVariable(const wchar_t *section, const CompoundAssignment &compound,
+		const wstring &rhs, const wstring *ini_namespace, VariableScope *scope, ParseEnvironment &environment,
+		CommandFactory &factory)
+{
+	ParsedResourceTarget dst;
+
+	// As in the resource copy directive,
+	// an unresolved pool variable still parses as VARIABLE,
+	// and the pool variable operation rejects or records it:
+	const bool parsed = ParseResourceTarget(compound.target.c_str(), false, ini_namespace, scope, true, true, environment, &dst);
+
+	if (!parsed && dst.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::VARIABLE) {
+		ReportCompoundError(environment, L"Unknown compound assignment target", compound.line, section, ini_namespace);
+		return nullptr;
+	}
+
+	if (dst.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::VARIABLE) {
+		ReportCompoundError(environment, L"Compound assignment target must be a single pool variable, not [*] or a range",
+				compound.line, section, ini_namespace);
+		return nullptr;
+	}
+
+	std::unique_ptr<ScriptCommand> command = ParsePoolVariableOperation(section, compound.target.c_str(), rhs,
+			ini_namespace, scope, &compound, std::move(dst), environment, factory);
+	if (command)
+		command->ini_line = L"[" + wstring(section) + L"] " + compound.line;
+
+	return command;
 }
 
 }

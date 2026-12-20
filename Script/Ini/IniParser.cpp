@@ -1,4 +1,5 @@
 #include "Script/Ini/IniDocument.h"
+#include "Script/Expressions/ExpressionLexer.h"
 #include <istream>
 #include <cwchar>
 #include <iterator>
@@ -103,6 +104,9 @@ static void ParseIniKeyValLine(const IniParsePolicy &policy, wstring *wline, con
 
 	// Key / Val pair
 	size_t delim = wline->find(L"=");
+	if (wline->find(L'[') < delim && policy.is_command_list_section(section->c_str()))
+		delim = FindIndexedIniParamAssignmentDelimiter(*wline, delim);
+
 	if (delim != std::wstring::npos) {
 		// Strip whitespace around delimiter:
 		const size_t last = wline->find_last_not_of(L" \t", delim - 1);

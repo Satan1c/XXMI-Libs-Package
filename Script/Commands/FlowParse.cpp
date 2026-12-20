@@ -7,6 +7,7 @@
 #include "Core/Values.h"
 #include "Core/State/CoreState.h"
 #include "Script/Expressions/ExpressionParser.h"
+#include "Script/Expressions/ExpressionLexer.h"
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/ParseEnvironment.h"
 #include <cwctype>
@@ -14,6 +15,33 @@
 #include "Script/Ini/IniDocument.h"
 
 namespace xxmi {
+
+namespace {
+
+// The parsed expression a collapsed Core command owns and evaluates,
+// or nullptr once the parser has reported the error:
+std::unique_ptr<Expression> ParseAssignmentExpression(ParseEnvironment &environment, const std::wstring *val,
+		const std::wstring *ini_namespace, VariableScope *scope, const CompoundAssignment *compound)
+{
+	if (compound)
+		return ParseCompoundCommandExpression(environment, *compound, *val, ini_namespace, scope);
+
+	return ParseCommandExpression(environment, *val, ini_namespace, scope);
+}
+
+std::wstring FormatIniLine(const wchar_t *section, const std::wstring &plain_line, const CompoundAssignment *compound)
+{
+	return L"[" + std::wstring(section) + L"] " + (compound ? compound->line : plain_line);
+}
+
+bool IsIniParamTarget(const std::wstring &target)
+{
+	core::IniParamRef param(-1, core::IniParamComponent::Type::INVALID);
+
+	return IsSingleToken(target) && core::ParseIniParamName(target.c_str(), &param);
+}
+
+}
 
 // %f prints the tiny floats an @ identity encodes to as 0.000000,
 // so values below 0.001 get nine significant digits instead.
@@ -26,17 +54,83 @@ std::wstring FormatLogFloat(const float value)
 	return buf;
 }
 
+namespace {
+
+// parse_compound builds "0 + (1)" for "param[0:3] += 1":
+// the operator is split off so that a range evaluates the right hand side once,
+// and applies the operator to each element.
+bool ParseIndexedIniParamValue(IndexedParamOverride &command, const std::wstring *val, const ScriptProgram *command_list,
+		const std::wstring *ini_namespace, ParseEnvironment &environment, const CompoundAssignment *compound)
+{
+	std::unique_ptr<CommandListExpression> expression;
+
+	if (!compound) {
+		expression = ParseCommandExpression(environment, *val, ini_namespace, command_list->scope);
+		if (!expression)
+			return false;
+	} else {
+		CompoundAssignment bound_target = *compound;
+		bound_target.target = L"0";
+
+		expression = ParseCompoundCommandExpression(environment, bound_target, *val, ini_namespace, command_list->scope);
+		if (!expression)
+			return false;
+
+		command.compound_operator = TakeOperator(expression->evaluatable);
+		if (!command.compound_operator) {
+			environment.Dire(L"BUG: Compound assignment " + compound->line + L" did not parse to an operator\n");
+			return false;
+		}
+	}
+
+	command.expression = std::move(expression);
+	return true;
+}
+
+bool ParseIndexedIniParamAssignment(const wchar_t *section, const wchar_t *key, const size_t open, const std::wstring *val,
+		ScriptProgram *command_list, const std::wstring *ini_namespace, ParseEnvironment &environment,
+		const CompoundAssignment *compound)
+{
+	auto command = std::make_unique<IndexedParamOverride>();
+	std::wstring error;
+
+	const auto parse_bound = [&](const std::wstring &text) {
+		const std::unique_ptr<CommandListExpression> bound = ParseCommandExpression(environment, text, ini_namespace, command_list->scope);
+
+		return bound ? bound->evaluatable : nullptr;
+	};
+
+	if (!ParseIndexedIniParamKey(key, open, parse_bound, command->target, &error)) {
+		environment.Warn(error + L": " + key + L"\n - [" + section + L"] @ [" + *ini_namespace + L"]\n", false);
+		return false;
+	}
+
+	if (!ParseIndexedIniParamValue(*command, val, command_list, ini_namespace, environment, compound))
+		return false;
+
+	command->target.Reserve();
+	command->ini_line = FormatIniLine(section, std::wstring(key) + L" = " + *val, compound);
+	command->format_value = FormatLogFloat;
+	command_list->commands.push_back(std::move(command));
+	return true;
+}
+
+}
+
 bool ParseIniParamOverride(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
-		const std::wstring *ini_namespace, ParseEnvironment &environment)
+		const std::wstring *ini_namespace, ParseEnvironment &environment, const CompoundAssignment *compound)
 {
 	core::IniParamRef param(-1, core::IniParamComponent::Type::INVALID);
+
+	if (const size_t open = IndexedIniParamPrefixLength(key))
+		return ParseIndexedIniParamAssignment(section, key, open, val, command_list, ini_namespace, environment, compound);
 
 	if (!core::ParseIniParamName(key, &param))
 		return false;
 
 	auto command = std::make_unique<ParamOverride>();
 
-	command->expression = ParseCommandExpression(environment, *val, ini_namespace, command_list->scope);
+	command->expression = ParseAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound);
 	if (!command->expression)
 		return false;
 
@@ -44,7 +138,7 @@ bool ParseIniParamOverride(const wchar_t *section, const wchar_t *key, const std
 	core_state().config.iniParamsReserved = std::max(core_state().config.iniParamsReserved, param.idx + 1);
 
 	command->slot = param.slot();
-	command->ini_line = L"[" + std::wstring(section) + L"] " + std::wstring(key) + L" = " + *val;
+	command->ini_line = FormatIniLine(section, std::wstring(key) + L" = " + *val, compound);
 	command->format_value = FormatLogFloat;
 	command_list->commands.push_back(std::move(command));
 	return true;
@@ -124,7 +218,7 @@ void RememberUnknownPersistentSetting(const std::wstring &name, const std::wstri
 
 bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val, const std::wstring *raw_line,
 		ScriptProgram *command_list, ScriptProgram *pre_command_list, const std::wstring *ini_namespace,
-		ParseEnvironment &environment)
+		ParseEnvironment &environment, const CompoundAssignment *compound)
 {
 	std::wstring line = key;
 
@@ -152,6 +246,10 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 	if (name.back() == L']')
 		return false;
 
+	// The peeked token must be the whole target, or the junk after it would be dropped.
+	if (compound && name != compound->target)
+		return ReportCompoundError(environment, L"Compound assignment target must be a single variable", compound->line, section, ini_namespace);
+
 	ScriptVariable *var = nullptr;
 
 	const bool loading_user_config = *ini_namespace == core_state().config.user_config;
@@ -169,6 +267,8 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 		// TODO: Refactor syntax parsing errors reporting.
 		if (var && var->flags & VariableFlags::LOCKED)
 			return args.Fail();
+		else if (compound)
+			return ReportCompoundError(environment, L"Unknown compound assignment target", compound->line, section, ini_namespace);
 		else
 			return false;
 	}
@@ -177,14 +277,67 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 
 	command->var = var;
 
-	command->expression = ParseCommandExpression(environment, *val, ini_namespace, command_list->scope);
+	command->expression = ParseAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound);
 	if (!command->expression)
 		return false;
 
-	command->ini_line = L"[" + std::wstring(section) + L"] " + line + L" = " + *val;
+	command->ini_line = FormatIniLine(section, line + L" = " + *val, compound);
 	command->format_value = FormatLogFloat;
 	command_list->commands.push_back(std::move(command));
 	return true;
+}
+
+namespace {
+
+bool ParseCompoundPoolVariableTarget(const wchar_t *section, const CompoundAssignment &compound, const std::wstring *rhs,
+		ScriptProgram *command_list, const std::wstring *ini_namespace, ParseEnvironment &environment,
+		CommandFactory &factory)
+{
+	std::unique_ptr<ScriptCommand> operation = ParseCompoundPoolVariable(section, compound, *rhs, ini_namespace,
+			command_list->scope, environment, factory);
+	if (!operation)
+		return false;
+
+	return AddCommandToList(environment, std::move(operation), {nullptr, command_list, nullptr, nullptr}, nullptr, nullptr, nullptr);
+}
+
+}
+
+// The target's own assignment parser builds the command,
+// from the expression "target op (rhs)" that parse_compound assembles.
+CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val,
+		const std::wstring *raw_line, ScriptProgram *command_list, ScriptProgram *pre_command_list,
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory)
+{
+	CompoundAssignment compound;
+	std::wstring rhs;
+
+	if (!SplitCompoundAssignment(key, *val, compound, rhs))
+		return CompoundAssignmentResult::NOT_COMPOUND;
+
+	// Frame analysis log shows the line as written
+	// ("$x +" + "= 1" when there is no raw line to take it from):
+	compound.line = raw_line ? *raw_line : std::wstring(key) + L"= " + *val;
+
+	const std::wstring &target = compound.target;
+	bool parsed;
+	if (!target.compare(0, 5, L"local")) {
+		// Its plain parser would declare the variable and assign the right hand side alone.
+		parsed = ReportCompoundError(environment, L"Compound assignment cannot declare a local variable", compound.line, section, ini_namespace);
+	} else if (target[0] == L'$' && !IsSingleToken(target)) {
+		parsed = ReportCompoundError(environment, L"Compound assignment target must be a single variable", compound.line, section, ini_namespace);
+	} else if (target[0] == L'$' && target.back() == L']') {
+		parsed = ParseCompoundPoolVariableTarget(section, compound, &rhs, command_list, ini_namespace, environment, factory);
+	} else if (target[0] == L'$') {
+		parsed = ParseVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, ini_namespace, environment, &compound);
+	} else if (IndexedIniParamPrefixLength(target) || IsIniParamTarget(target)) {
+		parsed = ParseIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, environment, &compound);
+	} else {
+		// Not an assignable target: leave the line to "Unrecognised entry".
+		return CompoundAssignmentResult::NOT_COMPOUND;
+	}
+
+	return parsed ? CompoundAssignmentResult::PARSED : CompoundAssignmentResult::INVALID;
 }
 
 }

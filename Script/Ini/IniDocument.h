@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string_view>
+#include "Core/Text.h"
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -15,6 +16,32 @@ inline std::size_t Utf8BomLength(const std::string_view bytes)
 {
 	if (bytes.size() >= 3 && static_cast<unsigned char>(bytes[0]) == 0xEF && static_cast<unsigned char>(bytes[1]) == 0xBB && static_cast<unsigned char>(bytes[2]) == 0xBF)
 		return 3;
+	return 0;
+}
+
+}
+
+namespace xxmi {
+
+// Length of a leading "post " or "pre " command list keyword, or 0 if there is none.
+// Sets `post` when it is given and a keyword was found.
+inline size_t TimingPrefixLength(const std::wstring_view key, bool *post = nullptr)
+{
+	constexpr std::wstring_view post_prefix = L"post ";
+	constexpr std::wstring_view pre_prefix = L"pre ";
+
+	if (StartsWithNoCase(key, post_prefix)) {
+		if (post)
+			*post = true;
+		return post_prefix.size();
+	}
+
+	if (StartsWithNoCase(key, pre_prefix)) {
+		if (post)
+			*post = false;
+		return pre_prefix.size();
+	}
+
 	return 0;
 }
 

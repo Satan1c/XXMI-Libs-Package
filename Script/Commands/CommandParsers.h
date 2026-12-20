@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include "Core/Expressions/Expressions.h"
+#include "Script/Expressions/ExpressionLexer.h"
 #include "Script/Commands/ParseEnvironment.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Script/Commands/CommandSpecs.h"
@@ -21,9 +22,17 @@ std::unique_ptr<CommandListExpression> ParseCommandExpression(ParseEnvironment &
 bool ParseOverrideCondition(ParseEnvironment &environment, const std::wstring &text, const std::wstring *ini_namespace,
 		ExpressionNodePtr *condition);
 
+// Parses the expression "target op (rhs)" of a compound assignment.
+std::unique_ptr<CommandListExpression> ParseCompoundCommandExpression(ParseEnvironment &environment,
+		const CompoundAssignment &compound, const std::wstring &rhs, const std::wstring *ini_namespace,
+		VariableScope *scope);
+
 }
 
 namespace xxmi {
+
+// INVALID lines are already reported and must not reach the plain parsers.
+enum class CompoundAssignmentResult { NOT_COMPOUND, PARSED, INVALID };
 
 // The value as the analyse_frame log prints it.
 std::wstring FormatLogFloat(float value);
@@ -35,12 +44,17 @@ std::wstring FormatLogFloat(float value);
 // z3 = rt_width / rt_height (set parameter to render target width/height)
 // w4 = res_width / res_height (set parameter to resolution width/height)
 bool ParseIniParamOverride(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
-		const std::wstring *ini_namespace, ParseEnvironment &environment);
+		const std::wstring *ini_namespace, ParseEnvironment &environment, const CompoundAssignment *compound = nullptr);
 
 // "$x = ..." and "local $x = ...", or a bare "local $x" declaration when raw_line holds it.
 bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val, const std::wstring *raw_line,
 		ScriptProgram *command_list, ScriptProgram *pre_command_list, const std::wstring *ini_namespace,
-		ParseEnvironment &environment);
+		ParseEnvironment &environment, const CompoundAssignment *compound = nullptr);
+
+// $x += 1, x0 *= 2, $PoolFoo[$i] |= 4 and every other binary operator.
+CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val,
+		const std::wstring *raw_line, ScriptProgram *command_list, ScriptProgram *pre_command_list,
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory);
 
 }
 
@@ -146,9 +160,16 @@ std::unique_ptr<ScriptCommand> ParsePoolCopyOperation(const wchar_t *section, co
 		ParseEnvironment &environment, CommandFactory &factory);
 
 // Null when the pool is unknown (or lost its persistence while loading the user config) or the expression is bad.
+// compound is the "$Pool[0] += 1" the value belongs to, if any.
 std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section, const wchar_t *key,
 		const std::wstring &value, const std::wstring *ini_namespace, VariableScope *scope,
-		ParsedResourceTarget &&dst, ParseEnvironment &environment, CommandFactory &factory);
+		const CompoundAssignment *compound, ParsedResourceTarget &&dst, ParseEnvironment &environment,
+		CommandFactory &factory);
+
+// "$Pool[0] += 1": parses the target the compound names, which must be a single pool variable.
+std::unique_ptr<ScriptCommand> ParseCompoundPoolVariable(const wchar_t *section, const CompoundAssignment &compound,
+		const std::wstring &rhs, const std::wstring *ini_namespace, VariableScope *scope,
+		ParseEnvironment &environment, CommandFactory &factory);
 
 }
 

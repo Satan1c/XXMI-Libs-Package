@@ -51,6 +51,15 @@ inline std::shared_ptr<xxmi::OperandNode> ResolveFakeVariable(const std::wstring
 	return std::make_shared<xxmi::ConstantNode>(it->second);
 }
 
+// Stands for the pool variable the compound assignment tests write to.
+inline std::shared_ptr<xxmi::OperandNode> ResolveFakePoolVariable(const std::wstring &token, const xxmi::OperandLookupScope &)
+{
+	if (token != L"$poolfoo[$i]")
+		return nullptr;
+
+	return std::make_shared<xxmi::ConstantNode>(5.0f);
+}
+
 // Stands for a keyword that starts with "null", for the pool reset tests.
 inline std::shared_ptr<xxmi::OperandNode> MakeFakeKeyword(const uint32_t kind)
 {
@@ -114,6 +123,7 @@ public:
 	RecordingParseEnvironment()
 	{
 		operands.add_resolver(xxmi::OperandStage::Variable, ResolveFakeVariable);
+		operands.add_resolver(xxmi::OperandStage::Target, ResolveFakePoolVariable);
 		operands.add_keyword(L"nullx", MakeFakeKeyword, 7);
 	}
 
