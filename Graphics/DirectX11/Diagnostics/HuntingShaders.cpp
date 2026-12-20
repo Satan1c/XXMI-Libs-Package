@@ -421,7 +421,7 @@ STDMETHODIMP MigotoIncludeHandler::Close(LPCVOID pData)
 
 // Compile example taken from: http://msdn.microsoft.com/en-us/library/windows/desktop/hh968107(v=vs.85).aspx
 
-static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const char *shaderModel, 
+static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, const char *shaderModel, 
 	UINT64 hash, wstring shaderType, ID3DBlob *origByteCode,
 	__out FILETIME* timeStamp, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText)
 {
@@ -441,7 +441,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 	}
 
 
-	DWORD srcDataSize = GetFileSize(f, 0);
+	const DWORD srcDataSize = GetFileSize(f, 0);
 	vector<char> srcData(srcDataSize);
 	DWORD readSize;
 	FILETIME curFileTime;
@@ -483,7 +483,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 		// so that we can make reloading work better when using includes:
 		wcstombs(apath, fullName, MAX_PATH);
 		MigotoIncludeHandler include_handler(apath);
-		HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath, 0,
+		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath, 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pByteCode, &pErrorMsgs);
 
@@ -492,7 +492,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 		if (pErrorMsgs)
 		{
 			LPVOID errMsg = pErrorMsgs->GetBufferPointer();
-			SIZE_T errSize = pErrorMsgs->GetBufferSize();
+			const SIZE_T errSize = pErrorMsgs->GetBufferSize();
 			LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
 			if (FAILED(ret))
 			{
@@ -545,7 +545,7 @@ static bool RegenerateShader(wchar_t *shaderFixPath, wchar_t *fileName, const ch
 		}
 
 		// Since the re-assembly worked, let's make it the active shader code.
-		HRESULT ret = D3DCreateBlob(byteCode.size(), &pByteCode);
+		const HRESULT ret = D3DCreateBlob(byteCode.size(), &pByteCode);
 		if (SUCCEEDED(ret)) {
 			memcpy(pByteCode->GetBufferPointer(), byteCode.data(), byteCode.size());
 		}
@@ -614,7 +614,7 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 	bool rc = true;
 
 	// Extract hash from first 16 characters of file name so we can look up details by hash
-	wstring ws = fileName;
+	const wstring ws = fileName;
 	hash = stoull(ws.substr(0, 16), nullptr, 16);
 
 	// This is probably unnecessary, because we modify already existing map entries, but for consistency,
@@ -654,7 +654,7 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 			G->shaders_d3d11.mReloadedShaders[oldShader].found = true;
 
 			// Check if the user has overridden the shader model:
-			ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
+			const ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
 			if (override != G->shaders_d3d11.mShaderOverrideMap.end()) {
 				if (override->second.model[0])
 					shaderModel = override->second.model;
@@ -1070,7 +1070,7 @@ static void DumpShaderUsageInfo(HANDLE f, std::map<UINT64, ShaderInfoData> *info
 }
 
 // Expects the caller to have entered the critical section.
-void DumpUsage(wchar_t *dir)
+void DumpUsage(const wchar_t *dir)
 {
 	wchar_t path[MAX_PATH];
 	if (dir) {

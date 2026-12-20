@@ -881,7 +881,7 @@ static ResourceSnapshot SnapshotResource(ID3D11Resource *handle)
 {
 	uint32_t hash = 0, orig_hash = 0;
 
-	ResourceHandleInfo *info = GetResourceHandleInfo(handle);
+	const ResourceHandleInfo *info = GetResourceHandleInfo(handle);
 	if (info) {
 		hash = info->hash;
 		orig_hash = info->orig_hash;
@@ -1018,8 +1018,8 @@ void xxmi::d3d11::D3D11Context::RecordComputeShaderStats()
 	ID3D11ShaderResourceView *srvs[D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT];
 	ID3D11UnorderedAccessView *uavs[D3D11_1_UAV_SLOT_COUNT]; // DX11: 8, DX11.1: 64
 	ShaderInfoData *info;
-	D3D_FEATURE_LEVEL level = mOrigDevice1->GetFeatureLevel();
-	UINT num_uavs = (level >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
+	const D3D_FEATURE_LEVEL level = mOrigDevice1->GetFeatureLevel();
+	const UINT num_uavs = (level >= D3D_FEATURE_LEVEL_11_1 ? D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT);
 	ID3D11Resource *resource;
 	UINT i;
 	Profiling::State profiling_state;
@@ -1130,7 +1130,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
 	 if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		 EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 		 for (UINT i = StartSlot; (i < StartSlot + NumBuffers) && (i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT); i++) {
-			 UINT idx = i - StartSlot;
+			 const UINT idx = i - StartSlot;
 			 if (ppVertexBuffers && ppVertexBuffers[idx]) {
 				 mCurrentVertexBuffers[i] = GetResourceHash(ppVertexBuffers[idx]);
 				 // When hunting, save this hash as a visited vertex buffer to cycle through.
@@ -1146,7 +1146,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
 	 // 1. For vertex buffer region hashes support in Shader Hunting Mode (to calculate region hash in BeforeDraw, with its draw context).
 	 if (G->resources.track_region_hashes) {
 		 for (UINT i = StartSlot; (i < StartSlot + NumBuffers) && (i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT); i++) {
-			UINT idx = i - StartSlot;
+			const UINT idx = i - StartSlot;
 			if (ppVertexBuffers && ppVertexBuffers[idx]) {
 				mCurrentVertexBuffersBindings[i].buffer = ppVertexBuffers[idx];
 				mCurrentVertexBuffersBindings[i].offset = pOffsets ? pOffsets[idx] : 0;

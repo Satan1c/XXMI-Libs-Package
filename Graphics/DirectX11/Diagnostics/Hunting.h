@@ -22,7 +22,7 @@ public:
 
 void TimeoutHuntingBuffers();
 void ParseHuntingSection();
-void DumpUsage(wchar_t *dir);
+void DumpUsage(const wchar_t *dir);
 
 void RegisterVisitedIndexBuffer(uint32_t hash);
 void RegisterVisitedVertexBuffer(uint32_t hash, uint32_t slot_id);

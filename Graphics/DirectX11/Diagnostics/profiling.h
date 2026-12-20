@@ -31,7 +31,7 @@ namespace Profiling {
 		QueryPerformanceCounter(&state->start_time);
 	}
 
-	static inline void end(State *state, Profiling::Overhead *overhead)
+	static inline void end(const State *state, Profiling::Overhead *overhead)
 	{
 		LARGE_INTEGER end_time;
 

@@ -78,7 +78,7 @@ static void cto_warn_post_commands(CommandList *command_list)
 		return;
 	warned_cto_command_lists.insert(command_list);
 
-	for (auto &command : command_list->commands) {
+	for (const auto &command : command_list->commands) {
 		if_command = dynamic_cast<xxmi::IfCommand*>(command.get());
 		if (if_command) {
 			// If commands aren't the culprits - it's whatever
@@ -158,7 +158,7 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 	if (Profiling::present_overhead.cpu.QuadPart > Profiling::overlay_overhead.cpu.QuadPart)
 		present_overhead.QuadPart = Profiling::present_overhead.cpu.QuadPart - Profiling::overlay_overhead.cpu.QuadPart;
 
-	for (CommandList *command_list : command_lists_profiling)
+	for (const CommandList *command_list : command_lists_profiling)
 		command_list_overhead.QuadPart += command_list->time_spent_exclusive;
 
 	present_overhead.QuadPart = present_overhead.QuadPart * 1000000 / freq.QuadPart;
@@ -352,7 +352,7 @@ static void update_txt_command_lists(LARGE_INTEGER collection_duration, LARGE_IN
 			    L"      | Including sub-lists | Excluding sub-lists |\n"
 			    L"count | CPU/frame ~fps cost | CPU/frame ~fps cost |\n"
 			    L"----- | --------- --------- | --------- --------- |\n";
-	for (CommandList *command_list : sorted) {
+	for (const CommandList *command_list : sorted) {
 		inclusive.QuadPart = command_list->time_spent_inclusive * 1000000 / freq.QuadPart;
 		exclusive.QuadPart = command_list->time_spent_exclusive * 1000000 / freq.QuadPart;
 
@@ -393,7 +393,7 @@ static void update_txt_commands(LARGE_INTEGER collection_duration, LARGE_INTEGER
 			    L"         pre              |         post\n"
 			    L"count CPU/frame ~fps cost | count CPU/frame ~fps cost\n"
 			    L"----- --------- --------- | ----- --------- ---------\n";
-	for (CommandListCommand *cmd : sorted) {
+	for (const CommandListCommand *cmd : sorted) {
 		pre_time_spent.QuadPart = cmd->pre_time_spent * 1000000 / freq.QuadPart;
 		post_time_spent.QuadPart = cmd->post_time_spent * 1000000 / freq.QuadPart;
 

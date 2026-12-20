@@ -132,7 +132,7 @@ void FrameAnalysisContext::DumpCBs(bool compute)
 void FrameAnalysisContext::DumpMesh(DrawCallInfo *call_info)
 {
 	bool dump_ibs = !!(analyse_options & FrameAnalysisOptions::DUMP_IB);
-	bool dump_vbs = !!(analyse_options & FrameAnalysisOptions::DUMP_VB);
+	const bool dump_vbs = !!(analyse_options & FrameAnalysisOptions::DUMP_VB);
 	ID3D11Buffer *staged_ib = nullptr;
 	DXGI_FORMAT ib_fmt = DXGI_FORMAT_UNKNOWN;
 	UINT ib_off = 0;
@@ -161,7 +161,7 @@ static bool vb_slot_in_layout(const int slot, const xxmi::d3d11::D3D11InputLayou
 		return true;
 
 	const D3D11_INPUT_ELEMENT_DESC* elements = layout->GetElements();
-	UINT count = layout->GetElementCount();
+	const UINT count = layout->GetElementCount();
 
 	for (UINT i = 0; i < count; ++i)
 	{
@@ -209,8 +209,8 @@ void FrameAnalysisContext::DumpVBs(DrawCallInfo *call_info, ID3D11Buffer *staged
 
 		region_hash = 0;
 		if (G->resources.track_region_hashes && strides[i]) {
-			UINT region_offset = GetVertexBufferRegionOffset(strides[i], call_info, offsets[i]);
-			UINT region_size = GetVertexBufferRegionSize(strides[i], call_info);
+			const UINT region_offset = GetVertexBufferRegionOffset(strides[i], call_info, offsets[i]);
+			const UINT region_size = GetVertexBufferRegionSize(strides[i], call_info);
 			region_hash = GetRegionHash(this, buffers[i], region_offset, region_size);
 		}
 
@@ -251,8 +251,8 @@ void FrameAnalysisContext::DumpIB(DrawCallInfo *call_info, ID3D11Buffer **staged
 
 	uint32_t region_hash = 0;
 	if (G->resources.track_region_hashes) {
-		UINT region_offset = GetIndexBufferRegionOffset(*format, call_info, *offset);
-		UINT region_size = GetIndexBufferRegionSize(*format, call_info);
+		const UINT region_offset = GetIndexBufferRegionOffset(*format, call_info, *offset);
+		const UINT region_size = GetIndexBufferRegionSize(*format, call_info);
 		region_hash = GetRegionHash(this, buffer, region_offset, region_size);
 	}
 
@@ -621,7 +621,7 @@ static void dump_ia_layout(FILE *fd, const D3D11_INPUT_ELEMENT_DESC *layout_desc
 	}
 }
 
-static void dump_vb_unknown_layout(FILE *fd, D3D11_MAPPED_SUBRESOURCE *map,
+static void dump_vb_unknown_layout(FILE *fd, const D3D11_MAPPED_SUBRESOURCE *map,
 		UINT size, int slot, UINT offset, UINT first, UINT count, UINT stride)
 {
 	float *buff = static_cast<float*>(map->pData);
@@ -983,7 +983,7 @@ static void dump_vb_elem(FILE *fd, uint8_t *buf,
 		fprintf(fd, "# WARNING: Offset exceeded stride, vertex buffer may be decoded incorrectly\n");
 }
 
-static void dump_vb_known_layout(FILE *fd, D3D11_MAPPED_SUBRESOURCE *map,
+static void dump_vb_known_layout(FILE *fd, const D3D11_MAPPED_SUBRESOURCE *map,
 		const D3D11_INPUT_ELEMENT_DESC *layout_desc, size_t layout_elements,
 		UINT size, int slot, UINT offset, UINT first, UINT count, UINT stride)
 {
@@ -1007,7 +1007,7 @@ static void dump_vb_known_layout(FILE *fd, D3D11_MAPPED_SUBRESOURCE *map,
 	}
 }
 
-static void dump_vb_instance_data(FILE *fd, D3D11_MAPPED_SUBRESOURCE *map,
+static void dump_vb_instance_data(FILE *fd, const D3D11_MAPPED_SUBRESOURCE *map,
 		const D3D11_INPUT_ELEMENT_DESC *layout_desc, size_t layout_elements,
 		UINT size, int slot, UINT offset, UINT first, UINT count, UINT stride)
 {
@@ -1847,7 +1847,7 @@ HRESULT FrameAnalysisContext::ResolveMSAA(ID3D11Texture2D *src,
 		return hr;
 	}
 
-	DXGI_FORMAT fmt = EnsureNotTypeless(srcDesc->Format);
+	const DXGI_FORMAT fmt = EnsureNotTypeless(srcDesc->Format);
 	UINT support = 0;
 
 	hr = GetD3D11Device()->GetPassThroughOrigDevice1()->CheckFormatSupport( fmt, &support );

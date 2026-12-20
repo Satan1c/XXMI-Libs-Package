@@ -145,7 +145,7 @@ Overlay::Overlay(xxmi::d3d11::D3D11Device *pDevice, xxmi::d3d11::D3D11Context *p
 	mEffect->SetVertexColorEnabled(true);
 	mEffect->GetVertexShaderBytecode(&shaderByteCode, &byteCodeLength);
 
-	HRESULT hr = mOrigDevice->CreateInputLayout(DirectX::VertexPositionColor::InputElements,
+	const HRESULT hr = mOrigDevice->CreateInputLayout(DirectX::VertexPositionColor::InputElements,
 			DirectX::VertexPositionColor::InputElementCount,
 			shaderByteCode, byteCodeLength,
 			mInputLayout.ReleaseAndGetAddressOf());
@@ -494,14 +494,14 @@ HRESULT Overlay::InitDrawState()
 
 void Overlay::DrawRectangle(float x, float y, float w, float h, float r, float g, float b, float opacity)
 {
-	DirectX::XMVECTORF32 colour = {r, g, b, opacity};
+	const DirectX::XMVECTORF32 colour = {r, g, b, opacity};
 
 	mOrigContext->OMSetBlendState(mStates->AlphaBlend(), nullptr, 0xFFFFFFFF);
 	mOrigContext->OMSetDepthStencilState(mStates->DepthNone(), 0);
 	mOrigContext->RSSetState(mStates->CullNone());
 
 	// Use pixel coordinates to match SpriteBatch:
-	Matrix proj = Matrix::CreateScale(2.0f / mResolution.x, -2.0f / mResolution.y, 1)
+	const Matrix proj = Matrix::CreateScale(2.0f / mResolution.x, -2.0f / mResolution.y, 1)
 		* Matrix::CreateTranslation(-1, 1, 0);
 	mEffect->SetProjection(proj);
 
@@ -513,10 +513,10 @@ void Overlay::DrawRectangle(float x, float y, float w, float h, float r, float g
 	mPrimitiveBatch->Begin();
 
 	// DirectXTK is using 0,1,2 0,2,3, so layout the vectors clockwise:
-	DirectX::VertexPositionColor v1(Vector3(x  , y  , 0), colour);
-	DirectX::VertexPositionColor v2(Vector3(x+w, y  , 0), colour);
-	DirectX::VertexPositionColor v3(Vector3(x+w, y+h, 0), colour);
-	DirectX::VertexPositionColor v4(Vector3(x  , y+h, 0), colour);
+	const DirectX::VertexPositionColor v1(Vector3(x  , y  , 0), colour);
+	const DirectX::VertexPositionColor v2(Vector3(x+w, y  , 0), colour);
+	const DirectX::VertexPositionColor v3(Vector3(x+w, y+h, 0), colour);
+	const DirectX::VertexPositionColor v4(Vector3(x  , y+h, 0), colour);
 
 	mPrimitiveBatch->DrawQuad(v1, v2, v3, v4);
 
@@ -539,7 +539,7 @@ void Overlay::DrawOutlinedString(DirectX::SpriteFont *font, wchar_t const *text,
 
 static void AppendShaderText(wchar_t *fullLine, const wchar_t *type, int pos, size_t size)
 {
-	bool vb = type && type[0] == L'V' && type[1] == L'B';
+	const bool vb = type && type[0] == L'V' && type[1] == L'B';
 	if (size == 0 && (!vb))
 		return;
 
@@ -625,7 +625,7 @@ std::wstring FormatSet(const std::set<uint32_t>& s, const std::wstring& sep, con
 	std::wstring result;
 	bool first = true;
 
-	for (uint32_t v : s)
+	for (const uint32_t v : s)
 	{
 		if (!first)
 			result += sep;
@@ -676,7 +676,7 @@ void Overlay::DrawShaderInfoLine(const char *type, UINT64 selectedShader, float 
 			swprintf_s(osdString, maxstring, L"%S %08llx", type, selectedShader);
 		}
 
-		size_t len = wcslen(osdString);
+		const size_t len = wcslen(osdString);
 
 		if (drawInfo->IndexCount)
 			swprintf_s(osdString + len, maxstring - len, L" (IndexCount: %u, FirstIndex: %u)", drawInfo->IndexCount, drawInfo->FirstIndex);
@@ -718,7 +718,7 @@ void Overlay::DrawShaderInfoLines(float *y)
 void Overlay::DrawNotices(float *y)
 {
 	std::vector<OverlayNotice>::iterator notice;
-	DWORD time = GetTickCount();
+	const DWORD time = GetTickCount();
 	Vector2 textPosition;
 	Vector2 strSize;
 	int level, displayed = 0;
