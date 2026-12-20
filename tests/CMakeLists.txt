@@ -116,6 +116,9 @@ xxmi_add_test(IniSettingsTests
 xxmi_add_test(IniSectionValueTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniSectionValueTests.cpp
     LIBS xxmi_script)
+xxmi_add_test(MatchOptionParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/MatchOptionParseTests.cpp
+    LIBS xxmi_script)
 xxmi_add_test(ResourceDataParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ResourceDataParseTests.cpp
     LIBS xxmi_script)
