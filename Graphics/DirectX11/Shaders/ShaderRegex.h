@@ -113,7 +113,7 @@ public:
 	~ShaderRegexPattern();
 
 	bool compile(std::string *pattern);
-	bool named_group_overlaps(ShaderRegexTemps &other_set);
+	bool named_group_overlaps(ShaderRegexTemps &other_set) const;
 	bool matches(std::string *asm_text);
 	bool patch(std::string *asm_text, ShaderRegexTemps *temp_regs, unsigned dcl_temps);
 };

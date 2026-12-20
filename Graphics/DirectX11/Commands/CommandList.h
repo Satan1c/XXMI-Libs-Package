@@ -1162,7 +1162,7 @@ public:
 	ClearViewCommand();
 
 	ID3D11View* create_best_view(ID3D11Resource *resource, CommandListState *state, ResourceCopyInfo info) const;
-	void clear_unknown_view(ID3D11View*, CommandListState *state);
+	void clear_unknown_view(ID3D11View*, CommandListState *state) const;
 
 	void run(xxmi::ExecutionContext &context) override;
 };

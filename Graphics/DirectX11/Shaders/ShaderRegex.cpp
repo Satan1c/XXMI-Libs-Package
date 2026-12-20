@@ -383,7 +383,7 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 	return true;
 }
 
-bool ShaderRegexPattern::named_group_overlaps(ShaderRegexTemps &other_set)
+bool ShaderRegexPattern::named_group_overlaps(ShaderRegexTemps &other_set) const
 {
 	ShaderRegexTemps intersection;
 

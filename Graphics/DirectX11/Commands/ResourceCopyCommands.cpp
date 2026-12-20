@@ -2180,7 +2180,7 @@ ID3D11View* ClearViewCommand::create_best_view(ID3D11Resource *resource, Command
 	return nullptr;
 }
 
-void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *state)
+void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *state) const
 {
 	ID3D11RenderTargetView *rtv = nullptr;
 	ID3D11DepthStencilView *dsv = nullptr;
