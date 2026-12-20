@@ -66,7 +66,7 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 		while (f != INVALID_HANDLE_VALUE)
 		{
 			// Check if same file.
-			DWORD dataSize = GetFileSize(f, 0);
+			const DWORD dataSize = GetFileSize(f, 0);
 			char *buf = new char[dataSize];
 			DWORD readSize;
 			if (!ReadFile(f, buf, dataSize, &readSize, 0) || dataSize != readSize)
@@ -112,7 +112,7 @@ static bool GetFileLastWriteTime(wchar_t *path, FILETIME *ftWrite)
 	return true;
 }
 
-static bool CheckCacheTimestamp(HANDLE binHandle, wchar_t *binPath, FILETIME &pTimeStamp)
+static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETIME &pTimeStamp)
 {
 	FILETIME txtTime, binTime;
 	wchar_t txtPath[MAX_PATH], *end = nullptr;
@@ -228,7 +228,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 		LogInfo("    Replacement shader found. Loading replacement HLSL code.\n");
 		WarnIfConflictingShaderExists(path, end_user_conflicting_shader_msg);
 
-		DWORD srcDataSize = GetFileSize(f, 0);
+		const DWORD srcDataSize = GetFileSize(f, 0);
 		char *srcData = new char[srcDataSize];
 		DWORD readSize;
 		FILETIME ftWrite;
@@ -277,7 +277,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			// so that we can make reloading work better when using includes:
 			wcstombs(apath, path, MAX_PATH);
 			MigotoIncludeHandler include_handler(apath);
-			HRESULT ret = D3DCompile(srcData, srcDataSize, apath, 0,
+			const HRESULT ret = D3DCompile(srcData, srcDataSize, apath, 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 				"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &compiledOutput, &errorMsgs);
 			delete[] srcData; srcData = 0;
@@ -294,7 +294,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			if (LogFile && errorMsgs)
 			{
 				LPVOID errMsg = errorMsgs->GetBufferPointer();
-				SIZE_T errSize = errorMsgs->GetBufferSize();
+				const SIZE_T errSize = errorMsgs->GetBufferSize();
 				LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
 				fwrite(errMsg, 1, errSize - 1, LogFile);
 				LogInfo("---------------------------------------------- END ----------------------------------------------\n");
@@ -360,7 +360,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 		LogInfo("    Replacement ASM shader found. Assembling replacement ASM code.\n");
 		WarnIfConflictingShaderExists(path, end_user_conflicting_shader_msg);
 
-		DWORD srcDataSize = GetFileSize(f, 0);
+		const DWORD srcDataSize = GetFileSize(f, 0);
 		vector<char> asmTextBytes(srcDataSize);
 		DWORD readSize;
 		FILETIME ftWrite;
@@ -424,7 +424,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 				} else {
 					// Parse errors are currently being treated as non-fatal on creation time replacement and ShaderRegex for backwards compatibility
 					// (live shader reload is fatal).
-					for (auto &parse_error : parse_errors)
+					for (const auto &parse_error : parse_errors)
 						LogOverlay(LOG_NOTICE, "%S: %s\n", path, parse_error.what());
 
 					// Do not record the timestamp so that F10 will reload the shader even if not touched in the meantime allowing the shaderhackers to see their bugs.
@@ -447,8 +447,8 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		const wchar_t *pShaderType, const void *pShaderBytecode,
 		SIZE_T BytecodeLength, __out char* &pCode, SIZE_T &pCodeSize,
-		string &pShaderModel, FILETIME &pTimeStamp,
-		wstring &pHeaderLine, const wchar_t *shaderType,
+		string &pShaderModel, const FILETIME &pTimeStamp,
+		const wstring &pHeaderLine, const wchar_t *shaderType,
 		string &foundShaderModel, FILETIME &timeStamp,
 		const char *overrideShaderModel)
 {
@@ -505,7 +505,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	if ((G->shaders.EXPORT_HLSL >= 1) || (G->shaders.EXPORT_FIXED && patched))
 	{
-		errno_t err = wfopen_ensuring_access(&fw, val, L"wb");
+		const errno_t err = wfopen_ensuring_access(&fw, val, L"wb");
 		if (err != 0 || !fw)
 		{
 			LogInfo("    !!! Fail to open replace.txt file: 0x%x\n", err);
@@ -558,7 +558,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	if (LogFile && pErrorMsgs)
 	{
 		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
-		SIZE_T errSize = pErrorMsgs->GetBufferSize();
+		const SIZE_T errSize = pErrorMsgs->GetBufferSize();
 		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
 		fwrite(errMsg, 1, errSize - 1, LogFile);
 		LogInfo("------------------------------------------- HLSL code -------------------------------------------\n");
@@ -737,7 +737,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(const UINT64 hash
 			overrideShaderModel = override->second.model;
 	}
 
-	char *replaceShader = _ReplaceShaderFromShaderFixes(hash, shaderType,
+	const char *replaceShader = _ReplaceShaderFromShaderFixes(hash, shaderType,
 			pShaderBytecode, BytecodeLength, replaceShaderSize,
 			shaderModel, ftWrite, headerLine, overrideShaderModel);
 	if (!replaceShader)
@@ -883,7 +883,7 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	{
-		ShaderMap::iterator i = lookup_shader_hash(handle);
+		const ShaderMap::iterator i = lookup_shader_hash(handle);
 		if (i != G->shaders_d3d11.mShaders.end()) {
 			LogInfo("Shader handle %p reused, previous hash was: %016llx\n", handle, i->second);
 			G->shaders_d3d11.mShaders.erase(i);
@@ -891,7 +891,7 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 	}
 
 	{
-		ShaderReloadMap::iterator i = lookup_reloaded_shader(handle);
+		const ShaderReloadMap::iterator i = lookup_reloaded_shader(handle);
 		if (i != G->shaders_d3d11.mReloadedShaders.end()) {
 			LogInfo("Shader handle %p reused, found in mReloadedShaders\n", handle);
 			if (i->second.replacement)
@@ -905,7 +905,7 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 	}
 
 	{
-		ShaderReplacementMap::iterator i = lookup_original_shader(handle);
+		const ShaderReplacementMap::iterator i = lookup_original_shader(handle);
 		if (i != G->shaders_d3d11.mOriginalShaders.end()) {
 			LogInfo("Shader handle %p reused, releasing previous original shader\n", handle);
 			i->second->Release();
@@ -1170,7 +1170,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateGeometryShaderWithStre
 	// or at least hash + shader_regex_cache lookup/save,
 	// so cache rebuilding covers stream-output shaders too.
 
-	HRESULT hr = _orig->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration,
+	const HRESULT hr = _orig->CreateGeometryShaderWithStreamOutput(pShaderBytecode, BytecodeLength, pSODeclaration,
 		NumEntries, pBufferStrides, NumStrides, RasterizedStream, pClassLinkage, ppGeometryShader);
 	LogInfo("  returns result = %x, handle = %p\n", hr, (ppGeometryShader ? *ppGeometryShader : nullptr));
 

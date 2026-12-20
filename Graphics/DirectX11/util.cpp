@@ -152,7 +152,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 	return 0;
 }
 
-void set_file_last_write_time(wchar_t *path, FILETIME *ftWrite, DWORD flags)
+void set_file_last_write_time(wchar_t *path, const FILETIME *ftWrite, DWORD flags)
 {
 	HANDLE f;
 
@@ -716,7 +716,7 @@ bool iequals(std::string_view a, std::string_view b) noexcept
 		return false;
 
 	for (size_t i = 0; i < a.size(); ++i) {
-		auto lower = [](char c) {
+		const auto lower = [](char c) {
 			return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
 		};
 

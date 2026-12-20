@@ -137,7 +137,7 @@ static wchar_t *RightStripW(wchar_t *buf)
 	return end;
 }
 
-static char *readStringParameter(wchar_t *val)
+static char *readStringParameter(const wchar_t *val)
 {
 	static char buf[MAX_PATH];
 	wcstombs(buf, val, MAX_PATH);
@@ -514,7 +514,7 @@ static string GetShaderModel(const void *pShaderBytecode, size_t bytecodeLength)
 
 	// Read shader model. This is the first not commented line.
 	char *pos = const_cast<char *>(asmText.data());
-	char *end = pos + asmText.size();
+	const char *end = pos + asmText.size();
 	while ((pos[0] == '/' || pos[0] == '\n') && pos < end)
 	{
 		while (pos[0] != 0x0a && pos < end) pos++;
@@ -536,7 +536,7 @@ static string GetShaderModel(const void *pShaderBytecode, size_t bytecodeLength)
 // We previously would overwrite the file only after checking if the contents were different,
 // this relaxes that to just being same file name.
 
-static HRESULT CreateTextFile(wchar_t *fullPath, string *asmText, bool overwrite)
+static HRESULT CreateTextFile(const wchar_t *fullPath, string *asmText, bool overwrite)
 {
 	FILE *f;
 
@@ -566,7 +566,7 @@ static HRESULT CreateTextFile(wchar_t *fullPath, string *asmText, bool overwrite
 
 // Specific variant to name files consistently, so we know they are Asm text.
 
-static HRESULT CreateAsmTextFile(wchar_t* fileDirectory, UINT64 hash, const wchar_t* shaderType, 
+static HRESULT CreateAsmTextFile(const wchar_t* fileDirectory, UINT64 hash, const wchar_t* shaderType, 
 	const void *pShaderBytecode, size_t bytecodeLength, bool patch_cb_offsets)
 {
 	// BinaryToAsmText throws on decompiler-internal errors
@@ -584,7 +584,7 @@ static HRESULT CreateAsmTextFile(wchar_t* fileDirectory, UINT64 hash, const wcha
 		wchar_t fullPath[MAX_PATH];
 		swprintf_s(fullPath, MAX_PATH, L"%ls\\%016llx-%ls.txt", fileDirectory, hash, shaderType);
 
-		HRESULT hr = CreateTextFile(fullPath, &asmText, false);
+		const HRESULT hr = CreateTextFile(fullPath, &asmText, false);
 
 		if (SUCCEEDED(hr))
 			LogInfoW(L"    storing disassembly to %s\n", fullPath);
@@ -635,7 +635,7 @@ static bool ParseIniParamName(const wchar_t *name, int *idx, float DirectX::XMFL
 
 BOOL CreateDirectoryEnsuringAccess(LPCWSTR path);
 errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wchar_t *mode);
-void set_file_last_write_time(wchar_t *path, FILETIME *ftWrite, DWORD flags=0);
+void set_file_last_write_time(wchar_t *path, const FILETIME *ftWrite, DWORD flags=0);
 void touch_file(wchar_t *path, DWORD flags=0);
 #define touch_dir(path) touch_file(path, FILE_FLAG_BACKUP_SEMANTICS)
 

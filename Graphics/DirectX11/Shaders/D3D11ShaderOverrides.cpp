@@ -58,7 +58,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		// If the shader has been live reloaded from ShaderFixes,
 		// use the new one.
 		// No longer conditional on G->hunting.hunting now that hunting may be soft enabled via key binding
-		ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
+		const ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
 		if (it != G->shaders_d3d11.mReloadedShaders.end() && it->second.replacement != nullptr) {
 			LogDebug("  shader replaced by: %p\n", it->second.replacement);
 
@@ -76,7 +76,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 			// Replacement map.
 			if (G->hunting.marking_mode == MarkingMode::ORIGINAL || !G->hunting.fix_enabled) {
-				ShaderReplacementMap::iterator j = lookup_original_shader(pShader);
+				const ShaderReplacementMap::iterator j = lookup_original_shader(pShader);
 				if ((selectedShader == *currentShaderHash || !G->hunting.fix_enabled) && j != G->shaders_d3d11.mOriginalShaders.end()) {
 					repl_shader = static_cast<ID3D11Shader*>(j->second);
 				}
@@ -463,12 +463,12 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		// Deprecated since the logic can be moved into the shaders with far more flexibility
 		if (use_orig) {
 			if (isPixelShader) {
-				ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentPixelShaderHandle);
+				const ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentPixelShaderHandle);
 				if (i != G->shaders_d3d11.mOriginalShaders.end())
 					data->oldPixelShader = SwitchPSShader(static_cast<ID3D11PixelShader*>(i->second));
 			}
 			else {
-				ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentVertexShaderHandle);
+				const ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentVertexShaderHandle);
 				if (i != G->shaders_d3d11.mOriginalShaders.end())
 					data->oldVertexShader = SwitchVSShader(static_cast<ID3D11VertexShader*>(i->second));
 			}
@@ -609,7 +609,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 			}
 			// Parse errors are currently being treated as non-fatal on creation time replacement and ShaderRegex for backwards compatibility
 			// (live shader reload is fatal).
-			for (auto &parse_error : parse_errors)
+			for (const auto &parse_error : parse_errors)
 				LogOverlayW(LOG_NOTICE, L"%016I64x-%ls %ls: %S\n",
 						hash, shader_type, tagline.c_str(), parse_error.what());
 		} catch (const exception &e) {

@@ -427,7 +427,7 @@ out_free:
 	return match;
 }
 
-static void replacement_search_and_replace(std::string &str, std::string *search, std::string *replace)
+static void replacement_search_and_replace(std::string &str, const std::string *search, const std::string *replace)
 {
 	size_t pos;
 
@@ -882,7 +882,7 @@ bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* 
 	// Iterate chunks backwards (same as disassembler)
 	for (int32_t i = static_cast<int32_t>(numChunks) - 1; i >= 0; --i)
 	{
-		uint32_t offset = chunkOffsets[i];
+		const uint32_t offset = chunkOffsets[i];
 
 		if (offset + 12 > size)
 			continue;
@@ -923,7 +923,7 @@ bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* 
 }
 
 // Process groups that do not have patches to apply. Those can be handled without disassembly.
-void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, std::string* shader_model, UINT64 hash, bool* decompilation_required)
+void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, const std::string* shader_model, UINT64 hash, bool* decompilation_required)
 {
 	ShaderRegexGroups::iterator i;
 	vector<uint32_t> match_ids;

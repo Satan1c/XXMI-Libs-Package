@@ -230,7 +230,7 @@ bool check_interface_supported(IUnknown *unknown, REFIID riid)
 	return !!_check_interface(unknown, riid);
 }
 
-static void check_interface(IUnknown *unknown, REFIID riid, const char *iid_name, IUnknown *canonical)
+static void check_interface(IUnknown *unknown, REFIID riid, const char *iid_name, const IUnknown *canonical)
 {
 	IUnknown *test = _check_interface(unknown, riid);
 	IUnknown *canonical_test;

@@ -251,7 +251,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 
 	if (pErrorMsgs) {
 		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
-		SIZE_T errSize = pErrorMsgs->GetBufferSize();
+		const SIZE_T errSize = pErrorMsgs->GetBufferSize();
 		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
 		LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
 		LogInfo("---------------------------------------------- END ----------------------------------------------\n");

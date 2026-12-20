@@ -281,7 +281,7 @@ static void ApplyInputLayoutOverride(D3D11_INPUT_ELEMENT_DESC& element, const In
 	}
 }
 
-static bool ApplyInputLayoutOverrides(std::vector<D3D11_INPUT_ELEMENT_DESC>& elements, CommandListState* state)
+static bool ApplyInputLayoutOverrides(std::vector<D3D11_INPUT_ELEMENT_DESC>& elements, const CommandListState* state)
 {
 	bool modified = false;
 
@@ -397,7 +397,7 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 
 	// Every resource this run reads is resolved once,
 	// however many conditions and properties ask for it, until something binds:
-	ResolvedResourceScope resolved(&state);
+	const ResolvedResourceScope resolved(&state);
 
 	if (!post && !state.input_layout_overrides.empty())
 		UpdateInputLayout(command_list->ini_section.c_str(), &state);
