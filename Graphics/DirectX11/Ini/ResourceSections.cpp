@@ -461,6 +461,7 @@ void ParseShaderRegexSections()
 	ShaderRegexGroups::iterator j;
 	uint32_t hash = 0;
 
+	begin_shader_regex_compile_cache_reload();
 	shader_regex_group_index.clear();
 	shader_regex_groups.clear();
 
@@ -492,6 +493,8 @@ void ParseShaderRegexSections()
 		IniWarningW(L"Disabling entire shader regex group\n - [%ls]\n", subsection_names[0].c_str());
 		delete_regex_group(&subsection_names[0]);
 	}
+
+	finish_shader_regex_compile_cache_reload();
 
 	// When we load ShaderRegex metadata from the cache we need to look up the command lists and filter_index from the data structures.
 	// The shader_regex_hash means we know the data structures should be identical to when the shader was first cached,
