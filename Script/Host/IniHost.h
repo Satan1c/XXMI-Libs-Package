@@ -80,7 +80,7 @@ struct IniHostPolicy {
 	void (*log_info)(const std::wstring &);
 	// Ends the process on a reader misuse the legacy code treated as fatal.
 	void (*fatal)();
-	// The legacy log writes narrow values byte for byte, whereas warnings convert them using the locale.
+	// The narrow values are UTF-8: the log writes them byte for byte, whereas warnings decode them.
 	void (*log_narrow_setting)(std::wstring_view key, const std::string &value);
 	void (*warn_narrow_value)(const std::wstring &prefix, const std::string &value, const std::wstring &suffix);
 };

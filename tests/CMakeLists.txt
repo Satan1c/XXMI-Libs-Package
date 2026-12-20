@@ -78,6 +78,8 @@ xxmi_add_test(HashTests
     LIBS xxmi_core)
 xxmi_add_test(EnumNameTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/EnumNameTests.cpp)
+xxmi_add_test(Utf8Tests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/Utf8Tests.cpp)
 xxmi_add_test(ResourceSpecTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResourceSpecTests.cpp)
 xxmi_add_test(IniParamTests

@@ -4,6 +4,7 @@
 #include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
 #include "Script/Commands/CommandParsers.h"
 #include "Script/Ini/IniSettings.h"
+#include "Platform/Windows/Os/System.h"
 
 #include <strsafe.h>
 #include <algorithm>
@@ -133,6 +134,11 @@ struct KeyOverrideCycleParam
 		return true;
 	}
 
+	wstring wide() const
+	{
+		return utf8_to_wstring(cur);
+	}
+
 	void log(const wchar_t *name) const
 	{
 		if (!cur.empty())
@@ -177,7 +183,7 @@ struct KeyOverrideCycleParam
 
 		val = lookup_enum_val<T1, T2>(enum_names, cur.c_str(), static_cast<T2>(-1));
 		if (val == static_cast<T2>(-1)) {
-			LogOverlayW(LOG_WARNING, L"Unmatched value \"%S\"\n", cur.c_str());
+			LogOverlayW(LOG_WARNING, L"Unmatched value \"%ls\"\n", wide().c_str());
 			return def;
 		}
 
@@ -186,7 +192,7 @@ struct KeyOverrideCycleParam
 
 	bool as_expression(const LPCWSTR section, xxmi::ExpressionNodePtr *expression) const
 	{
-		wstring scur(cur.begin(), cur.end());
+		wstring scur = wide();
 		wstring ini_namespace;
 
 		if (cur.empty()) {
@@ -200,7 +206,7 @@ struct KeyOverrideCycleParam
 		std::transform(scur.begin(), scur.end(), scur.begin(), ::towlower);
 
 		if (!xxmi::ParseOverrideCondition(xxmi::d3d11::GetD3D11ParseEnvironment(), scur, &ini_namespace, expression)) {
-			LogOverlayW(LOG_WARNING, L"Invalid condition=\"%S\"\n - [%ls] @ [%ls]\n", cur.c_str(), section, ini_namespace.c_str());
+			LogOverlayW(LOG_WARNING, L"Invalid condition=\"%ls\"\n - [%ls] @ [%ls]\n", wide().c_str(), section, ini_namespace.c_str());
 			return false;
 		}
 
@@ -209,7 +215,7 @@ struct KeyOverrideCycleParam
 
 	void as_run_command(LPCWSTR section, CommandList *pre_command_list, CommandList *deactivate_command_list) const
 	{
-		wstring scur(cur.begin(), cur.end());
+		const wstring scur = wide();
 		wstring ini_namespace;
 
 		if (cur.empty()) {
@@ -221,7 +227,7 @@ struct KeyOverrideCycleParam
 
 		if (!xxmi::ParseRunCommandListCommand(section, L"run", scur, &ini_namespace,
 				{nullptr, nullptr, pre_command_list, deactivate_command_list}, xxmi::d3d11::GetD3D11ParseEnvironment()))
-			LogOverlayW(LOG_WARNING, L"Invalid run=\"%S\"\n - [%ls] @ [%ls]\n", cur.c_str(), section, ini_namespace.c_str());
+			LogOverlayW(LOG_WARNING, L"Invalid run=\"%ls\"\n - [%ls] @ [%ls]\n", wide().c_str(), section, ini_namespace.c_str());
 	}
 };
 

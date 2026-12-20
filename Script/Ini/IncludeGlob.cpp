@@ -1,5 +1,5 @@
 #include "Script/Ini/IncludeGlob.h"
-#include "Core/Text.h"
+#include "Common/Utf8.h"
 
 namespace xxmi {
 
@@ -12,7 +12,7 @@ static pcre2_code* glob_to_regex(const wstring &pattern, void (*log_info)(const 
 	PCRE2_UCHAR *converted = nullptr;
 	PCRE2_SIZE blength = 0;
 	pcre2_code *regex = nullptr;
-	string apattern = narrow_low_bytes(pattern);
+	string apattern = wide_to_utf8(pattern);
 	PCRE2_SIZE err_off;
 	int err;
 

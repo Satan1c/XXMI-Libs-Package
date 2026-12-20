@@ -156,7 +156,7 @@ static void LogIniHostNarrowSetting(const std::wstring_view key, const std::stri
 
 static void WarnIniHostNarrowValue(const std::wstring &prefix, const std::string &value, const std::wstring &suffix)
 {
-	IniWarningW(L"%ls%S%ls", prefix.c_str(), value.c_str(), suffix.c_str());
+	IniWarningW(L"%ls%ls%ls", prefix.c_str(), utf8_to_wstring(value).c_str(), suffix.c_str());
 }
 
 static void FatalIniHost()
@@ -261,17 +261,30 @@ static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path
 		});
 }
 
+static const wchar_t DEFAULT_USER_CONFIG[] = L"d3dx_user.ini";
+
+static bool IsAbsoluteUserConfig(const wstring &path)
+{
+	return (path.size() >= 2 && path[1] == L':') || path.starts_with(L'\\');
+}
+
 static void GetUserConfigPath(const wchar_t *migoto_path)
 {
-	std::string tmp;
 	wstring rel_path;
 
-	GetIniString(L"Include", L"user_config", L"d3dx_user.ini", &tmp);
-	rel_path = wstring(tmp.begin(), tmp.end()); // TODO: Sort out wide character mess
-	if (tmp[1] != ':' && tmp[0] != '\\')
-		G->config.user_config = wstring(migoto_path) + rel_path;
-	else
+	GetIniString(L"Include", L"user_config", DEFAULT_USER_CONFIG, &rel_path);
+
+	// An empty value would resolve to the DLL directory:
+	// the settings writer must never open or delete that as a file.
+	if (rel_path.empty()) {
+		LogInfo("WARNING: user_config is empty, using %S\n", DEFAULT_USER_CONFIG);
+		rel_path = DEFAULT_USER_CONFIG;
+	}
+
+	if (IsAbsoluteUserConfig(rel_path))
 		G->config.user_config = rel_path;
+	else
+		G->config.user_config = wstring(migoto_path) + rel_path;
 }
 
 void ParseIncludedIniFiles()

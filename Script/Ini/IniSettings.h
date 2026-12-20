@@ -35,7 +35,10 @@ void GetIniSection(IniSectionVector **key_vals, std::wstring_view section);
 // Emulates the old GetPrivateProfileString API. Does not log the value.
 int GetIniString(std::wstring_view section, std::wstring_view key, const wchar_t *def,
 		wchar_t *ret, unsigned size);
-// Fills out a std::string and returns whether the key was present.
+// Fills out a std::wstring without a length limit and returns whether the key was present.
+bool GetIniString(std::wstring_view section, std::wstring_view key, const wchar_t *def, std::wstring *ret);
+// Fills out a std::string with the value as UTF-8 and returns whether the key was present.
+// Every byte of a non-ASCII character is >= 0x80, so it never reads as an ASCII digit or keyword.
 bool GetIniString(std::wstring_view section, std::wstring_view key, const wchar_t *def, std::string *ret);
 
 // For sections that allow the same key to be used multiple times with different values,

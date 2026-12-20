@@ -96,4 +96,13 @@ int main()
 	free(resource.initial_data);
 	resource.initial_data = nullptr;
 	resource.initial_data_size = 0;
+
+	// One byte per character: U+00E9 keeps its byte, U+0131 does not fit one and becomes '?'.
+	SetData(L"\"\u00e9\u0131\"");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<unsigned char>{0xE9, '?'});
+	EXPECT_TRUE(warnings.empty());
+	free(resource.initial_data);
+	resource.initial_data = nullptr;
+	resource.initial_data_size = 0;
 }

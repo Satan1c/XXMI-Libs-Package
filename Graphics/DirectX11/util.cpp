@@ -7,8 +7,6 @@
 #include <shellscalingapi.h>
 #include <chrono>
 
-#include "Core/Text.h"
-
 // FIXME: Move any dependencies from these headers into common:
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/D3D11Context.h"
@@ -314,7 +312,7 @@ std::string NameFromIID(IID id)
 	wchar_t wiid[128];
 	if (SUCCEEDED(StringFromGUID2(id, wiid, 128)))
 	{
-		iidString = xxmi::narrow_low_bytes(wiid);
+		iidString = to_utf8(std::wstring(wiid));
 	}
 	else
 	{
