@@ -6,6 +6,7 @@
 #include <iterator>
 #include "Script/Ini/ResourceDesc.h"
 #include "Script/Ini/IniDocument.h"
+#include "Core/FuzzyMatch.h"
 #include <algorithm>
 #include <cwctype>
 #include <cstdlib>
@@ -188,30 +189,110 @@ void ParseConstantsSection(const IniFloatInitializer parse_float)
 
 namespace xxmi {
 
-static void ParseFilterSection(const wchar_t *section_name,
-		FilterDesc &filter, void (*warn)(const std::wstring &))
+static constexpr size_t kTextureHashDigits = 8;
+static constexpr size_t kDhashDigits = 16;
+
+static void parse_hash_list(const wchar_t *section_name, const wchar_t *key, const size_t max_digits,
+		std::vector<uint64_t> &out, core::FilterRules &rules, void (*warn)(const std::wstring &))
 {
 	wchar_t setting[INI_SETTINGS_BUFFER];
 
-	if (GetIniString(section_name, L"match_format", 0, setting, INI_SETTINGS_BUFFER)) {
-		filter.match_format = ParseDxgiFormatCode(setting, true);
-		if (filter.match_format == kDxgiFormatInvalid) {
-			warn(L"Unknown match_format \"" + std::wstring(setting) + L"\"\n - [" + section_name + L"]\n");
-		} else {
-			LogIniSettingValue(L"match_format", std::string(DxgiFormatName(filter.match_format)));
-			filter.is_empty = false;
-		}
+	if (!GetIniStringAndLog(section_name, key, 0, setting, INI_SETTINGS_BUFFER))
+		return;
+
+	std::wstring error;
+
+	if (core::ParseHashList(setting, max_digits, out, error))
+		return;
+
+	out.clear();
+	rules.never_matches = true;
+
+	std::wstring message = L"Unable to parse ";
+
+	message += key;
+	message += L" \"";
+	message += setting;
+	message += L"\": ";
+	message += error;
+	message += L"\n - [";
+	message += section_name;
+	message += L"]\n";
+	warn(message);
+}
+
+// A single match_dhash keeps its old parsing; only a list goes through the list parser.
+static void parse_dhash(const wchar_t *section_name, FilterDesc &filter, void (*warn)(const std::wstring &))
+{
+	wchar_t setting[INI_SETTINGS_BUFFER];
+	if (GetIniString(section_name, L"match_dhash", nullptr, setting, INI_SETTINGS_BUFFER) && std::wcschr(setting, L'|')) {
+		parse_hash_list(section_name, L"match_dhash", kDhashDigits, filter.rules.dhashes, filter.rules, warn);
+		if (!filter.rules.dhashes.empty())
+			filter.match_dhash = filter.rules.dhashes.front();
+		return;
 	}
 
 	bool found = false;
 	filter.match_dhash = GetIniHash(section_name, L"match_dhash", 0, &found);
 	if (found)
-		filter.is_empty = false;
+		filter.rules.dhashes.push_back(filter.match_dhash);
+}
 
+// A filter with no match option, or with nothing but match_confidence, compares the dhash against 0, as it always did.
+// The format narrows the resource types by itself, so only an explicit match_type counts as a type option.
+static bool uses_legacy_zero_dhash(const wchar_t *section_name, const core::FilterRules &rules)
+{
+	wchar_t setting[INI_SETTINGS_BUFFER];
+	if (GetIniString(section_name, L"match_type", nullptr, setting, INI_SETTINGS_BUFFER))
+		return false;
+
+	return rules.hashes.empty() && rules.dhashes.empty() && !rules.draw.has_draw_context_match
+		&& rules.resource.Format.op == core::FuzzyMatchOp::ALWAYS && !rules.resource.constrains_fields(false);
+}
+
+// An unknown format used to leave a filter that matched nothing, so keep that.
+// The option parser has warned about the format name already.
+static void apply_legacy_format(const wchar_t *section_name, FilterDesc &filter)
+{
+	core::FilterRules &rules = filter.rules;
+
+	if (rules.resource.Format.op == core::FuzzyMatchOp::EQUAL) {
+		filter.match_format = static_cast<DxgiFormatCode>(rules.resource.Format.val);
+		LogIniSettingValue(L"match_format", std::string(DxgiFormatName(filter.match_format)));
+		return;
+	}
+
+	wchar_t setting[INI_SETTINGS_BUFFER];
+	if (rules.resource.Format.op == core::FuzzyMatchOp::ALWAYS && GetIniString(section_name, L"match_format", nullptr, setting, INI_SETTINGS_BUFFER)) {
+		filter.match_format = kDxgiFormatInvalid;
+		rules.never_matches = true;
+	}
+}
+
+static void ParseFilterSection(const wchar_t *section_name,
+		FilterDesc &filter, void (*log)(const std::wstring &), void (*warn)(const std::wstring &))
+{
+	const TextureOverrideParsePolicy policy = {log, warn, warn};
+	core::FilterRules &rules = filter.rules;
+
+	rules.priority = GetIniInt(section_name, L"match_priority", 0, &rules.has_priority);
+
+	if (!ParseTextureOverrideFuzzyMatch(section_name, &rules.resource, policy, false))
+		rules.never_matches = true;
+	ParseDrawCallMatch(section_name, &rules.draw, policy);
+	parse_hash_list(section_name, L"match_hash", kTextureHashDigits, rules.hashes, rules, warn);
+	parse_dhash(section_name, filter, warn);
+
+	bool found = false;
 	filter.match_confidence = GetIniFloat(section_name, L"match_confidence", 0.75f, &found);
 	filter.match_confidence = std::min(std::max(0.0f, filter.match_confidence), 1.0f);
-	if (found)
-		filter.is_empty = false;
+	rules.confidence = filter.match_confidence;
+	const bool has_confidence = found;
+
+	apply_legacy_format(section_name, filter);
+
+	rules.legacy_zero_dhash = uses_legacy_zero_dhash(section_name, rules);
+	filter.is_empty = !(has_confidence || !rules.legacy_zero_dhash);
 }
 
 void ParseFilterSections(IniSections &ini_sections, FilterLookup get_filter,
@@ -230,7 +311,7 @@ void ParseFilterSections(IniSections &ini_sections, FilterLookup get_filter,
 
 		FilterDesc &filter = get_filter(filter_id);
 		filter.name = filter_id;
-		ParseFilterSection(section_name.c_str(), filter, warn);
+		ParseFilterSection(section_name.c_str(), filter, log_section, warn);
 	}
 }
 

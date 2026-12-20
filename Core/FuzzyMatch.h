@@ -148,8 +148,8 @@ struct FuzzyResourceMatch {
 	void set_resource_type(FuzzyResourceType type);
 	bool update_types_matched();
 
-	// True when any field or the resource type narrows what can match.
-	[[nodiscard]] bool constrains_anything() const;
+	// True when any field narrows what can match; the format is skipped when include_format is false.
+	[[nodiscard]] bool constrains_fields(bool include_format = true) const;
 
 	// Tests every field this resource type has, against the description.
 	[[nodiscard]] bool matches(FuzzyResourceType type, const FuzzyResourceDesc &desc, const FuzzyResolution &resolution) const;

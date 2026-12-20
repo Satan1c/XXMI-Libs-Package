@@ -304,6 +304,33 @@ void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matche
 	parse_match_list(setting, core::FuzzyListKind::NUMBER, parse_term, matcher, policy);
 }
 
+void ParseDrawCallMatch(const wchar_t *id, core::DrawCallMatch *match, const TextureOverrideParsePolicy &policy)
+{
+	// A table keeps the per-key parsing in one place instead of inlining it once per key.
+	static const struct {
+		const wchar_t *key;
+
+		FuzzyMatch core::DrawCallMatch::*field;
+	} options[] = {
+		{L"match_first_vertex", &core::DrawCallMatch::match_first_vertex},
+		{L"match_first_index", &core::DrawCallMatch::match_first_index},
+		{L"match_first_instance", &core::DrawCallMatch::match_first_instance},
+		{L"match_vertex_count", &core::DrawCallMatch::match_vertex_count},
+		{L"match_index_count", &core::DrawCallMatch::match_index_count},
+		{L"match_instance_count", &core::DrawCallMatch::match_instance_count},
+	};
+
+	wchar_t setting[INI_SETTINGS_BUFFER];
+
+	for (const auto &option : options) {
+		if (!GetIniStringAndLog(id, option.key, 0, setting, INI_SETTINGS_BUFFER))
+			continue;
+
+		ParseFuzzyNumericMatchExpression(setting, &(match->*option.field), policy);
+		match->has_draw_context_match = true;
+	}
+}
+
 // Handle buffer resize aka vertex limit raise feature; false when the override must be skipped.
 static bool parse_buffer_resize(const wchar_t *id, TextureOverride *override, const TextureOverrideParsePolicy &policy)
 {
@@ -366,7 +393,6 @@ static void parse_iterations(const wchar_t *id, TextureOverride *override, const
 
 bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy)
 {
-	wchar_t setting[INI_SETTINGS_BUFFER];
 	bool found;
 
 	// Priority can be used for both fuzzy resource description matching and draw context matching.
@@ -391,31 +417,7 @@ bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bo
 	override->expand_region_copy = GetIniBool(id, L"expand_region_copy", false, nullptr);
 	override->deny_cpu_read = GetIniBool(id, L"deny_cpu_read", false, nullptr);
 
-	// Draw call context matching:
-	if (GetIniStringAndLog(id, L"match_first_vertex", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_first_vertex, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_first_index", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_first_index, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_first_instance", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_first_instance, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_vertex_count", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_vertex_count, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_index_count", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_index_count, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_instance_count", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_instance_count, policy);
-		override->has_draw_context_match = true;
-	}
+	ParseDrawCallMatch(id, override, policy);
 
 	return true;
 }

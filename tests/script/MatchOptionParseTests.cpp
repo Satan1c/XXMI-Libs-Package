@@ -11,6 +11,11 @@
 #include <vector>
 
 using namespace xxmi;
+using core::DhashSource;
+using core::DrawCallCounts;
+using core::EvaluateFilter;
+using core::FilterResource;
+using core::FilterResult;
 using core::FuzzyMatch;
 using core::FuzzyMatchOp;
 using core::FuzzyMatchOperandType;
@@ -743,6 +748,99 @@ static void TestFilterSkipsUsageDefault()
 	ExpectTerm(given.Usage, FuzzyMatchOp::EQUAL, 2);
 }
 
+static FilterResult EvaluateParsed(const FilterDesc &parsed, const FilterResource &resource, const DrawCallCounts *draw = nullptr, const uint64_t dhash = 0)
+{
+	struct Probe { uint64_t value; } probe = {dhash};
+	const DhashSource source = {[](void *context, uint64_t &out) {
+		out = static_cast<Probe *>(context)->value;
+		return true;
+	}, &probe};
+	return EvaluateFilter(parsed.rules, resource, draw, FuzzyResolution(1920, 1080), source);
+}
+
+static FilterResource Texture2D(const uint32_t hash, const uint32_t width)
+{
+	FilterResource resource;
+	resource.hash = hash;
+	resource.type = core::FuzzyResourceType::TEXTURE2D;
+	resource.desc = TextureDesc();
+	resource.desc.Width = width;
+	return resource;
+}
+
+static void TestFilterHashAndDescription()
+{
+	FilterDesc parsed = ParseFilter(L"match_hash", L"deadbeef | 80000001");
+	EXPECT_FALSE(parsed.is_empty);
+	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(0x80000001u, 64)).matched);
+	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(0x80000001u, 64)).by_hash);
+	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(0xdeadbeef, 64)).matched);
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(0x1, 64)).matched);
+
+	parsed = ParseFilter(L"match_hash", L"123456789");
+	EXPECT_TRUE(parsed.rules.never_matches);
+	EXPECT_FALSE(warnings.empty());
+
+	parsed = ParseFilter(L"match_width", L"256:1024 | 4096");
+	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(1, 512)).matched);
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 2048)).matched);
+	EXPECT_FALSE(parsed.is_empty);
+	EXPECT_FALSE(parsed.rules.legacy_zero_dhash);
+
+	// Filters do not default match_usage, so an immutable texture still matches.
+	parsed = ParseFilter(L"match_format", L"BC7_UNORM | BC7_UNORM_SRGB");
+	FilterResource immutable = Texture2D(1, 64);
+	immutable.desc.Usage = 1;
+	EXPECT_TRUE(EvaluateParsed(parsed, immutable, nullptr, 0).matched);
+
+	parsed = ParseFilter(L"match_width", L"1024:256");
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 512)).matched);
+	EXPECT_FALSE(warnings.empty());
+}
+
+static void TestFilterDrawCallAndPriority()
+{
+	FilterDesc parsed = ParseFilter(L"match_index_count", L"300 | 600");
+	DrawCallCounts counts;
+	counts.IndexCount = 600;
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 64)).matched);
+	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(1, 64), &counts).matched);
+
+	parsed = ParseFilter(L"match_priority", L"5");
+	EXPECT_EQ(EvaluateParsed(parsed, Texture2D(1, 64)).priority, 5);
+	EXPECT_TRUE(parsed.rules.has_priority);
+	EXPECT_TRUE(parsed.is_empty);
+}
+
+static void TestFilterDhashList()
+{
+	FilterDesc parsed = ParseFilter(L"match_dhash", L"ff | f0f0");
+	EXPECT_EQ(parsed.match_dhash, uint64_t(0xff));
+	EXPECT_EQ(parsed.rules.dhashes.size(), size_t(2));
+	EXPECT_FALSE(parsed.is_empty);
+	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0xf0f1).matched);
+	EXPECT_EQ(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0xf0f1).dhash_distance, 1u);
+
+	parsed = ParseFilter(L"match_dhash", L"ff | xyz");
+	EXPECT_TRUE(parsed.rules.never_matches);
+	EXPECT_FALSE(warnings.empty());
+
+	// With no option, or only match_confidence, the dhash is compared against 0 as before.
+	parsed = ParseFilter(L"match_confidence", L"0.5");
+	EXPECT_TRUE(parsed.rules.legacy_zero_dhash);
+	parsed = ParseFilter(L"match_hash", L"1");
+	EXPECT_FALSE(parsed.rules.legacy_zero_dhash);
+
+	// A format is a match option like any other, so a format-only filter has no dhash condition.
+	parsed = ParseFilter(L"match_format", L"BC7_UNORM");
+	EXPECT_FALSE(parsed.rules.legacy_zero_dhash);
+	FilterResource bc7 = Texture2D(1, 64);
+	bc7.desc.Format = 98;
+	EXPECT_TRUE(EvaluateParsed(parsed, bc7, nullptr, 0xff).matched);
+	bc7.desc.Format = 28;
+	EXPECT_FALSE(EvaluateParsed(parsed, bc7, nullptr, 0).matched);
+}
+
 static TextureOverride MakeOverride(const wchar_t *section, const int priority)
 {
 	TextureOverride override;
@@ -799,5 +897,8 @@ int main()
 	TestTypeLists();
 	TestDrawCallLists();
 	TestFilterSkipsUsageDefault();
+	TestFilterHashAndDescription();
+	TestFilterDrawCallAndPriority();
+	TestFilterDhashList();
 	return 0;
 }
