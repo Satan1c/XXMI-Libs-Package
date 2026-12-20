@@ -11,6 +11,8 @@
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
+#include "Graphics/DirectX11/util.h"
+#include "Core/Text.h"
 
 #include <vector>
 
@@ -79,6 +81,34 @@ void LoadDeviceGlobals()
 	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, nullptr, GetResolutionFromNames);
 }
 
+// Room for the file names the shader code appends to these directories.
+static constexpr size_t SHADER_FILE_NAME_RESERVE = 48;
+
+// Relative values are placed under the install directory.
+// A value that is empty or too long is ignored and the default stays.
+static void LoadDirectorySetting(const wchar_t *key, wchar_t (&dest)[PATH_CAPACITY])
+{
+	wchar_t value[MAX_PATH];
+
+	if (!GetIniStringAndLog(L"Rendering", key, 0, value, MAX_PATH))
+		return;
+
+	wstring directory(xxmi::trim_trailing_spaces(value));
+	if (directory.empty()) {
+		LogOverlayW(LOG_WARNING, L"[Rendering] %ls is empty, ignoring it\n", key);
+		return;
+	}
+
+	if ((directory.size() < 2 || directory[1] != L':') && directory[0] != L'\\')
+		directory = install_path({ directory });
+
+	if (!check_path_length(directory, key, SHADER_FILE_NAME_RESERVE))
+		return;
+
+	wcscpy_s(dest, directory.c_str());
+	CreateDirectoryEnsuringAccess(dest);
+}
+
 // Cross-cluster loader: the one place a loader interleaves shaders, resources and runtime writes.
 // Source order is preserved on purpose,
 // so the writes keep their original positions among each other rather than grouping per cluster.
@@ -92,34 +122,8 @@ void LoadRenderingGlobals()
 	G->resources.dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, nullptr);
 	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, nullptr);
 
-	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->shaders.SHADER_PATH, MAX_PATH))
-	{
-		while (G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] == L' ')
-			G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] = 0;
-		if (G->shaders.SHADER_PATH[1] != ':' && G->shaders.SHADER_PATH[0] != '\\')
-		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
-			wcscat(setting, G->shaders.SHADER_PATH);
-			wcscpy(G->shaders.SHADER_PATH, setting);
-		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
-	}
-	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
-	{
-		while (G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] == L' ')
-			G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] = 0;
-		if (G->shaders.SHADER_CACHE_PATH[1] != ':' && G->shaders.SHADER_CACHE_PATH[0] != '\\')
-		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
-			wcscat(setting, G->shaders.SHADER_CACHE_PATH);
-			wcscpy(G->shaders.SHADER_CACHE_PATH, setting);
-		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->shaders.SHADER_CACHE_PATH);
-	}
+	LoadDirectorySetting(L"override_directory", G->shaders.SHADER_PATH);
+	LoadDirectorySetting(L"cache_directory", G->shaders.SHADER_CACHE_PATH);
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
 
