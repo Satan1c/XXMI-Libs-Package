@@ -67,5 +67,22 @@ int main()
 	cache.Add({ .offset = 1500, .size = 64 }, 0x2222); // page 5 now exists
 	EXPECT_EQ(cache.Get({ .offset = 1500, .size = 64 }), static_cast<uint32_t>(0x2222));
 
+	// A write to a later page of a multi-page region invalidates its hash:
+	{
+		PageVersionedCache<TestKey, TestKeyHasher> spanning;
+		spanning.Initialize(4096);
+		const TestKey region{ .offset = 0, .size = 1000 }; // pages 0-3
+		spanning.Add(region, 0xAAAA);
+		EXPECT_EQ(spanning.Get(region), static_cast<uint32_t>(0xAAAA));
+
+		spanning.Invalidate(512, 600); // page 2 only
+		EXPECT_EQ(spanning.Get(region), static_cast<uint32_t>(0));
+
+		// A write outside the region leaves it valid:
+		spanning.Add(region, 0xBBBB);
+		spanning.Invalidate(2048, 2100);
+		EXPECT_EQ(spanning.Get(region), static_cast<uint32_t>(0xBBBB));
+	}
+
 	return 0;
 }
