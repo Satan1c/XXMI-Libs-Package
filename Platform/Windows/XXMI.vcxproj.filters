@@ -451,9 +451,6 @@
     <ClCompile Include="..\..\Script\Ini\IniSettings.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Runtime\FlowControl.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Script\Expressions\ExpressionParser.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -469,37 +466,16 @@
     <ClCompile Include="..\..\Script\Ini\IniParser.cpp">
       <Filter>Configuration</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Runtime\ScriptProgram.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Core\Runtime\ScriptRuntime.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Variables\ScriptVariable.cpp">
+    <ClCompile Include="..\..\Core\Variables\Variables.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Variables\VariableStorage.cpp">
+    <ClCompile Include="..\..\Core\Expressions\Expressions.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Expressions\ExpressionNode.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Expressions\OperandNode.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Expressions\OperandRegistry.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Expressions\CoreOperands.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Expressions\Operators.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Expressions\OperatorDefinitions.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Expressions\CommandListExpression.cpp">
+    <ClCompile Include="..\..\Core\Expressions\Operands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.cpp">
@@ -562,49 +538,22 @@
     <ClCompile Include="..\..\Core\PoolIndex.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Commands\CopyCommandList.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Input\InputAction.cpp">
+    <ClCompile Include="..\..\Core\Commands\ScriptCommands.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Input\InputActions.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Overrides\Override.cpp">
+    <ClCompile Include="..\..\Core\Overrides\Overrides.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Overrides\KeyOverride.cpp">
+    <ClCompile Include="..\..\Core\Hunting\HuntingActions.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Overrides\PresetOverride.cpp">
+    <ClCompile Include="..\..\Core\BoundSlots.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Overrides\OverrideTransition.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Overrides\OverrideGlobalSave.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Hunting\HuntingToggles.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Hunting\TuneValues.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Hunting\MarkingModeCycle.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\Hunting\HuntingBuffers.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\BindHazardBarrier.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\InputLayoutHash.cpp">
-      <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Core\DrawRegionMath.cpp">
+    <ClCompile Include="..\..\Core\ResourceRegions.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp">
@@ -1057,16 +1006,10 @@
     <ClInclude Include="..\..\Script\Commands\TargetUsage.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Runtime\FlowControl.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Core\Commands\ScriptCommand.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Expressions\Expression.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Expressions\CommandListExpression.h">
+    <ClInclude Include="..\..\Core\Expressions\Expressions.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Script\Expressions\ExpressionParser.h">
@@ -1084,34 +1027,10 @@
     <ClInclude Include="..\..\Script\Ini\IniParser.h">
       <Filter>Configuration</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Runtime\ExecutionContext.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Runtime\ScriptProgram.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Core\Runtime\ScriptRuntime.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Runtime\RuntimeBackend.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Variables\ScriptVariable.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Variables\VariableStorage.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Expressions\ExpressionNode.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Expressions\OperandNode.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Expressions\OperandRegistry.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Expressions\Operators.h">
+    <ClInclude Include="..\..\Core\Variables\Variables.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\Common\GraphicsApi.h">
@@ -1162,52 +1081,22 @@
     <ClInclude Include="..\..\Core\Hash.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\FlatHashMap.h">
+    <ClInclude Include="..\..\Core\Containers.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\Common\EnumName.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\ShaderRegexText.h">
+    <ClInclude Include="..\..\Core\ShaderText.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\TextCompare.h">
+    <ClInclude Include="..\..\Core\Text.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\IniParam.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\FpsCounter.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\ConfigState.h">
+    <ClInclude Include="..\..\Core\Values.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\State\CoreState.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\FrameAnalysisState.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\HuntingState.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\PathCapacity.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\ResourceState.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\RuntimeState.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\RuntimeGlobals.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\ShaderState.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\State\TimingState.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\PoolIndex.h">
@@ -1216,55 +1105,19 @@
     <ClInclude Include="..\..\Core\FuzzyMatch.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\BindHazardBarrier.h">
+    <ClInclude Include="..\..\Core\BoundSlots.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\InputLayoutHash.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\DrawRegionMath.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\PageVersionedCache.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\SubresourceTracking.h">
+    <ClInclude Include="..\..\Core\ResourceRegions.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\SlotCacheState.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\FlowCommands.h">
+    <ClInclude Include="..\..\Core\Commands\ScriptCommands.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\RunCommands.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\IfCommand.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\CopyCommandList.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\AssignmentCommands.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\PoolVariableOperation.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\PoolCopyOperation.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\PoolRangeCopy.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\ResetPerFrameLimits.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\FilterCopy.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\ContextAction.h">
+    <ClInclude Include="..\..\Core\Commands\ResourceCommands.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11DispatchDevice.h">
@@ -1273,64 +1126,13 @@
     <ClInclude Include="..\..\Graphics\DirectX11\DrawCallInfo.h">
       <Filter>COM Wrappers</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Input\InputListener.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Input\InputCallback.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Input\InputButton.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Input\InputAction.h">
-      <Filter>Core</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Core\Input\InputActions.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Overrides\OverrideTypes.h">
+    <ClInclude Include="..\..\Core\Overrides\Overrides.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Overrides\Override.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Overrides\KeyOverride.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Overrides\PresetOverride.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Overrides\OverrideTransition.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Overrides\OverrideGlobalSave.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Overrides\ShaderOverride.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Overrides\TextureOverride.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Hunting\HuntingGate.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Hunting\HuntingToggles.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Hunting\TuneValues.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Hunting\MarkingModeCycle.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Hunting\HuntingBuffers.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Hunting\SelectionCycle.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Hunting\VisitedBuffers.h">
+    <ClInclude Include="..\..\Core\Hunting\HuntingActions.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h">

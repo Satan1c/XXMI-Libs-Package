@@ -44,36 +44,20 @@ target_compile_features(xxmi_portable INTERFACE cxx_std_20)
 add_library(xxmi_core STATIC
   Core/Hash.cpp
   Core/PoolIndex.cpp
-  Core/Commands/CopyCommandList.cpp
-  Core/BindHazardBarrier.cpp
-  Core/InputLayoutHash.cpp
-  Core/DrawRegionMath.cpp
+  Core/Commands/ScriptCommands.cpp
+  Core/BoundSlots.cpp
+  Core/ResourceRegions.cpp
   Core/FuzzyMatch.cpp
-  Core/Input/InputAction.cpp
   Core/Input/InputActions.cpp
-  Core/Overrides/Override.cpp
-  Core/Overrides/KeyOverride.cpp
-  Core/Overrides/PresetOverride.cpp
-  Core/Overrides/OverrideTransition.cpp
-  Core/Overrides/OverrideGlobalSave.cpp
-  Core/Hunting/HuntingToggles.cpp
-  Core/Hunting/TuneValues.cpp
-  Core/Hunting/MarkingModeCycle.cpp
-  Core/Hunting/HuntingBuffers.cpp)
+  Core/Overrides/Overrides.cpp
+  Core/Hunting/HuntingActions.cpp)
 target_link_libraries(xxmi_core PUBLIC xxmi_portable)
 
 add_library(xxmi_script STATIC
-  Core/Runtime/ScriptProgram.cpp
   Core/Runtime/ScriptRuntime.cpp
-  Core/Variables/ScriptVariable.cpp
-  Core/Variables/VariableStorage.cpp
-  Core/Expressions/ExpressionNode.cpp
-  Core/Expressions/OperandNode.cpp
-  Core/Expressions/OperandRegistry.cpp
-  Core/Expressions/CoreOperands.cpp
-  Core/Expressions/Operators.cpp
-  Core/Expressions/OperatorDefinitions.cpp
-  Core/Expressions/CommandListExpression.cpp
+  Core/Variables/Variables.cpp
+  Core/Expressions/Expressions.cpp
+  Core/Expressions/Operands.cpp
   Script/Commands/CommandRegistry.cpp
   Script/Commands/ArgumentReader.cpp
   Script/Commands/ExpressionParse.cpp
@@ -108,7 +92,6 @@ add_library(xxmi_script STATIC
   Script/Ini/IniIncludes.cpp
   Script/Ini/IniExpressions.cpp
   Script/Ini/IniSettings.cpp
-  Core/Runtime/FlowControl.cpp
   Script/Expressions/ExpressionParser.cpp
   Script/Expressions/ExpressionLexer.cpp
   Script/Expressions/ExpressionGrammar.cpp

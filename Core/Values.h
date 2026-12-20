@@ -1,0 +1,130 @@
+#pragma once
+
+#include <type_traits>
+#include <cstddef>
+#include <cstdint>
+
+namespace xxmi::core {
+
+// Portable stand-in for DirectX::XMFLOAT4, so Core state needs no DirectXMath.
+// The backend copies arrays of it into GPU buffers byte for byte:
+// Graphics/DirectX11/globals.h asserts it matches XMFLOAT4.
+struct Float4
+{
+	float x;
+	float y;
+	float z;
+	float w;
+};
+
+static_assert(sizeof(Float4) == 4 * sizeof(float));
+static_assert(alignof(Float4) == alignof(float));
+static_assert(std::is_standard_layout_v<Float4>);
+static_assert(std::is_trivially_copyable_v<Float4>);
+
+}
+
+// IniParam name parsing ("x", "y7", "w12") and the param-slot model.
+// Replaces the DirectX::XMFLOAT4::* member-pointer addressing from Graphics/DirectX11/util.h ParseIniParamName with a plain float index.
+//
+// Storage layout: float slot = param_idx * 4 + component (0=x, 1=y, 2=z, 3=w),
+// so G->iniParams[i].x == ini_params[slot_of(OverrideParam(i, X))].
+
+
+namespace xxmi::core {
+
+struct IniParamComponent {
+	enum class Type { INVALID = -1, X, Y, Z, W };
+
+	static int IndexOf(const Type t) { return static_cast<int>(t); }
+	static char CharOf(const Type t) { return "xyzw"[static_cast<int>(t)]; }
+	static Type FromChar(const wchar_t c)
+	{
+		if (c == L'x' || c == L'X')
+			return Type::X;
+		if (c == L'y' || c == L'Y')
+			return Type::Y;
+		if (c == L'z' || c == L'Z')
+			return Type::Z;
+		if (c == L'w' || c == L'W')
+			return Type::W;
+		return Type::INVALID;
+	}
+};
+
+struct IniParamRef
+{
+	int idx;
+	IniParamComponent::Type component;
+
+	IniParamRef() : idx(0), component(IniParamComponent::Type::INVALID) {}
+
+	IniParamRef(const int idx, const IniParamComponent::Type component) :
+		idx(idx),
+		component(component)
+	{}
+
+	[[nodiscard]] char chr() const
+	{
+		return IniParamComponent::CharOf(component);
+	}
+
+	// Flat index into std::vector<float> storage laid out XMFLOAT4-style
+	// (4 components per param):
+	[[nodiscard]] size_t slot() const
+	{
+		return static_cast<size_t>(idx) * 4 + static_cast<size_t>(IniParamComponent::IndexOf(component));
+	}
+};
+
+inline bool operator<(const IniParamRef &lhs, const IniParamRef &rhs)
+{
+	if (lhs.idx != rhs.idx)
+		return lhs.idx < rhs.idx;
+	return IniParamComponent::IndexOf(lhs.component) < IniParamComponent::IndexOf(rhs.component);
+}
+
+// Parses the name of one of the IniParam constants: x, y, z, w, x1, y1, ...,
+// z7, w7. Mirrors the swscanf_s("%lc%n%u%n") original exactly:
+// a single component letter, then optional whitespace,
+// '+' and unsigned digits to the end of the string; anything else
+// (a second letter, a stray sign, a leftover character) fails.
+// The index accumulates in uint32_t like %u does,
+// so a 32-bit wrap matches the original's stored int;
+// indices above INT_MAX only ever came from overflowed %u and reserve no realistic amount of IniParams.
+inline bool ParseIniParamName(const wchar_t *name, IniParamRef *out)
+{
+	const IniParamComponent::Type t = IniParamComponent::FromChar(name[0]);
+	if (t == IniParamComponent::Type::INVALID)
+		return false;
+
+	const wchar_t *p = name + 1;
+
+	// Letter only, no index:
+	if (*p == 0) {
+		*out = IniParamRef(0, t);
+		return true;
+	}
+
+	// swscanf %u skips leading whitespace and accepts a leading '+':
+	while (*p == L' ' || *p == L'\t')
+		p++;
+	if (*p == L'+')
+		p++;
+
+	// Unsigned digits to the end of the string:
+	if (*p == 0)
+		return false;
+
+	uint32_t idx = 0;
+	for (; *p; p++) {
+		if (*p < L'0' || *p > L'9')
+			return false;
+		idx = idx * 10 + (*p - L'0');
+	}
+
+	*out = IniParamRef(static_cast<int>(idx), t);
+	return true;
+}
+
+}

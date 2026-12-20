@@ -1,0 +1,207 @@
+#pragma once
+
+#include <cstdint>
+#include <algorithm>
+#include <vector>
+
+// Core/DrawRegionMath.h
+
+// VB/IB region math moved from Graphics/DirectX11/Resources/ResourceHash.cpp
+// (GetVertexBufferRegionOffset:2712, GetIndexBufferRegionOffset:2718,
+// GetVertexBufferRegionSize:2727, GetIndexBufferRegionSize:2738).
+// Pure math on the draw-call count fields;
+// DXGI_FORMAT collapses to the single comparison the code makes
+// (R32_UINT -> stride 4, else 2).
+
+
+namespace xxmi {
+
+// The DrawCallInfo fields the region math reads:
+struct DrawRegionInfo {
+	uint32_t VertexCount = 0;
+	uint32_t IndexCount = 0;
+	uint32_t FirstVertex = 0;
+	uint32_t FirstIndex = 0;
+};
+
+uint32_t GetVertexBufferRegionOffset(uint32_t stride, const DrawRegionInfo &call_info, uint32_t byte_offset);
+uint32_t GetIndexBufferRegionOffset(bool is_r32_uint, const DrawRegionInfo &call_info, uint32_t byte_offset);
+uint32_t GetVertexBufferRegionSize(uint32_t stride, const DrawRegionInfo &call_info);
+uint32_t GetIndexBufferRegionSize(bool is_r32_uint, const DrawRegionInfo &call_info);
+
+}
+
+// Core/SubresourceTracking.h
+
+// Subresource-generation tracking moved from Graphics/DirectX11/Resources/ResourceHash.cpp.
+// Pure vector/index logic; D3D11CalcSubresource is inlined as the formula
+// (MipSlice + ArraySlice * MipLevels). FindOptimalMip stays in the backend
+// (needs D3D11_TEXTURE2D_DESC).
+
+
+namespace xxmi {
+
+class SubresourceTracking
+{
+public:
+	void InitializeSubresourceTracking(const uint32_t mipLevels, const uint32_t arraySize, const bool dataUploaded)
+	{
+		mip_levels = mipLevels;
+		array_size = arraySize;
+
+		resource_generation = 0;
+
+		const uint32_t subresource_count = mipLevels * arraySize;
+
+		subresource_generations.assign(subresource_count, 0);
+
+		if (dataUploaded && subresource_count > 0) {
+			// Treat initial data as one resource-generation event:
+			++resource_generation;
+			std::ranges::fill(subresource_generations, resource_generation);
+		}
+	}
+
+	void ProcessSubresourceUpdate(const uint32_t subresource, const bool fullSubresource, const bool discard)
+	{
+		if (mip_levels == 0 || subresource >= subresource_generations.size())
+			return;
+
+		const bool wasInitialized = subresource_generations[subresource] != 0;
+
+		// Every update/discard is a new generation event. Never reset:
+		++resource_generation;
+
+		// With discard, previous contents are no longer guaranteed:
+		if (discard)
+			std::ranges::fill(subresource_generations, 0);
+
+		// A full upload initializes the destination subresource.
+		// A partial non-discard update preserves initialization only if the subresource was already initialized:
+		if (fullSubresource || (!discard && wasInitialized))
+			subresource_generations[subresource] = resource_generation;
+	}
+
+	void ProcessResourceCopy(const SubresourceTracking *srcInfo)
+	{
+		if (mip_levels == 0)
+			return;
+
+		// A CopyResource operation is one generation event for the destination:
+		++resource_generation;
+
+		const size_t count = subresource_generations.size();
+
+		// If the source isn't tracked, or its layout doesn't match,
+		// we cannot reliably determine which destination subresources are valid:
+		if (!srcInfo ||
+			srcInfo->mip_levels != mip_levels ||
+			srcInfo->array_size != array_size ||
+			srcInfo->subresource_generations.size() != count)
+		{
+			std::ranges::fill(subresource_generations, 0);
+		}
+		else
+		{
+			// Copy initialization state, not generation numbers:
+			for (size_t i = 0; i < count; ++i) {
+				subresource_generations[i] = srcInfo->subresource_generations[i] != 0 ? resource_generation : 0;
+			}
+		}
+	}
+
+	void ProcessSubresourceCopy(const uint32_t dstSubresource, const bool sourceInitialized,
+			const bool fullDestinationSubresource, const bool discard)
+	{
+		if (mip_levels == 0 || dstSubresource >= subresource_generations.size())
+			return;
+
+		const bool wasInitialized = IsSubresourceUploaded(dstSubresource);
+
+		// One generation event per copy operation:
+		++resource_generation;
+
+		// Discard can invalidate contents outside the copied region:
+		if (discard)
+			std::ranges::fill(subresource_generations, 0);
+
+		if (sourceInitialized && (fullDestinationSubresource || (!discard && wasInitialized)))
+			subresource_generations[dstSubresource] = resource_generation;
+		else if (!sourceInitialized)
+			subresource_generations[dstSubresource] = 0;
+	}
+
+	void ProcessGenerateMips(const uint32_t mostDetailedMip, uint32_t viewMipLevels,
+			const uint32_t firstArraySlice, uint32_t viewArraySize)
+	{
+		if (mip_levels == 0 ||
+			mostDetailedMip >= mip_levels ||
+			firstArraySlice >= array_size)
+			return;
+
+		// UINT_MAX means all remaining mip levels / array slices:
+		const uint32_t availableMips = mip_levels - mostDetailedMip;
+		const uint32_t availableSlices = array_size - firstArraySlice;
+
+		viewMipLevels = viewMipLevels == UINT32_MAX ? availableMips : (std::min)(viewMipLevels, availableMips);
+
+		viewArraySize = viewArraySize == UINT32_MAX ? availableSlices : (std::min)(viewArraySize, availableSlices);
+
+		// Nothing to generate if the view contains only one mip:
+		if (viewMipLevels <= 1 || viewArraySize == 0)
+			return;
+
+		// One generation event for the entire GenerateMips operation:
+		++resource_generation;
+
+		for (uint32_t slice = firstArraySlice; slice < firstArraySlice + viewArraySize; ++slice)
+		{
+			const uint32_t sourceSubresource = CalcSubresource(mostDetailedMip, slice, mip_levels);
+
+			// Generated mips are only considered initialized when their source mip was already initialized:
+			const bool sourceInitialized = subresource_generations[sourceSubresource] != 0;
+
+			// The source mip itself is unchanged:
+			for (uint32_t mip = mostDetailedMip + 1; mip < mostDetailedMip + viewMipLevels; ++mip)
+			{
+				const uint32_t subresource = CalcSubresource(mip, slice, mip_levels);
+				subresource_generations[subresource] = sourceInitialized ? resource_generation : 0;
+			}
+		}
+	}
+
+	[[nodiscard]] bool IsSubresourceUploaded(const uint32_t subresource) const
+	{
+		return subresource < subresource_generations.size() && subresource_generations[subresource] != 0;
+	}
+
+	[[nodiscard]] uint32_t GetSubresourceIndex(const uint32_t mip, const uint32_t arraySlice = 0) const
+	{
+		// Out-of-range inputs return UINT_MAX.
+		if (mip >= mip_levels || arraySlice >= array_size)
+			return UINT32_MAX;
+
+		return CalcSubresource(mip, arraySlice, mip_levels);
+	}
+
+	[[nodiscard]] uint64_t GetSubresourceGeneration(const uint32_t subresource) const
+	{
+		return subresource < subresource_generations.size() ? subresource_generations[subresource] : 0;
+	}
+
+	// D3D11CalcSubresource inlined: MipSlice + ArraySlice * MipLevels.
+	static uint32_t CalcSubresource(const uint32_t mipSlice, const uint32_t arraySlice, const uint32_t mipLevels)
+	{
+		return mipSlice + arraySlice * mipLevels;
+	}
+
+	// 64-bit to match the backend fields this replaces:
+	// resource_generation is compared against dhash_generation and feeds FindOptimalMip.
+	// Do not narrow to 32 bits.
+	uint32_t mip_levels = 0;
+	uint32_t array_size = 0;
+	uint64_t resource_generation = 0;
+	std::vector<uint64_t> subresource_generations;
+};
+
+}
