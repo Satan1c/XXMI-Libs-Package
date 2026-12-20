@@ -278,3 +278,98 @@ void LoadDecompilerGlobals()
 	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
 }
+
+// The overlay is the only channel that works without a log file;
+// the debugger line covers a game that is run without one shown.
+static void WarnLogOpenFailed(const wchar_t *logFilename, const int err)
+{
+	IniWarningW(L"Cannot open log file, logging disabled\n - %ls (errno %d)\n", logFilename, err);
+
+	wchar_t debug_line[MAX_PATH + 64];
+	swprintf_s(debug_line, ARRAYSIZE(debug_line), L"3DMigoto: cannot open log file %ls (errno %d)\n", logFilename, err);
+	OutputDebugStringW(debug_line);
+}
+
+// The ini sections are not parsed yet, so the value goes through the shared bool parser from a one-key stand-in.
+// An empty or missing value is left out: both resolve to the default.
+bool ReadEarlyIniBool(const wchar_t *section, const wchar_t *key, const bool def, const wchar_t *iniFile)
+{
+	wchar_t value[MAX_PATH] = { 0 };
+	GetPrivateProfileString(section, key, L"", value, MAX_PATH, iniFile);
+
+	if (value[0] == L'\0')
+		return def;
+
+	RegisterIniHostPolicy();
+
+	IniSections early_sections;
+	early_sections[section].kv_map[key] = value;
+
+	return xxmi::host::GetIniBool(early_sections, section, key, def, nullptr, false);
+}
+
+// The only place that raises gLogVerbosity: an enabled level is never visible while LogFile is null.
+// The header, banner and buffering belong to opening the file, so a later level change leaves them alone.
+void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bool unbuffered)
+{
+	if (level == LogVerbosity::INVALID)
+		level = LogVerbosity::DISABLED;
+
+	bool opened = false;
+	int unbuffered_result = 0;
+	if (level != LogVerbosity::DISABLED && !LogFile)
+	{
+		LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+		if (!LogFile)
+		{
+			WarnLogOpenFailed(logFilename, errno);
+			level = LogVerbosity::DISABLED;
+		}
+		else
+		{
+			opened = true;
+
+			// setvbuf is only defined before the first write to the stream.
+			if (unbuffered)
+				unbuffered_result = setvbuf(LogFile, nullptr, _IONBF, 0);
+		}
+	}
+
+	// Published only after the open and setvbuf, so a thread that sees the level also sees a usable stream.
+	gLogVerbosity = level;
+
+	if (opened)
+	{
+		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
+
+		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
+		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
+		GetModuleFileName(nullptr, exe_path, MAX_PATH);
+
+		LogWarning("Game path: %S\n", exe_path);
+		LogWarning("3DMigoto path: %S\n\n", our_path);
+
+		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+
+		LogInfo("[Logging]\n");
+		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
+
+		// Unbuffered logging removes the need for fflush calls and makes active files easy to open.
+		if (unbuffered)
+		{
+			LogInfo("    unbuffered return: %d\n", unbuffered_result);
+		}
+	}
+
+	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
+}
+
+// The early read only sees d3dx.ini, so an included ini's override is applied here.
+void ApplyIncludedLogLevel(const wchar_t *logFilename)
+{
+	bool found = false;
+	const LogVerbosity level = GetIniEnumClass(L"Logging", L"log_level", LogVerbosity::INVALID, &found, LogVerbosityNames);
+
+	if (found && level != gLogVerbosity)
+		ApplyLogVerbosity(level, logFilename, GetIniBool(L"Logging", L"unbuffered", false, nullptr));
+}

@@ -384,83 +384,43 @@ void LoadConfigFile()
 
 	// [Logging]
 
-	gLogVerbosity = LogVerbosity::INVALID;
+	LogVerbosity early_level = LogVerbosity::INVALID;
 
 	// GetPrivateProfileString is used because we need to initialize LogFile before using GetIni* helpers.
 	static wchar_t log_level[MAX_PATH] = { 0 };
 	GetPrivateProfileString(L"Logging", L"log_level", L"", log_level, MAX_PATH, iniFile);
 	const bool log_level_specified = log_level[0] != L'\0';
 
-	bool init_log_file = false;
 	if (log_level_specified)
 	{
 		// New: `log_level` takes precedence over legacy options.
-		gLogVerbosity = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
-		if (gLogVerbosity != LogVerbosity::INVALID)
-		{
-			init_log_file = gLogVerbosity != LogVerbosity::DISABLED;
-		}
+		early_level = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
 	}
 
-	if (gLogVerbosity == LogVerbosity::INVALID)
+	if (early_level == LogVerbosity::INVALID)
 	{
 		// Handle legacy `calls` option.
 		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile);
 		if (log_calls)
 		{
-			init_log_file = true;  // `calls` option historically toggles logging.
-			gLogVerbosity = LogVerbosity::INFO;
+			early_level = LogVerbosity::INFO;  // `calls` option historically toggles logging.
 		}
 
 		// Handle legacy `debug` option.
 		const bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile);
 		if (log_debug && log_calls)  // `debug` option historically relies on `calls = 1` set.
 		{
-			gLogVerbosity = LogVerbosity::DEBUG;
+			early_level = LogVerbosity::DEBUG;
 		}
 	}
 
-	if (init_log_file)
-	{
-		if (!LogFile)
-			LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
-
-		if (!LogFile)
-			gLogVerbosity = LogVerbosity::DISABLED;
-	}
-
-	if (gLogVerbosity == LogVerbosity::INVALID)
-		gLogVerbosity = LogVerbosity::DISABLED;
-
-	if (gLogVerbosity != LogVerbosity::DISABLED)
-	{
-		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
-
-		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
-		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
-		GetModuleFileName(nullptr, exe_path, MAX_PATH);
-
-		LogWarning("Game path: %S\n", exe_path);
-		LogWarning("3DMigoto path: %S\n\n", our_path);
-
-		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
-
-		LogInfo("[Logging]\n");
-		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
-	}
-
-	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
+	// Only d3dx.ini is readable before the ini is parsed.
+	// gLogVerbosity still has its old value here, which is only enabled while the file is open,
+	// so the log policy behind the bool read cannot write to a null file.
+	ApplyLogVerbosity(early_level, logFilename, ReadEarlyIniBool(L"Logging", L"unbuffered", false, iniFile));
 
 	ParseIniFile(iniFile);
 	InsertBuiltInIniSections();
-
-	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
-	// to open active files.
-	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, nullptr))
-	{
-		const int unbuffered = setvbuf(LogFile, nullptr, _IONBF, 0);
-		LogInfo("    unbuffered return: %d\n", unbuffered);
-	}
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
 	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, nullptr))
@@ -497,6 +457,8 @@ void LoadConfigFile()
 		ParseIncludedIniFiles();
 		// User config is loaded very last to allow it to override all other ini files.
 		ParsePersistentSettings();
+
+		ApplyIncludedLogLevel(logFilename);
 	}
 
 	// [System]
