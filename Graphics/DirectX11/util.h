@@ -221,15 +221,15 @@ static wstring lookup_enum_bit_names(EnumName_t<const wchar_t*, T2> const *enum_
 	T2 remaining = val;
 
 	for (; enum_names->name; enum_names++) {
-		if ((T2)(val & enum_names->val) == enum_names->val) {
+		if (static_cast<T2>(val & enum_names->val) == enum_names->val) {
 			if (!ret.empty())
 				ret += L' ';
 			ret += enum_names->name;
-			remaining = (T2)(remaining & (T2)~enum_names->val);
+			remaining = static_cast<T2>(remaining & static_cast<T2>(~enum_names->val));
 		}
 	}
 
-	if (remaining != (T2)0) {
+	if (remaining != static_cast<T2>(0)) {
 		wchar_t buf[20];
 		wsprintf(buf, L"%x", remaining);
 		if (!ret.empty())
@@ -513,7 +513,7 @@ static string GetShaderModel(const void *pShaderBytecode, size_t bytecodeLength)
 		return "";
 
 	// Read shader model. This is the first not commented line.
-	char *pos = (char *)asmText.data();
+	char *pos = const_cast<char *>(asmText.data());
 	char *end = pos + asmText.size();
 	while ((pos[0] == '/' || pos[0] == '\n') && pos < end)
 	{

@@ -121,7 +121,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 	}
 
 	// Convert the HANDLE into a file descriptor.
-	fd = _open_osfhandle((intptr_t)fh, osf_flags);
+	fd = _open_osfhandle(reinterpret_cast<intptr_t>(fh), osf_flags);
 	if (fd == -1) {
 		CloseHandle(fh);
 		return EIO;
@@ -385,12 +385,12 @@ float get_effective_dpi()
 		// available fall back to other methods to get the DPI.
 		const HMODULE libShcore = LoadLibraryA("Shcore.dll");
 		if (libShcore) {
-			fnGetDpiForMonitor = (tGetDpiForMonitor)GetProcAddress(libShcore, "GetDpiForMonitor");
-			fnGetProcessDpiAwareness = (tGetProcessDpiAwareness)GetProcAddress(libShcore, "GetProcessDpiAwareness");
+			fnGetDpiForMonitor = reinterpret_cast<tGetDpiForMonitor>(GetProcAddress(libShcore, "GetDpiForMonitor"));
+			fnGetProcessDpiAwareness = reinterpret_cast<tGetProcessDpiAwareness>(GetProcAddress(libShcore, "GetProcessDpiAwareness"));
 		}
 		const HMODULE libUser32 = LoadLibraryA("user32.dll");
 		if (libUser32)
-			fnSetThreadDpiAwarenessContext = (tSetThreadDpiAwarenessContext)GetProcAddress(libUser32, "SetThreadDpiAwarenessContext");
+			fnSetThreadDpiAwarenessContext = reinterpret_cast<tSetThreadDpiAwarenessContext>(GetProcAddress(libUser32, "SetThreadDpiAwarenessContext"));
 		if (!fnGetDpiForMonitor)
 			LogInfo("Obsolete Windows version, GetDpiForMonitor() unavailable, falling back to reporting effective_dpi as 96\n");
 		else if (!fnSetThreadDpiAwarenessContext)
@@ -441,7 +441,7 @@ float get_effective_dpi()
 		fnGetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &x, &y);
 		if (fnSetThreadDpiAwarenessContext)
 			fnSetThreadDpiAwarenessContext(old);
-		fret = (float)x;
+		fret = static_cast<float>(x);
 	}
 
 	// Fallback for Win 7: Just return 96, which is the effective DPI Windows

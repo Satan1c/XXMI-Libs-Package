@@ -70,7 +70,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 			// If we did want to do better here we could return a wrapper object when the game creates the original shader,
 			// and manage original/replaced/reverted/etc from there.
 			//   -DSS
-			repl_shader = (ID3D11Shader*)it->second.replacement;
+			repl_shader = static_cast<ID3D11Shader*>(it->second.replacement);
 		}
 
 		if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
@@ -78,7 +78,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 			if (G->hunting.marking_mode == MarkingMode::ORIGINAL || !G->hunting.fix_enabled) {
 				ShaderReplacementMap::iterator j = lookup_original_shader(pShader);
 				if ((selectedShader == *currentShaderHash || !G->hunting.fix_enabled) && j != G->shaders_d3d11.mOriginalShaders.end()) {
-					repl_shader = (ID3D11Shader*)j->second;
+					repl_shader = static_cast<ID3D11Shader*>(j->second);
 				}
 			}
 		}
@@ -465,12 +465,12 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 			if (isPixelShader) {
 				ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentPixelShaderHandle);
 				if (i != G->shaders_d3d11.mOriginalShaders.end())
-					data->oldPixelShader = SwitchPSShader((ID3D11PixelShader*)i->second);
+					data->oldPixelShader = SwitchPSShader(static_cast<ID3D11PixelShader*>(i->second));
 			}
 			else {
 				ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentVertexShaderHandle);
 				if (i != G->shaders_d3d11.mOriginalShaders.end())
-					data->oldVertexShader = SwitchVSShader((ID3D11VertexShader*)i->second);
+					data->oldVertexShader = SwitchVSShader(static_cast<ID3D11VertexShader*>(i->second));
 			}
 		}
 	}

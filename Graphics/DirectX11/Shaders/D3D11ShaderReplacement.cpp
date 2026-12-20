@@ -977,7 +977,7 @@ static const char* hash_whitelisted_sections[] = {
 
 static uint32_t hash_shader_bytecode(struct dxbc_header *header, SIZE_T BytecodeLength)
 {
-	uint32_t *offsets = (uint32_t*)((char*)header + sizeof(struct dxbc_header));
+	uint32_t *offsets = reinterpret_cast<uint32_t*>(reinterpret_cast<char*>(header) + sizeof(struct dxbc_header));
 	struct section_header *section;
 	unsigned i, j;
 	uint32_t hash = 0;
@@ -992,7 +992,7 @@ static uint32_t hash_shader_bytecode(struct dxbc_header *header, SIZE_T Bytecode
 
 		for (j = 0; j < ARRAYSIZE(hash_whitelisted_sections); j++) {
 			if (!strncmp(section->signature, hash_whitelisted_sections[j], 4))
-				hash = crc32c_hw(hash, (char*)section + sizeof(struct section_header), section->size);
+				hash = crc32c_hw(hash, reinterpret_cast<char*>(section) + sizeof(struct section_header), section->size);
 		}
 	}
 
@@ -1002,7 +1002,7 @@ static uint32_t hash_shader_bytecode(struct dxbc_header *header, SIZE_T Bytecode
 static UINT64 hash_shader(const void *pShaderBytecode, SIZE_T BytecodeLength)
 {
 	UINT64 hash = 0;
-	struct dxbc_header *header = (struct dxbc_header *)pShaderBytecode;
+	struct dxbc_header *header = static_cast<struct dxbc_header *>(const_cast<void *>(pShaderBytecode));
 
 	if (BytecodeLength < sizeof(struct dxbc_header))
 		goto fnv;
@@ -1022,7 +1022,7 @@ fnv:
 			// Endian bug: _byteswap_uint64 is unconditional,
 			// but I don't want to pull in all of winsock just for ntohl,
 			// and since we are only targetting x86... meh.
-			hash = _byteswap_uint64(header->hash[0] | (UINT64)header->hash[1] << 32);
+			hash = _byteswap_uint64(header->hash[0] | static_cast<UINT64>(header->hash[1]) << 32);
 			LogInfo("  Embedded hash = %016I64x\n", hash);
 			break;
 

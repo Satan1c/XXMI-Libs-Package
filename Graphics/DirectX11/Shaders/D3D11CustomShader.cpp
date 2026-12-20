@@ -94,7 +94,7 @@ static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3
 		goto err_close;
 	}
 
-	if (!ReadFile(f_cache, (*ppBytecode)->GetBufferPointer(), (DWORD)(*ppBytecode)->GetBufferSize(), &readsize, 0)
+	if (!ReadFile(f_cache, (*ppBytecode)->GetBufferPointer(), static_cast<DWORD>((*ppBytecode)->GetBufferSize()), &readsize, 0)
 			|| readsize != filesize) {
 		LogInfo("    Error reading cached shader\n");
 		goto err_free;
@@ -214,9 +214,9 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	// addition preprocessor defines), make the cache filename unique for each possible combination
 	ext = wcsrchr(wpath, L'.');
 	if (ext > wcsrchr(wpath, L'\\'))
-		swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", (int)(ext - wpath), wpath, shaderModel, (UINT)compile_flags);
+		swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", static_cast<int>(ext - wpath), wpath, shaderModel, static_cast<UINT>(compile_flags));
 	else
-		swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, (UINT)compile_flags);
+		swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, static_cast<UINT>(compile_flags));
 
 	GetFileTime(f, nullptr, nullptr, &timestamp);
 	if (load_cached_shader(timestamp, cache_path, ppBytecode)) {
@@ -246,7 +246,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 		MigotoIncludeHandler include_handler(apath);
 		hr = D3DCompile(srcData.data(), srcDataSize, apath, macros,
 			G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
-			"main", shaderModel, (UINT)compile_flags, 0, ppBytecode, &pErrorMsgs);
+			"main", shaderModel, static_cast<UINT>(compile_flags), 0, ppBytecode, &pErrorMsgs);
 	}
 
 	if (pErrorMsgs) {
@@ -345,9 +345,9 @@ void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
 // while bits that are set to 1 will be copied from the source buffer.
 static void memcpy_masked_merge(void *dest, void *src, void *mask, size_t n)
 {
-	char *c_dest = (char*)dest;
-	char *c_src = (char*)src;
-	char *c_mask = (char*)mask;
+	char *c_dest = static_cast<char*>(dest);
+	char *c_src = static_cast<char*>(src);
+	char *c_mask = static_cast<char*>(mask);
 	size_t i;
 
 	for (i = 0; i < n; i++)

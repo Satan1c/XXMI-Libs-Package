@@ -436,7 +436,7 @@ void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
 	ID3D11Resource **resource = nullptr;
 
 	if (call_info) {
-		resource = (ID3D11Resource**)call_info->indirect_buffer;
+		resource = reinterpret_cast<ID3D11Resource**>(call_info->indirect_buffer);
 		event_type = call_info->type == DrawCall::Dispatch || call_info->type == DrawCall::DispatchIndirect
 			? GraphicsEventType::Dispatch : GraphicsEventType::Draw;
 	}

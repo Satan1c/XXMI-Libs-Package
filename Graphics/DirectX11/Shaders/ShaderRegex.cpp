@@ -359,12 +359,12 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 	// CASELESS is for compatibility with d3dcompiler_46 & 47 without
 	// having to always remember to account for the dcl_constantbuffer
 	// differences:
-	regex = pcre2_compile((PCRE2_SPTR)pattern->c_str(),
+	regex = pcre2_compile(reinterpret_cast<PCRE2_SPTR>(pattern->c_str()),
 			pattern->length(), // or PCRE2_ZERO_TERMINATED
 			PCRE2_CASELESS | PCRE2_MULTILINE,
 			&err, &err_off, nullptr);
 	if (!regex) {
-		log_pcre2_error_nonl(err, "  WARNING: PCRE2 regex compilation failed at offset %u", (unsigned)err_off);
+		log_pcre2_error_nonl(err, "  WARNING: PCRE2 regex compilation failed at offset %u", static_cast<unsigned>(err_off));
 		return false;
 	}
 
@@ -378,7 +378,7 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 
 	static_assert(PCRE2_CODE_UNIT_WIDTH == 8, "Need to fix name table parsing for non-8bit pcre2");
 	for (i = 0; i < name_table_count; i++)
-		named_capture_groups.insert(std::string((char*)(name_table + name_table_entry_size*i + 2)));
+		named_capture_groups.insert(std::string(reinterpret_cast<const char*>(name_table + name_table_entry_size*i + 2)));
 
 	return true;
 }
@@ -490,7 +490,7 @@ bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_reg
 			(PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0,
 			options | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH,
 			match_data, nullptr,
-			(PCRE2_SPTR)replace_copy.c_str(), replace_copy.length(),
+			reinterpret_cast<PCRE2_SPTR>(replace_copy.c_str()), replace_copy.length(),
 			buf, &output_size);
 
 	if (rc == PCRE2_ERROR_NOMEMORY) {
@@ -507,7 +507,7 @@ bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_reg
 				(PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0,
 				options, // No PCRE2_SUBSTITUTE_OVERFLOW_LENGTH this time
 				match_data, nullptr,
-				(PCRE2_SPTR)replace_copy.c_str(), replace_copy.length(),
+				reinterpret_cast<PCRE2_SPTR>(replace_copy.c_str()), replace_copy.length(),
 				buf, &output_size);
 	}
 
@@ -518,7 +518,7 @@ bool ShaderRegexPattern::patch(std::string *asm_text, ShaderRegexTemps *temp_reg
 		goto out_free;
 	}
 
-	*asm_text = (char*)buf;
+	*asm_text = reinterpret_cast<char*>(buf);
 	patch = true;
 
 out_free:
@@ -880,7 +880,7 @@ bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* 
 	const uint32_t* chunkOffsets = reinterpret_cast<const uint32_t*>(ptr);
 
 	// Iterate chunks backwards (same as disassembler)
-	for (int32_t i = (int32_t)numChunks - 1; i >= 0; --i)
+	for (int32_t i = static_cast<int32_t>(numChunks) - 1; i >= 0; --i)
 	{
 		uint32_t offset = chunkOffsets[i];
 
