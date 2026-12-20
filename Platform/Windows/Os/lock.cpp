@@ -109,7 +109,7 @@ static void dump_stack_trace()
 		 && GetModuleFileName(module, path, MAX_PATH)
 		 && GetModuleInformation(GetCurrentProcess(), module, &mod_info, sizeof(MODULEINFO))) {
 			LogInfo("%04x: %S+0x%"PRIxPTR"\n",
-					GetCurrentThreadId(), path, trace[i] - (uintptr_t)mod_info.lpBaseOfDll);
+					GetCurrentThreadId(), path, trace[i] - reinterpret_cast<uintptr_t>(mod_info.lpBaseOfDll));
 		} else {
 			LogInfo("%04x: 0x%"PRIxPTR"\n",
 					GetCurrentThreadId(), trace[i]);
@@ -135,7 +135,7 @@ static void log_held_locks(LockStack &held_locks, std::vector<LockStack> &other_
 			 && GetModuleFileName(module, path, MAX_PATH)
 			 && GetModuleInformation(GetCurrentProcess(), module, &mod_info, sizeof(MODULEINFO))) {
 				LogInfo("%04x: EnterCriticalSection(%s) %S+0x%"PRIxPTR"\n",
-						GetCurrentThreadId(), lock_name(info->lock, buf), path, info->ret - (uintptr_t)mod_info.lpBaseOfDll);
+						GetCurrentThreadId(), lock_name(info->lock, buf), path, info->ret - reinterpret_cast<uintptr_t>(mod_info.lpBaseOfDll));
 			} else {
 				LogInfo("%04x: EnterCriticalSection(%s) 0x%"PRIxPTR"\n",
 						GetCurrentThreadId(), lock_name(info->lock, buf), info->ret);
@@ -157,7 +157,7 @@ static void log_held_locks(LockStack &held_locks, std::vector<LockStack> &other_
 				 && GetModuleFileName(module, path, MAX_PATH)
 				 && GetModuleInformation(GetCurrentProcess(), module, &mod_info, sizeof(MODULEINFO))) {
 					LogInfo("      EnterCriticalSection(%s) %S+0x%"PRIxPTR"\n",
-							lock_name(info->lock, buf), path, info->ret - (uintptr_t)mod_info.lpBaseOfDll);
+							lock_name(info->lock, buf), path, info->ret - reinterpret_cast<uintptr_t>(mod_info.lpBaseOfDll));
 				} else {
 					LogInfo("      EnterCriticalSection(%s) 0x%"PRIxPTR"\n",
 							lock_name(info->lock, buf), info->ret);

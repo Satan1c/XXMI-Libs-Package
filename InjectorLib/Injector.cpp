@@ -63,7 +63,7 @@ DLL_EXPORT int HookLibrary(LPCWSTR module_path, HHOOK *hook, HANDLE *mutex)
 	}
 
 	// Setup hook for loaded dll
-	*hook = SetWindowsHookEx(WH_CBT, (HOOKPROC)fn, *module, 0);
+	*hook = SetWindowsHookEx(WH_CBT, reinterpret_cast<HOOKPROC>(fn), *module, 0);
 	if (!*hook) {
 		return 400;
 	}
@@ -104,8 +104,8 @@ DLL_EXPORT int UnhookLibrary(const HHOOK *hook, const HANDLE* mutex)
 DLL_EXPORT int StartProcess(LPCWSTR exe_path, LPCWSTR work_dir, LPCWSTR start_args)
 {
 	HINSTANCE result = ShellExecute(nullptr, nullptr, exe_path, start_args, work_dir, SW_SHOWNORMAL);
-	if ((INT_PTR)result <= 32) {
-		return (INT_PTR)result;
+	if (reinterpret_cast<INT_PTR>(result) <= 32) {
+		return reinterpret_cast<INT_PTR>(result);
 	}
 	return EXIT_SUCCESS;
 }
@@ -176,7 +176,7 @@ DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
 	}
 
 	// Create a thread in the process to load the module from path in memory
-	thread = CreateRemoteThreadEx(process, nullptr, 0, (LPTHREAD_START_ROUTINE)load_library, memory, 0, nullptr, nullptr);
+	thread = CreateRemoteThreadEx(process, nullptr, 0, reinterpret_cast<LPTHREAD_START_ROUTINE>(load_library), memory, 0, nullptr, nullptr);
 
 	if (!thread) {
 		VirtualFreeEx(process, memory, 0, MEM_RELEASE);
