@@ -206,10 +206,10 @@ void parse_args(int argc, char *argv[])
 static HRESULT DisassembleMS(const void *pShaderBytecode, size_t BytecodeLength, string *asmText)
 {
 	ID3DBlob *disassembly = nullptr;
-	UINT flags = D3D_DISASM_ENABLE_DEFAULT_VALUE_PRINTS;
+	const UINT flags = D3D_DISASM_ENABLE_DEFAULT_VALUE_PRINTS;
 	string comments = "//   using 3Dmigoto command line v" + string(VER_FILE_VERSION_STR) + " on " + LogTime() + "//\n";
 
-	HRESULT hr = D3DDisassemble(pShaderBytecode, BytecodeLength, flags, comments.c_str(), &disassembly);
+	const HRESULT hr = D3DDisassemble(pShaderBytecode, BytecodeLength, flags, comments.c_str(), &disassembly);
 	if (FAILED(hr)) {
 		LogInfo("  disassembly failed. Error: %x\n", hr);
 		return hr;
@@ -448,7 +448,7 @@ static int validate_hlsl(string *hlsl, string *shaderModel)
 
 	if (pErrorMsgs && LogFile) { // Check LogFile so the fwrite doesn't crash
 		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
-		SIZE_T errSize = pErrorMsgs->GetBufferSize();
+		const SIZE_T errSize = pErrorMsgs->GetBufferSize();
 		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
 		fwrite(errMsg, 1, errSize - 1, LogFile);
 		LogInfo("---------------------------------------------- END ----------------------------------------------\n");

@@ -29,4 +29,4 @@ struct ParseParameters
 	DecompilerSettings *G;
 };
 
-const std::string DecompileBinaryHLSL(ParseParameters &params, bool &patched, std::string &shaderModel, bool &errorOccurred);
+std::string DecompileBinaryHLSL(const ParseParameters &params, bool &patched, std::string &shaderModel, bool &errorOccurred);

@@ -124,7 +124,7 @@ static string swizCount(char *operand)
 	if (!operand)
 		return "";
 
-	size_t count = strlen(operand) - (strrchr(operand, '.') - operand) - 1;
+	const size_t count = strlen(operand) - (strrchr(operand, '.') - operand) - 1;
 	return (count == 1) ? "" : to_string(count);
 }
 
@@ -267,7 +267,7 @@ public:
 
 		const char *startPos = c + pos;
 		const char *eolPos = strchr(startPos, '\n');
-		std::string line(startPos, eolPos);
+		const std::string line(startPos, eolPos);
 		sprintf(buffer, "%s\n", line.c_str());
 		appendOutput(buffer);
 	}
@@ -364,12 +364,12 @@ public:
 	{
 		string interpolation = "";
 
-		for (Declaration declaration : shader->asPhase[MAIN_PHASE].ppsDecl[0])
+		for (const Declaration declaration : shader->asPhase[MAIN_PHASE].ppsDecl[0])
 		{
 			if (declaration.eOpcode == OPCODE_DCL_INPUT_PS)
 			{
-				int regOut = stoi(vRegister.substr(1));
-				uint32_t binReg = declaration.asOperands[0].ui32RegisterNumber;
+				const int regOut = stoi(vRegister.substr(1));
+				const uint32_t binReg = declaration.asOperands[0].ui32RegisterNumber;
 				if (regOut == binReg)
 				{
 					switch (declaration.value.eInterpolation)
@@ -454,7 +454,7 @@ public:
 			int index, slot; format[0] = 0; mask[0] = 0;
 			if (!strncmp(c + pos, "// no Input", strlen("// no Input")))
 				break;
-			int numRead = sscanf_s(c + pos, "// %s %d %s %d %s %s",
+			const int numRead = sscanf_s(c + pos, "// %s %d %s %d %s %s",
 				name, UCOUNTOF(name), &index, mask, UCOUNTOF(mask), &slot, format2, UCOUNTOF(format2), format, UCOUNTOF(format));
 			if (numRead != 6)
 			{
@@ -473,7 +473,7 @@ public:
 			char registerName[32];
 			sprintf(registerName, "v%d", slot);
 			string regNameStr = registerName;
-			map<string, DataType>::iterator i = usedInputRegisters.find(regNameStr);
+			const map<string, DataType>::iterator i = usedInputRegisters.find(regNameStr);
 			if (i != usedInputRegisters.end())
 			{
 				sprintf(registerName, "w%d.", slot);
@@ -502,7 +502,7 @@ public:
 			}
 
 			// Now adding interpolation modifiers like 'centroid' as fetched from James-Jones input
-			string modifier = GetInterpolation(shader, regNameStr);
+			const string modifier = GetInterpolation(shader, regNameStr);
 
 			// Write, e.g.  centroid  float4 v4 : TEXCOORD2,
 			char buffer[256];
@@ -565,7 +565,7 @@ public:
 				char registerName[32];
 				sprintf(registerName, "o%d", slot);
 				string regNameStr = registerName;
-				map<string, DataType>::iterator i = mOutputRegisterType.find(regNameStr);
+				const map<string, DataType>::iterator i = mOutputRegisterType.find(regNameStr);
 				if (i != mOutputRegisterType.end())
 				{
 					sprintf(registerName, "p%d.", slot);
@@ -654,7 +654,7 @@ public:
 			int index, slot; format[0] = 0; mask[0] = 0;
 			if (!strncmp(c + pos, "// no Output", strlen("// no Output")))
 				break;
-			int numRead = sscanf_s(c + pos, "// %s %d %s %d %s %s",
+			const int numRead = sscanf_s(c + pos, "// %s %d %s %d %s %s",
 				name, UCOUNTOF(name), &index, mask, UCOUNTOF(mask), &slot, format2, UCOUNTOF(format2), format, UCOUNTOF(format));
 			if (numRead == 6)
 			{
@@ -662,7 +662,7 @@ public:
 				char registerName[32];
 				sprintf(registerName, "o%d", slot);
 				string regNameStr = registerName;
-				set<string>::iterator i = outputRegister.find(regNameStr);
+				const set<string>::iterator i = outputRegister.find(regNameStr);
 				if (i != outputRegister.end())
 				{
 					sprintf(registerName, "p%d", slot);
@@ -680,7 +680,7 @@ public:
 			else if (numRead == 3)
 			{
 				char sysValue[64];
-				int numRead = sscanf_s(c + pos, "// %s %d %s %s %s %s",
+				const int numRead = sscanf_s(c + pos, "// %s %d %s %s %s %s",
 					name, UCOUNTOF(name), &index, mask, UCOUNTOF(mask), sysValue, UCOUNTOF(sysValue), format2, UCOUNTOF(format2), format, UCOUNTOF(format));
 				// Write.
 				char buffer[256];
@@ -702,7 +702,7 @@ public:
 	//dx9
 	size_t getLineEnd(const char * c, size_t size, size_t & pos, bool & foundLineEnd)
 	{
-		size_t lineStart = pos;
+		const size_t lineStart = pos;
 		while (pos < size)
 		{
 			if (pos < size - 1)
@@ -769,7 +769,7 @@ public:
 
 			const char * lineStart = c + pos;
 			bool foundLineEnd = false;
-			size_t lineSize = getLineEnd(c, size, pos, foundLineEnd);
+			const size_t lineSize = getLineEnd(c, size, pos, foundLineEnd);
 
 
 			if (lineSize < 2)
@@ -822,19 +822,19 @@ public:
 
 				if (result[2].c_str()[0] == 's')
 				{
-					int slot = atoi(&result[2].c_str()[1]);
+					const int slot = atoi(&result[2].c_str()[1]);
 					mTextureNames[slot] = result[1];
 					mTextureNamesArraySize[slot] = 1;
 					mTextureType[slot] = "Texture2D<float4>";
 				}
 				else if (result[2].c_str()[0] == 'c')
 				{
-					int index = atoi(&result[2].c_str()[1]);
+					const int index = atoi(&result[2].c_str()[1]);
 					mUniformNames[index] = result[1];
 				}
 				if (result[2].c_str()[0] == 'b')
 				{
-					int index = atoi(&result[2].c_str()[1]);
+					const int index = atoi(&result[2].c_str()[1]);
 					mBoolUniformNames[index] = result[2];
 				}
 			}
@@ -877,7 +877,7 @@ public:
 			char name[256], type[16], format[16], dim[16], bind[16];
 			int arraySize;
 			type[0] = 0;
-			int numRead = sscanf_s(c + pos, "// %s %s %s %s %s %d",
+			const int numRead = sscanf_s(c + pos, "// %s %s %s %s %s %d",
 				name, UCOUNTOF(name), type, UCOUNTOF(type), format, UCOUNTOF(format), dim, UCOUNTOF(dim),
 				bind, UCOUNTOF(bind), &arraySize);
 
@@ -898,7 +898,7 @@ public:
 			{
 				char *escapePos = strchr(name, '['); if (escapePos) *escapePos = '_';
 				escapePos = strchr(name, ']'); if (escapePos) *escapePos = '_';
-				string baseName = string(name) + "_s";
+				const string baseName = string(name) + "_s";
 				mSamplerNames[slot] = baseName;
 				mSamplerNamesArraySize[slot] = arraySize;
 				if (arraySize > 1)
@@ -912,7 +912,7 @@ public:
 			{
 				char *escapePos = strchr(name, '['); if (escapePos) *escapePos = '_';
 				escapePos = strchr(name, ']'); if (escapePos) *escapePos = '_';
-				string baseName = string(name) + "_s";
+				const string baseName = string(name) + "_s";
 				mSamplerComparisonNames[slot] = baseName;
 				mSamplerComparisonNamesArraySize[slot] = arraySize;
 				if (arraySize > 1)
@@ -926,7 +926,7 @@ public:
 			{
 				char *escapePos = strchr(name, '['); if (escapePos) *escapePos = '_';
 				escapePos = strchr(name, ']'); if (escapePos) *escapePos = '_';
-				string baseName = string(name);
+				const string baseName = string(name);
 				map<int, string> *mNames = &mTextureNames;
 				map<int, int>    *mNamesArraySize = &mTextureNamesArraySize;
 				map<int, string> *mType = &mTextureType;
@@ -1022,7 +1022,7 @@ public:
 			}
 			else if (mSamplerNamesArraySize[i->first] > 1)
 			{
-				string baseName = i->second.substr(0, i->second.find('['));
+				const string baseName = i->second.substr(0, i->second.find('['));
 				sprintf(buffer, "SamplerState %s[%d] : register(s%d);\n", baseName.c_str(), mSamplerNamesArraySize[i->first], i->first);
 				mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
 			}
@@ -1048,7 +1048,7 @@ public:
 			}
 			else if (mSamplerComparisonNamesArraySize[i->first] > 1)
 			{
-				string baseName = i->second.substr(0, i->second.find('['));
+				const string baseName = i->second.substr(0, i->second.find('['));
 				sprintf(buffer, "SamplerComparisonState %s[%d] : register(s%d);\n", baseName.c_str(), mSamplerComparisonNamesArraySize[i->first], i->first);
 				mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
 			}
@@ -1062,7 +1062,7 @@ public:
 			}
 			else if (mTextureNamesArraySize[i->first] > 1)
 			{
-				string baseName = i->second.substr(0, i->second.find('['));
+				const string baseName = i->second.substr(0, i->second.find('['));
 				sprintf(buffer, "%s %s[%d] : register(t%d);\n", mTextureType[i->first].c_str(), baseName.c_str(), mTextureNamesArraySize[i->first], i->first);
 				mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
 			}
@@ -1076,7 +1076,7 @@ public:
 			}
 			else if (mUAVNamesArraySize[i->first] > 1)
 			{
-				string baseName = i->second.substr(0, i->second.find('['));
+				const string baseName = i->second.substr(0, i->second.find('['));
 				sprintf(buffer, "%s %s[%d] : register(u%d);\n", mUAVType[i->first].c_str(), baseName.c_str(), mUAVNamesArraySize[i->first], i->first);
 				mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
 			}
@@ -1160,7 +1160,7 @@ public:
 			NextLine(c, pos, size);
 			NextLine(c, pos, size);
 			// Map buffer name to register.
-			map<string, int>::iterator i = mCBufferNames.find(name);
+			const map<string, int>::iterator i = mCBufferNames.find(name);
 			if (i == mCBufferNames.end())
 			{
 				logDecompileError("Buffer not found in resource declaration: " + string(name));
@@ -1250,7 +1250,7 @@ public:
 						logDecompileError("structLevel is negative - malformed shader?\n");
 						return;
 					}
-					size_t arrayPos = structName.find('[');
+					const size_t arrayPos = structName.find('[');
 					if (arrayPos == string::npos)
 					{
 						for (vector<int>::iterator i = pendingStructAttributes[structLevel].begin(); i != pendingStructAttributes[structLevel].end(); ++i)
@@ -1367,7 +1367,7 @@ public:
 
 				// Look for array based elements.  We need an mCBufferData element for each possible array element, to match
 				// possible uses of those offsets in the ASM code.
-				size_t ep = e.Name.find('[');
+				const size_t ep = e.Name.find('[');
 				if (ep != string::npos &&
 					(e.bt == DT_bool || e.bt == DT_bool4 ||
 					e.bt == DT_float || e.bt == DT_float2 || e.bt == DT_float3 || e.bt == DT_float4 ||
@@ -1379,7 +1379,7 @@ public:
 					// Register each array element.
 					int numElements = 0;
 					sscanf_s(e.Name.substr(ep + 1).c_str(), "%d", &numElements);
-					string baseName = e.Name.substr(0, ep);
+					const string baseName = e.Name.substr(0, ep);
 
 					int counter = 0;
 					if (e.bt == DT_float || e.bt == DT_bool || e.bt == DT_uint || e.bt == DT_int) counter = 4;
@@ -1453,14 +1453,14 @@ public:
 				// Non-array versions of scalar entities like float4
 				else
 				{
-					int offsetPos = (bufferRegister << 16) + offset;
+					const int offsetPos = (bufferRegister << 16) + offset;
 					mCBufferData[offsetPos] = e; if (structLevel >= 0) pendingStructAttributes[structLevel].push_back(offsetPos);
 				}
 
 				// Default value?
 				NextLine(c, pos, size);
 				const char *defaultid = "//      = ";
-				int packoffset = offset / 16; int suboffset = (offset % 16) / 4;
+				const int packoffset = offset / 16; const int suboffset = (offset % 16) / 4;
 				const char INDEX_MASK[] = "xyzw";
 				string structSpacing;
 				for (int i = -1; i < structLevel; ++i) structSpacing += "  ";
@@ -1476,7 +1476,7 @@ public:
 						unsigned int bHex = 0;
 						numRead = sscanf_s(c + pos, "// = 0x%lx", &bHex);
 						NextLine(c, pos, size);
-						string bString = (bHex == 0) ? "false" : "true";
+						const string bString = (bHex == 0) ? "false" : "true";
 						if (structLevel < 0)
 						{
 							if (suboffset == 0)
@@ -1625,7 +1625,7 @@ public:
 	// so this helper does not apply to them.
 	static size_t find_next_header(const char *headerid, const char *c, size_t pos, size_t size)
 	{
-		size_t header_len = strlen(headerid);
+		const size_t header_len = strlen(headerid);
 
 		while (pos < size - header_len) {
 			if (!strncmp(c + pos, headerid, header_len))
@@ -1777,7 +1777,7 @@ public:
 		}
 	}
 
-	static void applySwizzleLiteral(char *right, char *right2, bool useInt, size_t pos, char idx[4])
+	static void applySwizzleLiteral(char *right, char *right2, bool useInt, size_t pos, const char idx[4])
 	{
 		// Single literal?
 		if (!strchr(right, ','))
@@ -1864,7 +1864,7 @@ public:
 		//dx9
 		string absTemp = right;
 
-		size_t absPos = absTemp.find("_abs");
+		const size_t absPos = absTemp.find("_abs");
 		if (absPos != -1)
 		{
 			absTemp.replace(absPos, 4, "");
@@ -1879,7 +1879,7 @@ public:
 		// to look for the far right dot instead.  Should be correct, but this is used everywhere.
 		const char *strPos = strrchr(left, '.') + 1;
 		char idx[4] = { -1, -1, -1, -1 };
-		char map[4] = { 3, 0, 1, 2 };
+		const char map[4] = { 3, 0, 1, 2 };
 		size_t pos = 0;							// Used as index into string buffer
 		if (strPos == reinterpret_cast<const char *>(static_cast<uintptr_t>(1)))
 			strPos = "x";
@@ -1894,7 +1894,7 @@ public:
 			//dx9 const register, start with c
 			// FIXME: Refactor this into a dedicated function
 
-			char * result = strrchr(right, '.');
+			const char * result = strrchr(right, '.');
 			if (result == nullptr)		//if don't have swizzle info，add .xyzw
 			{
 				strcat_s(right, opcodeSize, ".xyzw");
@@ -1922,12 +1922,12 @@ public:
 
 			char buff[opcodeSize];
 			char suffix[opcodeSize];
-			char * pos = strchr(right2, '.');
+			const char * pos = strchr(right2, '.');
 			if (pos != nullptr)
 			{
 				strncpy(buff, right2, pos - right2);
 				buff[pos - right2] = 0;
-				size_t len = strlen(right2) - (right2 - pos) - 1;
+				const size_t len = strlen(right2) - (right2 - pos) - 1;
 				strncpy(suffix, pos + 1, len);
 				suffix[len] = 0;
 			}
@@ -1937,9 +1937,9 @@ public:
 				suffix[0] = 0;
 			}
 
-			int index = atoi(&buff[1]);
+			const int index = atoi(&buff[1]);
 
-			std::map<int, string>::iterator it = mUniformNames.find(index);
+			const std::map<int, string>::iterator it = mUniformNames.find(index);
 			if (it != mUniformNames.end())
 			{
 				string temp = right;
@@ -1947,7 +1947,7 @@ public:
 				strcpy_s(buff, opcodeSize, temp.c_str());
 			}
 
-			std::map<int, ConstantValue>::iterator cit = mConstantValues.find(index);
+			const std::map<int, ConstantValue>::iterator cit = mConstantValues.find(index);
 			if (cit != mConstantValues.end())
 			{
 
@@ -1985,7 +1985,7 @@ public:
 		else
 		{
 			//dx9
-			char * result = strrchr(right, '.');
+			const char * result = strrchr(right, '.');
 			if (result == nullptr)		//if don't have swizzle info，add .xyzw
 			{
 				strcat_s(right, opcodeSize, ".xyzw");
@@ -2037,7 +2037,7 @@ public:
 				{
 					// Some constant buffers no longer have variable names, giving us generic names like cb0[23].
 					// The syntax doesn't work to use those names, so in this scenario, we want to just use the strPos name, unchanged.
-					CBufferData::iterator it = mCBufferData.find((bufIndex << 16) + bufOffset * 16);
+					const CBufferData::iterator it = mCBufferData.find((bufIndex << 16) + bufOffset * 16);
 					if (it == mCBufferData.end())
 					{
 						logDecompileError("Missing constant buffer name: " + string(right2));
@@ -2046,8 +2046,8 @@ public:
 
 					if (strncmp(strPos, it->second.Name.c_str(), 4) == 0)
 					{
-						string full = strPos;
-						size_t dotspot = full.rfind('.');
+						const string full = strPos;
+						const size_t dotspot = full.rfind('.');
 						it->second.Name = full.substr(0, dotspot);
 						regAndSwiz[0] = 0;
 					}
@@ -2092,8 +2092,8 @@ public:
 				if (bufIndex == -1)
 				{
 					BufferEntry immediateEntry;
-					string full = right2;
-					size_t dotspot = full.rfind('.');
+					const string full = right2;
+					const size_t dotspot = full.rfind('.');
 					immediateEntry.Name = full.substr(0, dotspot);
 					immediateEntry.matrixRow = 0;
 					immediateEntry.isRowMajor = false;
@@ -2164,8 +2164,8 @@ public:
 					// Remove existing index.
 					char *indexPos = strchr(right3, '[');
 					if (indexPos) *indexPos = 0;
-					string indexRegisterName(regAndSwiz, strchr(regAndSwiz, '.'));
-					StringStringMap::iterator isCorrected = mCorrectedIndexRegisters.find(indexRegisterName);
+					const string indexRegisterName(regAndSwiz, strchr(regAndSwiz, '.'));
+					const StringStringMap::iterator isCorrected = mCorrectedIndexRegisters.find(indexRegisterName);
 					if (isCorrected != mCorrectedIndexRegisters.end())
 					{
 						char newOperand[opcodeSize]; strcpy(newOperand, isCorrected->second.c_str());
@@ -2199,8 +2199,8 @@ public:
 						// Start fresh with original string and just replace, not char* manipulate.
 						// base e.g: g_OmniLights[0].m_PositionFar
 						string base = i->second.Name;
-						size_t left = base.find('[') + 1;
-						size_t length = base.find(']') - left;
+						const size_t left = base.find('[') + 1;
+						const size_t length = base.find(']') - left;
 
 						// Another bug was to miss array indexing into a variable name. So if i->second.Name
 						// is not a zero index element, we need to preserve the offset.
@@ -2284,7 +2284,7 @@ public:
 		op1[0] = 0; op2[0] = 0; op3[0] = 0; op4[0] = 0; op5[0] = 0; op6[0] = 0; op7[0] = 0; op8[0] = 0;
 		op9[0] = 0; op10[0] = 0; op11[0] = 0; op12[0] = 0; op13[0] = 0; op14[0] = 0; op15[0] = 0;
 
-		int numRead = sscanf_s(lineBuffer, "%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s",
+		const int numRead = sscanf_s(lineBuffer, "%s %s %s %s %s %s %s %s %s %s %s %s %s %s %s %s",
 			statement, UCOUNTOF(statement),
 			op1, opcodeSize, op2, opcodeSize, op3, opcodeSize, op4, opcodeSize, op5, opcodeSize, op6, opcodeSize, op7, opcodeSize, op8, opcodeSize,
 			op9, opcodeSize, op10, opcodeSize, op11, opcodeSize, op12, opcodeSize, op13, opcodeSize, op14, opcodeSize, op15, opcodeSize);
@@ -2412,7 +2412,7 @@ public:
 		if (dotPos && dotPos[1] >= 'w' && dotPos[1] <= 'z')
 		{
 			string buffer = s;
-			size_t targetPos = buffer.find_last_of('.');
+			const size_t targetPos = buffer.find_last_of('.');
 			buffer[targetPos + 1] = dotPos[1 + index];
 			buffer.resize(targetPos + 2);
 			if (!buffer.substr(0, 4).compare("abs("))
@@ -2440,7 +2440,7 @@ public:
 		if (index == 2)
 		{
 			dotPos = strchr(s, ',') + 1;
-			char *endPos = strchr(dotPos, ',');
+			const char *endPos = strchr(dotPos, ',');
 			if (!endPos) endPos = strchr(dotPos, ')');
 			string buffer = endPos + 1;
 			buffer.resize(buffer.find_first_of(",)"));
@@ -2579,7 +2579,7 @@ public:
 
 	char *writeTarget(char *target)
 	{
-		StringStringMap::iterator i = mRemappedOutputRegisters.find(target);
+		const StringStringMap::iterator i = mRemappedOutputRegisters.find(target);
 		if (i != mRemappedOutputRegisters.end())
 			strcpy_s(target, opcodeSize, i->second.c_str());		// only used for opcode strings.
 		return target;
@@ -2593,7 +2593,7 @@ public:
 			const char *pos = strstr(input.c_str(), i->first.c_str());
 			if (pos)
 			{
-				string ret(input.c_str(), pos);
+				const string ret(input.c_str(), pos);
 				return ret + i->second + string(pos + strlen(i->first.c_str()));
 			}
 		}
@@ -2652,7 +2652,7 @@ public:
 	{
 		char buffer[opcodeSize];
 
-		int isMinus = target[0] == '-' ? 1 : 0;
+		const int isMinus = target[0] == '-' ? 1 : 0;
 		if (!strncmp(target + isMinus, "int", 3) || !strncmp(target + isMinus, "uint", 4)) return target;
 		if (!strncmp(target + isMinus, "float", 5))
 		{
@@ -2676,10 +2676,10 @@ public:
 			strcpy_s(target, opcodeSize, buffer);
 			return target;
 		}
-		char *pos = strrchr(target, '.');
+		const char *pos = strrchr(target, '.');
 		if (pos)
 		{
-			size_t size = strlen(pos + 1);
+			const size_t size = strlen(pos + 1);
 			if (size == 1)
 				_snprintf_s(buffer, opcodeSize, opcodeSize, "(int)%s", target);
 			else
@@ -2693,7 +2693,7 @@ public:
 	{
 		char buffer[opcodeSize];
 
-		int isMinus = target[0] == '-' ? 1 : 0;
+		const int isMinus = target[0] == '-' ? 1 : 0;
 		if (!strncmp(target + isMinus, "int", 3) || !strncmp(target + isMinus, "uint", 4)) return target;
 		if (!strncmp(target + isMinus, "float", 5))
 		{
@@ -2719,10 +2719,10 @@ public:
 			strcpy_s(target, opcodeSize, buffer);
 			return target;
 		}
-		char *pos = strrchr(target, '.');
+		const char *pos = strrchr(target, '.');
 		if (pos)
 		{
-			size_t size = strlen(pos + 1);
+			const size_t size = strlen(pos + 1);
 			if (size == 1)
 				_snprintf_s(buffer, opcodeSize, opcodeSize, "(uint)%s", target);
 			else
@@ -2772,42 +2772,42 @@ public:
 	//  is intended to fix the problems we see where the assembly is using the -1 numerically
 	//  and not as a boolean.  The helper is now just a macro "#define cmp -" to negate.
 
-	void addBoolean(char *arg)
+	void addBoolean(const char *arg)
 	{
 		string op = (arg[0] == '-') ? arg + 1 : arg;
-		size_t dotspot = op.find('.');
+		const size_t dotspot = op.find('.');
 		if (dotspot == string::npos)
 		{
 			mBooleanRegisters.insert(op);
 			return;
 		}
 
-		string reg = op.substr(0, dotspot);
+		const string reg = op.substr(0, dotspot);
 		for (size_t i = dotspot + 1; i < op.length(); i++)
 		{
 			mBooleanRegisters.insert(reg + '.' + op[i]);
 		}
 	}
 
-	bool isBoolean(char *arg)
+	bool isBoolean(const char *arg)
 	{
 		if (mBooleanRegisters.empty())
 			return false;
 
 		string op = (arg[0] == '-') ? arg + 1 : arg;
-		size_t dotspot = op.find('.');
+		const size_t dotspot = op.find('.');
 		string operand;
 
 		if (dotspot == string::npos)
 		{
-			set<string>::iterator i = mBooleanRegisters.find(op);
+			const set<string>::iterator i = mBooleanRegisters.find(op);
 			return i != mBooleanRegisters.end();
 		}
 
-		string reg = op.substr(0, dotspot);
+		const string reg = op.substr(0, dotspot);
 		for (size_t i = dotspot + 1; i < op.length(); i++)
 		{
-			set<string>::iterator j = mBooleanRegisters.find(reg + '.' + op[i]);
+			const set<string>::iterator j = mBooleanRegisters.find(reg + '.' + op[i]);
 			if (j != mBooleanRegisters.end())
 				return true;									// Any single component found qualifies
 		}
@@ -2815,20 +2815,20 @@ public:
 		return false;
 	}
 
-	void removeBoolean(char *arg)
+	void removeBoolean(const char *arg)
 	{
 		if (mBooleanRegisters.empty())
 			return;
 
 		string op = arg[0] == '-' ? arg + 1 : arg;
-		size_t dotspot = op.find('.');
+		const size_t dotspot = op.find('.');
 		if (dotspot == string::npos)
 		{
 			mBooleanRegisters.erase(op);
 			return;
 		}
 
-		string reg = op.substr(0, dotspot);
+		const string reg = op.substr(0, dotspot);
 		for (size_t i = dotspot + 1; i < op.length(); i++)
 		{
 			mBooleanRegisters.erase(reg + '.' + op[i]);
@@ -3418,18 +3418,18 @@ public:
 
 					if (!G->MatrixPos_ID1.empty())
 					{
-						string ShadowPos1 = G->MatrixPos_ID1 + "._m00_m10_m20_m30 * ";
-						string ShadowPos2 = G->MatrixPos_ID1 + "._m01_m11_m21_m31 * ";
-						string ShadowPos3 = G->MatrixPos_ID1 + "._m02_m12_m22_m32 * ";
+						const string ShadowPos1 = G->MatrixPos_ID1 + "._m00_m10_m20_m30 * ";
+						const string ShadowPos2 = G->MatrixPos_ID1 + "._m01_m11_m21_m31 * ";
+						const string ShadowPos3 = G->MatrixPos_ID1 + "._m02_m12_m22_m32 * ";
 						char *pos1 = strstr(mOutput.data(), ShadowPos1.c_str());
 						char *pos2 = strstr(mOutput.data(), ShadowPos2.c_str());
 						char *pos3 = strstr(mOutput.data(), ShadowPos3.c_str());
 						if (pos1 && pos2 && pos3)
 						{
-							string regName1(pos1 + ShadowPos1.length(), strchr(pos1 + ShadowPos1.length(), '.') + 2);
-							string regName2(pos2 + ShadowPos2.length(), strchr(pos2 + ShadowPos2.length(), '.') + 2);
-							string regName3(pos3 + ShadowPos3.length(), strchr(pos3 + ShadowPos3.length(), '.') + 2);
-							char *pos = std::min(std::min(pos1, pos2), pos3);
+							const string regName1(pos1 + ShadowPos1.length(), strchr(pos1 + ShadowPos1.length(), '.') + 2);
+							const string regName2(pos2 + ShadowPos2.length(), strchr(pos2 + ShadowPos2.length(), '.') + 2);
+							const string regName3(pos3 + ShadowPos3.length(), strchr(pos3 + ShadowPos3.length(), '.') + 2);
+							const char *pos = std::min(std::min(pos1, pos2), pos3);
 							while (*--pos != '\n');
 							char buf[512];
 							if (G->MatrixPos_MUL1.empty())
@@ -3450,7 +3450,7 @@ public:
 							{
 								char *posParam1 = strstr(mOutput.data(), ParamPos1);
 								char *posParam2 = strstr(mOutput.data(), ParamPos2);
-								char *posParam = posParam1 ? posParam1 : posParam2;
+								const char *posParam = posParam1 ? posParam1 : posParam2;
 								if (posParam != nullptr)
 								{
 									while (*posParam != '\n') --posParam;
@@ -3481,7 +3481,7 @@ public:
 		mTextureNames[bufIndex] = buffer;
 
 		sscanf_s(op1, "(%[^,]", format, 16);	// Match first xx of (xx,xx,xx,xx)
-		string form4 = string(format) + "4";	// Grim. Known to fail sometimes.
+		const string form4 = string(format) + "4";	// Grim. Known to fail sometimes.
 		mTextureType[bufIndex] = texType + "<" + form4 + ">";
 
 		sprintf(buffer, "%s t%d : register(t%d);\n\n", mTextureType[bufIndex].c_str(), bufIndex, bufIndex);
@@ -3667,7 +3667,7 @@ public:
 	bool translate_structured_var(Shader *shader, const char *c, size_t &pos, size_t &size, Instruction *instr,
 			std::string ret[4], bool *combined, char *idx, char *off, char *reg, Operand *texture, int swiz_offsets[4])
 	{
-		Operand dst0 = instr->asOperands[0];
+		const Operand dst0 = instr->asOperands[0];
 		ResourceGroup group = static_cast<ResourceGroup>(-1);
 		ResourceBinding *bindInfo;
 		char buffer[512];
@@ -3714,8 +3714,8 @@ public:
 					for (uint32_t component = 0; component < 4; component++)
 					{
 						ShaderVarType *var = nullptr;
-						int32_t byte_offset = swiz_offsets[component] + swiz_offset;
-						uint32_t swiz = byte_offset % 16 / 4;
+						const int32_t byte_offset = swiz_offsets[component] + swiz_offset;
+						const uint32_t swiz = byte_offset % 16 / 4;
 						int32_t index = -1;
 						int32_t rebase = -1;
 						std::string var_txt;
@@ -3751,7 +3751,7 @@ public:
 			{
 				// This StructuredBuffer is using a primitive type rather
 				// than a structure (e.g. StructuredBuffer<float4> foo).
-				DataType struct_type = TranslateType(struct_type_i->second.c_str());
+				const DataType struct_type = TranslateType(struct_type_i->second.c_str());
 				int swiz_offset = 0;
 
 				if (sscanf_s(off, "%d", &swiz_offset) == 1) {
@@ -3869,7 +3869,7 @@ public:
 		char *dst = op1, *idx = op2, *off = op3, *reg = op4;
 		if (!strncmp(op1, "stride", 6))
 			dst = op2, idx = op3, off = op4, reg = op5; // Note comma operator
-		Operand dst0 = instr->asOperands[0];
+		const Operand dst0 = instr->asOperands[0];
 		Operand texture = instr->asOperands[3];
 
 		remapTarget(dst);
@@ -4002,11 +4002,11 @@ public:
 	//0 different, 1 same, 2 same but sign different
 	int IsInstructionOperandSame(Instruction * instr1, const int opIndex1, Instruction * instr2, const int opIndex2, const char * instr1Op1 = nullptr, const char * instr2Op1 = nullptr)
 	{
-		Operand & op1 = instr1->asOperands[opIndex1];
-		Operand & op2 = instr2->asOperands[opIndex2];
+		const Operand & op1 = instr1->asOperands[opIndex1];
+		const Operand & op2 = instr2->asOperands[opIndex2];
 
-		string component1 = GetComponentStrFromInstruction(instr1, opIndex1);
-		string component2 = GetComponentStrFromInstruction(instr2, opIndex2);
+		const string component1 = GetComponentStrFromInstruction(instr1, opIndex1);
+		const string component2 = GetComponentStrFromInstruction(instr2, opIndex2);
 
 		char buff1[opcodeSize];
 		char buff2[opcodeSize];
@@ -4067,7 +4067,7 @@ public:
 		bool skip_shader = false;
 
 		vector<Instruction> *instructions = &shader->asPhase[MAIN_PHASE].ppsInst[0];
-		size_t inst_count = instructions->size();
+		const size_t inst_count = instructions->size();
 
 		while (pos < size && iNr < inst_count)
 		{
@@ -4133,7 +4133,7 @@ public:
 			}
 			else if (!strcmp(statement, "def"))		//dx9 const
 			{
-				int registerIndex = atoi(&op1[1]);
+				const int registerIndex = atoi(&op1[1]);
 
 
 				ConstantValue value;
@@ -4158,7 +4158,7 @@ public:
 			{
 				char *strPos46 = strstr(op1, "cb"); // Match d3dcompiler_46 disassembly
 				char *strPos47 = strstr(op1, "CB"); // Match d3dcompiler_47 disassembly
-				char *strPos = strPos46 ? strPos46 : strPos47;
+				const char *strPos = strPos46 ? strPos46 : strPos47;
 				if (strPos)
 				{
 					int bufIndex = 0;
@@ -4208,8 +4208,8 @@ public:
 			}
 			else if (!strcmp(statement, "dcl_resource_structured") || !strcmp(statement, "dcl_uav_structured"))
 			{
-				bool uav = statement[4] == 'u';
-				char prefix = uav ? 'u' : 't';
+				const bool uav = statement[4] == 'u';
+				const char prefix = uav ? 'u' : 't';
 				int bufIndex = 0;
 				int bufStride = 0;
 				if (sscanf_s(&op1[1], "%d", &bufIndex) != 1)
@@ -4293,7 +4293,7 @@ public:
 					}
 					if (!strcmp(op2, "mode_default"))
 					{
-						map<int, string>::iterator i = mSamplerNames.find(bufIndex);
+						const map<int, string>::iterator i = mSamplerNames.find(bufIndex);
 						if (i == mSamplerNames.end())
 						{
 							sprintf(buffer, "s%d_s", bufIndex);
@@ -4305,7 +4305,7 @@ public:
 					}
 					else if (!strcmp(op2, "mode_comparison"))
 					{
-						map<int, string>::iterator i = mSamplerComparisonNames.find(bufIndex);
+						const map<int, string>::iterator i = mSamplerComparisonNames.find(bufIndex);
 						if (i == mSamplerComparisonNames.end())
 						{
 							sprintf(buffer, "s%d_s", bufIndex);
@@ -4341,7 +4341,7 @@ public:
 						return;
 					}
 					// Create if not existing.  e.g. if no ResourceBinding section in ASM.
-					map<int, string>::iterator i = mTextureNames.find(bufIndex);
+					const map<int, string>::iterator i = mTextureNames.find(bufIndex);
 					if (i == mTextureNames.end())
 					{
 						CreateRawFormat("Texture2D", bufIndex);
@@ -4359,7 +4359,7 @@ public:
 						return;
 					}
 					// Create if not existing.   e.g. if no ResourceBinding section in ASM.
-					map<int, string>::iterator i = mTextureNames.find(bufIndex);
+					const map<int, string>::iterator i = mTextureNames.find(bufIndex);
 					if (i == mTextureNames.end())
 					{
 						CreateRawFormat("Texture2DArray", bufIndex);
@@ -4383,7 +4383,7 @@ public:
 						return;
 					}
 					// Create if not existing.   e.g. if no ResourceBinding section in ASM.  Might need <f,x> variant for texturetype.
-					map<int, string>::iterator i = mTextureNames.find(bufIndex);
+					const map<int, string>::iterator i = mTextureNames.find(bufIndex);
 					if (i == mTextureNames.end())
 					{
 						sprintf(buffer, "t%d", bufIndex);
@@ -4391,7 +4391,7 @@ public:
 
 						char format[16];
 						sscanf_s(op1, "(%[^,]", format, 16);	// Match first xx of (xx,xx,xx,xx)
-						string form4 = string(format) + "4";
+						const string form4 = string(format) + "4";
 						mTextureType[bufIndex] = "Texture2DMS<" + form4 + ">";
 
 						if (dim == 0)
@@ -4414,7 +4414,7 @@ public:
 						return;
 					}
 					// Create if not existing.  e.g. if no ResourceBinding section in ASM.
-					map<int, string>::iterator i = mTextureNames.find(bufIndex);
+					const map<int, string>::iterator i = mTextureNames.find(bufIndex);
 					if (i == mTextureNames.end())
 					{
 						CreateRawFormat("Texture3D", bufIndex);
@@ -4432,7 +4432,7 @@ public:
 						return;
 					}
 					// Create if not existing.  e.g. if no ResourceBinding section in ASM.
-					map<int, string>::iterator i = mTextureNames.find(bufIndex);
+					const map<int, string>::iterator i = mTextureNames.find(bufIndex);
 					if (i == mTextureNames.end())
 					{
 						CreateRawFormat("TextureCube", bufIndex);
@@ -4450,7 +4450,7 @@ public:
 						return;
 					}
 					// Create if not existing.  e.g. if no ResourceBinding section in ASM.
-					map<int, string>::iterator i = mTextureNames.find(bufIndex);
+					const map<int, string>::iterator i = mTextureNames.find(bufIndex);
 					if (i == mTextureNames.end())
 					{
 						CreateRawFormat("TextureCubeArray", bufIndex);
@@ -4468,7 +4468,7 @@ public:
 						return;
 					}
 					// Create if not existing.  e.g. if no ResourceBinding section in ASM.
-					map<int, string>::iterator i = mTextureNames.find(bufIndex);
+					const map<int, string>::iterator i = mTextureNames.find(bufIndex);
 					if (i == mTextureNames.end())
 					{
 						CreateRawFormat("Buffer", bufIndex);
@@ -4516,7 +4516,7 @@ public:
 				// not in input signature when reflection is stripped.
 				if (!strcmp(op1, "vCoverage"))
 				{
-					char *pos = strstr(mOutput.data(), "void main(");
+					const char *pos = strstr(mOutput.data(), "void main(");
 					while (*pos != 0x0a) pos++; pos++;
 					sprintf(buffer, "  uint vCoverage : SV_Coverage,\n");
 					mOutput.insert(mOutput.begin() + (pos - mOutput.data()), buffer, buffer + strlen(buffer));
@@ -4547,7 +4547,7 @@ public:
 				mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
 				ASMLineOut(c, pos, size);
 				// Move back to input section and output something close to right
-				char *main_ptr = strstr(mOutput.data(), "void main(");
+				const char *main_ptr = strstr(mOutput.data(), "void main(");
 				size_t offset = main_ptr - mOutput.data();
 				NextLine(mOutput.data(), offset, mOutput.size());
 				sprintf(buffer, "  inout TriangleStream<float> m0,\n");
@@ -4556,8 +4556,8 @@ public:
 			// For Geometry Shaders, e.g. dcl_maxout n
 			else if (!strcmp(statement, "dcl_maxout"))
 			{
-				char *main_ptr = strstr(mOutput.data(), "void main(");
-				size_t offset = main_ptr - mOutput.data();
+				const char *main_ptr = strstr(mOutput.data(), "void main(");
+				const size_t offset = main_ptr - mOutput.data();
 				sprintf(buffer, "[maxvertexcount(%s)]\n", op1);
 				mOutput.insert(mOutput.begin() + offset, buffer, buffer + strlen(buffer));
 			}
@@ -4730,8 +4730,8 @@ public:
 						remapTarget(op1);
 						remapTarget(op2);
 						char divOut[opcodeSize] = "uiDest.xyzw";
-						char *divSwiz = op1;
-						char *remSwiz = op2;
+						const char *divSwiz = op1;
+						const char *remSwiz = op2;
 						strcpy_s(op13, opcodeSize, op3);
 						strcpy_s(op14, opcodeSize, op4);
 
@@ -4836,8 +4836,8 @@ public:
 							convertHexToFloat(op13);
 							applySwizzle(op1, op12);
 							applySwizzle(op1, op13);
-							char *cmp = isBoolean(op2) ? op12 : op13;
-							char *arg = isBoolean(op2) ? op13 : op12;
+							const char *cmp = isBoolean(op2) ? op12 : op13;
+							const char *arg = isBoolean(op2) ? op13 : op12;
 							sprintf(buffer, "  %s = %s ? %s : 0;\n", writeTarget(op1), ci(cmp).c_str(), ci(arg).c_str());
 							appendOutput(buffer);
 						}
@@ -5452,7 +5452,7 @@ public:
 								nextIns[i] = &(*instructions)[iNr + i + 1];
 							}
 
-							string outputOp1 = GetComponentStrFromInstruction(nextIns[1], 0);
+							const string outputOp1 = GetComponentStrFromInstruction(nextIns[1], 0);
 
 							if (nextIns[0]->eOpcode == OPCODE_ADD && nextIns[1]->eOpcode == OPCODE_MAD &&
 								IsInstructionOperandSame(instr, 0, nextIns[0], 1) == 1 && IsInstructionOperandSame(instr, 0, nextIns[0], 2) == 1 &&
@@ -5506,8 +5506,8 @@ public:
 						if (shader->dx9Shader && (iNr + lookahead < inst_count)) // FIXME: This is actually a lookahead code path and may not be DX9 specific
 						{
 							remapTarget(op1);
-							Instruction * nextInstr = &(*instructions)[iNr + 1];
-							string outputOp0 = GetComponentStrFromInstruction(instr, 0);
+							const Instruction * nextInstr = &(*instructions)[iNr + 1];
+							const string outputOp0 = GetComponentStrFromInstruction(instr, 0);
 
 							//nrm generate two instructions，dp4 and rsq
 							if (nextInstr->eOpcode == OPCODE_RSQ && outputOp0.size() == 3)
@@ -5973,7 +5973,7 @@ public:
 							remapTarget(op1);
 							applySwizzle(".xyzw", op2);
 
-							int textureId = atoi(&op3[1]);
+							const int textureId = atoi(&op3[1]);
 							sprintf(buffer, "  %s = %s.Sample(%s);\n", writeTarget(op1),
 								mTextureNames[textureId].c_str(), ci(op2).c_str());
 
@@ -6178,7 +6178,7 @@ public:
 						sscanf_s(op3, "t%d.", &textureId);
 						sscanf_s(op4, "s%d", &samplerId);
 						truncateTexturePos(op2, mTextureType[textureId].c_str());
-						char *clamped = strrchr(op3, '.') + 1;
+						const char *clamped = strrchr(op3, '.') + 1;
 						if (*clamped == 'x')
 							sprintf(buffer, "  %s = %s.CalculateLevelOfDetail(%s, %s);\n", writeTarget(op1),
 								mTextureNames[textureId].c_str(), mSamplerNames[samplerId].c_str(), ci(op2).c_str());
@@ -6393,16 +6393,16 @@ public:
 						remapTarget(op1);
 
 						bool unknownVariant = true;
-						Operand output = instr->asOperands[0];
+						const Operand output = instr->asOperands[0];
 						Operand constZero = instr->asOperands[1];
 						Operand texture = instr->asOperands[2];
 						RESINFO_RETURN_TYPE returnType = instr->eResInfoReturnType;
-						int texReg = texture.ui32RegisterNumber;
+						const int texReg = texture.ui32RegisterNumber;
 						ResourceBinding bindInfo;
 						ResourceBinding *bindInfoPtr = &bindInfo;
 
 						memset(&bindInfo, 0, sizeof(bindInfo));
-						int bindstate = GetResourceFromBindingPoint(RGROUP_TEXTURE, texReg, shader->sInfo, &bindInfoPtr);
+						const int bindstate = GetResourceFromBindingPoint(RGROUP_TEXTURE, texReg, shader->sInfo, &bindInfoPtr);
 						bool bindStripped = (bindstate == 0);
 
 						if (bindStripped)
@@ -6416,9 +6416,9 @@ public:
 
 							char texType[opcodeSize];
 							char retType[opcodeSize];
-							int numInfo = sscanf_s(statement, "resinfo_indexable(%[^)])%s", texType, opcodeSize, retType, opcodeSize) ;
+							const int numInfo = sscanf_s(statement, "resinfo_indexable(%[^)])%s", texType, opcodeSize, retType, opcodeSize) ;
 
-							bool isConstant = (!strcmp(op2, "l(0),"));
+							const bool isConstant = (!strcmp(op2, "l(0),"));
 
 							if ((numInfo == 2) && isConstant)
 							{
@@ -6748,7 +6748,7 @@ public:
 
 	void WriteHeaderDeclarations()
 	{
-		string header =
+		const string header =
 			"// ---- Created with 3Dmigoto v" + string(VER_FILE_VERSION_STR) + " on " + LogTime();
 
 		// using .begin() to ensure first lines in files.
@@ -6756,7 +6756,7 @@ public:
 	}
 };
 
-const string DecompileBinaryHLSL(ParseParameters &params, bool &patched, std::string &shaderModel, bool &errorOccurred)
+string DecompileBinaryHLSL(const ParseParameters &params, bool &patched, std::string &shaderModel, bool &errorOccurred)
 {
 	Decompiler d;
 
