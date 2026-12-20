@@ -21,6 +21,7 @@
 #include <D3DCompiler.h>
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
+#include "Platform/Windows/Os/System.h"
 
 static void SetViewportFromResource(const CommandListState *state, ID3D11Resource *resource)
 {
@@ -1124,7 +1125,7 @@ static ResourceType* GetResourceFromPool(
 
 	hr = (state->mOrigDevice1->*CreateResource)(desc, nullptr, &resource);
 	if (FAILED(hr)) {
-		LogInfo("Resource copy failed %S: 0x%x\n", ini_line->c_str(), hr);
+		LogInfo("Resource copy failed %S: %S\n", ini_line->c_str(), DescribeHresult(hr).c_str());
 		LogResourceDesc(desc);
 		src_resource->GetDesc(&old_desc);
 		LogInfo("Original resource was:\n");

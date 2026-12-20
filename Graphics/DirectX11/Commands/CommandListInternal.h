@@ -3,6 +3,7 @@
 // Shared by the CommandList*.cpp files that make up the command list runtime.
 
 #include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Platform/Windows/Os/System.h"
 
 extern std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 
@@ -173,7 +174,7 @@ static ID3D11View* _CreateCompatibleView(ID3D11Resource *resource, CommandListSt
 
 	hr = (state->mOrigDevice1->*CreateView)(resource, pDesc, &view);
 	if (FAILED(hr)) {
-		LogInfo("Resource copy CreateCompatibleView failed: %x\n", hr);
+		LogInfo("Resource copy CreateCompatibleView failed: %S\n", DescribeHresult(hr).c_str());
 		if (pDesc)
 			LogViewDesc(pDesc);
 		LogResourceDesc(resource);

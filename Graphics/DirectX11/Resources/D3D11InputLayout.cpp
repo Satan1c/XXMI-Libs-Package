@@ -1,6 +1,7 @@
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/Resources/D3D11InputLayout.h"
+#include "Platform/Windows/Os/System.h"
 #include <algorithm>
 #include "Core/Hash.h"
 #include "Graphics/DirectX11/util.h"
@@ -66,7 +67,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 
 	if (FAILED(hr))
 	{
-		LogDebug("  Native CreateInputLayout failed: result=%x orig=%p\n", hr, orig);
+		LogDebug("  Native CreateInputLayout failed: result=%S orig=%p\n", DescribeHresult(hr).c_str(), orig);
 
 		return hr;
 	}

@@ -7,6 +7,7 @@
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
+#include "Platform/Windows/Os/System.h"
 
 static UINT NextPow2(UINT v)
 {
@@ -46,7 +47,7 @@ ID3D11Buffer* xxmi::d3d11::D3D11Context::GetReadbackBuffer(const UINT size)
 
 	if (FAILED(hr))
 	{
-		LogInfo("GetReadbackBuffer: CreateBuffer(size=%u bucket=%u) failed hr=0x%08X\n", size, bucket, hr);
+		LogInfo("GetReadbackBuffer: CreateBuffer(size=%u bucket=%u) failed hr=%S\n", size, bucket, DescribeHresult(hr).c_str());
 		return nullptr;
 	}
 

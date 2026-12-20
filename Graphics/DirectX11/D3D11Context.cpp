@@ -21,6 +21,7 @@
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Platform/Windows/Os/ReShadeRuntime.hpp"
+#include "Platform/Windows/Os/System.h"
 #include "com_ptr.hpp"
 #include "com_utils.hpp"
 

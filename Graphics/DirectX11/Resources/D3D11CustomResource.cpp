@@ -1,6 +1,7 @@
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/globals.h"
+#include "Platform/Windows/Os/System.h"
 #include <algorithm>
 #include "Graphics/DirectX11/IniHandler.h"
 
@@ -187,7 +188,9 @@ void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
 
 	f = CreateFile(ini_desc.filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
-		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %d\n", ini_desc.filename.c_str(), GetLastError());
+		const DWORD err = GetLastError();
+		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %ls\n - [%ls]\n",
+				ini_desc.filename.c_str(), DescribeHresult(HRESULT_FROM_WIN32(err)).c_str(), name.c_str());
 		return;
 	}
 
@@ -335,6 +338,23 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 		LogOverlayW(LOG_WARNING, L"Failed to load custom texture resource %ls: 0x%x\n", ini_desc.filename.c_str(), hr);
 }
 
+static const wchar_t *const buffer_keys = L"type, format, stride, byte_width, array, bind_flags, misc_flags";
+static const wchar_t *const texture1d_keys = L"format, width, width_multiply, mips, array, bind_flags, misc_flags";
+static const wchar_t *const texture2d_keys = L"format, width, height, width_multiply, height_multiply, mips, array, msaa, msaa_quality, bind_flags, misc_flags";
+static const wchar_t *const texture3d_keys = L"format, width, height, depth, width_multiply, height_multiply, mips, bind_flags, misc_flags";
+
+// E_INVALIDARG says nothing about which setting the GPU rejected,
+// so point the mod author at the keys that shape this resource type.
+static void log_substantiate_failure(const wchar_t *type, const wchar_t *name, const HRESULT hr, const wchar_t *keys)
+{
+	std::wstring text = DescribeHresult(hr);
+
+	if (hr == E_INVALIDARG)
+		text += std::wstring(L"\n - check these keys in the section: ") + keys;
+
+	LogOverlayW(LOG_NOTICE, L"Failed to substantiate custom %ls [%ls]: %ls\n", type, name, text.c_str());
+}
+
 void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
 {
 	D3D11_SUBRESOURCE_DATA data = {0}, *pInitialData = nullptr;
@@ -397,8 +417,7 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 		is_null = false;
 		OverrideOutOfBandInfo(&format, &stride);
 	} else {
-		LogOverlayW(LOG_NOTICE, L"Failed to substantiate custom %ls [%ls]: 0x%x\n",
-				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), hr);
+		log_substantiate_failure(lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), hr, buffer_keys);
 		LogResourceDesc(&desc);
 	}
 }
@@ -425,8 +444,7 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 		device = mOrigDevice1;
 		is_null = false;
 	} else {
-		LogOverlayW(LOG_NOTICE, L"Failed to substantiate custom %ls [%ls]: 0x%x\n",
-				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), hr);
+		log_substantiate_failure(lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), hr, texture1d_keys);
 		LogResourceDesc(&desc);
 	}
 }
@@ -453,8 +471,7 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 		device = mOrigDevice1;
 		is_null = false;
 	} else {
-		LogOverlayW(LOG_NOTICE, L"Failed to substantiate custom %ls [%ls]: 0x%x\n",
-				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), hr);
+		log_substantiate_failure(lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), hr, texture2d_keys);
 		LogResourceDesc(&desc);
 	}
 }
@@ -481,8 +498,7 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 		device = mOrigDevice1;
 		is_null = false;
 	} else {
-		LogOverlayW(LOG_NOTICE, L"Failed to substantiate custom %ls [%ls]: 0x%x\n",
-				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), hr);
+		log_substantiate_failure(lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), hr, texture3d_keys);
 		LogResourceDesc(&desc);
 	}
 }
