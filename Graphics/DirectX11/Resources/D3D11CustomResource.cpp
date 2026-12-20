@@ -1,6 +1,7 @@
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/globals.h"
+#include "Core/Text.h"
 #include <algorithm>
 #include "Graphics/DirectX11/IniHandler.h"
 
@@ -310,8 +311,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	// Needs to be called at some point before CreateXXXTextureFromFile:
 	EnsureCOM();
 
-	ext = ini_desc.filename.substr(ini_desc.filename.rfind(L"."));
-
+	ext = wstring(xxmi::file_extension(ini_desc.filename));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", ini_desc.filename.c_str(), bind_flags);
 		hr = DirectX::CreateDDSTextureFromFileEx(mOrigDevice1,

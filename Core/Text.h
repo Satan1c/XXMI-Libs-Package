@@ -27,6 +27,23 @@ inline std::string narrow_low_bytes(const std::wstring_view text)
 
 namespace xxmi {
 
+// The extension of the last path component with its dot, or empty when it has none.
+inline std::wstring_view file_extension(const std::wstring_view path)
+{
+	const size_t name_start = path.find_last_of(L"\\/");
+	const std::wstring_view name = name_start == std::wstring_view::npos ? path : path.substr(name_start + 1);
+	const size_t dot = name.rfind(L'.');
+
+	if (dot == std::wstring_view::npos)
+		return {};
+
+	return name.substr(dot);
+}
+
+}
+
+namespace xxmi {
+
 inline bool StartsWithNoCase(const std::wstring_view text, const std::wstring_view prefix)
 {
 	return text.size() >= prefix.size() &&
