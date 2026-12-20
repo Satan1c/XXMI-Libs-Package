@@ -636,7 +636,13 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 
 	// Extract hash from first 16 characters of file name so we can look up details by hash
 	const wstring ws = fileName;
-	hash = stoull(ws.substr(0, 16), nullptr, 16);
+	const wstring hash_text = ws.substr(0, 16);
+	wchar_t *hash_end;
+	hash = wcstoull(hash_text.c_str(), &hash_end, 16);
+	if (*hash_end) {
+		LogOverlayW(LOG_WARNING, L"Shader file name does not start with a hash: %ls\n", fileName);
+		return false;
+	}
 
 	// This is probably unnecessary, because we modify already existing map entries, but for consistency,
 	// we'll wrap this.
