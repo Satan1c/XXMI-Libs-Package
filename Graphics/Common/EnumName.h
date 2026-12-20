@@ -9,20 +9,20 @@
 
 // Grant enums sensible powers that were taken away when C++ ignored C
 #define SENSIBLE_ENUM(ENUMTYPE) \
-inline int operator | (ENUMTYPE a, ENUMTYPE b) { return (((int)a) | ((int)b)); } \
-inline int operator & (ENUMTYPE a, ENUMTYPE b) { return (((int)a) & ((int)b)); } \
-inline int operator ^ (ENUMTYPE a, ENUMTYPE b) { return (((int)a) ^ ((int)b)); } \
-inline int operator ~ (ENUMTYPE a) { return (~((int)a)); } \
+inline int operator | (ENUMTYPE a, ENUMTYPE b) { return (static_cast<int>(a) | static_cast<int>(b)); } \
+inline int operator & (ENUMTYPE a, ENUMTYPE b) { return (static_cast<int>(a) & static_cast<int>(b)); } \
+inline int operator ^ (ENUMTYPE a, ENUMTYPE b) { return (static_cast<int>(a) ^ static_cast<int>(b)); } \
+inline int operator ~ (ENUMTYPE a) { return (~static_cast<int>(a)); } \
 inline ENUMTYPE &operator |= (ENUMTYPE &a, ENUMTYPE b) { return (ENUMTYPE &)(((int &)a) |= ((int)b)); } \
 inline ENUMTYPE &operator &= (ENUMTYPE &a, ENUMTYPE b) { return (ENUMTYPE &)(((int &)a) &= ((int)b)); } \
 inline ENUMTYPE &operator ^= (ENUMTYPE &a, ENUMTYPE b) { return (ENUMTYPE &)(((int &)a) ^= ((int)b)); } \
-inline bool operator || (ENUMTYPE a,  ENUMTYPE b) { return (((int)a) || ((int)b)); } \
-inline bool operator || (    bool a,  ENUMTYPE b) { return (((int)a) || ((int)b)); } \
-inline bool operator || (ENUMTYPE a,      bool b) { return (((int)a) || ((int)b)); } \
-inline bool operator && (ENUMTYPE a,  ENUMTYPE b) { return (((int)a) && ((int)b)); } \
-inline bool operator && (    bool a,  ENUMTYPE b) { return (((int)a) && ((int)b)); } \
-inline bool operator && (ENUMTYPE a,      bool b) { return (((int)a) && ((int)b)); } \
-inline bool operator ! (ENUMTYPE a) { return (!((int)a)); }
+inline bool operator || (ENUMTYPE a,  ENUMTYPE b) { return (static_cast<int>(a) || static_cast<int>(b)); } \
+inline bool operator || (    bool a,  ENUMTYPE b) { return (static_cast<int>(a) || static_cast<int>(b)); } \
+inline bool operator || (ENUMTYPE a,      bool b) { return (static_cast<int>(a) || static_cast<int>(b)); } \
+inline bool operator && (ENUMTYPE a,  ENUMTYPE b) { return (static_cast<int>(a) && static_cast<int>(b)); } \
+inline bool operator && (    bool a,  ENUMTYPE b) { return (static_cast<int>(a) && static_cast<int>(b)); } \
+inline bool operator && (ENUMTYPE a,      bool b) { return (static_cast<int>(a) && static_cast<int>(b)); } \
+inline bool operator ! (ENUMTYPE a) { return (!static_cast<int>(a)); }
 
 namespace xxmi {
 
