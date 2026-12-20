@@ -66,4 +66,4 @@ private:
 // The guard acquires the critical section immediately and releases it
 // automatically at the end of the current scope.
 #define CriticalSectionGuard(lock) \
-    CriticalSectionLockGuard lock_critical_section_##__LINE__(lock, __FUNCTION__, __LINE__)
+    const CriticalSectionLockGuard lock_critical_section_##__LINE__(lock, __FUNCTION__, __LINE__)

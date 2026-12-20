@@ -22,7 +22,7 @@
     <ClCompile Include="Os\lock.cpp">
       <Filter>OS Services</Filter>
     </ClCompile>
-    <ClCompile Include="Os\ModuleHandle.cpp">
+    <ClCompile Include="Os\System.cpp">
       <Filter>OS Services</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Context.cpp">
@@ -223,9 +223,6 @@
     <ClCompile Include="Root\DllMain.cpp">
       <Filter>Composition Root</Filter>
     </ClCompile>
-    <ClCompile Include="Root\DllMain.cpp">
-      <Filter>Composition Root</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
@@ -234,12 +231,6 @@
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp">
       <Filter>Overlay</Filter>
-    </ClCompile>
-    <ClCompile Include="Root\IniFile.cpp">
-      <Filter>Composition Root</Filter>
-    </ClCompile>
-    <ClCompile Include="Root\ReShadeRuntime.cpp">
-      <Filter>Composition Root</Filter>
     </ClCompile>
     <ClCompile Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_impl_device.cpp">
       <Filter>Third-Party Dependencies\ReShade\api\d3d11</Filter>
@@ -586,16 +577,7 @@
     <ClInclude Include="Os\lock.h">
       <Filter>OS Services</Filter>
     </ClInclude>
-    <ClInclude Include="Os\ModuleHandle.h">
-      <Filter>OS Services</Filter>
-    </ClInclude>
-    <ClInclude Include="Os\TextEncoding.h">
-      <Filter>OS Services</Filter>
-    </ClInclude>
-    <ClInclude Include="Os\TextFile.h">
-      <Filter>OS Services</Filter>
-    </ClInclude>
-    <ClInclude Include="Os\DirectoryEntries.h">
+    <ClInclude Include="Os\System.h">
       <Filter>OS Services</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Context.h">

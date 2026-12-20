@@ -163,7 +163,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\d3d12.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.cpp" />
     <ClCompile Include="Root\DllMain.cpp" />
-    <ClCompile Include="Root\DllMain.cpp" />
     <ClCompile Include="..\..\Graphics\DXGI\dxgi.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysisBindings.cpp" />
@@ -179,8 +178,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11Device.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\D3D11SwapChain.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp" />
-    <ClCompile Include="Root\IniFile.cpp" />
-    <ClCompile Include="Root\ReShadeRuntime.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Hunting.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingMark.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\HuntingSelect.cpp" />
@@ -199,7 +196,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Ini\TextureOverrideSections.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Input\input.cpp" />
     <ClCompile Include="Os\lock.cpp" />
-    <ClCompile Include="Os\ModuleHandle.cpp" />
+    <ClCompile Include="Os\System.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\Override.cpp">
       <ObjectFileName>$(IntDir)Commands_Override.obj</ObjectFileName>
@@ -365,10 +362,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Ini\TextureOverrideSections.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Input\input.h" />
     <ClInclude Include="Os\lock.h" />
-    <ClInclude Include="Os\ModuleHandle.h" />
-    <ClInclude Include="Os\TextEncoding.h" />
-    <ClInclude Include="Os\TextFile.h" />
-    <ClInclude Include="Os\DirectoryEntries.h" />
+    <ClInclude Include="Os\System.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\Overlay.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListInternal.h" />

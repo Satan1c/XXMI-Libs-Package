@@ -4,9 +4,10 @@
 #include <atomic>
 #include <vector>
 
-#include "log.h"
-#include "globals.h"
+#include "Core/Logging/log.h"
 #include "Platform/Windows/Os/ReShadeRuntime.hpp"
+
+bool hide_hardware_cursor = false;
 
 #pragma region State
 
@@ -60,7 +61,7 @@ static HCURSOR WINAPI Hooked_SetCursor(
 {
 	current_cursor.store(hCursor);
 
-	if (G->hide_cursor)
+	if (hide_hardware_cursor)
 	{
 		HCURSOR invisible = invisible_cursor.load();
 
@@ -73,7 +74,7 @@ static HCURSOR WINAPI Hooked_SetCursor(
 
 static HCURSOR WINAPI Hooked_GetCursor(void)
 {
-	if (G->hide_cursor)
+	if (hide_hardware_cursor)
 		return current_cursor.load();
 	return trampoline_GetCursor();
 }
