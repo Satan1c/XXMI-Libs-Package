@@ -484,7 +484,10 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		if (state->this_target)
 			return state->this_target->SetResource(state, binding);
 
+		// The slot owns one reference, which the caller of the run releases:
 		if (state->resource) {
+			if (binding.resource)
+				binding.resource->AddRef();
 			if (*state->resource)
 				(*state->resource)->Release();
 			*state->resource = binding.resource;

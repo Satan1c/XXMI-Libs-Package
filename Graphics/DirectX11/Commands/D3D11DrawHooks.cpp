@@ -7,6 +7,35 @@
 #include "Graphics/DirectX11/D3D11ScriptBackend.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 
+namespace {
+
+// The "this" slot of a command list run owns one reference (see ResourceCopyTarget::SetResource).
+// The game's argument buffer gets one for the call, and whatever the slot holds after the run is released,
+// which is a replacement when a script set "this".
+class IndirectArgsReference {
+public:
+	explicit IndirectArgsReference(ID3D11Buffer *&buffer) :
+		buffer(buffer)
+	{
+		if (buffer)
+			buffer->AddRef();
+	}
+
+	~IndirectArgsReference()
+	{
+		if (buffer)
+			buffer->Release();
+	}
+
+	IndirectArgsReference(const IndirectArgsReference &) = delete;
+	IndirectArgsReference &operator=(const IndirectArgsReference &) = delete;
+
+private:
+	ID3D11Buffer *&buffer;
+};
+
+}
+
 void xxmi::d3d11::D3D11Context::DeferInputLayoutOverride(xxmi::d3d11::D3D11InputLayout* pInputLayout)
 {
 	LogDebug("D3D11Context::DeferInputLayoutOverride(%s@%p) called pInputLayout=%p\n", type_name(this), this, pInputLayout);
@@ -461,6 +490,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawIndexedInstancedIndirect(THIS
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
+	const IndirectArgsReference args_reference(pBufferForArgs);
 	DrawContext c = DrawContext(DrawCall::DrawIndexedInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs);
 	BeforeDraw(c);
 
@@ -475,6 +505,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DrawInstancedIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
+	const IndirectArgsReference args_reference(pBufferForArgs);
 	DrawContext c = DrawContext(DrawCall::DrawInstancedIndirect, 0, 0, 0, 0, 0, 0, &pBufferForArgs, AlignedByteOffsetForArgs);
 	BeforeDraw(c);
 
@@ -564,6 +595,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DispatchIndirect(THIS_
 	/* [annotation] */
 	__in  UINT AlignedByteOffsetForArgs)
 {
+	const IndirectArgsReference args_reference(pBufferForArgs);
 	DispatchContext context{&pBufferForArgs, AlignedByteOffsetForArgs};
 
 	if (BeforeDispatch(&context))
