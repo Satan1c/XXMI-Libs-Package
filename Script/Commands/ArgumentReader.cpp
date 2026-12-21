@@ -162,6 +162,17 @@ bool ArgumentReader::GetVariable(ScriptVariable*& out, const bool is_source, con
 	return true;
 }
 
+// The lexer throws for a bracket left open, which the token reader accepts when brackets cross or sit inside quotes.
+bool ArgumentReader::IsWholeTargetToken(const wstring& token, const size_t start)
+{
+	try {
+		return FindResourceCopyTargetTokenEnd(token, start) == token.size();
+	} catch (const ExpressionSyntaxError& e) {
+		SetError(e.msg, m_peek_start_pos + e.pos);
+		return false;
+	}
+}
+
 bool ArgumentReader::GetParsedTarget(ParsedResourceTarget* out, const bool is_source, const PeekMode mode, const bool validate, const bool allow_range)
 {
 	wstring token;
@@ -171,7 +182,7 @@ bool ArgumentReader::GetParsedTarget(ParsedResourceTarget* out, const bool is_so
 
 	const bool has_prefix = token[0] == L'$' || token[0] == L'@' || token[0] == L'#';
 
-	if (is_source && validate && FindResourceCopyTargetTokenEnd(token, has_prefix ? 1 : 0) != token.size())
+	if (is_source && validate && !IsWholeTargetToken(token, has_prefix ? 1 : 0))
 	{
 		SetError(L"Invalid target: " + token, m_peek_start_pos);
 		return false;
@@ -197,7 +208,7 @@ bool ArgumentReader::GetParsedFilter(ParsedFilterTarget* out, const bool is_sour
 	if (!PeekToken(&token, mode))
 		return false;
 
-	if (validate && FindResourceCopyTargetTokenEnd(token, 0) != token.size())
+	if (validate && !IsWholeTargetToken(token, 0))
 	{
 		SetError(L"Invalid filter: " + token, m_peek_start_pos);
 		return false;
