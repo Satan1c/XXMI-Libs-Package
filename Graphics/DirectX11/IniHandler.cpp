@@ -18,6 +18,7 @@
 #include <pcre2.h>
 #include "Graphics/DirectX11/util.h"
 #include <iterator>
+#include <utility>
 #include <cerrno>
 #include <optional>
 #include "Graphics/DirectX11/Commands/Override.h"
@@ -641,6 +642,21 @@ static void ShowUnknownSettingsNotification()
 		LogWarningW(L"Unrecognised persistent variable: %ls = %f\n", entry.first.c_str(), entry.second);
 }
 
+// Lazy pool initialization appends to the vector from command list threads,
+// so the values are copied under the lock and written without it.
+static std::vector<std::pair<std::wstring, float>> SnapshotPersistentVariables()
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	std::vector<std::pair<std::wstring, float>> snapshot;
+	snapshot.reserve(persistent_variables.size());
+
+	for (const auto global : persistent_variables)
+		snapshot.emplace_back(global->name, global->fval);
+
+	return snapshot;
+}
+
 // Save the currently known persistent variables to d3dx_user.ini.
 // Unknown variables are handled separately by HandleUnknownPersistentSettings():
 // they are discovered by LoadConfigFile() after this function runs and may be
@@ -678,8 +694,8 @@ bool SavePersistentSettings(bool force)
 	      ";\n"
 	      "[Constants]\n", f);
 
-	for (auto global : persistent_variables)
-		fprintf_s(f, "%ls = %.9g\n", global->name.c_str(), global->fval);
+	for (const auto& [name, fval] : SnapshotPersistentVariables())
+		fprintf_s(f, "%ls = %.9g\n", name.c_str(), fval);
 
 	G->config.user_config_dirty = false;
 
