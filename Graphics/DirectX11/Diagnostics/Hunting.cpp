@@ -178,9 +178,66 @@ static void DoneHunting(void *private_data)
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 
+static void register_selection_keys(const int repeat)
+{
+	const int noRepeat = 0;
+
+	RegisterIniKeyBinding(L"Hunting", L"next_pixelshader", NextPixelShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_pixelshader", PrevPixelShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_pixelshader", MarkPixelShader, nullptr, noRepeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_vertexbuffer", NextVertexBuffer, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_vertexbuffer", PrevVertexBuffer, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_vertexbuffer", MarkVertexBuffer, nullptr, noRepeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_vertexbuffer_slot", NextVertexBufferSlot, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_vertexbuffer_slot", PrevVertexBufferSlot, nullptr, repeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_indexbuffer", NextIndexBuffer, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_indexbuffer", PrevIndexBuffer, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_indexbuffer", MarkIndexBuffer, nullptr, noRepeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_vertexshader", NextVertexShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_vertexshader", PrevVertexShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_vertexshader", MarkVertexShader, nullptr, noRepeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_computeshader", NextComputeShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_computeshader", PrevComputeShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_computeshader", MarkComputeShader, nullptr, noRepeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_geometryshader", NextGeometryShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_geometryshader", PrevGeometryShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_geometryshader", MarkGeometryShader, nullptr, noRepeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_domainshader", NextDomainShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_domainshader", PrevDomainShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_domainshader", MarkDomainShader, nullptr, noRepeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_hullshader", NextHullShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_hullshader", PrevHullShader, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_hullshader", MarkHullShader, nullptr, noRepeat, nullptr);
+
+	RegisterIniKeyBinding(L"Hunting", L"next_rendertarget", NextRenderTarget, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"previous_rendertarget", PrevRenderTarget, nullptr, repeat, nullptr);
+	RegisterIniKeyBinding(L"Hunting", L"mark_rendertarget", MarkRenderTarget, nullptr, noRepeat, nullptr);
+}
+
+static void register_tune_keys(const int repeat)
+{
+	wchar_t buf[MAX_PATH];
+	intptr_t i;
+
+	for (i = 0; i < 4; i++) {
+		_snwprintf(buf, 16, L"tune%Ii_up", i + 1);
+		RegisterIniKeyBinding(L"Hunting", buf, xxmi::hunting::TuneUp, nullptr, repeat, reinterpret_cast<void*>(i));
+
+		_snwprintf(buf, 16, L"tune%Ii_down", i + 1);
+		RegisterIniKeyBinding(L"Hunting", buf, xxmi::hunting::TuneDown, nullptr, repeat, reinterpret_cast<void*>(i));
+	}
+}
+
 void ParseHuntingSection()
 {
-	intptr_t i;
 	wchar_t buf[MAX_PATH];
 	int repeat = 8, noRepeat = 0;
 	MarkingMode new_marking_mode;
@@ -236,44 +293,7 @@ void ParseHuntingSection()
 	} else
 		G->hunting.marking_actions = MarkingAction::DEFAULT;
 
-	RegisterIniKeyBinding(L"Hunting", L"next_pixelshader", NextPixelShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_pixelshader", PrevPixelShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_pixelshader", MarkPixelShader, nullptr, noRepeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_vertexbuffer", NextVertexBuffer, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_vertexbuffer", PrevVertexBuffer, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_vertexbuffer", MarkVertexBuffer, nullptr, noRepeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_vertexbuffer_slot", NextVertexBufferSlot, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_vertexbuffer_slot", PrevVertexBufferSlot, nullptr, repeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_indexbuffer", NextIndexBuffer, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_indexbuffer", PrevIndexBuffer, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_indexbuffer", MarkIndexBuffer, nullptr, noRepeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_vertexshader", NextVertexShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_vertexshader", PrevVertexShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_vertexshader", MarkVertexShader, nullptr, noRepeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_computeshader", NextComputeShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_computeshader", PrevComputeShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_computeshader", MarkComputeShader, nullptr, noRepeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_geometryshader", NextGeometryShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_geometryshader", PrevGeometryShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_geometryshader", MarkGeometryShader, nullptr, noRepeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_domainshader", NextDomainShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_domainshader", PrevDomainShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_domainshader", MarkDomainShader, nullptr, noRepeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_hullshader", NextHullShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_hullshader", PrevHullShader, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_hullshader", MarkHullShader, nullptr, noRepeat, nullptr);
-
-	RegisterIniKeyBinding(L"Hunting", L"next_rendertarget", NextRenderTarget, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"previous_rendertarget", PrevRenderTarget, nullptr, repeat, nullptr);
-	RegisterIniKeyBinding(L"Hunting", L"mark_rendertarget", MarkRenderTarget, nullptr, noRepeat, nullptr);
+	register_selection_keys(repeat);
 
 	RegisterIniKeyBinding(L"Hunting", L"done_hunting", DoneHunting, nullptr, noRepeat, nullptr);
 
@@ -294,13 +314,7 @@ void ParseHuntingSection()
 	G->runtime.ENABLE_TUNE = GetIniBool(L"Hunting", L"tune_enable", false, nullptr);
 	G->runtime.gTuneStep = GetIniFloat(L"Hunting", L"tune_step", 1.0f, nullptr);
 
-	for (i = 0; i < 4; i++) {
-		_snwprintf(buf, 16, L"tune%Ii_up", i + 1);
-		RegisterIniKeyBinding(L"Hunting", buf, xxmi::hunting::TuneUp, nullptr, repeat, reinterpret_cast<void*>(i));
-
-		_snwprintf(buf, 16, L"tune%Ii_down", i + 1);
-		RegisterIniKeyBinding(L"Hunting", buf, xxmi::hunting::TuneDown, nullptr, repeat, reinterpret_cast<void*>(i));
-	}
+	register_tune_keys(repeat);
 
 	G->hunting.verbose_overlay = GetIniBool(L"Hunting", L"verbose_overlay", false, nullptr);
 
