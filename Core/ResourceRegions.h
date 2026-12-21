@@ -69,6 +69,20 @@ inline CacheCopyResult resolve_cache_copy_range(const bool has_box, const uint32
 	return CacheCopyResult::COPY;
 }
 
+// The part of a cached snapshot that a view at offset with the given size may read; a size of 0 means the rest.
+// Script-sized values are cut to the snapshot, and the sums are not done in 32 bits.
+inline bool clamp_cache_view(const size_t source_size, const size_t offset, const size_t size, CacheCopyRange *view)
+{
+	if (offset >= source_size)
+		return false;
+
+	const size_t rest = source_size - offset;
+
+	*view = { offset, size && size < rest ? size : rest };
+
+	return true;
+}
+
 }
 
 // Subresource-generation tracking moved from Graphics/DirectX11/Resources/ResourceHash.cpp.

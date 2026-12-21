@@ -28,5 +28,23 @@ int main()
 
 	EXPECT_EQ(resolve_cache_copy_range(false, 0, 0, 0, &range), CacheCopyResult::UNCACHED);
 
+	// A view of a snapshot is cut to the snapshot, and a size of 0 takes what is left after the offset:
+	EXPECT_TRUE(clamp_cache_view(100, 10, 20, &range));
+	EXPECT_EQ(range.offset, static_cast<size_t>(10));
+	EXPECT_EQ(range.size, static_cast<size_t>(20));
+
+	EXPECT_TRUE(clamp_cache_view(100, 10, 0, &range));
+	EXPECT_EQ(range.size, static_cast<size_t>(90));
+
+	EXPECT_TRUE(clamp_cache_view(100, 10, 4000000000u, &range));
+	EXPECT_EQ(range.size, static_cast<size_t>(90));
+
+	EXPECT_TRUE(clamp_cache_view(100, 99, 5, &range));
+	EXPECT_EQ(range.size, static_cast<size_t>(1));
+
+	EXPECT_TRUE(!clamp_cache_view(100, 100, 5, &range));
+	EXPECT_TRUE(!clamp_cache_view(100, SIZE_MAX, 1, &range));
+	EXPECT_TRUE(!clamp_cache_view(0, 0, 0, &range));
+
 	return 0;
 }

@@ -4,9 +4,9 @@
 #include "Core/ResourceRegions.h"
 #include "Core/Text.h"
 #include <algorithm>
+#include <atomic>
 #include <new>
 #include <vector>
-#include <atomic>
 #include "Graphics/DirectX11/IniHandler.h"
 
 CustomResource::CustomResource() :
@@ -91,6 +91,16 @@ void CustomResource::InitializeHandleInfo(void* data, size_t data_size)
 	handle_info->SetDataCache(data, data_size);
 }
 
+static void WarnCacheViewOutside()
+{
+	static std::atomic<bool> warned{false};
+
+	if (warned.exchange(true))
+		return;
+
+	LogOverlayW(LOG_WARNING, L"A Region or buffer offset reaches past the cached data of its source, so the hash region is cut to what is cached\n");
+}
+
 // Creates a view into cached CPU-side data of another resource.
 // Shares ownership of the underlying buffer (no copying), only offset/size metadata changes.
 // Enables GetRegionHash() on subregions of GPU-copy-like resources with minimal overhead.
@@ -110,8 +120,18 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 		if (!handle_info)
 			handle_info = std::make_unique<ResourceHandleInfo>();
 
-		// Initialize cache view using the requested size and an offset relative to the shared source cache.
-		handle_info->InitializeDataCache(data_size ? data_size : src_handle_info->cached_data_size, src_handle_info->cached_data_offset + offset);
+		// The offset and size come from the script, so they are cut to what the source snapshot holds:
+		xxmi::CacheCopyRange view;
+		if (!xxmi::clamp_cache_view(src_handle_info->cached_data_size, offset, data_size, &view)) {
+			handle_info->ClearDataCache();
+			WarnCacheViewOutside();
+			return;
+		}
+		if (data_size && view.size < data_size)
+			WarnCacheViewOutside();
+
+		// Initialize cache view using the clamped size and an offset relative to the shared source cache.
+		handle_info->InitializeDataCache(view.size, src_handle_info->cached_data_offset + view.offset);
 
 		// Share ownership of the cached buffer to ensure it remains alive independently of the source. No data is copied.
 		handle_info->cached_data = src_handle_info->cached_data;
