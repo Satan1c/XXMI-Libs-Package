@@ -579,14 +579,14 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	if (!shader)
 		return -0.0;  // Negative zero means no shader bound.
 
-	ShaderMap::iterator shader_it = lookup_shader_hash(shader);
+	const std::optional<UINT64> shader_hash = find_shader_hash(shader);
 
-	if (shader_it == G->shaders_d3d11.mShaders.end())
+	if (!shader_hash)
 		return 0.0;
 
 	if (shader_target.evaluation_mode == ShaderTargetEvaluationMode::SHADER)
 	{
-		const ShaderOverrideMap::iterator override = lookup_shaderoverride(shader_it->second);
+		const ShaderOverrideMap::iterator override = lookup_shaderoverride(*shader_hash);
 		if (override == G->shaders_d3d11.mShaderOverrideMap.end())
 			return 0.0;  // Positive zero means shader bound with no ShaderOverride.
 
@@ -598,7 +598,7 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 
 	//LogDebug("ShaderTarget Member Evaluation hash=%016I64x\n", shader_it->second);
 
-	const ShaderBindings *bindings = find_shader_bindings(shader_it->second);
+	const ShaderBindings *bindings = find_shader_bindings(*shader_hash);
 	if (!bindings) {
 		assert(false);
 		return 0.0;  // Safety check, should never happen;

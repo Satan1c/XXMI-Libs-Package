@@ -231,12 +231,12 @@ static const ShaderBindings* ResolvePixelShaderBindings(const CommandListState* 
 		return nullptr;
 
 	// Find the shader's registered hash.
-	auto shader_it = lookup_shader_hash(shader);
-	if (shader_it == G->shaders_d3d11.mShaders.end())
+	const std::optional<UINT64> shader_hash = find_shader_hash(shader);
+	if (!shader_hash)
 		return nullptr;
 
 	// Find the resource binding metadata associated with that shader hash.
-	const ShaderBindings *bindings = find_shader_bindings(shader_it->second);
+	const ShaderBindings *bindings = find_shader_bindings(*shader_hash);
 	assert(bindings);
 
 	return bindings;

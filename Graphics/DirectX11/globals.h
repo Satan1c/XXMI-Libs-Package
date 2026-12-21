@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <memory>
+#include <optional>
 #include "DirectXMath.h"
 #include "Graphics/DirectX11/util.h"
 #include "HLSLDecompiler/DecompileHLSL.h"
@@ -231,6 +232,17 @@ extern Globals *G;
 static inline ShaderMap::iterator lookup_shader_hash(ID3D11DeviceChild *shader)
 {
 	return Profiling::lookup_map(G->shaders_d3d11.mShaders, shader, &Profiling::shader_hash_lookup_overhead);
+}
+
+// CreateXShader inserts and CleanupShaderMaps erases under mCriticalSection from any thread,
+// so a reader outside that lock copies the hash out under it instead of holding an iterator.
+static inline std::optional<UINT64> find_shader_hash(ID3D11DeviceChild *shader)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const auto it = lookup_shader_hash(shader);
+
+	return it == G->shaders_d3d11.mShaders.end() ? std::nullopt : std::optional<UINT64>(it->second);
 }
 
 // Only the lookup needs the lock: entries are never erased and never change once inserted,

@@ -37,14 +37,14 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		//
 		// grumble grumble this optimisation caught me out *TWICE* grumble grumble -DSS
 		if (!G->shaders_d3d11.mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting.hunting == HUNTING_MODE_ENABLED)) {
-			ShaderMap::iterator i = lookup_shader_hash(pShader);
-			if (i != G->shaders_d3d11.mShaders.end()) {
-				*currentShaderHash = i->second;
+			const std::optional<UINT64> shader_hash = find_shader_hash(pShader);
+			if (shader_hash) {
+				*currentShaderHash = *shader_hash;
 				LogDebug("  shader found: handle = %p, hash = %016I64x\n", *currentShaderHandle, *currentShaderHash);
 
 				if ((G->hunting.hunting == HUNTING_MODE_ENABLED) && visitedShaders) {
 					EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-					visitedShaders->insert(i->second);
+					visitedShaders->insert(*shader_hash);
 					LeaveCriticalSection(&G->locks.mCriticalSection);
 				}
 			}
