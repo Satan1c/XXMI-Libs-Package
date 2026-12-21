@@ -295,37 +295,178 @@ struct saved_shader_inst
 	}
 };
 
+static constexpr UINT num_sampler = D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT;
+
+// What a custom shader run replaces, kept so that it can be put back afterwards.
+struct SavedCustomShaderState
+{
+	ID3D11VertexShader *vs = nullptr;
+	ID3D11HullShader *hs = nullptr;
+	ID3D11DomainShader *ds = nullptr;
+	ID3D11GeometryShader *gs = nullptr;
+	ID3D11PixelShader *ps = nullptr;
+	ID3D11ComputeShader *cs = nullptr;
+	saved_shader_inst vs_inst, hs_inst, ds_inst, gs_inst, ps_inst, cs_inst;
+	ID3D11BlendState *blend = nullptr;
+	ID3D11DepthStencilState *depth_stencil = nullptr;
+	ID3D11RasterizerState *rs = nullptr;
+	UINT num_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+	D3D11_VIEWPORT viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
+	FLOAT blend_factor[4];
+	UINT sample_mask;
+	UINT stencil_ref;
+	struct OMState om_state;
+	D3D11_PRIMITIVE_TOPOLOGY topology;
+	ID3D11SamplerState *sampler_states[D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+};
+
+static void bind_custom_shaders(CustomShader &shader, ID3D11DeviceContext *context, SavedCustomShaderState &saved)
+{
+	if (shader.vs_override) {
+		context->VSGetShader(&saved.vs, saved.vs_inst.instances, &saved.vs_inst.num_instances);
+		context->VSSetShader(shader.vs, nullptr, 0);
+	}
+
+	if (shader.hs_override) {
+		context->HSGetShader(&saved.hs, saved.hs_inst.instances, &saved.hs_inst.num_instances);
+		context->HSSetShader(shader.hs, nullptr, 0);
+	}
+
+	if (shader.ds_override) {
+		context->DSGetShader(&saved.ds, saved.ds_inst.instances, &saved.ds_inst.num_instances);
+		context->DSSetShader(shader.ds, nullptr, 0);
+	}
+
+	if (shader.gs_override) {
+		context->GSGetShader(&saved.gs, saved.gs_inst.instances, &saved.gs_inst.num_instances);
+		context->GSSetShader(shader.gs, nullptr, 0);
+	}
+
+	if (shader.ps_override) {
+		context->PSGetShader(&saved.ps, saved.ps_inst.instances, &saved.ps_inst.num_instances);
+		context->PSSetShader(shader.ps, nullptr, 0);
+	}
+
+	if (shader.cs_override) {
+		context->CSGetShader(&saved.cs, saved.cs_inst.instances, &saved.cs_inst.num_instances);
+		context->CSSetShader(shader.cs, nullptr, 0);
+	}
+}
+
+static void bind_custom_states(CustomShader &shader, ID3D11Device *device,
+		ID3D11DeviceContext *context, SavedCustomShaderState &saved)
+{
+	if (shader.blend_override) {
+		context->OMGetBlendState(&saved.blend, saved.blend_factor, &saved.sample_mask);
+		shader.merge_blend_states(saved.blend, saved.blend_factor, saved.sample_mask, device);
+		context->OMSetBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
+	}
+
+	if (shader.depth_stencil_override) {
+		context->OMGetDepthStencilState(&saved.depth_stencil, &saved.stencil_ref);
+		shader.merge_depth_stencil_states(saved.depth_stencil, saved.stencil_ref, device);
+		context->OMSetDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
+	}
+
+	if (shader.rs_override) {
+		context->RSGetState(&saved.rs);
+		shader.merge_rasterizer_states(saved.rs, device);
+		context->RSSetState(shader.rs_state);
+	}
+
+	if (shader.topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
+		context->IAGetPrimitiveTopology(&saved.topology);
+		context->IASetPrimitiveTopology(shader.topology);
+	}
+
+	if (shader.sampler_override) {
+		context->PSGetSamplers(0, num_sampler, saved.sampler_states);
+		context->PSSetSamplers(0, 1, &shader.sampler_state); //just one slot for the moment TODO: allow more via *.ini file
+	}
+}
+
+static void restore_shaders(CustomShader &shader, ID3D11DeviceContext *context, SavedCustomShaderState &saved)
+{
+	if (shader.vs_override)
+		context->VSSetShader(saved.vs, saved.vs_inst.instances, saved.vs_inst.num_instances);
+
+	if (shader.hs_override)
+		context->HSSetShader(saved.hs, saved.hs_inst.instances, saved.hs_inst.num_instances);
+
+	if (shader.ds_override)
+		context->DSSetShader(saved.ds, saved.ds_inst.instances, saved.ds_inst.num_instances);
+
+	if (shader.gs_override)
+		context->GSSetShader(saved.gs, saved.gs_inst.instances, saved.gs_inst.num_instances);
+
+	if (shader.ps_override)
+		context->PSSetShader(saved.ps, saved.ps_inst.instances, saved.ps_inst.num_instances);
+
+	if (shader.cs_override)
+		context->CSSetShader(saved.cs, saved.cs_inst.instances, saved.cs_inst.num_instances);
+}
+
+static void restore_states(CustomShader &shader, ID3D11DeviceContext *context, SavedCustomShaderState &saved)
+{
+	if (shader.blend_override)
+		context->OMSetBlendState(saved.blend, saved.blend_factor, saved.sample_mask);
+
+	if (shader.depth_stencil_override)
+		context->OMSetDepthStencilState(saved.depth_stencil, saved.stencil_ref);
+
+	if (shader.rs_override)
+		context->RSSetState(saved.rs);
+
+	if (shader.topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED)
+		context->IASetPrimitiveTopology(saved.topology);
+
+	if (shader.sampler_override)
+		context->PSSetSamplers(0, num_sampler, saved.sampler_states);
+}
+
+static void release_saved_state(SavedCustomShaderState &saved)
+{
+	if (saved.vs)
+		saved.vs->Release();
+
+	if (saved.hs)
+		saved.hs->Release();
+
+	if (saved.ds)
+		saved.ds->Release();
+
+	if (saved.gs)
+		saved.gs->Release();
+
+	if (saved.ps)
+		saved.ps->Release();
+
+	if (saved.cs)
+		saved.cs->Release();
+
+	if (saved.blend)
+		saved.blend->Release();
+
+	if (saved.depth_stencil)
+		saved.depth_stencil->Release();
+
+	if (saved.rs)
+		saved.rs->Release();
+
+	for (UINT i = 0; i < num_sampler; ++i) {
+		if (saved.sampler_states[i])
+			saved.sampler_states[i]->Release();
+	}
+}
+
 void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 {
 	CommandListState *state = &dynamic_cast<CommandListState &>(context);
 
 	ID3D11Device *mOrigDevice1 = state->mOrigDevice1;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
-	ID3D11VertexShader *saved_vs = nullptr;
-	ID3D11HullShader *saved_hs = nullptr;
-	ID3D11DomainShader *saved_ds = nullptr;
-	ID3D11GeometryShader *saved_gs = nullptr;
-	ID3D11PixelShader *saved_ps = nullptr;
-	ID3D11ComputeShader *saved_cs = nullptr;
-	ID3D11BlendState *saved_blend = nullptr;
-	ID3D11DepthStencilState *saved_depth_stencil = nullptr;
-	ID3D11RasterizerState *saved_rs = nullptr;
-	UINT num_viewports = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-	D3D11_VIEWPORT saved_viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-	FLOAT saved_blend_factor[4];
-	UINT saved_sample_mask;
-	UINT saved_stencil_ref;
+	SavedCustomShaderState saved;
 	bool saved_post;
-	struct OMState om_state;
-	UINT i;
-	D3D11_PRIMITIVE_TOPOLOGY saved_topology;
-	const UINT num_sampler = D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT;
-	ID3D11SamplerState* saved_sampler_states[D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT];
-
-	for (UINT i = 0; i < D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT; ++i)
-	{
-		saved_sampler_states[i] = nullptr;
-	}
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -343,74 +484,17 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 
 	custom_shader->substantiate(mOrigDevice1);
 
-	saved_shader_inst vs_inst, hs_inst, ds_inst, gs_inst, ps_inst, cs_inst;
-
 	// Assign custom shaders first before running the command lists, and restore them last. This is so that if someone was injecting a sequence of pixel shaders that all shared a common vertex shader we can avoid having to repeatedly save & restore the vertex shader by calling the next shader in sequence from the command list after the draw call.
 
-	if (custom_shader->vs_override) {
-		mOrigContext1->VSGetShader(&saved_vs, vs_inst.instances, &vs_inst.num_instances);
-		mOrigContext1->VSSetShader(custom_shader->vs, nullptr, 0);
-	}
-
-	if (custom_shader->hs_override) {
-		mOrigContext1->HSGetShader(&saved_hs, hs_inst.instances, &hs_inst.num_instances);
-		mOrigContext1->HSSetShader(custom_shader->hs, nullptr, 0);
-	}
-
-	if (custom_shader->ds_override) {
-		mOrigContext1->DSGetShader(&saved_ds, ds_inst.instances, &ds_inst.num_instances);
-		mOrigContext1->DSSetShader(custom_shader->ds, nullptr, 0);
-	}
-
-	if (custom_shader->gs_override) {
-		mOrigContext1->GSGetShader(&saved_gs, gs_inst.instances, &gs_inst.num_instances);
-		mOrigContext1->GSSetShader(custom_shader->gs, nullptr, 0);
-	}
-
-	if (custom_shader->ps_override) {
-		mOrigContext1->PSGetShader(&saved_ps, ps_inst.instances, &ps_inst.num_instances);
-		mOrigContext1->PSSetShader(custom_shader->ps, nullptr, 0);
-	}
-
-	if (custom_shader->cs_override) {
-		mOrigContext1->CSGetShader(&saved_cs, cs_inst.instances, &cs_inst.num_instances);
-		mOrigContext1->CSSetShader(custom_shader->cs, nullptr, 0);
-	}
-
-	if (custom_shader->blend_override) {
-		mOrigContext1->OMGetBlendState(&saved_blend, saved_blend_factor, &saved_sample_mask);
-		custom_shader->merge_blend_states(saved_blend, saved_blend_factor, saved_sample_mask, mOrigDevice1);
-		mOrigContext1->OMSetBlendState(custom_shader->blend_state, custom_shader->blend_factor, custom_shader->blend_sample_mask);
-	}
-
-	if (custom_shader->depth_stencil_override) {
-		mOrigContext1->OMGetDepthStencilState(&saved_depth_stencil, &saved_stencil_ref);
-		custom_shader->merge_depth_stencil_states(saved_depth_stencil, saved_stencil_ref, mOrigDevice1);
-		mOrigContext1->OMSetDepthStencilState(custom_shader->depth_stencil_state, custom_shader->stencil_ref);
-	}
-
-	if (custom_shader->rs_override) {
-		mOrigContext1->RSGetState(&saved_rs);
-		custom_shader->merge_rasterizer_states(saved_rs, mOrigDevice1);
-		mOrigContext1->RSSetState(custom_shader->rs_state);
-	}
-
-	if (custom_shader->topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
-		mOrigContext1->IAGetPrimitiveTopology(&saved_topology);
-		mOrigContext1->IASetPrimitiveTopology(custom_shader->topology);
-	}
-
-	if (custom_shader->sampler_override) {
-		mOrigContext1->PSGetSamplers(0, num_sampler, saved_sampler_states);
-		mOrigContext1->PSSetSamplers(0, 1, &custom_shader->sampler_state); //just one slot for the moment TODO: allow more via *.ini file
-	}
+	bind_custom_shaders(*custom_shader, mOrigContext1, saved);
+	bind_custom_states(*custom_shader, mOrigDevice1, mOrigContext1, saved);
 
 	// We save off the viewports unconditionally for now.
 	// We could potentially skip this by flagging if a command list may alter them,
 	// but that probably wouldn't buy us anything:
-	mOrigContext1->RSGetViewports(&num_viewports, saved_viewports);
+	mOrigContext1->RSGetViewports(&saved.num_viewports, saved.viewports);
 	// Likewise, save off all RTVs, UAVs and DSVs unconditionally:
-	save_om_state(state->mOrigContext1, &om_state);
+	save_om_state(state->mOrigContext1, &saved.om_state);
 
 	// Run the command lists.
 	// This should generally include a draw or dispatch call, or call out to another command list which does.
@@ -424,44 +508,14 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	state->post = saved_post;
 
 	// Finally restore the original shaders
-	if (custom_shader->vs_override)
-		mOrigContext1->VSSetShader(saved_vs, vs_inst.instances, vs_inst.num_instances);
+	restore_shaders(*custom_shader, mOrigContext1, saved);
+	restore_states(*custom_shader, mOrigContext1, saved);
 
-	if (custom_shader->hs_override)
-		mOrigContext1->HSSetShader(saved_hs, hs_inst.instances, hs_inst.num_instances);
-
-	if (custom_shader->ds_override)
-		mOrigContext1->DSSetShader(saved_ds, ds_inst.instances, ds_inst.num_instances);
-
-	if (custom_shader->gs_override)
-		mOrigContext1->GSSetShader(saved_gs, gs_inst.instances, gs_inst.num_instances);
-
-	if (custom_shader->ps_override)
-		mOrigContext1->PSSetShader(saved_ps, ps_inst.instances, ps_inst.num_instances);
-
-	if (custom_shader->cs_override)
-		mOrigContext1->CSSetShader(saved_cs, cs_inst.instances, cs_inst.num_instances);
-
-	if (custom_shader->blend_override)
-		mOrigContext1->OMSetBlendState(saved_blend, saved_blend_factor, saved_sample_mask);
-
-	if (custom_shader->depth_stencil_override)
-		mOrigContext1->OMSetDepthStencilState(saved_depth_stencil, saved_stencil_ref);
-
-	if (custom_shader->rs_override)
-		mOrigContext1->RSSetState(saved_rs);
-
-	if (custom_shader->topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED)
-		mOrigContext1->IASetPrimitiveTopology(saved_topology);
-
-	if (custom_shader->sampler_override)
-		mOrigContext1->PSSetSamplers(0, num_sampler, saved_sampler_states);
-
-	mOrigContext1->RSSetViewports(num_viewports, saved_viewports);
+	mOrigContext1->RSSetViewports(saved.num_viewports, saved.viewports);
 
 	// Rebinding the outputs unbinds any t slot that views them, so a pending write has to land first:
 	FlushD3D11ScriptSlots(state);
-	restore_om_state(mOrigContext1, &om_state);
+	restore_om_state(mOrigContext1, &saved.om_state);
 	state->slot_cache->OnOutputsChanged();
 
 	// restore_om_state() rebinds the render targets, the depth target and the UAVs with one OMSetRenderTargetsAndUnorderedAccessViews() of its own,
@@ -469,37 +523,7 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	// A resolve of o#, oD or u# made while this custom shader ran describes what it bound, not what is bound now:
 	invalidate_resolved_resources(state);
 
-	if (saved_vs)
-		saved_vs->Release();
-
-	if (saved_hs)
-		saved_hs->Release();
-
-	if (saved_ds)
-		saved_ds->Release();
-
-	if (saved_gs)
-		saved_gs->Release();
-
-	if (saved_ps)
-		saved_ps->Release();
-
-	if (saved_cs)
-		saved_cs->Release();
-
-	if (saved_blend)
-		saved_blend->Release();
-
-	if (saved_depth_stencil)
-		saved_depth_stencil->Release();
-
-	if (saved_rs)
-		saved_rs->Release();
-
-	for (i = 0; i < num_sampler; ++i) {
-		if (saved_sampler_states[i])
-			saved_sampler_states[i]->Release();
-	}
+	release_saved_state(saved);
 }
 
 bool RunCustomShaderCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
