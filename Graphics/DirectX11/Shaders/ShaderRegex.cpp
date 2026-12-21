@@ -633,47 +633,6 @@ void ShaderRegexGroup::link_command_lists_and_filter_index(UINT64 shader_hash)
 		post_link = LinkCommandLists(&shader_override->post_command_list, &post_command_list, &ini_line);
 }
 
-bool unlink_shader_regex_command_lists_and_filter_index(UINT64 shader_hash)
-{
-	ShaderOverride *shader_override = nullptr;
-	CommandList::Commands::iterator i, next;
-	xxmi::RunLinkedCommandList *link;
-	bool ret = false;
-
-	const auto shader_override_i = G->shaders_d3d11.mShaderOverrideMap.find(shader_hash);
-	if (shader_override_i == G->shaders_d3d11.mShaderOverrideMap.end())
-		return false;
-
-	shader_override = &shader_override_i->second;
-
-	for (i = shader_override->command_list.commands.begin(), next = i;
-	    i != shader_override->command_list.commands.end(); i = next) {
-		next++;
-		link = dynamic_cast<xxmi::RunLinkedCommandList*>(i->get());
-		if (link) {
-			next = shader_override->command_list.commands.erase(i);
-			ret = true;
-		}
-	}
-
-	for (i = shader_override->post_command_list.commands.begin(), next = i;
-	    i != shader_override->post_command_list.commands.end(); i = next) {
-		next++;
-		link = dynamic_cast<xxmi::RunLinkedCommandList*>(i->get());
-		if (link) {
-			next = shader_override->post_command_list.commands.erase(i);
-			ret = true;
-		}
-	}
-
-	if (shader_override->filter_index != shader_override->backup_filter_index) {
-		shader_override->filter_index = shader_override->backup_filter_index;
-		ret = true;
-	}
-
-	return ret;
-}
-
 #define SHADER_REGEX_CACHE_VERSION 1
 struct ShaderRegexCacheHeader {
 	uint32_t version;

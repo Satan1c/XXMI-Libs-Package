@@ -1,6 +1,7 @@
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 #include <string>
 #include <sstream>
+#include <optional>
 #include <span>
 #include <D3Dcompiler.h>
 #include "Graphics/DirectX11/util.h"
@@ -204,6 +205,84 @@ bool shader_already_dumped(const UINT64 hash, const char *type)
 // When a shader is marked by the user, we want to automatically move it to the ShaderFixes folder The universal way to do this is to keep the shaderByteCode around, and when mark happens, use that as the replacement and build code to match.  This handles all the variants of preload, cache, hlsl 
 // or not, and allows creating new files on a first run.  Should be handy.
 
+// What the dump steps pass on to each other:
+// a failed HLSL decompilation leaves its text for the assembly fallback.
+struct ShaderDumpText
+{
+	string asmText, hlslText, errText;
+};
+
+// Each dump step returns nothing to move on to the next step,
+// or the final result of copying the shader.
+static std::optional<bool> copy_regex_patched_asm(ShaderDumpText &text, const UINT64 hash, OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
+{
+	// We don't have the patched assembly saved anywhere,
+	// and even if we did save it off while applying ShaderRegex that would only work when not loading from cache.
+	// We can't really use the ShaderRegex bytecode either,
+	// because that will be missing RDEF making it not all that useful to look at.
+	// Instead we will disassemble the original shader now (with RDEF assuming the game didn't strip that),
+	// run ShaderRegex and output that.
+	text.asmText = BinaryToAsmText(info.byteCode->GetBufferPointer(), info.byteCode->GetBufferSize(), G->shaders.patch_cb_offsets);
+	if (text.asmText.empty())
+		return false;
+
+	wstring tagline(L"// MANUALLY DUMPED ");
+	bool patched = false;
+	try {
+		patched = apply_shader_regex_groups(&text.asmText, info.shaderType.c_str(), &info.shaderModel, hash, &tagline);
+	} catch (...) {
+		LogOverlay(LOG_WARNING, "Exception while patching shader\n");
+	}
+
+	if (!patched)
+		return std::nullopt;
+
+	return WriteASM(&text.asmText, nullptr, nullptr, hash, info, device, &tagline);
+}
+
+static std::optional<bool> copy_decompiled_hlsl(ShaderDumpText &text, const UINT64 hash, const OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device, const bool asm_enabled)
+{
+	// TODO: Allow the decompiler to parse the patched CB offsets
+	// and move this line back to the common code path:
+	text.asmText = BinaryToAsmText(info.byteCode->GetBufferPointer(), info.byteCode->GetBufferSize(), false);
+	if (text.asmText.empty())
+		return false;
+
+	// Save the decompiled text, and ASM text into the HLSL .txt source file:
+	if (WriteHLSL(&text.asmText, &text.hlslText, &text.errText, hash, info, device, asm_enabled))
+		return true;
+
+	if (asm_enabled)
+		LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
+
+	return std::nullopt;
+}
+
+static bool copy_shader_to_fixes(const UINT64 hash, OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
+{
+	const bool asm_enabled = !!(G->hunting.marking_actions & MarkingAction::ASM);
+	ShaderDumpText text;
+
+	if (G->hunting.marking_actions & MarkingAction::REGEX) {
+		if (const std::optional<bool> result = copy_regex_patched_asm(text, hash, info, device))
+			return *result;
+	}
+
+	if (G->hunting.marking_actions & MarkingAction::HLSL) {
+		if (const std::optional<bool> result = copy_decompiled_hlsl(text, hash, info, device, asm_enabled))
+			return *result;
+	}
+
+	if (!asm_enabled)
+		return false;
+
+	text.asmText = BinaryToAsmText(info.byteCode->GetBufferPointer(), info.byteCode->GetBufferSize(), G->shaders.patch_cb_offsets);
+	if (text.asmText.empty())
+		return false;
+
+	return WriteASM(&text.asmText, &text.hlslText, &text.errText, hash, info, device);
+}
+
 void CopyToFixes(const UINT64 hash)
 {
 	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
@@ -212,75 +291,17 @@ void CopyToFixes(const UINT64 hash)
 		return;
 
 	bool success = false;
-	const bool asm_enabled = !!(G->hunting.marking_actions & MarkingAction::ASM);
-	string asmText, hlslText, errText;
 
 	// The key of the map is the actual shader, we thus need to do a linear search to find our marked hash.
-	for (pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders_d3d11.mReloadedShaders)
+	for (auto &iter : G->shaders_d3d11.mReloadedShaders)
 	{
-		if (iter.second.hash == hash)
-		{
-			if (G->hunting.marking_actions & MarkingAction::REGEX) {
-				// We don't have the patched assembly saved anywhere,
-				// and even if we did save it off while applying ShaderRegex that would only work when not loading from cache.
-				// We can't really use the ShaderRegex bytecode either,
-				// because that will be missing RDEF making it not all that useful to look at.
-				// Instead we will disassemble the original shader now (with RDEF assuming the game didn't strip that),
-				// run ShaderRegex and output that.
-				asmText = BinaryToAsmText(iter.second.byteCode->GetBufferPointer(), iter.second.byteCode->GetBufferSize(), G->shaders.patch_cb_offsets);
-				if (asmText.empty())
-					break;
-				wstring tagline(L"// MANUALLY DUMPED ");
-				bool patched = false;
-				try {
-					patched = apply_shader_regex_groups(&asmText, iter.second.shaderType.c_str(), &iter.second.shaderModel, hash, &tagline);
-				} catch (...) {
-					LogOverlay(LOG_WARNING, "Exception while patching shader\n");
-				}
+		if (iter.second.hash != hash)
+			continue;
 
-				if (patched) {
-					success = WriteASM(&asmText, nullptr, nullptr, hash, iter.second, device, &tagline);
-					break;
-				}
-			}
-
-			if (G->hunting.marking_actions & MarkingAction::HLSL) {
-				// TODO: Allow the decompiler to parse the patched CB offsets
-				// and move this line back to the common code path:
-				asmText = BinaryToAsmText(iter.second.byteCode->GetBufferPointer(), iter.second.byteCode->GetBufferSize(), false);
-				if (asmText.empty())
-					break;
-
-				// Save the decompiled text, and ASM text into the HLSL .txt source file:
-				success = WriteHLSL(&asmText, &hlslText, &errText, hash, iter.second, device, asm_enabled);
-				if (success)
-					break;
-				else if (asm_enabled)
-					LogOverlay(LOG_NOTICE, "> HLSL decompilation failed. Falling back to assembly\n");
-			}
-
-			if (asm_enabled) {
-				asmText = BinaryToAsmText(iter.second.byteCode->GetBufferPointer(), iter.second.byteCode->GetBufferSize(), G->shaders.patch_cb_offsets);
-				if (asmText.empty())
-					break;
-
-				success = WriteASM(&asmText, &hlslText, &errText, hash, iter.second, device);
-				break;
-			}
-
-			if (success) {
-				// ShaderRegex may have also altered the ShaderOverride,
-				// but now we've dumped it out this would not be processed on the next config reload,
-				// so revert the changes to the ShaderOverride to ensure things are consistent:
-				if (unlink_shader_regex_command_lists_and_filter_index(hash))
-					LogOverlay(LOG_WARNING, "NOTICE: ShaderRegex command lists were dropped from the ShaderOverride\n");
-			}
-
-			// There can be more than one in the map with the same hash,
-			// but we only need a single copy to make the hlsl file output,
-			// so exit with success.
-			break;
-		}
+		// There can be more than one in the map with the same hash,
+		// but we only need a single copy to make the hlsl file output.
+		success = copy_shader_to_fixes(hash, iter.second, device);
+		break;
 	}
 
 	if (success)
