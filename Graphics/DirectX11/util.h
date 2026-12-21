@@ -443,8 +443,14 @@ static string BinaryToAsmText(const void *pShaderBytecode, size_t BytecodeLength
 	comments = "//   using 3Dmigoto v" + string(VER_FILE_VERSION_STR) + " on " + LogTime() + "//\n";
 	memcpy(byteCode.data(), pShaderBytecode, BytecodeLength);
 
-	r = disassembler(&byteCode, &disassembly, comments.c_str(), hexdump,
-			d3dcompiler_46_compat, disassemble_undecipherable_data, patch_cb_offsets);
+	// The disassembler throws on malformed bytecode, and several callers have no handler.
+	try {
+		r = disassembler(&byteCode, &disassembly, comments.c_str(), hexdump,
+				d3dcompiler_46_compat, disassemble_undecipherable_data, patch_cb_offsets);
+	} catch (const std::exception &e) {
+		LogInfo("  disassembly failed. Exception: %s\n", e.what());
+		return "";
+	}
 	if (FAILED(r)) {
 		LogInfo("  disassembly failed. Error: %x\n", r);
 		return "";
