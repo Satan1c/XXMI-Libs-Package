@@ -425,6 +425,7 @@ void ParseShaderRegexSections()
 
 	lower = ini_sections.lower_bound(wstring(L"ShaderRegex"));
 	upper = prefix_upper_bound(ini_sections, wstring(L"ShaderRegex"));
+
 	for (i = lower; i != upper; i++) {
 		section_id = &i->first;
 		LogInfo("[%S]\n", section_id->c_str());
@@ -437,12 +438,14 @@ void ParseShaderRegexSections()
 		section_prefix = section_id->substr(0, namespace_endpos);
 		section_suffix = section_id->substr(namespace_endpos);
 		subsection_names = split_string(&section_suffix, L'.');
+
 		if (subsection_names.size())
 			subsection_names[0] = section_prefix + subsection_names[0];
 		else
 			subsection_names.push_back(section_prefix);
 
 		regex_group = get_regex_group(&subsection_names[0], subsection_names.size() == 1);
+
 		if (!regex_group)
 			continue;
 
@@ -465,6 +468,7 @@ void ParseShaderRegexSections()
 					if (parse_shader_regex_section_declarations(section_id, &subsection_names[1], regex_group))
 						continue;
 				}
+
 				break;
 			case 3:
 				if (!_wcsnicmp(subsection_names[1].c_str(), L"Pattern", 7)
@@ -472,9 +476,9 @@ void ParseShaderRegexSections()
 					if (parse_shader_regex_section_replace(section_id, &subsection_names[1], regex_group))
 						continue;
 				}
+
 				break;
 		}
-
 
 		// We delete the whole regex data structure if any of the subsections are not present,
 		// or fail to parse or compile so that we don't end up applying an incomplete regex to any shaders.
@@ -489,6 +493,7 @@ void ParseShaderRegexSections()
 	// so we can look them up directly without iterating over the map:
 	shader_regex_hash = hash;
 	LogInfo("ShaderRegex hash: %08x\n", shader_regex_hash);
+
 	for (j = shader_regex_groups.begin(); j != shader_regex_groups.end(); j++)
 		shader_regex_group_index.push_back(&j->second);
 }
@@ -690,6 +695,7 @@ void BuildTextureOverrideDrawMaps()
 				G->shaders_d3d11.mTextureOverrideDrawIndexMap[ov.match_index_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
 				continue;
 			}
+
 			if (ov.match_vertex_count.op == FuzzyMatchOp::EQUAL && ov.match_vertex_count.rhs_type1 == FuzzyMatchOperandType::VALUE) {
 				G->shaders_d3d11.mTextureOverrideDrawVertexMap[ov.match_vertex_count.val].emplace_back(TextureOverrideFuzzyMatch{ hash, const_cast<TextureOverride*>(&ov) });
 				continue;

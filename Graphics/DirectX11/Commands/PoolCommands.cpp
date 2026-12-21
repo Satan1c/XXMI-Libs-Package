@@ -354,12 +354,14 @@ void PoolRangeCopyOperation::run(xxmi::ExecutionContext &context)
 
 	// Walk away from the overlap so that no element is read after it was overwritten:
 	Order order = CopyOrder(src_first, dst_first, src_count);
+
 	switch (order) {
 	case Order::FORWARD:
 	case Order::BACKWARD:
 		break;
 	case Order::NONE:
 		COMMAND_LIST_LOG(state, "  range copied onto itself, nothing to do\n");
+
 		return;
 	case Order::INVALID:
 	default:

@@ -119,6 +119,7 @@ private:
 		}
 
 		assert(false); // Should never happen.
+
 		return 0;
 	}
 };

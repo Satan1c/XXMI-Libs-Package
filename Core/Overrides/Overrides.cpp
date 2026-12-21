@@ -352,20 +352,25 @@ static void update_param_transitions(std::map<OverrideParam, OverrideTransitionP
 static void update_var_transitions(std::map<ScriptVariable*, OverrideTransitionParam> &vars, const std::uint64_t now)
 {
 	LogDebugMessage(" Variables remapped to ");
+
 	for (auto j = vars.begin(); j != vars.end();) {
 		const float val = UpdateTransition(&j->second, now);
 
 		if (j->first->fval != val) {
 			j->first->fval = val;
+
 			if (j->first->flags & VariableFlags::PERSIST)
 				core_state().config.user_config_dirty = true;
 		}
+
 		LogDebugMessage("%S=%#.2g, ", j->first->name.c_str(), val);
+
 		if (j->second.time == -1)
 			j = vars.erase(j);
 		else
 			++j;
 	}
+
 	LogDebugMessage("\n");
 }
 

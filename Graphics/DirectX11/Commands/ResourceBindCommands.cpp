@@ -629,10 +629,12 @@ struct SlotRangeBindings {
 	void Take(unsigned index, DeferredBinding &binding)
 	{
 		Release(index);
+
 		if (is_cb) {
 			buffers[index] = static_cast<ID3D11Buffer*>(binding.resource);
 			cb_offsets[index] = binding.offset;
 			cb_sizes[index] = binding.size;
+
 			if (binding.view)
 				binding.view->Release();
 		} else {

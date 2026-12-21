@@ -336,6 +336,7 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 		} else if (custom_shader->executions_this_frame++ >= custom_shader->max_executions_per_frame) {
 			COMMAND_LIST_LOG(state, "  max_executions_per_frame exceeded\n");
 			Profiling::max_executions_per_frame_exceeded++;
+
 			return;
 		}
 	}
@@ -350,49 +351,60 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 		mOrigContext1->VSGetShader(&saved_vs, vs_inst.instances, &vs_inst.num_instances);
 		mOrigContext1->VSSetShader(custom_shader->vs, nullptr, 0);
 	}
+
 	if (custom_shader->hs_override) {
 		mOrigContext1->HSGetShader(&saved_hs, hs_inst.instances, &hs_inst.num_instances);
 		mOrigContext1->HSSetShader(custom_shader->hs, nullptr, 0);
 	}
+
 	if (custom_shader->ds_override) {
 		mOrigContext1->DSGetShader(&saved_ds, ds_inst.instances, &ds_inst.num_instances);
 		mOrigContext1->DSSetShader(custom_shader->ds, nullptr, 0);
 	}
+
 	if (custom_shader->gs_override) {
 		mOrigContext1->GSGetShader(&saved_gs, gs_inst.instances, &gs_inst.num_instances);
 		mOrigContext1->GSSetShader(custom_shader->gs, nullptr, 0);
 	}
+
 	if (custom_shader->ps_override) {
 		mOrigContext1->PSGetShader(&saved_ps, ps_inst.instances, &ps_inst.num_instances);
 		mOrigContext1->PSSetShader(custom_shader->ps, nullptr, 0);
 	}
+
 	if (custom_shader->cs_override) {
 		mOrigContext1->CSGetShader(&saved_cs, cs_inst.instances, &cs_inst.num_instances);
 		mOrigContext1->CSSetShader(custom_shader->cs, nullptr, 0);
 	}
+
 	if (custom_shader->blend_override) {
 		mOrigContext1->OMGetBlendState(&saved_blend, saved_blend_factor, &saved_sample_mask);
 		custom_shader->merge_blend_states(saved_blend, saved_blend_factor, saved_sample_mask, mOrigDevice1);
 		mOrigContext1->OMSetBlendState(custom_shader->blend_state, custom_shader->blend_factor, custom_shader->blend_sample_mask);
 	}
+
 	if (custom_shader->depth_stencil_override) {
 		mOrigContext1->OMGetDepthStencilState(&saved_depth_stencil, &saved_stencil_ref);
 		custom_shader->merge_depth_stencil_states(saved_depth_stencil, saved_stencil_ref, mOrigDevice1);
 		mOrigContext1->OMSetDepthStencilState(custom_shader->depth_stencil_state, custom_shader->stencil_ref);
 	}
+
 	if (custom_shader->rs_override) {
 		mOrigContext1->RSGetState(&saved_rs);
 		custom_shader->merge_rasterizer_states(saved_rs, mOrigDevice1);
 		mOrigContext1->RSSetState(custom_shader->rs_state);
 	}
+
 	if (custom_shader->topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
 		mOrigContext1->IAGetPrimitiveTopology(&saved_topology);
 		mOrigContext1->IASetPrimitiveTopology(custom_shader->topology);
 	}
+
 	if (custom_shader->sampler_override) {
 		mOrigContext1->PSGetSamplers(0, num_sampler, saved_sampler_states);
 		mOrigContext1->PSSetSamplers(0, 1, &custom_shader->sampler_state); //just one slot for the moment TODO: allow more via *.ini file
 	}
+
 	// We save off the viewports unconditionally for now.
 	// We could potentially skip this by flagging if a command list may alter them,
 	// but that probably wouldn't buy us anything:
@@ -414,24 +426,34 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	// Finally restore the original shaders
 	if (custom_shader->vs_override)
 		mOrigContext1->VSSetShader(saved_vs, vs_inst.instances, vs_inst.num_instances);
+
 	if (custom_shader->hs_override)
 		mOrigContext1->HSSetShader(saved_hs, hs_inst.instances, hs_inst.num_instances);
+
 	if (custom_shader->ds_override)
 		mOrigContext1->DSSetShader(saved_ds, ds_inst.instances, ds_inst.num_instances);
+
 	if (custom_shader->gs_override)
 		mOrigContext1->GSSetShader(saved_gs, gs_inst.instances, gs_inst.num_instances);
+
 	if (custom_shader->ps_override)
 		mOrigContext1->PSSetShader(saved_ps, ps_inst.instances, ps_inst.num_instances);
+
 	if (custom_shader->cs_override)
 		mOrigContext1->CSSetShader(saved_cs, cs_inst.instances, cs_inst.num_instances);
+
 	if (custom_shader->blend_override)
 		mOrigContext1->OMSetBlendState(saved_blend, saved_blend_factor, saved_sample_mask);
+
 	if (custom_shader->depth_stencil_override)
 		mOrigContext1->OMSetDepthStencilState(saved_depth_stencil, saved_stencil_ref);
+
 	if (custom_shader->rs_override)
 		mOrigContext1->RSSetState(saved_rs);
+
 	if (custom_shader->topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED)
 		mOrigContext1->IASetPrimitiveTopology(saved_topology);
+
 	if (custom_shader->sampler_override)
 		mOrigContext1->PSSetSamplers(0, num_sampler, saved_sampler_states);
 
@@ -449,20 +471,28 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 
 	if (saved_vs)
 		saved_vs->Release();
+
 	if (saved_hs)
 		saved_hs->Release();
+
 	if (saved_ds)
 		saved_ds->Release();
+
 	if (saved_gs)
 		saved_gs->Release();
+
 	if (saved_ps)
 		saved_ps->Release();
+
 	if (saved_cs)
 		saved_cs->Release();
+
 	if (saved_blend)
 		saved_blend->Release();
+
 	if (saved_depth_stencil)
 		saved_depth_stencil->Release();
+
 	if (saved_rs)
 		saved_rs->Release();
 

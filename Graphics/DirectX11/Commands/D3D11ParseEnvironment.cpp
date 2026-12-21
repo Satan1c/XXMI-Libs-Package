@@ -583,16 +583,20 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 	HRESULT ret;
 	D3D11_SUBRESOURCE_DATA initialData;
 	D3D11_TEXTURE1D_DESC desc;
+
 	memset(&desc, 0, sizeof(D3D11_TEXTURE1D_DESC));
 
 	// If we are resizing IniParams we must release the old versions:
 	if (mIniResourceView) {
 		const long refcount = mIniResourceView->Release();
+
 		mIniResourceView = nullptr;
 		LogInfo("  releasing ini parameters resource view, refcount = %d\n", refcount);
 	}
+
 	if (mIniTexture) {
 		const long refcount = mIniTexture->Release();
+
 		mIniTexture = nullptr;
 		LogInfo("  releasing iniparams texture, refcount = %d\n", refcount);
 	}
@@ -603,8 +607,10 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 	}
 
 	G->config_d3d11.iniParams.resize(G->config.iniParamsReserved);
+
 	if (G->config_d3d11.iniParams.empty()) {
 		LogInfo("  No IniParams used, skipping texture creation.\n");
+
 		return S_OK;
 	}
 
@@ -624,11 +630,14 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 	desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;				// allow CPU access for hotkeys
 	desc.MiscFlags = 0;
 	ret = _orig->CreateTexture1D(&desc, &initialData, &mIniTexture);
+
 	if (FAILED(ret))
 	{
 		LogInfo("    CreateTexture1D call failed with result = %x.\n", ret);
+
 		return ret;
 	}
+
 	LogInfo("    IniParam texture created, handle = %p\n", mIniTexture);
 
 	// Since we need to bind the texture to a shader input, we also need a resource view.
@@ -636,16 +645,20 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 	LogInfo("  creating IniParam resource view.\n");
 
 	D3D11_SHADER_RESOURCE_VIEW_DESC descRV;
+
 	memset(&descRV, 0, sizeof(D3D11_SHADER_RESOURCE_VIEW_DESC));
 
 	ret = _orig->CreateShaderResourceView(mIniTexture, nullptr, &mIniResourceView);
+
 	if (FAILED(ret))
 	{
 		LogInfo("   CreateShaderResourceView call failed with result = %x.\n", ret);
+
 		return ret;
 	}
 
 	LogInfo("    Iniparams resource view created, handle = %p.\n", mIniResourceView);
+
 	return S_OK;
 }
 
@@ -662,11 +675,14 @@ void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 
 		ID3D10Blob* blob = nullptr;
 		HRESULT hr = D3DCompile(hlsl, strlen(hlsl), "JustPink", nullptr, nullptr, "pshader", "ps_4_0", 0, 0, &blob, nullptr);
+
 		LogInfo("  Created pink mode pixel shader: %d\n", hr);
+
 		if (SUCCEEDED(hr))
 		{
 			hr = _orig->CreatePixelShader(static_cast<DWORD*>(blob->GetBufferPointer()), blob->GetBufferSize(), nullptr, &G->hunting_d3d11.mPinkingShader);
 			CleanupShaderMaps(G->hunting_d3d11.mPinkingShader);
+
 			if (FAILED(hr))
 				LogInfo("  Failed to create pinking pixel shader: %d\n", hr);
 			blob->Release();

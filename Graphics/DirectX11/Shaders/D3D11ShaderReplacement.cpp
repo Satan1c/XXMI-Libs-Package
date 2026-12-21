@@ -60,31 +60,39 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 
 	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->shaders.SHADER_CACHE_PATH, hash, pShaderType);
 	f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+
 	if (f != INVALID_HANDLE_VALUE)
 	{
 		int cnt = 0;
+
 		while (f != INVALID_HANDLE_VALUE)
 		{
 			// Check if same file.
 			const DWORD dataSize = GetFileSize(f, 0);
 			char *buf = new char[dataSize];
 			DWORD readSize;
+
 			if (!ReadFile(f, buf, dataSize, &readSize, 0) || dataSize != readSize)
 				LogInfo("  Error reading file.\n");
 			CloseHandle(f);
+
 			if (dataSize == pBytecodeLength && !memcmp(pShaderBytecode, buf, dataSize))
 				exists = true;
 			delete[] buf;
+
 			if (exists)
 				break;
 			swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_%d.bin", G->shaders.SHADER_CACHE_PATH, hash, pShaderType, ++cnt);
 			f = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 		}
 	}
+
 	if (!exists)
 	{
 		FILE *fw;
+
 		wfopen_ensuring_access(&fw, path, L"wb");
+
 		if (fw)
 		{
 			LogInfoW(L"    storing original binary shader to %s\n", path);

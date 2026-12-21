@@ -38,8 +38,10 @@ CycleOutcome SelectNext(const std::set<ItemType> &visited, ItemType &selected, i
 		return CycleOutcome::EMPTY;
 
 	auto loc = visited.find(selected);
+
 	if (loc != visited.end()) {
 		++loc;
+
 		if (loc != visited.end()) {
 			++selected_pos;
 			selected = *loc;
@@ -47,23 +49,28 @@ CycleOutcome SelectNext(const std::set<ItemType> &visited, ItemType &selected, i
 			selected_pos = 0;
 			selected = *visited.begin();
 		}
+
 		return CycleOutcome::TRAVERSED;
 	}
 
 	if (seek_nearest) {
 		auto it = visited.lower_bound(selected);
+
 		if (it == visited.end()) {
 			it = visited.begin();
 			selected_pos = 0;
 		} else {
 			selected_pos = static_cast<int>(std::distance(visited.begin(), it));
 		}
+
 		selected = *it;
+
 		return CycleOutcome::SEEKED;
 	}
 
 	selected_pos = 0;
 	selected = *visited.begin();
+
 	return CycleOutcome::STARTED;
 }
 
@@ -81,6 +88,7 @@ CycleOutcome SelectPrev(const std::set<ItemType> &visited, ItemType &selected, i
 	const int last_pos = static_cast<int>(visited.size()) - 1;
 
 	auto loc = visited.find(selected);
+
 	if (loc != visited.end()) {
 		if (loc != visited.begin()) {
 			--selected_pos;
@@ -90,11 +98,13 @@ CycleOutcome SelectPrev(const std::set<ItemType> &visited, ItemType &selected, i
 			selected_pos = last_pos;
 			selected = *std::prev(visited.end());
 		}
+
 		return CycleOutcome::TRAVERSED;
 	}
 
 	if (seek_nearest) {
 		auto it = visited.lower_bound(selected);
+
 		if (it == visited.begin()) {
 			it = std::prev(visited.end());
 			selected_pos = last_pos;
@@ -102,12 +112,15 @@ CycleOutcome SelectPrev(const std::set<ItemType> &visited, ItemType &selected, i
 			--it;
 			selected_pos = static_cast<int>(std::distance(visited.begin(), it));
 		}
+
 		selected = *it;
+
 		return CycleOutcome::SEEKED;
 	}
 
 	selected_pos = last_pos;
 	selected = *std::prev(visited.end());
+
 	return CycleOutcome::STARTED;
 }
 

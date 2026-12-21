@@ -192,6 +192,7 @@ void LoadDecompilerGlobals()
 
 	G->runtime_d3d11.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr);
 	G->runtime_d3d11.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, nullptr);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture1", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
@@ -201,6 +202,7 @@ void LoadDecompilerGlobals()
 		char *start = buf; while (isspace(*start)) start++;
 		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTexture1 = start;
 	}
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture2", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
@@ -210,71 +212,97 @@ void LoadDecompilerGlobals()
 		char *start = buf; while (isspace(*start)) start++;
 		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTexture2 = start;
 	}
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc1", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ZRepair_ZPosCalc1 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc2", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ZRepair_ZPosCalc2 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionTexture", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ZRepair_PositionTexture = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionCalc", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ZRepair_WorldPosCalc = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies1", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
 		wcstombs(buf, setting, MAX_PATH);
+
 		char *start = buf; while (isspace(*start)) ++start;
+
 		while (*start)
 		{
 			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+
 			G->runtime_d3d11.decompiler_settings.ZRepair_Dependencies1.push_back(string(start, end));
 			start = end; if (*start == ',') ++start;
 		}
 	}
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies2", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
 		wcstombs(buf, setting, MAX_PATH);
+
 		char *start = buf; while (isspace(*start)) ++start;
+
 		while (*start)
 		{
 			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+
 			G->runtime_d3d11.decompiler_settings.ZRepair_Dependencies2.push_back(string(start, end));
 			start = end; if (*start == ',') ++start;
 		}
 	}
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_InvTransform", 0, setting, MAX_PATH))
 	{
 		char buf[MAX_PATH];
 		wcstombs(buf, setting, MAX_PATH);
+
 		char *start = buf; while (isspace(*start)) ++start;
+
 		while (*start)
 		{
 			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+
 			G->runtime_d3d11.decompiler_settings.InvTransforms.push_back(string(start, end));
 			start = end; if (*start == ',') ++start;
 		}
 	}
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTextureHash", 0, setting, MAX_PATH))
 	{
 		uint32_t hash;
+
 		swscanf_s(setting, L"%08lx", &hash);
 		G->resources.ZBufferHashToInject = hash;
 		G->runtime_d3d11.decompiler_settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
 	}
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform1", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.BackProject_Vector1 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform2", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.BackProject_Vector2 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ObjectPos_ID1 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ObjectPos_ID2 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1Multiplier", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ObjectPos_MUL1 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2Multiplier", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ObjectPos_MUL2 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.MatrixPos_ID1 = readStringParameter(setting);
+
 	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
 }

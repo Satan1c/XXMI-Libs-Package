@@ -269,20 +269,25 @@ IniParserResult ResourceTargetParser::ParsePrefix(const wchar_t *&target, size_t
 			m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::VARIABLE;
 			target++;
 			length--;
+
 			return IniParserResult::TOKEN_FOUND;
 		}
+
 		[[fallthrough]];
 	case L'@':
 		m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::RESOURCE_IDENTITY;
 		target++;
 		length--;
+
 		return IniParserResult::TOKEN_FOUND;
 	case L'#':
 		m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::POOL_INDEX;
 		target++;
 		length--;
+
 		return IniParserResult::TOKEN_FOUND;
 	}
+
 	return IniParserResult::TOKEN_NOT_FOUND;
 }
 
@@ -533,11 +538,13 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 	};
 
 	const size_t open = text.find(L'[');
+
 	if (open == std::wstring_view::npos || text.back() != L']')
 		return IniParserResult::TOKEN_NOT_FOUND;
 
 	const size_t prefix_len = open;
 	const SlotTypeInfo *info = nullptr;
+
 	for (const auto &t : slot_types) {
 		if (t.has_stage) {
 			if (prefix_len == t.len + 1 && is_shader_resource(text[0]) && text.substr(1, t.len) == t.keyword) {
@@ -550,6 +557,7 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 			break;
 		}
 	}
+
 	if (!info)
 		return IniParserResult::TOKEN_NOT_FOUND;
 
@@ -562,9 +570,11 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 	wstring inner(text.substr(open + 1, text.size() - open - 2));
 
 	ParsedFilterTarget filter;
+
 	if (ParseFilterTarget(inner.c_str(), false, m_ini_namespace, m_scope, m_environment, &filter)) {
 		m_out.slot_filter = filter.filter;
 		m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::SLOT_FILTER;
+
 		return IniParserResult::TOKEN_FOUND;
 	}
 
@@ -572,8 +582,10 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 
 	if (colon == wstring::npos) {
 		m_out.slot_expression = ParseCommandExpression(m_environment, inner, m_ini_namespace, m_scope);
+
 		if (!m_out.slot_expression)
 			return IniParserResult::SYNTAX_ERROR;
+
 		return IniParserResult::TOKEN_FOUND;
 	}
 
@@ -584,6 +596,7 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 		return IniParserResult::SYNTAX_ERROR;
 
 	m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::SLOT_RANGE;
+
 	return IniParserResult::TOKEN_FOUND;
 }
 

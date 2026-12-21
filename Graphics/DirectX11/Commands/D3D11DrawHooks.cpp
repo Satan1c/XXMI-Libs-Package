@@ -86,9 +86,11 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 	if (G->resources.track_implicit_index_buffers)
 	{
 		IndexBufferBinding& b = mCurrentIndexBufferBinding;
+
 		if (!b.is_explicit && b.buffer && data.call_info.IndexCount) {
 			_orig->IASetIndexBuffer(b.buffer, b.format, b.offset);
 		}
+
 		b.is_explicit = false;
 	}
 
@@ -101,33 +103,43 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 			// Register Index Buffer hash.
 			if (G->hunting.mSelectedIndexBuffer != 0 && G->hunting.mSelectedIndexBuffer != UINT32_MAX || G->hunting.mSelectedIndexBufferPos == INT_MAX) {
 				const IndexBufferBinding& b = mCurrentIndexBufferBinding;
+
 				if (b.buffer && b.offset) {
 					const UINT region_offset = GetIndexBufferRegionOffset(b.format, &data.call_info, b.offset);
 					const UINT region_size = GetIndexBufferRegionSize(b.format, &data.call_info);
+
 					mCurrentIndexBuffer = GetRegionHash(this, b.buffer, region_offset, region_size);
 					RegisterVisitedIndexBuffer(mCurrentIndexBuffer);
 				}
 			}
+
 			// Update Vertex Buffers hashes.
 			if (G->hunting.mSelectedVertexBuffer != 0 && G->hunting.mSelectedVertexBuffer != UINT32_MAX || G->hunting.mSelectedVertexBufferPos == INT_MAX) {
 				UINT start_pos = 0, end_pos = D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT;
+
 				if (G->hunting.gSelectedVertexBufferSlotId >= 0) {
 					start_pos = G->hunting.gSelectedVertexBufferSlotId;
 					end_pos = G->hunting.gSelectedVertexBufferSlotId + 1;
 				}
+
 				for (UINT i = start_pos; i < end_pos; i++) {
 					const VertexBufferBinding& b = mCurrentVertexBuffersBindings[i];
+
 					if (b.buffer && b.stride) {
 						const UINT region_offset = GetVertexBufferRegionOffset(b.stride, &data.call_info, b.offset);
 						const UINT region_size = GetVertexBufferRegionSize(b.stride, &data.call_info);
+
 						mCurrentVertexBuffers[i] = GetRegionHash(this, b.buffer, region_offset, region_size);
 					}
 				}
+
 				// Register Vertex Buffers hashes under the same lock.
 				EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+
 				for (UINT i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; i++) {
 					xxmi::hunting::RegisterVisitedVertexBufferNoLock(G->hunting, G->timing.frame_no, mCurrentVertexBuffers[i], i);
 				}
+
 				LeaveCriticalSection(&G->locks.mCriticalSection);
 			}
 		}
@@ -148,6 +160,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 				for (i = 0; i < D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT; ++i) {
 					if (mCurrentVertexBuffers[i] == G->hunting.mSelectedVertexBuffer) {
 						G->hunting.gVisitedVertexBufferSlotIds.insert(i);
+
 						if (G->hunting.gSelectedVertexBufferSlotId == -1 || i == G->hunting.gSelectedVertexBufferSlotId) {
 							G->hunting_d3d11.gSelectedVertexBufferDrawInfo = data.call_info;
 							selectedVertexBufferPos = i;
@@ -155,10 +168,12 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 					}
 				}
 			}
+
 			for (selectedRenderTargetPos = 0; selectedRenderTargetPos < mCurrentRenderTargets.size(); ++selectedRenderTargetPos) {
 				if (mCurrentRenderTargets[selectedRenderTargetPos] == G->hunting_d3d11.mSelectedRenderTarget)
 					break;
 			}
+
 			if (mCurrentIndexBuffer == G->hunting.mSelectedIndexBuffer ||
 				mCurrentVertexShader == G->hunting.mSelectedVertexShader ||
 				mCurrentPixelShader == G->hunting.mSelectedPixelShader ||
@@ -232,6 +247,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 				}
 			}
 		}
+
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 	}
 
@@ -245,6 +261,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		ShaderOverrideMap::iterator i;
 
 		i = lookup_shaderoverride(mCurrentVertexShader);
+
 		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 			data.post_commands[0] = &i->second.post_command_list;
 			ProcessShaderOverride(&i->second, false, &data);
@@ -252,6 +269,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 		if (mCurrentHullShader) {
 			i = lookup_shaderoverride(mCurrentHullShader);
+
 			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 				data.post_commands[1] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
@@ -260,6 +278,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 		if (mCurrentDomainShader) {
 			i = lookup_shaderoverride(mCurrentDomainShader);
+
 			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 				data.post_commands[2] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
@@ -268,6 +287,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 		if (mCurrentGeometryShader) {
 			i = lookup_shaderoverride(mCurrentGeometryShader);
+
 			if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 				data.post_commands[3] = &i->second.post_command_list;
 				ProcessShaderOverride(&i->second, false, &data);
@@ -275,6 +295,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		}
 
 		i = lookup_shaderoverride(mCurrentPixelShader);
+
 		if (i != G->shaders_d3d11.mShaderOverrideMap.end()) {
 			data.post_commands[4] = &i->second.post_command_list;
 			ProcessShaderOverride(&i->second, true, &data);

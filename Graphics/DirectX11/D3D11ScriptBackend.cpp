@@ -520,14 +520,19 @@ CommandListState::~CommandListState()
 {
 	if (cursor_info_ex.hbmMask)
 		DeleteObject(cursor_info_ex.hbmMask);
+
 	if (cursor_info_ex.hbmColor)
 		DeleteObject(cursor_info_ex.hbmColor);
+
 	if (cursor_mask_view)
 		cursor_mask_view->Release();
+
 	if (cursor_mask_tex)
 		cursor_mask_tex->Release();
+
 	if (cursor_color_view)
 		cursor_color_view->Release();
+
 	if (cursor_color_tex)
 		cursor_color_tex->Release();
 }

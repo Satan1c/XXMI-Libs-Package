@@ -438,6 +438,7 @@ struct Pass {
 Tokens::iterator transform_token(SyntaxTree &tree, Tokens::iterator i, const Pass &pass)
 {
 	const auto token = std::dynamic_pointer_cast<OperatorToken>(*i);
+
 	if (!token)
 		return i;
 
@@ -453,12 +454,14 @@ Tokens::iterator transform_token(SyntaxTree &tree, Tokens::iterator i, const Pas
 			// so unary +/- do not trump binary addition/subtraction.
 			if (has_rhs && !has_lhs) {
 				auto op = std::make_shared<PendingOperator>(nullptr, *token, *(i + 1), definition);
+
 				i = tree.tokens.erase(i, i + 2);
 				i = tree.tokens.insert(i, std::move(op));
 				break;
 			}
 		} else if (has_lhs && has_rhs) {
 			auto op = std::make_shared<PendingOperator>(*(i - 1), *token, *(i + 1), definition);
+
 			i = tree.tokens.erase(i - 1, i + 2);
 			i = tree.tokens.insert(i, std::move(op));
 			break;

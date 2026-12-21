@@ -363,8 +363,10 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 			pattern->length(), // or PCRE2_ZERO_TERMINATED
 			PCRE2_CASELESS | PCRE2_MULTILINE,
 			&err, &err_off, nullptr);
+
 	if (!regex) {
 		log_pcre2_error_nonl(err, "  WARNING: PCRE2 regex compilation failed at offset %u", static_cast<unsigned>(err_off));
+
 		return false;
 	}
 
@@ -377,6 +379,7 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 	pcre2_pattern_info(regex, PCRE2_INFO_NAMETABLE, &name_table);
 
 	static_assert(PCRE2_CODE_UNIT_WIDTH == 8, "Need to fix name table parsing for non-8bit pcre2");
+
 	for (i = 0; i < name_table_count; i++)
 		named_capture_groups.insert(std::string(reinterpret_cast<const char*>(name_table + name_table_entry_size*i + 2)));
 

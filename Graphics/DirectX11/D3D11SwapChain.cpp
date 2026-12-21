@@ -497,20 +497,24 @@ void xxmi::d3d11::D3D11SwapChain::on_present(const UINT flags, [[maybe_unused]] 
 	if (!(flags & DXGI_PRESENT_TEST)) {
 		// Profiling::mode may change below, so make a copy
 		const bool profiling = Profiling::mode == Profiling::Mode::SUMMARY;
+
 		if (profiling)
 			Profiling::start(&profiling_state);
 
 		if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 			if (G->hunting.overlay_buffer_hash_lifetime >= 0)
 				PurgeStaleVisitedBufferHashes(mDevice);
+
 			if (G->hunting.mSelectedIndexBufferPos == INT_MAX) {
 				G->hunting.mSelectedIndexBufferPos = static_cast<int>(G->hunting.mVisitedIndexBuffers.size()) - 1;
 				G->hunting.mSelectedIndexBuffer = *std::prev(G->hunting.mVisitedIndexBuffers.end());
 			}
+
 			if (G->hunting.mSelectedVertexBufferPos == INT_MAX) {
 				G->hunting.mSelectedVertexBufferPos = static_cast<int>(G->hunting.mVisitedVertexBuffers.size()) - 1;
 				G->hunting.mSelectedVertexBuffer = *std::prev(G->hunting.mVisitedVertexBuffers.end());
 			}
+
 			if (G->hunting.gResetSelectedVertexBufferSlotId) {
 				if (!G->hunting.mVisitedVertexBuffers.empty()) {
 					G->hunting.mSelectedVertexBuffer = *G->hunting.mVisitedVertexBuffers.begin();

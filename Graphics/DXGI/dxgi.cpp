@@ -240,6 +240,7 @@ bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 	// UE4 does SetFullscreenState -> ResizeBuffers -> ResizeTarget
 	// Unity does ResizeTarget -> SetFullscreenState -> ResizeBuffers
 	bool modified = false;
+
 	if (G->config.SCREEN_REFRESH >= 0)
 	{
 		// FIXME: This may disable flipping (and use blitting instead)
@@ -254,18 +255,21 @@ bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 		LogInfo("->Forcing refresh rate to = %f\n",
 			static_cast<float>(BufferDesc->RefreshRate.Numerator) / static_cast<float>(BufferDesc->RefreshRate.Denominator));
 	}
+
 	if (G->config.SCREEN_WIDTH >= 0)
 	{
 		modified |= BufferDesc->Width != G->config.SCREEN_WIDTH;
 		BufferDesc->Width = G->config.SCREEN_WIDTH;
 		LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
 	}
+
 	if (G->config.SCREEN_HEIGHT >= 0)
 	{
 		modified |= BufferDesc->Height != G->config.SCREEN_HEIGHT;
 		BufferDesc->Height = G->config.SCREEN_HEIGHT;
 		LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
 	}
+
 	return modified;
 }
 

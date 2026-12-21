@@ -1185,25 +1185,33 @@ void FrameAnalysisContext::FrameAnalysisLogResourceHashInline(ID3D11Resource *re
 
 		hash = handle->hash;
 		orig_hash = handle->orig_hash;
+
 		if (hash)
 			fprintf(frame_analysis_log, " hash=%08x", hash);
+
 		if (orig_hash != hash)
 			fprintf(frame_analysis_log, " orig_hash=%08x", orig_hash);
 
 		info = &G->resources_d3d11.mResourceInfo.at(orig_hash);
+
 		if (info->hash_contaminated) {
 			fprintf(frame_analysis_log, " hash_contamination=");
+
 			if (!info->map_contamination.empty())
 				fprintf(frame_analysis_log, "Map,");
+
 			if (!info->update_contamination.empty())
 				fprintf(frame_analysis_log, "UpdateSubresource,");
+
 			if (!info->copy_contamination.empty())
 				fprintf(frame_analysis_log, "CopyResource,");
+
 			if (!info->region_contamination.empty())
 				fprintf(frame_analysis_log, "UpdateSubresourceRegion,");
 		}
 
 		uint64_t dhash = 0;
+
 		if (GetDhash(this, resource, G->resources.dhash_mip_size, G->resources.dhash_allow_rehash, dhash, view))
 			fprintf(frame_analysis_log, " dhash=%016llx", dhash);
 

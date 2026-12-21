@@ -67,12 +67,14 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 	if (FAILED(hr))
 	{
 		LogDebug("  Native CreateInputLayout failed: result=%x orig=%p\n", hr, orig);
+
 		return hr;
 	}
 
 	if (SUCCEEDED(hr) && !orig)
 	{
 		LogDebug("  Native CreateInputLayout returned success with null layout\n");
+
 		return E_FAIL;
 	}
 
@@ -84,6 +86,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 		*ppLayout = layout;
 
 		LogDebug("  New input layout handle=%p hash=%016llx\n", layout, hash);
+
 		return S_OK;
 	}
 	catch (const std::bad_alloc&)
@@ -91,6 +94,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 		LogDebug("  EXCEPTION: std::bad_alloc creating input layout (NumElements=%u BytecodeLength=%zu hash=%016llx orig=%p)\n",
 			NumElements, BytecodeLength, hash, orig);
 		orig->Release();
+
 		return E_OUTOFMEMORY;
 	}
 	catch (const std::exception& e)
@@ -98,6 +102,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 		LogDebug("  EXCEPTION: %s creating input layout (NumElements=%u BytecodeLength=%zu hash=%016llx orig=%p)\n",
 			e.what(), NumElements, BytecodeLength, hash, orig);
 		orig->Release();
+
 		return E_FAIL;
 	}
 	catch (...)
@@ -105,6 +110,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateInputLayoutInternal(const D3D11_INPUT_EL
 		LogDebug("  EXCEPTION: unknown exception creating input layout (NumElements=%u BytecodeLength=%zu hash=%016llx orig=%p)\n",
 			NumElements, BytecodeLength, hash, orig);
 		orig->Release();
+
 		return E_FAIL;
 	}
 }

@@ -14,6 +14,7 @@ TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* 
 	if (call_info->IndexCount)
 	{
 		const auto it = G->shaders_d3d11.mTextureOverrideDrawIndexMap.find(call_info->IndexCount);
+
 		if (it != G->shaders_d3d11.mTextureOverrideDrawIndexMap.end()) {
 			return &it->second;
 		}
@@ -21,10 +22,12 @@ TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* 
 	else if (call_info->VertexCount)
 	{
 		const auto it = G->shaders_d3d11.mTextureOverrideDrawVertexMap.find(call_info->VertexCount);
+
 		if (it != G->shaders_d3d11.mTextureOverrideDrawVertexMap.end()){
 			return &it->second;
 		}
 	}
+
 	return nullptr;
 }
 

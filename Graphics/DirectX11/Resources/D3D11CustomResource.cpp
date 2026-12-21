@@ -235,6 +235,7 @@ bool CustomResource::HasPNGsRGBChunk(wstring filename)
 								 (static_cast<uint32_t>(chunk_size[2]) << 8)  |
 								 chunk_size[3];
 				if (!fread(chunk_type, 1, 4, f)) break; // Read chunk type or break from loop on read failure
+
 				if (memcmp(chunk_type, "sRGB", 4) == 0) { // sRGB found
 					fclose(f);
 					return true;
@@ -246,6 +247,7 @@ bool CustomResource::HasPNGsRGBChunk(wstring filename)
 		}
 		fclose(f);
 	}
+
 	return false;
 }
 
@@ -291,6 +293,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	// where 3DMigoto cannot automatically determine these or when manipulating driver heuristics:
 	if (ini_desc.override_bind_flags != CustomResourceBindFlags::INVALID)
 		bind_flags = static_cast<D3D11_BIND_FLAG>(ini_desc.override_bind_flags);
+
 	if (ini_desc.override_misc_flags != ResourceMiscFlags::INVALID)
 		misc_flags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
 
@@ -308,6 +311,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	EnsureCOM();
 
 	ext = ini_desc.filename.substr(ini_desc.filename.rfind(L"."));
+
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", ini_desc.filename.c_str(), bind_flags);
 		hr = DirectX::CreateDDSTextureFromFileEx(mOrigDevice1,
@@ -321,6 +325,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 				D3D11_USAGE_DEFAULT, bind_flags, 0, misc_flags,
 				GetWICFlags(ini_desc.filename), &resource, nullptr);
 	}
+
 	if (SUCCEEDED(hr)) {
 		device = mOrigDevice1;
 		is_null = false;
@@ -357,6 +362,7 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 	// is that this only applies if we are substantiating the resource from scratch, not when copying a resource.
 	if (size) {
 		desc.ByteWidth = size;
+
 		if (ini_desc.override_type == CustomResourceType::STRUCTURED_BUFFER)
 			desc.StructureByteStride = size;
 	}
@@ -381,6 +387,7 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 	}
 
 	hr = mOrigDevice1->CreateBuffer(&desc, pInitialData, &buffer);
+
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), desc.BindFlags);
@@ -409,6 +416,7 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 	OverrideTexDesc(&desc);
 
 	hr = mOrigDevice1->CreateTexture1D(&desc, nullptr, &tex1d);
+
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), desc.BindFlags);
@@ -436,6 +444,7 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 	OverrideTexDesc(&desc);
 
 	hr = mOrigDevice1->CreateTexture2D(&desc, nullptr, &tex2d);
+
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), desc.BindFlags);
@@ -463,6 +472,7 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 	OverrideTexDesc(&desc);
 
 	hr = mOrigDevice1->CreateTexture3D(&desc, nullptr, &tex3d);
+
 	if (SUCCEEDED(hr)) {
 		LogInfo("Substantiated custom %S [%S], bind_flags=0x%03x\n",
 				lookup_enum_name(CustomResourceTypeNames, ini_desc.override_type), name.c_str(), desc.BindFlags);

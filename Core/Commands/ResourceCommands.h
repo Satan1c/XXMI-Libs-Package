@@ -248,9 +248,11 @@ public:
 		{
 		case TargetKind::VARIABLE:
 			SetVariableValue(context, resolve_variable(context), value, analyse);
+
 			return;
 		case TargetKind::POOL:
 			SetAllPoolVariables(context, value, get_pool_size(), analyse);
+
 			return;
 		case TargetKind::NONE:
 			return;

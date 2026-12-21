@@ -38,36 +38,49 @@ CustomShader::~CustomShader()
 {
 	if (vs)
 		vs->Release();
+
 	if (hs)
 		hs->Release();
+
 	if (ds)
 		ds->Release();
+
 	if (gs)
 		gs->Release();
+
 	if (ps)
 		ps->Release();
+
 	if (cs)
 		cs->Release();
 
 	if (blend_state)
 		blend_state->Release();
+
 	if (depth_stencil_state)
 		depth_stencil_state->Release();
+
 	if (rs_state)
 		rs_state->Release();
 
 	if (vs_bytecode)
 		vs_bytecode->Release();
+
 	if (hs_bytecode)
 		hs_bytecode->Release();
+
 	if (ds_bytecode)
 		ds_bytecode->Release();
+
 	if (gs_bytecode)
 		gs_bytecode->Release();
+
 	if (ps_bytecode)
 		ps_bytecode->Release();
+
 	if (cs_bytecode)
 		cs_bytecode->Release();
+
 	if (sampler_state)
 		sampler_state->Release();
 }
@@ -296,30 +309,35 @@ void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
 		vs_bytecode->Release();
 		vs_bytecode = nullptr;
 	}
+
 	if (hs_bytecode) {
 		mOrigDevice1->CreateHullShader(hs_bytecode->GetBufferPointer(), hs_bytecode->GetBufferSize(), nullptr, &hs);
 		CleanupShaderMaps(hs);
 		hs_bytecode->Release();
 		hs_bytecode = nullptr;
 	}
+
 	if (ds_bytecode) {
 		mOrigDevice1->CreateDomainShader(ds_bytecode->GetBufferPointer(), ds_bytecode->GetBufferSize(), nullptr, &ds);
 		CleanupShaderMaps(ds);
 		ds_bytecode->Release();
 		ds_bytecode = nullptr;
 	}
+
 	if (gs_bytecode) {
 		mOrigDevice1->CreateGeometryShader(gs_bytecode->GetBufferPointer(), gs_bytecode->GetBufferSize(), nullptr, &gs);
 		CleanupShaderMaps(gs);
 		gs_bytecode->Release();
 		gs_bytecode = nullptr;
 	}
+
 	if (ps_bytecode) {
 		mOrigDevice1->CreatePixelShader(ps_bytecode->GetBufferPointer(), ps_bytecode->GetBufferSize(), nullptr, &ps);
 		CleanupShaderMaps(ps);
 		ps_bytecode->Release();
 		ps_bytecode = nullptr;
 	}
+
 	if (cs_bytecode) {
 		mOrigDevice1->CreateComputeShader(cs_bytecode->GetBufferPointer(), cs_bytecode->GetBufferSize(), nullptr, &cs);
 		CleanupShaderMaps(cs);

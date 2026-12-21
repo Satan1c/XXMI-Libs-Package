@@ -164,6 +164,7 @@ void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matche
 
 	// Try parsing remaining string as integer. Has to reach end of string.
 	ret = ScanNumbers(ptr, L"%u%n", &matcher->val, &len);
+
 	if (ret != 0 && ret != EOF && len == wcslen(ptr))
 		return;
 
@@ -174,6 +175,7 @@ void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matche
 	// numerator
 	if (*ptr == L'*') {
 		ret = ScanNumbers(++ptr, L"%u%n", &matcher->numerator, &len);
+
 		if (ret != 0 && ret != EOF) {
 			ptr += len;
 		} else {
@@ -185,6 +187,7 @@ void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matche
 			// numerator?
 			if (*ptr == L'*') {
 				ret = ScanNumbers(++ptr, L"%u%n", &matcher->numerator, &len);
+
 				if (ret == 0 || ret == EOF)
 					return parse_fuzzy_numeric_match_expression_error(ptr, policy);
 				ptr += len;
@@ -198,13 +201,17 @@ void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matche
 	// denominator
 	if (*ptr == L'/') {
 		ret = ScanNumbers(++ptr, L"%u%n", &matcher->denominator, &len);
+
 		if (ret == 0 || ret == EOF)
 			return parse_fuzzy_numeric_match_expression_error(ptr, policy);
+
 		if (matcher->denominator == 0) {
 			matcher->denominator = 1;
 			policy.warn(wstring(L"Denominator is zero: ") + ptr + L"\n");
+
 			return;
 		}
+
 		ptr += len;
 	}
 

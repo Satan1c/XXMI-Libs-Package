@@ -477,6 +477,7 @@ void PrevVertexBuffer(void *private_data)
 	else {
 		HuntPrev<uint32_t>("vertex buffer", &G->hunting.mVisitedVertexBuffers, &G->hunting.mSelectedVertexBuffer, &G->hunting.mSelectedVertexBufferPos);
 	}
+
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	G->hunting.mSelectedVertexBuffer_PixelShader.clear();
 	G->hunting.mSelectedVertexBuffer_VertexShader.clear();
@@ -514,6 +515,7 @@ void PrevIndexBuffer(void *private_data)
 	} else {
 		HuntPrev<uint32_t>("index buffer", &G->hunting.mVisitedIndexBuffers, &G->hunting.mSelectedIndexBuffer, &G->hunting.mSelectedIndexBufferPos);
 	}
+
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 	G->hunting.mSelectedIndexBuffer_PixelShader.clear();
 	G->hunting.mSelectedIndexBuffer_VertexShader.clear();

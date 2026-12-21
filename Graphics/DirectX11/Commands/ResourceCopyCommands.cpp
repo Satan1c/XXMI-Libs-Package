@@ -2101,24 +2101,30 @@ UINT get_resource_bind_flags(ID3D11Resource *resource)
 	D3D11_TEXTURE3D_DESC tex3d_desc;
 
 	resource->GetType(&dimension);
+
 	switch (dimension) {
 		case D3D11_RESOURCE_DIMENSION_BUFFER:
 			buf = static_cast<ID3D11Buffer*>(resource);
 			buf->GetDesc(&buf_desc);
+
 			return buf_desc.BindFlags;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
 			tex1d = static_cast<ID3D11Texture1D*>(resource);
 			tex1d->GetDesc(&tex1d_desc);
+
 			return tex1d_desc.BindFlags;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
 			tex2d = static_cast<ID3D11Texture2D*>(resource);
 			tex2d->GetDesc(&tex2d_desc);
+
 			return tex2d_desc.BindFlags;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
 			tex3d = static_cast<ID3D11Texture3D*>(resource);
 			tex3d->GetDesc(&tex3d_desc);
+
 			return tex3d_desc.BindFlags;
 	}
+
 	return 0;
 }
 

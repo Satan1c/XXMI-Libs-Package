@@ -574,13 +574,17 @@ static void CreateShaderCountString(wchar_t *counts)
 	AppendShaderText(counts, L"GS", G->hunting.mSelectedGeometryShaderPos, G->hunting.mVisitedGeometryShaders.size());
 	AppendShaderText(counts, L"DS", G->hunting.mSelectedDomainShaderPos, G->hunting.mVisitedDomainShaders.size());
 	AppendShaderText(counts, L"HS", G->hunting.mSelectedHullShaderPos, G->hunting.mVisitedHullShaders.size());
+
 	if (G->hunting.mSelectedVertexBuffer != -1 || G->hunting.gSelectedVertexBufferSlotId != -1) {
 		wchar_t osdString[maxstring];
+
 		swprintf_s(osdString, maxstring, (G->hunting.gSelectedVertexBufferSlotId == -1) ? L"VB" : L"VB%u", G->hunting.gSelectedVertexBufferSlotId);
 		AppendShaderText(counts, osdString, G->hunting.mSelectedVertexBufferPos, G->hunting.mVisitedVertexBuffers.size());
 	}
+
 	if (G->hunting.mSelectedIndexBuffer != -1)
 		AppendShaderText(counts, L"IB", G->hunting.mSelectedIndexBufferPos, G->hunting.mVisitedIndexBuffers.size());
+
 	if (G->hunting_d3d11.mSelectedRenderTarget != reinterpret_cast<ID3D11Resource *>(-1))
 		AppendShaderText(counts, L"RT", G->hunting.mSelectedRenderTargetPos, G->hunting_d3d11.mVisitedRenderTargets.size());
 }
