@@ -490,6 +490,30 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::Present(const UINT SyncIn
 	return hr;
 }
 
+// Keeps the selected buffer positions inside the visited lists, which change every frame.
+static void update_hunting_selection(const xxmi::d3d11::D3D11Device *device)
+{
+	if (G->hunting.overlay_buffer_hash_lifetime >= 0)
+		PurgeStaleVisitedBufferHashes(device);
+
+	if (G->hunting.mSelectedIndexBufferPos == INT_MAX) {
+		G->hunting.mSelectedIndexBufferPos = static_cast<int>(G->hunting.mVisitedIndexBuffers.size()) - 1;
+		G->hunting.mSelectedIndexBuffer = *std::prev(G->hunting.mVisitedIndexBuffers.end());
+	}
+
+	if (G->hunting.mSelectedVertexBufferPos == INT_MAX) {
+		G->hunting.mSelectedVertexBufferPos = static_cast<int>(G->hunting.mVisitedVertexBuffers.size()) - 1;
+		G->hunting.mSelectedVertexBuffer = *std::prev(G->hunting.mVisitedVertexBuffers.end());
+	}
+
+	if (!G->hunting.gResetSelectedVertexBufferSlotId || G->hunting.mVisitedVertexBuffers.empty())
+		return;
+
+	G->hunting.mSelectedVertexBuffer = *G->hunting.mVisitedVertexBuffers.begin();
+	G->hunting.mSelectedVertexBufferPos = 0;
+	G->hunting.gResetSelectedVertexBufferSlotId = false;
+}
+
 void xxmi::d3d11::D3D11SwapChain::on_present(const UINT flags, [[maybe_unused]] const DXGI_PRESENT_PARAMETERS* params)
 {
 	Profiling::State profiling_state = {0};
@@ -501,28 +525,8 @@ void xxmi::d3d11::D3D11SwapChain::on_present(const UINT flags, [[maybe_unused]] 
 		if (profiling)
 			Profiling::start(&profiling_state);
 
-		if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
-			if (G->hunting.overlay_buffer_hash_lifetime >= 0)
-				PurgeStaleVisitedBufferHashes(mDevice);
-
-			if (G->hunting.mSelectedIndexBufferPos == INT_MAX) {
-				G->hunting.mSelectedIndexBufferPos = static_cast<int>(G->hunting.mVisitedIndexBuffers.size()) - 1;
-				G->hunting.mSelectedIndexBuffer = *std::prev(G->hunting.mVisitedIndexBuffers.end());
-			}
-
-			if (G->hunting.mSelectedVertexBufferPos == INT_MAX) {
-				G->hunting.mSelectedVertexBufferPos = static_cast<int>(G->hunting.mVisitedVertexBuffers.size()) - 1;
-				G->hunting.mSelectedVertexBuffer = *std::prev(G->hunting.mVisitedVertexBuffers.end());
-			}
-
-			if (G->hunting.gResetSelectedVertexBufferSlotId) {
-				if (!G->hunting.mVisitedVertexBuffers.empty()) {
-					G->hunting.mSelectedVertexBuffer = *G->hunting.mVisitedVertexBuffers.begin();
-					G->hunting.mSelectedVertexBufferPos = 0;
-					G->hunting.gResetSelectedVertexBufferSlotId = false;
-				}
-			}
-		}
+		if (G->hunting.hunting == HUNTING_MODE_ENABLED)
+			update_hunting_selection(mDevice);
 
 		if (G->resources.track_region_hashes) {
 			ClearRegionHashesGlobalCache();
