@@ -308,6 +308,79 @@ static void test_errors()
 	expect_error(L"-()", L"Expression inside parentheses must not be empty", 0);
 }
 
+// The index of `nest[...]` is parsed through the registry, like the index of a pool target.
+static const OperandRegistry *nesting_registry = nullptr;
+
+static std::shared_ptr<OperandNode> resolve_nested_index(const std::wstring &token, const OperandLookupScope &context)
+{
+	if (!token.starts_with(L"nest[") || !token.ends_with(L"]"))
+		return nullptr;
+
+	if (!ParseExpression(token.substr(5, token.size() - 6), *nesting_registry, context).node)
+		return nullptr;
+
+	return std::make_shared<ConstantNode>(1.0f);
+}
+
+static std::wstring nest_to_depth(const size_t depth)
+{
+	std::wstring text;
+
+	for (size_t i = 0; i < depth; i++)
+		text += L"nest[";
+
+	text += L"1";
+	text.append(depth, L']');
+
+	return text;
+}
+
+// Each level carries its own run of unary operators before the nested operand.
+static std::wstring nest_with_unary(const size_t depth, const size_t unary_per_level)
+{
+	std::wstring text;
+
+	for (size_t i = 0; i < depth; i++)
+		text += std::wstring(unary_per_level, L'!') + L"nest[";
+
+	text += L"1";
+	text.append(depth, L']');
+
+	return text;
+}
+
+static void test_nesting_limits()
+{
+	const size_t excessive = 100000;
+	const std::wstring too_many = L"Expression has too many tokens";
+
+	const ExpressionParseResult parens = parse(std::wstring(excessive, L'(') + L"1" + std::wstring(excessive, L')'));
+	EXPECT_TRUE(parens.node == nullptr);
+	EXPECT_TRUE(parens.error == too_many);
+
+	std::wstring chain = L"1";
+	for (size_t i = 0; i < excessive; i++)
+		chain += L"+1";
+	EXPECT_TRUE(parse(chain).error == too_many);
+
+	EXPECT_TRUE(parse(std::wstring(excessive, L'-') + L"1").error == too_many);
+
+	OperandRegistry nesting;
+	nesting.add_resolver(OperandStage::Target, resolve_nested_index);
+	nesting_registry = &nesting;
+	const OperandLookupScope context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
+
+	EXPECT_TRUE(ParseExpression(nest_to_depth(8), nesting, context).node != nullptr);
+	EXPECT_TRUE(ParseExpression(nest_to_depth(200), nesting, context).node == nullptr);
+
+	// The token budget covers the whole outermost parse, so nested levels cannot multiply it:
+	// each level fits the budget alone, but three together build a tree of about 900 nodes.
+	const size_t unary_per_level = 300;
+	EXPECT_TRUE(ParseExpression(nest_with_unary(1, unary_per_level), nesting, context).node != nullptr);
+	EXPECT_TRUE(ParseExpression(nest_with_unary(3, unary_per_level), nesting, context).node == nullptr);
+	EXPECT_TRUE(ParseExpression(nest_with_unary(1, unary_per_level), nesting, context).node != nullptr);
+}
+
 int main()
 {
 	RegisterCoreOperands(registry);
@@ -320,6 +393,7 @@ int main()
 	test_keyword_whole_token();
 	test_optimise_folding();
 	test_errors();
+	test_nesting_limits();
 
 	// A registry nobody registered in knows no operands at all:
 	const OperandRegistry empty;

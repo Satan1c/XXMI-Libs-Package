@@ -10,6 +10,34 @@ namespace xxmi {
 
 namespace {
 
+// Each token can add a level to the tree, which later passes walk recursively:
+// the cap keeps a hostile ini line from overflowing the stack or stalling the grouping passes.
+// An operand such as `$Pool[<expression>]` parses its index through the registry,
+// so the budget is shared by the outermost parse and all the parses nested in it:
+// separate budgets would multiply by the nesting limit.
+constexpr size_t MAX_EXPRESSION_TOKENS = 512;
+
+constexpr unsigned MAX_EXPRESSION_NESTING = 16;
+
+// The registry callbacks carry no parse state, so both are tracked per thread.
+thread_local unsigned expression_nesting = 0;
+thread_local size_t expression_tokens = 0;
+
+class NestingGuard {
+public:
+	NestingGuard()
+	{
+		if (expression_nesting++ == 0)
+			expression_tokens = 0;
+	}
+	~NestingGuard() { --expression_nesting; }
+
+	NestingGuard(const NestingGuard &) = delete;
+	NestingGuard &operator=(const NestingGuard &) = delete;
+
+	[[nodiscard]] static bool too_deep() { return expression_nesting > MAX_EXPRESSION_NESTING; }
+};
+
 class OperandToken;
 
 // The parser builds its tree from tokens, then replaces them by nodes in finalise().
@@ -355,6 +383,12 @@ private:
 	}
 };
 
+void count_token(const size_t pos)
+{
+	if (++expression_tokens > MAX_EXPRESSION_TOKENS)
+		throw ExpressionSyntaxError(L"Expression has too many tokens", pos);
+}
+
 void tokenise(const std::wstring &expr, SyntaxTree &tree, OperandLexer &lexer, uint32_t &mask)
 {
 	size_t pos = 0;
@@ -372,6 +406,7 @@ void tokenise(const std::wstring &expr, SyntaxTree &tree, OperandLexer &lexer, u
 		if (const std::wstring_view op = lex_operator_or_function(remain); !op.empty()) {
 			mask |= operator_mask(op);
 			tree.tokens.push_back(std::make_shared<OperatorToken>(pos, std::wstring(op)));
+			count_token(pos);
 			pos += op.size();
 			last_was_operand = false;
 			continue;
@@ -379,6 +414,7 @@ void tokenise(const std::wstring &expr, SyntaxTree &tree, OperandLexer &lexer, u
 
 		auto [node, length] = lexer.lex(remain, pos);
 		tree.tokens.push_back(std::make_shared<OperandToken>(pos, std::wstring(remain.substr(0, length)), node));
+		count_token(pos);
 
 		if (last_was_operand)
 			throw ExpressionSyntaxError(L"Unexpected identifier", pos);
@@ -560,6 +596,12 @@ void transform_operators(SyntaxTree &tree, const uint32_t mask)
 ExpressionParseResult ParseExpression(const std::wstring &expression, const OperandRegistry &registry, const OperandLookupScope &context)
 {
 	ExpressionParseResult result;
+	const NestingGuard nesting;
+
+	if (NestingGuard::too_deep()) {
+		result.error = L"Expressions are nested too deeply";
+		return result;
+	}
 
 	try {
 		SyntaxTree tree(0);
