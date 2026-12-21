@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <new>
 #include <vector>
+#include <atomic>
 #include "Graphics/DirectX11/IniHandler.h"
 
 CustomResource::CustomResource() :
@@ -1037,9 +1038,11 @@ bool CustomResourcePool::PropagateFlags(D3D11_BIND_FLAG bind_flags, D3D11_RESOUR
 
 	bool ret = resource_template->AddFlags(bind_flags, misc_flags, false);
 
-	for (const PoolElement& element : elements) {
-		if (element.resource) {
-			if (!element.resource->AddFlags(bind_flags, misc_flags, false))
+	for (PoolElement& element : elements) {
+		CustomResource* resource = std::atomic_ref(element.resource).load(std::memory_order_acquire);
+
+		if (resource) {
+			if (!resource->AddFlags(bind_flags, misc_flags, false))
 				ret = false;
 		}
 	}
@@ -1077,8 +1080,8 @@ CustomResource* CustomResourcePool::GetResource(float id, bool template_lookup, 
 	if (is_assignment)
 		SwitchElementType(element, element_type_switch_reset ? PoolElement::Type::Resource : PoolElement::Type::Mixed);
 
-	if (!element.resource && lazy_initialization)
-		InitializeResource(pool_index);
+	if (lazy_initialization)
+		InitializeResourceOnce(pool_index);
 
 	return element.resource;
 }
@@ -1103,8 +1106,8 @@ CommandListVariable* CustomResourcePool::GetVariable(float id, bool template_loo
 	if (is_assignment)
 		SwitchElementType(element, element_type_switch_reset ? PoolElement::Type::Variable : PoolElement::Type::Mixed);
 
-	if (!element.variable && lazy_initialization)
-		InitializeVariable(pool_index);
+	if (lazy_initialization)
+		InitializeVariableOnce(pool_index);
 
 	return element.variable;
 }
@@ -1204,30 +1207,69 @@ void CustomResourcePool::ResetPool(bool reset_elements)
 		ResetElements();
 }
 
-void CustomResourcePool::InitializeResource(size_t pool_index)
+// Lazy initialization runs while a command list executes, possibly on several threads at once.
+// Checking and creating happen in one locked step:
+// a thread that lost the race must not initialize the element again and reset what the winner assigned.
+// The pointers are published with release stores, so existing elements are read without the lock.
+void CustomResourcePool::InitializeResourceOnce(size_t pool_index)
 {
 	PoolElement& element = elements[pool_index];
 
-	if (!element.resource) {
+	if (std::atomic_ref(element.resource).load(std::memory_order_acquire))
+		return;
+
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	if (!element.resource)
+		InitializeResource(pool_index);
+}
+
+void CustomResourcePool::InitializeVariableOnce(size_t pool_index)
+{
+	PoolElement& element = elements[pool_index];
+
+	if (std::atomic_ref(element.variable).load(std::memory_order_acquire))
+		return;
+
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	if (!element.variable)
+		InitializeVariable(pool_index);
+}
+
+// The registries have no lock of their own, so inserting into them takes the global one.
+void CustomResourcePool::InitializeResource(size_t pool_index)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	PoolElement& element = elements[pool_index];
+	CustomResource* resource = element.resource;
+
+	if (!resource) {
 		const wstring resource_id = wstring(name) + L"_" + std::to_wstring(pool_index);
 
-		element.resource = &customResources[resource_id];
+		resource = &customResources[resource_id];
 
-		element.resource->name = resource_id;
-		element.resource->pool = this;
-		element.resource->pool_index = static_cast<int>(pool_index);
+		resource->name = resource_id;
+		resource->pool = this;
+		resource->pool_index = static_cast<int>(pool_index);
 	}
 
-	element.resource->CopyMetadataFrom(*resource_template);
+	resource->CopyMetadataFrom(*resource_template);
+	std::atomic_ref(element.resource).store(resource, std::memory_order_release);
 }
 
 void CustomResourcePool::InitializeVariable(size_t pool_index)
 {
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
 	PoolElement& element = elements[pool_index];
 
 	if (!element.variable) {
 		const wstring variable_id = L"$" + name + L"[" + std::to_wstring(pool_index) + L"]";
-		element.variable = RegisterGlobalVariable(variable_id, variable_template->fval, variable_template->flags);
+		CommandListVariable* variable = RegisterGlobalVariable(variable_id, variable_template->fval, variable_template->flags);
+
+		std::atomic_ref(element.variable).store(variable, std::memory_order_release);
 	}
 	else {
 		element.variable->fval = variable_template->fval;

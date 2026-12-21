@@ -438,6 +438,8 @@ public:
 	void ResetPool(bool reset_elements = true);
 
 private:
+	void InitializeResourceOnce(size_t pool_index);
+	void InitializeVariableOnce(size_t pool_index);
 	void InitializeResource(size_t pool_index);
 	void InitializeVariable(size_t pool_index);
 
