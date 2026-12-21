@@ -2,6 +2,7 @@
 // to get pretty version of LockResourceCreationMode:
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Core/Values.h"
 #include "Core/Expressions/Expressions.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include <DDSTextureLoader.h>
@@ -90,7 +91,7 @@ void DrawCommand::do_indirect_draw_call(CommandListState *state, const char *nam
 		UINT AlignedByteOffsetForArgs))
 {
 	ResourceCopyInfo info;
-	UINT arg = (UINT)args[0].evaluate(state);
+	UINT arg = xxmi::uint_from_float(args[0].evaluate(state));
 
 	ID3D11Resource *resource = indirect_buffer.GetResource(state, &info);
 	if (info.view)
@@ -112,7 +113,7 @@ void DrawCommand::do_indirect_draw_call(CommandListState *state, const char *nam
 void DrawCommand::eval_args(int nargs, INT result[5], CommandListState *state)
 {
 	for (int i = 0; i < nargs; i++)
-		result[i] = (INT)args[i].evaluate(state);
+		result[i] = xxmi::int_from_float(args[i].evaluate(state));
 }
 
 void DrawCommand::run(xxmi::ExecutionContext &context)

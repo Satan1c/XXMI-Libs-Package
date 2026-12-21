@@ -3,6 +3,7 @@
 // Include before util.h (or any header that includes util.h) to get pretty version of LockResourceCreationMode:
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Core/Values.h"
 #include "Core/Expressions/Expressions.h"
 #include <DDSTextureLoader.h>
 #include <algorithm>
@@ -281,8 +282,8 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 	// The size is the requested destination copy size,
 	// and the copy helper works out the exclusive source end from both:
 	if (src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_REGION) {
-		src_info.offset = (UINT)src.member_args[0].GetValue(state);
-		dst_info.size = (UINT)src.member_args[1].GetValue(state);
+		src_info.offset = xxmi::uint_from_float(src.member_args[0].GetValue(state));
+		dst_info.size = xxmi::uint_from_float(src.member_args[1].GetValue(state));
 	}
 
 	if (options & ResourceCopyOptions::COPY_MASK)

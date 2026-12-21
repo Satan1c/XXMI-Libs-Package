@@ -25,6 +25,7 @@
 #include "Platform/Windows/Os/cursor.h"
 #include <D3DCompiler.h>
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
+#include "Core/Values.h"
 #include <array>
 
 ResourceFilter* ResourceFilter::ResolveFilter()
@@ -567,7 +568,7 @@ void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
-	override.match.semantic_index = (UINT)dst.member_args[1].GetValue(state);
+	override.match.semantic_index = xxmi::uint_from_float(dst.member_args[1].GetValue(state));
 
 	if (state->input_layout_overrides.empty())
 		state->input_layout_overrides.reserve(16);
@@ -609,7 +610,7 @@ void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 	D3D11_BUFFER_DESC src_desc = {};
 	static_cast<ID3D11Buffer*>(src_resource)->GetDesc(&src_desc);
 
-	const UINT value_index = (UINT)offset_expression->evaluate(state);
+	const UINT value_index = xxmi::uint_from_float(offset_expression->evaluate(state));
 	const UINT value_size = sizeof(float);
 
 	// StoreCommand historically treats the source as a flat sequence of 4-byte values.

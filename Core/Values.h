@@ -57,6 +57,33 @@ inline bool slot_from_float(const float value, const size_t slot_count, size_t *
 	return true;
 }
 
+// Offsets, sizes and draw arguments are ini expressions too:
+// a value outside the range saturates and NaN becomes zero, instead of an undefined cast.
+inline uint32_t uint_from_float(const float value)
+{
+	if (std::isnan(value) || value <= 0.0f)
+		return 0;
+
+	if (value >= static_cast<float>(std::numeric_limits<uint32_t>::max()))
+		return std::numeric_limits<uint32_t>::max();
+
+	return static_cast<uint32_t>(value);
+}
+
+inline int32_t int_from_float(const float value)
+{
+	if (std::isnan(value))
+		return 0;
+
+	if (value <= static_cast<float>(std::numeric_limits<int32_t>::min()))
+		return std::numeric_limits<int32_t>::min();
+
+	if (value >= static_cast<float>(std::numeric_limits<int32_t>::max()))
+		return std::numeric_limits<int32_t>::max();
+
+	return static_cast<int32_t>(value);
+}
+
 }
 
 // IniParam name parsing ("x", "y7", "w12") and the param-slot model.

@@ -21,6 +21,7 @@
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 #include "Platform/Windows/Os/cursor.h"
 #include <D3DCompiler.h>
+#include "Core/Values.h"
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
 
 void ResourceCopyTarget::SetCustomResource(CustomResource* resource)
@@ -766,8 +767,8 @@ float ResourceCopyTarget::GetResourceRegionHash(CommandListState* state)
 		if (!resolved.Description().is_buffer())
 			return ResourcePropertyResult::NOT_A_BUFFER;
 
-		UINT region_offset = BufferRegionOffset(state, resolved.info) + (UINT)member_args[0].GetValue(state);
-		UINT region_size = (UINT)member_args[1].GetValue(state);
+		UINT region_offset = BufferRegionOffset(state, resolved.info) + xxmi::uint_from_float(member_args[0].GetValue(state));
+		UINT region_size = xxmi::uint_from_float(member_args[1].GetValue(state));
 
 		const uint32_t region_hash = GetRegionHash(state->mContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
 				region_offset, region_size, custom_resource);
@@ -794,9 +795,9 @@ float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
 		if (spec.type == ResourceCopyTargetType::CONSTANT_BUFFER)
 			region_offset /= 4;
 
-		UINT offset_x = region_offset + (UINT)member_args[0].GetValue(state);
-		UINT offset_y = region_offset + (UINT)member_args[1].GetValue(state);
-		UINT offset_z = region_offset + (UINT)member_args[2].GetValue(state);
+		UINT offset_x = region_offset + xxmi::uint_from_float(member_args[0].GetValue(state));
+		UINT offset_y = region_offset + xxmi::uint_from_float(member_args[1].GetValue(state));
+		UINT offset_z = region_offset + xxmi::uint_from_float(member_args[2].GetValue(state));
 		const float cell_size = member_args[3].GetValue(state);
 
 		const uint32_t spatial_hash = GetSpatialHash(state->mContext, static_cast<ID3D11Buffer*>(resolved.info.resource),
