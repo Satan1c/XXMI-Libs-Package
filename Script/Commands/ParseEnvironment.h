@@ -9,7 +9,7 @@
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Script/Ini/IniDocument.h"
 #include <optional>
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 
 namespace xxmi {
 

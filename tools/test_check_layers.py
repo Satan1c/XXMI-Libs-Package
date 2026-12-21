@@ -56,7 +56,7 @@ class WindowsLayerTests(unittest.TestCase):
         self.checker.ROOT = self.root
         self.checker.INCLUDE_DIRS = []
         self.checker.LAYER_DIRS = {
-            "Graphics/Common": "common",
+            "Common": "common",
             "Core": "core",
             "Script": "script",
             "Graphics/DirectX11": "dx11",
@@ -83,10 +83,10 @@ class WindowsLayerTests(unittest.TestCase):
         self.assertEqual(self.edge("Graphics/DirectX11", "Platform/Windows/Os"), [])
 
     def test_os_may_include_common(self):
-        self.assertEqual(self.edge("Platform/Windows/Os", "Graphics/Common"), [])
+        self.assertEqual(self.edge("Platform/Windows/Os", "Common"), [])
 
     def test_root_may_include_every_layer(self):
-        for included in ("Graphics/Common", "Core", "Script", "Graphics/DirectX11", "Platform/Windows/Os"):
+        for included in ("Common", "Core", "Script", "Graphics/DirectX11", "Platform/Windows/Os"):
             self.assertEqual(self.edge("Platform/Windows/Root", included), [], included)
 
     def test_dx11_may_not_include_root(self):

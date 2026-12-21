@@ -4,7 +4,7 @@
 #include "stdafx.h"
 #include "Injector/Injector.h"
 #include "Injector/InjectionCheck.h"
-#include "Graphics/Common/util_min.h"
+#include "Injector/IniParserLite.h"
 
 #include <windows.h>
 #include <stdio.h>

@@ -2,7 +2,7 @@
 
 #include <d3d11_1.h>
 
-#include "Graphics/Common/GraphicsEvent.h"
+#include "Common/GraphicsEvent.h"
 
 using xxmi::DrawCall;
 

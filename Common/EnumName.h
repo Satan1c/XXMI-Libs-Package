@@ -4,7 +4,7 @@
 #include <cwctype>
 
 // Less dependencies for inclusion in portable Core translation units:
-// moved here from Graphics/Common/util_min.h,
+// moved here from Common/util_min.h,
 // so the portable half of the tree can use it without pulling in backend headers.
 
 // Grant enums sensible powers that were taken away when C++ ignored C

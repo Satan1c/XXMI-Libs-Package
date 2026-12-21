@@ -490,8 +490,8 @@
     <ClInclude Include="..\..\Core\Logging\log.h">
       <Filter>Core\Logging</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\Common\util_min.h">
-      <Filter>Utilities</Filter>
+    <ClInclude Include="..\..\Common\util_min.h">
+      <Filter>Common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\include\reshade_api.hpp">
       <Filter>Third-Party Dependencies\ReShade\api</Filter>
@@ -589,7 +589,7 @@
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\runtime.hpp">
       <Filter>Third-Party Dependencies\ReShade\core\runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\Common\version.h">
+    <ClInclude Include="..\..\Common\version.h">
       <Filter>Build</Filter>
     </ClInclude>
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\d3d11\d3d11_device.hpp">
@@ -661,8 +661,8 @@
     <ClInclude Include="..\..\Core\Variables\Variables.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\Common\GraphicsEvent.h">
-      <Filter>COM Wrappers</Filter>
+    <ClInclude Include="..\..\Common\GraphicsEvent.h">
+      <Filter>Common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.h">
       <Filter>COM Wrappers</Filter>
@@ -697,8 +697,8 @@
     <ClInclude Include="..\..\Core\Containers.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Graphics\Common\EnumName.h">
-      <Filter>Core</Filter>
+    <ClInclude Include="..\..\Common\EnumName.h">
+      <Filter>Common</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Text.h">
       <Filter>Core</Filter>
@@ -842,6 +842,9 @@
     </Filter>
     <Filter Include="Core\Logging">
       <UniqueIdentifier>{E31B4A5B-D30D-5944-9432-1C68050EFCA4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common">
+      <UniqueIdentifier>{011EF2AF-D497-4339-95A9-0B91FD1CEB74}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

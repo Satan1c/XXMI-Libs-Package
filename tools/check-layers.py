@@ -35,11 +35,10 @@ INCLUDE_DIRS = [
     "ThirdPartyLibs/ReShade/source/dxgi",
 ]
 
-# Longest prefix wins, so Graphics/Common and Graphics/DirectX11 stay
-# separate layers although both live under Graphics/.
+# Longest prefix wins, so Core/Logging stays common inside Core.
 LAYER_DIRS = {
-    "Graphics/Common": "common",
-    # Logging is includable from every layer, as Graphics/Common/log.h was.
+    "Common": "common",
+    # Logging is includable from every layer, as Common/log.h was.
     "Core/Logging": "common",
     "Core": "core",
     "Script": "script",

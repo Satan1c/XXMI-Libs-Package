@@ -6,7 +6,7 @@
 #include <string>
 
 #include "Core/Variables/Variables.h"
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 #include "Script/Commands/TargetSpecs.h"
 #include "Script/Commands/ParseEnvironment.h"
 

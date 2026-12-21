@@ -38,7 +38,7 @@
     <ClCompile Include="Injector.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\Script\Ini\IniParserLite.cpp">
+    <ClCompile Include="..\Injector\IniParserLite.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Injector\InjectionCheck.cpp">

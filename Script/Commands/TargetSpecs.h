@@ -2,7 +2,7 @@
 
 #include "Script/Ini/ResourceDesc.h"
 #include <cstdint>
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 #include <string>
 
 namespace xxmi {

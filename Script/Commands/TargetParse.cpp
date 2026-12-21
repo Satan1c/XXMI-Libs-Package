@@ -8,7 +8,7 @@
 #include "Script/Commands/CommandParsers.h"
 #include "Script/Commands/ParseEnvironment.h"
 #include "Core/Text.h"
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 #include "Script/Ini/ResourceDesc.h"
 
 using std::wstring;

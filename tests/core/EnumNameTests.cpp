@@ -1,4 +1,4 @@
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 
 #include <cassert>
 #include <cwchar>

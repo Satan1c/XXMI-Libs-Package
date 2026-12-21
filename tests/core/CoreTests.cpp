@@ -3,7 +3,7 @@
 
 #include "Core/Hash.h"
 #include "Core/ShaderText.h"
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 #include "Core/Values.h"
 #include "Core/PoolIndex.h"
 #include "Core/Containers.h"

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 
 namespace xxmi {
 

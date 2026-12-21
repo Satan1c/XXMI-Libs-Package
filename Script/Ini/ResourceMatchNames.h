@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 
 namespace xxmi {
 

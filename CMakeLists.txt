@@ -8,9 +8,9 @@ project(xxmi LANGUAGES CXX)
 #
 # Hard exclusions - these files are deliberately NOT part of any target
 # below and must never be added by a glob:
-#   - Script/Ini/IniParserLite.cpp: uses _stricmp; Injector-only, no DllMain.
+#   - Injector/IniParserLite.cpp: uses _stricmp; Injector-only, no DllMain.
 #   - Core/Logging/log.h: localtime_s/asctime_s + "using namespace std".
-#   - Graphics/Common/version.h and version.generated.h: Windows resource
+#   - Common/version.h and version.generated.h: Windows resource
 #     shape; no portable TU includes them (only DirectX11 Diagnostics).
 #   - IniConfig::ReadFile (Script/Ini/IniConfig.h): defined only in
 #     Platform/Windows/Root/IniFile.cpp; no portable TU calls IniConfig::load,

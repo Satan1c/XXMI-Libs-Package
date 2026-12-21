@@ -3,7 +3,7 @@
 #include <chrono>
 #include <thread>
 #include <delayimp.h> // Delay-load helpers
-#include "Graphics/Common/util_min.h"
+#include "Common/util_min.h"
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/IniHandler.h"

@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-#include "Graphics/Common/util_min.h"
+#include "Common/util_min.h"
 
 namespace xxmi {
 

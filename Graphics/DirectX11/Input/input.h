@@ -8,7 +8,7 @@
 
 #include "Core/Input/InputActions.h"
 #include "Graphics/DirectX11/D3D11Objects.h"
-#include "Graphics/Common/util_min.h"
+#include "Common/util_min.h"
 
 using xxmi::InputAction;
 using xxmi::InputButton;

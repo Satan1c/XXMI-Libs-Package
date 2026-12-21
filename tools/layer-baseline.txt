@@ -16,7 +16,7 @@ BinaryDecompiler/internal_includes/debug.h -> assert.h
 D3D_Shaders/Assembler.cpp -> float.h
 D3D_Shaders/stdafx.h -> D3DCompiler.h
 D3D_Shaders/stdafx.h -> stdint.h
-Graphics/Common/version.h -> version.generated.h
+Common/version.h -> version.generated.h
 Graphics/DirectX11/Diagnostics/Hunting.cpp -> ScreenGrab.h
 Graphics/DirectX11/Diagnostics/Hunting.cpp -> wincodec.h
 Graphics/DirectX11/Diagnostics/Overlay.cpp -> SimpleMath.h

@@ -17,7 +17,7 @@
 
 #include "Core/Containers.h"
 #include "Core/Hash.h"
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 
 namespace xxmi::core {
 

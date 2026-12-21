@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstdint>
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 #include <memory>
 
 namespace xxmi {

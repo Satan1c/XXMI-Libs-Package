@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Script/Ini/IniDocument.h"
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 #include <cstddef>
 #include <cstdint>
 #include <exception>

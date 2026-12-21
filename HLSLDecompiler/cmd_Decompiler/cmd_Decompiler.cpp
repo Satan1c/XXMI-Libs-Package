@@ -7,7 +7,7 @@
 
 #include <D3Dcompiler.h>
 #include "DecompileHLSL.h"
-#include "Graphics/Common/version.h"
+#include "Common/version.h"
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/util.h"
 #include "Core/shader.h"

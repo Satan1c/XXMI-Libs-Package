@@ -10,7 +10,7 @@
 #include "SpriteBatch.h"
 
 #include "Core/Logging/log.h"
-#include "Graphics/Common/version.h"
+#include "Common/version.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 

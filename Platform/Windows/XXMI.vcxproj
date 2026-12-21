@@ -275,8 +275,8 @@
     <ClInclude Include="..\..\ThirdPartyLibs\ReShade\source\runtime.hpp" />
     <ClInclude Include="..\..\ThirdPartyLibs\WindowsSDK\um\d3d11TokenizedProgramFormat.hpp" />
     <ClInclude Include="..\..\Graphics\DirectX11\util.h" />
-    <ClInclude Include="..\..\Graphics\Common\version.h" />
-    <ClInclude Include="..\..\Graphics\Common\util_min.h" />
+    <ClInclude Include="..\..\Common\version.h" />
+    <ClInclude Include="..\..\Common\util_min.h" />
     <ClInclude Include="Os\cursor.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\DHash64Gpu.h" />
     <ClInclude Include="Root\DllMainCommon.h" />
@@ -324,7 +324,7 @@
     <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptRuntime.h" />
     <ClInclude Include="..\..\Core\Variables\Variables.h" />
-    <ClInclude Include="..\..\Graphics\Common\GraphicsEvent.h" />
+    <ClInclude Include="..\..\Common\GraphicsEvent.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Objects.h" />
     <ClInclude Include="..\..\Script\Ini\SectionParse.h" />
@@ -335,7 +335,7 @@
     <ClInclude Include="..\..\Core\Hash.h" />
     <ClInclude Include="..\..\Core\Values.h" />
     <ClInclude Include="..\..\Core\Containers.h" />
-    <ClInclude Include="..\..\Graphics\Common\EnumName.h" />
+    <ClInclude Include="..\..\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\Text.h" />
     <ClInclude Include="..\..\Core\ShaderText.h" />
     <ClInclude Include="..\..\Core\State\CoreState.h" />
@@ -624,6 +624,6 @@
           EchoOff="false" />
   </Target>
   <Target Name="GenerateVersionHeader" BeforeTargets="PrepareForBuild">
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(SolutionDir)tools\generate-version.ps1&quot; -VersionFile &quot;$(SolutionDir)Graphics\Common\version.h&quot; -OutputFile &quot;$(SolutionDir)Graphics\Common\version.generated.h&quot;" />
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(SolutionDir)tools\generate-version.ps1&quot; -VersionFile &quot;$(SolutionDir)Common\version.h&quot; -OutputFile &quot;$(SolutionDir)Common\version.generated.h&quot;" />
   </Target>
 </Project>

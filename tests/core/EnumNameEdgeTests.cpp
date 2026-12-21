@@ -2,7 +2,7 @@
 // the lengthed lookup stays a prefix compare (1.4.6 _wcsnicmp).
 #include "Core/Overrides/Overrides.h"
 #include "Core/State/CoreState.h"
-#include "Graphics/Common/EnumName.h"
+#include "Common/EnumName.h"
 #include "tests/test_support.h"
 
 using namespace xxmi;

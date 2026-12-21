@@ -15,10 +15,10 @@
 #include <D3Dcompiler.h>
 #include <DirectXMath.h>
 
-#include "Graphics/Common/version.h"
+#include "Common/version.h"
 #include "Core/Logging/log.h"
 #include "crc32c.h"
-#include "Graphics/Common/util_min.h"
+#include "Common/util_min.h"
 #include "Core/Hash.h"
 #include "Script/Ini/ResourceDesc.h"
 #include "Script/Ini/IniSettings.h"
@@ -201,7 +201,7 @@ static DECLSPEC_NORETURN void DoubleBeepExit()
 
 // -----------------------------------------------------------------------------------------------
 
-// lookup_enum_val / lookup_enum_name / EnumName_t moved to Graphics/Common/EnumName.h;
+// lookup_enum_val / lookup_enum_name / EnumName_t moved to Common/EnumName.h;
 // the using-declarations below keep every call site unchanged,
 // including the explicit instantiations.
 // The Core bodies use ASCII towlower compares instead of _wcsicmp/_wcsnicmp

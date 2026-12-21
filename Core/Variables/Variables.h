@@ -2,7 +2,7 @@
 
 #include <string>
 #include <utility>
-#include "Graphics/Common/util_min.h"
+#include "Common/util_min.h"
 #include <forward_list>
 #include <map>
 #include <unordered_map>

@@ -33,7 +33,7 @@
 
 #include "assert.h"
 #include "Core/Logging/log.h"
-#include "Graphics/Common/version.h"
+#include "Common/version.h"
 
 // MSVC insists we use MS's secure version of scanf, which in turn insists we
 // pass the size of each string/char array as an unsigned integer. We want to

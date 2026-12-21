@@ -215,8 +215,8 @@ function(xxmi_add_windows_dll)
     add_custom_command(TARGET ${ARG_TARGET_NAME} PRE_BUILD
       COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass
               -File "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate-version.ps1"
-              -VersionFile "${CMAKE_CURRENT_SOURCE_DIR}/Graphics/Common/version.h"
-              -OutputFile "${CMAKE_CURRENT_SOURCE_DIR}/Graphics/Common/version.generated.h"
+              -VersionFile "${CMAKE_CURRENT_SOURCE_DIR}/Common/version.h"
+              -OutputFile "${CMAKE_CURRENT_SOURCE_DIR}/Common/version.generated.h"
       WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
       VERBATIM)
   endif()
@@ -413,13 +413,13 @@ set_target_properties(xxmi_3dmloader PROPERTIES
 target_sources(xxmi_d3d11 PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Windows/Root/DirectX11.rc")
 
-# DirectX11.rc includes Graphics/Common/version.h which unconditionally
-# #includes "version.generated.h" (Graphics/Common/, F12/D26). The header sits
+# DirectX11.rc includes Common/version.h which unconditionally
+# #includes "version.generated.h" (Common/, F12/D26). The header sits
 # beside its includer, so rc.exe resolves it relative to the including file -
 # no extra RC-specific flags needed. (If CI shows rc failing to find
 # version.generated.h, add
 # set_target_properties(xxmi_d3d11 PROPERTIES RC_INCLUDE_DIRECTORIES
-# "${CMAKE_CURRENT_SOURCE_DIR}/Graphics/Common") - recorded as a Risks
+# "${CMAKE_CURRENT_SOURCE_DIR}/Common") - recorded as a Risks
 # contingency.)
 
 # d3d11-only: version header generation (F5). Overlay.cpp and util.h include
