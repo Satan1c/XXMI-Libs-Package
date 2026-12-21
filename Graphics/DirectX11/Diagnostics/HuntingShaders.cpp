@@ -517,7 +517,7 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 			if (FAILED(ret))
 			{
 				// If there are errors they go to the overlay
-				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogOverlay(LOG_NOTICE, "%.*s\n", static_cast<int>(errSize), errMsg);
 			}
 			else if (LogFile)
 			{
