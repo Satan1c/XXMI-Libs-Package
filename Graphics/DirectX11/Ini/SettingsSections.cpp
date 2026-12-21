@@ -185,33 +185,51 @@ void LoadIniParamGlobals()
 	}
 }
 
-// Automatic section
-void LoadDecompilerGlobals()
+// Parses "name1,name2 ..." the way the decompiler settings take dependency lists.
+static void read_decompiler_name_list(const wchar_t *key, std::vector<std::string> &names)
 {
 	wchar_t setting[MAX_PATH];
 
-	G->runtime_d3d11.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr);
-	G->runtime_d3d11.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, nullptr);
+	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
+		return;
 
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture1", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-		char *end = RightStripA(buf);
-		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTextureReg1 = *end; *(end - 1) = 0;
-		char *start = buf; while (isspace(*start)) start++;
-		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTexture1 = start;
-	}
+	char buf[MAX_PATH];
+	wcstombs(buf, setting, MAX_PATH);
 
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTexture2", 0, setting, MAX_PATH))
+	char *start = buf; while (isspace(*start)) ++start;
+
+	while (*start)
 	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-		char *end = RightStripA(buf);
-		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTextureReg2 = *end; *(end - 1) = 0;
-		char *start = buf; while (isspace(*start)) start++;
-		G->runtime_d3d11.decompiler_settings.ZRepair_DepthTexture2 = start;
+		char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+
+		names.push_back(string(start, end));
+		start = end; if (*start == ',') ++start;
 	}
+}
+
+// The last character of the value is the register, the rest is the texture name.
+static void read_zrepair_depth_texture(const wchar_t *key, std::string &texture, char &reg)
+{
+	wchar_t setting[MAX_PATH];
+
+	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
+		return;
+
+	char buf[MAX_PATH];
+	wcstombs(buf, setting, MAX_PATH);
+	char *end = RightStripA(buf);
+	reg = *end; *(end - 1) = 0;
+	char *start = buf; while (isspace(*start)) start++;
+	texture = start;
+}
+
+static void LoadZRepairGlobals()
+{
+	wchar_t setting[MAX_PATH];
+	auto &settings = G->runtime_d3d11.decompiler_settings;
+
+	read_zrepair_depth_texture(L"fix_ZRepair_DepthTexture1", settings.ZRepair_DepthTexture1, settings.ZRepair_DepthTextureReg1);
+	read_zrepair_depth_texture(L"fix_ZRepair_DepthTexture2", settings.ZRepair_DepthTexture2, settings.ZRepair_DepthTextureReg2);
 
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc1", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ZRepair_ZPosCalc1 = readStringParameter(setting);
@@ -225,53 +243,9 @@ void LoadDecompilerGlobals()
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionCalc", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.ZRepair_WorldPosCalc = readStringParameter(setting);
 
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies1", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-
-		char *start = buf; while (isspace(*start)) ++start;
-
-		while (*start)
-		{
-			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-
-			G->runtime_d3d11.decompiler_settings.ZRepair_Dependencies1.push_back(string(start, end));
-			start = end; if (*start == ',') ++start;
-		}
-	}
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_Dependencies2", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-
-		char *start = buf; while (isspace(*start)) ++start;
-
-		while (*start)
-		{
-			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-
-			G->runtime_d3d11.decompiler_settings.ZRepair_Dependencies2.push_back(string(start, end));
-			start = end; if (*start == ',') ++start;
-		}
-	}
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_InvTransform", 0, setting, MAX_PATH))
-	{
-		char buf[MAX_PATH];
-		wcstombs(buf, setting, MAX_PATH);
-
-		char *start = buf; while (isspace(*start)) ++start;
-
-		while (*start)
-		{
-			char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
-
-			G->runtime_d3d11.decompiler_settings.InvTransforms.push_back(string(start, end));
-			start = end; if (*start == ',') ++start;
-		}
-	}
+	read_decompiler_name_list(L"fix_ZRepair_Dependencies1", settings.ZRepair_Dependencies1);
+	read_decompiler_name_list(L"fix_ZRepair_Dependencies2", settings.ZRepair_Dependencies2);
+	read_decompiler_name_list(L"fix_InvTransform", settings.InvTransforms);
 
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTextureHash", 0, setting, MAX_PATH))
 	{
@@ -281,6 +255,17 @@ void LoadDecompilerGlobals()
 		G->resources.ZBufferHashToInject = hash;
 		G->runtime_d3d11.decompiler_settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
 	}
+}
+
+// Automatic section
+void LoadDecompilerGlobals()
+{
+	wchar_t setting[MAX_PATH];
+
+	G->runtime_d3d11.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr);
+	G->runtime_d3d11.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, nullptr);
+
+	LoadZRepairGlobals();
 
 	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform1", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.BackProject_Vector1 = readStringParameter(setting);
