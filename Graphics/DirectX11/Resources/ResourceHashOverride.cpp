@@ -1,0 +1,529 @@
+#include "Graphics/DirectX11/Resources/ResourceHash.h"
+#include "Core/ResourceRegions.h"
+#include "Core/Hash.h"
+#include "Core/Logging/log.h"
+#include "Graphics/DirectX11/util.h"
+#include "Graphics/DirectX11/globals.h"
+#include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Graphics/DirectX11/Diagnostics/profiling.h"
+#include "Graphics/DirectX11/Diagnostics/Overlay.h"
+#include <DirectXTex.h>
+
+TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* call_info)
+{
+	if (call_info->IndexCount)
+	{
+		const auto it = G->shaders_d3d11.mTextureOverrideDrawIndexMap.find(call_info->IndexCount);
+		if (it != G->shaders_d3d11.mTextureOverrideDrawIndexMap.end()) {
+			return &it->second;
+		}
+	}
+	else if (call_info->VertexCount)
+	{
+		const auto it = G->shaders_d3d11.mTextureOverrideDrawVertexMap.find(call_info->VertexCount);
+		if (it != G->shaders_d3d11.mTextureOverrideDrawVertexMap.end()){
+			return &it->second;
+		}
+	}
+	return nullptr;
+}
+
+void find_texture_overrides_by_hash_from_fuzzy_matches(uint32_t hash, TextureOverrideFuzzyMatches* fuzzy_matches, TextureOverrideMatches* matches, DrawCallInfo* call_info)
+{
+	TextureOverrideFuzzyMatches::iterator it;
+
+	for (it = fuzzy_matches->begin(); it != fuzzy_matches->end(); ++it) {
+		if (it->hash == hash && matches_draw_info(it->texture_override, call_info)) {
+			matches->push_back(it->texture_override);
+		}
+	}
+}
+
+void find_texture_overrides_for_resource_by_hash_from_fuzzy_matches(ID3D11Resource* resource, TextureOverrideFuzzyMatches* fuzzy_matches, TextureOverrideMatches* matches, DrawCallInfo* call_info)
+{
+	const uint32_t hash = get_hash_for_resource(resource);
+	if (!hash)
+		return;
+
+	find_texture_overrides_by_hash_from_fuzzy_matches(hash, fuzzy_matches, matches, call_info);
+}
+
+// find_texture_overrides_for_desc without the draw context filter, for caching:
+template <typename DescType>
+static void collect_fuzzy_texture_overrides_for_desc(const DescType *desc, std::vector<TextureOverride*> *out)
+{
+	FuzzyTextureOverrides::iterator i;
+	Profiling::State profiling_state;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY) {
+		Profiling::texture_override_fuzzy_match_overhead.count++;
+		Profiling::start(&profiling_state);
+	}
+
+	for (i = G->shaders_d3d11.mFuzzyTextureOverrides.begin(); i != G->shaders_d3d11.mFuzzyTextureOverrides.end(); i++) {
+		if ((*i)->matches(desc))
+			out->push_back((*i)->texture_override);
+	}
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY) {
+		Profiling::end(&profiling_state, &Profiling::texture_override_fuzzy_match_overhead);
+		if (!out->empty())
+			Profiling::texture_override_fuzzy_match_overhead.hits++;
+	}
+}
+
+static void collect_fuzzy_texture_overrides_for_resource(ID3D11Resource *resource, std::vector<TextureOverride*> *out)
+{
+	D3D11_RESOURCE_DIMENSION dimension;
+	resource->GetType(&dimension);
+	switch (dimension) {
+		case D3D11_RESOURCE_DIMENSION_BUFFER:
+		{
+			D3D11_BUFFER_DESC desc;
+			(static_cast<ID3D11Buffer*>(resource))->GetDesc(&desc);
+			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
+		}
+		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
+		{
+			D3D11_TEXTURE1D_DESC desc;
+			(static_cast<ID3D11Texture1D*>(resource))->GetDesc(&desc);
+			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
+		}
+		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
+		{
+			D3D11_TEXTURE2D_DESC desc;
+			(static_cast<ID3D11Texture2D*>(resource))->GetDesc(&desc);
+			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
+		}
+		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
+		{
+			D3D11_TEXTURE3D_DESC desc;
+			(static_cast<ID3D11Texture3D*>(resource))->GetDesc(&desc);
+			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
+		}
+	}
+}
+
+void InvalidateTextureOverrideCandidates()
+{
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
+
+	for (auto &entry : G->resources_d3d11.mResources) {
+		entry.second.texture_override_candidates_valid = false;
+		entry.second.texture_override_candidates.hash_matches = nullptr;
+		entry.second.texture_override_candidates.fuzzy_matches.clear();
+	}
+
+	LeaveCriticalSection(&G->locks.mResourcesLock);
+}
+
+// Must be called with G->locks.mCriticalSection held, and the returned candidates read before releasing it:
+// they are built and stored in ResourceHandleInfo here,
+// so concurrent draws on deferred contexts must not race on them.
+//
+// hash_matches is keyed on the whole-resource hash (handle_info->hash),
+// so it is only valid for lookups by that hash. Region hash lookups
+// (a vertex or index buffer shared by several meshes,
+// see track_region_hashes) do their own hash matching by region_hash and only use fuzzy_matches from here,
+// which depend on the resource description alone and are therefore the same for every region of the buffer.
+TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource *resource)
+{
+	ResourceHandleInfo *handle_info = GetResourceHandleInfo(resource);
+	if (!handle_info)
+		return nullptr;
+
+	TextureOverrideCandidates *candidates = &handle_info->texture_override_candidates;
+
+	if (!handle_info->texture_override_candidates_valid) {
+		if (!G->shaders_d3d11.mFuzzyTextureOverrides.empty())
+			collect_fuzzy_texture_overrides_for_resource(resource, &candidates->fuzzy_matches);
+
+		handle_info->texture_override_candidates_valid = true;
+		handle_info->texture_override_hash = handle_info->hash + 1; // force rebuild below
+	}
+
+	if (handle_info->texture_override_hash != handle_info->hash) {
+		candidates->hash_matches = nullptr;
+
+		if (handle_info->hash && !G->shaders_d3d11.mTextureOverrideMap.empty()) {
+			const TextureOverrideMap::iterator i = lookup_textureoverride(handle_info->hash);
+			if (i != G->shaders_d3d11.mTextureOverrideMap.end())
+				candidates->hash_matches = &i->second;
+		}
+
+		handle_info->texture_override_hash = handle_info->hash;
+	}
+
+	return candidates;
+}
+
+// Fuzzy (match_*) matching only, from the per resource cache.
+// Used by the region hash path,
+// which has already done its hash matching by region_hash and must not use the cached whole-resource hash_matches.
+void find_fuzzy_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverrideMatches *matches, DrawCallInfo *call_info)
+{
+	if (G->shaders_d3d11.mFuzzyTextureOverrides.empty())
+		return;
+
+	Profiling::State profiling_state;
+	size_t matches_before = 0;
+	if (Profiling::mode == Profiling::Mode::SUMMARY) {
+		matches_before = matches->size();
+		Profiling::texture_override_candidates_lookup_overhead.count++;
+		Profiling::start(&profiling_state);
+	}
+
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	const TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
+	if (candidates) {
+		for (TextureOverride *to : candidates->fuzzy_matches) {
+			if (matches_draw_info(to, call_info))
+				matches->push_back(to);
+		}
+	}
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY) {
+		Profiling::end(&profiling_state, &Profiling::texture_override_candidates_lookup_overhead);
+		if (matches->size() > matches_before)
+			Profiling::texture_override_candidates_lookup_overhead.hits++;
+	}
+}
+
+template <typename DescType>
+static void find_texture_overrides_for_desc(const DescType *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info)
+{
+	FuzzyTextureOverrides::iterator i;
+	Profiling::State profiling_state;
+	size_t matches_before = 0;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY) {
+		matches_before = matches->size();
+		Profiling::texture_override_fuzzy_match_overhead.count++;
+		Profiling::start(&profiling_state);
+	}
+
+	for (i = G->shaders_d3d11.mFuzzyTextureOverrides.begin(); i != G->shaders_d3d11.mFuzzyTextureOverrides.end(); i++) {
+		if ((*i)->matches(desc) && matches_draw_info((*i)->texture_override, call_info))
+			matches->push_back((*i)->texture_override);
+	}
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY) {
+		Profiling::end(&profiling_state, &Profiling::texture_override_fuzzy_match_overhead);
+		if (matches->size() > matches_before)
+			Profiling::texture_override_fuzzy_match_overhead.hits++;
+	}
+}
+
+template <typename DescType>
+void find_texture_overrides(uint32_t hash, const DescType *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info)
+{
+	find_texture_override_for_hash(hash, matches, call_info);
+	if (!matches->empty()) {
+		// If we got a result it was matched by hash - that's an exact match and we don't process any fuzzy matches
+		return;
+	}
+
+	find_texture_overrides_for_desc(desc, matches, call_info);
+}
+// Explicit template expansion is necessary to generate these functions for the compiler to generate them so they can be used from other source files:
+template void find_texture_overrides<D3D11_BUFFER_DESC>(uint32_t hash, const D3D11_BUFFER_DESC *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);
+template void find_texture_overrides<D3D11_TEXTURE1D_DESC>(uint32_t hash, const D3D11_TEXTURE1D_DESC *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);
+template void find_texture_overrides<D3D11_TEXTURE2D_DESC>(uint32_t hash, const D3D11_TEXTURE2D_DESC *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);
+template void find_texture_overrides<D3D11_TEXTURE3D_DESC>(uint32_t hash, const D3D11_TEXTURE3D_DESC *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);
+
+void find_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverrideMatches *matches, DrawCallInfo *call_info)
+{
+	if (G->shaders_d3d11.mTextureOverrideMap.empty() && G->shaders_d3d11.mFuzzyTextureOverrides.empty())
+		return;
+
+	Profiling::State profiling_state;
+	size_t matches_before = 0;
+	if (Profiling::mode == Profiling::Mode::SUMMARY) {
+		matches_before = matches->size();
+		Profiling::texture_override_candidates_lookup_overhead.count++;
+		Profiling::start(&profiling_state);
+	}
+
+	// Hash matches first, then fuzzy matches, as the uncached lookup did.
+	// Resources without handle info (custom resources, back buffer,
+	// shared resources) have no candidates and match nothing:
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	const TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
+	if (candidates) {
+		if (candidates->hash_matches) {
+			for (TextureOverride &to : *candidates->hash_matches) {
+				if (matches_draw_info(&to, call_info))
+					matches->push_back(&to);
+			}
+		}
+		for (TextureOverride *to : candidates->fuzzy_matches) {
+			if (matches_draw_info(to, call_info))
+				matches->push_back(to);
+		}
+	}
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY) {
+		Profiling::end(&profiling_state, &Profiling::texture_override_candidates_lookup_overhead);
+		if (matches->size() > matches_before)
+			Profiling::texture_override_candidates_lookup_overhead.hits++;
+	}
+}
+
+bool TextureOverrideLess(const struct TextureOverride &lhs, const struct TextureOverride &rhs)
+{
+	// For texture create time overrides we want the highest priority texture override to take precedence,
+	// which will happen if it is processed last. Same goes for texture filtering.
+	// If the priorities are equal, we use the ini section name for sorting to make sure that we get consistent results.
+
+	if (lhs.priority != rhs.priority)
+		return lhs.priority < rhs.priority;
+	return lhs.ini_section < rhs.ini_section;
+}
+
+bool FuzzyMatchResourceDescLess::operator() (const std::shared_ptr<FuzzyMatchResourceDesc> &lhs, const std::shared_ptr<FuzzyMatchResourceDesc> &rhs) const
+{
+	return TextureOverrideLess(*lhs->texture_override, *rhs->texture_override);
+}
+
+// Fuzzy Texture Override Matching Support
+
+// The matching logic lives in Core/FuzzyMatch.h/.cpp.
+// The backend keeps the COM-coupled wrapper, FuzzyMatchResourceDesc.
+// Its per-dimension matches() overloads convert D3D11_*_DESC to the core POD view.
+
+// Convert a D3D11 resource description into the core POD the matcher reads.
+// The field set mirrors what eval_field and check_common_*_fields consume.
+template <typename DescType>
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const DescType *desc);
+
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_BUFFER_DESC *desc)
+{
+	xxmi::core::FuzzyResourceDesc d;
+	d.Usage = desc->Usage;
+	d.BindFlags = desc->BindFlags;
+	d.CPUAccessFlags = desc->CPUAccessFlags;
+	d.MiscFlags = desc->MiscFlags;
+	d.ByteWidth = desc->ByteWidth;
+	d.StructureByteStride = desc->StructureByteStride;
+	return d;
+}
+
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE1D_DESC *desc)
+{
+	xxmi::core::FuzzyResourceDesc d;
+	d.Usage = desc->Usage;
+	d.BindFlags = desc->BindFlags;
+	d.CPUAccessFlags = desc->CPUAccessFlags;
+	d.MiscFlags = desc->MiscFlags;
+	d.MipLevels = desc->MipLevels;
+	d.Format = desc->Format;
+	d.Width = desc->Width;
+	d.ArraySize = desc->ArraySize;
+	return d;
+}
+
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE2D_DESC *desc)
+{
+	xxmi::core::FuzzyResourceDesc d;
+	d.Usage = desc->Usage;
+	d.BindFlags = desc->BindFlags;
+	d.CPUAccessFlags = desc->CPUAccessFlags;
+	d.MiscFlags = desc->MiscFlags;
+	d.MipLevels = desc->MipLevels;
+	d.Format = desc->Format;
+	d.Width = desc->Width;
+	d.Height = desc->Height;
+	d.ArraySize = desc->ArraySize;
+	d.SampleDesc_Count = desc->SampleDesc.Count;
+	d.SampleDesc_Quality = desc->SampleDesc.Quality;
+	return d;
+}
+
+static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE3D_DESC *desc)
+{
+	xxmi::core::FuzzyResourceDesc d;
+	d.Usage = desc->Usage;
+	d.BindFlags = desc->BindFlags;
+	d.CPUAccessFlags = desc->CPUAccessFlags;
+	d.MiscFlags = desc->MiscFlags;
+	d.MipLevels = desc->MipLevels;
+	d.Format = desc->Format;
+	d.Width = desc->Width;
+	d.Height = desc->Height;
+	d.Depth = desc->Depth;
+	return d;
+}
+
+// The injected resolution source:
+// the two fields eval_field reads from G->runtime.mResolutionInfo.
+// Kept as int so the -1 default converts to UINT_MAX exactly as the old direct global read did.
+xxmi::core::FuzzyResolution fuzzy_resolution()
+{
+	return xxmi::core::FuzzyResolution(G->runtime.mResolutionInfo.width,
+			G->runtime.mResolutionInfo.height);
+}
+
+template <typename DescType>
+static bool matches_desc(const FuzzyMatch &match, const UINT lhs, const DescType *desc)
+{
+	return match.matches(lhs, to_fuzzy_desc(desc), fuzzy_resolution());
+}
+
+FuzzyMatchResourceDesc::FuzzyMatchResourceDesc(const std::wstring section)
+{
+	// TODO: Statically contain this once we sort out our header files:
+	texture_override = new TextureOverride();
+	texture_override->ini_section = section;
+}
+
+FuzzyMatchResourceDesc::~FuzzyMatchResourceDesc()
+{
+	delete texture_override;
+}
+
+template <typename DescType>
+bool FuzzyMatchResourceDesc::check_common_resource_fields(const DescType *desc) const
+{
+	if (!matches_desc(Usage, desc->Usage, desc))
+		return false;
+	if (!matches_desc(BindFlags, desc->BindFlags, desc))
+		return false;
+	if (!matches_desc(CPUAccessFlags, desc->CPUAccessFlags, desc))
+		return false;
+	if (!matches_desc(MiscFlags, desc->MiscFlags, desc))
+		return false;
+	return true;
+}
+
+template <typename DescType>
+bool FuzzyMatchResourceDesc::check_common_texture_fields(const DescType *desc) const
+{
+	if (!matches_desc(MipLevels, desc->MipLevels, desc))
+		return false;
+	if (!matches_desc(Format, desc->Format, desc))
+		return false;
+	if (!matches_desc(Width, desc->Width, desc))
+		return false;
+	return true;
+}
+
+bool FuzzyMatchResourceDesc::matches(const D3D11_BUFFER_DESC *desc) const
+{
+	if (!matches_buffer)
+		return false;
+
+	if (!check_common_resource_fields(desc))
+		return false;
+
+	if (!matches_desc(ByteWidth, desc->ByteWidth, desc))
+		return false;
+	if (!matches_desc(StructureByteStride, desc->StructureByteStride, desc))
+		return false;
+	return true;
+}
+
+bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE1D_DESC *desc) const
+{
+	if (!matches_tex1d)
+		return false;
+
+	if (!check_common_resource_fields(desc))
+		return false;
+	if (!check_common_texture_fields(desc))
+		return false;
+
+	if (!matches_desc(ArraySize, desc->ArraySize, desc))
+		return false;
+	return true;
+}
+
+bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE2D_DESC *desc) const
+{
+	if (!matches_tex2d)
+		return false;
+
+	if (!check_common_resource_fields(desc))
+		return false;
+	if (!check_common_texture_fields(desc))
+		return false;
+
+	if (!matches_desc(Height, desc->Height, desc))
+		return false;
+	if (!matches_desc(ArraySize, desc->ArraySize, desc))
+		return false;
+	if (!matches_desc(SampleDesc_Count, desc->SampleDesc.Count, desc))
+		return false;
+	if (!matches_desc(SampleDesc_Quality, desc->SampleDesc.Quality, desc))
+		return false;
+	return true;
+}
+
+bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE3D_DESC *desc) const
+{
+	if (!matches_tex3d)
+		return false;
+
+	if (!check_common_resource_fields(desc))
+		return false;
+	if (!check_common_texture_fields(desc))
+		return false;
+
+	if (!matches_desc(Height, desc->Height, desc))
+		return false;
+	if (!matches_desc(Depth, desc->Depth, desc))
+		return false;
+	return true;
+}
+
+bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info)
+{
+	if (!tex_override->has_draw_context_match)
+		return true;
+
+	if (!call_info)
+		return false;
+
+	if (!tex_override->match_index_count.matches_uint(call_info->IndexCount))
+		return false;
+	if (!tex_override->match_first_index.matches_uint(call_info->FirstIndex))
+		return false;
+	if (!tex_override->match_vertex_count.matches_uint(call_info->VertexCount))
+		return false;
+	if (!tex_override->match_first_vertex.matches_uint(call_info->FirstVertex))
+		return false;
+	if (!tex_override->match_instance_count.matches_uint(call_info->InstanceCount))
+		return false;
+	if (!tex_override->match_first_instance.matches_uint(call_info->FirstInstance))
+		return false;
+
+	return true;
+}
+
+void find_texture_override_for_hash(uint32_t hash, TextureOverrideMatches *matches, DrawCallInfo *call_info)
+{
+	TextureOverrideMap::iterator i;
+	TextureOverrideList::iterator j;
+
+	i = lookup_textureoverride(hash);
+	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
+		return;
+
+	for (j = i->second.begin(); j != i->second.end(); j++) {
+		if (matches_draw_info(&(*j), call_info))
+			matches->push_back(&(*j));
+	}
+}
+
+uint32_t get_hash_for_resource(ID3D11Resource* resource)
+{
+	if (!resource)
+		return 0;
+
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	const uint32_t hash = GetResourceHash(resource);
+	LeaveCriticalSection(&G->locks.mCriticalSection);
+
+	return hash;
+}

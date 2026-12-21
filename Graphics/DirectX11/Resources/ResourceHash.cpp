@@ -1,6 +1,4 @@
 #include "Graphics/DirectX11/Resources/ResourceHash.h"
-
-#include <INITGUID.h>
 #include "Core/ResourceRegions.h"
 #include "Core/Hash.h"
 #include "Core/Logging/log.h"
@@ -9,8 +7,413 @@
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/Overlay.h"
-
 #include <DirectXTex.h>
+#include <INITGUID.h>
+
+// This special case of texture resolution is to improve the behavior of special full-screen textures.
+// Textures can be created dynamically of course,
+// and some are set to full screen resolution.
+// Full screen resolution can vary between users and we want a way to have a stable texture hash,
+// even while the screen resolution is varying.
+//
+// This function will modify the hashWidth and hashHeight values actually used in the hash calculation to be magic numbers,
+// really just constants.  That will make the hash predictable and match,
+// even if the screen resolution changes.
+//
+// The other variants are for *2, *4, *8, /2,
+// as other textures seen with specific resolutions,
+// but are also dynamic based on screen resolution,
+// like 2x or 1/2 the resolution.
+//
+// ToDo: It might make more sense to avoid this altogether,
+// and have the shaderhacker specify their desired texture in the d3dx.ini file by parameters,
+// not by a single hash.
+// That would be a sequence found via the ShaderUsages that would specify all the parameters in something like the D3D11_TEXTURE2D_DESC.
+// The only drawback here is to make it more complicated for the shaderhacker,
+// having to specify the little niggly bits,
+// and requiring them to understand and look for the alternate sizes.
+//
+// If this seems like an OK way to go,
+// what about other interesting magic combos like 1.5x (720p->1080p),
+// maybe 1080p specifically. 720/1080=2/3.
+// Would it maybe make more sense to just do all the logical screen combos instead?
+
+static void AdjustForConstResolution(UINT *hashWidth, UINT *hashHeight)
+{
+	const int width = *hashWidth;
+	const int height = *hashHeight;
+
+	if (G->runtime.mResolutionInfo.from == GetResolutionFrom::INVALID)
+		return;
+
+	if (width == G->runtime.mResolutionInfo.width && height == G->runtime.mResolutionInfo.height) {
+		*hashWidth = 'SRES';
+		*hashHeight = 'SRES';
+	}
+	else if (width == G->runtime.mResolutionInfo.width * 2 && height == G->runtime.mResolutionInfo.height * 2) {
+		*hashWidth = 'SR*2';
+		*hashHeight = 'SR*2';
+	}
+	else if (width == G->runtime.mResolutionInfo.width * 4 && height == G->runtime.mResolutionInfo.height * 4) {
+		*hashWidth = 'SR*4';
+		*hashHeight = 'SR*4';
+	}
+	else if (width == G->runtime.mResolutionInfo.width * 8 && height == G->runtime.mResolutionInfo.height * 8) {
+		*hashWidth = 'SR*8';
+		*hashHeight = 'SR*8';
+	}
+	else if (width == G->runtime.mResolutionInfo.width / 2 && height == G->runtime.mResolutionInfo.height / 2) {
+		*hashWidth = 'SR/2';
+		*hashHeight = 'SR/2';
+	}
+}
+
+uint32_t CalcTexture2DDescHash(uint32_t initial_hash, const D3D11_TEXTURE2D_DESC *const_desc)
+{
+	// It concerns me that CreateTextureND can use an override if it matches screen resolution,
+	// but when we record render target / shader resource stats we don't use the same override.
+	//
+	// For textures made with CreateTextureND and later used as a render target it's probably fine since the hash will still be stored,
+	// but it could be a problem if we need the hash of a render target not created directly with that.
+	// I don't know enough about the DX11 API to know if this is an issue,
+	// but it might be worth using the screen resolution override in all cases. -DarkStarSword
+
+	// Based on that concern,
+	// and the need to have a pointer to the D3D11_TEXTURE2D_DESC struct for hash calculation,
+	// let's go ahead and use the resolution override always.
+
+	D3D11_TEXTURE2D_DESC* desc = const_cast<D3D11_TEXTURE2D_DESC*>(const_desc);
+
+	const UINT saveWidth = desc->Width;
+	const UINT saveHeight = desc->Height;
+	AdjustForConstResolution(&desc->Width, &desc->Height);
+
+	const uint32_t hash = crc32c_hw(initial_hash, desc, sizeof(D3D11_TEXTURE2D_DESC));
+
+	desc->Width = saveWidth;
+	desc->Height = saveHeight;
+
+	return hash;
+}
+
+uint32_t CalcTexture3DDescHash(uint32_t initial_hash, const D3D11_TEXTURE3D_DESC *const_desc)
+{
+	// Same comment as in CalcTexture2DDescHash above - concerned about inconsistent use of these resolution overrides
+
+	D3D11_TEXTURE3D_DESC* desc = const_cast<D3D11_TEXTURE3D_DESC*>(const_desc);
+
+	const UINT saveWidth = desc->Width;
+	const UINT saveHeight = desc->Height;
+	AdjustForConstResolution(&desc->Width, &desc->Height);
+
+	const uint32_t hash = crc32c_hw(initial_hash, desc, sizeof(D3D11_TEXTURE3D_DESC));
+
+	desc->Width = saveWidth;
+	desc->Height = saveHeight;
+
+	return hash;
+}
+
+// -----------------------------------------------------------------------------------------------
+
+static UINT CompressedFormatBlockSize(DXGI_FORMAT Format)
+{
+	switch (Format) {
+		case DXGI_FORMAT_BC1_TYPELESS:
+		case DXGI_FORMAT_BC1_UNORM:
+		case DXGI_FORMAT_BC1_UNORM_SRGB:
+		case DXGI_FORMAT_BC4_TYPELESS:
+		case DXGI_FORMAT_BC4_UNORM:
+		case DXGI_FORMAT_BC4_SNORM:
+			return 8;
+
+		case DXGI_FORMAT_BC2_TYPELESS:
+		case DXGI_FORMAT_BC2_UNORM:
+		case DXGI_FORMAT_BC2_UNORM_SRGB:
+		case DXGI_FORMAT_BC3_TYPELESS:
+		case DXGI_FORMAT_BC3_UNORM:
+		case DXGI_FORMAT_BC3_UNORM_SRGB:
+		case DXGI_FORMAT_BC5_TYPELESS:
+		case DXGI_FORMAT_BC5_UNORM:
+		case DXGI_FORMAT_BC5_SNORM:
+		case DXGI_FORMAT_BC6H_TYPELESS:
+		case DXGI_FORMAT_BC6H_UF16:
+		case DXGI_FORMAT_BC6H_SF16:
+		case DXGI_FORMAT_BC7_TYPELESS:
+		case DXGI_FORMAT_BC7_UNORM:
+		case DXGI_FORMAT_BC7_UNORM_SRGB:
+			return 16;
+	}
+
+	return 0;
+}
+
+size_t Texture1DLength(
+	const D3D11_TEXTURE1D_DESC *pDesc,
+	const D3D11_SUBRESOURCE_DATA *pInitialData,
+	UINT level)
+{
+	// At the moment we are only using the first mip-map level,
+	// but this should work if we wanted to use another:
+	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
+
+	// For Texture1Ds we can't use the row pitch,
+	// so we have to calculate the size ourselves based on the format size and mip-map width.
+	// This will return 0 if the texture is using some esoteric format.
+	// I don't think block compressed formats work on 1D textures because those operate on 4x4 blocks of pixels.
+	return dxgi_format_size(pDesc->Format) * mip_width;
+}
+
+static size_t Texture2DLength(
+	const D3D11_TEXTURE2D_DESC *pDesc,
+	const D3D11_SUBRESOURCE_DATA *pInitialData,
+	UINT level)
+{
+	UINT block_size, padded_width, padded_height;
+
+	// We might simply be able to use SysMemSlicePitch.
+	// The documentation indicates that it has "no meaning" for a 2D texture,
+	// but then in the Remarks section indicates that it should be set to "the size of the entire 2D surface in bytes"...
+	// but somehow I don't trust it - after all,
+	// we don't set it when creating the stereo texture and that works!
+	// https://msdn.microsoft.com/en-us/library/windows/desktop/ff476220(v=vs.85).aspx
+
+	// At the moment we are only using the first mip-map level,
+	// but this should work if we wanted to use another:
+	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
+	const UINT mip_height = std::max(pDesc->Height >> level, 1u);
+
+	block_size = CompressedFormatBlockSize(pDesc->Format);
+
+	if (!block_size) {
+		// Uncompressed texture - use the SysMemPitch to get the width
+		// (including any padding) in bytes.
+		return pInitialData->SysMemPitch * mip_height;
+	}
+
+	// In the case of compressed textures,
+	// we can't necessarily rely on SysMemPitch because "lines" are meaningless until the texture has been decompressed.
+	// Instead use the mip-map width + height padded to a multiple of 4 with the 4x4 block size.
+
+	padded_width = (mip_width + 3) & ~0x3;
+	padded_height = (mip_height + 3) & ~0x3;
+
+	return padded_width * padded_height / 16 * block_size;
+}
+
+size_t Texture3DLength(
+	const D3D11_TEXTURE3D_DESC *pDesc,
+	const D3D11_SUBRESOURCE_DATA *pInitialData,
+	UINT level)
+{
+	UINT block_size, padded_width, padded_height;
+
+	// At the moment we are only using the first mip-map level,
+	// but this should work if we wanted to use another:
+	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
+	const UINT mip_height = std::max(pDesc->Height >> level, 1u);
+	const UINT mip_depth = std::max(pDesc->Depth >> level, 1u);
+
+	block_size = CompressedFormatBlockSize(pDesc->Format);
+
+	if (!block_size) {
+		// Uncompressed texture - use the SysMemSlicePitch to get the width*height
+		// (including any padding) in bytes.
+		return pInitialData->SysMemSlicePitch * mip_depth;
+	}
+
+	// Not sure if SysMemSlicePitch is reliable for compressed 3D textures.
+	// Use the mip-map width,
+	// height + depth padded to a multiple of 4 with the 4x4 block size.
+
+	padded_width = (mip_width + 3) & ~0x3;
+	padded_height = (mip_height + 3) & ~0x3;
+
+	return padded_width * padded_height * mip_depth / 16 * block_size;
+}
+
+static uint32_t hash_tex2d_data(uint32_t hash, const void *data, size_t length,
+		const D3D11_TEXTURE2D_DESC *pDesc, bool zero_padding,
+		bool skip_padding, UINT mapped_row_pitch)
+{
+	size_t row_pitch, slice_pitch, row_count;
+
+	// Each row in a 2D texture has some alignment constraint,
+	// and the unused bytes at the end of each row can be garbage,
+	// interfering with the hash calculation.
+	// We should probably have always been discarding these bytes for the hash calculations,
+	// but it wasn't easily apparent that would be necessary and now too many fixes depend on it to just change it,
+	// but we might consider adding an option to do this.
+	//
+	// However, these garbage bytes are proven to interfere with frame analysis de-duplication - not fatally so,
+	// but they do mess up the hashes on many resources so the hashes are not fully de-duped
+	// (easily observable dumping HUD textures in DOAXVV twice in a row and many of the de-duped hashes will have changed).
+	//
+	// Replacing the padding bytes with zeroes makes the hashes consistent and fixes about half the hashes to match the texture hashes of those that should,
+	// however the other half are still incorrect
+	// (but consistent at least) and further investigation is required.
+	//
+	// Two possibilities come to mind to investigate:
+	// - The textures may have been created with garbage in the padding bytes that we ideally should ignore.
+	// - The SysMemPitch used to create the resources may not be preserved by DirectX,
+	//   so the RowPitch we use here may not match leading to the zero hash being incorrect.
+	//   Ideally we would skip the padding rather than replace it with zeroes.
+	//
+	// This is based partially from DirectXTK's SaveDDSTextureToFile,
+	// but with the length capped based on our length calculation,
+	// and with the padding replaced with zeroes rather than skipped.
+
+	if (!zero_padding && !skip_padding)
+		return crc32c_hw(hash, data, length);
+
+	const HRESULT hr = DirectX::ComputePitch(pDesc->Format, pDesc->Width, pDesc->Height, row_pitch, slice_pitch);
+
+	if (FAILED(hr))
+		return crc32c_hw(hash, data, length);
+
+	row_count = DirectX::ComputeScanlines(pDesc->Format, pDesc->Height);
+
+	if (!row_count)
+		return crc32c_hw(hash, data, length);
+
+	const uint8_t *sptr = static_cast<const uint8_t*>(data);
+	size_t msize = std::min(row_pitch, static_cast<size_t>(mapped_row_pitch));
+
+	signed padding = static_cast<signed>(mapped_row_pitch) - static_cast<signed>(row_pitch);
+	uint8_t *zeroes = nullptr;
+	if (zero_padding && padding > 0) {
+		zeroes = new uint8_t[padding];
+		memset(zeroes, 0, padding);
+	}
+
+	signed remaining = static_cast<signed>(length);
+	for (size_t h = 0; h < row_count && remaining > 0; h++) {
+		hash = crc32c_hw(hash, sptr, std::min(msize, static_cast<size_t>(remaining)));
+		sptr += mapped_row_pitch;
+		remaining -= static_cast<signed>(msize);
+
+		if (zeroes && remaining > 0) {
+			hash = crc32c_hw(hash, zeroes, std::min(padding, remaining));
+			remaining -= padding;
+		}
+	}
+
+	delete [] zeroes;
+	return hash;
+}
+
+uint32_t CalcTexture2DDataHash(
+	const D3D11_TEXTURE2D_DESC *pDesc,
+	const D3D11_SUBRESOURCE_DATA *pInitialData,
+	bool zero_padding)
+{
+	uint32_t hash = 0;
+	size_t length_v12;
+	size_t length;
+
+	if (!pDesc || !pInitialData || !pInitialData->pSysMem)
+		return 0;
+
+	if (G->resources.texture_hash_version)
+		return CalcTexture2DDataHashAccurate(pDesc, pInitialData);
+
+	// In 3DMigoto v1.2, this is what we were using as the length of the buffer in bytes.
+	// Unfortunately this is not right since pDesc->Width is in texels, not bytes,
+	// and if pDesc->ArraySize was greater than 1 it signifies that there are additional separate buffers to consider,
+	// while we treated it as making the first buffer longer. Additionally,
+	// compressed textures complicate the buffer size calculation further.
+	//
+	// The result is that we might not consider the entire buffer when calculating the hash
+	// (which may not be ideal, but it is generally acceptable),
+	// or we might overflow the buffer.
+	// If we overflow we might get an exception if there is nothing mapped after the buffer
+	// (which we catch and log),
+	// but we could just as easily process gargage after the buffer as being part of the texture,
+	// which would lead to us creating unpredictable hashes.
+	length_v12 = pDesc->Width * pDesc->Height * pDesc->ArraySize;
+
+	// Compare the old broken length to the length of just the first item.
+	// If the broken length is shorter,
+	// we will just use that and skip considering additional entries in the array.
+	// While not ideal, this will minimise the pain of changing the texture hash so soon after the last time.
+	//
+	// TODO: We might consider an ini setting to disable this fallback for
+	// new games, or possibly to force it for old games.
+	length = Texture2DLength(pDesc, &pInitialData[0], 0);
+	LogDebug("  Texture2D length: %Iu bad v1.2.1 length: %Iu\n", length, length_v12);
+	if (length_v12 <= length) {
+		if (length_v12 < length || pDesc->ArraySize > 1) {
+			LogDebug("  Using 3DMigoto v1.2.1 compatible Texture2D CRC calculation\n");
+		}
+		return hash_tex2d_data(hash, pInitialData[0].pSysMem, length_v12,
+				pDesc, zero_padding, false, pInitialData[0].SysMemPitch);
+	}
+
+	// If we are here it means the old length had overflowed the buffer,
+	// which means we could not rely on it being a consistent value unless we got lucky and the memory following the buffer was always consistent
+	// (and even if we did, can we be sure every player will,
+	// and that it won't change when the game is updated?).
+	//
+	// In that case, let's do it right...
+	// and hopefully this will be the last time we need to change this.
+
+	LogDebug("  Using 3DMigoto v1.2.11+ Texture2D CRC calculation\n");
+
+	// We are no longer taking multiple subresources into account in the hash.
+	// We did for a short time between 3DMigoto 1.2.9 and 1.2.10,
+	// but then it was discovered that some games are updating resources which made matching their hash impossible without tracking the updates.
+	//
+	// This complicates matters if a multi-element resource gets an update to only a single subresource.
+	// In that case, we would have no way to recalculate the hash from all subresources
+	// (well, not unless we pull the other subresources back from the GPU and kill performance) and would not be able to track them.
+	//
+	// For now, we are solving this dilemma by only using the hash from the first subresource for all subresources in the texture.
+	// In the future, we could consider an alternate approach that calculates individual hashes for each subresource and xors them all together for the texture as a whole,
+	// thereby allowing each subresource to be tracked individually,
+	// but this would be a pretty fundamental change since we would probably want to change all hashes,
+	// not just those of multi-element resources - so not something we would do unless necessary.
+	//
+	// 3DMigoto 1.2.9 already changed the hash of multi-element resources,
+	// but none of our fixes were reported broken by that change.
+	// Therefore I am fairly confident that there won't be any impact to this change either.
+	//
+	// This is now fairly ingrained that we only consider the first subresource.
+	// Changing this would break hash tracking and frame analysis de-duplication.
+
+	length = Texture2DLength(pDesc, &pInitialData[0], 0);
+	hash = hash_tex2d_data(hash, pInitialData[0].pSysMem, length,
+			pDesc, false, true, pInitialData[0].SysMemPitch);
+
+	return hash;
+}
+
+uint32_t CalcTexture2DDataHashAccurate(
+	const D3D11_TEXTURE2D_DESC *pDesc,
+	const D3D11_SUBRESOURCE_DATA *pInitialData)
+{
+	uint32_t hash = 0;
+
+	// The regular data hash we are using is woefully innaccurate,
+	// as it will not hash the entire image. Mostly OK for texture filtering,
+	// but no good for frame analysis deduplication - especially evident when the HUD is being rendered,
+	// as only HUD elements that alter the upper third of the image cause the hash to change,
+	// while HUD elements in the mid to lower half of the image don't affect the hash at all
+	// (observed in DOAXVV).
+	//
+	// This function throws away all backwards compatibility with our legacy hashing code to just try to do it right.
+	// The hashes won't match those used for texture filtering at all,
+	// but it's more important that this get it right.
+
+	if (!pDesc || !pInitialData || !pInitialData->pSysMem)
+		return 0;
+
+	// Passing length=INT_MAX,
+	// since that is an upper bound and hash_tex2d_data will work it out from DirectXTK
+	hash = hash_tex2d_data(hash, pInitialData[0].pSysMem, INT_MAX,
+			pDesc, false, true, pInitialData[0].SysMemPitch);
+
+	return hash;
+}
 
 // Overloaded functions to log any kind of resource description
 // (useful to call from templates):
@@ -384,412 +787,6 @@ void LogViewDesc(const D3D11_UNORDERED_ACCESS_VIEW_DESC *desc)
 			LogInfo("      Texture3D.WSize = %u\n", desc->Texture3D.WSize);
 			break;
 	}
-}
-
-
-// This special case of texture resolution is to improve the behavior of special full-screen textures.
-// Textures can be created dynamically of course,
-// and some are set to full screen resolution.
-// Full screen resolution can vary between users and we want a way to have a stable texture hash,
-// even while the screen resolution is varying.
-//
-// This function will modify the hashWidth and hashHeight values actually used in the hash calculation to be magic numbers,
-// really just constants.  That will make the hash predictable and match,
-// even if the screen resolution changes.
-//
-// The other variants are for *2, *4, *8, /2,
-// as other textures seen with specific resolutions,
-// but are also dynamic based on screen resolution,
-// like 2x or 1/2 the resolution.
-//
-// ToDo: It might make more sense to avoid this altogether,
-// and have the shaderhacker specify their desired texture in the d3dx.ini file by parameters,
-// not by a single hash.
-// That would be a sequence found via the ShaderUsages that would specify all the parameters in something like the D3D11_TEXTURE2D_DESC.
-// The only drawback here is to make it more complicated for the shaderhacker,
-// having to specify the little niggly bits,
-// and requiring them to understand and look for the alternate sizes.
-//
-// If this seems like an OK way to go,
-// what about other interesting magic combos like 1.5x (720p->1080p),
-// maybe 1080p specifically. 720/1080=2/3.
-// Would it maybe make more sense to just do all the logical screen combos instead?
-
-static void AdjustForConstResolution(UINT *hashWidth, UINT *hashHeight)
-{
-	const int width = *hashWidth;
-	const int height = *hashHeight;
-
-	if (G->runtime.mResolutionInfo.from == GetResolutionFrom::INVALID)
-		return;
-
-	if (width == G->runtime.mResolutionInfo.width && height == G->runtime.mResolutionInfo.height) {
-		*hashWidth = 'SRES';
-		*hashHeight = 'SRES';
-	}
-	else if (width == G->runtime.mResolutionInfo.width * 2 && height == G->runtime.mResolutionInfo.height * 2) {
-		*hashWidth = 'SR*2';
-		*hashHeight = 'SR*2';
-	}
-	else if (width == G->runtime.mResolutionInfo.width * 4 && height == G->runtime.mResolutionInfo.height * 4) {
-		*hashWidth = 'SR*4';
-		*hashHeight = 'SR*4';
-	}
-	else if (width == G->runtime.mResolutionInfo.width * 8 && height == G->runtime.mResolutionInfo.height * 8) {
-		*hashWidth = 'SR*8';
-		*hashHeight = 'SR*8';
-	}
-	else if (width == G->runtime.mResolutionInfo.width / 2 && height == G->runtime.mResolutionInfo.height / 2) {
-		*hashWidth = 'SR/2';
-		*hashHeight = 'SR/2';
-	}
-}
-
-uint32_t CalcTexture2DDescHash(uint32_t initial_hash, const D3D11_TEXTURE2D_DESC *const_desc)
-{
-	// It concerns me that CreateTextureND can use an override if it matches screen resolution,
-	// but when we record render target / shader resource stats we don't use the same override.
-	//
-	// For textures made with CreateTextureND and later used as a render target it's probably fine since the hash will still be stored,
-	// but it could be a problem if we need the hash of a render target not created directly with that.
-	// I don't know enough about the DX11 API to know if this is an issue,
-	// but it might be worth using the screen resolution override in all cases. -DarkStarSword
-
-	// Based on that concern,
-	// and the need to have a pointer to the D3D11_TEXTURE2D_DESC struct for hash calculation,
-	// let's go ahead and use the resolution override always.
-
-	D3D11_TEXTURE2D_DESC* desc = const_cast<D3D11_TEXTURE2D_DESC*>(const_desc);
-
-	const UINT saveWidth = desc->Width;
-	const UINT saveHeight = desc->Height;
-	AdjustForConstResolution(&desc->Width, &desc->Height);
-
-	const uint32_t hash = crc32c_hw(initial_hash, desc, sizeof(D3D11_TEXTURE2D_DESC));
-
-	desc->Width = saveWidth;
-	desc->Height = saveHeight;
-
-	return hash;
-}
-
-uint32_t CalcTexture3DDescHash(uint32_t initial_hash, const D3D11_TEXTURE3D_DESC *const_desc)
-{
-	// Same comment as in CalcTexture2DDescHash above - concerned about inconsistent use of these resolution overrides
-
-	D3D11_TEXTURE3D_DESC* desc = const_cast<D3D11_TEXTURE3D_DESC*>(const_desc);
-
-	const UINT saveWidth = desc->Width;
-	const UINT saveHeight = desc->Height;
-	AdjustForConstResolution(&desc->Width, &desc->Height);
-
-	const uint32_t hash = crc32c_hw(initial_hash, desc, sizeof(D3D11_TEXTURE3D_DESC));
-
-	desc->Width = saveWidth;
-	desc->Height = saveHeight;
-
-	return hash;
-}
-
-// -----------------------------------------------------------------------------------------------
-
-static UINT CompressedFormatBlockSize(DXGI_FORMAT Format)
-{
-	switch (Format) {
-		case DXGI_FORMAT_BC1_TYPELESS:
-		case DXGI_FORMAT_BC1_UNORM:
-		case DXGI_FORMAT_BC1_UNORM_SRGB:
-		case DXGI_FORMAT_BC4_TYPELESS:
-		case DXGI_FORMAT_BC4_UNORM:
-		case DXGI_FORMAT_BC4_SNORM:
-			return 8;
-
-		case DXGI_FORMAT_BC2_TYPELESS:
-		case DXGI_FORMAT_BC2_UNORM:
-		case DXGI_FORMAT_BC2_UNORM_SRGB:
-		case DXGI_FORMAT_BC3_TYPELESS:
-		case DXGI_FORMAT_BC3_UNORM:
-		case DXGI_FORMAT_BC3_UNORM_SRGB:
-		case DXGI_FORMAT_BC5_TYPELESS:
-		case DXGI_FORMAT_BC5_UNORM:
-		case DXGI_FORMAT_BC5_SNORM:
-		case DXGI_FORMAT_BC6H_TYPELESS:
-		case DXGI_FORMAT_BC6H_UF16:
-		case DXGI_FORMAT_BC6H_SF16:
-		case DXGI_FORMAT_BC7_TYPELESS:
-		case DXGI_FORMAT_BC7_UNORM:
-		case DXGI_FORMAT_BC7_UNORM_SRGB:
-			return 16;
-	}
-
-	return 0;
-}
-
-static size_t Texture1DLength(
-	const D3D11_TEXTURE1D_DESC *pDesc,
-	const D3D11_SUBRESOURCE_DATA *pInitialData,
-	UINT level)
-{
-	// At the moment we are only using the first mip-map level,
-	// but this should work if we wanted to use another:
-	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
-
-	// For Texture1Ds we can't use the row pitch,
-	// so we have to calculate the size ourselves based on the format size and mip-map width.
-	// This will return 0 if the texture is using some esoteric format.
-	// I don't think block compressed formats work on 1D textures because those operate on 4x4 blocks of pixels.
-	return dxgi_format_size(pDesc->Format) * mip_width;
-}
-
-static size_t Texture2DLength(
-	const D3D11_TEXTURE2D_DESC *pDesc,
-	const D3D11_SUBRESOURCE_DATA *pInitialData,
-	UINT level)
-{
-	UINT block_size, padded_width, padded_height;
-
-	// We might simply be able to use SysMemSlicePitch.
-	// The documentation indicates that it has "no meaning" for a 2D texture,
-	// but then in the Remarks section indicates that it should be set to "the size of the entire 2D surface in bytes"...
-	// but somehow I don't trust it - after all,
-	// we don't set it when creating the stereo texture and that works!
-	// https://msdn.microsoft.com/en-us/library/windows/desktop/ff476220(v=vs.85).aspx
-
-	// At the moment we are only using the first mip-map level,
-	// but this should work if we wanted to use another:
-	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
-	const UINT mip_height = std::max(pDesc->Height >> level, 1u);
-
-	block_size = CompressedFormatBlockSize(pDesc->Format);
-
-	if (!block_size) {
-		// Uncompressed texture - use the SysMemPitch to get the width
-		// (including any padding) in bytes.
-		return pInitialData->SysMemPitch * mip_height;
-	}
-
-	// In the case of compressed textures,
-	// we can't necessarily rely on SysMemPitch because "lines" are meaningless until the texture has been decompressed.
-	// Instead use the mip-map width + height padded to a multiple of 4 with the 4x4 block size.
-
-	padded_width = (mip_width + 3) & ~0x3;
-	padded_height = (mip_height + 3) & ~0x3;
-
-	return padded_width * padded_height / 16 * block_size;
-}
-
-static size_t Texture3DLength(
-	const D3D11_TEXTURE3D_DESC *pDesc,
-	const D3D11_SUBRESOURCE_DATA *pInitialData,
-	UINT level)
-{
-	UINT block_size, padded_width, padded_height;
-
-	// At the moment we are only using the first mip-map level,
-	// but this should work if we wanted to use another:
-	const UINT mip_width = std::max(pDesc->Width >> level, 1u);
-	const UINT mip_height = std::max(pDesc->Height >> level, 1u);
-	const UINT mip_depth = std::max(pDesc->Depth >> level, 1u);
-
-	block_size = CompressedFormatBlockSize(pDesc->Format);
-
-	if (!block_size) {
-		// Uncompressed texture - use the SysMemSlicePitch to get the width*height
-		// (including any padding) in bytes.
-		return pInitialData->SysMemSlicePitch * mip_depth;
-	}
-
-	// Not sure if SysMemSlicePitch is reliable for compressed 3D textures.
-	// Use the mip-map width,
-	// height + depth padded to a multiple of 4 with the 4x4 block size.
-
-	padded_width = (mip_width + 3) & ~0x3;
-	padded_height = (mip_height + 3) & ~0x3;
-
-	return padded_width * padded_height * mip_depth / 16 * block_size;
-}
-
-static uint32_t hash_tex2d_data(uint32_t hash, const void *data, size_t length,
-		const D3D11_TEXTURE2D_DESC *pDesc, bool zero_padding,
-		bool skip_padding, UINT mapped_row_pitch)
-{
-	size_t row_pitch, slice_pitch, row_count;
-
-	// Each row in a 2D texture has some alignment constraint,
-	// and the unused bytes at the end of each row can be garbage,
-	// interfering with the hash calculation.
-	// We should probably have always been discarding these bytes for the hash calculations,
-	// but it wasn't easily apparent that would be necessary and now too many fixes depend on it to just change it,
-	// but we might consider adding an option to do this.
-	//
-	// However, these garbage bytes are proven to interfere with frame analysis de-duplication - not fatally so,
-	// but they do mess up the hashes on many resources so the hashes are not fully de-duped
-	// (easily observable dumping HUD textures in DOAXVV twice in a row and many of the de-duped hashes will have changed).
-	//
-	// Replacing the padding bytes with zeroes makes the hashes consistent and fixes about half the hashes to match the texture hashes of those that should,
-	// however the other half are still incorrect
-	// (but consistent at least) and further investigation is required.
-	//
-	// Two possibilities come to mind to investigate:
-	// - The textures may have been created with garbage in the padding bytes that we ideally should ignore.
-	// - The SysMemPitch used to create the resources may not be preserved by DirectX,
-	//   so the RowPitch we use here may not match leading to the zero hash being incorrect.
-	//   Ideally we would skip the padding rather than replace it with zeroes.
-	//
-	// This is based partially from DirectXTK's SaveDDSTextureToFile,
-	// but with the length capped based on our length calculation,
-	// and with the padding replaced with zeroes rather than skipped.
-
-	if (!zero_padding && !skip_padding)
-		return crc32c_hw(hash, data, length);
-
-	const HRESULT hr = DirectX::ComputePitch(pDesc->Format, pDesc->Width, pDesc->Height, row_pitch, slice_pitch);
-
-	if (FAILED(hr))
-		return crc32c_hw(hash, data, length);
-
-	row_count = DirectX::ComputeScanlines(pDesc->Format, pDesc->Height);
-
-	if (!row_count)
-		return crc32c_hw(hash, data, length);
-
-	const uint8_t *sptr = static_cast<const uint8_t*>(data);
-	size_t msize = std::min(row_pitch, static_cast<size_t>(mapped_row_pitch));
-
-	signed padding = static_cast<signed>(mapped_row_pitch) - static_cast<signed>(row_pitch);
-	uint8_t *zeroes = nullptr;
-	if (zero_padding && padding > 0) {
-		zeroes = new uint8_t[padding];
-		memset(zeroes, 0, padding);
-	}
-
-	signed remaining = static_cast<signed>(length);
-	for (size_t h = 0; h < row_count && remaining > 0; h++) {
-		hash = crc32c_hw(hash, sptr, std::min(msize, static_cast<size_t>(remaining)));
-		sptr += mapped_row_pitch;
-		remaining -= static_cast<signed>(msize);
-
-		if (zeroes && remaining > 0) {
-			hash = crc32c_hw(hash, zeroes, std::min(padding, remaining));
-			remaining -= padding;
-		}
-	}
-
-	delete [] zeroes;
-	return hash;
-}
-
-uint32_t CalcTexture2DDataHash(
-	const D3D11_TEXTURE2D_DESC *pDesc,
-	const D3D11_SUBRESOURCE_DATA *pInitialData,
-	bool zero_padding)
-{
-	uint32_t hash = 0;
-	size_t length_v12;
-	size_t length;
-
-	if (!pDesc || !pInitialData || !pInitialData->pSysMem)
-		return 0;
-
-	if (G->resources.texture_hash_version)
-		return CalcTexture2DDataHashAccurate(pDesc, pInitialData);
-
-	// In 3DMigoto v1.2, this is what we were using as the length of the buffer in bytes.
-	// Unfortunately this is not right since pDesc->Width is in texels, not bytes,
-	// and if pDesc->ArraySize was greater than 1 it signifies that there are additional separate buffers to consider,
-	// while we treated it as making the first buffer longer. Additionally,
-	// compressed textures complicate the buffer size calculation further.
-	//
-	// The result is that we might not consider the entire buffer when calculating the hash
-	// (which may not be ideal, but it is generally acceptable),
-	// or we might overflow the buffer.
-	// If we overflow we might get an exception if there is nothing mapped after the buffer
-	// (which we catch and log),
-	// but we could just as easily process gargage after the buffer as being part of the texture,
-	// which would lead to us creating unpredictable hashes.
-	length_v12 = pDesc->Width * pDesc->Height * pDesc->ArraySize;
-
-	// Compare the old broken length to the length of just the first item.
-	// If the broken length is shorter,
-	// we will just use that and skip considering additional entries in the array.
-	// While not ideal, this will minimise the pain of changing the texture hash so soon after the last time.
-	//
-	// TODO: We might consider an ini setting to disable this fallback for
-	// new games, or possibly to force it for old games.
-	length = Texture2DLength(pDesc, &pInitialData[0], 0);
-	LogDebug("  Texture2D length: %Iu bad v1.2.1 length: %Iu\n", length, length_v12);
-	if (length_v12 <= length) {
-		if (length_v12 < length || pDesc->ArraySize > 1) {
-			LogDebug("  Using 3DMigoto v1.2.1 compatible Texture2D CRC calculation\n");
-		}
-		return hash_tex2d_data(hash, pInitialData[0].pSysMem, length_v12,
-				pDesc, zero_padding, false, pInitialData[0].SysMemPitch);
-	}
-
-	// If we are here it means the old length had overflowed the buffer,
-	// which means we could not rely on it being a consistent value unless we got lucky and the memory following the buffer was always consistent
-	// (and even if we did, can we be sure every player will,
-	// and that it won't change when the game is updated?).
-	//
-	// In that case, let's do it right...
-	// and hopefully this will be the last time we need to change this.
-
-	LogDebug("  Using 3DMigoto v1.2.11+ Texture2D CRC calculation\n");
-
-	// We are no longer taking multiple subresources into account in the hash.
-	// We did for a short time between 3DMigoto 1.2.9 and 1.2.10,
-	// but then it was discovered that some games are updating resources which made matching their hash impossible without tracking the updates.
-	//
-	// This complicates matters if a multi-element resource gets an update to only a single subresource.
-	// In that case, we would have no way to recalculate the hash from all subresources
-	// (well, not unless we pull the other subresources back from the GPU and kill performance) and would not be able to track them.
-	//
-	// For now, we are solving this dilemma by only using the hash from the first subresource for all subresources in the texture.
-	// In the future, we could consider an alternate approach that calculates individual hashes for each subresource and xors them all together for the texture as a whole,
-	// thereby allowing each subresource to be tracked individually,
-	// but this would be a pretty fundamental change since we would probably want to change all hashes,
-	// not just those of multi-element resources - so not something we would do unless necessary.
-	//
-	// 3DMigoto 1.2.9 already changed the hash of multi-element resources,
-	// but none of our fixes were reported broken by that change.
-	// Therefore I am fairly confident that there won't be any impact to this change either.
-	//
-	// This is now fairly ingrained that we only consider the first subresource.
-	// Changing this would break hash tracking and frame analysis de-duplication.
-
-	length = Texture2DLength(pDesc, &pInitialData[0], 0);
-	hash = hash_tex2d_data(hash, pInitialData[0].pSysMem, length,
-			pDesc, false, true, pInitialData[0].SysMemPitch);
-
-	return hash;
-}
-
-uint32_t CalcTexture2DDataHashAccurate(
-	const D3D11_TEXTURE2D_DESC *pDesc,
-	const D3D11_SUBRESOURCE_DATA *pInitialData)
-{
-	uint32_t hash = 0;
-
-	// The regular data hash we are using is woefully innaccurate,
-	// as it will not hash the entire image. Mostly OK for texture filtering,
-	// but no good for frame analysis deduplication - especially evident when the HUD is being rendered,
-	// as only HUD elements that alter the upper third of the image cause the hash to change,
-	// while HUD elements in the mid to lower half of the image don't affect the hash at all
-	// (observed in DOAXVV).
-	//
-	// This function throws away all backwards compatibility with our legacy hashing code to just try to do it right.
-	// The hashes won't match those used for texture filtering at all,
-	// but it's more important that this get it right.
-
-	if (!pDesc || !pInitialData || !pInitialData->pSysMem)
-		return 0;
-
-	// Passing length=INT_MAX, since that is an upper bound and
-	// hash_tex2d_data will work it out from DirectXTK
-	hash = hash_tex2d_data(hash, pInitialData[0].pSysMem, INT_MAX,
-			pDesc, false, true, pInitialData[0].SysMemPitch);
-
-	return hash;
 }
 
 // Must be called with the critical section held to protect mResources against simultaneous reads & modifications
@@ -1578,1025 +1575,4 @@ ULONG STDMETHODCALLTYPE ResourceReleaseTracker::Release(void)
 		delete this;
 	}
 	return ret;
-}
-
-// Fuzzy Texture Override Matching Support
-
-// The matching logic lives in Core/FuzzyMatch.h/.cpp.
-// The backend keeps the COM-coupled wrapper, FuzzyMatchResourceDesc.
-// Its per-dimension matches() overloads convert D3D11_*_DESC to the core POD view.
-
-// Convert a D3D11 resource description into the core POD the matcher reads.
-// The field set mirrors what eval_field and check_common_*_fields consume.
-template <typename DescType>
-static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const DescType *desc);
-
-static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_BUFFER_DESC *desc)
-{
-	xxmi::core::FuzzyResourceDesc d;
-	d.Usage = desc->Usage;
-	d.BindFlags = desc->BindFlags;
-	d.CPUAccessFlags = desc->CPUAccessFlags;
-	d.MiscFlags = desc->MiscFlags;
-	d.ByteWidth = desc->ByteWidth;
-	d.StructureByteStride = desc->StructureByteStride;
-	return d;
-}
-
-static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE1D_DESC *desc)
-{
-	xxmi::core::FuzzyResourceDesc d;
-	d.Usage = desc->Usage;
-	d.BindFlags = desc->BindFlags;
-	d.CPUAccessFlags = desc->CPUAccessFlags;
-	d.MiscFlags = desc->MiscFlags;
-	d.MipLevels = desc->MipLevels;
-	d.Format = desc->Format;
-	d.Width = desc->Width;
-	d.ArraySize = desc->ArraySize;
-	return d;
-}
-
-static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE2D_DESC *desc)
-{
-	xxmi::core::FuzzyResourceDesc d;
-	d.Usage = desc->Usage;
-	d.BindFlags = desc->BindFlags;
-	d.CPUAccessFlags = desc->CPUAccessFlags;
-	d.MiscFlags = desc->MiscFlags;
-	d.MipLevels = desc->MipLevels;
-	d.Format = desc->Format;
-	d.Width = desc->Width;
-	d.Height = desc->Height;
-	d.ArraySize = desc->ArraySize;
-	d.SampleDesc_Count = desc->SampleDesc.Count;
-	d.SampleDesc_Quality = desc->SampleDesc.Quality;
-	return d;
-}
-
-static xxmi::core::FuzzyResourceDesc to_fuzzy_desc(const D3D11_TEXTURE3D_DESC *desc)
-{
-	xxmi::core::FuzzyResourceDesc d;
-	d.Usage = desc->Usage;
-	d.BindFlags = desc->BindFlags;
-	d.CPUAccessFlags = desc->CPUAccessFlags;
-	d.MiscFlags = desc->MiscFlags;
-	d.MipLevels = desc->MipLevels;
-	d.Format = desc->Format;
-	d.Width = desc->Width;
-	d.Height = desc->Height;
-	d.Depth = desc->Depth;
-	return d;
-}
-
-// The injected resolution source:
-// the two fields eval_field reads from G->runtime.mResolutionInfo.
-// Kept as int so the -1 default converts to UINT_MAX exactly as the old direct global read did.
-static xxmi::core::FuzzyResolution fuzzy_resolution()
-{
-	return xxmi::core::FuzzyResolution(G->runtime.mResolutionInfo.width,
-			G->runtime.mResolutionInfo.height);
-}
-
-template <typename DescType>
-static bool matches_desc(const FuzzyMatch &match, const UINT lhs, const DescType *desc)
-{
-	return match.matches(lhs, to_fuzzy_desc(desc), fuzzy_resolution());
-}
-
-FuzzyMatchResourceDesc::FuzzyMatchResourceDesc(const std::wstring section)
-{
-	// TODO: Statically contain this once we sort out our header files:
-	texture_override = new TextureOverride();
-	texture_override->ini_section = section;
-}
-
-FuzzyMatchResourceDesc::~FuzzyMatchResourceDesc()
-{
-	delete texture_override;
-}
-
-template <typename DescType>
-bool FuzzyMatchResourceDesc::check_common_resource_fields(const DescType *desc) const
-{
-	if (!matches_desc(Usage, desc->Usage, desc))
-		return false;
-	if (!matches_desc(BindFlags, desc->BindFlags, desc))
-		return false;
-	if (!matches_desc(CPUAccessFlags, desc->CPUAccessFlags, desc))
-		return false;
-	if (!matches_desc(MiscFlags, desc->MiscFlags, desc))
-		return false;
-	return true;
-}
-
-template <typename DescType>
-bool FuzzyMatchResourceDesc::check_common_texture_fields(const DescType *desc) const
-{
-	if (!matches_desc(MipLevels, desc->MipLevels, desc))
-		return false;
-	if (!matches_desc(Format, desc->Format, desc))
-		return false;
-	if (!matches_desc(Width, desc->Width, desc))
-		return false;
-	return true;
-}
-
-bool FuzzyMatchResourceDesc::matches(const D3D11_BUFFER_DESC *desc) const
-{
-	if (!matches_buffer)
-		return false;
-
-	if (!check_common_resource_fields(desc))
-		return false;
-
-	if (!matches_desc(ByteWidth, desc->ByteWidth, desc))
-		return false;
-	if (!matches_desc(StructureByteStride, desc->StructureByteStride, desc))
-		return false;
-	return true;
-}
-
-bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE1D_DESC *desc) const
-{
-	if (!matches_tex1d)
-		return false;
-
-	if (!check_common_resource_fields(desc))
-		return false;
-	if (!check_common_texture_fields(desc))
-		return false;
-
-	if (!matches_desc(ArraySize, desc->ArraySize, desc))
-		return false;
-	return true;
-}
-
-bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE2D_DESC *desc) const
-{
-	if (!matches_tex2d)
-		return false;
-
-	if (!check_common_resource_fields(desc))
-		return false;
-	if (!check_common_texture_fields(desc))
-		return false;
-
-	if (!matches_desc(Height, desc->Height, desc))
-		return false;
-	if (!matches_desc(ArraySize, desc->ArraySize, desc))
-		return false;
-	if (!matches_desc(SampleDesc_Count, desc->SampleDesc.Count, desc))
-		return false;
-	if (!matches_desc(SampleDesc_Quality, desc->SampleDesc.Quality, desc))
-		return false;
-	return true;
-}
-
-bool FuzzyMatchResourceDesc::matches(const D3D11_TEXTURE3D_DESC *desc) const
-{
-	if (!matches_tex3d)
-		return false;
-
-	if (!check_common_resource_fields(desc))
-		return false;
-	if (!check_common_texture_fields(desc))
-		return false;
-
-	if (!matches_desc(Height, desc->Height, desc))
-		return false;
-	if (!matches_desc(Depth, desc->Depth, desc))
-		return false;
-	return true;
-}
-
-static bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info)
-{
-	if (!tex_override->has_draw_context_match)
-		return true;
-
-	if (!call_info)
-		return false;
-
-	if (!tex_override->match_index_count.matches_uint(call_info->IndexCount))
-		return false;
-	if (!tex_override->match_first_index.matches_uint(call_info->FirstIndex))
-		return false;
-	if (!tex_override->match_vertex_count.matches_uint(call_info->VertexCount))
-		return false;
-	if (!tex_override->match_first_vertex.matches_uint(call_info->FirstVertex))
-		return false;
-	if (!tex_override->match_instance_count.matches_uint(call_info->InstanceCount))
-		return false;
-	if (!tex_override->match_first_instance.matches_uint(call_info->FirstInstance))
-		return false;
-
-	return true;
-}
-
-void find_texture_override_for_hash(uint32_t hash, TextureOverrideMatches *matches, DrawCallInfo *call_info)
-{
-	TextureOverrideMap::iterator i;
-	TextureOverrideList::iterator j;
-
-	i = lookup_textureoverride(hash);
-	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
-		return;
-
-	for (j = i->second.begin(); j != i->second.end(); j++) {
-		if (matches_draw_info(&(*j), call_info))
-			matches->push_back(&(*j));
-	}
-}
-
-static uint32_t get_hash_for_resource(ID3D11Resource* resource)
-{
-	if (!resource)
-		return 0;
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	const uint32_t hash = GetResourceHash(resource);
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	return hash;
-}
-
-TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* call_info)
-{
-	if (call_info->IndexCount)
-	{
-		const auto it = G->shaders_d3d11.mTextureOverrideDrawIndexMap.find(call_info->IndexCount);
-		if (it != G->shaders_d3d11.mTextureOverrideDrawIndexMap.end()) {
-			return &it->second;
-		}
-	}
-	else if (call_info->VertexCount)
-	{
-		const auto it = G->shaders_d3d11.mTextureOverrideDrawVertexMap.find(call_info->VertexCount);
-		if (it != G->shaders_d3d11.mTextureOverrideDrawVertexMap.end()){
-			return &it->second;
-		}
-	}
-	return nullptr;
-}
-
-void find_texture_overrides_by_hash_from_fuzzy_matches(uint32_t hash, TextureOverrideFuzzyMatches* fuzzy_matches, TextureOverrideMatches* matches, DrawCallInfo* call_info)
-{
-	TextureOverrideFuzzyMatches::iterator it;
-
-	for (it = fuzzy_matches->begin(); it != fuzzy_matches->end(); ++it) {
-		if (it->hash == hash && matches_draw_info(it->texture_override, call_info)) {
-			matches->push_back(it->texture_override);
-		}
-	}
-}
-
-void find_texture_overrides_for_resource_by_hash_from_fuzzy_matches(ID3D11Resource* resource, TextureOverrideFuzzyMatches* fuzzy_matches, TextureOverrideMatches* matches, DrawCallInfo* call_info)
-{
-	const uint32_t hash = get_hash_for_resource(resource);
-	if (!hash)
-		return;
-
-	find_texture_overrides_by_hash_from_fuzzy_matches(hash, fuzzy_matches, matches, call_info);
-}
-
-// find_texture_overrides_for_desc without the draw context filter, for caching:
-template <typename DescType>
-static void collect_fuzzy_texture_overrides_for_desc(const DescType *desc, std::vector<TextureOverride*> *out)
-{
-	FuzzyTextureOverrides::iterator i;
-	Profiling::State profiling_state;
-
-	if (Profiling::mode == Profiling::Mode::SUMMARY) {
-		Profiling::texture_override_fuzzy_match_overhead.count++;
-		Profiling::start(&profiling_state);
-	}
-
-	for (i = G->shaders_d3d11.mFuzzyTextureOverrides.begin(); i != G->shaders_d3d11.mFuzzyTextureOverrides.end(); i++) {
-		if ((*i)->matches(desc))
-			out->push_back((*i)->texture_override);
-	}
-
-	if (Profiling::mode == Profiling::Mode::SUMMARY) {
-		Profiling::end(&profiling_state, &Profiling::texture_override_fuzzy_match_overhead);
-		if (!out->empty())
-			Profiling::texture_override_fuzzy_match_overhead.hits++;
-	}
-}
-
-static void collect_fuzzy_texture_overrides_for_resource(ID3D11Resource *resource, std::vector<TextureOverride*> *out)
-{
-	D3D11_RESOURCE_DIMENSION dimension;
-	resource->GetType(&dimension);
-	switch (dimension) {
-		case D3D11_RESOURCE_DIMENSION_BUFFER:
-		{
-			D3D11_BUFFER_DESC desc;
-			(static_cast<ID3D11Buffer*>(resource))->GetDesc(&desc);
-			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
-		}
-		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-		{
-			D3D11_TEXTURE1D_DESC desc;
-			(static_cast<ID3D11Texture1D*>(resource))->GetDesc(&desc);
-			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
-		}
-		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-		{
-			D3D11_TEXTURE2D_DESC desc;
-			(static_cast<ID3D11Texture2D*>(resource))->GetDesc(&desc);
-			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
-		}
-		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-		{
-			D3D11_TEXTURE3D_DESC desc;
-			(static_cast<ID3D11Texture3D*>(resource))->GetDesc(&desc);
-			return collect_fuzzy_texture_overrides_for_desc(&desc, out);
-		}
-	}
-}
-
-void InvalidateTextureOverrideCandidates()
-{
-	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
-
-	for (auto &entry : G->resources_d3d11.mResources) {
-		entry.second.texture_override_candidates_valid = false;
-		entry.second.texture_override_candidates.hash_matches = nullptr;
-		entry.second.texture_override_candidates.fuzzy_matches.clear();
-	}
-
-	LeaveCriticalSection(&G->locks.mResourcesLock);
-}
-
-// Must be called with G->locks.mCriticalSection held, and the returned candidates read before releasing it:
-// they are built and stored in ResourceHandleInfo here,
-// so concurrent draws on deferred contexts must not race on them.
-//
-// hash_matches is keyed on the whole-resource hash (handle_info->hash),
-// so it is only valid for lookups by that hash. Region hash lookups
-// (a vertex or index buffer shared by several meshes,
-// see track_region_hashes) do their own hash matching by region_hash and only use fuzzy_matches from here,
-// which depend on the resource description alone and are therefore the same for every region of the buffer.
-TextureOverrideCandidates* get_texture_override_candidates(ID3D11Resource *resource)
-{
-	ResourceHandleInfo *handle_info = GetResourceHandleInfo(resource);
-	if (!handle_info)
-		return nullptr;
-
-	TextureOverrideCandidates *candidates = &handle_info->texture_override_candidates;
-
-	if (!handle_info->texture_override_candidates_valid) {
-		if (!G->shaders_d3d11.mFuzzyTextureOverrides.empty())
-			collect_fuzzy_texture_overrides_for_resource(resource, &candidates->fuzzy_matches);
-
-		handle_info->texture_override_candidates_valid = true;
-		handle_info->texture_override_hash = handle_info->hash + 1; // force rebuild below
-	}
-
-	if (handle_info->texture_override_hash != handle_info->hash) {
-		candidates->hash_matches = nullptr;
-
-		if (handle_info->hash && !G->shaders_d3d11.mTextureOverrideMap.empty()) {
-			const TextureOverrideMap::iterator i = lookup_textureoverride(handle_info->hash);
-			if (i != G->shaders_d3d11.mTextureOverrideMap.end())
-				candidates->hash_matches = &i->second;
-		}
-
-		handle_info->texture_override_hash = handle_info->hash;
-	}
-
-	return candidates;
-}
-
-// Fuzzy (match_*) matching only, from the per resource cache.
-// Used by the region hash path,
-// which has already done its hash matching by region_hash and must not use the cached whole-resource hash_matches.
-void find_fuzzy_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverrideMatches *matches, DrawCallInfo *call_info)
-{
-	if (G->shaders_d3d11.mFuzzyTextureOverrides.empty())
-		return;
-
-	Profiling::State profiling_state;
-	size_t matches_before = 0;
-	if (Profiling::mode == Profiling::Mode::SUMMARY) {
-		matches_before = matches->size();
-		Profiling::texture_override_candidates_lookup_overhead.count++;
-		Profiling::start(&profiling_state);
-	}
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	const TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
-	if (candidates) {
-		for (TextureOverride *to : candidates->fuzzy_matches) {
-			if (matches_draw_info(to, call_info))
-				matches->push_back(to);
-		}
-	}
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	if (Profiling::mode == Profiling::Mode::SUMMARY) {
-		Profiling::end(&profiling_state, &Profiling::texture_override_candidates_lookup_overhead);
-		if (matches->size() > matches_before)
-			Profiling::texture_override_candidates_lookup_overhead.hits++;
-	}
-}
-
-template <typename DescType>
-static void find_texture_overrides_for_desc(const DescType *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info)
-{
-	FuzzyTextureOverrides::iterator i;
-	Profiling::State profiling_state;
-	size_t matches_before = 0;
-
-	if (Profiling::mode == Profiling::Mode::SUMMARY) {
-		matches_before = matches->size();
-		Profiling::texture_override_fuzzy_match_overhead.count++;
-		Profiling::start(&profiling_state);
-	}
-
-	for (i = G->shaders_d3d11.mFuzzyTextureOverrides.begin(); i != G->shaders_d3d11.mFuzzyTextureOverrides.end(); i++) {
-		if ((*i)->matches(desc) && matches_draw_info((*i)->texture_override, call_info))
-			matches->push_back((*i)->texture_override);
-	}
-
-	if (Profiling::mode == Profiling::Mode::SUMMARY) {
-		Profiling::end(&profiling_state, &Profiling::texture_override_fuzzy_match_overhead);
-		if (matches->size() > matches_before)
-			Profiling::texture_override_fuzzy_match_overhead.hits++;
-	}
-}
-
-template <typename DescType>
-void find_texture_overrides(uint32_t hash, const DescType *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info)
-{
-	find_texture_override_for_hash(hash, matches, call_info);
-	if (!matches->empty()) {
-		// If we got a result it was matched by hash - that's an exact match and we don't process any fuzzy matches
-		return;
-	}
-
-	find_texture_overrides_for_desc(desc, matches, call_info);
-}
-// Explicit template expansion is necessary to generate these functions for the compiler to generate them so they can be used from other source files:
-template void find_texture_overrides<D3D11_BUFFER_DESC>(uint32_t hash, const D3D11_BUFFER_DESC *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);
-template void find_texture_overrides<D3D11_TEXTURE1D_DESC>(uint32_t hash, const D3D11_TEXTURE1D_DESC *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);
-template void find_texture_overrides<D3D11_TEXTURE2D_DESC>(uint32_t hash, const D3D11_TEXTURE2D_DESC *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);
-template void find_texture_overrides<D3D11_TEXTURE3D_DESC>(uint32_t hash, const D3D11_TEXTURE3D_DESC *desc, TextureOverrideMatches *matches, DrawCallInfo *call_info);
-
-void find_texture_overrides_for_resource(ID3D11Resource *resource, TextureOverrideMatches *matches, DrawCallInfo *call_info)
-{
-	if (G->shaders_d3d11.mTextureOverrideMap.empty() && G->shaders_d3d11.mFuzzyTextureOverrides.empty())
-		return;
-
-	Profiling::State profiling_state;
-	size_t matches_before = 0;
-	if (Profiling::mode == Profiling::Mode::SUMMARY) {
-		matches_before = matches->size();
-		Profiling::texture_override_candidates_lookup_overhead.count++;
-		Profiling::start(&profiling_state);
-	}
-
-	// Hash matches first, then fuzzy matches, as the uncached lookup did.
-	// Resources without handle info (custom resources, back buffer,
-	// shared resources) have no candidates and match nothing:
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	const TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
-	if (candidates) {
-		if (candidates->hash_matches) {
-			for (TextureOverride &to : *candidates->hash_matches) {
-				if (matches_draw_info(&to, call_info))
-					matches->push_back(&to);
-			}
-		}
-		for (TextureOverride *to : candidates->fuzzy_matches) {
-			if (matches_draw_info(to, call_info))
-				matches->push_back(to);
-		}
-	}
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	if (Profiling::mode == Profiling::Mode::SUMMARY) {
-		Profiling::end(&profiling_state, &Profiling::texture_override_candidates_lookup_overhead);
-		if (matches->size() > matches_before)
-			Profiling::texture_override_candidates_lookup_overhead.hits++;
-	}
-}
-
-bool TextureOverrideLess(const struct TextureOverride &lhs, const struct TextureOverride &rhs)
-{
-	// For texture create time overrides we want the highest priority
-	// texture override to take precedence, which will happen if it is
-	// processed last. Same goes for texture filtering. If the priorities
-	// are equal, we use the ini section name for sorting to make sure that
-	// we get consistent results.
-
-	if (lhs.priority != rhs.priority)
-		return lhs.priority < rhs.priority;
-	return lhs.ini_section < rhs.ini_section;
-}
-
-bool FuzzyMatchResourceDescLess::operator() (const std::shared_ptr<FuzzyMatchResourceDesc> &lhs, const std::shared_ptr<FuzzyMatchResourceDesc> &rhs) const
-{
-	return TextureOverrideLess(*lhs->texture_override, *rhs->texture_override);
-}
-
-// Initializes CPU-side snapshot buffer.
-// This buffer allows hashing without repeated GPU Map() calls.
-void ResourceHandleInfo::InitializeDataCache(size_t size, size_t offset)
-{
-	//LogInfo("InitializeDataCache size=%d\n", size);
-	cached_data.reset();
-	cached_data_offset = offset;
-	cached_data_size = size;
-
-	// Initialize region hashes cache.
-	if (!region_hashes_cache)
-		region_hashes_cache = std::make_unique<RegionHashesCache>();
-	// Initialize region cache for this buffer size.
-	region_hashes_cache->Initialize(size);
-}
-
-void ResourceHandleInfo::SetDataCache(void* src, size_t size)
-{
-	if (!src)
-		return;
-
-	InitializeDataCache(size);
-
-	// Adopt memory pointer as shared_ptr, no re-allocation involved.
-	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), free);
-
-	//cached_data_hash = crc32c_hw(0, GetCachedData(), size);
-	//LogInfo("SetDataCache size=%d, data_hash=%08lx\n", size, cached_data_hash);
-}
-
-void ResourceHandleInfo::SetDataCacheRegion(const void* src, size_t region_size, UINT offset)
-{
-	if (!src || !region_size)
-		return;
-
-	// Cannot write partial region if cache not initialized.
-	if (!cached_data_size) {
-		LogInfo("SetDataCacheRegion Failed (not initialized): offset=%u, region_size=%zu!\n", offset, region_size);
-		return;
-	}
-
-	if (offset > cached_data_size || region_size > cached_data_size - offset){
-		LogInfo("SetDataCacheRegion Failed (out of bounds): offset=%u, region_size=%zu, dst_size=%zu!\n", offset, region_size, cached_data_size);
-		return;
-	}
-
-	//LogInfo("SetDataCacheRegion: offset=%d, region_size=%d!\n", offset, region_size);
-
-	// Recreate cache if it was invalidated but size is still known.
-	if (!cached_data) {
-		cached_data = std::shared_ptr<uint8_t[]>(new uint8_t[cached_data_size]);
-		cached_data_offset = 0;
-	}
-		
-	// Update only the affected region.
-	memcpy(GetCachedData() + offset, src, region_size);
-
-	// Invalidate only affected pages (cheap, avoids clearing the whole cache).
-	if (region_hashes_cache)
-		region_hashes_cache->Invalidate(offset, offset + static_cast<UINT>(region_size));
-
-	//cached_data_hash = crc32c_hw(0, cached_data, cached_data_size);
-}
-
-uint8_t* ResourceHandleInfo::GetCachedData() {
-	return cached_data.get() + cached_data_offset;
-}
-
-// Clears all cached region hashes and invalidates the CPU-side buffer snapshot.
-// This forces region hashes to be recomputed the next time they are requested.
-void ResourceHandleInfo::ClearDataCache()
-{
-	if (!cached_data_size)
-		return;
-
-	//LogInfo("ResourceHandleInfo::ClearDataCache\n");
-
-	cached_data.reset();
-	cached_data_offset = 0;
-	cached_data_size = 0;
-
-	// Drop all cached hashes and CPU snapshot.
-	if (region_hashes_cache)
-		region_hashes_cache->Clear();
-}
-
-void ResourceHandleInfo::CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash) const
-{
-	if (region_hashes_cache)
-		region_hashes_cache->Add(key, hash);
-}
-
-uint32_t ResourceHandleInfo::GetCachedRegionHash(const RegionHashKeyL2& key) const
-{
-	if (!region_hashes_cache)
-		return 0;
-	return region_hashes_cache->Get(key);
-}
-
-void ResourceHandleInfo::ProcessResourceCopy(const ResourceHandleInfo* srcInfo)
-{
-	subresource_tracking.ProcessResourceCopy(srcInfo ? &srcInfo->subresource_tracking : nullptr);
-}
-
-UINT ResourceHandleInfo::FindOptimalMip(const D3D11_TEXTURE2D_DESC& desc, UINT min_mip_size, uint64_t min_generation) const
-{
-	if (desc.ArraySize != 1 || desc.SampleDesc.Count != 1 || desc.MipLevels == 0)
-		return UINT_MAX;
-
-	for (UINT i = 0; i < desc.MipLevels; ++i)
-	{
-		// Search from smallest to largest, or largest to smallest.
-		const UINT mip = min_mip_size ? desc.MipLevels - 1 - i : i;
-
-		// Enforce minimum side length only when preferring smaller mips.
-		// Mip 0 is always eligible as a fallback.
-		if (min_mip_size && mip != 0)
-		{
-			const UINT width = (std::max)(1u, desc.Width >> mip);
-			const UINT height = (std::max)(1u, desc.Height >> mip);
-
-			if ((std::min)(width, height) < min_mip_size)
-				continue;
-		}
-
-		const UINT subresource = D3D11CalcSubresource(mip, 0, desc.MipLevels);
-		const uint64_t generation = GetSubresourceGeneration(subresource);
-
-		// Skip mip without uploaded data or below required generation.
-		if (!generation || (min_generation && generation < min_generation))
-			continue;
-
-		return mip;
-	}
-
-	return UINT_MAX;
-}
-
-// Helper function that clears region hash cache for a specific D3D resource.
-// Used when the underlying resource contents may have changed.
-void ClearResourceRegionHashCache(ID3D11Resource* resource)
-{
-	CriticalSectionGuard(&G->locks.mCriticalSection);
-	ResourceHandleInfo* info = GetResourceHandleInfo(resource);
-	if (!info)
-		return;
-	info->ClearDataCache();
-}
-
-// Creates a CPU-readable snapshot of the buffer contents and stores it in handle_info->cached_data.
-// The snapshot is taken through a staging resource so the GPU buffer can be safely read by the CPU.
-static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, ResourceHandleInfo* handle_info)
-{
-	// WARNING: Everything below may cause GPU/CPU sync and stall.
-	// This is the slow path and should be rare.
-
-	ID3D11DeviceContext* mOrigContext1 = context->GetPassThroughOrigContext1();
-
-	// Query the buffer size.
-	D3D11_BUFFER_DESC desc;
-	buffer->GetDesc(&desc);
-
-	// Prevent caching if it's not enabled for any of this buffer's bind flags.
-	if ((desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) == 0)
-		return false;
-
-	// Acquire a cached staging buffer. Buffers are pooled by size and reused
-	// across calls to avoid repeated CreateBuffer() overhead.
-	ID3D11Buffer* staging = context->GetReadbackBuffer(desc.ByteWidth);
-
-	if (!staging) {
-		LogInfo("CacheBufferData: Failed to acquire staging buffer\n");
-		return false;
-	}
-
-	// Allocate a CPU-owned copy.
-	// The mapped staging memory becomes invalid after Unmap(),
-	// so the contents must be copied before releasing it.
-	void* copy = malloc(desc.ByteWidth);
-	if (!copy) {
-		LogInfo("CacheBufferData: Out of memory\n");
-		return false;
-	}
-
-	// Copy the original GPU buffer contents into the staging buffer.
-	// Copy only the valid region. Staged destination buffer can be larger than source.
-	D3D11_BOX box = {};
-	box.left = 0;
-	box.right = desc.ByteWidth;
-	box.top = 0;
-	box.bottom = 1;
-	box.front = 0;
-	box.back = 1;
-
-	mOrigContext1->CopySubresourceRegion(staging, 0, 0, 0, 0, buffer, 0, &box);
-
-	// Map the staging buffer for CPU readback.
-	D3D11_MAPPED_SUBRESOURCE mapped;
-	HRESULT hr = context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
-
-	if (FAILED(hr)) {
-		LogInfo("CacheBufferData: Map(D3D11_MAP_READ) failed (hr=0x%08X)\n", hr);
-		free(copy);
-		return false;
-	}
-
-	// Preserve the contents before unmapping the staging resource.
-	memcpy(copy, mapped.pData, desc.ByteWidth);
-
-	context->Unmap(staging, 0);
-
-	// Store a CPU copy of the entire buffer so region hashes can be computed without re-mapping the resource multiple times.
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	handle_info->SetDataCache(copy, desc.ByteWidth);
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	//handle_info->cached_data_hash = crc32c_hw(0, handle_info->cached_data, handle_info->cached_data_size);
-	//LogInfo("Fallback CacheBufferData size=%d, hash=%08lx, data_hash=%08lx, pResource=0x%p\n", desc.ByteWidth, handle_info->hash, handle_info->cached_data_hash, buffer);
-
-	return true;
-}
-
-// Global "L3" cache with per-frame reset in D3D11SwapChain::Present.
-// Optimized for single global "entry point" into TextureOverride's, e.g. `CheckTextureOverride = ib` from global ShaderRegEx.
-// Usually, total number of handles is 5-10 times bigger than of ones bound to some specific slot.
-// So lookup in dedicated continuous container is expected to be always faster than one in huge unordered map. 
-FlatHashMap<RegionHashKeyL3, uint32_t, RegionHashKeyHasherL3> region_hashes_global_cache(1024);
-
-void ClearRegionHashesGlobalCache()
-{
-	region_hashes_global_cache.clear();
-}
-
-// Returns a CRC32 hash for a specific region of the buffer.
-// The hash is cached per offset to avoid recomputing it for repeated draw calls.
-// When `custom_resource` is supplied, it's used instead of a `buffer` as input.
-uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset, UINT size, CustomResource* custom_resource)
-{
-	if (!context || !buffer || !size) {
-		return 0;
-	}
-
-	// Lookup offset in fast L3 cache without any locking involved.
-	RegionHashKeyL3 level_3_cache_key{ reinterpret_cast<uint64_t>(buffer), offset, size };
-	if (const uint32_t* h = region_hashes_global_cache.find_ptr(level_3_cache_key))
-	{
-		//LogInfo("GetRegionHash: From L3 cache: hash=%08lx, offset=%d, size=%d, pResource=0x%p, cache_size=%d \n", *h, offset, size, buffer, region_hashes_global_cache.size());
-		return *h;
-	}
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-
-	// Acquire HandleInfo. For dozens of thousands of handles in unordered_map, usually it's more expensive than L3 cache lookup. 
-	ResourceHandleInfo* handle_info = (custom_resource == nullptr) ? GetResourceHandleInfo(buffer) : custom_resource->GetHandleInfo();
-	if (!handle_info) {
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		return 0;
-	}
-
-	uint32_t hash;
-
-	// Lookup offset in L2 cache. This one is slower and requires `handle_info` lookup.
-	RegionHashKeyL2 level_2_cache_key{ static_cast<uint64_t>(offset), size };
-	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
-	if (hash) {
-		region_hashes_global_cache.insert(level_3_cache_key, hash);
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		//LogInfo("GetRegionHash: From L2 cache: hash=%08lx, offset=%d, size=%d, full_hash=%08lx, pResource=0x%p, cache_size=%d \n", hash, offset, size, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
-		return hash;
-	}
-
-	// Check if cached buffer snapshot exists in RAM
-	if (!handle_info->cached_data_size) {
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		if (custom_resource == nullptr) {
-			// Stall GPU to fetch buffer data from VRAM.
-			if (!CacheBufferData(context, buffer, handle_info)) {
-				return 0;
-			}
-		} else {
-			// Region hashing of custom resources is allowed only for lightweight "views" to cached pipeline data (ref or full copies).
-			// Avoid stalling GPU for custom resources if data is not available.
-			return 0;
-		}
-		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	}
-
-	// Pointer to the start of the requested region within the cached buffer cannot be outside of upper bound.
-	if (offset >= handle_info->cached_data_size) {
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		return 0;
-	}
-
-	// Upper bound of requested region must stay within the buffer size.
-	UINT max_region_size = static_cast<UINT>(handle_info->cached_data_size - offset);
-	if (size > max_region_size) {
-		size = max_region_size;
-	}
-
-	// Make pointer for given offset in L1 cache (raw data).
-	const uint8_t* ptr = handle_info->GetCachedData() + offset;
-
-	// Compute CRC32 hash for the region.
-	hash = crc32c_hw(0, ptr, size);
-
-	// Store computed region hash in the L2 cache (local per ResourceHandleInfo).
-	handle_info->CacheRegionHash(level_2_cache_key, hash);
-	// Store computed region hash in the L3 cache (global per-frame).
-	region_hashes_global_cache.insert(level_3_cache_key, hash);
-
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	//LogInfo("GetRegionHash: New hash: frame=%d, hash=%08lx, offset=%d, size=%d, full_hash=%08lx, pResource=0x%p, cache_size=%d, data_hash=%08lx \n", G->timing.frame_no, hash, offset, size, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize(), handle_info->cached_data_hash);
-
-	return hash;
-}
-
-// Returns the packed 4096x256x4096 cell grid coordinates corresponding to the world position.
-// The packed value can be compared directly for cell equality and stored in single 32-bit container.
-// When `custom_resource` is supplied, it's used instead of a `buffer` as input.
-uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, const UINT offset_x, const UINT offset_y, const UINT offset_z, const float cell_size, CustomResource* custom_resource)
-{
-	if (!context || !buffer) {
-		return 0;
-	}
-
-	// Use zero size to share the cache with region hashes, which are always non-zero.
-	uint32_t size = 0;
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-
-	// Acquire HandleInfo. For dozens of thousands of handles in unordered_map, usually it's more expensive than L3 cache lookup. 
-	ResourceHandleInfo* handle_info = (custom_resource == nullptr) ? GetResourceHandleInfo(buffer) : custom_resource->GetHandleInfo();
-	if (!handle_info) {
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		return 0;
-	}
-
-	uint32_t hash;
-
-	// Lookup offset in L2 cache. This one is slower and requires `handle_info` lookup.
-	RegionHashKeyL2 level_2_cache_key{ (uint64_t)offset_x, size };
-	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
-	if (hash) {
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		//LogInfo("GetSpatialHash: From L2 cache: hash=%08lx, full_hash=%08lx, pResource=0x%p, cache_size=%d \n", hash, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
-		return hash;
-	}
-
-	// Check if cached buffer snapshot exists in RAM
-	if (!handle_info->cached_data_size) {
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		if (custom_resource == nullptr) {
-			// Stall GPU to fetch buffer data from VRAM.
-			if (!CacheBufferData(context, buffer, handle_info)) {
-				return 0;
-			}
-		}
-		else {
-			// Region hashing of custom resources is allowed only for lightweight "views" to cached pipeline data (ref or full copies).
-			// Avoid stalling GPU for custom resources if data is not available.
-			return 0;
-		}
-		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-	}
-
-	// Calculate the minimal buffer size required to fit requested X Y Z offsets.
-	UINT min_buffer_size = std::max({offset_x, offset_y, offset_z}) * 4 + 4;
-
-	// Ensure upper bound does not exceed buffer size.
-	if (min_buffer_size >= handle_info->cached_data_size) {
-		LeaveCriticalSection(&G->locks.mCriticalSection);
-		return 0;
-	}
-
-	// Make pointer for given offset in L1 cache (raw data).
-	const uint8_t* ptr = handle_info->GetCachedData();
-
-	const float* data = reinterpret_cast<const float*>(ptr);
-
-	// Compute spatial hash for the 3D coordinates.
-	hash = xxmi::core::PackCellCoords(data[offset_x], data[offset_y], data[offset_z], cell_size);
-
-	// Store computed region hash in the L2 cache (local per ResourceHandleInfo).
-	handle_info->CacheRegionHash(level_2_cache_key, hash);
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	//LogInfo("GetSpatialHash: New hash: frame=%d, hash=%08lx, x=%.3f, y=%.3f, z=%.3f, full_hash=%08lx, pResource=0x%p, cache_size=%d\n", G->timing.frame_no, hash, data[offset_x], data[offset_y], data[offset_z], handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
-
-	return hash;
-}
-
-// Returns a 64-bit difference hash (dHash) for a Texture2D resource.
-// The hash is cached per resource and generation to avoid redundant GPU computations.
-// Selects an appropriate mip level based on the preferred size and available texture data.
-// - When `rehash_updated_mip` is enabled, the hash is recalculated using the latest updated mip.
-// - When `view` is supplied, its format is used for shader resource sampling.
-bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, const UINT prefer_mip_size, const bool rehash_updated_mip, uint64_t& out_hash, ID3D11View* view)
-{
-	out_hash = 0;
-
-	if (!context || !resource)
-		return false;
-
-	D3D11_RESOURCE_DIMENSION dimension;
-	resource->GetType(&dimension);
-
-	if (dimension != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
-		return false;
-
-	auto* texture = static_cast<ID3D11Texture2D*>(resource);
-
-	D3D11_TEXTURE2D_DESC desc{};
-	texture->GetDesc(&desc);
-
-	DXGI_FORMAT format = desc.Format;
-
-	// Prefer the format of the actual SRV (may be required for typeless resources and sRGB views).
-	if (view)
-	{
-		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc;
-		static_cast<ID3D11ShaderResourceView*>(view)->GetDesc(&srvDesc);
-		format = srvDesc.Format;
-	}
-
-	UINT mip_level = UINT_MAX;
-
-	ResourceHandleInfo* handle_info = nullptr;
-
-	bool has_resource_dhash = false;
-
-	// Check the cache and select a mip while holding the global lock.
-	{
-		CriticalSectionGuard(&G->locks.mCriticalSection);
-
-		handle_info = GetResourceHandleInfo(resource);
-
-		if (handle_info)
-		{
-			if (handle_info->dhash_generation == handle_info->subresource_tracking.resource_generation && handle_info->dhash_generation != 0)
-			{
-				// Use cached dhash. Same generation means there were no data uploads to texture resource since last calculation.
-				out_hash = handle_info->dhash;
-				has_resource_dhash = true;
-			}
-			else
-			{
-				// By default, calculate dhash only if it wasn't calculated yet.
-				bool compute_dhash = handle_info->dhash_generation == 0;
-				uint64_t min_mip_generation = 0;
-
-				// If requested, recalculate a cached dHash if new texture data was uploaded to any mip level.
-				if (!compute_dhash)
-				{
-					compute_dhash = rehash_updated_mip;
-					// Request the latest updated mip.
-					if (compute_dhash)
-						min_mip_generation = handle_info->subresource_tracking.resource_generation;
-				}
-
-				if (!compute_dhash)
-					handle_info->dhash_generation = handle_info->subresource_tracking.resource_generation;
-				else
-					mip_level = handle_info->FindOptimalMip(desc, prefer_mip_size, min_mip_generation);
-			}
-		}
-	}
-
-	// Compute outside the global critical section.
-	if (!has_resource_dhash && handle_info && mip_level != UINT_MAX)
-	{
-		const HRESULT hr = context->ComputeDHash(texture, mip_level, format, out_hash);
-
-		if (FAILED(hr))
-		{
-			LogDebugW(L"DHash calculation failed. mip=%u, hr=0x%08X\n", mip_level, hr);
-
-			return false;
-		}
-
-		has_resource_dhash = true;
-
-		// Store the computed hash.
-		{
-			CriticalSectionGuard(&G->locks.mCriticalSection);
-
-			handle_info = GetResourceHandleInfo(resource);
-
-			if (handle_info)
-			{
-				handle_info->dhash = out_hash;
-				handle_info->dhash_generation = handle_info->subresource_tracking.resource_generation;
-				handle_info->dhash_mip_level = mip_level;
-			}
-		}
-	}
-
-	return true;
 }

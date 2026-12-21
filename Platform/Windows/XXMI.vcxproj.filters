@@ -127,7 +127,13 @@
     <ClCompile Include="Root\DllMain.cpp">
       <Filter>Composition Root</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHashCache.cpp">
+      <Filter>Resource Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp">
+      <Filter>Resource Handling</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHashOverride.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp">

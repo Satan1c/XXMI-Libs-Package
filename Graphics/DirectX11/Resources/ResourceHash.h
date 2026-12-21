@@ -2,7 +2,6 @@
 
 #include "Script/Ini/ResourceMatchNames.h"
 #include "Graphics/DirectX11/D3D11Objects.h"
-
 #include <d3d11_1.h>
 #include <stdint.h>
 #include <tuple>
@@ -11,7 +10,6 @@
 #include <vector>
 #include <memory>
 #include <atomic>
-
 #include "Core/ResourceRegions.h"
 #include "Core/Containers.h"
 #include "Core/FuzzyMatch.h"
@@ -526,3 +524,10 @@ void find_fuzzy_texture_overrides_for_resource(ID3D11Resource* resource, Texture
 void InvalidateTextureOverrideCandidates();
 
 void ClearRegionHashesGlobalCache();
+
+// Helpers defined in one ResourceHash*.cpp file and called from another.
+size_t Texture1DLength(const D3D11_TEXTURE1D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, UINT level);
+size_t Texture3DLength(const D3D11_TEXTURE3D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, UINT level);
+xxmi::core::FuzzyResolution fuzzy_resolution();
+uint32_t get_hash_for_resource(ID3D11Resource *resource);
+bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info);
