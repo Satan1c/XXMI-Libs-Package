@@ -345,6 +345,10 @@ namespace resource_hash_detail {
 inline xxmi::DrawCallRange ToDrawCallRange(const DrawCallInfo* call_info)
 {
 	xxmi::DrawCallRange region;
+	// State::call_info is null outside a draw call, e.g. when a command list runs from a present or an init hook.
+	if (!call_info)
+		return region;
+
 	region.VertexCount = call_info->VertexCount;
 	region.IndexCount = call_info->IndexCount;
 	region.FirstVertex = call_info->FirstVertex;

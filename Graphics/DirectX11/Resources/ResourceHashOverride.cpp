@@ -10,6 +10,9 @@
 
 TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* call_info)
 {
+	if (!call_info)
+		return nullptr;
+
 	if (call_info->IndexCount)
 	{
 		const auto it = G->shaders_d3d11.mTextureOverrideDrawIndexMap.find(call_info->IndexCount);

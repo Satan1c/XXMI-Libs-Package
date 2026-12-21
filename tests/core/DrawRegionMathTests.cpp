@@ -23,5 +23,11 @@ int main()
 	constexpr DrawCallRange no_verts{ .VertexCount = 0, .IndexCount = 150, .FirstVertex = 0, .FirstIndex = 0 };
 	EXPECT_EQ(GetVertexBufferRegionSize(32, no_verts), static_cast<uint32_t>(32 * 26)); // 832
 
+	// A null call_info becomes a default DrawCallRange, so the math must stay finite and start at the bind offset:
+	constexpr DrawCallRange none{};
+	EXPECT_EQ(GetVertexBufferRegionOffset(32, none, 64), 64u);
+	EXPECT_EQ(GetIndexBufferRegionOffset(true, none, 8), 8u);
+	EXPECT_EQ(GetIndexBufferRegionSize(true, none), 0u);
+
 	return 0;
 }
