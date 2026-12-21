@@ -140,6 +140,11 @@ private:
 	// These private methods are utility routines for D3D11Context.
 	void BeforeDraw(DrawContext &data);
 	void AfterDraw(DrawContext &data);
+	void HuntBeforeDraw(DrawContext &data);
+	void RegisterHuntedBuffers(DrawContext &data);
+	bool IsSelectedDraw(DrawContext &data);
+	void SnapshotSelectedDraw(DrawContext &data);
+	void RunShaderOverrides(DrawContext &data);
 	bool BeforeDispatch(DispatchContext *context);
 	void AfterDispatch(DispatchContext *context);
 	template <class ID3D11Shader,
