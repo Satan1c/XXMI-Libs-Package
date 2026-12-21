@@ -176,6 +176,35 @@ void LoadIniParamGlobals()
 	}
 }
 
+// wcstombs leaves the buffer without a terminator when the text fills it, and unwritten on a conversion error.
+static std::string NarrowSetting(const wchar_t *setting)
+{
+	char buf[MAX_PATH] = {};
+	wcstombs(buf, setting, MAX_PATH - 1);
+	return buf;
+}
+
+// The value is a texture name, one separator character and a register letter, like "rt.x".
+static void ReadDepthTextureSetting(const wchar_t *key, const wchar_t *setting, std::string *texture, char *reg)
+{
+	std::string text = NarrowSetting(setting);
+	while (!text.empty() && isspace(static_cast<unsigned char>(text.back())))
+		text.pop_back();
+
+	if (text.size() < 2) {
+		IniWarningW(L"Unrecognised %ls=%ls, expected a texture name and a register\n", key, setting);
+		return;
+	}
+
+	*reg = text.back();
+	text.resize(text.size() - 2);
+
+	size_t first = 0;
+	while (first < text.size() && isspace(static_cast<unsigned char>(text[first])))
+		++first;
+	*texture = text.substr(first);
+}
+
 // Parses "name1,name2 ..." the way the decompiler settings take dependency lists.
 static void read_decompiler_name_list(const wchar_t *key, std::vector<std::string> &names)
 {
@@ -184,14 +213,13 @@ static void read_decompiler_name_list(const wchar_t *key, std::vector<std::strin
 	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
 		return;
 
-	char buf[MAX_PATH];
-	wcstombs(buf, setting, MAX_PATH);
+	const std::string text = NarrowSetting(setting);
 
-	char *start = buf; while (isspace(*start)) ++start;
+	const char *start = text.c_str(); while (isspace(*start)) ++start;
 
 	while (*start)
 	{
-		char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+		const char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
 
 		names.push_back(string(start, end));
 		start = end; if (*start == ',') ++start;
@@ -206,12 +234,7 @@ static void read_zrepair_depth_texture(const wchar_t *key, std::string &texture,
 	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
 		return;
 
-	char buf[MAX_PATH];
-	wcstombs(buf, setting, MAX_PATH);
-	char *end = RightStripA(buf);
-	reg = *end; *(end - 1) = 0;
-	char *start = buf; while (isspace(*start)) start++;
-	texture = start;
+	ReadDepthTextureSetting(key, setting, &texture, &reg);
 }
 
 static void LoadZRepairGlobals()

@@ -138,7 +138,7 @@ static wchar_t *RightStripW(wchar_t *buf)
 static char *readStringParameter(const wchar_t *val)
 {
 	static char buf[MAX_PATH];
-	wcstombs(buf, val, MAX_PATH);
+	wcstombs(buf, val, MAX_PATH - 1);
 	RightStripA(buf);
 	char *start = buf; while (isspace(*start)) start++;
 	return start;
