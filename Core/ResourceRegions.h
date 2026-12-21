@@ -69,6 +69,13 @@ inline CacheCopyResult resolve_cache_copy_range(const bool has_box, const uint32
 	return CacheCopyResult::COPY;
 }
 
+// A snapshot made from one copy has no other source for the bytes the copy did not write,
+// so only a copy of the whole buffer may start one.
+inline bool copy_covers_buffer(const size_t dst_offset, const size_t size, const size_t byte_width)
+{
+	return !dst_offset && size == byte_width;
+}
+
 // The part of a cached snapshot that a view at offset with the given size may read; a size of 0 means the rest.
 // Script-sized values are cut to the snapshot, and the sums are not done in 32 bits.
 inline bool clamp_cache_view(const size_t source_size, const size_t offset, const size_t size, CacheCopyRange *view)

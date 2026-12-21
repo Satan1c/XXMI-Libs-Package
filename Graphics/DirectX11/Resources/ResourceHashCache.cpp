@@ -138,8 +138,8 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 		return hash;
 	}
 
-	// Check if cached buffer snapshot exists in RAM
-	if (!handle_info->cached_data_size) {
+	// A size without data is a snapshot that was never filled:
+	if (!handle_info->cached_data_size || !handle_info->cached_data) {
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
@@ -214,8 +214,8 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 		return 0;
 	}
 
-	// Check if cached buffer snapshot exists in RAM
-	if (!handle_info->cached_data_size) {
+	// A size without data is a snapshot that was never filled:
+	if (!handle_info->cached_data_size || !handle_info->cached_data) {
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.

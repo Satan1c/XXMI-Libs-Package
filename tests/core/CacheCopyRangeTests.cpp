@@ -28,6 +28,11 @@ int main()
 
 	EXPECT_EQ(resolve_cache_copy_range(false, 0, 0, 0, &range), CacheCopyResult::UNCACHED);
 
+	// Only a copy of the whole buffer may start a snapshot:
+	EXPECT_TRUE(copy_covers_buffer(0, 64, 64));
+	EXPECT_TRUE(!copy_covers_buffer(16, 48, 64));
+	EXPECT_TRUE(!copy_covers_buffer(0, 16, 64));
+
 	// A view of a snapshot is cut to the snapshot, and a size of 0 takes what is left after the offset:
 	EXPECT_TRUE(clamp_cache_view(100, 10, 20, &range));
 	EXPECT_EQ(range.offset, static_cast<size_t>(10));

@@ -440,6 +440,15 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 			return;
 		}
 
+		// Without a snapshot of the destination, the other bytes of a new one would be uninitialised.
+		// The first read fills it from the GPU instead:
+		if (!dst_info->cached_data) {
+			dst_info->ClearDataCache();
+
+			if (!xxmi::copy_covers_buffer(DstX, range.size, dst_desc.ByteWidth))
+				return;
+		}
+
 		// Initialize new cache of dst size.
 		if (!dst_info->cached_data_size)
 			dst_info->InitializeDataCache(dst_desc.ByteWidth);
