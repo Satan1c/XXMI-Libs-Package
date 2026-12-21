@@ -129,7 +129,7 @@ void ResourceCopyTarget::MatchTextureOverrides(CommandListState *state, const Re
 	ID3D11Resource *resource = info.resource;
 
 	// For vertex and index buffers the game may pack multiple meshes into one buffer and bind them at different offsets.
-	// In that case the base resource hash alone is not enough – we must use the same region data hash that IASetVertexBuffers / IASetIndexBuffer computed and stored in mCurrentVertexBuffers[] /mCurrentIndexBuffer,
+	// In that case the base resource hash alone is not enough - we must use the same region data hash that IASetVertexBuffers / IASetIndexBuffer computed and stored in mCurrentVertexBuffers[] /mCurrentIndexBuffer,
 	// and that the hunting overlay displays.
 	// That way the hash the user copies from the overlay matches the one looked up here,
 	// and ini `CheckTextureOverride` triggers [TextureOverride] sections correctly.
