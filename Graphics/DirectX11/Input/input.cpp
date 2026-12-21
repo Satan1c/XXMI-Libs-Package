@@ -199,10 +199,10 @@ XInputButton::XInputButton(const wchar_t *keyName) :
 	if (button)
 		return;
 
-	if (!_wcsnicmp(keyName, L"LEFT_TRIGGER", 11)) {
+	if (!_wcsnicmp(keyName, L"LEFT_TRIGGER", 12)) {
 		trigger = &left_trigger;
 		keyName += 12;
-	} else if (!_wcsnicmp(keyName, L"RIGHT_TRIGGER", 12)) {
+	} else if (!_wcsnicmp(keyName, L"RIGHT_TRIGGER", 13)) {
 		trigger = &right_trigger;
 		keyName += 13;
 	} else
