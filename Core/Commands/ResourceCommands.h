@@ -54,7 +54,6 @@ public:
 
 	// Injected filter actions:
 	ContextAction copy_filter_fields;   // dst.filter->CopyMetadataFrom(*src.filter)
-	ContextAction copy_filter_by_ref;   // dst.filter->SetSource(src.filter) + failed_root handling
 	ContextAction reset_filter;         // dst.filter->SetSource(nullptr)
 
 	ResourceFilterCopyOperation() :
