@@ -7,6 +7,12 @@
 
 namespace xxmi::core {
 
+// UINT32_MAX marks an unused slot, so an id with that bit pattern (a NaN) shares the key below it.
+static uint32_t SlotKeyFromId(const float id)
+{
+	return std::min(BitCastToUint(id), UINT32_MAX - 1);
+}
+
 void PoolIndex::Initialize(const size_t new_pool_size)
 {
 	if (new_pool_size == 0)
@@ -98,7 +104,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 		//   ResourcePoolFoo[22] -> ResourcePoolFoo_1 (pool_index 1, existing assignment)
 		//
 		//   ResourcePoolFoo[44] -> ResourcePoolFoo_1 (pool_index 1, evicts UID 22)
-		const uint32_t key = BitCastToUint(id);
+		const uint32_t key = SlotKeyFromId(id);
 
 		if (index_map->find(key, pool_index))
 		{
@@ -133,7 +139,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 		// The input ID is a spatial hash (uint32_t) bitcast to float.
 		// The hash encodes quantized XYZ cell coordinates and preserves spatial locality.
 		// Objects mapped to the same spatial cell share the same pool slot.
-		const uint32_t spatial_hash = BitCastToUint(id);
+		const uint32_t spatial_hash = SlotKeyFromId(id);
 
 		if (index_map->find(spatial_hash, pool_index))
 		{

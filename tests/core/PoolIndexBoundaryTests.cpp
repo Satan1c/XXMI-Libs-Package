@@ -9,6 +9,7 @@
 #include "Core/PoolIndex.h"
 #include "tests/test_support.h"
 
+#include <bit>
 #include <cstddef>
 #include <limits>
 
@@ -16,6 +17,21 @@ using namespace xxmi::core;
 
 int main()
 {
+	// A key equal to the empty-slot sentinel is still evicted with its slot, so a later read misses:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = false;
+		pool.Initialize(2);
+		const PoolIndexEnv env;
+		const float sentinel_id = std::bit_cast<float>(UINT32_MAX);
+
+		EXPECT_EQ(pool.GetElementIndex(sentinel_id, false, true, env), static_cast<size_t>(0));
+		EXPECT_EQ(pool.GetElementIndex(1.0f, false, true, env), static_cast<size_t>(1));
+		EXPECT_EQ(pool.GetElementIndex(2.0f, false, true, env), static_cast<size_t>(0));
+		EXPECT_EQ(pool.GetElementIndex(sentinel_id, false, false, env), SIZE_MAX);
+	}
+
 	// Ids that are not representable as integers still land inside the ring:
 	{
 		PoolIndex pool;
