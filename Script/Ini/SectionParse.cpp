@@ -82,13 +82,53 @@ ScriptVariable *RegisterGlobalVariable(const wstring &name, const float fval, co
 	return &inserted.first->second;
 }
 
+// The Variable Name will either be in the Key if this Line also includes an assignment,
+// or in raw_line if it does not.
+// It is Converted to Lower Case since Ini Files are supposed to be Case Insensitive.
+static wstring lowercase_line_name(const IniLine &entry)
+{
+	wstring name = entry.first.empty() ? entry.raw_line : entry.first;
+
+	for (wchar_t &c : name)
+		c = xxmi::ascii_tolower(c);
+
+	return name;
+}
+
+// Registers one global declaration; a rejected line is warned about and dropped.
+static void declare_global(const IniLine &entry, const wchar_t *name_pos, const VariableFlags flags,
+		const IniFloatInitializer parse_float, const host::IniHostPolicy &policy)
+{
+	const wstring *ini_namespace = &entry.ini_namespace;
+	wstring name = name_pos;
+
+	if (!xxmi::valid_variable_name(name)) {
+		if (policy.warn)
+			policy.warn(L"Illegal Global Variable Name: \"" + name + L"\"\n - [Constants] @ [" + *ini_namespace + L"]\n");
+		return;
+	}
+
+	if (!ini_namespace->empty())
+		name = xxmi::get_namespaced_var_name_lower(name, ini_namespace);
+
+	// Initialisation is Optional and Deferred until the Command List is Run.
+	// If the Initialiser is Present and Simple.
+	float fval = 0.0f;
+	if (!entry.second.empty())
+	{
+		if (!parse_float(L"Constants", entry.first.c_str(), entry.second, fval, true, ini_namespace))
+			return;
+	}
+
+	if (!RegisterGlobalVariable(name, fval, flags)) {
+		if (policy.warn)
+			policy.warn(L"Redeclaration of " + name + L"\n - [Constants] @ [" + *ini_namespace + L"]\n");
+	}
+}
+
 void ParseConstantsSection(const IniFloatInitializer parse_float)
 {
-	VariableFlags flags;
 	IniSectionVector* section = nullptr;
-	wstring* key, * val, name;
-	const wchar_t* name_pos;
-	const wstring* ini_namespace;
 
 	// The naming on this one is historical - [Constants] used to define iniParams that couldn't change,
 	// then later we allowed them to be changed by key inputs and this became the initial state,
@@ -114,27 +154,14 @@ void ParseConstantsSection(const IniFloatInitializer parse_float)
 	for (size_t read_index = 0; read_index < section->size(); ++read_index)
 	{
 		IniLine& entry = (*section)[read_index];
-
-		key = &entry.first;
-		val = &entry.second;
-		ini_namespace = &entry.ini_namespace;
-
-		// The Variable Name will either be in the Key if this Line also includes an assignment,
-		// or in raw_line if it does not:
-		if (!key->empty())
-			name = *key;
-		else
-			name = entry.raw_line;
-
-		// Convert Variable Name to Lower Case since Ini Files are supposed to be Case Insensitive:
-		for (wchar_t& c : name)
-			c = xxmi::ascii_tolower(c);
+		const wstring name = lowercase_line_name(entry);
+		const wchar_t* name_pos;
 
 		// Globals do not Support Pre/Post since they are Declarations with Static Initialisers,
 		// where Pre/Post doesn't make sense
 		// (and [Constants] doesn't Support them as yet either)
 
-		flags = parse_enum_option_string_prefix<const wchar_t*, VariableFlags>
+		const VariableFlags flags = parse_enum_option_string_prefix<const wchar_t*, VariableFlags>
 			(VariableFlagNames, name.c_str(), &name_pos);
 
 		if (!(flags & VariableFlags::GLOBAL))
@@ -148,34 +175,9 @@ void ParseConstantsSection(const IniFloatInitializer parse_float)
 			continue;
 		}
 
-		name = name_pos;
-
-		if (!xxmi::valid_variable_name(name)) {
-			if (policy.warn)
-				policy.warn(L"Illegal Global Variable Name: \"" + name + L"\"\n - [Constants] @ [" + *ini_namespace + L"]\n");
-			continue;
-		}
-
-		if (!ini_namespace->empty())
-			name = xxmi::get_namespaced_var_name_lower(name, ini_namespace);
-
-		// Initialisation is Optional and Deferred until the Command List is Run.
-		// If the Initialiser is Present and Simple.
-		float fval = 0.0f;
-		if (!val->empty())
-		{
-			if (!parse_float(L"Constants", key->c_str(), *val, fval, true, ini_namespace))
-				continue;
-		}
-
-		if (!RegisterGlobalVariable(name, fval, flags)) {
-			if (policy.warn)
-				policy.warn(L"Redeclaration of " + name + L"\n - [Constants] @ [" + *ini_namespace + L"]\n");
-			continue;
-		}
-
 		// Global Entries are Intentionally not Copied into the Compacted Vector,
 		// so they will not be Processed during the Second Pass.
+		declare_global(entry, name_pos, flags, parse_float, policy);
 	}
 
 	// Remove the Trailing Entries left behind by the Compacting Pass.

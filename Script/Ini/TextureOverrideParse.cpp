@@ -120,6 +120,99 @@ static bool parse_fuzzy_field_name(const wchar_t **ptr, FuzzyMatchOperandType *f
 	return ret;
 }
 
+// operator. Make sure to check <= before < because of overlapping prefix:
+static void parse_fuzzy_operator(const wchar_t **ptr, FuzzyMatch *matcher)
+{
+	if (!wcsncmp(*ptr, L"<=", 2)) {
+		matcher->op = FuzzyMatchOp::LESS_EQUAL;
+		*ptr += 2;
+	} else if (!wcsncmp(*ptr, L">=", 2)) {
+		matcher->op = FuzzyMatchOp::GREATER_EQUAL;
+		*ptr += 2;
+	} else if (!wcsncmp(*ptr, L"=", 1)) {
+		matcher->op = FuzzyMatchOp::EQUAL;
+		(*ptr)++;
+	} else if (!wcsncmp(*ptr, L"!", 1)) {
+		matcher->op = FuzzyMatchOp::NOT_EQUAL;
+		(*ptr)++;
+	} else if (!wcsncmp(*ptr, L"<", 1)) {
+		matcher->op = FuzzyMatchOp::LESS;
+		(*ptr)++;
+	} else if (!wcsncmp(*ptr, L">", 1)) {
+		matcher->op = FuzzyMatchOp::GREATER;
+		(*ptr)++;
+	} else {
+		matcher->op = FuzzyMatchOp::EQUAL;
+	}
+}
+
+// "* numerator" or "* field_name [ * numerator ]" after the first field name.
+static bool parse_fuzzy_numerator(const wchar_t **ptr, FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy)
+{
+	int len;
+
+	if (**ptr != L'*')
+		return true;
+
+	int ret = ScanNumbers(++*ptr, L"%u%n", &matcher->numerator, &len);
+
+	if (ret != 0 && ret != EOF) {
+		*ptr += len;
+		return true;
+	}
+
+	// No numerator (yet?). Check for 2nd named field?
+	// In RE7: 'match_byte_width = res_width * res_height'
+	if (!parse_fuzzy_field_name(ptr, &matcher->rhs_type2)) {
+		parse_fuzzy_numeric_match_expression_error(*ptr, policy);
+		return false;
+	}
+
+	// numerator?
+	if (**ptr == L'*') {
+		ret = ScanNumbers(++*ptr, L"%u%n", &matcher->numerator, &len);
+
+		if (ret == 0 || ret == EOF) {
+			parse_fuzzy_numeric_match_expression_error(*ptr, policy);
+			return false;
+		}
+		*ptr += len;
+	}
+
+	return true;
+}
+
+// An optional "/ divider", after which nothing may follow.
+static bool parse_fuzzy_denominator(const wchar_t **ptr, FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy)
+{
+	int len;
+
+	if (**ptr == L'/') {
+		const int ret = ScanNumbers(++*ptr, L"%u%n", &matcher->denominator, &len);
+
+		if (ret == 0 || ret == EOF) {
+			parse_fuzzy_numeric_match_expression_error(*ptr, policy);
+			return false;
+		}
+
+		if (matcher->denominator == 0) {
+			matcher->denominator = 1;
+			policy.warn(wstring(L"Denominator is zero: ") + *ptr + L"\n");
+
+			return true;
+		}
+
+		*ptr += len;
+	}
+
+	if (**ptr) {
+		parse_fuzzy_numeric_match_expression_error(*ptr, policy);
+		return false;
+	}
+
+	return true;
+}
+
 void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy)
 {
 	const wchar_t *ptr = setting;
@@ -136,28 +229,7 @@ void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matche
 	// That should be enough to match most things we need, including aspect ratios, downsampled resources, etc.
 	// We can add a full expression parser later if we really want.
 
-	// operator. Make sure to check <= before < because of overlapping prefix:
-	if (!wcsncmp(ptr, L"<=", 2)) {
-		matcher->op = FuzzyMatchOp::LESS_EQUAL;
-		ptr += 2;
-	} else if (!wcsncmp(ptr, L">=", 2)) {
-		matcher->op = FuzzyMatchOp::GREATER_EQUAL;
-		ptr += 2;
-	} else if (!wcsncmp(ptr, L"=", 1)) {
-		matcher->op = FuzzyMatchOp::EQUAL;
-		ptr++;
-	} else if (!wcsncmp(ptr, L"!", 1)) {
-		matcher->op = FuzzyMatchOp::NOT_EQUAL;
-		ptr++;
-	} else if (!wcsncmp(ptr, L"<", 1)) {
-		matcher->op = FuzzyMatchOp::LESS;
-		ptr++;
-	} else if (!wcsncmp(ptr, L">", 1)) {
-		matcher->op = FuzzyMatchOp::GREATER;
-		ptr++;
-	} else {
-		matcher->op = FuzzyMatchOp::EQUAL;
-	}
+	parse_fuzzy_operator(&ptr, matcher);
 
 	// whitespace
 	for (; *ptr == L' '; ptr++);
@@ -172,51 +244,73 @@ void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matche
 	if (!parse_fuzzy_field_name(&ptr, &matcher->rhs_type1))
 		return parse_fuzzy_numeric_match_expression_error(ptr, policy);
 
-	// numerator
-	if (*ptr == L'*') {
-		ret = ScanNumbers(++ptr, L"%u%n", &matcher->numerator, &len);
-
-		if (ret != 0 && ret != EOF) {
-			ptr += len;
-		} else {
-			// No numerator (yet?). Check for 2nd named field?
-			// In RE7: 'match_byte_width = res_width * res_height'
-			if (!parse_fuzzy_field_name(&ptr, &matcher->rhs_type2))
-				return parse_fuzzy_numeric_match_expression_error(ptr, policy);
-
-			// numerator?
-			if (*ptr == L'*') {
-				ret = ScanNumbers(++ptr, L"%u%n", &matcher->numerator, &len);
-
-				if (ret == 0 || ret == EOF)
-					return parse_fuzzy_numeric_match_expression_error(ptr, policy);
-				ptr += len;
-			}
-		}
-	}
+	if (!parse_fuzzy_numerator(&ptr, matcher, policy))
+		return;
 
 	// whitespace
 	for (; *ptr == L' '; ptr++);
 
-	// denominator
-	if (*ptr == L'/') {
-		ret = ScanNumbers(++ptr, L"%u%n", &matcher->denominator, &len);
+	parse_fuzzy_denominator(&ptr, matcher, policy);
+}
 
-		if (ret == 0 || ret == EOF)
-			return parse_fuzzy_numeric_match_expression_error(ptr, policy);
+// Handle buffer resize aka vertex limit raise feature; false when the override must be skipped.
+static bool parse_buffer_resize(const wchar_t *id, TextureOverride *override, const TextureOverrideParsePolicy &policy)
+{
+	bool found;
 
-		if (matcher->denominator == 0) {
-			matcher->denominator = 1;
-			policy.warn(wstring(L"Denominator is zero: ") + ptr + L"\n");
-
-			return;
+	const int override_vertex_count = GetIniInt(id, L"override_vertex_count", -1, &found);
+	if (override_vertex_count > 0) {
+		// Ensure that stride is specified.
+		const int override_byte_stride = GetIniInt(id, L"override_byte_stride", -1, nullptr);
+		if (override_byte_stride <= 0) {
+			policy.dire(L"Failed to detect stride for override_vertex_count=" + std::to_wstring(override_vertex_count)
+				+ L", please set override_byte_stride!\n - [" + override->ini_section + L"]\n");
+			return false;
 		}
+		// Override buffer size according to section params.
+		override->override_byte_width = override_byte_stride * override_vertex_count;
 
-		ptr += len;
+		// Handle UAV resize
+		const int uav_byte_stride = GetIniInt(id, L"uav_byte_stride", -1, &found);
+		if (uav_byte_stride > 0) {
+			// Use StructureByteStride override (useful when actual buffer stride is different from the one declared by a game)
+			override->override_num_elements = override_vertex_count * override_byte_stride / uav_byte_stride;
+		} else {
+			// Use VertexCount override
+			override->override_num_elements = override_vertex_count;
+		}
+	} else if (wcsstr(override->ini_section.c_str(), L"VertexLimitRaise") != 0) {
+		// Fall back to ~8MB buffer to mimic original GIMI behaviour if `VertexLimitRaise` keyword is found in the section header.
+		override->override_byte_width = 8800000;
+	} else {
+		// Do not override original buffer size.
+		override->override_byte_width = -1;
 	}
 
-	if (*ptr)
-		return parse_fuzzy_numeric_match_expression_error(ptr, policy);
+	return true;
+}
+
+static void parse_iterations(const wchar_t *id, TextureOverride *override, const TextureOverrideParsePolicy &policy)
+{
+	wchar_t setting[INI_SETTINGS_BUFFER];
+
+	if (!GetIniString(id, L"Iteration", 0, setting, INI_SETTINGS_BUFFER))
+		return;
+
+	// TODO: This supports more iterations than the
+	// ShaderOverride iteration parameter, and it's not clear why there is a difference.
+	// This seems like the better way, but should change it to use my list parsing code,
+	// rather than hard coding a maximum of 10 supported iterations.
+	override->iterations.clear();
+	override->iterations.push_back(0);
+	int values[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+	ScanNumbers(setting, L"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", values + 0, values + 1, values + 2, values + 3, values + 4, values + 5, values + 6, values + 7, values + 8, values + 9);
+	for (int j = 0; j < 10; ++j)
+	{
+		if (values[j] <= 0) break;
+		override->iterations.push_back(values[j]);
+		policy.log(L"  Iteration=" + std::to_wstring(values[j]) + L"\n");
+	}
 }
 
 bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy)
@@ -236,56 +330,10 @@ bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bo
 	override->width_multiply = GetIniFloat(id, L"width_multiply", 1.0f, nullptr);
 	override->height_multiply = GetIniFloat(id, L"height_multiply", 1.0f, nullptr);
 
-	if (allow_buffer_resize) 
-	{
-		// Handle buffer resize aka vertex limit raise feature.
-		const int override_vertex_count = GetIniInt(id, L"override_vertex_count", -1, &found);
-		if (override_vertex_count > 0) {
-			// Ensure that stride is specified.
-			const int override_byte_stride = GetIniInt(id, L"override_byte_stride", -1, nullptr);
-			if (override_byte_stride <= 0) {
-				policy.dire(L"Failed to detect stride for override_vertex_count=" + std::to_wstring(override_vertex_count)
-					+ L", please set override_byte_stride!\n - [" + override->ini_section + L"]\n");
-				return false;
-			}
-			// Override buffer size according to section params.
-			override->override_byte_width = override_byte_stride * override_vertex_count;
+	if (allow_buffer_resize && !parse_buffer_resize(id, override, policy))
+		return false;
 
-			// Handle UAV resize
-			const int uav_byte_stride = GetIniInt(id, L"uav_byte_stride", -1, &found);
-			if (uav_byte_stride > 0) {
-				// Use StructureByteStride override (useful when actual buffer stride is different from the one declared by a game)
-				override->override_num_elements = override_vertex_count * override_byte_stride / uav_byte_stride;
-			} else {
-				// Use VertexCount override
-				override->override_num_elements = override_vertex_count;
-			}
-		} else if (wcsstr(override->ini_section.c_str(), L"VertexLimitRaise") != 0) {
-			// Fall back to ~8MB buffer to mimic original GIMI behaviour if `VertexLimitRaise` keyword is found in the section header.
-			override->override_byte_width = 8800000;
-		} else {
-			// Do not override original buffer size.
-			override->override_byte_width = -1;
-		}
-	}
-	
-	if (GetIniString(id, L"Iteration", 0, setting, INI_SETTINGS_BUFFER))
-	{
-		// TODO: This supports more iterations than the
-		// ShaderOverride iteration parameter, and it's not clear why there is a difference.
-		// This seems like the better way, but should change it to use my list parsing code,
-		// rather than hard coding a maximum of 10 supported iterations.
-		override->iterations.clear();
-		override->iterations.push_back(0);
-		int id[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-		ScanNumbers(setting, L"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", id + 0, id + 1, id + 2, id + 3, id + 4, id + 5, id + 6, id + 7, id + 8, id + 9);
-		for (int j = 0; j < 10; ++j)
-		{
-			if (id[j] <= 0) break;
-			override->iterations.push_back(id[j]);
-			policy.log(L"  Iteration=" + std::to_wstring(id[j]) + L"\n");
-		}
-	}
+	parse_iterations(id, override, policy);
 
 	override->filter_index = GetIniFloat(id, L"filter_index", FLT_MAX, nullptr);
 

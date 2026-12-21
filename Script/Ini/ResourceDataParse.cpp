@@ -272,6 +272,106 @@ static void ConstructInitialDataString(CustomResourceDesc &resource, const std::
 	}
 }
 
+// One initial data format per case; the cases only differ in the element type and normalisation.
+static void construct_initial_data_for_format(CustomResourceDesc &resource, std::istringstream *tokens, const ResourceDataFormat format,
+		const std::string &token, const wchar_t *section, const ResourceDataWarning warn_narrow)
+{
+	switch (format) {
+	case ResourceDataFormat::R32G32B32A32_FLOAT:
+	case ResourceDataFormat::R32G32B32_FLOAT:
+	case ResourceDataFormat::R32G32_FLOAT:
+	case ResourceDataFormat::D32_FLOAT:
+	case ResourceDataFormat::R32_FLOAT:
+		ConstructInitialData<float>(resource, tokens, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R32G32B32A32_UINT:
+	case ResourceDataFormat::R32G32B32_UINT:
+	case ResourceDataFormat::R32G32_UINT:
+	case ResourceDataFormat::R32_UINT:
+		ConstructInitialData<unsigned int>(resource, tokens, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R32G32B32A32_SINT:
+	case ResourceDataFormat::R32G32B32_SINT:
+	case ResourceDataFormat::R32G32_SINT:
+	case ResourceDataFormat::R32_SINT:
+		ConstructInitialData<signed int>(resource, tokens, warn_narrow);
+		break;
+
+	// TODO: 16-bit floats:
+	// case ResourceDataFormat::R16G16B16A16_FLOAT:
+	// case ResourceDataFormat::R16G16_FLOAT:
+	// case ResourceDataFormat::R16_FLOAT:
+	// 	break;
+
+	case ResourceDataFormat::R16G16B16A16_UNORM:
+	case ResourceDataFormat::R16G16_UNORM:
+	case ResourceDataFormat::D16_UNORM:
+	case ResourceDataFormat::R16_UNORM:
+		ConstructInitialDataNorm(resource, tokens, 2, false, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R16G16B16A16_SNORM:
+	case ResourceDataFormat::R16G16_SNORM:
+	case ResourceDataFormat::R16_SNORM:
+		ConstructInitialDataNorm(resource, tokens, 2, true, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R16G16B16A16_UINT:
+	case ResourceDataFormat::R16G16_UINT:
+	case ResourceDataFormat::R16_UINT:
+		ConstructInitialData<unsigned short>(resource, tokens, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R16G16B16A16_SINT:
+	case ResourceDataFormat::R16G16_SINT:
+	case ResourceDataFormat::R16_SINT:
+		ConstructInitialData<signed short>(resource, tokens, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R8G8B8A8_UNORM:
+	case ResourceDataFormat::R8G8B8A8_UNORM_SRGB:
+	case ResourceDataFormat::R8G8_UNORM:
+	case ResourceDataFormat::R8_UNORM:
+	case ResourceDataFormat::A8_UNORM:
+	case ResourceDataFormat::R8G8_B8G8_UNORM:
+	case ResourceDataFormat::G8R8_G8B8_UNORM:
+	case ResourceDataFormat::B8G8R8A8_UNORM:
+	case ResourceDataFormat::B8G8R8A8_UNORM_SRGB:
+	// TODO: Not positive if I want to auto-expand the unused field to 0,
+	// or parse it like the A8 versions. Putting off the decision:
+	//	case ResourceDataFormat::B8G8R8X8_UNORM:
+	//	case ResourceDataFormat::B8G8R8X8_UNORM_SRGB:
+		ConstructInitialDataNorm(resource, tokens, 1, false, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R8G8B8A8_SNORM:
+	case ResourceDataFormat::R8G8_SNORM:
+	case ResourceDataFormat::R8_SNORM:
+		ConstructInitialDataNorm(resource, tokens, 1, true, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R8G8B8A8_UINT:
+	case ResourceDataFormat::R8G8_UINT:
+	case ResourceDataFormat::R8_UINT:
+		ConstructInitialData<unsigned char>(resource, tokens, warn_narrow);
+		break;
+
+	case ResourceDataFormat::R8G8B8A8_SINT:
+	case ResourceDataFormat::R8G8_SINT:
+	case ResourceDataFormat::R8_SINT:
+		ConstructInitialData<signed char>(resource, tokens, warn_narrow);
+		break;
+
+	// TODO: case ResourceDataFormat::R1_UNORM:
+
+	default:
+		warn_narrow_value(L"Unsupported format ", token, L" for specifying initial data\n - [" + std::wstring(section) + L"]\n");
+		return;
+	}
+}
+
 }
 
 void ParseResourceInitialData(CustomResourceDesc &resource, const wchar_t *section, DxgiFormatCode &runtime_format, const ResourceDataWarning warn_narrow)
@@ -317,100 +417,7 @@ void ParseResourceInitialData(CustomResourceDesc &resource, const wchar_t *secti
 		tokens.seekg(0);
 	}
 
-	switch (format) {
-	case ResourceDataFormat::R32G32B32A32_FLOAT:
-	case ResourceDataFormat::R32G32B32_FLOAT:
-	case ResourceDataFormat::R32G32_FLOAT:
-	case ResourceDataFormat::D32_FLOAT:
-	case ResourceDataFormat::R32_FLOAT:
-		ConstructInitialData<float>(resource, &tokens, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R32G32B32A32_UINT:
-	case ResourceDataFormat::R32G32B32_UINT:
-	case ResourceDataFormat::R32G32_UINT:
-	case ResourceDataFormat::R32_UINT:
-		ConstructInitialData<unsigned int>(resource, &tokens, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R32G32B32A32_SINT:
-	case ResourceDataFormat::R32G32B32_SINT:
-	case ResourceDataFormat::R32G32_SINT:
-	case ResourceDataFormat::R32_SINT:
-		ConstructInitialData<signed int>(resource, &tokens, warn_narrow);
-		break;
-
-	// TODO: 16-bit floats:
-	// case ResourceDataFormat::R16G16B16A16_FLOAT:
-	// case ResourceDataFormat::R16G16_FLOAT:
-	// case ResourceDataFormat::R16_FLOAT:
-	// 	break;
-
-	case ResourceDataFormat::R16G16B16A16_UNORM:
-	case ResourceDataFormat::R16G16_UNORM:
-	case ResourceDataFormat::D16_UNORM:
-	case ResourceDataFormat::R16_UNORM:
-		ConstructInitialDataNorm(resource, &tokens, 2, false, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R16G16B16A16_SNORM:
-	case ResourceDataFormat::R16G16_SNORM:
-	case ResourceDataFormat::R16_SNORM:
-		ConstructInitialDataNorm(resource, &tokens, 2, true, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R16G16B16A16_UINT:
-	case ResourceDataFormat::R16G16_UINT:
-	case ResourceDataFormat::R16_UINT:
-		ConstructInitialData<unsigned short>(resource, &tokens, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R16G16B16A16_SINT:
-	case ResourceDataFormat::R16G16_SINT:
-	case ResourceDataFormat::R16_SINT:
-		ConstructInitialData<signed short>(resource, &tokens, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R8G8B8A8_UNORM:
-	case ResourceDataFormat::R8G8B8A8_UNORM_SRGB:
-	case ResourceDataFormat::R8G8_UNORM:
-	case ResourceDataFormat::R8_UNORM:
-	case ResourceDataFormat::A8_UNORM:
-	case ResourceDataFormat::R8G8_B8G8_UNORM:
-	case ResourceDataFormat::G8R8_G8B8_UNORM:
-	case ResourceDataFormat::B8G8R8A8_UNORM:
-	case ResourceDataFormat::B8G8R8A8_UNORM_SRGB:
-	// TODO: Not positive if I want to auto-expand the unused field to 0,
-	// or parse it like the A8 versions. Putting off the decision:
-	//	case ResourceDataFormat::B8G8R8X8_UNORM:
-	//	case ResourceDataFormat::B8G8R8X8_UNORM_SRGB:
-		ConstructInitialDataNorm(resource, &tokens, 1, false, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R8G8B8A8_SNORM:
-	case ResourceDataFormat::R8G8_SNORM:
-	case ResourceDataFormat::R8_SNORM:
-		ConstructInitialDataNorm(resource, &tokens, 1, true, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R8G8B8A8_UINT:
-	case ResourceDataFormat::R8G8_UINT:
-	case ResourceDataFormat::R8_UINT:
-		ConstructInitialData<unsigned char>(resource, &tokens, warn_narrow);
-		break;
-
-	case ResourceDataFormat::R8G8B8A8_SINT:
-	case ResourceDataFormat::R8G8_SINT:
-	case ResourceDataFormat::R8_SINT:
-		ConstructInitialData<signed char>(resource, &tokens, warn_narrow);
-		break;
-
-	// TODO: case ResourceDataFormat::R1_UNORM:
-
-	default:
-		warn_narrow_value(L"Unsupported format ", token, L" for specifying initial data\n - [" + std::wstring(section) + L"]\n");
-		return;
-	}
+	construct_initial_data_for_format(resource, &tokens, format, token, section, warn_narrow);
 }
 
 }

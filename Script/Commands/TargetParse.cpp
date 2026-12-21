@@ -198,10 +198,13 @@ private:
 	IniParserResult ParseMember(const wchar_t *&target, size_t &length, wstring &temp_target);
 	IniParserResult ParseCustomResource(const wchar_t *&target, size_t length);
 	IniParserResult ParsePool(const wchar_t *&target, size_t length, bool is_source);
+	IniParserResult SplitPoolTarget(const wchar_t *target, size_t length, wstring &pool_id, wstring &pool_index_text);
+	IniParserResult ParsePoolIndex(const wstring &pool_index_text, bool is_source);
 	IniParserResult ParseStaticPoolIndex(const wstring &index_text, bool is_source);
 	IniParserResult ParseDynamicPoolIndex(const wstring &index_text);
 	bool ParseRangeBounds(const wstring &text, size_t colon);
 	IniParserResult ParseSlotExpression(std::wstring_view text);
+	IniParserResult ParseSlotBrackets(const wstring &inner, bool range_allowed);
 	IniParserResult ParsePipelineSlot(const wchar_t *&target, size_t length, bool is_source);
 };
 
@@ -392,14 +395,10 @@ bool ResourceTargetParser::ParseRangeBounds(const wstring &text, const size_t co
 	return true;
 }
 
-IniParserResult ResourceTargetParser::ParsePool(const wchar_t *&target, size_t length, bool is_source)
+// Splits "Pool[index]" into the pool name and the text in the brackets;
+// a bare name also fixes the evaluation mode that the prefix implies.
+IniParserResult ResourceTargetParser::SplitPoolTarget(const wchar_t *target, size_t length, wstring &pool_id, wstring &pool_index_text)
 {
-	if (length < 5 || wcsncmp(target, L"pool", 4))
-		return IniParserResult::TOKEN_NOT_FOUND;
-
-	wstring pool_id;
-	wstring pool_index_text;
-
 	if (target[length - 1] == L']')
 	{
 		// Parse PoolName[$id] or PoolName[0]
@@ -433,6 +432,21 @@ IniParserResult ResourceTargetParser::ParsePool(const wchar_t *&target, size_t l
 		pool_id = wstring(target);
 	}
 
+	return IniParserResult::TOKEN_FOUND;
+}
+
+IniParserResult ResourceTargetParser::ParsePool(const wchar_t *&target, size_t length, bool is_source)
+{
+	if (length < 5 || wcsncmp(target, L"pool", 4))
+		return IniParserResult::TOKEN_NOT_FOUND;
+
+	wstring pool_id;
+	wstring pool_index_text;
+
+	const IniParserResult split = SplitPoolTarget(target, length, pool_id, pool_index_text);
+	if (split != IniParserResult::TOKEN_FOUND)
+		return split;
+
 	if (!pool_id.empty()) {
 		m_out.pool = FindBySectionName(m_environment, pool_id, m_ini_namespace, nullptr,
 				[this](const wstring &name) { return m_environment.FindPool(name); });
@@ -442,6 +456,12 @@ IniParserResult ResourceTargetParser::ParsePool(const wchar_t *&target, size_t l
 	if (m_out.pool == nullptr)
 		return IniParserResult::SYNTAX_ERROR;
 
+	return ParsePoolIndex(pool_index_text, is_source);
+}
+
+// The part of a pool target after the bracket text: whole pool, range or one element.
+IniParserResult ResourceTargetParser::ParsePoolIndex(const wstring &pool_index_text, const bool is_source)
+{
 	// No pool index specified, treat target as non-evaluatable pool.
 	if (pool_index_text.empty()) {
 		m_spec.type = ResourceCopyTargetType::POOL;
@@ -569,6 +589,12 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 
 	wstring inner(text.substr(open + 1, text.size() - open - 2));
 
+	return ParseSlotBrackets(inner, info->range_allowed);
+}
+
+// The text between the brackets of a slot: a filter, one expression or a range of two.
+IniParserResult ResourceTargetParser::ParseSlotBrackets(const wstring &inner, const bool range_allowed)
+{
 	ParsedFilterTarget filter;
 
 	if (ParseFilterTarget(inner.c_str(), false, m_ini_namespace, m_scope, m_environment, &filter)) {
@@ -589,7 +615,7 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 		return IniParserResult::TOKEN_FOUND;
 	}
 
-	if (!info->range_allowed || m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE)
+	if (!range_allowed || m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE)
 		return IniParserResult::SYNTAX_ERROR;
 
 	if (!ParseRangeBounds(inner, colon))

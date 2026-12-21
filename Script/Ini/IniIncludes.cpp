@@ -83,6 +83,75 @@ namespace xxmi {
 
 using std::wstring;
 
+using IncludeCallback = std::function<void(const wstring &)>;
+
+// Returns false for a key that is not an include key.
+static bool run_include_key(const wstring &key, const wstring &rel_path,
+		const IncludeCallback &include_file, const IncludeCallback &include_recursive)
+{
+	switch (key.size())
+	{
+	case 7: // include
+		if (!wcscmp(key.c_str(), L"include")) {
+			include_file(rel_path);
+			return true;
+		}
+		break;
+
+	case 11: // user_config
+		if (!wcscmp(key.c_str(), L"user_config")) {
+			// Read by the caller before consuming the Include sections.
+			return true;
+		}
+		break;
+
+	case 17: // include_recursive / exclude_recursive
+		if (key.c_str()[0] == L'i') {
+			if (!wcscmp(key.c_str(), L"include_recursive")) {
+				include_recursive(rel_path);
+				return true;
+			}
+		}
+		else if (key.c_str()[0] == L'e') {
+			if (!wcscmp(key.c_str(), L"exclude_recursive")) {
+				// Compiled by the caller before consuming the Include sections.
+				return true;
+			}
+		}
+		break;
+	}
+
+	return false;
+}
+
+static void parse_include_section(const wstring &section_id, const wstring &namespace_path, const IniSectionVector &section,
+		std::unordered_set<wstring> &seen, const IncludeCallback &include_file, const IncludeCallback &include_recursive,
+		void (*log_info)(const wstring &), void (*warn)(const wstring &))
+{
+	for (const IniLine &entry : section) {
+		const wstring &key = entry.first;
+		const wstring &val = entry.second;
+
+		log_info(L"  " + key + L"=" + val + L"\n");
+
+		const wstring rel_path = namespace_path + val;
+
+		// This is not a strong protection against including the same file multiple times,
+		// but it is intended to ensure that this do while loop will eventually terminate.
+		if (seen.count(rel_path)) {
+			warn(L"File included multiple times: " + rel_path + L"\n - [" + section_id + L"]\n");
+			continue;
+		}
+
+		seen.insert(rel_path);
+
+		if (run_include_key(key, rel_path, include_file, include_recursive))
+			continue;
+
+		warn(L"Unrecognised entry: " + key + L"=" + val + L"\n - [" + section_id + L"] @ [" + namespace_path + L"]\n");
+	}
+}
+
 void ParseIncludedIniFiles(IniSections &sections,
 		const std::function<void(const wstring &)> &include_file,
 		const std::function<void(const wstring &)> &include_recursive,
@@ -90,12 +159,8 @@ void ParseIncludedIniFiles(IniSections &sections,
 {
 	IniSections include_sections;
 	IniSections::iterator lower, upper, i;
-	const wstring *section_id;
-	IniSectionVector *section = nullptr;
-	IniSectionVector::iterator entry;
-	wstring *key, *val;
 	std::unordered_set<wstring> seen;
-	wstring namespace_path, rel_path;
+	wstring namespace_path;
 
 	do {
 		// To safely allow included files to include more files,
@@ -109,64 +174,12 @@ void ParseIncludedIniFiles(IniSections &sections,
 		sections.erase(lower, upper);
 
 		for (i = include_sections.begin(); i != include_sections.end(); i++) {
-			section_id = &i->first;
+			const wstring *section_id = &i->first;
 			log_info(L"[" + *section_id + L"]\n");
 
 			xxmi::get_namespaced_section_path(&include_sections, section_id->c_str(), &namespace_path);
 
-			section = &i->second.kv_vec;
-
-			for (entry = section->begin(); entry < section->end(); entry++) {
-				key = &entry->first;
-				val = &entry->second;
-
-				log_info(L"  " + *key + L"=" + *val + L"\n");
-
-				rel_path = namespace_path + *val;
-
-				// This is not a strong protection against including the same file multiple times,
-				// but it is intended to ensure that this do while loop will eventually terminate.
-				if (seen.count(rel_path)) {
-					warn(L"File included multiple times: " + rel_path + L"\n - [" + *section_id + L"]\n");
-					continue;
-				}
-
-				seen.insert(rel_path);
-
-				switch (key->size())
-				{
-				case 7: // include
-					if (!wcscmp(key->c_str(), L"include")) {
-						include_file(rel_path);
-						continue;
-					}
-					break;
-
-				case 11: // user_config
-					if (!wcscmp(key->c_str(), L"user_config")) {
-						// Read by the caller before consuming the Include sections.
-						continue;
-					}
-					break;
-
-				case 17: // include_recursive / exclude_recursive
-					if (key->c_str()[0] == L'i') {
-						if (!wcscmp(key->c_str(), L"include_recursive")) {
-							include_recursive(rel_path);
-							continue;
-						}
-					}
-					else if (key->c_str()[0] == L'e') {
-						if (!wcscmp(key->c_str(), L"exclude_recursive")) {
-							// Compiled by the caller before consuming the Include sections.
-							continue;
-						}
-					}
-					break;
-				}
-
-				warn(L"Unrecognised entry: " + *key + L"=" + *val + L"\n - [" + *section_id + L"] @ [" + namespace_path + L"]\n");
-			}
+			parse_include_section(*section_id, namespace_path, i->second.kv_vec, seen, include_file, include_recursive, log_info, warn);
 		}
 	} while (!include_sections.empty());
 }
