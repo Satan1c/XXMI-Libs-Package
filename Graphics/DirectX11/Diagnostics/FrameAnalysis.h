@@ -181,7 +181,7 @@ private:
 	const wchar_t* dedupe_tex2d_filename(ID3D11Texture2D *resource,
 			D3D11_TEXTURE2D_DESC *desc, wchar_t *dedupe_filename,
 			size_t size, const wchar_t *traditional_filename, DXGI_FORMAT format);
-	void dedupe_buf_filename(ID3D11Buffer *resource,
+	bool dedupe_buf_filename(ID3D11Buffer *resource,
 			D3D11_BUFFER_DESC *orig_desc,
 			D3D11_MAPPED_SUBRESOURCE *map,
 			wchar_t *dedupe_filename, size_t size);

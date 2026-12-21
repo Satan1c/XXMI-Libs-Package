@@ -1243,6 +1243,21 @@ static BOOL CreateDeferredFADirectory(LPCWSTR path)
 	return TRUE;
 }
 
+// False, with a warning, when the deduped file does not fit in the buffer or the Win32 path limit.
+static bool join_deduped_path(wchar_t *out, const size_t size, const wchar_t *dir, const wstring &leaf)
+{
+	// An empty directory means get_deduped_dir already warned that the directory itself is too long.
+	if (!dir[0])
+		return false;
+
+	const wstring path = wstring(dir) + L"\\" + leaf;
+	if (path.size() >= size || !check_path_length(path, L"a deduped frame analysis file"))
+		return false;
+
+	wcscpy_s(out, size, path.c_str());
+	return true;
+}
+
 void FrameAnalysisContext::get_deduped_dir(wchar_t *path, size_t size)
 {
 	if (analyse_options & FrameAnalysisOptions::SHARE_DEDUPED) {
@@ -1479,14 +1494,17 @@ const wchar_t* FrameAnalysisContext::dedupe_tex2d_filename(ID3D11Texture2D *reso
 		format = orig_desc->Format;
 
 	get_deduped_dir(dedupe_dir, MAX_PATH);
-	_snwprintf_s(dedupe_filename, size, size, L"%ls\\%08x-%S.XXX", dedupe_dir, hash, TexFormatStr(format));
+	wchar_t leaf[PATH_CAPACITY];
+	_snwprintf_s(leaf, _TRUNCATE, L"%08x-%S.XXX", hash, TexFormatStr(format));
+	if (!join_deduped_path(dedupe_filename, size, dedupe_dir, leaf))
+		goto err;
 
 	return dedupe_filename;
 err:
 	return traditional_filename;
 }
 
-void FrameAnalysisContext::dedupe_buf_filename(ID3D11Buffer *resource,
+bool FrameAnalysisContext::dedupe_buf_filename(ID3D11Buffer *resource,
 		D3D11_BUFFER_DESC *orig_desc, D3D11_MAPPED_SUBRESOURCE *map,
 		wchar_t *dedupe_filename, size_t size)
 {
@@ -1512,7 +1530,10 @@ void FrameAnalysisContext::dedupe_buf_filename(ID3D11Buffer *resource,
 	hash = crc32c_hw(hash, orig_desc, sizeof(D3D11_BUFFER_DESC));
 
 	get_deduped_dir(dedupe_dir, MAX_PATH);
-	_snwprintf_s(dedupe_filename, size, size, L"%ls\\%08x.XXX", dedupe_dir, hash);
+	wchar_t leaf[PATH_CAPACITY];
+	_snwprintf_s(leaf, _TRUNCATE, L"%08x.XXX", hash);
+
+	return join_deduped_path(dedupe_filename, size, dedupe_dir, leaf);
 }
 
 void FrameAnalysisContext::rotate_deduped_file(const wchar_t *dedupe_filename)
@@ -2120,7 +2141,8 @@ void FrameAnalysisContext::DumpBufferImmediateCtx(ID3D11Buffer *staging, D3D11_B
 		return;
 	}
 
-	dedupe_buf_filename(staging, orig_desc, &map, bin_filename, MAX_PATH);
+	if (!dedupe_buf_filename(staging, orig_desc, &map, bin_filename, MAX_PATH))
+		goto out_unmap;
 
 	ext = filename.find_last_of(L'.');
 	bin_ext = wcsrchr(bin_filename, L'.');
