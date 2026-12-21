@@ -11,7 +11,7 @@
 
 // Creates a CPU-readable snapshot of the buffer contents and stores it in handle_info->cached_data.
 // The snapshot is taken through a staging resource so the GPU buffer can be safely read by the CPU.
-static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, ResourceHandleInfo* handle_info)
+static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer)
 {
 	// WARNING: Everything below may cause GPU/CPU sync and stall.
 	// This is the slow path and should be rare.
@@ -72,7 +72,14 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 	context->Unmap(staging, 0);
 
 	// Store a CPU copy of the entire buffer so region hashes can be computed without re-mapping the resource multiple times.
+	// The handle may have been released while the lock was dropped for the GPU readback, so look it up again.
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+	ResourceHandleInfo* handle_info = GetResourceHandleInfo(buffer);
+	if (!handle_info) {
+		LeaveCriticalSection(&G->locks.mCriticalSection);
+		free(copy);
+		return false;
+	}
 	handle_info->SetDataCache(copy, desc.ByteWidth);
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
@@ -136,7 +143,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
-			if (!CacheBufferData(context, buffer, handle_info)) {
+			if (!CacheBufferData(context, buffer)) {
 				return 0;
 			}
 		} else {
@@ -145,6 +152,11 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 			return 0;
 		}
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+		handle_info = GetResourceHandleInfo(buffer);
+		if (!handle_info) {
+			LeaveCriticalSection(&G->locks.mCriticalSection);
+			return 0;
+		}
 	}
 
 	// Pointer to the start of the requested region within the cached buffer cannot be outside of upper bound.
@@ -207,7 +219,7 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
-			if (!CacheBufferData(context, buffer, handle_info)) {
+			if (!CacheBufferData(context, buffer)) {
 				return 0;
 			}
 		}
@@ -217,6 +229,11 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 			return 0;
 		}
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+		handle_info = GetResourceHandleInfo(buffer);
+		if (!handle_info) {
+			LeaveCriticalSection(&G->locks.mCriticalSection);
+			return 0;
+		}
 	}
 
 	// Calculate the minimal buffer size required to fit requested X Y Z offsets.
