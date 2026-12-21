@@ -38,7 +38,7 @@ INCLUDE_DIRS = [
 # Longest prefix wins, so Core/Logging stays common inside Core.
 LAYER_DIRS = {
     "Common": "common",
-    # Logging is includable from every layer, as Common/log.h was.
+    # Logging is includable from every layer, like Common/log.h.
     "Core/Logging": "common",
     "Core": "core",
     "Script": "script",
