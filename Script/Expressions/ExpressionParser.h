@@ -20,7 +20,7 @@ struct ExpressionParseResult {
 // Parses an arithmetic expression into an evaluable tree.
 // Operand names (variables, keywords, slots) are looked up in the registry,
 // which must have been filled before the first parse.
-ExpressionParseResult ParseExpression(const std::wstring &expression, const OperandRegistry &registry, const OperandContext &context);
+ExpressionParseResult ParseExpression(const std::wstring &expression, const OperandRegistry &registry, const OperandLookupScope &context);
 
 // The float token must be a view of a null-terminated string or its suffix.
 bool ParseFloatToken(std::wstring_view input, float &out, std::size_t &length);

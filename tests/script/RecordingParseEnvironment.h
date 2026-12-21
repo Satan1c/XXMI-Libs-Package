@@ -39,7 +39,7 @@ public:
 
 // The only variables the fake registry resolves:
 // any other "$name" fails to parse, which is how a test makes an expression unparsable.
-inline std::shared_ptr<xxmi::OperandNode> ResolveFakeVariable(const std::wstring &token, const xxmi::OperandContext &)
+inline std::shared_ptr<xxmi::OperandNode> ResolveFakeVariable(const std::wstring &token, const xxmi::OperandLookupScope &)
 {
 	static const std::map<std::wstring, float> variables = {{L"$x", 2.0f}, {L"$i", 3.0f}, {L"$offset", 10.0f},
 			{L"$a", 1.0f}, {L"$b", 2.0f}, {L"$c", 3.0f}, {L"$d", 4.0f}, {L"$v", 4.0f}};

@@ -23,7 +23,7 @@ static OperandRegistry registry;
 
 static ExpressionParseResult parse(const std::wstring &expression, VariableScope *scope = nullptr)
 {
-	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = scope};
+	const OperandLookupScope context{.ini_namespace = &state.config.gDefaultNamespace, .scope = scope};
 
 	return ParseExpression(expression, registry, context);
 }
@@ -172,13 +172,13 @@ static void test_duplicate_keywords()
 	EXPECT_EQ(duplicated.duplicate_keywords().size(), static_cast<size_t>(1));
 
 	// The first registration is the one kept:
-	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
+	const OperandLookupScope context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
 	const ExpressionParseResult result = ParseExpression(L"dup", duplicated, context);
 	EXPECT_TRUE(result.node != nullptr);
 	EXPECT_TRUE(result.node->evaluate(nullptr) == 1.0f);
 }
 
-static std::shared_ptr<OperandNode> resolve_resource_target(const std::wstring &token, const OperandContext &)
+static std::shared_ptr<OperandNode> resolve_resource_target(const std::wstring &token, const OperandLookupScope &)
 {
 	if (token.compare(0, 9, L"resource\\"))
 		return nullptr;
@@ -207,7 +207,7 @@ static void test_keyword_whole_token()
 
 	VariableScope scope;
 	scope.emplace_front();
-	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = &scope};
+	const OperandLookupScope context{.ini_namespace = &state.config.gDefaultNamespace, .scope = &scope};
 	const auto evaluate = [&](const wchar_t *expression) {
 		const ExpressionParseResult result = ParseExpression(expression, nested, context);
 
@@ -319,7 +319,7 @@ int main()
 
 	// A registry nobody registered in knows no operands at all:
 	const OperandRegistry empty;
-	const OperandContext context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
+	const OperandLookupScope context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
 	EXPECT_TRUE(ParseExpression(L"time", empty, context).node == nullptr);
 
 	return 0;

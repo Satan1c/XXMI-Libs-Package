@@ -7,11 +7,10 @@
 
 namespace xxmi {
 
-// Base of the backend objects that parsers hold on to without looking inside,
-// such as custom resources, pools and filters.
-// The virtual destructor lets a parsed target own the ones the backend builds while parsing.
+// Base of every object that the graphics backend owns and scripts refer to by name.
 class BackendObject {
 public:
+	// The virtual destructor lets a parsed target own the ones the backend builds while parsing.
 	virtual ~BackendObject() = default;
 };
 
@@ -19,7 +18,7 @@ public:
 
 namespace xxmi {
 
-// A custom resource as parsers see it: they only ever ask what it must support.
+// A BackendObject that is a resource, with a name and usage flags.
 class BackendResource : public BackendObject {
 public:
 	virtual ResourceUsageFlags UsageFlags() const = 0;

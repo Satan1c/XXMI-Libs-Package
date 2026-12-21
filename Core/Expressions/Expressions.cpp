@@ -151,7 +151,7 @@ void OperandRegistry::add_keyword(const wchar_t *name, const OperandFactory fact
 	keywords.push_back(std::move(keyword));
 }
 
-std::shared_ptr<OperandNode> OperandRegistry::resolve(const OperandStage stage, const std::wstring &token, const OperandContext &context) const
+std::shared_ptr<OperandNode> OperandRegistry::resolve(const OperandStage stage, const std::wstring &token, const OperandLookupScope &context) const
 {
 	for (const OperandResolver resolver : resolvers[static_cast<size_t>(stage)]) {
 		if (auto node = resolver(token, context))

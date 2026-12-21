@@ -17,17 +17,17 @@
 namespace xxmi {
 
 // The DrawCallInfo fields the region math reads:
-struct DrawRegionInfo {
+struct DrawCallRange {
 	uint32_t VertexCount = 0;
 	uint32_t IndexCount = 0;
 	uint32_t FirstVertex = 0;
 	uint32_t FirstIndex = 0;
 };
 
-uint32_t GetVertexBufferRegionOffset(uint32_t stride, const DrawRegionInfo &call_info, uint32_t byte_offset);
-uint32_t GetIndexBufferRegionOffset(bool is_r32_uint, const DrawRegionInfo &call_info, uint32_t byte_offset);
-uint32_t GetVertexBufferRegionSize(uint32_t stride, const DrawRegionInfo &call_info);
-uint32_t GetIndexBufferRegionSize(bool is_r32_uint, const DrawRegionInfo &call_info);
+uint32_t GetVertexBufferRegionOffset(uint32_t stride, const DrawCallRange &call_info, uint32_t byte_offset);
+uint32_t GetIndexBufferRegionOffset(bool is_r32_uint, const DrawCallRange &call_info, uint32_t byte_offset);
+uint32_t GetVertexBufferRegionSize(uint32_t stride, const DrawCallRange &call_info);
+uint32_t GetIndexBufferRegionSize(bool is_r32_uint, const DrawCallRange &call_info);
 
 }
 

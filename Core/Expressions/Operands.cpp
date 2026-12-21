@@ -142,7 +142,7 @@ std::shared_ptr<OperandNode> make_core_value(const uint32_t kind)
 	return std::make_shared<CoreValueOperand>(static_cast<CoreValue>(kind));
 }
 
-std::shared_ptr<OperandNode> resolve_variable(const std::wstring &token, const OperandContext &context)
+std::shared_ptr<OperandNode> resolve_variable(const std::wstring &token, const OperandLookupScope &context)
 {
 	ScriptVariable *variable = nullptr;
 

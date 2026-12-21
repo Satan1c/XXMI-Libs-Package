@@ -44,7 +44,7 @@ std::unique_ptr<CommandListExpression> ParseCommandExpression(ParseEnvironment &
 	if (!operands)
 		return nullptr;
 
-	ExpressionParseResult result = ParseExpression(text, *operands, OperandContext{ini_namespace, scope});
+	ExpressionParseResult result = ParseExpression(text, *operands, OperandLookupScope{ini_namespace, scope});
 
 	return Finish(environment, text, result);
 }

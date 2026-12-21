@@ -896,7 +896,7 @@ public:
 	bool allowed_outside_command_list() const override { return true; }
 };
 
-std::shared_ptr<OperandNode> resolve_slot(const std::wstring &token, const OperandContext &context)
+std::shared_ptr<OperandNode> resolve_slot(const std::wstring &token, const OperandLookupScope &context)
 {
 	auto node = std::make_shared<TextureOperand>();
 
@@ -906,7 +906,7 @@ std::shared_ptr<OperandNode> resolve_slot(const std::wstring &token, const Opera
 	return node;
 }
 
-std::shared_ptr<OperandNode> resolve_target(const std::wstring &token, const OperandContext &context)
+std::shared_ptr<OperandNode> resolve_target(const std::wstring &token, const OperandLookupScope &context)
 {
 	auto node = std::make_shared<TextureOperand>();
 
@@ -916,7 +916,7 @@ std::shared_ptr<OperandNode> resolve_target(const std::wstring &token, const Ope
 	return node;
 }
 
-std::shared_ptr<OperandNode> resolve_shader(const std::wstring &token, const OperandContext &context)
+std::shared_ptr<OperandNode> resolve_shader(const std::wstring &token, const OperandLookupScope &context)
 {
 	auto node = std::make_shared<ShaderOperand>();
 
@@ -926,7 +926,7 @@ std::shared_ptr<OperandNode> resolve_shader(const std::wstring &token, const Ope
 	return node;
 }
 
-std::shared_ptr<OperandNode> resolve_resource_filter(const std::wstring &token, const OperandContext &context)
+std::shared_ptr<OperandNode> resolve_resource_filter(const std::wstring &token, const OperandLookupScope &context)
 {
 	auto node = std::make_shared<ResourceFilterOperand>();
 
@@ -936,7 +936,7 @@ std::shared_ptr<OperandNode> resolve_resource_filter(const std::wstring &token, 
 	return node;
 }
 
-std::shared_ptr<OperandNode> resolve_ini_param(const std::wstring &token, const OperandContext &)
+std::shared_ptr<OperandNode> resolve_ini_param(const std::wstring &token, const OperandLookupScope &)
 {
 	xxmi::core::IniParamRef param(0, xxmi::core::IniParamComponent::Type::X);
 
@@ -955,7 +955,7 @@ std::shared_ptr<OperandNode> make_constant(const float value)
 }
 
 // `scissor0_top`; the unindexed `scissor_top` is a plain keyword.
-std::shared_ptr<OperandNode> resolve_scissor(const std::wstring &token, const OperandContext &)
+std::shared_ptr<OperandNode> resolve_scissor(const std::wstring &token, const OperandLookupScope &)
 {
 	ScissorToken scissor;
 
@@ -965,7 +965,7 @@ std::shared_ptr<OperandNode> resolve_scissor(const std::wstring &token, const Op
 	return std::make_shared<ScissorOperand>(scissor.side, scissor.index);
 }
 
-std::shared_ptr<OperandNode> resolve_constant_keyword(const std::wstring &token, const OperandContext &)
+std::shared_ptr<OperandNode> resolve_constant_keyword(const std::wstring &token, const OperandLookupScope &)
 {
 	float value;
 

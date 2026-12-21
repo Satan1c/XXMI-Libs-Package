@@ -339,9 +339,9 @@ void ClearResourceRegionHashCache(ID3D11Resource* resource);
 // DXGI_FORMAT) at the call sites.
 namespace resource_hash_detail {
 
-inline xxmi::DrawRegionInfo ToDrawRegionInfo(const DrawCallInfo* call_info)
+inline xxmi::DrawCallRange ToDrawCallRange(const DrawCallInfo* call_info)
 {
-	xxmi::DrawRegionInfo region;
+	xxmi::DrawCallRange region;
 	region.VertexCount = call_info->VertexCount;
 	region.IndexCount = call_info->IndexCount;
 	region.FirstVertex = call_info->FirstVertex;
@@ -358,24 +358,24 @@ inline bool IsR32UintFormat(const DXGI_FORMAT format)
 
 inline UINT GetVertexBufferRegionOffset(const UINT stride, const DrawCallInfo* call_info, const UINT byte_offset)
 {
-	return xxmi::GetVertexBufferRegionOffset(stride, resource_hash_detail::ToDrawRegionInfo(call_info), byte_offset);
+	return xxmi::GetVertexBufferRegionOffset(stride, resource_hash_detail::ToDrawCallRange(call_info), byte_offset);
 }
 
 inline UINT GetIndexBufferRegionOffset(const DXGI_FORMAT format, const DrawCallInfo* call_info, const UINT byte_offset)
 {
 	return xxmi::GetIndexBufferRegionOffset(resource_hash_detail::IsR32UintFormat(format),
-		resource_hash_detail::ToDrawRegionInfo(call_info), byte_offset);
+		resource_hash_detail::ToDrawCallRange(call_info), byte_offset);
 }
 
 inline UINT GetVertexBufferRegionSize(const UINT stride, const DrawCallInfo* call_info)
 {
-	return xxmi::GetVertexBufferRegionSize(stride, resource_hash_detail::ToDrawRegionInfo(call_info));
+	return xxmi::GetVertexBufferRegionSize(stride, resource_hash_detail::ToDrawCallRange(call_info));
 }
 
 inline UINT GetIndexBufferRegionSize(const DXGI_FORMAT format, const DrawCallInfo* call_info)
 {
 	return xxmi::GetIndexBufferRegionSize(resource_hash_detail::IsR32UintFormat(format),
-		resource_hash_detail::ToDrawRegionInfo(call_info));
+		resource_hash_detail::ToDrawCallRange(call_info));
 }
 
 void UpdateTextureSubresourceState(ID3D11Resource* resource, UINT subresource, bool fullSubresource, bool discard);

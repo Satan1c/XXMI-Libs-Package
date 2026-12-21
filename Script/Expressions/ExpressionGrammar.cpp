@@ -199,7 +199,7 @@ struct LexedOperand {
 // instead of running as a separate lexing pass.
 class OperandLexer {
 public:
-	OperandLexer(const OperandRegistry &registry, const OperandContext &context) :
+	OperandLexer(const OperandRegistry &registry, const OperandLookupScope &context) :
 		registry(registry), context(context)
 	{}
 
@@ -229,7 +229,7 @@ public:
 
 private:
 	const OperandRegistry &registry;
-	const OperandContext &context;
+	const OperandLookupScope &context;
 
 	// The caller's working token, shared across operands:
 	// it carries the candidate into each lookup,
@@ -549,7 +549,7 @@ void transform_operators(SyntaxTree &tree, const uint32_t mask)
 
 }
 
-ExpressionParseResult ParseExpression(const std::wstring &expression, const OperandRegistry &registry, const OperandContext &context)
+ExpressionParseResult ParseExpression(const std::wstring &expression, const OperandRegistry &registry, const OperandLookupScope &context)
 {
 	ExpressionParseResult result;
 

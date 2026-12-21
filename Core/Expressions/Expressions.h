@@ -142,7 +142,7 @@ public:
 
 namespace xxmi {
 
-struct OperandContext {
+struct OperandLookupScope {
 	const std::wstring *ini_namespace;
 	VariableScope *scope;
 };
@@ -162,7 +162,7 @@ enum class OperandStage {
 };
 
 // Returns null when the token is not an operand of this resolver's kind.
-using OperandResolver = std::shared_ptr<OperandNode> (*)(const std::wstring &token, const OperandContext &context);
+using OperandResolver = std::shared_ptr<OperandNode> (*)(const std::wstring &token, const OperandLookupScope &context);
 
 // Builds the operand of a keyword from the kind of its table row.
 using OperandFactory = std::shared_ptr<OperandNode> (*)(uint32_t kind);
@@ -191,7 +191,7 @@ public:
 			add_keyword(row.name, factory, static_cast<uint32_t>(row.kind));
 	}
 
-	[[nodiscard]] std::shared_ptr<OperandNode> resolve(OperandStage stage, const std::wstring &token, const OperandContext &context) const;
+	[[nodiscard]] std::shared_ptr<OperandNode> resolve(OperandStage stage, const std::wstring &token, const OperandLookupScope &context) const;
 
 	// Keywords registered twice: the first registration is kept, and the caller reports the rest.
 	[[nodiscard]] const std::vector<std::wstring> &duplicate_keywords() const { return duplicates; }
