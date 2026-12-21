@@ -23,6 +23,13 @@
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include "Platform/Windows/Os/System.h"
 
+// Whether a source names a single pool element (PoolFoo[0], PoolFoo[$i]),
+// which the caller resolves once so that GetResource does not evaluate the index again.
+static bool names_pool_element(const ResourceCopyTarget &target)
+{
+	return target.custom_resource_pool && !target.IsRange() && target.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE;
+}
+
 static void SetViewportFromResource(const CommandListState *state, ID3D11Resource *resource)
 {
 	D3D11_RESOURCE_DIMENSION dimension;
@@ -572,9 +579,30 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 
 	ResourceCopyInfo src_info;
 
-	src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : nullptr);
+	const bool named = names_pool_element(src);
+	CustomResource *named_element = named ? src.GetCustomResource(state) : nullptr;
+
+	// A named element that resolved to null is a null source, as GetResource would find it:
+	// asking it again would evaluate the index a second time.
+	if (!named || named_element)
+		src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : nullptr, named_element);
+
+	if (pool_source_pending(named_element)) {
+		COMMAND_LIST_LOG(state, "  Source is still loading, keeping the destination\n");
+		release_source_info(src_info);
+		return;
+	}
 
 	CopyResolvedSource(state, src_info);
+}
+
+void release_source_info(const ResourceCopyInfo &src_info)
+{
+	if (src_info.view)
+		src_info.view->Release();
+
+	if (src_info.resource)
+		src_info.resource->Release();
 }
 
 void ResourceCopyOperation::CopyResolvedSource(CommandListState *state, const ResourceCopyInfo &src_info)
@@ -590,11 +618,7 @@ void ResourceCopyOperation::CopyResolvedSource(CommandListState *state, const Re
 		break;
 	}
 
-	if (src_info.view)
-		src_info.view->Release();
-
-	if (src_info.resource)
-		src_info.resource->Release();
+	release_source_info(src_info);
 }
 
 void ShaderResourceBindBatch::run(xxmi::ExecutionContext &context)

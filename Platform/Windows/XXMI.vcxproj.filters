@@ -91,6 +91,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PoolCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGates.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceTargetCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -362,6 +365,12 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\ShaderCacheFormat.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Threading\Threading.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Threading\BackgroundJobLog.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Commands\ScriptCommands.cpp">
@@ -676,6 +685,9 @@
     <ClInclude Include="..\..\Core\Variables\Variables.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionGates.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Common\GraphicsEvent.h">
       <Filter>Common</Filter>
     </ClInclude>
@@ -728,6 +740,12 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\PoolIndex.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\Threading.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Threading\BackgroundJobLog.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\FuzzyMatch.h">

@@ -138,6 +138,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\FrameAnalysisCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceBindCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PoolCommands.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGates.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceTargetCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
@@ -216,6 +217,8 @@
     <ClCompile Include="..\..\Core\Hash.cpp" />
     <ClCompile Include="..\..\Core\PoolIndex.cpp" />
     <ClCompile Include="..\..\Core\ShaderCacheFormat.cpp" />
+    <ClCompile Include="..\..\Core\Threading\Threading.cpp" />
+    <ClCompile Include="..\..\Core\Threading\BackgroundJobLog.cpp" />
     <ClCompile Include="..\..\Core\Commands\ScriptCommands.cpp" />
     <ClCompile Include="..\..\Core\BoundSlots.cpp" />
     <ClCompile Include="..\..\Core\ResourceRegions.cpp" />
@@ -329,6 +332,7 @@
     <ClInclude Include="..\..\Script\Ini\IniDocument.h" />
     <ClInclude Include="..\..\Core\Runtime\ScriptRuntime.h" />
     <ClInclude Include="..\..\Core\Variables\Variables.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SectionGates.h" />
     <ClInclude Include="..\..\Common\GraphicsEvent.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11ScriptBackend.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\D3D11Objects.h" />
@@ -346,6 +350,8 @@
     <ClInclude Include="..\..\Core\ShaderCacheFormat.h" />
     <ClInclude Include="..\..\Core\State\CoreState.h" />
     <ClInclude Include="..\..\Core\PoolIndex.h" />
+    <ClInclude Include="..\..\Core\Threading\Threading.h" />
+    <ClInclude Include="..\..\Core\Threading\BackgroundJobLog.h" />
     <ClInclude Include="..\..\Core\FuzzyMatch.h" />
     <ClInclude Include="..\..\Core\BoundSlots.h" />
     <ClInclude Include="..\..\Core\ResourceRegions.h" />

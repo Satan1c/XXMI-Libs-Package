@@ -80,6 +80,9 @@ public:
 
 	void ResetSlotMetadata();
 
+	// Whether ExpireElements run now would expire the slot, without expiring it:
+	[[nodiscard]] bool WouldExpire(size_t slot, const PoolIndexEnv &env) const;
+
 private:
 	size_t pool_size = 0;
 	bool initialized = false;

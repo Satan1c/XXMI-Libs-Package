@@ -9,6 +9,7 @@
 #include <set>
 #include <unordered_map>
 #include "Core/Runtime/ScriptRuntime.h"
+#include "Core/Threading/Threading.h"
 #include <vector>
 #include "Core/Values.h"
 #include "Core/DecompilerSettings.h"
@@ -316,6 +317,7 @@ struct ResourceState
 
 	ShaderHashType shader_hash_type = ShaderHashType::FNV;
 	bool track_region_hashes = false;
+	bool async_resource_load = false;
 	DataCacheBindFlags cache_resource_data = static_cast<DataCacheBindFlags>(0);
 	bool track_implicit_index_buffers = false;
 	bool allow_buffer_resize = true;
@@ -418,6 +420,7 @@ struct CoreState
 	ShaderState shaders;
 	FrameAnalysisState analysis;
 	RuntimeState runtime;
+	xxmi::core::AsyncApplyBudget async_apply_budget;
 };
 
 // Defined by the platform layer next to the instance it returns.

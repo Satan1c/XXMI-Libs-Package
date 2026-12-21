@@ -1,6 +1,7 @@
 #pragma once
 
 #include <d3d11_1.h>
+#include <vector>
 
 #include "Common/GraphicsEvent.h"
 
@@ -10,6 +11,9 @@ struct DrawCallInfo : xxmi::DrawMetadata
 {
 	ID3D11Buffer **indirect_buffer;
 	bool skip, hunting_skip;
+
+	// The load gates that skipped this draw's pre list, for its post list to skip as well:
+	std::vector<const void*> skipped_pre_gates;
 
 	DrawCallInfo() :
 		indirect_buffer(nullptr),

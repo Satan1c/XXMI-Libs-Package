@@ -9,6 +9,7 @@
 #include <string_view>
 #include <unordered_set>
 #include <vector>
+#include <atomic>
 
 // Shared enumeration of the D3D11 shader stages, used as the bounded,
 // iterable key space for per-stage cache data (records, per-model regex hashes,
@@ -328,5 +329,32 @@ inline void record_shader_regex_outcome(std::vector<uint32_t> *match_ids, bool *
 		break;
 	}
 }
+
+}
+
+namespace xxmi {
+
+// How many blocks of a one-shot list are still held back.
+// The count belongs to the list: it is cleared with the list, not when the gates are built again,
+// because a second build must not forget blocks that are still waiting.
+// Device creation and Present can touch it from different threads.
+class DeferredBlockCount {
+public:
+	void add() { count.fetch_add(1); }
+
+	// A block of a destroyed list can still be released after clear(), so the count stops at zero:
+	void remove()
+	{
+		size_t current = count.load();
+		while (current && !count.compare_exchange_weak(current, current - 1)) {
+		}
+	}
+
+	void clear() { count = 0; }
+	bool any() const { return count != 0; }
+
+private:
+	std::atomic<size_t> count{0};
+};
 
 }

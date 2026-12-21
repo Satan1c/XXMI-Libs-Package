@@ -582,6 +582,19 @@ void ResourceCopyTarget::FindTextureOverrides(CommandListState *state, bool *res
 		MatchTextureOverrides(state, resolved->info, matches);
 }
 
+// Whether the fetch of the current slots is needed to keep the ones whose source may still be loading.
+// Cheap and free of side effects, so that pools without a file take the old path untouched.
+static bool may_keep_pending_slots(const ResourceCopyTarget &src, const CustomResource *single_source, const int pool_first, const unsigned count)
+{
+	if (!G->resources.async_resource_load || !src.custom_resource_pool)
+		return false;
+
+	if (src.spec.type == ResourceCopyTargetType::POOL)
+		return src.custom_resource_pool->MayHavePendingFile(pool_first, count);
+
+	return single_source && !single_source->ini_desc.filename.empty() && !single_source->substantiated;
+}
+
 // Everything bound to a slot range, in the form the XXGet/XXSet calls take it.
 // A range is either cb slots or t/u slots,
 // never both, and there are far fewer cb slots than resource slots, so only one of the two arrays is in use:
@@ -844,14 +857,20 @@ void SlotRangeCopyOperation::BindSlotOp(CommandListState *state, SlotRangeBindin
 	// Same as ResourceCopyOperation::run() without the log line;
 	// its own lines are nested under the one above:
 	src_info.resource = op->src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &op->dst : nullptr);
+
+	// The slot keeps what it was bound to, as for unless_null:
+	if (src.custom_resource_pool && pool_source_pending(source)) {
+		SLOT_RANGE_LOG(state, "    source is still loading, keeping current binding\n");
+		op->deferred = nullptr;
+		release_source_info(src_info);
+		return;
+	}
+
 	state->extra_indent += 2;
 	op->CopyResourceToResource(state, src_info);
 	state->extra_indent -= 2;
 	op->deferred = nullptr;
-	if (src_info.view)
-		src_info.view->Release();
-	if (src_info.resource)
-		src_info.resource->Release();
+	release_source_info(src_info);
 
 	// Nothing assigned means unless_null found a null source and the slot keeps whatever it was bound to:
 	if (binding.assigned)
@@ -873,13 +892,17 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 		src_view = element_info.view;
 	}
 
+	// A source still loading keeps the slot's binding, as unless_null does:
+	const bool keep_binding = (options & ResourceCopyOptions::UNLESS_NULL)
+		|| (src.custom_resource_pool && pool_source_pending(source));
+
 	if (!resource) {
 		if (src.spec.type == ResourceCopyTargetType::EMPTY)
 			SLOT_RANGE_LOG(state, "  %s = null\n", slot_log_name(dst, slot).c_str());
 		else
 			SLOT_RANGE_LOG(state, "  %s = %s %S: source is NULL%s\n", slot_log_name(dst, slot).c_str(), copy_type_name(options),
-				source ? source->name.c_str() : L"null", (options & ResourceCopyOptions::UNLESS_NULL) ? ", keeping current binding" : "");
-		if (!(options & ResourceCopyOptions::UNLESS_NULL))
+				source ? source->name.c_str() : L"null", keep_binding ? ", keeping current binding" : "");
+		if (!keep_binding)
 			bindings.Release(index);
 		return;
 	}
@@ -915,6 +938,10 @@ void SlotRangeCopyOperation::RunBind(CommandListState *state, unsigned first, un
 	CustomResource *single_source = nullptr;
 	if (src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE)
 		single_source = src.GetCustomResource(state);
+
+	// Slots kept for a pending source need the fetch too, so the source is resolved before it:
+	if ((options & ResourceCopyOptions::UNLESS_NULL) || may_keep_pending_slots(src, single_source, pool_first, count))
+		GetSlotRange(state, dst, first, count, bindings);
 
 	for (unsigned i = 0; i < count; i++) {
 		CustomResource *source = src.spec.type == ResourceCopyTargetType::POOL

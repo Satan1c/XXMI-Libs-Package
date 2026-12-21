@@ -185,11 +185,14 @@ void xxmi::d3d11::D3D11Context::InitIniParams()
 	}
 
 	// The command list will take care of initialising any non-zero values:
-	RunCommandList(mDevice, this, &G->runtime_d3d11.constants_command_list, nullptr, false);
+	xxmi::PreSkips pre_skips;
+	RunCommandList(mDevice, this, &G->runtime_d3d11.constants_command_list, nullptr, false,
+		xxmi::GraphicsEventType::Standalone, &pre_skips);
 	// We don't consider persistent globals set in the [Constants] pre command list as making the user config file dirty,
 	// because this command list includes the user config file's [Constants] itself.
 	G->config.user_config_dirty = false;
-	RunCommandList(mDevice, this, &G->runtime_d3d11.post_constants_command_list, nullptr, true);
+	RunCommandList(mDevice, this, &G->runtime_d3d11.post_constants_command_list, nullptr, true,
+		xxmi::GraphicsEventType::Standalone, &pre_skips);
 
 	// Only want to run [Constants] on initial load and config reload.
 	// In some games we see additional DirectX devices & contexts being created (e.g.

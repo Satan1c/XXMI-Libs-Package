@@ -489,9 +489,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearRenderTargetView(THIS_
 	/* [annotation] */
 	__in  const FLOAT ColorRGBA[4])
 {
-	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_rtv_command_list, pRenderTargetView, false);
+	xxmi::PreSkips pre_skips;
+
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_rtv_command_list, pRenderTargetView, false, pre_skips);
 	_orig->ClearRenderTargetView(pRenderTargetView, ColorRGBA);
-	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_rtv_command_list, pRenderTargetView, true);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_rtv_command_list, pRenderTargetView, true, pre_skips);
 }
 
 bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
@@ -580,9 +582,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewUint(THIS
 	/* [annotation] */
 	__in  const UINT Values[4])
 {
-	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_uav_uint_command_list, pUnorderedAccessView, false);
+	xxmi::PreSkips pre_skips;
+
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_uav_uint_command_list, pUnorderedAccessView, false, pre_skips);
 	_orig->ClearUnorderedAccessViewUint(pUnorderedAccessView, Values);
-	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_uav_uint_command_list, pUnorderedAccessView, true);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_uav_uint_command_list, pUnorderedAccessView, true, pre_skips);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewFloat(THIS_
@@ -591,9 +595,11 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearUnorderedAccessViewFloat(THI
 	/* [annotation] */
 	__in  const FLOAT Values[4])
 {
-	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_uav_float_command_list, pUnorderedAccessView, false);
+	xxmi::PreSkips pre_skips;
+
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_uav_float_command_list, pUnorderedAccessView, false, pre_skips);
 	_orig->ClearUnorderedAccessViewFloat(pUnorderedAccessView, Values);
-	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_uav_float_command_list, pUnorderedAccessView, true);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_uav_float_command_list, pUnorderedAccessView, true, pre_skips);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearDepthStencilView(THIS_
@@ -606,7 +612,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearDepthStencilView(THIS_
 	/* [annotation] */
 	__in  UINT8 Stencil)
 {
-	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_dsv_command_list, pDepthStencilView, false);
+	xxmi::PreSkips pre_skips;
+
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.clear_dsv_command_list, pDepthStencilView, false, pre_skips);
 	_orig->ClearDepthStencilView(pDepthStencilView, ClearFlags, Depth, Stencil);
-	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_dsv_command_list, pDepthStencilView, true);
+	RunViewCommandList(mDevice, this, &G->runtime_d3d11.post_clear_dsv_command_list, pDepthStencilView, true, pre_skips);
 }

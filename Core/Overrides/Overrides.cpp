@@ -8,7 +8,7 @@
 
 namespace xxmi {
 
-std::vector<ScriptProgram*> pending_post_command_lists;
+std::vector<PendingPostRun> pending_post_command_lists;
 
 Override::Override() :
 	active(false)
@@ -88,12 +88,14 @@ void Override::Activate(const bool override_has_deactivate_condition)
 			transition,
 			transition_type);
 
-	RunOverrideProgram(activate_command_list, false);
+	// Skips of an earlier activation that never reached its post list must not skip this one:
+	pre_skips.clear();
+	RunOverrideProgram(activate_command_list, false, pre_skips);
 	if (!override_has_deactivate_condition) {
 		// type=activate or type=cycle that don't have an explicit deactivate.
 		// We run their post lists after the upcoming UpdateTransitions(),
 		// so that they can see the newly set values
-		pending_post_command_lists.emplace_back(&deactivate_command_list);
+		pending_post_command_lists.push_back({&deactivate_command_list, &pre_skips});
 	}
 }
 
@@ -115,7 +117,7 @@ void Override::Deactivate()
 			release_transition,
 			release_transition_type);
 
-	RunOverrideProgram(deactivate_command_list, true);
+	RunOverrideProgram(deactivate_command_list, true, pre_skips);
 }
 
 void Override::Toggle()
@@ -386,8 +388,8 @@ void OverrideTransition::UpdateTransitions()
 
 	// Run any post command lists from type=activate / cycle now,
 	// so that they can see the first frame of the updated value:
-	for (const auto i : pending_post_command_lists)
-		RunOverrideProgram(*i, true);
+	for (const auto &run : pending_post_command_lists)
+		RunOverrideProgram(*run.program, true, *run.pre_skips);
 	pending_post_command_lists.clear();
 }
 

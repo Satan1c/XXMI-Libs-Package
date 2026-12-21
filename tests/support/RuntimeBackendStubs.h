@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "Core/Runtime/ScriptRuntime.h"
+
 namespace xxmi {
 
 class ScriptProgram;
@@ -20,6 +22,7 @@ void SetScriptObserver(ScriptRunObserver *observer);
 struct OverrideProgramRun {
 	const ScriptProgram *program;
 	bool post;
+	const PreSkips *pre_skips;
 };
 
 // Every RunOverrideProgram call since the last ResetOverrideStubs, in order.

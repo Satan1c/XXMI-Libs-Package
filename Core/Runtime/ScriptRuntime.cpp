@@ -72,6 +72,7 @@ void ScriptProgram::clear()
 {
 	commands.clear();
 	static_vars.clear();
+	load_gate.reset();
 }
 
 bool ScriptProgram::SetSourceCommandList(ScriptProgram* src)
@@ -128,6 +129,9 @@ void RunScriptProgram(ScriptProgram &program, ExecutionContext &context,
 	}
 
 	if (resolved.commands.empty())
+		return;
+
+	if (resolved.load_gate && !resolved.load_gate->Allows(context, resolved.post))
 		return;
 
 	if (recursive) {
