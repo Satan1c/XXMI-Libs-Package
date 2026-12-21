@@ -404,15 +404,60 @@ static void delete_regex_group(const std::wstring* regex_id)
 	shader_regex_groups.erase(i);
 }
 
+// Namespaced sections may have a dot in the namespace,
+// so the name is only split after the namespace text.
+static std::vector<std::wstring> split_regex_section_name(const std::wstring *section_id)
+{
+	const size_t namespace_endpos = xxmi::get_section_namespace_endpos(ini_sections, section_id->c_str());
+	const std::wstring section_prefix = section_id->substr(0, namespace_endpos);
+	std::wstring section_suffix = section_id->substr(namespace_endpos);
+	std::vector<std::wstring> subsection_names = split_string(&section_suffix, L'.');
+
+	if (subsection_names.size())
+		subsection_names[0] = section_prefix + subsection_names[0];
+	else
+		subsection_names.push_back(section_prefix);
+
+	return subsection_names;
+}
+
+// Returns false when the subsection is unknown or fails to parse.
+static bool parse_regex_subsection(const std::wstring *section_id, std::vector<std::wstring> &subsection_names, ShaderRegexGroup *regex_group)
+{
+	switch (subsection_names.size()) {
+		case 1:
+			return parse_shader_regex_section_main(section_id, regex_group);
+		case 2:
+			if (!_wcsicmp(subsection_names[1].c_str(), L"Pattern")) {
+				// TODO: Allow multiple patterns per regex group,
+				// but not before our custom substitution logic is implemented to allow named capture groups matched in one pattern to be substituted into another,
+				// and ensure that identically named groups match in all patterns.
+				//
+				// Until then,
+				// the user will just have to write longer regex patterns and substitutions to match everything they need in one go.
+				return parse_shader_regex_section_pattern(section_id, &subsection_names[1], regex_group);
+			}
+
+			if (!_wcsicmp(subsection_names[1].c_str(), L"InsertDeclarations"))
+				return parse_shader_regex_section_declarations(section_id, &subsection_names[1], regex_group);
+
+			return false;
+		case 3:
+			return !_wcsnicmp(subsection_names[1].c_str(), L"Pattern", 7)
+			    && !_wcsicmp(subsection_names[2].c_str(), L"Replace")
+			    && parse_shader_regex_section_replace(section_id, &subsection_names[1], regex_group);
+	}
+
+	return false;
+}
+
 void ParseShaderRegexSections()
 {
 	IniSections::iterator lower, upper, i;
 	const std::wstring *section_id;
-	std::wstring section_prefix, section_suffix;
 	std::vector<std::wstring> subsection_names;
 	ShaderRegexGroup *regex_group;
 	ShaderRegexGroups::iterator j;
-	size_t namespace_endpos = 0;
 	uint32_t hash = 0;
 
 	shader_regex_group_index.clear();
@@ -432,53 +477,14 @@ void ParseShaderRegexSections()
 
 		hash = hash_ini_section(hash, section_id);
 
-		// namespaced sections may have a dot in the namespace,
-		// so we only split the string after the namespace text
-		namespace_endpos = xxmi::get_section_namespace_endpos(ini_sections, section_id->c_str());
-		section_prefix = section_id->substr(0, namespace_endpos);
-		section_suffix = section_id->substr(namespace_endpos);
-		subsection_names = split_string(&section_suffix, L'.');
-
-		if (subsection_names.size())
-			subsection_names[0] = section_prefix + subsection_names[0];
-		else
-			subsection_names.push_back(section_prefix);
-
+		subsection_names = split_regex_section_name(section_id);
 		regex_group = get_regex_group(&subsection_names[0], subsection_names.size() == 1);
 
 		if (!regex_group)
 			continue;
 
-		switch (subsection_names.size()) {
-			case 1:
-				if (parse_shader_regex_section_main(section_id, regex_group))
-					continue;
-				break;
-			case 2:
-				if (!_wcsicmp(subsection_names[1].c_str(), L"Pattern")) {
-					// TODO: Allow multiple patterns per regex group,
-					// but not before our custom substitution logic is implemented to allow named capture groups matched in one pattern to be substituted into another,
-					// and ensure that identically named groups match in all patterns.
-					//
-					// Until then,
-					// the user will just have to write longer regex patterns and substitutions to match everything they need in one go.
-					if (parse_shader_regex_section_pattern(section_id, &subsection_names[1], regex_group))
-						continue;
-				} else if (!_wcsicmp(subsection_names[1].c_str(), L"InsertDeclarations")) {
-					if (parse_shader_regex_section_declarations(section_id, &subsection_names[1], regex_group))
-						continue;
-				}
-
-				break;
-			case 3:
-				if (!_wcsnicmp(subsection_names[1].c_str(), L"Pattern", 7)
-				 && !_wcsicmp(subsection_names[2].c_str(), L"Replace")) {
-					if (parse_shader_regex_section_replace(section_id, &subsection_names[1], regex_group))
-						continue;
-				}
-
-				break;
-		}
+		if (parse_regex_subsection(section_id, subsection_names, regex_group))
+			continue;
 
 		// We delete the whole regex data structure if any of the subsections are not present,
 		// or fail to parse or compile so that we don't end up applying an incomplete regex to any shaders.
@@ -594,11 +600,56 @@ static void update_byte_width_overrides(map<uint32_t, int>& max_byte_width_map)
 	}
 }
 
+// The command lists of these sections are registered later by register_sorted_texture_overrides().
+static void parse_hashed_texture_override(const wchar_t *id, const uint32_t hash, map<uint32_t, int> &max_byte_width_map)
+{
+	TextureOverride *override;
+
+	G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
+	override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
+	override->ini_section = id;
+
+	// Important that we do *not* register the command lists yet:
+	parse_texture_override_common(id, override, false);
+
+	// Warn if same hash is used two or more times in sections that do not have a draw context match or match_priority:
+	warn_if_duplicate_texture_hash(override, hash);
+
+	// Record the largest `override_byte_width` value for the hash.
+	if (override->override_byte_width != -1) {
+		index_byte_width_override(override, hash, max_byte_width_map);
+	}
+}
+
+static void register_sorted_texture_overrides()
+{
+	for (auto &tolkv : G->shaders_d3d11.mTextureOverrideMap) {
+		// Sort the TextureOverride sections sharing the same hash to ensure we get consistent results when processing them.
+		// TextureOverrideLess will sort by priority first and ini section name second.
+		// We can't use a std::set to keep this sorted, because std::set makes it const,
+		// but the TextureOverride will be mutated later and that just becomes a horrible mess.
+		// We could do a more efficient insertion sort,
+		// but given this cost is only paid on launch and config reload I'd rather keep the sorting down here at the end:
+		std::sort(tolkv.second.begin(), tolkv.second.end(), TextureOverrideLess);
+
+		// We cannot register the non-fuzzy TextureOverride command lists automatically when parsing them like we do for other command lists,
+		// because the command lists will move around in memory as more TextureOverride sections are added to the vector,
+		// and again when the vector is sorted... Thanks C++
+		//
+		// Might be worthwhile considering changing the data structure to hold pointers,
+		// so it can rearrange the pointers however it likes without changing the TextureOverrides they point to,
+		// similar to how the CommandList data structures work.
+		for (TextureOverride &to : tolkv.second) {
+			registered_command_lists.push_back(&to.command_list);
+			registered_command_lists.push_back(&to.post_command_list);
+		}
+	}
+}
+
 void ParseTextureOverrideSections()
 {
 	IniSections::iterator lower, upper, i;
 	const wchar_t *id;
-	TextureOverride *override;
 	uint32_t hash;
 	bool found;
 	map<uint32_t, int> max_byte_width_map;
@@ -634,46 +685,13 @@ void ParseTextureOverrideSections()
 		if (xxmi::TextureOverrideHasFuzzyKeys(ini_sections, id))
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);
 
-		G->shaders_d3d11.mTextureOverrideMap[hash].emplace_back(); // C++ gotcha: invalidates pointers into the vector
-		override = &G->shaders_d3d11.mTextureOverrideMap[hash].back();
-		override->ini_section = id;
-
-		// Important that we do *not* register the command lists yet:
-		parse_texture_override_common(id, override, false);
-
-		// Warn if same hash is used two or more times in sections that do not have a draw context match or match_priority:
-		warn_if_duplicate_texture_hash(override, hash);
-
-		// Record the largest `override_byte_width` value for the hash.
-		if (override->override_byte_width != -1) {
-			index_byte_width_override(override, hash, max_byte_width_map);
-		}
+		parse_hashed_texture_override(id, hash, max_byte_width_map);
 	}
 
 	// Apply the largest per-hash buffer size overridesto all relevant TextureOverride sections.
 	update_byte_width_overrides(max_byte_width_map);
 
-	for (auto &tolkv : G->shaders_d3d11.mTextureOverrideMap) {
-		// Sort the TextureOverride sections sharing the same hash to ensure we get consistent results when processing them.
-		// TextureOverrideLess will sort by priority first and ini section name second.
-		// We can't use a std::set to keep this sorted, because std::set makes it const,
-		// but the TextureOverride will be mutated later and that just becomes a horrible mess.
-		// We could do a more efficient insertion sort,
-		// but given this cost is only paid on launch and config reload I'd rather keep the sorting down here at the end:
-		std::sort(tolkv.second.begin(), tolkv.second.end(), TextureOverrideLess);
-
-		// We cannot register the non-fuzzy TextureOverride command lists automatically when parsing them like we do for other command lists,
-		// because the command lists will move around in memory as more TextureOverride sections are added to the vector,
-		// and again when the vector is sorted... Thanks C++
-		//
-		// Might be worthwhile considering changing the data structure to hold pointers,
-		// so it can rearrange the pointers however it likes without changing the TextureOverrides they point to,
-		// similar to how the CommandList data structures work.
-		for (TextureOverride &to : tolkv.second) {
-			registered_command_lists.push_back(&to.command_list);
-			registered_command_lists.push_back(&to.post_command_list);
-		}
-	}
+	register_sorted_texture_overrides();
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 }
 

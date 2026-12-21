@@ -282,14 +282,8 @@ static void ParseStencilOp(wchar_t *key, const wchar_t *val, D3D11_DEPTH_STENCIL
 	}
 }
 
-void ParseDepthStencilState(CustomShader *shader, const wchar_t *section)
+static void reset_depth_stencil_desc(D3D11_DEPTH_STENCIL_DESC *desc, D3D11_DEPTH_STENCIL_DESC *mask)
 {
-	D3D11_DEPTH_STENCIL_DESC *desc = &shader->depth_stencil_desc;
-	D3D11_DEPTH_STENCIL_DESC *mask = &shader->depth_stencil_mask;
-	wchar_t setting[MAX_PATH];
-	wchar_t key[32];
-	bool found;
-
 	memset(desc, 0, sizeof(D3D11_DEPTH_STENCIL_DESC));
 	memset(mask, 0xff, sizeof(D3D11_DEPTH_STENCIL_DESC));
 
@@ -302,6 +296,35 @@ void ParseDepthStencilState(CustomShader *shader, const wchar_t *section)
 	desc->BackFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
 	desc->BackFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
 	desc->BackFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
+}
+
+static void parse_stencil_faces(CustomShader *shader, const wchar_t *section)
+{
+	D3D11_DEPTH_STENCIL_DESC *desc = &shader->depth_stencil_desc;
+	D3D11_DEPTH_STENCIL_DESC *mask = &shader->depth_stencil_mask;
+	wchar_t setting[MAX_PATH];
+	wchar_t key[32];
+
+	if (GetIniStringAndLog(section, L"stencil_front", 0, setting, MAX_PATH)) {
+		shader->depth_stencil_override = 1;
+		ParseStencilOp(key, setting, &desc->FrontFace);
+		memset(&mask->FrontFace, 0, sizeof(D3D11_DEPTH_STENCILOP_DESC));
+	}
+
+	if (GetIniStringAndLog(section, L"stencil_back", 0, setting, MAX_PATH)) {
+		shader->depth_stencil_override = 1;
+		ParseStencilOp(key, setting, &desc->BackFace);
+		memset(&mask->BackFace, 0, sizeof(D3D11_DEPTH_STENCILOP_DESC));
+	}
+}
+
+void ParseDepthStencilState(CustomShader *shader, const wchar_t *section)
+{
+	D3D11_DEPTH_STENCIL_DESC *desc = &shader->depth_stencil_desc;
+	D3D11_DEPTH_STENCIL_DESC *mask = &shader->depth_stencil_mask;
+	bool found;
+
+	reset_depth_stencil_desc(desc, mask);
 
 	desc->DepthEnable = GetIniBool(section, L"depth_enable", true, &found);
 	if (found) {
@@ -341,17 +364,7 @@ void ParseDepthStencilState(CustomShader *shader, const wchar_t *section)
 		mask->StencilWriteMask = 0;
 	}
 
-	if (GetIniStringAndLog(section, L"stencil_front", 0, setting, MAX_PATH)) {
-		shader->depth_stencil_override = 1;
-		ParseStencilOp(key, setting, &desc->FrontFace);
-		memset(&mask->FrontFace, 0, sizeof(D3D11_DEPTH_STENCILOP_DESC));
-	}
-
-	if (GetIniStringAndLog(section, L"stencil_back", 0, setting, MAX_PATH)) {
-		shader->depth_stencil_override = 1;
-		ParseStencilOp(key, setting, &desc->BackFace);
-		memset(&mask->BackFace, 0, sizeof(D3D11_DEPTH_STENCILOP_DESC));
-	}
+	parse_stencil_faces(shader, section);
 
 	shader->stencil_ref = GetIniInt(section, L"stencil_ref", 0, &found);
 	if (found) {
