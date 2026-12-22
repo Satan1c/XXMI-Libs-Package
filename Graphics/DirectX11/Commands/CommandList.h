@@ -726,6 +726,7 @@ public:
 	// The same matching, for a resource already resolved,
 	// which is how a filter index comparison gets at it without resolving again:
 	void MatchTextureOverrides(CommandListState *state, const ResourceCopyInfo &info, TextureOverrideMatches *matches) const;
+	xxmi::core::FilterIndexLookup MatchFilterIndex(CommandListState *state, const ResourceCopyInfo &info) const;
 	float TextureFilterIndex(CommandListState *state);
 
 	float GetResourceId(CommandListState* state);
@@ -1063,7 +1064,12 @@ public:
 private:
 	// A run reads a handful of distinct things: vb0, vb2, so0, a couple of slots, a custom resource or two.
 	// Past that, a resolve happens as it did before rather than evicting anything.
-	ResolvedResource resolved[8];
+	// The lookup is a linear scan, so the capacity is kept to what a long run plausibly reads.
+	static constexpr unsigned CAPACITY = 64;
+
+	// Raw storage, with an entry constructed only when a resolve takes it:
+	// a run that resolves nothing pays for none of them, however much room there is.
+	alignas(ResolvedResource) unsigned char storage[CAPACITY * sizeof(ResolvedResource)];
 	CommandListState *owner;
 };
 

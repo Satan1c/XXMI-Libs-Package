@@ -757,6 +757,9 @@
     <ClInclude Include="..\..\Common\Utf8.h">
       <Filter>Common</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\FilterMatch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Third-Party Dependencies">

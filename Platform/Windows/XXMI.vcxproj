@@ -354,6 +354,7 @@
     <ClInclude Include="..\..\Core\Hunting\HuntingActions.h" />
     <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h" />
     <ClInclude Include="..\..\Common\Utf8.h" />
+    <ClInclude Include="..\..\Core\FilterMatch.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Root\DirectX11.rc" />

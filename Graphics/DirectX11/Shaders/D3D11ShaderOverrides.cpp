@@ -6,6 +6,28 @@
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 
+void xxmi::d3d11::D3D11Context::ResolveShaderOverride(BoundShaderOverride *bound, const UINT64 hash)
+{
+	// Read before the lookup: if the map changes in between,
+	// the next draw sees a newer generation and resolves again.
+	bound->generation = G->shaders_d3d11.shader_override_generation;
+	bound->override = nullptr;
+
+	if (!G->shaders_d3d11.mShaderOverrideMap.empty()) {
+		const ShaderOverrideMap::iterator i = lookup_shaderoverride(hash);
+		if (i != G->shaders_d3d11.mShaderOverrideMap.end())
+			bound->override = &i->second;
+	}
+}
+
+ShaderOverride* xxmi::d3d11::D3D11Context::GetBoundShaderOverride(BoundShaderOverride &bound, const UINT64 hash)
+{
+	if (bound.generation != G->shaders_d3d11.shader_override_generation)
+		ResolveShaderOverride(&bound, hash);
+
+	return bound.override;
+}
+
 // C++ function template of common code shared by all XXSetShader functions:
 template <class ID3D11Shader,
 	 void (__stdcall ID3D11DeviceContext::*OrigSetShader)(THIS_
@@ -22,7 +44,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 	std::set<UINT64> *visitedShaders,
 	UINT64 selectedShader,
 	UINT64 *currentShaderHash,
-	ID3D11Shader **currentShaderHandle)
+	ID3D11Shader **currentShaderHandle,
+	BoundShaderOverride *currentShaderOverride)
 {
 	ID3D11Shader *repl_shader = pShader;
 
@@ -87,6 +110,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 		*currentShaderHash = 0;
 	}
 
+	ResolveShaderOverride(currentShaderOverride, *currentShaderHash);
+
 	// Call through to original XXSetShader, but pShader may have been replaced.
 	(_orig->*OrigSetShader)(repl_shader, ppClassInstances, NumClassInstances);
 }
@@ -103,7 +128,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetShader(THIS_
 		 &G->hunting.mVisitedComputeShaders,
 		 G->hunting.mSelectedComputeShader,
 		 &mCurrentComputeShader,
-		 &mCurrentComputeShaderHandle);
+		 &mCurrentComputeShaderHandle,
+		 &mComputeShaderOverride);
 }
 
 template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
@@ -250,7 +276,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShader(THIS_
 		 &G->hunting.mVisitedVertexShaders,
 		 G->hunting.mSelectedVertexShader,
 		 &mCurrentVertexShader,
-		 &mCurrentVertexShaderHandle);
+		 &mCurrentVertexShaderHandle,
+		 &mVertexShaderOverride);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShaderResources(THIS_
@@ -276,7 +303,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShader(THIS_
 		 &G->hunting.mVisitedPixelShaders,
 		 G->hunting.mSelectedPixelShader,
 		 &mCurrentPixelShader,
-		 &mCurrentPixelShaderHandle);
+		 &mCurrentPixelShaderHandle,
+		 &mPixelShaderOverride);
 
 	if (pPixelShader) {
 		// Set custom depth texture.
@@ -301,7 +329,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetShader(THIS_
 		 &G->hunting.mVisitedGeometryShaders,
 		 G->hunting.mSelectedGeometryShader,
 		 &mCurrentGeometryShader,
-		 &mCurrentGeometryShaderHandle);
+		 &mCurrentGeometryShaderHandle,
+		 &mGeometryShaderOverride);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetShaderResources(THIS_
@@ -338,7 +367,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShader(THIS_
 		 &G->hunting.mVisitedHullShaders,
 		 G->hunting.mSelectedHullShader,
 		 &mCurrentHullShader,
-		 &mCurrentHullShaderHandle);
+		 &mCurrentHullShaderHandle,
+		 &mHullShaderOverride);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShaderResources(THIS_
@@ -364,7 +394,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShader(THIS_
 		 &G->hunting.mVisitedDomainShaders,
 		 G->hunting.mSelectedDomainShader,
 		 &mCurrentDomainShader,
-		 &mCurrentDomainShaderHandle);
+		 &mCurrentDomainShaderHandle,
+		 &mDomainShaderOverride);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetShaderResources(THIS_

@@ -29,9 +29,10 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		context.ScriptLog((L"[" + ini_section + L"] handling = skip\n").c_str());
+		if (context.ScriptLogEnabled())
+			context.ScriptLog((L"[" + ini_section + L"] handling = skip\n").c_str());
 
-		if (!context.SkipDraw())
+		if (!context.SkipDraw() && context.ScriptLogEnabled())
 			context.ScriptLog(L"  No active draw call to skip\n");
 	}
 };
@@ -46,7 +47,8 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
-		context.ScriptLog((L"[" + ini_section + L"] handling = abort\n").c_str());
+		if (context.ScriptLogEnabled())
+			context.ScriptLog((L"[" + ini_section + L"] handling = abort\n").c_str());
 
 		context.aborted = true;
 	}
@@ -75,7 +77,7 @@ public:
 	void run(ExecutionContext &context) override
 	{
 		// The original logged "%S\n" (CommandList.cpp):
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		if (shader_executions)
 			*shader_executions = 0;
@@ -149,7 +151,7 @@ public:
 	{
 		// The original logged "%S\n" (CommandList.cpp);
 		// ScriptLog carries the whole line, so the newline belongs to the string:
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		if (run_pre_and_post_together) {
 			const bool saved_post = context.post;
@@ -210,16 +212,21 @@ namespace xxmi {
 inline void RunIf(ExecutionContext &context, Expression &expression, const ConditionalBranches &branches,
 		const std::wstring &section, const std::wstring &ini_line)
 {
+	const bool logging = context.ScriptLogEnabled();
+
 	if (expression.evaluate(context)) {
-		context.ScriptLog((ini_line + L": true {\n").c_str());
+		if (logging)
+			context.ScriptLog((ini_line + L": true {\n").c_str());
 		context.extra_indent++;
 		RunScriptProgram(BranchForPhase(context, *branches.true_commands_pre, *branches.true_commands_post), context, false, ScriptObserver());
 		context.extra_indent--;
 		context.ScriptLog(L"} endif\n");
 	} else {
-		context.ScriptLog((ini_line + L": false\n").c_str());
+		if (logging)
+			context.ScriptLog((ini_line + L": false\n").c_str());
 		if (!branches.has_nested_else_if) {
-			context.ScriptLog((L"[" + section + L"] else {\n").c_str());
+			if (logging)
+				context.ScriptLog((L"[" + section + L"] else {\n").c_str());
 			context.extra_indent++;
 		}
 		RunScriptProgram(BranchForPhase(context, *branches.false_commands_pre, *branches.false_commands_post), context, false, ScriptObserver());
@@ -278,11 +285,11 @@ public:
 
 		// The original logged "%S\n" (CommandList.cpp);
 		// ScriptLog carries the whole line, so the newline belongs to the string:
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		*dest = expression->evaluate(context);
 
-		if (core_state().analysis.analyse_frame)
+		if (core_state().analysis.analyse_frame && context.ScriptLogEnabled())
 			context.ScriptLog((L"  ini param override = " + format_value(*dest) + L"\n").c_str());
 
 		context.update_params |= *dest != orig;
@@ -301,11 +308,11 @@ public:
 		const float orig = var->fval;
 
 		// The original logged "%S\n" (CommandList.cpp):
-		context.ScriptLog((ini_line + L"\n").c_str());
+		context.ScriptLogLine(ini_line);
 
 		var->fval = expression->evaluate(context);
 
-		if (core_state().analysis.analyse_frame)
+		if (core_state().analysis.analyse_frame && context.ScriptLogEnabled())
 			context.ScriptLog((L"  = " + format_value(var->fval) + L"\n").c_str());
 
 		if (var->flags & VariableFlags::PERSIST && var->fval != orig)

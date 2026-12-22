@@ -390,6 +390,13 @@ void FlushD3D11ScriptState(CommandListState* state)
 	}
 }
 
+// An empty list leaves the context exactly as it found it:
+// no state to set up, nothing to resolve, nothing to flush.
+static bool RunHasNothingToDo(CommandList *command_list)
+{
+	return command_list->empty();
+}
+
 static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
@@ -399,6 +406,9 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		const bool post,
 		const xxmi::GraphicsEventType event_type)
 {
+	if (RunHasNothingToDo(command_list))
+		return;
+
 	CommandListState state({xxmi::GraphicsApi::DirectX11, event_type, call_info});
 	state.mDevice = device;
 	state.mContext = context;
@@ -498,6 +508,10 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 {
 	ID3D11Resource *res = nullptr;
 
+	// Before GetResource(), whose AddRef and Release are the cost being skipped:
+	if (RunHasNothingToDo(command_list))
+		return;
+
 	if (view)
 		view->GetResource(&res);
 
@@ -571,5 +585,11 @@ void CommandListState::ScriptLog(const wchar_t *msg)
 	// Same bytes as COMMAND_LIST_LOG: the caller's line carries its own "\n",
 	// so no newline is appended here.
 	mContext->FrameAnalysisLog("3DMigoto%*s %S", recursion + extra_indent, "", msg);
+}
+
+bool CommandListState::ScriptLogEnabled() const
+{
+	// FrameAnalysisLog only writes in these two cases, so anything else would be dropped:
+	return G->analysis.analyse_frame || gLogVerbosity >= LogVerbosity::DEBUG;
 }
 
