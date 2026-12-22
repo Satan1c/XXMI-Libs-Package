@@ -15,13 +15,15 @@ XXMI does not read these keys. A line that is left in the file is ignored withou
 | `[Hunting]` | `tune_step` | Set the step for the tune keys below. | Nothing |
 | `[Hunting]` | `tune1_up`, `tune1_down` to `tune4_up`, `tune4_down` | Changed a number and logged it. Nothing else read the number. | Nothing |
 
+XXMI no longer knows the `[Stereo]`, `[Profile]` and `[ConvergenceMap]` sections.
+Each one left in a file shows an `Unknown section type` warning. Delete them.
+
 ## Accepted but ignored
 
 These lines load without a warning and have no effect. This was already so in upstream XXMI-Libs.
 
 | Where | Line | Notes |
 |---|---|---|
-| Whole section | `[Stereo]`, `[Profile]`, `[ConvergenceMap]` | No key in these sections is read. |
 | Expressions | `sli`, `stereo_active`, `stereo_available` | Always `0`. A condition that needs one of them is never true. |
 | `[Hunting]` | `marking_mode = mono` | The selected shader is not highlighted. Use `skip`, `pink` or `original`. |
 | `[Hunting]` | `mark_snapshot` | Use `mono_snapshot` in `marking_actions`. |
