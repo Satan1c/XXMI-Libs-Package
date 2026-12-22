@@ -90,6 +90,18 @@ xxmi_add_test(FlatHashMapTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FlatHashMapTests.cpp)
 xxmi_add_test(ShaderRegexTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexTextTests.cpp)
+xxmi_add_test(ShaderRegexOutcomeTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexOutcomeTests.cpp)
+xxmi_add_test(BlobStoreFormatTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BlobStoreFormatTests.cpp)
+xxmi_add_test(ShaderRegexCacheFormatTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderRegexCacheFormatTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/ShaderCacheFormat.cpp)
+xxmi_add_test(ShaderBytecodeValidationTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderBytecodeValidationTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/ShaderCacheFormat.cpp)
+xxmi_add_test(ShaderFixesIndexTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderFixesIndexTests.cpp)
 xxmi_add_test(CoreStateTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CoreStateTests.cpp)
 xxmi_add_test(RuntimeGlobalsTests

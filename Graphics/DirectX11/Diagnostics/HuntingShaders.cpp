@@ -15,6 +15,7 @@
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
+#include "Graphics/DirectX11/Shaders/ShaderCache.h"
 #include "Core/Text.h"
 
 //--------------------------------------------------------------------------------------------------
@@ -62,6 +63,8 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 		LogInfo("    error storing marked shader to %S\n", fullName);
 		return false;
 	}
+
+	ShaderFixesIndexAdd(fullName);
 
 	if (tagline)
 		fprintf_s(f, "%S\n", tagline->c_str());
@@ -132,6 +135,7 @@ static bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 	}
 
 	LogInfoW(L"    storing patched shader to %s\n", fullName);
+	ShaderFixesIndexAdd(fullName);
 
 	fwrite(hlslText->c_str(), 1, hlslText->size(), fw);
 
@@ -215,7 +219,7 @@ struct ShaderDumpText
 
 // Each dump step returns nothing to move on to the next step,
 // or the final result of copying the shader.
-static std::optional<bool> copy_regex_patched_asm(ShaderDumpText &text, const UINT64 hash, OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
+static std::optional<bool> copy_regex_patched_asm(ShaderDumpText &text, const UINT64 hash, const OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
 {
 	// We don't have the patched assembly saved anywhere,
 	// and even if we did save it off while applying ShaderRegex that would only work when not loading from cache.
@@ -230,7 +234,14 @@ static std::optional<bool> copy_regex_patched_asm(ShaderDumpText &text, const UI
 	wstring tagline(L"// MANUALLY DUMPED ");
 	bool patched = false;
 	try {
-		patched = apply_shader_regex_groups(&text.asmText, info.shaderType.c_str(), &info.shaderModel, hash, &tagline);
+		// cache_result false:
+		// this path re-disassembles the original shader itself,
+		// so its match set is not the analysis the cache is meant to hold.
+		// Saving here would overwrite a good entry - and,
+		// because the match count can differ,
+		// orphan the old slice in the match pool.
+		// The deferred analysis path is the cache's only writer.
+		patched = apply_shader_regex_groups(&text.asmText, info.shaderType.c_str(), &info.shaderModel, hash, &tagline, false);
 	} catch (...) {
 		LogOverlay(LOG_WARNING, "Exception while patching shader\n");
 	}
@@ -259,7 +270,7 @@ static std::optional<bool> copy_decompiled_hlsl(ShaderDumpText &text, const UINT
 	return std::nullopt;
 }
 
-static bool copy_shader_to_fixes(const UINT64 hash, OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
+static bool copy_shader_to_fixes(const UINT64 hash, const OriginalShaderInfo &info, xxmi::d3d11::D3D11Device *device)
 {
 	const bool asm_enabled = !!(G->hunting.marking_actions & MarkingAction::ASM);
 	ShaderDumpText text;
@@ -294,7 +305,7 @@ void CopyToFixes(const UINT64 hash)
 	bool success = false;
 
 	// The key of the map is the actual shader, we thus need to do a linear search to find our marked hash.
-	for (auto &iter : G->shaders_d3d11.mReloadedShaders)
+	for (const auto &iter : G->shaders_d3d11.mReloadedShaders)
 	{
 		if (iter.second.hash != hash)
 			continue;
@@ -849,6 +860,8 @@ void ReloadFixes(void *private_data)
 
 		for (ShaderReloadMap::iterator iter = G->shaders_d3d11.mReloadedShaders.begin(); iter != G->shaders_d3d11.mReloadedShaders.end(); iter++)
 			iter->second.found = false;
+
+		RebuildShaderFixesIndex();
 
 		// Strict file name format, to allow renaming out of the way.
 		// "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt" Will still blow up if the first characters are not hex.

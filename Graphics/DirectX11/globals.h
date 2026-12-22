@@ -176,7 +176,8 @@ struct Globals : RuntimeGlobals
 		ShaderReplacementMap mOriginalShaders;					// When MarkingMode=Original, switch to original. Also used for show_original and shader reversion
 		ShaderOverrideMap mShaderOverrideMap;
 		// Bumped whenever mShaderOverrideMap gains or loses entries:
-		// contexts then know their cached ShaderOverride pointers are stale.
+		// contexts then know their cached ShaderOverride pointers are stale,
+		// and a deferred replacement knows its snapshot of the overrides is.
 		std::atomic<UINT64> shader_override_generation{1};
 		TextureOverrideMap mTextureOverrideMap;
 		FuzzyTextureOverrides mFuzzyTextureOverrides;

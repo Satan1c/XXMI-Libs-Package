@@ -278,6 +278,8 @@ set(XXMI_D3D11_SOURCES
   "Core/Input/InputActions.cpp"
   "Core/Overrides/Overrides.cpp"
   "Core/Hunting/HuntingActions.cpp"
+  "Core/ShaderCacheFormat.cpp"
+  "Graphics/DirectX11/Shaders/ShaderCache.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES

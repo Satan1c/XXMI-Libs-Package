@@ -14,6 +14,7 @@
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
+#include "Graphics/DirectX11/Shaders/ShaderCache.h"
 #include "ScreenGrab.h"
 #include "wincodec.h"
 #include <d3d11_3.h>

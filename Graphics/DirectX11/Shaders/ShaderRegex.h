@@ -2,11 +2,13 @@
 
 #include "Graphics/DirectX11/Commands/CommandListType.h"
 #include "Graphics/DirectX11/util.h"
+#include "Graphics/DirectX11/Shaders/ShaderCache.h"
 #include "Core/ShaderText.h"
 #include <array>
 #include <cfloat>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -20,6 +22,21 @@ enum class ShaderRegexCache {
 	NO_MATCH,
 	MATCH,
 	PATCH
+};
+
+// Why load_shader_regex_cache() fell through to NO_CACHE.
+// Lets callers and diagnostics tell an ordinary cold-cache miss apart from a corrupted read or a deliberately disabled cache so an adaptive/failure path can react:
+enum class ShaderRegexCacheFailureReason {
+	NONE,
+	DISABLED,             // cache_shaders off or DISABLE_REGEX_CACHE on
+	NO_CACHE_PATH,        // SHADER_CACHE_PATH not configured
+	INVALID_STAGE,        // shader stage is not a known D3D11 stage
+	STALE_GENERATION,     // cache present and well formed, but for a previous ShaderRegex generation - normal after a config edit
+	CORRUPT_METADATA,     // cache absent, unreadable, or failed validation
+	NO_RECORD,            // no cached record for this shader (cold miss)
+	MATCH_POOL_OOB,       // cached match ids point outside the current group index
+	RECORD_NO_BYTECODE,   // PATCH record whose bytecode was never assembled
+	BLOB_READ_FAILED,     // patched bytecode could not be read back from the blob
 };
 
 bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* out_model);
@@ -88,16 +105,47 @@ struct ShaderBindings
 };
 
 void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, const std::string* shader_model, UINT64 hash, bool* decompilation_required);
-bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, std::string *shader_model, UINT64 hash, std::wstring *tagline);
-ShaderRegexCache load_shader_regex_cache(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode, std::wstring *tagline);
+// cache_result controls whether the match set is written to the packed ShaderRegex cache.
+// It must be false for the hunting/dump path,
+// which re-disassembles the original shader rather than reusing the cached analysis and would therefore replace a good cache entry with a different computation.
+// had_error, when given, reports that a pattern failed with a PCRE2 error: nothing is cached then, so the caller must not cache the bytecode either.
+bool apply_shader_regex_groups(std::string *asm_text, const wchar_t *shader_type, const std::string *shader_model, UINT64 hash, std::wstring *tagline, bool cache_result = true, bool *had_error = nullptr);
+
+// The tagline names the matched ini sections, so the user can tell which mod's patch failed.
+void log_shader_regex_not_cached(UINT64 hash, const wchar_t *shader_type, const std::wstring &tagline);
+void log_shader_regex_error_not_cached(UINT64 hash, const wchar_t *shader_type, const std::wstring &tagline);
+// A regex error is no verdict, so it is logged instead of cached.
+void save_shader_regex_outcome(UINT64 hash, const wchar_t *shader_type, bool had_error, vector<uint32_t> *match_ids,
+		bool patched, std::string *asm_text, std::wstring *tagline);
+
+void log_shader_regex_create_failed(UINT64 hash, const wchar_t *shader_type, HRESULT hr);
+
+// What read_shader_regex_cache() found for one shader.
+// match_ids and bytecode are only filled for MATCH and PATCH;
+// reason is only meaningful for NO_CACHE:
+struct ShaderRegexCacheHit {
+	ShaderRegexCache verdict = ShaderRegexCache::NO_CACHE;
+	ShaderRegexCacheFailureReason reason = ShaderRegexCacheFailureReason::NONE;
+	bool patched = false;
+	vector<uint32_t> match_ids;
+	vector<byte_t> bytecode;
+};
+
+// Takes the store's own mutex only, so the caller need not hold mCriticalSection.
+// Linking the result needs it:
+ShaderRegexCacheHit read_shader_regex_cache(const ShaderCacheConfig &cfg, UINT64 hash, const wchar_t *shader_type);
+void link_shader_regex_cache_hit(const ShaderRegexCacheHit &hit, UINT64 hash, const wchar_t *shader_type, std::wstring *tagline);
+void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type, vector<uint32_t> *match_ids,
+		bool patched, std::string *asm_text, std::wstring *tagline);
 void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode);
+bool shader_regex_cache_flush();
 
 typedef std::set<std::string> ShaderRegexTemps;
 typedef std::set<std::string> ShaderRegexModels;
 
 class ShaderRegexPattern {
 public:
-	pcre2_code *regex;
+	std::shared_ptr<pcre2_code> regex;
 	std::string replace;
 
 	bool do_replace;
@@ -109,13 +157,17 @@ public:
 	std::set<std::string> named_capture_groups;
 
 	ShaderRegexPattern();
-	~ShaderRegexPattern();
 
 	bool compile(std::string *pattern);
 	bool named_group_overlaps(ShaderRegexTemps &other_set) const;
-	bool matches(std::string *asm_text);
-	bool patch(std::string *asm_text, ShaderRegexTemps *temp_regs, unsigned dcl_temps);
+	xxmi::core::ShaderRegexOutcome matches(std::string *asm_text) const;
+	xxmi::core::ShaderRegexOutcome patch(std::string *asm_text, const ShaderRegexTemps *temp_regs, unsigned dcl_temps) const;
 };
+
+// Keep compiled PCRE2 programs alive across INI reloads when their pattern text and compile options are unchanged.
+// Call around ShaderRegex parsing so entries no longer referenced by the new configuration can be released.
+void begin_shader_regex_compile_cache_reload();
+void finish_shader_regex_compile_cache_reload();
 
 // These are sorted to make sure we get consistent results between runs
 // in case the user does something that winds up depending on the order:
@@ -133,6 +185,7 @@ public:
 	ShaderRegexDeclarations declarations;
 	ShaderRegexModels shader_models;
 	ShaderRegexTemps temp_regs;
+
 	float filter_index;
 
 	CommandList command_list;
@@ -140,7 +193,7 @@ public:
 	std::shared_ptr<xxmi::RunLinkedCommandList> link;
 	std::shared_ptr<xxmi::RunLinkedCommandList> post_link;
 
-	void apply_regex_patterns(std::string *asm_text, bool *match, bool *patch);
+	xxmi::core::ShaderRegexOutcome apply_regex_patterns(std::string *asm_text, bool *patch) const;
 	void link_command_lists_and_filter_index(UINT64 shader_hash);
 
 	ShaderRegexGroup() :

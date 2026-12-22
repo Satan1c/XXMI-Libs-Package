@@ -24,6 +24,11 @@ int main()
 	CHECK(state.timing.frame_no == 0);
 	CHECK(state.timing.gFPSCounter.GetFPS() == 0.0f);
 
+	CHECK(!shader_regex_cache_enabled(false, false));
+	CHECK(!shader_regex_cache_enabled(false, true));
+	CHECK(shader_regex_cache_enabled(true, false));
+	CHECK(!shader_regex_cache_enabled(true, true));
+
 	CHECK(state.hunting.hunting == HUNTING_MODE_DISABLED);
 	CHECK(state.hunting.marking_mode == MarkingMode::INVALID);
 	CHECK(state.hunting.fix_enabled);

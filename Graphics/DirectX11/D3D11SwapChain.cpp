@@ -211,6 +211,12 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// so that the most lost will be one frame worth.  Tradeoff of performance to accuracy
 	if (LogFile) fflush(LogFile);
 
+	// New records are written every time a shader is first analysed,
+	// so the ShaderRegex cache metadata is written here once per frame instead of once per shader.
+	// The dirty check runs before the cache mutex is taken, so a frame with nothing to write does no work:
+	if (!shader_regex_cache_flush())
+		LogWarning("ShaderRegexCache: per-frame flush FAILED\n");
+
 	const uint64_t system_tick_count = GetSystemTicks();
 
 	G->timing.gFrameTime = (system_tick_count - G->timing.gSystemTickCount) / 1'000'000.0f;
