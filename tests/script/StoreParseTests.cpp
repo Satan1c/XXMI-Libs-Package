@@ -104,6 +104,19 @@ static void TestBadOffsetReportsTheSyntaxError()
 	EXPECT_TRUE(env.warnings[0].monospace);
 }
 
+static void TestUnterminatedTargetBracketIsRejected()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	AddVariable(L"$result");
+
+	EXPECT_FALSE(Store(env, factory, lists, L"$result, ResourceFoo[(]), 0"));
+	EXPECT_FALSE(Store(env, factory, lists, L"$result, ResourceFoo[\"(\"], 0"));
+	EXPECT_EQ(env.warnings.size(), 2u);
+	EXPECT_TRUE(factory.stores.empty());
+}
+
 static void TestListChoice()
 {
 	RecordingParseEnvironment env;
@@ -123,6 +136,7 @@ int main()
 	TestPoolVariableDestination();
 	TestRejectedLines();
 	TestBadOffsetReportsTheSyntaxError();
+	TestUnterminatedTargetBracketIsRejected();
 	TestListChoice();
 	return 0;
 }

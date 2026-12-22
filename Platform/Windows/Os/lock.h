@@ -34,12 +34,15 @@ typedef std::vector<held_lock_info> LockStack;
 // automatically released when the guard goes out of scope. This ensures
 // the lock is released even when returning early or unwinding due to an
 // exception.
-class CriticalSectionLockGuard
+//
+// A guard that is not bound to a name is destroyed at once and protects nothing,
+// so [[nodiscard]] makes the compiler report it.
+class [[nodiscard]] CriticalSectionLockGuard
 {
 public:
     // Acquires the critical section and records the source location for
     // diagnostic/logging purposes.
-    CriticalSectionLockGuard(CRITICAL_SECTION* lock, const char* function, int line)
+    [[nodiscard]] CriticalSectionLockGuard(CRITICAL_SECTION* lock, const char* function, int line)
         : m_lock(lock)
     {
         _EnterCriticalSectionPretty(lock, function, line);

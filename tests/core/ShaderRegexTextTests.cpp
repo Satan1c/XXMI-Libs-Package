@@ -26,6 +26,11 @@ int main()
 	assert(update_dcl_temps(&text, 8));
 	assert(get_dcl_temps(&text) == 8);
 
+	std::string malformed = "x\ndcl_temps zz\ny\n";
+	assert(get_dcl_temps(&malformed) == 0);
+	std::string truncated = "x\ndcl_temps ";
+	assert(get_dcl_temps(&truncated) == 0);
+
 	size_t dcl_end;
 	assert(find_dcl_end(&text, &dcl_end));
 	const ShaderRegexDeclarations decls = { "dcl_constantbuffer cb0[2]", "dcl_temps 8" };

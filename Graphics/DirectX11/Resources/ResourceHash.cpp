@@ -1,4 +1,5 @@
 #include "Graphics/DirectX11/Resources/ResourceHash.h"
+#include <wrl/client.h>
 #include "Core/ResourceRegions.h"
 #include "Core/Hash.h"
 #include "Core/Logging/log.h"
@@ -232,6 +233,19 @@ size_t Texture3DLength(
 	return padded_width * padded_height * mip_depth / 16 * block_size;
 }
 
+// The length the accurate hash passes: its real length comes from the pitch of the format.
+constexpr size_t LENGTH_FROM_PITCH = INT_MAX;
+
+// Hashes texture data that cannot be walked row by row, which only the caller's length can bound.
+static uint32_t hash_unpitched_tex2d_data(uint32_t hash, const void *data, size_t length, DXGI_FORMAT format)
+{
+	if (length != LENGTH_FROM_PITCH)
+		return crc32c_hw(hash, data, length);
+
+	LogInfo("Cannot hash texture data without a row pitch, format %d\n", format);
+	return 0;
+}
+
 static uint32_t hash_tex2d_data(uint32_t hash, const void *data, size_t length,
 		const D3D11_TEXTURE2D_DESC *pDesc, bool zero_padding,
 		bool skip_padding, UINT mapped_row_pitch)
@@ -269,12 +283,12 @@ static uint32_t hash_tex2d_data(uint32_t hash, const void *data, size_t length,
 	const HRESULT hr = DirectX::ComputePitch(pDesc->Format, pDesc->Width, pDesc->Height, row_pitch, slice_pitch);
 
 	if (FAILED(hr))
-		return crc32c_hw(hash, data, length);
+		return hash_unpitched_tex2d_data(hash, data, length, pDesc->Format);
 
 	row_count = DirectX::ComputeScanlines(pDesc->Format, pDesc->Height);
 
 	if (!row_count)
-		return crc32c_hw(hash, data, length);
+		return hash_unpitched_tex2d_data(hash, data, length, pDesc->Format);
 
 	const uint8_t *sptr = static_cast<const uint8_t*>(data);
 	size_t msize = std::min(row_pitch, static_cast<size_t>(mapped_row_pitch));
@@ -407,9 +421,7 @@ uint32_t CalcTexture2DDataHashAccurate(
 	if (!pDesc || !pInitialData || !pInitialData->pSysMem)
 		return 0;
 
-	// Passing length=INT_MAX,
-	// since that is an upper bound and hash_tex2d_data will work it out from DirectXTK
-	hash = hash_tex2d_data(hash, pInitialData[0].pSysMem, INT_MAX,
+	hash = hash_tex2d_data(hash, pInitialData[0].pSysMem, LENGTH_FROM_PITCH,
 			pDesc, false, true, pInitialData[0].SysMemPitch);
 
 	return hash;

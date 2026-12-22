@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cassert>
 #include <mutex>
+#include "Core/Values.h"
 #include "Script/Commands/TargetParse.h"
 #include <algorithm>
 #include <cmath>
@@ -524,6 +525,28 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 	}
 }
 
+namespace {
+
+// The slot is an expression, so it is only known at run time;
+// an out of range value reads as "not declared" and warns once rather than every draw.
+bool read_slot_id(CommandListState *state, ShaderTarget &shader_target, const size_t slot_count, size_t *slot_id)
+{
+	static bool warned = false;
+
+	if (slot_from_float(shader_target.member_args[0].GetValue(state), slot_count, slot_id))
+		return true;
+
+	if (!warned) {
+		warned = true;
+		LogOverlay(LOG_WARNING, "WARNING: Shader slot out of range (valid slots are 0-%zu), reading as not declared\n",
+				slot_count - 1);
+	}
+
+	return false;
+}
+
+}
+
 float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 {
 	const xxmi::d3d11::D3D11Context *mContext = state->mContext;
@@ -557,14 +580,14 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	if (!shader)
 		return -0.0;  // Negative zero means no shader bound.
 
-	ShaderMap::iterator shader_it = lookup_shader_hash(shader);
+	const std::optional<UINT64> shader_hash = find_shader_hash(shader);
 
-	if (shader_it == G->shaders_d3d11.mShaders.end())
+	if (!shader_hash)
 		return 0.0;
 
 	if (shader_target.evaluation_mode == ShaderTargetEvaluationMode::SHADER)
 	{
-		const ShaderOverrideMap::iterator override = lookup_shaderoverride(shader_it->second);
+		const ShaderOverrideMap::iterator override = lookup_shaderoverride(*shader_hash);
 		if (override == G->shaders_d3d11.mShaderOverrideMap.end())
 			return 0.0;  // Positive zero means shader bound with no ShaderOverride.
 
@@ -576,25 +599,29 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 
 	//LogDebug("ShaderTarget Member Evaluation hash=%016I64x\n", shader_it->second);
 
-	const auto it = G->shaders_d3d11.mShaderBindingsCache.find(shader_it->second);
-	if (it == G->shaders_d3d11.mShaderBindingsCache.end()) {
+	const ShaderBindings *bindings = find_shader_bindings(*shader_hash);
+	if (!bindings) {
 		assert(false);
 		return 0.0;  // Safety check, should never happen;
 	}
-
-	UINT slot_id = (UINT)shader_target.member_args[0].GetValue(state);
 
 	switch (shader_target.evaluation_mode)
 	{
 	case ShaderTargetEvaluationMode::DCL_CB_TYPE:
 	{
-		ShaderConstantBuffer& cb = it->second.constant_buffers[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, bindings->constant_buffers.size(), &slot_id))
+			return -1.0;
 
-		return static_cast<float>(cb.type);
+		return static_cast<float>(bindings->constant_buffers[slot_id].type);
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_SIZE:
 	{
-		ShaderConstantBuffer& cb = it->second.constant_buffers[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, bindings->constant_buffers.size(), &slot_id))
+			return -1.0;
+
+		const ShaderConstantBuffer& cb = bindings->constant_buffers[slot_id];
 
 		if (cb.type == ShaderConstantBufferType::NONE)
 			return -1.0;  // Negative one means CB is not declared for this slot.
@@ -603,13 +630,19 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_TYPE:
 	{
-		ShaderResource& t = it->second.resources[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, bindings->resources.size(), &slot_id))
+			return -1.0;
 
-		return static_cast<float>(t.type);
+		return static_cast<float>(bindings->resources[slot_id].type);
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_STRIDE:
 	{
-		ShaderResource& t = it->second.resources[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, bindings->resources.size(), &slot_id))
+			return -1.0;
+
+		const ShaderResource& t = bindings->resources[slot_id];
 
 		if (t.type == ShaderResourceType::NONE)
 			return -1.0;  // Negative one means SRV is not declared for this slot.
@@ -618,7 +651,11 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_DIMENSION:
 	{
-		ShaderResource& t = it->second.resources[slot_id];
+		size_t slot_id;
+		if (!read_slot_id(state, shader_target, bindings->resources.size(), &slot_id))
+			return -1.0;
+
+		const ShaderResource& t = bindings->resources[slot_id];
 
 		if (t.type == ShaderResourceType::NONE)
 			return -1.0;  // Negative one means SRV is not declared for this slot.
@@ -627,30 +664,30 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_SLOT_COUNT:
 	{
-		return static_cast<float>(it->second.constant_buffer_slots.count);
+		return static_cast<float>(bindings->constant_buffer_slots.count);
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_FIRST_SLOT:
 	{
-		const auto& range = it->second.constant_buffer_slots;
+		const auto& range = bindings->constant_buffer_slots;
 		return range.count ? static_cast<float>(range.first) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_CB_LAST_SLOT:
 	{
-		const auto& range = it->second.constant_buffer_slots;
+		const auto& range = bindings->constant_buffer_slots;
 		return range.count ? static_cast<float>(range.last) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_SLOT_COUNT:
 	{
-		return static_cast<float>(it->second.resource_slots.count);
+		return static_cast<float>(bindings->resource_slots.count);
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_FIRST_SLOT:
 	{
-		const auto& range = it->second.resource_slots;
+		const auto& range = bindings->resource_slots;
 		return range.count ? static_cast<float>(range.first) : -1.0f;
 	}
 	case ShaderTargetEvaluationMode::DCL_SRV_LAST_SLOT:
 	{
-		const auto& range = it->second.resource_slots;
+		const auto& range = bindings->resource_slots;
 		return range.count ? static_cast<float>(range.last) : -1.0f;
 	}
 	}

@@ -16,7 +16,9 @@
 #include "Graphics/DirectX11/Ini/Sections.h"
 #include "Script/Ini/IncludeGlob.h"
 #include <pcre2.h>
+#include "Graphics/DirectX11/util.h"
 #include <iterator>
+#include <utility>
 #include <cerrno>
 #include <optional>
 #include "Graphics/DirectX11/Commands/Override.h"
@@ -248,7 +250,7 @@ static bool ReadIncludeDirectory(const wchar_t *migoto_path, const wstring &rel_
 	return found;
 }
 
-static void ParseIniFilesRecursive(wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude)
+static void ParseIniFilesRecursive(const wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude)
 {
 	xxmi::WalkIncludedIniFiles(rel_path,
 		[&](const wstring &path, xxmi::IniDirectoryEntries &entries) {
@@ -268,7 +270,7 @@ static void GetUserConfigPath(const wchar_t *migoto_path)
 
 	GetIniString(L"Include", L"user_config", L"d3dx_user.ini", &tmp);
 	rel_path = wstring(tmp.begin(), tmp.end()); // TODO: Sort out wide character mess
-	if (tmp[1] != ':' && tmp[0] != '\\')
+	if ((tmp.size() < 2 || tmp[1] != ':') && (tmp.empty() || tmp[0] != '\\'))
 		G->config.user_config = wstring(migoto_path) + rel_path;
 	else
 		G->config.user_config = rel_path;
@@ -276,16 +278,14 @@ static void GetUserConfigPath(const wchar_t *migoto_path)
 
 void ParseIncludedIniFiles()
 {
-	wchar_t migoto_path[MAX_PATH];
 	vector<pcre2_code*> exclude;
 
 	recursive_includes.clear();
 
-	GetModuleFileName(migoto_handle, migoto_path, MAX_PATH);
-	wcsrchr(migoto_path, L'\\')[1] = 0;
+	const wstring migoto_path = install_directory();
 
 	// Grab the user_config path before the below code removes it from the ini_sections data structure:
-	GetUserConfigPath(migoto_path);
+	GetUserConfigPath(migoto_path.c_str());
 
 	// Do this before removing [Include] from ini_sections. TODO:
 	// Allow recursively included files to modify the exclude mid-recursion:
@@ -298,7 +298,7 @@ void ParseIncludedIniFiles()
 			ParseNamespacedIniFile(ini_path.c_str(), &rel_path);
 		},
 		[&](const wstring &rel_path) {
-			ParseIniFilesRecursive(migoto_path, rel_path, exclude);
+			ParseIniFilesRecursive(migoto_path.c_str(), rel_path, exclude);
 		},
 		[](const wstring &message) { LogInfo("%S", message.c_str()); }, WarnIniParser);
 
@@ -343,20 +343,26 @@ static void InsertBuiltInIniSections()
 	ParseIniExcerpt(text);
 }
 
-static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
+static void warn_of_conflicting_d3dx(const wchar_t *dll_ini_path)
 {
-	wchar_t exe_ini_path[MAX_PATH];
+	std::wstring exe_ini_path(MAX_WIDE_PATH, L'\0');
 	DWORD attrib;
 
-	if (!GetModuleFileName(nullptr, exe_ini_path, MAX_PATH))
+	const DWORD length = GetModuleFileName(nullptr, exe_ini_path.data(), static_cast<DWORD>(exe_ini_path.size()));
+	if (!length || length >= exe_ini_path.size())
 		return;
-	wcsrchr(exe_ini_path, L'\\')[1] = 0;
-	wcscat(exe_ini_path, L"d3dx.ini");
+	exe_ini_path.resize(length);
 
-	if (!wcscmp(dll_ini_path, exe_ini_path))
+	const size_t last_slash = exe_ini_path.rfind(L'\\');
+	if (last_slash == std::wstring::npos)
+		return;
+	exe_ini_path.resize(last_slash + 1);
+	exe_ini_path += L"d3dx.ini";
+
+	if (exe_ini_path == dll_ini_path)
 		return;
 
-	attrib = GetFileAttributes(exe_ini_path);
+	attrib = GetFileAttributes(exe_ini_path.c_str());
 	if (attrib == INVALID_FILE_ATTRIBUTES)
 		return;
 
@@ -366,101 +372,58 @@ static void warn_of_conflicting_d3dx(wchar_t *dll_ini_path)
 
 void LoadConfigFile()
 {
-	wchar_t iniFile[MAX_PATH], logFilename[MAX_PATH];
 	wchar_t setting[MAX_PATH];
 
 	setlocale(LC_CTYPE, "en_US.UTF-8");
 
-	if (!GetModuleFileName(migoto_handle, iniFile, MAX_PATH))
+	if (install_directory().empty())
 		DoubleBeepExit();
-	wcsrchr(iniFile, L'\\')[1] = 0;
-	wcscpy(logFilename, iniFile);
-	wcscat(iniFile, INI_FILENAME);
-	wcscat(logFilename, L"d3d11_log.txt");
-	warn_of_conflicting_d3dx(iniFile);
+	const std::wstring iniFile = install_path({ INI_FILENAME });
+	const std::wstring logFilename = install_path({ L"d3d11_log.txt" });
+	warn_of_conflicting_d3dx(iniFile.c_str());
 
 	// Log all settings that are _enabled_, in order, 
 	// so that there is no question what settings we are using.
 
 	// [Logging]
 
-	gLogVerbosity = LogVerbosity::INVALID;
+	LogVerbosity early_level = LogVerbosity::INVALID;
 
 	// GetPrivateProfileString is used because we need to initialize LogFile before using GetIni* helpers.
 	static wchar_t log_level[MAX_PATH] = { 0 };
-	GetPrivateProfileString(L"Logging", L"log_level", L"", log_level, MAX_PATH, iniFile);
+	GetPrivateProfileString(L"Logging", L"log_level", L"", log_level, MAX_PATH, iniFile.c_str());
 	const bool log_level_specified = log_level[0] != L'\0';
 
-	bool init_log_file = false;
 	if (log_level_specified)
 	{
 		// New: `log_level` takes precedence over legacy options.
-		gLogVerbosity = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
-		if (gLogVerbosity != LogVerbosity::INVALID)
-		{
-			init_log_file = gLogVerbosity != LogVerbosity::DISABLED;
-		}
+		early_level = lookup_enum_val(LogVerbosityNames, static_cast<const wchar_t*>(log_level), LogVerbosity::INVALID);
 	}
 
-	if (gLogVerbosity == LogVerbosity::INVALID)
+	if (early_level == LogVerbosity::INVALID)
 	{
 		// Handle legacy `calls` option.
-		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile);
+		const bool log_calls = GetPrivateProfileInt(L"Logging", L"calls", 0, iniFile.c_str());
 		if (log_calls)
 		{
-			init_log_file = true;  // `calls` option historically toggles logging.
-			gLogVerbosity = LogVerbosity::INFO;
+			early_level = LogVerbosity::INFO;  // `calls` option historically toggles logging.
 		}
 
 		// Handle legacy `debug` option.
-		const bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile);
+		const bool log_debug = GetPrivateProfileInt(L"Logging", L"debug", 0, iniFile.c_str());
 		if (log_debug && log_calls)  // `debug` option historically relies on `calls = 1` set.
 		{
-			gLogVerbosity = LogVerbosity::DEBUG;
+			early_level = LogVerbosity::DEBUG;
 		}
 	}
 
-	if (init_log_file)
-	{
-		if (!LogFile)
-			LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+	// Only d3dx.ini is readable before the ini is parsed.
+	// gLogVerbosity still has its old value here, which is only enabled while the file is open,
+	// so the log policy behind the bool read cannot write to a null file.
+	ApplyLogVerbosity(early_level, logFilename.c_str(), ReadEarlyIniBool(L"Logging", L"unbuffered", false, iniFile.c_str()));
 
-		if (!LogFile)
-			gLogVerbosity = LogVerbosity::DISABLED;
-	}
-
-	if (gLogVerbosity == LogVerbosity::INVALID)
-		gLogVerbosity = LogVerbosity::DISABLED;
-
-	if (gLogVerbosity != LogVerbosity::DISABLED)
-	{
-		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
-
-		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
-		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
-		GetModuleFileName(nullptr, exe_path, MAX_PATH);
-
-		LogWarning("Game path: %S\n", exe_path);
-		LogWarning("3DMigoto path: %S\n\n", our_path);
-
-		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
-
-		LogInfo("[Logging]\n");
-		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
-	}
-
-	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
-
-	ParseIniFile(iniFile);
+	ParseIniFile(iniFile.c_str());
 	InsertBuiltInIniSections();
-
-	// Unbuffered logging to remove need for fflush calls, and r/w access to make it easy
-	// to open active files.
-	if (LogFile && GetIniBool(L"Logging", L"unbuffered", false, nullptr))
-	{
-		const int unbuffered = setvbuf(LogFile, nullptr, _IONBF, 0);
-		LogInfo("    unbuffered return: %d\n", unbuffered);
-	}
 
 	// Set the CPU affinity based upon d3dx.ini setting.  Useful for debugging and shader hunting in AC3.
 	if (GetIniBool(L"Logging", L"force_cpu_affinity", false, nullptr))
@@ -497,6 +460,8 @@ void LoadConfigFile()
 		ParseIncludedIniFiles();
 		// User config is loaded very last to allow it to override all other ini files.
 		ParsePersistentSettings();
+
+		ApplyIncludedLogLevel(logFilename.c_str());
 	}
 
 	// [System]
@@ -677,6 +642,21 @@ static void ShowUnknownSettingsNotification()
 		LogWarningW(L"Unrecognised persistent variable: %ls = %f\n", entry.first.c_str(), entry.second);
 }
 
+// Lazy pool initialization appends to the vector from command list threads,
+// so the values are copied under the lock and written without it.
+static std::vector<std::pair<std::wstring, float>> SnapshotPersistentVariables()
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	std::vector<std::pair<std::wstring, float>> snapshot;
+	snapshot.reserve(persistent_variables.size());
+
+	for (const auto global : persistent_variables)
+		snapshot.emplace_back(global->name, global->fval);
+
+	return snapshot;
+}
+
 // Save the currently known persistent variables to d3dx_user.ini.
 // Unknown variables are handled separately by HandleUnknownPersistentSettings():
 // they are discovered by LoadConfigFile() after this function runs and may be
@@ -714,8 +694,8 @@ bool SavePersistentSettings(bool force)
 	      ";\n"
 	      "[Constants]\n", f);
 
-	for (auto global : persistent_variables)
-		fprintf_s(f, "%ls = %.9g\n", global->name.c_str(), global->fval);
+	for (const auto& [name, fval] : SnapshotPersistentVariables())
+		fprintf_s(f, "%ls = %.9g\n", name.c_str(), fval);
 
 	G->config.user_config_dirty = false;
 

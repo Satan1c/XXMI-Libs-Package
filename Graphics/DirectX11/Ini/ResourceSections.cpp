@@ -13,8 +13,9 @@
 #include <cwctype>
 #include <map>
 #include "Graphics/DirectX11/Ini/Sections.h"
-#include "Platform/Windows/Os/System.h"
 #include "Core/Text.h"
+#include "Graphics/DirectX11/util.h"
+#include "Platform/Windows/Os/System.h"
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -30,24 +31,18 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 	wstring namespace_path;
 	get_namespaced_section_path(section_name, &namespace_path);
 
-	bool found = false;
-	wchar_t path[MAX_PATH];
-
 	if (!namespace_path.empty()) {
-		GetModuleFileName(migoto_handle, path, MAX_PATH);
-		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, namespace_path.c_str());
-		wcscat(path, filename);
+		const wstring path = install_path({ namespace_path, filename });
 
-		if (GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES)
-			found = true;
+		if (xxmi::fits_path_buffer(path.size(), MAX_PATH) && GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES)
+			return path;
 	}
 
-	if (!found) {
-		GetModuleFileName(migoto_handle, path, MAX_PATH);
-		wcsrchr(path, L'\\')[1] = 0;
-		wcscat(path, filename);
-	}
+	wstring path = install_path({ filename });
+
+	// The unresolved name makes the later load fail with its own warning:
+	if (!check_path_length(path, L"resource file"))
+		return filename;
 
 	return path;
 }
@@ -75,10 +70,15 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 
 static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 {
-	const int pool_size = GetIniInt(section_name, L"pool_size", 1, nullptr);
+	const int requested_pool_size = GetIniInt(section_name, L"pool_size", 1, nullptr);
 
-	if (pool_size < 1)
+	if (requested_pool_size < 1)
 		return nullptr;
+
+	const size_t pool_size = xxmi::core::limit_pool_size(requested_pool_size);
+	if (pool_size < static_cast<size_t>(requested_pool_size))
+		IniWarningW(L"pool_size %d is above the maximum %zu, using the maximum.\n - [%ls]\n",
+			requested_pool_size, pool_size, section_name);
 
 	wstring pool_id = section_name;
 	std::transform(pool_id.begin(), pool_id.end(), pool_id.begin(), ::towlower);

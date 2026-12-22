@@ -79,4 +79,9 @@ size_t FindVariableTokenEnd(std::wstring_view str, size_t start = 0);
 // Throws ExpressionSyntaxError when a bracket is left open.
 size_t FindResourceCopyTargetTokenEnd(std::wstring_view str, size_t start = 0);
 
+// True for a target token like `PoolFoo[$a:$b]`: a colon inside the closing bracket pair.
+bool HasPoolIndexRange(std::wstring_view token);
+
+inline constexpr const wchar_t *POOL_VARIABLE_RANGE_ERROR = L"A pool variable takes a single index or [*], not a range: ";
+
 }

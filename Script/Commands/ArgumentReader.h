@@ -85,6 +85,8 @@ private:
 
 	void SkipWhitespace();
 
+	bool IsWholeTargetToken(const std::wstring& token, size_t start);
+
 	// token_end_pos points to the first character after the token, before any separators or whitespace.
 	bool GetTokenInternal(size_t pos, std::wstring* token, size_t* token_trimmed_end_pos = nullptr, PeekMode mode = PeekMode::Token);
 };

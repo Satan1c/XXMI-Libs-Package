@@ -1,6 +1,6 @@
 # Deprecated and removed features
 
-This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer reads, ignores or has a newer form for.
+This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer reads, ignores, has a newer form for, or handles differently from upstream XXMI-Libs.
 
 ## Removed
 
@@ -62,6 +62,14 @@ x = oD
 ```
 
 In the shader, `asint(IniParams[0].x) == asint(-0.0)` means that no depth buffer is bound.
+
+## Changed behavior
+
+Compared with upstream XXMI-Libs:
+
+| What | Change | Who is affected | What to do |
+|---|---|---|---|
+| `[Logging] log_level` in an included INI file | Now applies. Upstream read it only from `d3dx.ini`. | Setups where an included file sets it. | Remove it from the included file if you do not want it. `calls` and `debug` still work only in `d3dx.ini`. |
 
 ## Example
 

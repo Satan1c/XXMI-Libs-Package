@@ -3,6 +3,7 @@
 #include <bit>
 #include <numeric>
 
+#include "Core/ResourceRegions.h"
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/globals.h"
@@ -262,6 +263,34 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 	//LogInfo("Unmap CacheBufferData size=%d, hash=%08lx, data_hash=%08lx, pResource=0x%p\n", size, info->hash, info->cached_data_hash, pResource);
 }
 
+static bool IsBufferResource(ID3D11Resource* resource)
+{
+	D3D11_RESOURCE_DIMENSION dimension;
+	resource->GetType(&dimension);
+
+	return dimension == D3D11_RESOURCE_DIMENSION_BUFFER;
+}
+
+// Only the private copy of a diverted write can become the snapshot:
+// without one map.pData is driver memory, which is gone after Unmap.
+// The other writable maps change the buffer unseen:
+// they drop the snapshot and leave the next readers to fetch only what they need.
+static void UpdateResourceDataCacheAfterWrite(ID3D11Resource* pResource, const MappedResourceInfo& map_info,
+		bool* deallocate_diverted_memory)
+{
+	// Only buffer snapshots are ever read back, so a texture write needs neither the lock nor a copy.
+	if (G->resources.cache_resource_data == DataCacheBindFlags::INVALID || !IsBufferResource(pResource))
+		return;
+
+	if (!map_info.orig_pData) {
+		MarkResourceWrittenUnseen(pResource);
+		return;
+	}
+
+	if ((map_info.bind_flags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) != 0)
+		UpdateResourceDataCacheFromMap(pResource, map_info.map.pData, map_info.size, deallocate_diverted_memory);
+}
+
 void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, const UINT Subresource)
 {
 	Profiling::State profiling_state;
@@ -281,8 +310,8 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, c
 
 			bool deallocate_diverted_memory = true;
 
-			if ((map_info->bind_flags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0)
-				UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
+			if (map_info->mapped_writable)
+				UpdateResourceDataCacheAfterWrite(pResource, *map_info, &deallocate_diverted_memory);
 
 			if (G->resources.track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
 				UpdateResourceHashFromCPU(pResource, map_info->map.pData, map_info->map.RowPitch, map_info->map.DepthPitch);
@@ -417,16 +446,6 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 	if ((dst_desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) == 0)
 		return;
 
-	UINT src_offset = 0;
-	UINT region_size = 0;
-
-	// Calculate src data copy range.
-	if (pSrcBox) {
-		// Use range from D3D11_BOX.
-		src_offset = pSrcBox->left;
-		region_size = pSrcBox->right - pSrcBox->left;
-	}
-
 	{
 		CriticalSectionGuard(&G->locks.mCriticalSection);
 
@@ -437,21 +456,34 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 			return;
 		}
 
-		if (!src_info->cached_data_size || src_offset + region_size > src_info->cached_data_size) {
+		xxmi::CacheCopyRange range;
+		const xxmi::CacheCopyResult result = xxmi::resolve_cache_copy_range(pSrcBox != nullptr, pSrcBox ? pSrcBox->left : 0,
+				pSrcBox ? pSrcBox->right : 0, src_info->cached_data ? src_info->cached_data_size : 0, &range);
+
+		if (result == xxmi::CacheCopyResult::NOTHING)
+			return;
+
+		if (result == xxmi::CacheCopyResult::UNCACHED) {
 			// Copy is happening from uncached data -> reset dst cache and leave it to slow fallback path.
 			dst_info->ClearDataCache();
 			return;
 		}
 
-		// If range is not specified, we must copy the entire src buffer.
-		if (!region_size)
-			region_size = (UINT)src_info->cached_data_size;
+		// Without a snapshot of the destination, the other bytes of a new one would be uninitialised.
+		// The first read fills it from the GPU instead:
+		if (!dst_info->cached_data) {
+			// Region hashes read back on their own exist without a snapshot, and are stale after any copy:
+			ClearResourceRegionHashCache(pDstResource);
+
+			if (!xxmi::copy_covers_buffer(DstX, range.size, dst_desc.ByteWidth))
+				return;
+		}
 
 		// Initialize new cache of dst size.
 		if (!dst_info->cached_data_size)
 			dst_info->InitializeDataCache(dst_desc.ByteWidth);
 
-		dst_info->SetDataCacheRegion(src_info->GetCachedData() + src_offset, region_size, DstX);
+		dst_info->SetDataCacheRegion(src_info->GetCachedData() + range.offset, range.size, DstX);
 
 	}
 

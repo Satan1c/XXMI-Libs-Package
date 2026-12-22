@@ -5,6 +5,8 @@
 #include "Common/EnumName.h"
 #include "tests/test_support.h"
 
+#include <cstdint>
+
 using namespace xxmi;
 using namespace xxmi::core;
 
@@ -32,8 +34,57 @@ static constexpr xxmi::EnumName_t<const wchar_t*, EdgeFlags> EdgeFlagNoSentinel[
 	{ .name = L"gamma", .val = EdgeFlags::C },
 };
 
+enum class ByteFlags : uint8_t {
+	NONE = 0,
+	LOW = 0x01,
+	HIGH = 0x80,
+	ALL = 0xff,
+};
+SENSIBLE_ENUM(ByteFlags)
+
+enum class WordFlags : uint16_t {
+	NONE = 0,
+	LOW = 0x0001,
+	HIGH = 0x8000,
+	ALL = 0xffff,
+};
+SENSIBLE_ENUM(WordFlags)
+
+// The compound operators must write only the enum they are given:
+// a write through int& clears or rewrites the neighbours of a smaller enum.
+template <class Flags>
+struct FlagNeighbours {
+	Flags first = Flags::NONE;
+	Flags second = Flags::ALL;
+	Flags third = Flags::ALL;
+	Flags fourth = Flags::ALL;
+};
+
+template <class Flags>
+static void check_compound_operators_keep_neighbours()
+{
+	FlagNeighbours<Flags> flags;
+
+	flags.first |= Flags::HIGH;
+	EXPECT_TRUE(flags.first == Flags::HIGH);
+	flags.first |= Flags::LOW;
+	flags.first &= Flags::HIGH;
+	EXPECT_TRUE(flags.first == Flags::HIGH);
+	flags.first ^= Flags::ALL;
+	EXPECT_TRUE(static_cast<int>(flags.first) == (static_cast<int>(Flags::ALL) & ~static_cast<int>(Flags::HIGH)));
+	flags.first &= Flags::NONE;
+	EXPECT_TRUE(flags.first == Flags::NONE);
+
+	EXPECT_TRUE(flags.second == Flags::ALL);
+	EXPECT_TRUE(flags.third == Flags::ALL);
+	EXPECT_TRUE(flags.fourth == Flags::ALL);
+}
+
 int main()
 {
+	check_compound_operators_keep_neighbours<ByteFlags>();
+	check_compound_operators_keep_neighbours<WordFlags>();
+
 	// Empty query misses, as _wcsicmp(L"", name) does:
 	bool found;
 	EXPECT_EQ(lookup_enum_val(EdgeFlagNames, L"", EdgeFlags::INVALID, &found), EdgeFlags::INVALID);

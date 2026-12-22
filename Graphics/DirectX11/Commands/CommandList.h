@@ -325,7 +325,7 @@ public:
 	const std::wstring &Name() const override { return name; }
 	bool AddUsageFlags(const xxmi::ResourceUsageFlags &extra) override;
 	void InitializeHandleInfo(void* data, size_t data_size);
-	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size);
+	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size, size_t resolved_offset);
 	ResourceHandleInfo* GetHandleInfo() const;
 	void Substantiate(ID3D11Device *mOrigDevice, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
 	void OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const;
@@ -343,7 +343,8 @@ private:
 	DirectX::DDS_LOADER_FLAGS GetDDSFlags() const;
 	void LoadFromFile(ID3D11Device *mOrigDevice);
 	void LoadBufferFromFile(ID3D11Device *mOrigDevice);
-	void SubstantiateBuffer(ID3D11Device *mOrigDevice, void **buf, DWORD size);
+	void SubstantiateIniBuffer(ID3D11Device *mOrigDevice);
+	void SubstantiateBuffer(ID3D11Device *mOrigDevice, const void *buf, DWORD size);
 	void SubstantiateTexture1D(ID3D11Device *mOrigDevice);
 	void SubstantiateTexture2D(ID3D11Device *mOrigDevice);
 	void SubstantiateTexture3D(ID3D11Device *mOrigDevice);
@@ -437,6 +438,8 @@ public:
 	void ResetPool(bool reset_elements = true);
 
 private:
+	void InitializeResourceOnce(size_t pool_index);
+	void InitializeVariableOnce(size_t pool_index);
 	void InitializeResource(size_t pool_index);
 	void InitializeVariable(size_t pool_index);
 

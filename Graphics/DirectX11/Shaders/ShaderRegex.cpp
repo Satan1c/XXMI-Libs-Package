@@ -846,7 +846,7 @@ bool get_shader_model_from_bytecode(const void* data, size_t size, std::string* 
 	{
 		const uint32_t offset = chunkOffsets[i];
 
-		if (offset + 12 > size)
+		if (static_cast<size_t>(offset) + 12 > size)
 			continue;
 
 		const uint8_t* chunk = buffer + offset;

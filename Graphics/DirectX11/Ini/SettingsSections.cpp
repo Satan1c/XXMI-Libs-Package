@@ -11,6 +11,8 @@
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
+#include "Graphics/DirectX11/util.h"
+#include "Core/Text.h"
 
 #include <vector>
 
@@ -79,6 +81,34 @@ void LoadDeviceGlobals()
 	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, nullptr, GetResolutionFromNames);
 }
 
+// Room for the file names the shader code appends to these directories.
+static constexpr size_t SHADER_FILE_NAME_RESERVE = 48;
+
+// Relative values are placed under the install directory.
+// A value that is empty or too long is ignored and the default stays.
+static void LoadDirectorySetting(const wchar_t *key, wchar_t (&dest)[PATH_CAPACITY])
+{
+	wchar_t value[MAX_PATH];
+
+	if (!GetIniStringAndLog(L"Rendering", key, 0, value, MAX_PATH))
+		return;
+
+	wstring directory(xxmi::trim_trailing_spaces(value));
+	if (directory.empty()) {
+		LogOverlayW(LOG_WARNING, L"[Rendering] %ls is empty, ignoring it\n", key);
+		return;
+	}
+
+	if ((directory.size() < 2 || directory[1] != L':') && directory[0] != L'\\')
+		directory = install_path({ directory });
+
+	if (!check_path_length(directory, key, SHADER_FILE_NAME_RESERVE))
+		return;
+
+	wcscpy_s(dest, directory.c_str());
+	CreateDirectoryEnsuringAccess(dest);
+}
+
 // Cross-cluster loader: the one place a loader interleaves shaders, resources and runtime writes.
 // Source order is preserved on purpose,
 // so the writes keep their original positions among each other rather than grouping per cluster.
@@ -92,34 +122,8 @@ void LoadRenderingGlobals()
 	G->resources.dhash_mip_size = GetIniInt(L"Rendering", L"dhash_mip_size", 256, nullptr);
 	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, nullptr);
 
-	if (GetIniStringAndLog(L"Rendering", L"override_directory", 0, G->shaders.SHADER_PATH, MAX_PATH))
-	{
-		while (G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] == L' ')
-			G->shaders.SHADER_PATH[wcslen(G->shaders.SHADER_PATH) - 1] = 0;
-		if (G->shaders.SHADER_PATH[1] != ':' && G->shaders.SHADER_PATH[0] != '\\')
-		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
-			wcscat(setting, G->shaders.SHADER_PATH);
-			wcscpy(G->shaders.SHADER_PATH, setting);
-		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->shaders.SHADER_PATH);
-	}
-	if (GetIniStringAndLog(L"Rendering", L"cache_directory", 0, G->shaders.SHADER_CACHE_PATH, MAX_PATH))
-	{
-		while (G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] == L' ')
-			G->shaders.SHADER_CACHE_PATH[wcslen(G->shaders.SHADER_CACHE_PATH) - 1] = 0;
-		if (G->shaders.SHADER_CACHE_PATH[1] != ':' && G->shaders.SHADER_CACHE_PATH[0] != '\\')
-		{
-			GetModuleFileName(migoto_handle, setting, MAX_PATH);
-			wcsrchr(setting, L'\\')[1] = 0;
-			wcscat(setting, G->shaders.SHADER_CACHE_PATH);
-			wcscpy(G->shaders.SHADER_CACHE_PATH, setting);
-		}
-		// Create directory?
-		CreateDirectoryEnsuringAccess(G->shaders.SHADER_CACHE_PATH);
-	}
+	LoadDirectorySetting(L"override_directory", G->shaders.SHADER_PATH);
+	LoadDirectorySetting(L"cache_directory", G->shaders.SHADER_CACHE_PATH);
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
 
@@ -172,6 +176,35 @@ void LoadIniParamGlobals()
 	}
 }
 
+// wcstombs leaves the buffer without a terminator when the text fills it, and unwritten on a conversion error.
+static std::string NarrowSetting(const wchar_t *setting)
+{
+	char buf[MAX_PATH] = {};
+	wcstombs(buf, setting, MAX_PATH - 1);
+	return buf;
+}
+
+// The value is a texture name, one separator character and a register letter, like "rt.x".
+static void ReadDepthTextureSetting(const wchar_t *key, const wchar_t *setting, std::string *texture, char *reg)
+{
+	std::string text = NarrowSetting(setting);
+	while (!text.empty() && isspace(static_cast<unsigned char>(text.back())))
+		text.pop_back();
+
+	if (text.size() < 2) {
+		IniWarningW(L"Unrecognised %ls=%ls, expected a texture name and a register\n", key, setting);
+		return;
+	}
+
+	*reg = text.back();
+	text.resize(text.size() - 2);
+
+	size_t first = 0;
+	while (first < text.size() && isspace(static_cast<unsigned char>(text[first])))
+		++first;
+	*texture = text.substr(first);
+}
+
 // Parses "name1,name2 ..." the way the decompiler settings take dependency lists.
 static void read_decompiler_name_list(const wchar_t *key, std::vector<std::string> &names)
 {
@@ -180,14 +213,13 @@ static void read_decompiler_name_list(const wchar_t *key, std::vector<std::strin
 	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
 		return;
 
-	char buf[MAX_PATH];
-	wcstombs(buf, setting, MAX_PATH);
+	const std::string text = NarrowSetting(setting);
 
-	char *start = buf; while (isspace(*start)) ++start;
+	const char *start = text.c_str(); while (isspace(*start)) ++start;
 
 	while (*start)
 	{
-		char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+		const char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
 
 		names.push_back(string(start, end));
 		start = end; if (*start == ',') ++start;
@@ -202,12 +234,7 @@ static void read_zrepair_depth_texture(const wchar_t *key, std::string &texture,
 	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
 		return;
 
-	char buf[MAX_PATH];
-	wcstombs(buf, setting, MAX_PATH);
-	char *end = RightStripA(buf);
-	reg = *end; *(end - 1) = 0;
-	char *start = buf; while (isspace(*start)) start++;
-	texture = start;
+	ReadDepthTextureSetting(key, setting, &texture, &reg);
 }
 
 static void LoadZRepairGlobals()
@@ -277,4 +304,99 @@ void LoadDecompilerGlobals()
 
 	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
+}
+
+// The overlay is the only channel that works without a log file;
+// the debugger line covers a game that is run without one shown.
+static void WarnLogOpenFailed(const wchar_t *logFilename, const int err)
+{
+	IniWarningW(L"Cannot open log file, logging disabled\n - %ls (errno %d)\n", logFilename, err);
+
+	wchar_t debug_line[MAX_PATH + 64];
+	swprintf_s(debug_line, ARRAYSIZE(debug_line), L"3DMigoto: cannot open log file %ls (errno %d)\n", logFilename, err);
+	OutputDebugStringW(debug_line);
+}
+
+// The ini sections are not parsed yet, so the value goes through the shared bool parser from a one-key stand-in.
+// An empty or missing value is left out: both resolve to the default.
+bool ReadEarlyIniBool(const wchar_t *section, const wchar_t *key, const bool def, const wchar_t *iniFile)
+{
+	wchar_t value[MAX_PATH] = { 0 };
+	GetPrivateProfileString(section, key, L"", value, MAX_PATH, iniFile);
+
+	if (value[0] == L'\0')
+		return def;
+
+	RegisterIniHostPolicy();
+
+	IniSections early_sections;
+	early_sections[section].kv_map[key] = value;
+
+	return xxmi::host::GetIniBool(early_sections, section, key, def, nullptr, false);
+}
+
+// The only place that raises gLogVerbosity: an enabled level is never visible while LogFile is null.
+// The header, banner and buffering belong to opening the file, so a later level change leaves them alone.
+void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bool unbuffered)
+{
+	if (level == LogVerbosity::INVALID)
+		level = LogVerbosity::DISABLED;
+
+	bool opened = false;
+	int unbuffered_result = 0;
+	if (level != LogVerbosity::DISABLED && !LogFile)
+	{
+		LogFile = _wfsopen(logFilename, L"w", _SH_DENYNO);
+		if (!LogFile)
+		{
+			WarnLogOpenFailed(logFilename, errno);
+			level = LogVerbosity::DISABLED;
+		}
+		else
+		{
+			opened = true;
+
+			// setvbuf is only defined before the first write to the stream.
+			if (unbuffered)
+				unbuffered_result = setvbuf(LogFile, nullptr, _IONBF, 0);
+		}
+	}
+
+	// Published only after the open and setvbuf, so a thread that sees the level also sees a usable stream.
+	gLogVerbosity = level;
+
+	if (opened)
+	{
+		LogWarning("\nD3D11 DLL starting init - v %s - %s\n", VER_FILE_VERSION_STR, LogTime().c_str());
+
+		wchar_t our_path[MAX_PATH], exe_path[MAX_PATH];
+		GetModuleFileName(migoto_handle, our_path, MAX_PATH);
+		GetModuleFileName(nullptr, exe_path, MAX_PATH);
+
+		LogWarning("Game path: %S\n", exe_path);
+		LogWarning("3DMigoto path: %S\n\n", our_path);
+
+		LogInfoW(L"----------- " INI_FILENAME L" settings -----------\n");
+
+		LogInfo("[Logging]\n");
+		LogInfoW(L"  log_level=%ls\n", lookup_enum_name(LogVerbosityNames, gLogVerbosity));
+
+		// Unbuffered logging removes the need for fflush calls and makes active files easy to open.
+		if (unbuffered)
+		{
+			LogInfo("    unbuffered return: %d\n", unbuffered_result);
+		}
+	}
+
+	gLogDebug = gLogVerbosity == LogVerbosity::DEBUG;
+}
+
+// The early read only sees d3dx.ini, so an included ini's override is applied here.
+void ApplyIncludedLogLevel(const wchar_t *logFilename)
+{
+	bool found = false;
+	const LogVerbosity level = GetIniEnumClass(L"Logging", L"log_level", LogVerbosity::INVALID, &found, LogVerbosityNames);
+
+	if (found && level != gLogVerbosity)
+		ApplyLogVerbosity(level, logFilename, GetIniBool(L"Logging", L"unbuffered", false, nullptr));
 }

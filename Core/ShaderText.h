@@ -1,8 +1,34 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <algorithm>
+#include <charconv>
 #include <string>
 #include <vector>
+
+namespace xxmi {
+
+// A section starts with a four byte signature and the size of its data.
+inline constexpr size_t DXBC_SIGNATURE_SIZE = 4;
+inline constexpr size_t DXBC_SECTION_HEADER_SIZE = DXBC_SIGNATURE_SIZE + sizeof(uint32_t);
+
+// Whether the section at offset lies within the blob.
+// Both the offset and the section size come from the game,
+// so the header must be inside the blob before the size is read.
+inline bool dxbc_section_fits(const void *blob, const size_t length, const size_t offset)
+{
+	if (offset > length || length - offset < DXBC_SECTION_HEADER_SIZE)
+		return false;
+
+	uint32_t size = 0;
+	std::memcpy(&size, static_cast<const uint8_t*>(blob) + offset + DXBC_SIGNATURE_SIZE, sizeof(size));
+
+	return size <= length - offset - DXBC_SECTION_HEADER_SIZE;
+}
+
+}
 
 // Shader-assembly text transforms moved from Graphics/DirectX11/Shaders/ShaderRegex.cpp.
 // std::string only: no pcre2, no D3D. LogInfo calls dropped.
@@ -85,7 +111,16 @@ inline unsigned get_dcl_temps(const std::string *asm_text)
 	if (!find_dcl_temps(asm_text, &dcl_temps))
 		return 0;
 
-	return static_cast<unsigned>(std::stoul(asm_text->substr(dcl_temps + 10, 4)));
+	const size_t digits_start = std::min(dcl_temps + 11, asm_text->size());
+	const size_t digits_end = std::min(digits_start + 4, asm_text->size());
+	unsigned count = 0;
+
+	// A malformed count is treated as no dcl_temps; std::stoul would throw out of the hook.
+	const auto parsed = std::from_chars(asm_text->data() + digits_start, asm_text->data() + digits_end, count);
+	if (parsed.ec != std::errc())
+		return 0;
+
+	return count;
 }
 
 inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)

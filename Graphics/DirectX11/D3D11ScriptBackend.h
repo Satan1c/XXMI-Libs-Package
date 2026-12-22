@@ -59,6 +59,8 @@ public:
 	// If set this resource is in some way related to the command list invocation - a constant buffer we are analysing,
 	// a render target being cleared, etc.
 	ResourceCopyTarget *this_target;
+	// The slot owns one reference to what it holds: SetResource takes one for a new value and drops the old,
+	// and the caller that supplied the slot releases what is in it after the run.
 	ID3D11Resource **resource;
 	ID3D11View *view;
 	std::vector<InputLayoutElementOverride*> input_layout_overrides;

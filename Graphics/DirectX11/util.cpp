@@ -1,17 +1,19 @@
 #include "Graphics/DirectX11/util.h"
-
 #include <sddl.h>
 #include <io.h>
 #include <fcntl.h>
 #include <Dbghelp.h>
 #include <shellscalingapi.h>
 #include <chrono>
-
+#include <cstdlib>
+#include <exception>
 #include "Core/Text.h"
-
 // FIXME: Move any dependencies from these headers into common:
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/D3D11Context.h"
+#include <windows.h>
+#include "Platform/Windows/Os/System.h"
+#include "Core/Logging/log.h"
 
 // This critical section must be held to avoid race conditions when creating any resource.
 // The nvapi functions used to set the resource creation mode affect global state.
@@ -152,7 +154,7 @@ errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wcha
 	return 0;
 }
 
-void set_file_last_write_time(wchar_t *path, const FILETIME *ftWrite, DWORD flags)
+void set_file_last_write_time(const wchar_t *path, const FILETIME *ftWrite, DWORD flags)
 {
 	HANDLE f;
 
@@ -324,7 +326,7 @@ std::string NameFromIID(IID id)
 	return iidString;
 }
 
-static void WarnIfConflictingFileExists(wchar_t *path, wchar_t *conflicting_path, const char *message)
+static void WarnIfConflictingFileExists(const wchar_t *path, const wchar_t *conflicting_path, const char *message)
 {
 	const DWORD attrib = GetFileAttributes(conflicting_path);
 
@@ -334,33 +336,10 @@ static void WarnIfConflictingFileExists(wchar_t *path, wchar_t *conflicting_path
 	LogOverlay(LOG_DIRE, "WARNING: %s\"%S\" conflicts with \"%S\"\n", message, conflicting_path, path);
 }
 
-void WarnIfConflictingShaderExists(wchar_t *orig_path, const char *message)
+void WarnIfConflictingShaderExists(const wchar_t *orig_path, const char *message)
 {
-	wchar_t conflicting_path[MAX_PATH], *postfix;
-
-	wcscpy_s(conflicting_path, MAX_PATH, orig_path);
-
-	// If we're using a HLSL shader, make sure there are no conflicting
-	// assembly shaders, either text or binary:
-	postfix = wcsstr(conflicting_path, L"_replace");
-	if (postfix) {
-		wcscpy_s(postfix, conflicting_path + MAX_PATH - postfix, L".txt");
-		WarnIfConflictingFileExists(orig_path, conflicting_path, message);
-		wcscpy_s(postfix, conflicting_path + MAX_PATH - postfix, L".bin");
-		WarnIfConflictingFileExists(orig_path, conflicting_path, message);
-		return;
-	}
-
-	// If we're using an assembly shader, make sure there are no
-	// conflicting HLSL shaders, either text or binary:
-	postfix = wcsstr(conflicting_path, L".");
-	if (postfix) {
-		wcscpy_s(postfix, conflicting_path + MAX_PATH - postfix, L"_replace.txt");
-		WarnIfConflictingFileExists(orig_path, conflicting_path, message);
-		wcscpy_s(postfix, conflicting_path + MAX_PATH - postfix, L"_replace.bin");
-		WarnIfConflictingFileExists(orig_path, conflicting_path, message);
-		return;
-	}
+	for (const std::wstring &conflicting_path : xxmi::conflicting_shader_paths(orig_path))
+		WarnIfConflictingFileExists(orig_path, conflicting_path.c_str(), message);
 }
 
 extern "C" typedef HRESULT(__stdcall* tGetDpiForMonitor)(HMONITOR, MONITOR_DPI_TYPE, UINT*, UINT*);
@@ -679,6 +658,30 @@ unlock:
 	return ret;
 }
 
+// Unhandled C++ exceptions reach std::terminate instead of the SEH filter.
+// Log what the exception carries,
+// then abort the same way the filter's interactive path would. Installed once
+// (set_terminate is process-global);
+// a handler that returns from terminate() is undefined behavior,
+// hence the explicit abort().
+static void xxmi_terminate_handler()
+{
+	if (const auto p = std::current_exception()) {
+		try {
+			std::rethrow_exception(p);
+		} catch (const std::exception &e) {
+			LogInfo("Unhandled C++ exception: %s\n", e.what());
+		} catch (...) {
+			LogInfo("Unhandled C++ exception (non-standard)\n");
+		}
+	} else {
+		LogInfo("Unhandled C++ exception (no active exception)\n");
+	}
+
+	fflush(LogFile);
+	std::abort();
+}
+
 void install_crash_handler(int level)
 {
 	LPTOP_LEVEL_EXCEPTION_FILTER old_handler;
@@ -687,8 +690,9 @@ void install_crash_handler(int level)
 	crash_handler_level = level;
 
 	old_handler = SetUnhandledExceptionFilter(migoto_exception_filter);
-	// TODO: Call set_terminate() on every thread to catch unhandled C++
-	// exceptions as well
+
+	// set_terminate is process-global: one install covers every thread.
+	std::set_terminate(xxmi_terminate_handler);
 
 	if (old_handler == migoto_exception_filter) {
 		LogInfo("  > 3DMigoto crash handler already installed\n");
@@ -725,4 +729,48 @@ bool iequals(std::string_view a, std::string_view b) noexcept
 	}
 
 	return true;
+}
+
+std::wstring install_directory()
+{
+	std::wstring path(MAX_PATH, L'\0');
+
+	for (;;) {
+		const DWORD length = GetModuleFileName(migoto_handle, path.data(), static_cast<DWORD>(path.size()));
+
+		if (!length)
+			return {};
+
+		if (length < path.size()) {
+			path.resize(length);
+			return std::wstring(xxmi::directory_part(path));
+		}
+
+		// The path was cut to fit the buffer; retry with a larger one.
+		if (path.size() >= MAX_WIDE_PATH)
+			return {};
+
+		path.resize(path.size() * 2);
+	}
+}
+
+std::wstring install_path(std::initializer_list<std::wstring_view> parts)
+{
+	std::wstring path = install_directory();
+
+	for (const std::wstring_view part : parts)
+		path += part;
+
+	return path;
+}
+
+bool check_path_length(const std::wstring &path, const wchar_t *what, size_t reserve)
+{
+	if (xxmi::fits_path_buffer(path.size() + reserve, MAX_PATH))
+		return true;
+
+	LogOverlayW(LOG_WARNING, L"Path for %ls is too long (%zu characters, the limit is %zu): %ls\n",
+			what, path.size(), MAX_PATH - 1 - reserve, path.c_str());
+
+	return false;
 }

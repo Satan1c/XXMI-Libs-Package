@@ -25,6 +25,7 @@
 #include "Platform/Windows/Os/cursor.h"
 #include <D3DCompiler.h>
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
+#include "Core/Values.h"
 #include <array>
 
 ResourceFilter* ResourceFilter::ResolveFilter()
@@ -231,19 +232,15 @@ static const ShaderBindings* ResolvePixelShaderBindings(const CommandListState* 
 		return nullptr;
 
 	// Find the shader's registered hash.
-	auto shader_it = lookup_shader_hash(shader);
-	if (shader_it == G->shaders_d3d11.mShaders.end())
+	const std::optional<UINT64> shader_hash = find_shader_hash(shader);
+	if (!shader_hash)
 		return nullptr;
 
 	// Find the resource binding metadata associated with that shader hash.
-	const auto bindings_it = G->shaders_d3d11.mShaderBindingsCache.find(shader_it->second);
-	if (bindings_it == G->shaders_d3d11.mShaderBindingsCache.end())
-	{
-		assert(false);
-		return nullptr;
-	}
+	const ShaderBindings *bindings = find_shader_bindings(*shader_hash);
+	assert(bindings);
 
-	return &bindings_it->second;
+	return bindings;
 }
 
 void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
@@ -571,7 +568,7 @@ void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
-	override.match.semantic_index = (UINT)dst.member_args[1].GetValue(state);
+	override.match.semantic_index = xxmi::uint_from_float(dst.member_args[1].GetValue(state));
 
 	if (state->input_layout_overrides.empty())
 		state->input_layout_overrides.reserve(16);
@@ -599,10 +596,21 @@ void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 		return;
 	}
 
+	// The store parser accepts a general resource target, but readback here needs the buffer descriptor API.
+	// A texture or non-buffer view resolved through GetResource must not be cast and queried as a buffer.
+	D3D11_RESOURCE_DIMENSION src_dim = D3D11_RESOURCE_DIMENSION_UNKNOWN;
+	src_resource->GetType(&src_dim);
+	if (src_dim != D3D11_RESOURCE_DIMENSION_BUFFER) {
+		LogInfo("StoreCommand: source resource is not a buffer (dimension %u)\n", static_cast<UINT>(src_dim));
+		SetOutputValue(state, 0.0f);
+		src_resource->Release();
+		return;
+	}
+
 	D3D11_BUFFER_DESC src_desc = {};
 	static_cast<ID3D11Buffer*>(src_resource)->GetDesc(&src_desc);
 
-	const UINT value_index = (UINT)offset_expression->evaluate(state);
+	const UINT value_index = xxmi::uint_from_float(offset_expression->evaluate(state));
 	const UINT value_size = sizeof(float);
 
 	// StoreCommand historically treats the source as a flat sequence of 4-byte values.

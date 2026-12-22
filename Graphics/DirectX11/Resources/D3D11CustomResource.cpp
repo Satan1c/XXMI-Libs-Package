@@ -2,7 +2,12 @@
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Platform/Windows/Os/System.h"
+#include "Core/ResourceRegions.h"
+#include "Core/Text.h"
 #include <algorithm>
+#include <atomic>
+#include <new>
+#include <vector>
 #include "Graphics/DirectX11/IniHandler.h"
 
 CustomResource::CustomResource() :
@@ -30,8 +35,6 @@ CustomResource::~CustomResource()
 		resource->Release();
 	if (view)
 		view->Release();
-	if (pool_index < 0)
-		free(ini_desc.initial_data);
 }
 
 bool CustomResource::AddFlags(D3D11_BIND_FLAG extra_bind_flags, D3D11_RESOURCE_MISC_FLAG extra_misc_flags, bool recursive)
@@ -51,7 +54,7 @@ bool CustomResource::AddFlags(D3D11_BIND_FLAG extra_bind_flags, D3D11_RESOURCE_M
 
 	switch (result) {
 	case xxmi::UsageFlagsResult::CONSTANT_BUFFER_ADDED_TO_OTHER_FLAGS:
-		LogOverlayW(LOG_WARNING, L"Cannot add bind flag 'constant_buffer' to resource because it has incompatible bind flags '%ls'\n - [%ls]",
+		LogOverlayW(LOG_WARNING, L"Cannot add bind flag 'constant_buffer' to resource '%ls' because it has incompatible bind flags\n - [%ls]",
 			name.c_str(), lookup_enum_bit_names(CustomResourceBindFlagNames, static_cast<CustomResourceBindFlags>(bind_flags)).c_str());
 		return false;
 	case xxmi::UsageFlagsResult::OTHER_FLAGS_ADDED_TO_CONSTANT_BUFFER:
@@ -89,10 +92,21 @@ void CustomResource::InitializeHandleInfo(void* data, size_t data_size)
 	handle_info->SetDataCache(data, data_size);
 }
 
+static void WarnCacheViewOutside()
+{
+	static std::atomic<bool> warned{false};
+
+	if (warned.exchange(true))
+		return;
+
+	LogOverlayW(LOG_WARNING, L"A Region or buffer offset reaches past the cached data of its source, so the hash region is cut to what is cached\n");
+}
+
 // Creates a view into cached CPU-side data of another resource.
 // Shares ownership of the underlying buffer (no copying), only offset/size metadata changes.
 // Enables GetRegionHash() on subregions of GPU-copy-like resources with minimal overhead.
-void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size)
+// Without cached data the view is read back from the resource this one resolves to, starting at resolved_offset.
+void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size, size_t resolved_offset)
 {
 	if (!source)
 		return;
@@ -102,14 +116,36 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 
 		const ResourceHandleInfo* src_handle_info = GetResourceHandleInfo(source);
 
-		if (!src_handle_info || !src_handle_info->cached_data || !src_handle_info->cached_data_size)
+		const bool has_snapshot = src_handle_info && src_handle_info->cached_data && src_handle_info->cached_data_size;
+		const size_t source_size = has_snapshot ? src_handle_info->cached_data_size : DataCachedBufferSize(source);
+
+		// A source that cannot be hashed must not leave the view of the previous one:
+		if (!source_size) {
+			if (handle_info)
+				handle_info->ClearDataCache();
 			return;
+		}
 
 		if (!handle_info)
 			handle_info = std::make_unique<ResourceHandleInfo>();
 
-		// Initialize cache view using the requested size and an offset relative to the shared source cache.
-		handle_info->InitializeDataCache(data_size ? data_size : src_handle_info->cached_data_size, src_handle_info->cached_data_offset + offset);
+		// The offset and size come from the script, so they are cut to what the source holds:
+		xxmi::CacheCopyRange view;
+		if (!xxmi::clamp_cache_view(source_size, offset, data_size, &view)) {
+			handle_info->ClearDataCache();
+			WarnCacheViewOutside();
+			return;
+		}
+		if (data_size && view.size < data_size)
+			WarnCacheViewOutside();
+
+		if (!has_snapshot) {
+			handle_info->InitializeDataCache(view.size, resolved_offset);
+			return;
+		}
+
+		// Initialize cache view using the clamped size and an offset relative to the shared source cache.
+		handle_info->InitializeDataCache(view.size, src_handle_info->cached_data_offset + view.offset);
 
 		// Share ownership of the cached buffer to ensure it remains alive independently of the source. No data is copied.
 		handle_info->cached_data = src_handle_info->cached_data;
@@ -118,7 +154,8 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 
 ResourceHandleInfo* CustomResource::GetHandleInfo() const
 {
-	if (!handle_info || !handle_info->cached_data || !handle_info->cached_data_size) {
+	// A view with a size and no data is one to read back:
+	if (!handle_info || !handle_info->cached_data_size) {
 		return nullptr;
 	}
 
@@ -162,7 +199,7 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 			case CustomResourceType::BUFFER:
 			case CustomResourceType::STRUCTURED_BUFFER:
 			case CustomResourceType::RAW_BUFFER:
-				SubstantiateBuffer(mOrigDevice1, nullptr, 0);
+				SubstantiateIniBuffer(mOrigDevice1);
 				break;
 			case CustomResourceType::TEXTURE1D:
 				SubstantiateTexture1D(mOrigDevice1);
@@ -180,45 +217,58 @@ void CustomResource::Substantiate(ID3D11Device *mOrigDevice1,
 	UnlockResourceCreationMode();
 }
 
-void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
+// Reads the whole file, or warns and returns false.
+// The size is checked because GetFileSize reports failure and files over 4GiB in-band.
+static bool read_file_bytes(const wstring &filename, const wstring &name, std::vector<unsigned char> *bytes)
 {
-	DWORD size, read_size;
-	void *buf = nullptr;
-	HANDLE f;
-
-	f = CreateFile(ini_desc.filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	const HANDLE f = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		const DWORD err = GetLastError();
 		LogOverlayW(LOG_WARNING, L"Failed to load custom buffer resource %ls: %ls\n - [%ls]\n",
-				ini_desc.filename.c_str(), DescribeHresult(HRESULT_FROM_WIN32(err)).c_str(), name.c_str());
+				filename.c_str(), DescribeHresult(HRESULT_FROM_WIN32(err)).c_str(), name.c_str());
+		return false;
+	}
+
+	DWORD size_high = 0;
+	const DWORD size = GetFileSize(f, &size_high);
+	if (size == INVALID_FILE_SIZE || size_high) {
+		LogOverlayW(LOG_WARNING, L"Cannot determine the size of custom buffer file %ls (or it is over 4GiB)\n", filename.c_str());
+		CloseHandle(f);
+		return false;
+	}
+
+	try {
+		bytes->resize(size);
+	} catch (const std::bad_alloc &) {
+		LogOverlayW(LOG_DIRE, L"Out of memory loading %ls\n", filename.c_str());
+		CloseHandle(f);
+		return false;
+	}
+
+	DWORD read_size = 0;
+	const bool read_ok = ReadFile(f, bytes->data(), size, &read_size, 0) && size == read_size;
+	CloseHandle(f);
+
+	if (!read_ok)
+		LogOverlayW(LOG_WARNING, L"Error reading custom buffer from file %ls\n", filename.c_str());
+
+	return read_ok;
+}
+
+void CustomResource::LoadBufferFromFile(ID3D11Device *mOrigDevice1)
+{
+	std::vector<unsigned char> bytes;
+
+	if (!read_file_bytes(ini_desc.filename, name, &bytes))
 		return;
-	}
 
-	size = GetFileSize(f, 0);
-	buf = malloc(size); // malloc to allow realloc to resize it if the user overrode the size
-	if (!buf) {
-		LogOverlayW(LOG_DIRE, L"Out of memory loading %ls\n", ini_desc.filename.c_str());
-		goto out_close;
-	}
+	SubstantiateBuffer(mOrigDevice1, bytes.data(), static_cast<DWORD>(bytes.size()));
 
-	if (!ReadFile(f, buf, size, &read_size, 0) || size != read_size) {
-		LogOverlayW(LOG_WARNING, L"Error reading custom buffer from file %ls\n", ini_desc.filename.c_str());
-		goto out_delete;
-	}
-
-	SubstantiateBuffer(mOrigDevice1, &buf, size);
-
-	buf_size = static_cast<UINT>(size);
+	buf_size = static_cast<UINT>(bytes.size());
 
 	// TODO: Research for possible usefulness of RAM caching of loaded files.
 	//if(G->resources.track_region_hashes)
 	//	InitializeHandleInfo(buf, buf_size);
-
-out_delete:
-	//if (!G->resources.track_region_hashes)
-	free(buf);
-out_close:
-	CloseHandle(f);
 }
 
 bool CustomResource::HasPNGsRGBChunk(wstring filename)
@@ -313,8 +363,7 @@ void CustomResource::LoadFromFile(ID3D11Device *mOrigDevice1)
 	// Needs to be called at some point before CreateXXXTextureFromFile:
 	EnsureCOM();
 
-	ext = ini_desc.filename.substr(ini_desc.filename.rfind(L"."));
-
+	ext = wstring(xxmi::file_extension(ini_desc.filename));
 	if (!_wcsicmp(ext.c_str(), L".dds")) {
 		LogInfoW(L"Loading custom resource %s as DDS, bind_flags=0x%03x\n", ini_desc.filename.c_str(), bind_flags);
 		hr = DirectX::CreateDDSTextureFromFileEx(mOrigDevice1,
@@ -355,20 +404,25 @@ static void log_substantiate_failure(const wchar_t *type, const wchar_t *name, c
 	LogOverlayW(LOG_NOTICE, L"Failed to substantiate custom %ls [%ls]: %ls\n", type, name, text.c_str());
 }
 
-void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, DWORD size)
+// The optional initial data fills the buffer.
+// It is used even when none was specified, so that the buffer is initialised with zeroes for safety.
+void CustomResource::SubstantiateIniBuffer(ID3D11Device *mOrigDevice1)
+{
+	const auto &initial_data = ini_desc.initial_data;
+
+	if (!initial_data)
+		return SubstantiateBuffer(mOrigDevice1, nullptr, 0);
+
+	SubstantiateBuffer(mOrigDevice1, initial_data->data(), static_cast<DWORD>(initial_data->size()));
+}
+
+void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, const void *buf, DWORD size)
 {
 	D3D11_SUBRESOURCE_DATA data = {0}, *pInitialData = nullptr;
 	ID3D11Buffer *buffer;
 	D3D11_BUFFER_DESC desc;
+	std::vector<unsigned char> padded;
 	HRESULT hr;
-
-	if (!buf) {
-		// If no file is passed in, we use the optional initial data to initialise the buffer.
-		// We do this even if no initial data has been specified,
-		// so that the buffer will be initialised with zeroes for safety.
-		buf = &ini_desc.initial_data;
-		size = static_cast<DWORD>(ini_desc.initial_data_size);
-	}
 
 	memset(&desc, 0, sizeof(desc));
 	desc.Usage = D3D11_USAGE_DEFAULT;
@@ -391,18 +445,13 @@ void CustomResource::SubstantiateBuffer(ID3D11Device *mOrigDevice1, void **buf, 
 
 	if (desc.ByteWidth > 0) {
 		// Fill in size from the file/initial data, allowing for an override to make it larger or smaller,
-		// which may involve reallocating the buffer from the caller.
+		// which pads a private copy: buf may be shared with other resources.
 		if (desc.ByteWidth > size) {
-			void *new_buf = realloc(*buf, desc.ByteWidth);
-			if (!new_buf) {
-				LogInfo("Out of memory enlarging buffer: [%S]\n", name.c_str());
-				return;
-			}
-			memset((char*)new_buf + size, 0, desc.ByteWidth - size);
-			*buf = new_buf;
+			padded = xxmi::pad_buffer_data(buf, size, desc.ByteWidth);
+			buf = padded.data();
 		}
 
-		data.pSysMem = *buf;
+		data.pSysMem = buf;
 		pInitialData = &data;
 	}
 
@@ -588,7 +637,7 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc) const
 	if (ini_desc.override_height != -1)
 		desc->Height = ini_desc.override_height;
 	if (ini_desc.override_depth != -1)
-		desc->Height = ini_desc.override_depth;
+		desc->Depth = ini_desc.override_depth;
 	if (ini_desc.override_mips != -1)
 		desc->MipLevels = ini_desc.override_mips;
 	if (OverrideFormat() != static_cast<DXGI_FORMAT>(-1))
@@ -1039,9 +1088,11 @@ bool CustomResourcePool::PropagateFlags(D3D11_BIND_FLAG bind_flags, D3D11_RESOUR
 
 	bool ret = resource_template->AddFlags(bind_flags, misc_flags, false);
 
-	for (const PoolElement& element : elements) {
-		if (element.resource) {
-			if (!element.resource->AddFlags(bind_flags, misc_flags, false))
+	for (PoolElement& element : elements) {
+		CustomResource* resource = std::atomic_ref(element.resource).load(std::memory_order_acquire);
+
+		if (resource) {
+			if (!resource->AddFlags(bind_flags, misc_flags, false))
 				ret = false;
 		}
 	}
@@ -1079,8 +1130,8 @@ CustomResource* CustomResourcePool::GetResource(float id, bool template_lookup, 
 	if (is_assignment)
 		SwitchElementType(element, element_type_switch_reset ? PoolElement::Type::Resource : PoolElement::Type::Mixed);
 
-	if (!element.resource && lazy_initialization)
-		InitializeResource(pool_index);
+	if (lazy_initialization)
+		InitializeResourceOnce(pool_index);
 
 	return element.resource;
 }
@@ -1105,8 +1156,8 @@ CommandListVariable* CustomResourcePool::GetVariable(float id, bool template_loo
 	if (is_assignment)
 		SwitchElementType(element, element_type_switch_reset ? PoolElement::Type::Variable : PoolElement::Type::Mixed);
 
-	if (!element.variable && lazy_initialization)
-		InitializeVariable(pool_index);
+	if (lazy_initialization)
+		InitializeVariableOnce(pool_index);
 
 	return element.variable;
 }
@@ -1206,30 +1257,69 @@ void CustomResourcePool::ResetPool(bool reset_elements)
 		ResetElements();
 }
 
-void CustomResourcePool::InitializeResource(size_t pool_index)
+// Lazy initialization runs while a command list executes, possibly on several threads at once.
+// Checking and creating happen in one locked step:
+// a thread that lost the race must not initialize the element again and reset what the winner assigned.
+// The pointers are published with release stores, so existing elements are read without the lock.
+void CustomResourcePool::InitializeResourceOnce(size_t pool_index)
 {
 	PoolElement& element = elements[pool_index];
 
-	if (!element.resource) {
+	if (std::atomic_ref(element.resource).load(std::memory_order_acquire))
+		return;
+
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	if (!element.resource)
+		InitializeResource(pool_index);
+}
+
+void CustomResourcePool::InitializeVariableOnce(size_t pool_index)
+{
+	PoolElement& element = elements[pool_index];
+
+	if (std::atomic_ref(element.variable).load(std::memory_order_acquire))
+		return;
+
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	if (!element.variable)
+		InitializeVariable(pool_index);
+}
+
+// The registries have no lock of their own, so inserting into them takes the global one.
+void CustomResourcePool::InitializeResource(size_t pool_index)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	PoolElement& element = elements[pool_index];
+	CustomResource* resource = element.resource;
+
+	if (!resource) {
 		const wstring resource_id = wstring(name) + L"_" + std::to_wstring(pool_index);
 
-		element.resource = &customResources[resource_id];
+		resource = &customResources[resource_id];
 
-		element.resource->name = resource_id;
-		element.resource->pool = this;
-		element.resource->pool_index = static_cast<int>(pool_index);
+		resource->name = resource_id;
+		resource->pool = this;
+		resource->pool_index = static_cast<int>(pool_index);
 	}
 
-	element.resource->CopyMetadataFrom(*resource_template);
+	resource->CopyMetadataFrom(*resource_template);
+	std::atomic_ref(element.resource).store(resource, std::memory_order_release);
 }
 
 void CustomResourcePool::InitializeVariable(size_t pool_index)
 {
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
 	PoolElement& element = elements[pool_index];
 
 	if (!element.variable) {
 		const wstring variable_id = L"$" + name + L"[" + std::to_wstring(pool_index) + L"]";
-		element.variable = RegisterGlobalVariable(variable_id, variable_template->fval, variable_template->flags);
+		CommandListVariable* variable = RegisterGlobalVariable(variable_id, variable_template->fval, variable_template->flags);
+
+		std::atomic_ref(element.variable).store(variable, std::memory_order_release);
 	}
 	else {
 		element.variable->fval = variable_template->fval;

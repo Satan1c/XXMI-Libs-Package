@@ -3,10 +3,13 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 
 #include <D3Dcompiler.h>
+#include <optional>
 #include <span>
 
 #include "Core/Logging/log.h"
+#include "Core/ShaderText.h"
 #include "Graphics/DirectX11/util.h"
+#include "Core/Text.h"
 #include "Core/shader.h"
 #include "HLSLDecompiler/DecompileHLSL.h"
 #include "D3D_Shaders/stdafx.h"
@@ -107,7 +110,7 @@ static void ExportOrigBinary(UINT64 hash, const wchar_t *pShaderType, const void
 }
 
 
-static bool GetFileLastWriteTime(wchar_t *path, FILETIME *ftWrite)
+static bool GetFileLastWriteTime(const wchar_t *path, FILETIME *ftWrite)
 {
 	HANDLE f;
 
@@ -123,12 +126,14 @@ static bool GetFileLastWriteTime(wchar_t *path, FILETIME *ftWrite)
 static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETIME &pTimeStamp)
 {
 	FILETIME txtTime, binTime;
-	wchar_t txtPath[MAX_PATH], *end = nullptr;
 
-	wcscpy_s(txtPath, MAX_PATH, binPath);
-	end = wcsstr(txtPath, L".bin");
-	wcscpy_s(end, sizeof(L".bin"), L".txt");
-	if (GetFileLastWriteTime(txtPath, &txtTime) && GetFileTime(binHandle, nullptr, nullptr, &binTime)) {
+	const std::optional<std::wstring> txtPath = xxmi::replace_extension(binPath, L".bin", L".txt");
+	if (!txtPath) {
+		LogInfo("    WARNING: Unable to validate timestamp of %S - not a .bin file\n", binPath);
+		return true;
+	}
+
+	if (GetFileLastWriteTime(txtPath->c_str(), &txtTime) && GetFileTime(binHandle, nullptr, nullptr, &binTime)) {
 		// We need to compare the timestamp on the .bin and .txt files.
 		// This needs to be an exact match to ensure that the .bin file corresponds to this .txt file
 		// (and we need to explicitly set this timestamp when creating the .bin file).
@@ -265,7 +270,6 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			// Way too many obscure interractions in this function,
 			// using another temporary variable to not modify anything already here and reduce the risk of breaking it in some subtle way:
 			const char *tmpShaderModel;
-			char apath[MAX_PATH];
 
 			if (pOverrideShaderModel)
 				tmpShaderModel = pOverrideShaderModel;
@@ -283,9 +287,9 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			// so that #include will work with a relative path from the shader itself.
 			// Later we could add a custom include handler to track dependencies,
 			// so that we can make reloading work better when using includes:
-			wcstombs(apath, path, MAX_PATH);
-			MigotoIncludeHandler include_handler(apath);
-			const HRESULT ret = D3DCompile(srcData, srcDataSize, apath, 0,
+			const string apath = xxmi::locale_narrow(path);
+			MigotoIncludeHandler include_handler(apath.c_str());
+			const HRESULT ret = D3DCompile(srcData, srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 				"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &compiledOutput, &errorMsgs);
 			delete[] srcData; srcData = 0;
@@ -542,7 +546,6 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	// Way too many obscure interractions in this function,
 	// using another temporary variable to not modify anything already here and reduce the risk of breaking it in some subtle way:
 	const char *tmpShaderModel;
-	char apath[MAX_PATH];
 
 	if (overrideShaderModel)
 		tmpShaderModel = overrideShaderModel;
@@ -558,8 +561,8 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	// Probably unecessary here since this shader is one we freshly decompiled,
 	// but for consistency pass the path here as well,
 	// so that the standard include handler can correctly handle includes with paths relative to the shader itself:
-	wcstombs(apath, val, MAX_PATH);
-	hr = D3DCompile(decompiledCode.c_str(), decompiledCode.size(), apath, 0, D3D_COMPILE_STANDARD_FILE_INCLUDE,
+	const string apath = xxmi::locale_narrow(val);
+	hr = D3DCompile(decompiledCode.c_str(), decompiledCode.size(), apath.c_str(), 0, D3D_COMPILE_STANDARD_FILE_INCLUDE,
 		"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pCompiledOutput, &pErrorMsgs);
 	LogInfo("    compile result of fixed HLSL shader: %x\n", hr);
 
@@ -994,9 +997,10 @@ static uint32_t hash_shader_bytecode(struct dxbc_header *header, SIZE_T Bytecode
 		return 0;
 
 	for (i = 0; i < header->num_sections; i++) {
-		section = (struct section_header*)((char*)header + offsets[i]);
-		if (BytecodeLength < (char*)section - (char*)header + sizeof(struct section_header) + section->size)
+		if (!xxmi::dxbc_section_fits(header, BytecodeLength, offsets[i]))
 			return 0;
+
+		section = reinterpret_cast<struct section_header*>(reinterpret_cast<char*>(header) + offsets[i]);
 
 		for (j = 0; j < ARRAYSIZE(hash_whitelisted_sections); j++) {
 			if (!strncmp(section->signature, hash_whitelisted_sections[j], 4))

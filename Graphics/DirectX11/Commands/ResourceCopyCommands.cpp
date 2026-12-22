@@ -3,6 +3,7 @@
 // Include before util.h (or any header that includes util.h) to get pretty version of LockResourceCreationMode:
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Core/Values.h"
 #include "Core/Expressions/Expressions.h"
 #include <DDSTextureLoader.h>
 #include <algorithm>
@@ -282,8 +283,8 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 	// The size is the requested destination copy size,
 	// and the copy helper works out the exclusive source end from both:
 	if (src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_REGION) {
-		src_info.offset = (UINT)src.member_args[0].GetValue(state);
-		dst_info.size = (UINT)src.member_args[1].GetValue(state);
+		src_info.offset = xxmi::uint_from_float(src.member_args[0].GetValue(state));
+		dst_info.size = xxmi::uint_from_float(src.member_args[1].GetValue(state));
 	}
 
 	if (options & ResourceCopyOptions::COPY_MASK)
@@ -426,7 +427,7 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 			src_info->stride, src_info->offset, src_info->size, dst_info->size);
 		Profiling::buffer_region_copies++;
 		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size);
+			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size, 0);
 		// Clears src_info's offset:
 		// the region lands at the start of the destination,
 		// so nothing downstream may apply it a second time.
@@ -438,7 +439,7 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 			src_info->stride, src_info->offset, src_info->size);
 		Profiling::resource_full_copies++;
 		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-			cache.custom_resource->SetHandleInfo(src_info->resource, 0, dst_info->size);
+			cache.custom_resource->SetHandleInfo(src_info->resource, 0, dst_info->size, 0);
 		state->mOrigContext1->CopyResource(dst_info->resource, src_info->resource);
 	}
 
@@ -456,7 +457,8 @@ void ResourceCopyOperation::ReferenceSource(CommandListState* state, ResourceCop
 	Profiling::resource_reference_copies++;
 
 	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-		cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size ? dst_info->size : src_info->size);
+		cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size ? dst_info->size : src_info->size,
+				src_info->offset);
 
 	dst_info->resource = src_info->resource;
 	dst_info->view = UsableRefView(&dst_target, state, src_info->view, dst_info->resource);

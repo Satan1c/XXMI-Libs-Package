@@ -15,6 +15,7 @@
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
+#include "Core/Text.h"
 
 //--------------------------------------------------------------------------------------------------
 
@@ -447,16 +448,14 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 	__out FILETIME* timeStamp, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText)
 {
 	*pCode = nullptr;
-	wchar_t fullName[MAX_PATH];
-	char apath[MAX_PATH];
-	swprintf_s(fullName, MAX_PATH, L"%s\\%s", shaderFixPath, fileName);
+	const std::wstring fullName = std::wstring(shaderFixPath) + L"\\" + fileName;
 
-	WarnIfConflictingShaderExists(fullName);
+	WarnIfConflictingShaderExists(fullName.c_str());
 
-	HANDLE f = CreateFile(fullName, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	HANDLE f = CreateFile(fullName.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE)
 	{
-		LogInfo("    ReloadShader shader not found: %ls\n", fullName);
+		LogInfo("    ReloadShader shader not found: %ls\n", fullName.c_str());
 
 		return true;
 	}
@@ -502,9 +501,9 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 		// so that #include will work with a relative path from the shader itself.
 		// Later we could add a custom include handler to track dependencies,
 		// so that we can make reloading work better when using includes:
-		wcstombs(apath, fullName, MAX_PATH);
-		MigotoIncludeHandler include_handler(apath);
-		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath, 0,
+		const string apath = xxmi::locale_narrow(fullName.c_str());
+		MigotoIncludeHandler include_handler(apath.c_str());
+		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pByteCode, &pErrorMsgs);
 
@@ -518,7 +517,7 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 			if (FAILED(ret))
 			{
 				// If there are errors they go to the overlay
-				LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+				LogOverlay(LOG_NOTICE, "%.*s\n", static_cast<int>(errSize), errMsg);
 			}
 			else if (LogFile)
 			{
@@ -636,7 +635,13 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 
 	// Extract hash from first 16 characters of file name so we can look up details by hash
 	const wstring ws = fileName;
-	hash = stoull(ws.substr(0, 16), nullptr, 16);
+	const wstring hash_text = ws.substr(0, 16);
+	wchar_t *hash_end;
+	hash = wcstoull(hash_text.c_str(), &hash_end, 16);
+	if (*hash_end) {
+		LogOverlayW(LOG_WARNING, L"Shader file name does not start with a hash: %ls\n", fileName);
+		return false;
+	}
 
 	// This is probably unnecessary, because we modify already existing map entries, but for consistency,
 	// we'll wrap this.
@@ -1093,17 +1098,12 @@ static void DumpShaderUsageInfo(HANDLE f, std::map<UINT64, ShaderInfoData> *info
 // Expects the caller to have entered the critical section.
 void DumpUsage(const wchar_t *dir)
 {
-	wchar_t path[MAX_PATH];
-	if (dir) {
-		wcscpy(path, dir);
-		wcscat(path, L"\\");
-	} else {
-		if (!GetModuleFileName(migoto_handle, path, MAX_PATH))
-			return;
-		wcsrchr(path, L'\\')[1] = 0;
-	}
-	wcscat(path, L"ShaderUsage.txt");
-	HANDLE f = CreateFile(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	wstring path = dir ? wstring(dir) + L"\\" : install_directory();
+	path += L"ShaderUsage.txt";
+	if (!check_path_length(path, L"ShaderUsage.txt"))
+		return;
+
+	HANDLE f = CreateFile(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
 		LogInfo("Error dumping ShaderUsage.txt\n");
 		return;

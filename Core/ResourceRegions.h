@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <cstddef>
 #include <algorithm>
 #include <vector>
+#include <cstring>
 
 // VB/IB region math moved from Graphics/DirectX11/Resources/ResourceHash.cpp
 // (GetVertexBufferRegionOffset:2712, GetIndexBufferRegionOffset:2718,
@@ -26,6 +28,84 @@ uint32_t GetVertexBufferRegionOffset(uint32_t stride, const DrawCallRange &call_
 uint32_t GetIndexBufferRegionOffset(bool is_r32_uint, const DrawCallRange &call_info, uint32_t byte_offset);
 uint32_t GetVertexBufferRegionSize(uint32_t stride, const DrawCallRange &call_info);
 uint32_t GetIndexBufferRegionSize(bool is_r32_uint, const DrawCallRange &call_info);
+
+}
+
+namespace xxmi {
+
+struct CacheCopyRange {
+	size_t offset = 0;
+	size_t size = 0;
+};
+
+enum class CacheCopyResult {
+	COPY,
+	NOTHING,
+	UNCACHED,
+};
+
+// The bytes of a cached source buffer that a CopySubresourceRegion box covers.
+// A missing box covers the whole source; an empty box covers nothing,
+// so it must not fall back to "whole source from the box offset".
+inline CacheCopyResult resolve_cache_copy_range(const bool has_box, const uint32_t left, const uint32_t right,
+		const size_t source_size, CacheCopyRange *range)
+{
+	if (!source_size)
+		return CacheCopyResult::UNCACHED;
+
+	if (!has_box) {
+		*range = { 0, source_size };
+		return CacheCopyResult::COPY;
+	}
+
+	if (left >= right)
+		return CacheCopyResult::NOTHING;
+
+	if (right > source_size)
+		return CacheCopyResult::UNCACHED;
+
+	*range = { left, static_cast<size_t>(right) - left };
+
+	return CacheCopyResult::COPY;
+}
+
+// A snapshot made from one copy has no other source for the bytes the copy did not write,
+// so only a copy of the whole buffer may start one.
+inline bool copy_covers_buffer(const size_t dst_offset, const size_t size, const size_t byte_width)
+{
+	return !dst_offset && size == byte_width;
+}
+
+// The part of a cached snapshot that a view at offset with the given size may read; a size of 0 means the rest.
+// Script-sized values are cut to the snapshot, and the sums are not done in 32 bits.
+inline bool clamp_cache_view(const size_t source_size, const size_t offset, const size_t size, CacheCopyRange *view)
+{
+	if (offset >= source_size)
+		return false;
+
+	const size_t rest = source_size - offset;
+
+	*view = { offset, size && size < rest ? size : rest };
+
+	return true;
+}
+
+// The bytes to copy so that a range of a buffer can be read back: D3D11 copies a constant buffer only whole,
+// and a structured buffer only by whole elements. A stride of 0 takes the range as it is.
+inline CacheCopyRange widen_readback_range(const CacheCopyRange &range, const size_t byte_width,
+		const size_t stride, const bool whole_buffer)
+{
+	if (whole_buffer)
+		return { 0, byte_width };
+
+	if (!stride)
+		return range;
+
+	const size_t first = range.offset / stride * stride;
+	const size_t end = (range.offset + range.size + stride - 1) / stride * stride;
+
+	return { first, (end < byte_width ? end : byte_width) - first };
+}
 
 }
 
@@ -199,5 +279,21 @@ public:
 	uint64_t resource_generation = 0;
 	std::vector<uint64_t> subresource_generations;
 };
+
+}
+
+namespace xxmi {
+
+// A private copy of the data, zero-filled to at least byte_width.
+// The initial data is shared between pool elements, so padding it must not reallocate it in place.
+inline std::vector<unsigned char> pad_buffer_data(const void *data, const size_t size, const size_t byte_width)
+{
+	std::vector<unsigned char> padded(std::max(size, byte_width), 0);
+
+	if (size)
+		std::memcpy(padded.data(), data, size);
+
+	return padded;
+}
 
 }

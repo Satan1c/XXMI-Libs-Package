@@ -1,5 +1,6 @@
 #include "Script/Ini/SectionParse.h"
 
+#include "Core/Values.h"
 #include "Core/Text.h"
 #include "Script/Ini/ResourceDesc.h"
 #include "Script/Ini/IniSettings.h"
@@ -267,14 +268,21 @@ static bool parse_buffer_resize(const wchar_t *id, TextureOverride *override, co
 				+ L", please set override_byte_stride!\n - [" + override->ini_section + L"]\n");
 			return false;
 		}
+		int byte_width = 0;
+		if (!checked_int_product(override_byte_stride, override_vertex_count, &byte_width)) {
+			policy.dire(L"override_byte_stride * override_vertex_count does not fit in 32 bits, skipping the override.\n - ["
+				+ override->ini_section + L"]\n");
+			return false;
+		}
+
 		// Override buffer size according to section params.
-		override->override_byte_width = override_byte_stride * override_vertex_count;
+		override->override_byte_width = byte_width;
 
 		// Handle UAV resize
 		const int uav_byte_stride = GetIniInt(id, L"uav_byte_stride", -1, &found);
 		if (uav_byte_stride > 0) {
 			// Use StructureByteStride override (useful when actual buffer stride is different from the one declared by a game)
-			override->override_num_elements = override_vertex_count * override_byte_stride / uav_byte_stride;
+			override->override_num_elements = byte_width / uav_byte_stride;
 		} else {
 			// Use VertexCount override
 			override->override_num_elements = override_vertex_count;
@@ -373,8 +381,12 @@ bool TextureOverrideHasFuzzyKeys(const IniSections &sections, const wchar_t *sec
 {
 	int i;
 
+	const auto found = sections.find(section);
+	if (found == sections.end())
+		return false;
+
 	for (i = 0; TextureOverrideFuzzyMatchesIniKeys[i]; i++) {
-		if (sections.at(section).kv_map.count(TextureOverrideFuzzyMatchesIniKeys[i]))
+		if (found->second.kv_map.count(TextureOverrideFuzzyMatchesIniKeys[i]))
 			return true;
 	}
 

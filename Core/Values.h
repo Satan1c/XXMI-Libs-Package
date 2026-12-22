@@ -1,8 +1,10 @@
 #pragma once
 
 #include <type_traits>
-#include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <cmath>
+#include <cstddef>
 
 namespace xxmi::core {
 
@@ -21,6 +23,66 @@ static_assert(sizeof(Float4) == 4 * sizeof(float));
 static_assert(alignof(Float4) == alignof(float));
 static_assert(std::is_standard_layout_v<Float4>);
 static_assert(std::is_trivially_copyable_v<Float4>);
+
+}
+
+namespace xxmi {
+
+// Multiplies two ints from an ini file; false when the product does not fit an int.
+// The output is left unchanged on failure.
+inline bool checked_int_product(const int a, const int b, int *out)
+{
+	const int64_t product = static_cast<int64_t>(a) * b;
+
+	if (product < std::numeric_limits<int>::min() || product > std::numeric_limits<int>::max())
+		return false;
+
+	*out = static_cast<int>(product);
+	return true;
+}
+
+}
+
+namespace xxmi {
+
+// Slot numbers come from ini expressions, so they can be negative, NaN or huge.
+// A plain (UINT) cast of those is undefined, and the result indexes fixed-size tables.
+inline bool slot_from_float(const float value, const size_t slot_count, size_t *slot)
+{
+	if (!std::isfinite(value) || value < 0.0f || value >= static_cast<float>(slot_count))
+		return false;
+
+	*slot = static_cast<size_t>(value);
+
+	return true;
+}
+
+// Offsets, sizes and draw arguments are ini expressions too:
+// a value outside the range saturates and NaN becomes zero, instead of an undefined cast.
+inline uint32_t uint_from_float(const float value)
+{
+	if (std::isnan(value) || value <= 0.0f)
+		return 0;
+
+	if (value >= static_cast<float>(std::numeric_limits<uint32_t>::max()))
+		return std::numeric_limits<uint32_t>::max();
+
+	return static_cast<uint32_t>(value);
+}
+
+inline int32_t int_from_float(const float value)
+{
+	if (std::isnan(value))
+		return 0;
+
+	if (value <= static_cast<float>(std::numeric_limits<int32_t>::min()))
+		return std::numeric_limits<int32_t>::min();
+
+	if (value >= static_cast<float>(std::numeric_limits<int32_t>::max()))
+		return std::numeric_limits<int32_t>::max();
+
+	return static_cast<int32_t>(value);
+}
 
 }
 

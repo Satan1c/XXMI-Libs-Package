@@ -14,6 +14,8 @@
 #include <shlguid.h>
 #include <stdexcept>
 #include <DirectXTex.h>
+#include "Graphics/DirectX11/util.h"
+#include <string>
 #include <unordered_map>
 
 // Include before util.h (or any header that includes util.h),
@@ -294,10 +296,7 @@ void FrameAnalysisContext::DumpTextures(bool compute)
 			_DumpTextures('g', compute, views, nullptr);
 		}
 		if (mCurrentPixelShader) {
-			ShaderBindings* bindings = nullptr;
-			const auto it = G->shaders_d3d11.mShaderBindingsCache.find(mCurrentPixelShader);
-			if (it != G->shaders_d3d11.mShaderBindingsCache.end())
-				bindings = &it->second;
+			const ShaderBindings* bindings = find_shader_bindings(mCurrentPixelShader);
 			GetPassThroughOrigContext1()->PSGetShaderResources(0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, views);
 			_DumpTextures('p', compute, views, bindings);
 		}
@@ -1064,7 +1063,7 @@ void FrameAnalysisContext::DumpVBTxt(wchar_t *filename, D3D11_MAPPED_SUBRESOURCE
 		fprintf(fd, "first vertex: %u\n", first);
 		fprintf(fd, "vertex count: %u\n", count);
 	}
-	if (call_info && call_info->FirstInstance || call_info->InstanceCount) {
+	if (call_info && (call_info->FirstInstance || call_info->InstanceCount)) {
 		fprintf(fd, "first instance: %u\n", call_info->FirstInstance);
 		fprintf(fd, "instance count: %u\n", call_info->InstanceCount);
 	}
@@ -1244,13 +1243,31 @@ static BOOL CreateDeferredFADirectory(LPCWSTR path)
 	return TRUE;
 }
 
+// False, with a warning, when the deduped file does not fit in the buffer or the Win32 path limit.
+static bool join_deduped_path(wchar_t *out, const size_t size, const wchar_t *dir, const wstring &leaf)
+{
+	// An empty directory means get_deduped_dir already warned that the directory itself is too long.
+	if (!dir[0])
+		return false;
+
+	const wstring path = wstring(dir) + L"\\" + leaf;
+	if (path.size() >= size || !check_path_length(path, L"a deduped frame analysis file"))
+		return false;
+
+	wcscpy_s(out, size, path.c_str());
+	return true;
+}
+
 void FrameAnalysisContext::get_deduped_dir(wchar_t *path, size_t size)
 {
 	if (analyse_options & FrameAnalysisOptions::SHARE_DEDUPED) {
-		if (!GetModuleFileName(migoto_handle, path, (DWORD)size))
+		const wstring dir = install_path({ L"FrameAnalysisDeduped" });
+		if (dir.size() >= size) {
+			LogOverlayW(LOG_WARNING, L"Path for the deduped frame analysis directory is too long: %ls\n", dir.c_str());
+			path[0] = 0;
 			return;
-		wcsrchr(path, L'\\')[1] = 0;
-		wcscat_s(path, size, L"FrameAnalysisDeduped");
+		}
+		wcscpy_s(path, size, dir.c_str());
 	} else {
 		_snwprintf_s(path, size, size, L"%ls\\deduped", G->analysis.ANALYSIS_PATH);
 	}
@@ -1477,14 +1494,17 @@ const wchar_t* FrameAnalysisContext::dedupe_tex2d_filename(ID3D11Texture2D *reso
 		format = orig_desc->Format;
 
 	get_deduped_dir(dedupe_dir, MAX_PATH);
-	_snwprintf_s(dedupe_filename, size, size, L"%ls\\%08x-%S.XXX", dedupe_dir, hash, TexFormatStr(format));
+	wchar_t leaf[PATH_CAPACITY];
+	_snwprintf_s(leaf, _TRUNCATE, L"%08x-%S.XXX", hash, TexFormatStr(format));
+	if (!join_deduped_path(dedupe_filename, size, dedupe_dir, leaf))
+		goto err;
 
 	return dedupe_filename;
 err:
 	return traditional_filename;
 }
 
-void FrameAnalysisContext::dedupe_buf_filename(ID3D11Buffer *resource,
+bool FrameAnalysisContext::dedupe_buf_filename(ID3D11Buffer *resource,
 		D3D11_BUFFER_DESC *orig_desc, D3D11_MAPPED_SUBRESOURCE *map,
 		wchar_t *dedupe_filename, size_t size)
 {
@@ -1510,12 +1530,14 @@ void FrameAnalysisContext::dedupe_buf_filename(ID3D11Buffer *resource,
 	hash = crc32c_hw(hash, orig_desc, sizeof(D3D11_BUFFER_DESC));
 
 	get_deduped_dir(dedupe_dir, MAX_PATH);
-	_snwprintf_s(dedupe_filename, size, size, L"%ls\\%08x.XXX", dedupe_dir, hash);
+	wchar_t leaf[PATH_CAPACITY];
+	_snwprintf_s(leaf, _TRUNCATE, L"%08x.XXX", hash);
+
+	return join_deduped_path(dedupe_filename, size, dedupe_dir, leaf);
 }
 
 void FrameAnalysisContext::rotate_deduped_file(const wchar_t *dedupe_filename)
 {
-	wchar_t rotated_filename[MAX_PATH];
 	unsigned rotate;
 	size_t ext_pos;
 	const wchar_t *ext;
@@ -1529,17 +1551,17 @@ void FrameAnalysisContext::rotate_deduped_file(const wchar_t *dedupe_filename)
 	}
 
 	for (rotate = 1; rotate; rotate++) {
-		swprintf_s(rotated_filename, MAX_PATH,
-				L"%.*s.%d%s", (int)ext_pos, dedupe_filename, rotate, ext);
+		const std::wstring rotated_filename = std::wstring(dedupe_filename, ext_pos)
+				+ L"." + std::to_wstring(rotate) + ext;
 
-		if (GetFileAttributes(rotated_filename) == INVALID_FILE_ATTRIBUTES) {
+		if (GetFileAttributes(rotated_filename.c_str()) == INVALID_FILE_ATTRIBUTES) {
 			// Move the base file to have the rotated filename, then copy it back to the original filename.
 			// That way code creating the link doesn't have to know about this rotation,
 			// and we only deal with it when we hit the too many hard links error:
 			// xxxxxxx.xxx - n hard links xxxxxxx.1.xxx - max 1023 hard links xxxxxxx.2.xxx - max 1023 hard links etc.
-			FALogInfo(L"Max hard links exceeded, rotating deduped file: %ls\n", rotated_filename);
-			MoveFile(dedupe_filename, rotated_filename);
-			CopyFile(rotated_filename, dedupe_filename, TRUE);
+			FALogInfo(L"Max hard links exceeded, rotating deduped file: %ls\n", rotated_filename.c_str());
+			MoveFile(dedupe_filename, rotated_filename.c_str());
+			CopyFile(rotated_filename.c_str(), dedupe_filename, TRUE);
 			return;
 		}
 	}
@@ -1575,7 +1597,6 @@ static bool create_shortcut(const wchar_t *filename, const wchar_t *dedupe_filen
 {
 	IShellLink *psl;
 	IPersistFile *ppf;
-	wchar_t lnk_path[MAX_PATH];
 
 	EnsureCOM();
 
@@ -1585,8 +1606,8 @@ static bool create_shortcut(const wchar_t *filename, const wchar_t *dedupe_filen
 		psl->SetPath(dedupe_filename);
 		hr = psl->QueryInterface(IID_IPersistFile, reinterpret_cast<LPVOID*>(&ppf));
 		if (SUCCEEDED(hr)) {
-			swprintf_s(lnk_path, MAX_PATH, L"%s.lnk", filename);
-			hr = ppf->Save(lnk_path, TRUE);
+			const std::wstring lnk_path = std::wstring(filename) + L".lnk";
+			hr = ppf->Save(lnk_path.c_str(), TRUE);
 			ppf->Release();
 		}
 		psl->Release();
@@ -2120,7 +2141,8 @@ void FrameAnalysisContext::DumpBufferImmediateCtx(ID3D11Buffer *staging, D3D11_B
 		return;
 	}
 
-	dedupe_buf_filename(staging, orig_desc, &map, bin_filename, MAX_PATH);
+	if (!dedupe_buf_filename(staging, orig_desc, &map, bin_filename, MAX_PATH))
+		goto out_unmap;
 
 	ext = filename.find_last_of(L'.');
 	bin_ext = wcsrchr(bin_filename, L'.');

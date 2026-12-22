@@ -1,4 +1,6 @@
 #include "Script/Commands/ArgumentReader.h"
+#include "Script/Commands/TargetSpecs.h"
+#include "Script/Commands/TargetParse.h"
 #include "tests/script/RecordingParseEnvironment.h"
 #include "tests/test_support.h"
 
@@ -103,6 +105,27 @@ static void TestUnbalancedAndUnterminated()
 	EXPECT_TRUE(env.warnings.empty());
 }
 
+static void TestUnterminatedBracketInTargetIsReported()
+{
+	RecordingEnvironment env;
+	const std::wstring open_paren_inside_brackets = L"resourcebuf[(])";
+	const std::wstring quoted_paren = L"resourcebuf[\"(\"]";
+	ParsedResourceTarget target;
+	ParsedFilterTarget filter;
+
+	ArgumentReader crossed(L"cmd", open_paren_inside_brackets, L"S", &ini_namespace, nullptr, env);
+	EXPECT_FALSE(crossed.GetParsedTarget(&target, true, ArgumentReader::PeekMode::Token, true, false));
+	EXPECT_TRUE(crossed.Error() == L"Unterminated bracket expression");
+
+	ArgumentReader quoted(L"cmd", quoted_paren, L"S", &ini_namespace, nullptr, env);
+	EXPECT_FALSE(quoted.GetParsedTarget(&target, true, ArgumentReader::PeekMode::Token, true, false));
+	EXPECT_TRUE(quoted.Error() == L"Unterminated bracket expression");
+
+	ArgumentReader filter_reader(L"cmd", quoted_paren, L"S", &ini_namespace, nullptr, env);
+	EXPECT_FALSE(filter_reader.GetParsedFilter(&filter, true, ArgumentReader::PeekMode::Token, true));
+	EXPECT_TRUE(filter_reader.Error() == L"Unterminated bracket expression");
+}
+
 static void TestDebugTrace()
 {
 	RecordingEnvironment env;
@@ -170,6 +193,7 @@ int main()
 	TestNumbers();
 	TestFailReportsFirstErrorWithCaret();
 	TestUnbalancedAndUnterminated();
+	TestUnterminatedBracketInTargetIsReported();
 	TestDebugTrace();
 	TestVariables();
 	TestVariableErrors();

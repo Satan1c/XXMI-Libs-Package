@@ -211,4 +211,14 @@ size_t FindResourceCopyTargetTokenEnd(const std::wstring_view str, const size_t 
 	return end;
 }
 
+bool HasPoolIndexRange(const std::wstring_view token)
+{
+	if (token.empty() || token.back() != L']')
+		return false;
+
+	const size_t open = token.find(L'[');
+
+	return open != std::wstring_view::npos && token.find(L':', open) != std::wstring_view::npos;
+}
+
 }

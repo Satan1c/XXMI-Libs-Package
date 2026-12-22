@@ -8,13 +8,10 @@
 #include <vector>
 #include <map>
 #include <span>
-
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
-
 #include <D3Dcompiler.h>
 #include <DirectXMath.h>
-
 #include "Common/version.h"
 #include "Core/Logging/log.h"
 #include "crc32c.h"
@@ -25,8 +22,9 @@
 #include "Core/Values.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Platform/Windows/Os/System.h"
-
 #include "D3D_Shaders/stdafx.h"
+#include <initializer_list>
+#include <string_view>
 
 // Sets the threshold for warning about IniParams size. The larger IniParams is
 // the more CPU -> GPU bandwidth we will require to update it, so we want to
@@ -140,7 +138,7 @@ static wchar_t *RightStripW(wchar_t *buf)
 static char *readStringParameter(const wchar_t *val)
 {
 	static char buf[MAX_PATH];
-	wcstombs(buf, val, MAX_PATH);
+	wcstombs(buf, val, MAX_PATH - 1);
 	RightStripA(buf);
 	char *start = buf; while (isspace(*start)) start++;
 	return start;
@@ -445,8 +443,14 @@ static string BinaryToAsmText(const void *pShaderBytecode, size_t BytecodeLength
 	comments = "//   using 3Dmigoto v" + string(VER_FILE_VERSION_STR) + " on " + LogTime() + "//\n";
 	memcpy(byteCode.data(), pShaderBytecode, BytecodeLength);
 
-	r = disassembler(&byteCode, &disassembly, comments.c_str(), hexdump,
-			d3dcompiler_46_compat, disassemble_undecipherable_data, patch_cb_offsets);
+	// The disassembler throws on malformed bytecode, and several callers have no handler.
+	try {
+		r = disassembler(&byteCode, &disassembly, comments.c_str(), hexdump,
+				d3dcompiler_46_compat, disassemble_undecipherable_data, patch_cb_offsets);
+	} catch (const std::exception &e) {
+		LogInfo("  disassembly failed. Exception: %s\n", e.what());
+		return "";
+	}
 	if (FAILED(r)) {
 		LogInfo("  disassembly failed. Error: %x\n", r);
 		return "";
@@ -635,7 +639,7 @@ static bool ParseIniParamName(const wchar_t *name, int *idx, float DirectX::XMFL
 
 BOOL CreateDirectoryEnsuringAccess(LPCWSTR path);
 errno_t wfopen_ensuring_access(FILE** pFile, const wchar_t *filename, const wchar_t *mode);
-void set_file_last_write_time(wchar_t *path, const FILETIME *ftWrite, DWORD flags=0);
+void set_file_last_write_time(const wchar_t *path, const FILETIME *ftWrite, DWORD flags=0);
 void touch_file(wchar_t *path, DWORD flags=0);
 #define touch_dir(path) touch_file(path, FILE_FLAG_BACKUP_SEMANTICS)
 
@@ -653,7 +657,7 @@ struct _declspec(uuid("3D585D5A-BD4A-489E-B1F4-3DBCB6452FFB")) IDXGISwapChain4;
 
 std::string NameFromIID(IID id);
 
-void WarnIfConflictingShaderExists(wchar_t *orig_path, const char *message = "");
+void WarnIfConflictingShaderExists(const wchar_t *orig_path, const char *message = "");
 static const char *end_user_conflicting_shader_msg =
 	"Conflicting shaders present - please use uninstall.bat and reinstall the fix.\n";
 
@@ -676,3 +680,17 @@ float get_effective_dpi();
 uint64_t GetSystemTicks();
 
 bool iequals(std::string_view a, std::string_view b) noexcept;
+
+// The longest path Windows itself can return.
+inline constexpr size_t MAX_WIDE_PATH = 32768;
+
+// The directory of the loaded DLL, with its trailing backslash; empty when it cannot be read.
+std::wstring install_directory();
+
+// The install directory followed by the parts, joined without any length limit.
+std::wstring install_path(std::initializer_list<std::wstring_view> parts);
+
+// False, with a warning naming what the path is for, when the path plus a reserve does not fit.
+// The reserve is room for file names appended later.
+// The Win32 file calls made on these paths have no long path prefix, so they fail on anything longer.
+bool check_path_length(const std::wstring &path, const wchar_t *what, size_t reserve = 0);

@@ -3,6 +3,8 @@
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 #include "Graphics/DirectX11/globals.h"
+#include "Graphics/DirectX11/util.h"
+#include "Core/Text.h"
 
 #include <D3DCompiler.h>
 
@@ -85,7 +87,7 @@ CustomShader::~CustomShader()
 		sampler_state->Release();
 }
 
-static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3DBlob **ppBytecode)
+static bool load_cached_shader(FILETIME hlsl_timestamp, const wchar_t *cache_path, ID3DBlob **ppBytecode)
 {
 	FILETIME cache_timestamp;
 	HANDLE f_cache;
@@ -102,6 +104,10 @@ static bool load_cached_shader(FILETIME hlsl_timestamp, wchar_t *cache_path, ID3
 	}
 
 	filesize = GetFileSize(f_cache, 0);
+	if (filesize == INVALID_FILE_SIZE) {
+		LogInfo("    Error getting cached shader size\n");
+		goto err_close;
+	}
 	if (FAILED(D3DCreateBlob(filesize, ppBytecode))) {
 		LogInfo("    D3DCreateBlob failed\n");
 		goto err_close;
@@ -132,12 +138,50 @@ static const D3D_SHADER_MACRO gs_macros[] = { "GEOMETRY_SHADER", "", nullptr, nu
 static const D3D_SHADER_MACRO ps_macros[] = { "PIXEL_SHADER", "", nullptr, nullptr };
 static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", nullptr, nullptr };
 
+// Prefers the file next to the config it came from, then falls back to the install directory.
+// An empty result means the path is unusable and a warning has been shown.
+static wstring resolve_shader_path(const wchar_t *filename, const wstring &namespace_path)
+{
+	if (!namespace_path.empty()) {
+		const wstring path = install_path({ namespace_path, filename });
+
+		if (xxmi::fits_path_buffer(path.size(), MAX_PATH) && GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES)
+			return path;
+	}
+
+	if (install_directory().empty()) {
+		LogOverlay(LOG_DIRE, "CustomShader::compile: GetModuleFileName failed\n");
+		return {};
+	}
+
+	wstring path = install_path({ filename });
+	if (!check_path_length(path, L"custom shader"))
+		return {};
+
+	return path;
+}
+
+// Empty when the cache file name would not fit, so the shader is compiled without a cache.
+static wstring cache_file_path(const wstring &shader_path, const char *shader_model, UINT flags)
+{
+	wchar_t suffix[32];
+	swprintf_s(suffix, L".%S.%x.bin", shader_model, flags);
+
+	wstring path(xxmi::without_extension(shader_path));
+	path += suffix;
+
+	if (!check_path_length(path, L"cached shader"))
+		return {};
+
+	return path;
+}
+
 // This is similar to the other compile routines,
 // but still distinct enough to get it's own function for now - TODO: Refactor out the common code
 bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, const wstring *namespace_path)
 {
-	wchar_t wpath[MAX_PATH], cache_path[MAX_PATH];
-	char apath[MAX_PATH];
+	wstring wpath, cache_path;
+	string apath;
 	HANDLE f;
 	DWORD srcDataSize, readSize;
 	vector<char> srcData;
@@ -146,9 +190,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	ID3DBlob **ppBytecode = nullptr;
 	ID3DBlob *pErrorMsgs = nullptr;
 	const D3D_SHADER_MACRO *macros = nullptr;
-	bool found = false;
 	FILETIME timestamp;
-	wchar_t *ext;
 
 	LogInfo("  %cs=%S\n", type, filename);
 
@@ -196,27 +238,13 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	// If this section was not in the main d3dx.ini,
 	// look for a file relative to the config it came from first,
 	// then try relative to the 3DMigoto directory:
-	found = false;
-	if (!namespace_path->empty()) {
-		GetModuleFileName(migoto_handle, wpath, MAX_PATH);
-		wcsrchr(wpath, L'\\')[1] = 0;
-		wcscat(wpath, namespace_path->c_str());
-		wcscat(wpath, filename);
-		if (GetFileAttributes(wpath) != INVALID_FILE_ATTRIBUTES)
-			found = true;
-	}
-	if (!found) {
-		if (!GetModuleFileName(migoto_handle, wpath, MAX_PATH)) {
-			LogOverlay(LOG_DIRE, "CustomShader::compile: GetModuleFileName failed\n");
-			goto err;
-		}
-		wcsrchr(wpath, L'\\')[1] = 0;
-		wcscat(wpath, filename);
-	}
+	wpath = resolve_shader_path(filename, *namespace_path);
+	if (wpath.empty())
+		goto err;
 
-	f = CreateFile(wpath, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	f = CreateFile(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (f == INVALID_HANDLE_VALUE) {
-		LogOverlayW(LOG_WARNING, L"Shader not found: %ls\n", wpath);
+		LogOverlayW(LOG_WARNING, L"Shader not found: %ls\n", wpath.c_str());
 		goto err;
 	}
 
@@ -225,19 +253,19 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 
 	// XXX: If we allow the compilation to be customised further (e.g. with
 	// addition preprocessor defines), make the cache filename unique for each possible combination
-	ext = wcsrchr(wpath, L'.');
-	if (ext > wcsrchr(wpath, L'\\'))
-		swprintf_s(cache_path, MAX_PATH, L"%.*s.%S.%x.bin", static_cast<int>(ext - wpath), wpath, shaderModel, static_cast<UINT>(compile_flags));
-	else
-		swprintf_s(cache_path, MAX_PATH, L"%s.%S.%x.bin", wpath, shaderModel, static_cast<UINT>(compile_flags));
+	cache_path = cache_file_path(wpath, shaderModel, static_cast<UINT>(compile_flags));
 
 	GetFileTime(f, nullptr, nullptr, &timestamp);
-	if (load_cached_shader(timestamp, cache_path, ppBytecode)) {
+	if (!cache_path.empty() && load_cached_shader(timestamp, cache_path.c_str(), ppBytecode)) {
 		CloseHandle(f);
 		return false;
 	}
 
 	srcDataSize = GetFileSize(f, 0);
+	if (srcDataSize == INVALID_FILE_SIZE) {
+		LogInfo("    Error getting HLSL file size\n");
+		goto err_close;
+	}
 	srcData.resize(srcDataSize);
 
 	if (!ReadFile(f, srcData.data(), srcDataSize, &readSize, 0)
@@ -254,10 +282,10 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	// so that #include will work with a relative path from the shader itself.
 	// Later we could add a custom include handler to track dependencies,
 	// so that we can make reloading work better when using includes:
-	wcstombs(apath, wpath, MAX_PATH);
+	apath = xxmi::locale_narrow(wpath.c_str());
 	{
-		MigotoIncludeHandler include_handler(apath);
-		hr = D3DCompile(srcData.data(), srcDataSize, apath, macros,
+		MigotoIncludeHandler include_handler(apath.c_str());
+		hr = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), macros,
 			G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, static_cast<UINT>(compile_flags), 0, ppBytecode, &pErrorMsgs);
 	}
@@ -266,28 +294,28 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 		LPVOID errMsg = pErrorMsgs->GetBufferPointer();
 		const SIZE_T errSize = pErrorMsgs->GetBufferSize();
 		LogInfo("--------------------------------------------- BEGIN ---------------------------------------------\n");
-		LogOverlay(LOG_NOTICE, "%*s\n", errSize, errMsg);
+		LogOverlay(LOG_NOTICE, "%.*s\n", static_cast<int>(errSize), errMsg);
 		LogInfo("---------------------------------------------- END ----------------------------------------------\n");
 		pErrorMsgs->Release();
 	}
 
 	if (FAILED(hr)) {
-		LogOverlayW(LOG_WARNING, L"Error compiling custom shader %ls\n", wpath);
+		LogOverlayW(LOG_WARNING, L"Error compiling custom shader %ls\n", wpath.c_str());
 		goto err;
 	}
 
-	if (G->shaders.CACHE_SHADERS) {
+	if (G->shaders.CACHE_SHADERS && !cache_path.empty()) {
 		FILE *fw;
 
-		wfopen_ensuring_access(&fw, cache_path, L"wb");
+		wfopen_ensuring_access(&fw, cache_path.c_str(), L"wb");
 		if (fw) {
-			LogInfo("    Storing compiled shader to %S\n", cache_path);
+			LogInfo("    Storing compiled shader to %S\n", cache_path.c_str());
 			fwrite((*ppBytecode)->GetBufferPointer(), 1, (*ppBytecode)->GetBufferSize(), fw);
 			fclose(fw);
 
-			set_file_last_write_time(cache_path, &timestamp);
+			set_file_last_write_time(cache_path.c_str(), &timestamp);
 		} else
-			LogInfo("    Error writing compiled shader to %S\n", cache_path);
+			LogInfo("    Error writing compiled shader to %S\n", cache_path.c_str());
 	}
 
 	return false;

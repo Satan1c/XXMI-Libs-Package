@@ -360,6 +360,8 @@ public:
 		{
 			Clear();
 		}
+
+		data_size = buffer_size;
 	}
 
 	void Add(const Key &key, const uint32_t hash)
@@ -374,7 +376,7 @@ public:
 
 		Entry entry;
 		entry.hash = hash;
-		entry.version = page_versions[page];
+		entry.version = span_version(key);
 
 		cache->insert(key, entry);
 	}
@@ -392,8 +394,8 @@ public:
 		if (!entry)
 			return 0;
 
-		// If the page version changed, this entry is stale:
-		if (entry->version != page_versions[page])
+		// If the version of any page the region spans changed, this entry is stale:
+		if (entry->version != span_version(key))
 			return 0;
 
 		return entry->hash;
@@ -433,6 +435,21 @@ public:
 	}
 
 private:
+	// Page versions only grow, so their sum over the region changes when any one page is written.
+	uint32_t span_version(const Key &key) const
+	{
+		const uint64_t last_byte = static_cast<uint64_t>(key.offset) + (key.size ? key.size - 1 : 0);
+		const size_t first_page = key.offset / PAGE_SIZE;
+		const size_t last_page = std::min<size_t>(last_byte / PAGE_SIZE, page_versions.size() - 1);
+
+		uint32_t sum = 0;
+		for (size_t p = first_page; p <= last_page; ++p) {
+			sum += page_versions[p];
+		}
+
+		return sum;
+	}
+
 	std::unique_ptr<core::FlatHashMap<Key, Entry, Hasher>> cache;
 	std::vector<uint32_t> page_versions;
 	size_t data_size = 0;

@@ -1,11 +1,14 @@
 #pragma once
 
+#include <climits>
+#include <cwchar>
 #include <string>
 #include <string_view>
+#include <optional>
+#include <vector>
 #include <algorithm>
 #include <cwctype>
 #include <cstdio>
-#include <cwchar>
 
 namespace xxmi {
 
@@ -21,6 +24,100 @@ inline std::string narrow_low_bytes(const std::wstring_view text)
 	}
 
 	return out;
+}
+
+// The text in the current locale's multibyte encoding, whole and terminated.
+// It stops at the first character the locale cannot convert, as the wcstombs calls it replaces did.
+inline std::string locale_narrow(const wchar_t *text)
+{
+	std::string out;
+	std::mbstate_t state{};
+	char converted[MB_LEN_MAX];
+
+	for (; *text; ++text) {
+		const size_t length = std::wcrtomb(converted, *text, &state);
+
+		if (length == static_cast<size_t>(-1))
+			break;
+
+		out.append(converted, length);
+	}
+
+	return out;
+}
+
+}
+
+namespace xxmi {
+
+// The extension of the last path component with its dot, or empty when it has none.
+inline std::wstring_view file_extension(const std::wstring_view path)
+{
+	const size_t name_start = path.find_last_of(L"\\/");
+	const std::wstring_view name = name_start == std::wstring_view::npos ? path : path.substr(name_start + 1);
+	const size_t dot = name.rfind(L'.');
+
+	if (dot == std::wstring_view::npos)
+		return {};
+
+	return name.substr(dot);
+}
+
+// The directory with its trailing backslash, or empty when the path has no separator.
+inline std::wstring_view directory_part(const std::wstring_view path)
+{
+	const size_t separator = path.find_last_of(L"\\/");
+
+	return separator == std::wstring_view::npos ? std::wstring_view() : path.substr(0, separator + 1);
+}
+
+inline std::wstring_view without_extension(const std::wstring_view path)
+{
+	return path.substr(0, path.size() - file_extension(path).size());
+}
+
+inline std::wstring_view trim_trailing_spaces(std::wstring_view text)
+{
+	while (!text.empty() && text.back() == L' ')
+		text.remove_suffix(1);
+
+	return text;
+}
+
+// The path with its trailing extension swapped for another; nothing when it does not end with the old one.
+inline std::optional<std::wstring> replace_extension(const std::wstring_view path, const std::wstring_view from,
+		const std::wstring_view to)
+{
+	if (path.size() < from.size() || path.substr(path.size() - from.size()) != from)
+		return std::nullopt;
+
+	return std::wstring(path.substr(0, path.size() - from.size())).append(to);
+}
+
+// The sibling shader files that would shadow the given one.
+// An HLSL file (its name has "_replace") conflicts with assembly files;
+// an assembly file conflicts with HLSL files, text or binary.
+inline std::vector<std::wstring> conflicting_shader_paths(const std::wstring_view path)
+{
+	const size_t name_start = directory_part(path).size();
+	const std::wstring_view name = path.substr(name_start);
+	const size_t replace_pos = name.find(L"_replace");
+	const size_t dot_pos = name.find(L'.');
+	const bool is_hlsl = replace_pos != std::wstring_view::npos;
+
+	if (!is_hlsl && dot_pos == std::wstring_view::npos)
+		return {};
+
+	const std::wstring stem(path.substr(0, name_start + (is_hlsl ? replace_pos : dot_pos)));
+	const std::wstring_view suffix = is_hlsl ? L"" : L"_replace";
+
+	return { stem + std::wstring(suffix) + L".txt", stem + std::wstring(suffix) + L".bin" };
+}
+
+// A path of this many characters plus its terminator fits a buffer of the given capacity.
+inline bool fits_path_buffer(const size_t chars, const size_t capacity)
+{
+	return chars < capacity;
 }
 
 }

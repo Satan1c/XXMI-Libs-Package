@@ -20,7 +20,7 @@ int main()
 	assert(desc.override_format == kFormatCodeUnset);
 	assert(desc.override_type == CustomResourceType::INVALID);
 	assert(desc.override_width == -1 && desc.width_multiply == 1.0f);
-	assert(desc.initial_data == nullptr && desc.initial_data_size == 0);
+	assert(desc.initial_data == nullptr);
 	desc.filename = L"a.dds";
 	desc.override_bind_flags = CustomResourceBindFlags::SHADER_RESOURCE;
 	assert(desc.override_bind_flags == CustomResourceBindFlags::SHADER_RESOURCE);

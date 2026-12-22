@@ -3,6 +3,7 @@
 // The host's policy is a settable function-pointer struct,
 // so the evaluator/log sinks are stubbed here and the pure logic under IniHost.cpp is exercised directly.
 #include "Script/Host/IniHost.h"
+#include "Script/Ini/IniDocument.h"
 #include "tests/test_support.h"
 
 #include <cmath>
@@ -43,6 +44,26 @@ const std::wstring *StubNamespace(const wchar_t *section)
 }
 }
 
+// An unordered_map keyed by these needs equal keys to hash equal, also for text outside ASCII:
+void test_insensitive_keys_agree_on_hash()
+{
+	const std::vector<std::pair<std::wstring, std::wstring>> pairs = {
+		{ L"Section", L"SECTION" },
+		{ L"\u00c9cran", L"\u00e9cran" },
+		{ L"\u0416", L"\u0436" },
+		{ L"\u00df", L"SS" },
+		{ L"\uff21", L"\uff41" },
+	};
+
+	for (const auto &[x, y] : pairs) {
+		if (WStringInsensitiveEquality{}(x, y))
+			EXPECT_EQ(WStringInsensitiveHash{}(x), WStringInsensitiveHash{}(y));
+	}
+
+	EXPECT_TRUE(WStringInsensitiveEquality{}(L"Section", L"SECTION"));
+	EXPECT_FALSE(WStringInsensitiveEquality{}(L"Section", L"Sections"));
+}
+
 int main()
 {
 	constexpr IniHostPolicy policy = {
@@ -50,6 +71,8 @@ int main()
 		.log_info = nullptr, .fatal = nullptr, .log_narrow_setting = nullptr, .warn_narrow_value = nullptr,
 	};
 	SetIniHostPolicy(policy);
+
+	test_insensitive_keys_agree_on_hash();
 
 	// Integer conversion saturates and maps NaN to 0.
 	// A non-literal value reaches the stub evaluator,

@@ -9,12 +9,49 @@
 #include "Core/PoolIndex.h"
 #include "tests/test_support.h"
 
+#include <bit>
 #include <cstddef>
+#include <limits>
 
 using namespace xxmi::core;
 
 int main()
 {
+	// A key equal to the empty-slot sentinel is still evicted with its slot, so a later read misses:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = false;
+		pool.Initialize(2);
+		const PoolIndexEnv env;
+		const float sentinel_id = std::bit_cast<float>(UINT32_MAX);
+
+		EXPECT_EQ(pool.GetElementIndex(sentinel_id, false, true, env), static_cast<size_t>(0));
+		EXPECT_EQ(pool.GetElementIndex(1.0f, false, true, env), static_cast<size_t>(1));
+		EXPECT_EQ(pool.GetElementIndex(2.0f, false, true, env), static_cast<size_t>(0));
+		EXPECT_EQ(pool.GetElementIndex(sentinel_id, false, false, env), SIZE_MAX);
+	}
+
+	// Ids that are not representable as integers still land inside the ring:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::RING;
+		pool.Initialize(3);
+		EXPECT_EQ(pool.RingIndex(std::numeric_limits<float>::quiet_NaN()), static_cast<size_t>(0));
+		EXPECT_TRUE(pool.RingIndex(std::numeric_limits<float>::infinity()) < 3);
+		EXPECT_TRUE(pool.RingIndex(-std::numeric_limits<float>::infinity()) < 3);
+		EXPECT_TRUE(pool.RingIndex(3.0e30f) < 3);
+		EXPECT_EQ(pool.RingIndex(-2.0f), static_cast<size_t>(1));
+	}
+
+	// A pool_size from an ini file is capped before any element is allocated:
+	{
+		EXPECT_EQ(limit_pool_size(1), static_cast<size_t>(1));
+		EXPECT_EQ(limit_pool_size(static_cast<int>(MAX_POOL_SIZE)), MAX_POOL_SIZE);
+		EXPECT_EQ(limit_pool_size(static_cast<int>(MAX_POOL_SIZE) + 1), MAX_POOL_SIZE);
+		EXPECT_EQ(limit_pool_size(std::numeric_limits<int>::max()), MAX_POOL_SIZE);
+	}
+
 	// Pool size before initialization, and Initialize(0) as a no-op:
 	{
 		PoolIndex pool;
