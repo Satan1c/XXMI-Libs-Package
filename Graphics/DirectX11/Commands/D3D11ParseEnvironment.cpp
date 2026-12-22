@@ -5,6 +5,7 @@
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include "Core/Overrides/Overrides.h"
+#include "Graphics/DirectX11/Commands/SoundCommands.h"
 #include "Core/Logging/log.h"
 #include <utility>
 #include "Script/Commands/TargetParse.h"
@@ -92,6 +93,16 @@ PresetOverride *D3D11ParseEnvironment::FindPreset(const std::wstring &key)
 {
 	const auto preset = presetOverrides.find(key);
 	return preset != presetOverrides.end() ? &preset->second : nullptr;
+}
+
+BackendObject *D3D11ParseEnvironment::FindSound(const std::wstring &key)
+{
+	return FindSoundByKey(key);
+}
+
+bool D3D11ParseEnvironment::SoundOverlaps(const BackendObject &sound) const
+{
+	return ::SoundOverlaps(sound);
 }
 
 void D3D11ParseEnvironment::RegisterConditionalBranches(ConditionalBranches &branches)
@@ -526,6 +537,16 @@ std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateCopyCommandList(CopyCo
 	};
 
 	return operation;
+}
+
+std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreatePlaySound(PlaySoundSpec &&spec)
+{
+	return MakePlaySoundCommand(std::move(spec));
+}
+
+std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateStopSound(StopSoundSpec &&spec)
+{
+	return MakeStopSoundCommand(std::move(spec));
 }
 
 std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateOverlayDraw(const wchar_t *section)

@@ -3,6 +3,8 @@
 #include "Script/Ini/IniDocument.h"
 #include "Script/Ini/SectionParse.h"
 #include "Script/Host/IniHost.h"
+#include "Core/Sound/Sound.h"
+#include "Platform/Windows/Sound/SoundEngine.h"
 #include <algorithm>
 #include <string>
 #include <memory>
@@ -140,6 +142,62 @@ static wstring file_group_key(const wchar_t* section_name, const CustomResource*
 	get_section_namespace(section_name, &ini_namespace);
 
 	return ini_namespace + (custom_resource->IsBuffer() ? L"|buffer" : L"|texture");
+}
+
+// An ini value the audio engine would reject is clamped with a warning,
+// not quietly: a sound at a speed nobody asked for is hard to explain.
+static float GetClampedIniFloat(const wchar_t *section, const wchar_t *key,
+		const float def, const float low, const float high)
+{
+	const xxmi::core::ClampedSoundValue result = xxmi::core::clamp_sound_value(
+			GetIniFloat(section, key, def, nullptr), def, low, high);
+
+	if (result.clamp == xxmi::core::SoundClamp::NOT_A_NUMBER)
+		IniWarningW(L"  %ls is not a number, using %g\n", key, def);
+	else if (result.clamp == xxmi::core::SoundClamp::CLAMPED)
+		IniWarningW(L"  %ls must be between %g and %g\n", key, low, high);
+
+	return result.value;
+}
+
+// A [Sound*] section names a wav and how an ini wants it played.
+// The file is resolved the same way a [Resource*] filename is:
+// beside the ini that declared it first, then beside the dll.
+static void ParseSoundSection(const wchar_t *section_name)
+{
+	wchar_t setting[MAX_PATH];
+
+	if (!GetIniStringAndLog(section_name, L"filename", 0, setting, MAX_PATH)) {
+		IniWarningW(L"[%ls] has no filename\n", section_name);
+		return;
+	}
+
+	const wstring path = resolve_section_filename(section_name, setting);
+
+	// volume and speed are both multipliers, speed on the sound's own rate,
+	// so it is a pitch shift as well;
+	// overlap decides whether a play starts a voice of its own,
+	// or restarts the one the section owns:
+	const float volume = GetClampedIniFloat(section_name, L"volume", 1.0f, 0.0f, SoundEngine::max_volume);
+	const float speed = GetClampedIniFloat(section_name, L"speed", 1.0f,
+			SoundEngine::min_speed, SoundEngine::max_speed);
+	const bool loop = GetIniBool(section_name, L"loop", false, nullptr);
+	const bool overlap = GetIniBool(section_name, L"overlap", false, nullptr);
+
+	SoundEngine::Declare(section_name, path, volume, speed, loop, overlap);
+}
+
+void ParseSoundSections()
+{
+	SoundEngine::forget_sounds();
+
+	const IniSections::iterator lower = ini_sections.lower_bound(wstring(L"Sound"));
+	const IniSections::iterator upper = prefix_upper_bound(ini_sections, wstring(L"Sound"));
+
+	for (IniSections::iterator i = lower; i != upper; i++) {
+		LogInfoW(L"[%s]\n", i->first.c_str());
+		ParseSoundSection(i->first.c_str());
+	}
 }
 
 void ParseResourceSections()

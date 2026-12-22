@@ -579,6 +579,7 @@ void LoadConfigFile()
 
 	phase.emplace("Resource sections");
 	ParseResourceSections();
+	ParseSoundSections();
 	phase.reset();
 
 	phase.emplace("command list sections");

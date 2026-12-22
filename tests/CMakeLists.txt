@@ -256,6 +256,11 @@ xxmi_add_test(AsyncApplyBudgetTests
 xxmi_add_test(PendingGroupTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingGroupTests.cpp
     LIBS Threads::Threads)
+xxmi_add_test(SoundMathTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundMathTests.cpp)
+xxmi_add_test(WavDiagnosisTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavDiagnosisTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp)
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)
@@ -313,6 +318,10 @@ xxmi_add_test(OverrideParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/OverrideParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
+xxmi_add_test(SoundParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/SoundParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
 xxmi_add_test(FixedKeywordParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FixedKeywordParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
@@ -331,6 +340,10 @@ xxmi_add_test(OperandTokenParseTests
     LIBS xxmi_script)
 xxmi_add_test(AssignmentParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/AssignmentParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
+xxmi_add_test(SoundOperandParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/SoundOperandParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
 xxmi_add_test(FlowControlParseTests

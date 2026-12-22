@@ -42,6 +42,8 @@ public:
 	std::vector<xxmi::FrameAnalysisOptionsSpec> analysis_options;
 	std::vector<xxmi::CopyCommandListSpec> command_list_copies;
 
+	std::vector<xxmi::PlaySoundSpec> sound_plays;
+	std::vector<xxmi::StopSoundSpec> sound_stops;
 	int else_placeholders = 0;
 
 	std::vector<std::wstring> overlay_sections;
@@ -147,6 +149,18 @@ public:
 	std::unique_ptr<xxmi::ScriptCommand> CreateCopyCommandList(xxmi::CopyCommandListSpec &&spec) override
 	{
 		command_list_copies.push_back(std::move(spec));
+		return std::make_unique<NoopCommand>();
+	}
+
+	std::unique_ptr<xxmi::ScriptCommand> CreatePlaySound(xxmi::PlaySoundSpec &&spec) override
+	{
+		sound_plays.push_back(std::move(spec));
+		return std::make_unique<NoopCommand>();
+	}
+
+	std::unique_ptr<xxmi::ScriptCommand> CreateStopSound(xxmi::StopSoundSpec &&spec) override
+	{
+		sound_stops.push_back(std::move(spec));
 		return std::make_unique<NoopCommand>();
 	}
 

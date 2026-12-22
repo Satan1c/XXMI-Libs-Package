@@ -127,6 +127,7 @@ void ParseTopology(CustomShader *shader, const wchar_t *section);
 void ParseSamplerState(CustomShader *shader, const wchar_t *section);
 
 void ParseResourceSections();
+void ParseSoundSections();
 void ParseFilterSections();
 
 void LoadLoggingGlobals();

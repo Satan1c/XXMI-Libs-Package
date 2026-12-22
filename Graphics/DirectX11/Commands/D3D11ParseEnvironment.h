@@ -25,6 +25,8 @@ public:
 	const std::wstring &FilterName(const BackendObject &filter) const override;
 	ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) override;
 	PresetOverride *FindPreset(const std::wstring &key) override;
+	BackendObject *FindSound(const std::wstring &key) override;
+	bool SoundOverlaps(const BackendObject &sound) const override;
 	bool SectionNamespace(const wchar_t *section, std::wstring *ini_namespace) const override;
 	int *CopiesThisFrame(BackendResource &resource) override;
 	int *ExecutionsThisFrame(BackendObject &shader) override;
@@ -72,6 +74,8 @@ public:
 	std::unique_ptr<ScriptCommand> CreateFrameAnalysisDump(FrameAnalysisDumpSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateFrameAnalysisOptions(FrameAnalysisOptionsSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateCopyCommandList(CopyCommandListSpec &&spec) override;
+	std::unique_ptr<ScriptCommand> CreatePlaySound(PlaySoundSpec &&spec) override;
+	std::unique_ptr<ScriptCommand> CreateStopSound(StopSoundSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateOverlayDraw(const wchar_t *section) override;
 	std::unique_ptr<ScriptCommand> CreateSnapshotInitialTextures() override;
 	std::unique_ptr<ScriptCommand> CreateRestoreInitialTextures() override;

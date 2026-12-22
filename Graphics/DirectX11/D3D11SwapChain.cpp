@@ -12,6 +12,7 @@
 #include "Graphics/DirectX11/Commands/Override.h"
 #include "Graphics/DirectX11/Commands/SectionGates.h"
 #include "Graphics/DirectX11/IniHandler.h"
+#include "Platform/Windows/Sound/SoundEngine.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "dll_log.hpp"
@@ -262,6 +263,10 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	// point, we should consider making an explicit "pre" command list for
 	// that purpose rather than breaking the existing behaviour.
 	const bool newEvent = DispatchInputEvents(mDevice);
+
+	// Retires finished one-shots and picks up an audio device change.
+	// Does nothing at all until an ini has asked for a sound:
+	SoundEngine::sound_engine_update();
 
 	{
 		const xxmi::d3d11::DispatchDeviceScope device_scope(mDevice);

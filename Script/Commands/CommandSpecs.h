@@ -267,6 +267,22 @@ struct RunCustomShaderSpec {
 
 namespace xxmi {
 
+// "play = SoundFoo" or "play = SoundFoo, <expression>": the sound is the backend's own object.
+struct PlaySoundSpec {
+	BackendObject *sound = nullptr;
+	// Empty unless the line gave a start offset in milliseconds.
+	std::unique_ptr<Expression> start_ms;
+};
+
+// "stop = SoundFoo"
+struct StopSoundSpec {
+	BackendObject *sound = nullptr;
+};
+
+}
+
+namespace xxmi {
+
 // "store = $var, ResourceBuffer, offset": reads one value out of a buffer into a variable or a pool variable.
 struct StoreSpec {
 	std::wstring section;
@@ -306,6 +322,8 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreateFrameAnalysisDump(FrameAnalysisDumpSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFrameAnalysisOptions(FrameAnalysisOptionsSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateCopyCommandList(CopyCommandListSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreatePlaySound(PlaySoundSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreateStopSound(StopSoundSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateOverlayDraw(const wchar_t *section) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSnapshotInitialTextures() = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateRestoreInitialTextures() = 0;

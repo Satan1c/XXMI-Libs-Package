@@ -283,6 +283,10 @@ set(XXMI_D3D11_SOURCES
   "Core/Threading/BackgroundJobLog.cpp"
   "Core/Threading/Threading.cpp"
   "Graphics/DirectX11/Commands/SectionGates.cpp"
+  "Core/Sound/Sound.cpp"
+  "Graphics/DirectX11/Commands/SoundCommands.cpp"
+  "Platform/Windows/Sound/SoundEngine.cpp"
+  "Script/Commands/SoundParse.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES
