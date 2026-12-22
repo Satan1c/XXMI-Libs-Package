@@ -18,7 +18,7 @@
 #include "Graphics/DirectX11/util.h"
 #include "Graphics/DirectX11/DrawCallInfo.h"
 
-// The cache-friendly hash table moved verbatim to Core/FlatHashMap.h;
+// The cache-friendly hash table moved verbatim to Core/Containers.h;
 // this alias keeps every call site unchanged:
 template<typename K, typename V, typename Hasher = std::hash<K>>
 using FlatHashMap = xxmi::core::FlatHashMap<K, V, Hasher>;
@@ -60,7 +60,7 @@ struct RegionHashKeyHasherL3
 	}
 };
 
-// Page-versioned region cache moved verbatim to Core/PageVersionedCache.h;
+// Page-versioned region cache moved verbatim to Core/Containers.h;
 // this alias keeps every call site
 // (Initialize/Add/Get/GetSize/Invalidate/Clear) unchanged.
 // Key and hasher stay on the backend side.
@@ -119,7 +119,7 @@ struct ResourceHandleInfo
 		D3D11_TEXTURE3D_DESC desc3D;
 	};
 
-	// Texture subresource tracking. Moved to Core/SubresourceTracking.h;
+	// Texture subresource tracking. Moved to Core/ResourceRegions.h;
 	// methods forward to the embedded state.
 	// Indexed using D3D11CalcSubresource(mip, arraySlice, mip_levels).
 	// The counters are the actual dimensions of the created resource,
@@ -332,7 +332,7 @@ uint32_t GetOrigResourceHash(ID3D11Resource *resource);
 uint32_t GetResourceHash(ID3D11Resource *resource);
 static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, ResourceHandleInfo* info);
 void ClearResourceRegionHashCache(ID3D11Resource* resource);
-// The region math moved to Core/DrawRegionMath.h;
+// The region math moved to Core/ResourceRegions.h;
 // these thin forwards keep the D3D11-facing signatures (DrawCallInfo*,
 // DXGI_FORMAT) at the call sites.
 namespace resource_hash_detail {

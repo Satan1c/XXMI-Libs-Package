@@ -1,7 +1,7 @@
 #pragma once
 
 // Pool indexing half of Graphics/DirectX11/Commands/CommandList.h's CustomResourcePool,
-// moved here from Resources/D3D11CustomResourcePool.cpp. Ring index math,
+// moved here from Resources/D3D11CustomResource.cpp. Ring index math,
 // per-slot key bookkeeping, and expiry are pure index logic;
 // resource/variable creation stays in the backend,
 // and hooks in here through the CreateResource and ResetElement callbacks.

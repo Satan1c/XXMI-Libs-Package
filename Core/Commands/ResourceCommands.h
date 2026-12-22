@@ -152,7 +152,7 @@ public:
 }
 
 // Pure ring-order math for pool range copies.
-// PoolRangeCopyOperation::CopyOrder in Graphics/DirectX11/Commands/CommandListPoolRange.cpp calls it.
+// PoolRangeCopyOperation::CopyOrder in Graphics/DirectX11/Commands/PoolCommands.cpp calls it.
 // The command itself stays in the backend:
 // it drives per-element copies through ResourceCopyOperation.
 

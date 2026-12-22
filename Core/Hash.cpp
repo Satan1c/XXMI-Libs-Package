@@ -1,4 +1,3 @@
-// Core/InputLayoutHash.cpp
 #include "Core/Hash.h"
 #include <algorithm>
 #include <array>

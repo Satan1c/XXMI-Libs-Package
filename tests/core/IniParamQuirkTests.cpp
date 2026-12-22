@@ -15,7 +15,7 @@ int main()
 	// A future re-sync with the original must flip this test deliberately:
 	EXPECT_FALSE(ParseIniParamName(L"x-7", &ref));
 
-	// Bare component after leading skips (the IniParam.h:95-96 branch):
+	// Bare component after leading skips (the ParseIniParamName branch in Values.h):
 	EXPECT_FALSE(ParseIniParamName(L"x+", &ref));
 	EXPECT_FALSE(ParseIniParamName(L"x  ", &ref));
 	EXPECT_FALSE(ParseIniParamName(L"x\t", &ref));

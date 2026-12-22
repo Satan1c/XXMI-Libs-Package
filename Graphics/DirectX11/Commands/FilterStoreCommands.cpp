@@ -114,7 +114,7 @@ static void copy_filter_fields(FilterCopyTargets& targets, const CommandListStat
 	}
 }
 
-// The dispatch shape is portable (Core FilterCopy.h).
+// The dispatch shape is portable (Core ResourceCommands.h).
 // The filter actions keep their original bodies,
 // and the failed_root cycle logic stays here because it compares ResourceFilter* roots:
 static void wire_filter_copy_operation(xxmi::ResourceFilterCopyOperation& portable, const std::shared_ptr<FilterCopyTargets>& targets)

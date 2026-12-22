@@ -281,7 +281,7 @@ static void log_pcre2_error_nonl(int err, const char *fmt, ...)
 
 // The std::string-only text transforms
 // (get_shader_model, find_dcl_end, insert_declarations, find_dcl_temps,
-// get_dcl_temps, update_dcl_temps) live in Core/ShaderRegexText.h,
+// get_dcl_temps, update_dcl_temps) live in Core/ShaderText.h,
 // which ShaderRegex.h includes.
 // The portable header cannot log,
 // so the wrappers below keep the LogInfo lines the originals printed.

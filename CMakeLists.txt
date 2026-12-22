@@ -13,7 +13,7 @@ project(xxmi LANGUAGES CXX)
 #   - Common/version.h and version.generated.h: Windows resource
 #     shape; no portable TU includes them (only DirectX11 Diagnostics).
 #   - IniConfig::ReadFile (Script/Ini/IniConfig.h): defined only in
-#     Platform/Windows/Root/IniFile.cpp; no portable TU calls IniConfig::load,
+#     Platform/Windows/Root/DllMain.cpp; no portable TU calls IniConfig::load,
 #     so the portable link set never references it.
 #
 # Explicit source lists only, never file(GLOB): a new portable TU must be

@@ -1,6 +1,6 @@
 // FlatHashMap boundary contracts: load-factor rehash, erase compaction,
 // wrapped-erase clusters, clear semantics. The generation-wrap fallback
-// (FlatHashMap.h:231) is unreachable from the public API
+// (Containers.h) is unreachable from the public API
 // (2^32 clears away) and is deliberately not tested here.
 #include "Core/Containers.h"
 #include "tests/test_support.h"

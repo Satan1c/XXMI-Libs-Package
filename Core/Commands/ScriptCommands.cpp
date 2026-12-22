@@ -1,4 +1,3 @@
-// Core/Commands/CopyCommandList.cpp:
 #include "Core/Commands/ScriptCommands.h"
 #include <cassert>
 

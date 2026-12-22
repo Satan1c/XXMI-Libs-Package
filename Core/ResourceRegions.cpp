@@ -1,4 +1,3 @@
-// Core/DrawRegionMath.cpp
 #include "Core/ResourceRegions.h"
 
 namespace xxmi {

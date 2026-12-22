@@ -125,7 +125,7 @@ static void copy_pool_to_pool(PoolCopyTargets& targets, const CommandListState* 
 	}
 }
 
-// The dispatch shape is portable (Core PoolCopyOperation.h):
+// The dispatch shape is portable (Core ResourceCommands.h):
 // it logs the ini_line, invalidates the resolved resources,
 // then dispatches on the source kind. The bodies are the original ones:
 static void wire_pool_copy_operation(xxmi::PoolCopyOperation& portable, const std::shared_ptr<PoolCopyTargets>& targets)
@@ -185,7 +185,7 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 	return operation;
 }
 
-// The variable-write shape is portable (Core PoolVariableOperation.h):
+// The variable-write shape is portable (Core ResourceCommands.h):
 // it resolves the target and the pool size on each run,
 // then evaluates the expression. The target kind is fixed by the parsed dst:
 static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target)
@@ -318,7 +318,7 @@ PoolRangeCopyOperation::Order PoolRangeCopyOperation::CopyOrder(int src_first, i
 	if (pool != src.custom_resource_pool->ResolvePool())
 		return Order::FORWARD;
 
-	// The ring math and the wrap warning route live in Core (PoolRangeCopy.h):
+	// The ring math and the wrap warning route live in Core (ResourceCommands.h):
 	xxmi::core::PoolRangeCopyOrder order = xxmi::core::PoolRangeCopyOrderFor(
 		pool->GetPoolSize(), pool->RingIndex((float)dst_first), pool->RingIndex((float)src_first),
 		count, WarnWraps, this);

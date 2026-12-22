@@ -318,8 +318,6 @@ private:
 
 }
 
-// Core/PageVersionedCache.h
-
 // Page-versioned region-hash cache moved from Graphics/DirectX11/Resources/ResourceHash.cpp
 // (RegionHashesCache:2249) and ResourceHash.h
 // (RegionHashKeyL2/HasherL2/RegionHashesCache:23-95).

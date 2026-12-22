@@ -1,5 +1,3 @@
-// Include before util.h (or any header that includes util.h) to get pretty
-// version of LockResourceCreationMode:
 // Include before util.h (or any header that includes util.h),
 // to get pretty version of LockResourceCreationMode:
 #include "Platform/Windows/Os/lock.h"

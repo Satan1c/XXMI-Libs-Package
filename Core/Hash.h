@@ -52,8 +52,6 @@ unsigned HammingDistance(uint64_t a, uint64_t b);
 
 }
 
-// Core/InputLayoutHash.h
-
 // Input-layout hash moved from Graphics/DirectX11/Resources/D3D11InputLayout.cpp
 // (CalculateInputLayoutHash:9). The hardware crc32c_hw
 // (nmmintrin.h) is replaced by the software xxmi::core::crc32c

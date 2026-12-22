@@ -95,7 +95,7 @@ public:
 
 namespace xxmi {
 
-struct ExplicitCommandListSection; // from RunCommands.h
+struct ExplicitCommandListSection;
 
 class CopyCommandListCommand : public ScriptCommand {
 public:
@@ -255,7 +255,7 @@ public:
 
 // Portable assignment commands moved from Graphics/DirectX11/Commands/CommandList.cpp
 // (ParamOverride, VariableAssignment).
-// The param storage comes from the backend seam (RuntimeBackend.h) and the flags from core_state().
+// The param storage comes from the backend seam (ScriptRuntime.h) and the flags from core_state().
 
 
 

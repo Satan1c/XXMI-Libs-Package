@@ -1,4 +1,4 @@
-// Host-test definitions of the backend seam in Core/Runtime/RuntimeBackend.h.
+// Host-test definitions of the backend seam in Core/Runtime/ScriptRuntime.h.
 
 #include "tests/support/RuntimeBackendStubs.h"
 

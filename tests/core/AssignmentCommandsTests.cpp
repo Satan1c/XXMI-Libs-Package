@@ -43,7 +43,7 @@ int main()
 	override_cmd.run(unchanged);
 	assert(unchanged.update_params == false);
 
-	// ScriptVariable has no default constructor (ScriptVariable.h:24):
+	// ScriptVariable has no default constructor (Variables.h):
 	ScriptVariable var(L"TestVar", 1.0f, VariableFlags::PERSIST);
 	core_state().config.user_config_dirty = false;
 

@@ -1,4 +1,4 @@
-// Includes Core/State/RuntimeGlobals.h to prove it is free of DirectX headers.
+// Includes Core/State/CoreState.h to prove it is free of DirectX headers.
 // GetRuntimeGlobals() is only declared there, so nothing needs linking.
 #include "Core/State/CoreState.h"
 

@@ -1,4 +1,3 @@
-// Core/BindHazardBarrier.cpp
 #include "Core/BoundSlots.h"
 #include <cwchar>
 

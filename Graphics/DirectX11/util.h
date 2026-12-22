@@ -610,7 +610,7 @@ static HRESULT CreateHLSLTextFile(UINT64 hash, string hlslText)
 // -----------------------------------------------------------------------------------------------
 
 // Parses the name of one of the IniParam constants: x, y, z, w, x1, y1, ...,
-// z7, w7. Moved to Core/IniParam.h
+// z7, w7. Moved to Core/Values.h
 // (plain float slot instead of the XMFLOAT4 member pointer);
 // the wrapper keeps the backend call sites unchanged:
 static bool ParseIniParamName(const wchar_t *name, int *idx, float DirectX::XMFLOAT4::**component)

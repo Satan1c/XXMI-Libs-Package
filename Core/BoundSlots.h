@@ -2,10 +2,8 @@
 
 #include <string>
 
-// Core/BindHazardBarrier.h
-
-// Bind-hazard barrier detection moved from Graphics/DirectX11/Commands/BindHazards.cpp
-// (IsBindHazardBarrier:148). Pure string logic: no COM, no globals.
+// Bind-hazard barrier detection moved from Graphics/DirectX11/Commands/ResourceBindCommands.cpp
+// (IsBindHazardBarrier). Pure string logic: no COM, no globals.
 // The backend keeps the BindHazardTracker
 // (it needs ResourceCopyOperation from CommandList.h).
 

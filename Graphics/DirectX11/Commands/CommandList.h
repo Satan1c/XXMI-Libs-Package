@@ -79,7 +79,7 @@ public:
 
 // One explicit command list section, as stored in explicitCommandListSections.
 // The shape moved to Core
-// (RunCommands.h) so the portable command can hold a pointer to it;
+// (ScriptCommands.h) so the portable command can hold a pointer to it;
 // CommandList is xxmi::ScriptProgram,
 // so the two are the same type and there is exactly one definition.
 using ExplicitCommandListSection = xxmi::ExplicitCommandListSection;

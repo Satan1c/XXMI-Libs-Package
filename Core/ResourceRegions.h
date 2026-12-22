@@ -4,8 +4,6 @@
 #include <algorithm>
 #include <vector>
 
-// Core/DrawRegionMath.h
-
 // VB/IB region math moved from Graphics/DirectX11/Resources/ResourceHash.cpp
 // (GetVertexBufferRegionOffset:2712, GetIndexBufferRegionOffset:2718,
 // GetVertexBufferRegionSize:2727, GetIndexBufferRegionSize:2738).
@@ -30,8 +28,6 @@ uint32_t GetVertexBufferRegionSize(uint32_t stride, const DrawCallRange &call_in
 uint32_t GetIndexBufferRegionSize(bool is_r32_uint, const DrawCallRange &call_info);
 
 }
-
-// Core/SubresourceTracking.h
 
 // Subresource-generation tracking moved from Graphics/DirectX11/Resources/ResourceHash.cpp.
 // Pure vector/index logic; D3D11CalcSubresource is inlined as the formula

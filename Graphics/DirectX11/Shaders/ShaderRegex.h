@@ -121,7 +121,7 @@ public:
 // in case the user does something that winds up depending on the order:
 typedef std::map<std::wstring, ShaderRegexPattern> ShaderRegexPatterns;
 
-// ShaderRegexDeclarations moved to Core/ShaderRegexText.h:
+// ShaderRegexDeclarations moved to Core/ShaderText.h:
 using ShaderRegexDeclarations = xxmi::core::ShaderRegexDeclarations;
 
 class ShaderRegexGroup {
