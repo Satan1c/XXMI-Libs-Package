@@ -1,5 +1,17 @@
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <vector>
+#include "Core/Containers.h"
+#include "Core/Hash.h"
+#include "Common/EnumName.h"
+#include <mutex>
+#include <utility>
+
 // Pool indexing half of Graphics/DirectX11/Commands/CommandList.h's CustomResourcePool,
 // moved here from Resources/D3D11CustomResource.cpp. Ring index math,
 // per-slot key bookkeeping, and expiry are pure index logic;
@@ -9,16 +21,7 @@
 // Frame time, frame number, and the spatial scale factor are supplied per call
 // (BackendClock) so Core reads no globals.
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <memory>
-#include <vector>
 
-#include "Core/Containers.h"
-#include "Core/Hash.h"
-#include "Common/EnumName.h"
 
 namespace xxmi::core {
 
@@ -101,6 +104,45 @@ private:
 	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env) const;
 	void ExpireElements(const PoolIndexEnv &env);
 	void AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
+};
+
+}
+
+namespace xxmi::core {
+
+// The index tables and elements of one pool behind a lock of their own.
+// The lock is a leaf: its holder takes no other lock and calls nothing outside the pool,
+// so it cannot invert a lock order.
+// A resize moves the elements, so an operation returns copies and never a reference into the tables.
+template <typename Element>
+class PoolSlots {
+public:
+	struct Tables {
+		PoolIndex index;
+		std::vector<Element> elements;
+		size_t size = 0;
+
+		// The elements never shrink, so that they keep what they hold when the pool grows again.
+		void Resize(const size_t new_size)
+		{
+			size = new_size;
+
+			if (elements.size() < new_size)
+				elements.resize(new_size);
+		}
+	};
+
+	template <typename Operation>
+	auto Locked(Operation &&operation)
+	{
+		const std::lock_guard lock(mutex);
+
+		return std::forward<Operation>(operation)(tables);
+	}
+
+private:
+	std::mutex mutex;
+	Tables tables;
 };
 
 }

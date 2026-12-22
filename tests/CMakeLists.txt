@@ -96,6 +96,9 @@ xxmi_add_test(OverrideDefaultsTests
 xxmi_add_test(PoolIndexTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolIndexTests.cpp
     LIBS xxmi_core)
+xxmi_add_test(PoolSlotsTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolSlotsTests.cpp
+    LIBS xxmi_core)
 
 # Batch 2: hostile + guard Script/Ini binaries (gate link sets verbatim).
 xxmi_add_test(IniHostTests

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Graphics/DirectX11/D3D11Objects.h"
+#include <atomic>
 #include <memory>
 #include <array>
 #include <string_view>
@@ -415,16 +416,10 @@ public:
 	CustomResource* resource_template = nullptr;
 	std::unique_ptr<CommandListVariable> variable_template;
 
-	// Portable index math.
-	// Config fields are mirrored from this pool's public fields in Initialize
-	// (backend fields stay the source of truth until the parse code moves to Core in Batch 4).
-	xxmi::core::PoolIndex index;
-
 	void Initialize(size_t pool_size);
 	bool PropagateFlags(D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
 
 	size_t RingIndex(float id) const;
-	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment);
 	CustomResource* GetResource(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	CommandListVariable* GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	size_t GetPoolSize();
@@ -438,22 +433,34 @@ public:
 	void ResetPool(bool reset_elements = true);
 
 private:
-	void InitializeResourceOnce(size_t pool_index);
-	void InitializeVariableOnce(size_t pool_index);
-	void InitializeResource(size_t pool_index);
-	void InitializeVariable(size_t pool_index);
+	// An element found by id, copied out of the tables; the index is SIZE_MAX when the id has no element.
+	struct ElementLookup
+	{
+		size_t pool_index = SIZE_MAX;
+		PoolElement element;
+		bool lazy = false;
+	};
+
+	ElementLookup LookupElement(float id, bool use_ring_index, bool is_assignment, PoolElement::Type assigned_type);
+	PoolElement ElementAt(size_t pool_index) const;
+	size_t TableSize() const;
+
+	CustomResource* InitializeResourceOnce(size_t pool_index);
+	CommandListVariable* InitializeVariableOnce(size_t pool_index);
+	CustomResource* InitializeResource(size_t pool_index);
+	CommandListVariable* InitializeVariable(size_t pool_index);
 
 	void SwitchElementType(PoolElement& element, PoolElement::Type new_type);
 
 	void ResetResource(CustomResource* custom_resource);
 	void ResetVariable(CommandListVariable* variable) const;
-	void ResetElement(size_t pool_index, PoolElement::ResetType reset_type = PoolElement::ResetType::All);
+	void ResetElement(PoolElement& element, PoolElement::ResetType reset_type = PoolElement::ResetType::All);
 
-	CustomResourcePool* source_pool = nullptr;
+	std::atomic<CustomResourcePool*> source_pool = nullptr;
 
-	size_t pool_size = 0;
-
-	std::vector<PoolElement> elements;
+	// The config fields of its PoolIndex are mirrored from this pool's public fields in Initialize.
+	// Command lists on several threads use it, so every access goes through its lock.
+	mutable xxmi::core::PoolSlots<PoolElement> slots;
 };
 
 typedef std::unordered_map<std::wstring, CustomResourcePool> CustomResourcePools;
