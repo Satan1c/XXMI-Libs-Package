@@ -411,6 +411,13 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 	if (cache.device)
 		*cache.device = state->mOrigDevice1;
 
+	// A buffer here can sit at the address of a released game buffer whose hashes are still cached,
+	// and the copies below write through the unhooked context, so nothing else drops them:
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource) {
+		CriticalSectionGuard(&G->locks.mCriticalSection);
+		InvalidateRegionHashesForDataChange(dst_info->resource, 0, UINT_MAX);
+	}
+
 	if (options & ResourceCopyOptions::COPY_DESC) {
 		// RecreateCompatibleResource has already done the work
 		COMMAND_LIST_LOG(state, "  copying resource description\n");
