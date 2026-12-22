@@ -110,6 +110,10 @@ struct ResourceHandleInfo
 	size_t cached_data_size = 0;
 	//uint32_t cached_data_hash = 0;
 
+	// Spare buffer reused as the shadow of the next diverted Map.
+	// Never visible to snapshot readers; guarded like cached_data.
+	xxmi::SpareBuffer spare_map_shadow;
+
 	std::unique_ptr<RegionHashesCache> region_hashes_cache;
 
 	// Set by a CPU write whose bytes the DLL did not see.
@@ -553,6 +557,12 @@ bool find_fuzzy_filter_index_for_resource(ID3D11Resource* resource, DrawCallInfo
 bool find_filter_index_by_hash_from_fuzzy_matches(ID3D11Resource* resource, uint32_t region_hash, TextureOverrideFuzzyMatches* fuzzy_matches, DrawCallInfo* call_info, xxmi::core::FilterIndexLookup* lookup);
 
 void ClearRegionHashesGlobalCache();
+void ClearAllResourceDataCaches();
+
+// Drops L3 region-hash cache entries for `buffer` that overlap [offset, offset + region_size);
+// region_size == UINT_MAX drops all of them.
+// Must be called with G->locks.mCriticalSection held whenever cached buffer contents change.
+void InvalidateRegionHashesForDataChange(const ID3D11Resource* buffer, UINT offset, UINT region_size);
 
 // Helpers defined in one ResourceHash*.cpp file and called from another.
 size_t Texture1DLength(const D3D11_TEXTURE1D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, UINT level);

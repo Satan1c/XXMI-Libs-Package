@@ -129,11 +129,37 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 // Optimized for single global "entry point" into TextureOverride's, e.g. `CheckTextureOverride = ib` from global ShaderRegEx.
 // Usually, total number of handles is 5-10 times bigger than of ones bound to some specific slot.
 // So lookup in dedicated continuous container is expected to be always faster than one in huge unordered map. 
-FlatHashMap<RegionHashKeyL3, uint32_t, RegionHashKeyHasherL3> region_hashes_global_cache(1024);
+xxmi::core::ResourceRegionCache<RegionHashKeyL3, RegionHashKeyHasherL3> region_hashes_global_cache(1024);
 
 void ClearRegionHashesGlobalCache()
 {
 	region_hashes_global_cache.clear();
+}
+
+// Drops the cached data of every tracked resource and the L3 cache.
+// The caller must hold G->locks.mCriticalSection, which is taken before mResourcesLock.
+void ClearAllResourceDataCaches()
+{
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
+
+	for (auto &entry : G->resources_d3d11.mResources)
+		entry.second.ClearDataCache();
+
+	LeaveCriticalSection(&G->locks.mResourcesLock);
+
+	ClearRegionHashesGlobalCache();
+}
+
+// Drops every L3 entry whose region overlaps [offset,
+// offset + region_size) of `buffer`.
+// Pass region_size == UINT_MAX to drop all entries for the buffer.
+// L3 entries carry no version stamp.
+// Removing the affected keys here keeps a same-frame write from being served a stale hash.
+// The cache indexes its keys per resource, so other buffers are never scanned.
+// The caller must hold G->locks.mCriticalSection.
+void InvalidateRegionHashesForDataChange(const ID3D11Resource* buffer, const UINT offset, const UINT region_size)
+{
+	region_hashes_global_cache.invalidate(reinterpret_cast<uint64_t>(buffer), offset, region_size);
 }
 
 // Hashes one region straight from the GPU. The rest of the buffer stays unknown.
@@ -260,15 +286,21 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	if (custom_resource && FindReadBackView(custom_resource, &view))
 		return ReadBackViewRegionHash(context, buffer, view, offset, size);
 
-	// Lookup offset in fast L3 cache without any locking involved.
+	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
+
+	// Lookup offset in fast L3 cache.
+	// Custom resources stay out of it:
+	// a "ref" one reads a shared buffer from an offset of its own, which the key does not hold.
+	// A writer's rehash frees the slot, so copy the hash out before unlocking.
 	RegionHashKeyL3 level_3_cache_key{ reinterpret_cast<uint64_t>(buffer), offset, size };
-	if (const uint32_t* h = region_hashes_global_cache.find_ptr(level_3_cache_key))
+	const uint32_t* h = custom_resource ? nullptr : region_hashes_global_cache.find_ptr(level_3_cache_key);
+	if (h)
 	{
 		//LogInfo("GetRegionHash: From L3 cache: hash=%08lx, offset=%d, size=%d, pResource=0x%p, cache_size=%d \n", *h, offset, size, buffer, region_hashes_global_cache.size());
-		return *h;
+		const uint32_t cached_hash = *h;
+		LeaveCriticalSection(&G->locks.mCriticalSection);
+		return cached_hash;
 	}
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	// Acquire HandleInfo. For dozens of thousands of handles in unordered_map, usually it's more expensive than L3 cache lookup. 
 	ResourceHandleInfo* handle_info = (custom_resource == nullptr) ? GetResourceHandleInfo(buffer) : custom_resource->GetHandleInfo();
@@ -283,7 +315,8 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	RegionHashKeyL2 level_2_cache_key{ static_cast<uint64_t>(offset), size };
 	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
 	if (hash) {
-		region_hashes_global_cache.insert(level_3_cache_key, hash);
+		if (!custom_resource)
+			region_hashes_global_cache.insert(level_3_cache_key, hash);
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		//LogInfo("GetRegionHash: From L2 cache: hash=%08lx, offset=%d, size=%d, full_hash=%08lx, pResource=0x%p, cache_size=%d \n", hash, offset, size, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
 		return hash;
@@ -334,7 +367,8 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	// Store computed region hash in the L2 cache (local per ResourceHandleInfo).
 	handle_info->CacheRegionHash(level_2_cache_key, hash);
 	// Store computed region hash in the L3 cache (global per-frame).
-	region_hashes_global_cache.insert(level_3_cache_key, hash);
+	if (!custom_resource)
+		region_hashes_global_cache.insert(level_3_cache_key, hash);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
@@ -557,6 +591,7 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, cons
 void ResourceHandleInfo::InitializeDataCache(size_t size, size_t offset)
 {
 	//LogInfo("InitializeDataCache size=%d\n", size);
+	spare_map_shadow.Recycle(cached_data);
 	cached_data.reset();
 	cached_data_offset = offset;
 	cached_data_size = size;
@@ -577,7 +612,7 @@ void ResourceHandleInfo::SetDataCache(void* src, size_t size)
 	InitializeDataCache(size);
 
 	// Adopt memory pointer as shared_ptr, no re-allocation involved.
-	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), free);
+	cached_data = std::shared_ptr<uint8_t[]>(static_cast<uint8_t*>(src), xxmi::DataCacheDeleter{size});
 
 	//cached_data_hash = crc32c_hw(0, GetCachedData(), size);
 	//LogInfo("SetDataCache size=%d, data_hash=%08lx\n", size, cached_data_hash);
@@ -711,6 +746,11 @@ void ClearResourceRegionHashCache(ID3D11Resource* resource)
 	if (!info)
 		return;
 	info->ClearDataCache();
+
+	// The per-resource cache is gone, but the global L3 cache is keyed by
+	// (pointer, offset, size) and survives until Present.
+	// Purge its entries for this resource so a stale hash cannot be served after the write.
+	InvalidateRegionHashesForDataChange(resource, 0, UINT_MAX);
 }
 
 void MarkResourceWrittenUnseen(ID3D11Resource* resource)

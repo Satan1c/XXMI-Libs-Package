@@ -54,14 +54,14 @@ Here [`@vs-cb1`](../resources/resource-metadata.md#resource-identity-) is a chea
 
 ## Reading Without a Stall
 
-A buffer type listed in `cache_resource_data` is kept in RAM as the game writes it, and `Store` then reads the value from that copy instead of the GPU:
+A buffer type listed in `cache_resource_data` is kept in RAM when the game writes it through a `Map` that discards or reads and writes, and `Store` then reads the value from that copy instead of the GPU. See [Resource Data Cache](../../../graphics/dx11/resource-data-cache.md):
 
 ```ini
 [Rendering]
 cache_resource_data = constant_buffer
 ```
 
-This removes the stall entirely for constant buffers the game fills on the CPU, which is where most per-object values live, so the guards above are no longer needed for them. It does not help with buffers the GPU writes: those are never cached and always take the readback path.
+This removes the stall for constant buffers the game fills with such a map, so the guards above are not needed for them once a copy is held. It does not help with buffers written by the GPU or with `UpdateSubresource`: each such write drops the copy, so those still take the readback path.
 
 ## Storing Into a Pool Variable
 

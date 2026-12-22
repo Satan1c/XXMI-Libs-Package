@@ -413,6 +413,13 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 	if (cache.device)
 		*cache.device = state->mOrigDevice1;
 
+	// A buffer here can sit at the address of a released game buffer whose hashes are still cached,
+	// and the copies below write through the unhooked context, so nothing else drops them:
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource) {
+		CriticalSectionGuard(&G->locks.mCriticalSection);
+		InvalidateRegionHashesForDataChange(dst_info->resource, 0, UINT_MAX);
+	}
+
 	if (options & ResourceCopyOptions::COPY_DESC) {
 		// RecreateCompatibleResource has already done the work
 		COMMAND_LIST_LOG(state, "  copying resource description\n");
@@ -1755,6 +1762,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 		COMMAND_LIST_LOG(state, "  clearing RTV\n");
 		Profiling::views_cleared++;
 		state->mOrigContext1->ClearRenderTargetView(rtv, fval);
+		state->mContext->InvalidateViewWrites(rtv);
 	}
 	if (dsv) {
 		D3D11_CLEAR_FLAG flags = static_cast<D3D11_CLEAR_FLAG>(0);
@@ -1782,6 +1790,7 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 			COMMAND_LIST_LOG(state, "  clearing UAV (float)\n");
 			state->mOrigContext1->ClearUnorderedAccessViewFloat(uav, fval);
 		}
+		state->mContext->InvalidateViewWrites(uav);
 		Profiling::views_cleared++;
 	}
 

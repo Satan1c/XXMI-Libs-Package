@@ -530,6 +530,7 @@ void xxmi::d3d11::D3D11SwapChain::on_present(const UINT flags, [[maybe_unused]] 
 			update_hunting_selection(mDevice);
 
 		if (G->resources.track_region_hashes) {
+			CriticalSectionGuard(&G->locks.mCriticalSection);
 			ClearRegionHashesGlobalCache();
 		}
 

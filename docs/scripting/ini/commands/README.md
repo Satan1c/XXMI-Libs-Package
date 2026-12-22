@@ -62,13 +62,13 @@ Despite these optimizations, GPU → CPU readback remains **very expensive**: th
 
 ### Cached Reads
 
-Buffer types listed in `cache_resource_data` in the `[Rendering]` section are kept in RAM as the game writes them through `Map` or `UpdateSubresource`. `Store` reads such a value straight from that copy, with no staging buffer and no stall:
+Buffer types listed in `cache_resource_data` in the `[Rendering]` section are kept in RAM when the game writes them through a `Map` that discards or reads and writes. `Store` reads such a value straight from that copy, with no staging buffer and no stall. With no copy held, `Store` reads from the GPU:
 
 ```ini
 [Rendering]
 cache_resource_data = constant_buffer
 ```
 
-The cache only holds what the CPU wrote. A buffer the GPU produced, such as the output of a custom compute shader, still takes the readback path above, and so does any buffer of a type that is not cached.
+A buffer is cached when any of its bind flags is listed; `all` covers vertex, index, constant, `shader_resource` and `unordered_access` buffers, and textures are never cached. A copy is dropped when the game writes the buffer with `UpdateSubresource` and when the GPU may have written it, such as a draw or dispatch with it bound as a UAV. `Store` then reads from the GPU until a new copy is captured. See [Resource Data Cache](../../../graphics/dx11/resource-data-cache.md) for every case. So a buffer a compute shader writes every frame is read back every time, like a buffer of a type that is not cached.
 
 See [GPU Readback](../examples/gpu-readback.md) for practical usage patterns.

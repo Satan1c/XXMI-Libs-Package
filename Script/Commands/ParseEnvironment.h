@@ -90,6 +90,9 @@ public:
 	// once its ini line is set and before it is added to a list.
 	virtual void FinaliseCommand(ScriptCommand &command) = 0;
 
+	// A parsed target that reads buffer contents tells the backend which bind types it must keep a cache of.
+	virtual void NoteCacheReadTarget(const ResourceTargetSpec &spec) = 0;
+
 	// The operand names an expression may use, or null when the backend has not registered them yet.
 	// The caller names the parse for the backend's diagnostic.
 	virtual const OperandRegistry *Operands(const char *caller) = 0;

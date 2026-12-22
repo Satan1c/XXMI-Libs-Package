@@ -270,6 +270,11 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				COMMAND_LIST_LOG(state, "  Unable to determine index count\n");
 			break;
 	}
+
+	// These calls go to the original context, past the hooks that invalidate.
+	// A from_caller call is only known inside the switch, so both kinds are invalidated.
+	mContext->InvalidateDrawWrites();
+	mContext->InvalidateDispatchWrites();
 }
 
 struct saved_shader_inst

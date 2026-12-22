@@ -201,6 +201,14 @@ xxmi_add_test(PathTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PathTextTests.cpp)
 xxmi_add_test(SlotIndexTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SlotIndexTests.cpp)
+xxmi_add_test(ResourceRegionCacheTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResourceRegionCacheTests.cpp)
+xxmi_add_test(CacheReadTypesTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheReadTypesTests.cpp)
+xxmi_add_test(SpareBufferTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SpareBufferTests.cpp)
+xxmi_add_test(GpuWriteTargetsTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GpuWriteTargetsTests.cpp)
 xxmi_add_test(FuzzyMatchTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FuzzyMatchTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp)

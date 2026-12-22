@@ -42,6 +42,7 @@ public:
 	void RegisterConditionalBranches(ConditionalBranches &branches) override;
 	void DeferBindFlagsPropagation(BackendResource &src, BackendResource &dst) override;
 	void FinaliseCommand(ScriptCommand &command) override;
+	void NoteCacheReadTarget(const ResourceTargetSpec &spec) override;
 
 	const OperandRegistry *Operands(const char *caller) override;
 };

@@ -3,6 +3,7 @@
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Core/Expressions/Expressions.h"
+#include "Core/ResourceRegions.h"
 #include "Core/Hash.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
@@ -179,6 +180,44 @@ bool contains_whitespace(const wchar_t* str, size_t len)
 bool ResourceCopyTarget::IsRange() const
 {
 	return spec.IsRange();
+}
+
+static xxmi::CacheReadTypes cache_read_types;
+
+void ClearRegionHashTypes()
+{
+	cache_read_types.Clear();
+}
+
+DataCacheBindFlags RegionHashTypes()
+{
+	return cache_read_types.Types();
+}
+
+static DataCacheBindFlags cache_read_target_types(const ResourceCopyTargetType type)
+{
+	switch (type) {
+		case ResourceCopyTargetType::VERTEX_BUFFER:
+			return DataCacheBindFlags::VERTEX_BUFFER;
+		case ResourceCopyTargetType::INDEX_BUFFER:
+			return DataCacheBindFlags::INDEX_BUFFER;
+		case ResourceCopyTargetType::CONSTANT_BUFFER:
+			return DataCacheBindFlags::CONSTANT_BUFFER;
+		case ResourceCopyTargetType::SHADER_RESOURCE:
+			return DataCacheBindFlags::SHADER_RESOURCE;
+		case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+			return DataCacheBindFlags::UNORDERED_ACCESS;
+		default:
+			break;
+	}
+
+	// A custom resource, pool, `this` or a view can hold a buffer of any type:
+	return DataCacheBindFlags::ALL_MASK;
+}
+
+void NoteCacheReadTarget(const xxmi::ResourceTargetSpec &spec)
+{
+	cache_read_types.Note(cache_read_target_types(spec.type));
 }
 
 // Release any SRV references still held by the cache when it is destroyed.

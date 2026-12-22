@@ -104,6 +104,7 @@ void LoadDecompilerGlobals();
 bool ReadEarlyIniBool(const wchar_t *section, const wchar_t *key, bool def, const wchar_t *iniFile);
 void ApplyLogVerbosity(LogVerbosity level, const wchar_t *logFilename, bool unbuffered);
 void ApplyIncludedLogLevel(const wchar_t *logFilename);
+void apply_cache_resource_data();
 
 void ParseShaderOverrideSections();
 void ParseShaderRegexSections();

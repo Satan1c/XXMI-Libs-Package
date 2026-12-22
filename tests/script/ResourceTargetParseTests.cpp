@@ -115,9 +115,12 @@ static void TestResourceMembers()
 	ParsedResourceTarget hash;
 	EXPECT_TRUE(Parse(env, L"resourcefoo->hashregion(1, 2)", true, &hash));
 	EXPECT_TRUE(hash.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_REGION_HASH);
+	EXPECT_EQ(env.cache_read_notes.size(), 1u);
+	EXPECT_TRUE(env.cache_read_notes[0].evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_REGION_HASH);
 
 	ParsedResourceTarget wrong_arity;
 	EXPECT_TRUE(!Parse(env, L"resourcefoo->hashregion(1)", true, &wrong_arity));
+	EXPECT_EQ(env.cache_read_notes.size(), 1u);
 }
 
 static void TestPools()

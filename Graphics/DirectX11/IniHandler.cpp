@@ -595,6 +595,8 @@ void LoadConfigFile()
 	// Every command list is parsed now, so bind flags can be resolved
 	// through chains of custom resource references:
 	PropagateDeferredBindFlags();
+	apply_cache_resource_data();
+
 
 	LogInfo("\n");
 

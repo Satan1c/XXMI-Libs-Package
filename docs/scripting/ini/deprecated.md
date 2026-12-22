@@ -69,6 +69,8 @@ Compared with upstream XXMI-Libs:
 
 | What | Change | Who is affected | What to do |
 |---|---|---|---|
+| `[Rendering] cache_resource_data = all` | Also caches shader resource and unordered access buffers. | Files that set `all`. More buffers are held in RAM, and their `Map` calls go through a CPU copy. | To keep the old set, use `vertex_buffer index_buffer constant_buffer`. See [resource data cache](../../graphics/dx11/resource-data-cache.md). |
+| `[Rendering] track_region_hashes = 1` | No longer always caches constant buffers. They are cached when a loaded INI file hashes or stores one, or a custom resource. | No mod has to change. `->HashRegion()`, `->SpatialHash()` and `Store` are the only readers of cached constant buffers. | Nothing |
 | `[Logging] log_level` in an included INI file | Now applies. Upstream read it only from `d3dx.ini`. | Setups where an included file sets it. | Remove it from the included file if you do not want it. `calls` and `debug` still work only in `d3dx.ini`. |
 
 ## Example

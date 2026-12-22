@@ -96,6 +96,7 @@ public:
 
 	std::vector<StaticPoolCall> static_resource_calls;
 	std::vector<StaticPoolCall> static_variable_calls;
+	std::vector<xxmi::ResourceTargetSpec> cache_read_notes;
 	std::vector<xxmi::ScriptCommand *> finalised_commands;
 	std::vector<std::wstring> finalised_ini_lines;
 
@@ -222,6 +223,7 @@ public:
 		finalised_ini_lines.push_back(command.ini_line);
 	}
 
+	void NoteCacheReadTarget(const xxmi::ResourceTargetSpec &spec) override { cache_read_notes.push_back(spec); }
 
 	const xxmi::OperandRegistry *Operands(const char *) override { return operands_registered ? &operands : nullptr; }
 
