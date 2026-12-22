@@ -111,6 +111,11 @@ struct ResourceHandleInfo
 
 	std::unique_ptr<RegionHashesCache> region_hashes_cache;
 
+	// Set by a CPU write whose bytes the DLL did not see.
+	// The game is likely to write the buffer again soon,
+	// so without a snapshot it is read back by region.
+	bool written_unseen = false;
+
 	// TODO: If we are sure we understand all possible differences between
 	// the original desc and that obtained by querying the resource we
 	// probably don't need to store these. One possible difference is the
@@ -141,6 +146,7 @@ struct ResourceHandleInfo
 
 	void CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash) const;
 	uint32_t GetCachedRegionHash(const RegionHashKeyL2& key) const;
+	void CacheReadBackRegionHash(size_t byte_width, const RegionHashKeyL2& key, uint32_t hash);
 
 	void InitializeSubresourceTracking(const UINT mipLevels, const UINT arraySize, const bool dataUploaded = false)
 	{
@@ -337,6 +343,7 @@ uint32_t GetOrigResourceHash(ID3D11Resource *resource);
 uint32_t GetResourceHash(ID3D11Resource *resource);
 static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, ResourceHandleInfo* info);
 void ClearResourceRegionHashCache(ID3D11Resource* resource);
+void MarkResourceWrittenUnseen(ID3D11Resource* resource);
 // The region math moved to Core/ResourceRegions.h;
 // these thin forwards keep the D3D11-facing signatures (DrawCallInfo*,
 // DXGI_FORMAT) at the call sites.

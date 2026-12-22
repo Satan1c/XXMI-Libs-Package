@@ -272,17 +272,17 @@ static bool IsBufferResource(ID3D11Resource* resource)
 
 // Only the private copy of a diverted write can become the snapshot:
 // without one map.pData is driver memory, which is gone after Unmap.
-// The other writable maps change the buffer unseen, so they drop the snapshot.
+// The other writable maps change the buffer unseen:
+// they drop the snapshot and leave the next readers to fetch only what they need.
 static void UpdateResourceDataCacheAfterWrite(ID3D11Resource* pResource, const MappedResourceInfo& map_info,
 		bool* deallocate_diverted_memory)
 {
-	if (G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+	// Only buffer snapshots are ever read back, so a texture write needs neither the lock nor a copy.
+	if (G->resources.cache_resource_data == DataCacheBindFlags::INVALID || !IsBufferResource(pResource))
 		return;
 
 	if (!map_info.orig_pData) {
-		// Only buffer snapshots are ever read back, so a texture write skips the lock:
-		if (IsBufferResource(pResource))
-			ClearResourceRegionHashCache(pResource);
+		MarkResourceWrittenUnseen(pResource);
 		return;
 	}
 
@@ -471,7 +471,8 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 		// Without a snapshot of the destination, the other bytes of a new one would be uninitialised.
 		// The first read fills it from the GPU instead:
 		if (!dst_info->cached_data) {
-			dst_info->ClearDataCache();
+			// Region hashes read back on their own exist without a snapshot, and are stale after any copy:
+			ClearResourceRegionHashCache(pDstResource);
 
 			if (!xxmi::copy_covers_buffer(DstX, range.size, dst_desc.ByteWidth))
 				return;

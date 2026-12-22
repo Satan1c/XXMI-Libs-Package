@@ -51,5 +51,26 @@ int main()
 	EXPECT_TRUE(!clamp_cache_view(100, SIZE_MAX, 1, &range));
 	EXPECT_TRUE(!clamp_cache_view(0, 0, 0, &range));
 
+	// A readback copies a constant buffer whole and a structured buffer by whole elements:
+	range = widen_readback_range({ 20, 8 }, 256, 0, false);
+	EXPECT_EQ(range.offset, static_cast<size_t>(20));
+	EXPECT_EQ(range.size, static_cast<size_t>(8));
+
+	range = widen_readback_range({ 20, 8 }, 256, 0, true);
+	EXPECT_EQ(range.offset, static_cast<size_t>(0));
+	EXPECT_EQ(range.size, static_cast<size_t>(256));
+
+	range = widen_readback_range({ 20, 8 }, 256, 16, false);
+	EXPECT_EQ(range.offset, static_cast<size_t>(16));
+	EXPECT_EQ(range.size, static_cast<size_t>(16));
+
+	range = widen_readback_range({ 12, 8 }, 256, 16, false);
+	EXPECT_EQ(range.offset, static_cast<size_t>(0));
+	EXPECT_EQ(range.size, static_cast<size_t>(32));
+
+	range = widen_readback_range({ 250, 6 }, 256, 24, false);
+	EXPECT_EQ(range.offset, static_cast<size_t>(240));
+	EXPECT_EQ(range.size, static_cast<size_t>(16));
+
 	return 0;
 }

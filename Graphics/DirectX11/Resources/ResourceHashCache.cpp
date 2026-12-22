@@ -1,4 +1,5 @@
 #include "Graphics/DirectX11/Resources/ResourceHash.h"
+#include <wrl/client.h>
 #include "Core/ResourceRegions.h"
 #include "Core/Hash.h"
 #include "Core/Logging/log.h"
@@ -9,6 +10,58 @@
 #include "Graphics/DirectX11/Diagnostics/Overlay.h"
 #include <DirectXTex.h>
 
+// Only buffers with a bind flag selected for resource data caching are read back.
+static bool IsDataCachedBuffer(const D3D11_BUFFER_DESC& desc)
+{
+	return (desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) != 0;
+}
+
+// Copies a range of the buffer to a staging buffer and passes the mapped bytes to read.
+// WARNING: this may cause a GPU/CPU sync and stall.
+template <typename Reader>
+static bool ReadBackBufferRange(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
+		const UINT offset, const UINT size, Reader&& read)
+{
+	D3D11_BUFFER_DESC desc;
+	buffer->GetDesc(&desc);
+
+	const xxmi::CacheCopyRange copy = xxmi::widen_readback_range({ offset, size }, desc.ByteWidth,
+			desc.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED ? desc.StructureByteStride : 0,
+			(desc.BindFlags & D3D11_BIND_CONSTANT_BUFFER) != 0);
+	const UINT first = static_cast<UINT>(copy.offset);
+	const UINT copy_size = static_cast<UINT>(copy.size);
+
+	// Acquire a cached staging buffer.
+	// Buffers are pooled by size and reused across calls to avoid repeated CreateBuffer() overhead.
+	ID3D11Buffer* staging = context->GetReadbackBuffer(copy_size);
+
+	if (!staging) {
+		LogInfo("ReadBackBufferRange: Failed to acquire staging buffer\n");
+		return false;
+	}
+
+	// Copy only what is needed. The staging buffer can be larger than it.
+	// A whole copy takes no box: before feature level 11.1 a constant buffer cannot have one.
+	const D3D11_BOX box = { first, 0, 0, first + copy_size, 1, 1 };
+	context->GetPassThroughOrigContext1()->CopySubresourceRegion(staging, 0, 0, 0, 0, buffer, 0,
+			copy_size == desc.ByteWidth ? nullptr : &box);
+
+	// Map the staging buffer for CPU readback.
+	D3D11_MAPPED_SUBRESOURCE mapped;
+	const HRESULT hr = context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
+
+	if (FAILED(hr)) {
+		LogInfo("ReadBackBufferRange: Map(D3D11_MAP_READ) failed (hr=0x%08X)\n", hr);
+		return false;
+	}
+
+	// The mapped memory is gone after Unmap, so read must not keep the pointer.
+	read(static_cast<const uint8_t*>(mapped.pData) + (offset - first));
+	context->Unmap(staging, 0);
+
+	return true;
+}
+
 // Creates a CPU-readable snapshot of the buffer contents and stores it in handle_info->cached_data.
 // The snapshot is taken through a staging resource so the GPU buffer can be safely read by the CPU.
 static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer)
@@ -16,24 +69,13 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 	// WARNING: Everything below may cause GPU/CPU sync and stall.
 	// This is the slow path and should be rare.
 
-	ID3D11DeviceContext* mOrigContext1 = context->GetPassThroughOrigContext1();
-
 	// Query the buffer size.
 	D3D11_BUFFER_DESC desc;
 	buffer->GetDesc(&desc);
 
 	// Prevent caching if it's not enabled for any of this buffer's bind flags.
-	if ((desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) == 0)
+	if (!IsDataCachedBuffer(desc))
 		return false;
-
-	// Acquire a cached staging buffer.
-	// Buffers are pooled by size and reused across calls to avoid repeated CreateBuffer() overhead.
-	ID3D11Buffer* staging = context->GetReadbackBuffer(desc.ByteWidth);
-
-	if (!staging) {
-		LogInfo("CacheBufferData: Failed to acquire staging buffer\n");
-		return false;
-	}
 
 	// Allocate a CPU-owned copy.
 	// The mapped staging memory becomes invalid after Unmap(),
@@ -44,32 +86,13 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 		return false;
 	}
 
-	// Copy the original GPU buffer contents into the staging buffer.
-	// Copy only the valid region. Staged destination buffer can be larger than source.
-	D3D11_BOX box = {};
-	box.left = 0;
-	box.right = desc.ByteWidth;
-	box.top = 0;
-	box.bottom = 1;
-	box.front = 0;
-	box.back = 1;
+	const bool read = ReadBackBufferRange(context, buffer, 0, desc.ByteWidth,
+			[copy, &desc](const uint8_t* data) { memcpy(copy, data, desc.ByteWidth); });
 
-	mOrigContext1->CopySubresourceRegion(staging, 0, 0, 0, 0, buffer, 0, &box);
-
-	// Map the staging buffer for CPU readback.
-	D3D11_MAPPED_SUBRESOURCE mapped;
-	HRESULT hr = context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped);
-
-	if (FAILED(hr)) {
-		LogInfo("CacheBufferData: Map(D3D11_MAP_READ) failed (hr=0x%08X)\n", hr);
+	if (!read) {
 		free(copy);
 		return false;
 	}
-
-	// Preserve the contents before unmapping the staging resource.
-	memcpy(copy, mapped.pData, desc.ByteWidth);
-
-	context->Unmap(staging, 0);
 
 	// Store a CPU copy of the entire buffer so region hashes can be computed without re-mapping the resource multiple times.
 	// The handle may have been released while the lock was dropped for the GPU readback, so look it up again.
@@ -98,6 +121,62 @@ FlatHashMap<RegionHashKeyL3, uint32_t, RegionHashKeyHasherL3> region_hashes_glob
 void ClearRegionHashesGlobalCache()
 {
 	region_hashes_global_cache.clear();
+}
+
+// Hashes one region straight from the GPU. The rest of the buffer stays unknown.
+static uint32_t ReadBackRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
+		const RegionHashKeyL2& level_2_cache_key, const RegionHashKeyL3& level_3_cache_key)
+{
+	D3D11_BUFFER_DESC desc;
+	buffer->GetDesc(&desc);
+
+	xxmi::CacheCopyRange region;
+	if (!IsDataCachedBuffer(desc) ||
+		!xxmi::clamp_cache_view(desc.ByteWidth, level_2_cache_key.offset, level_2_cache_key.size, &region))
+		return 0;
+
+	uint32_t hash = 0;
+	const bool read = ReadBackBufferRange(context, buffer,
+			static_cast<UINT>(region.offset), static_cast<UINT>(region.size),
+			[&hash, &region](const uint8_t* data) { hash = crc32c_hw(0, data, region.size); });
+
+	if (!read)
+		return 0;
+
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	// The handle may have been released during the GPU readback:
+	ResourceHandleInfo* handle_info = GetResourceHandleInfo(buffer);
+	if (handle_info) {
+		handle_info->CacheReadBackRegionHash(desc.ByteWidth, level_2_cache_key, hash);
+		region_hashes_global_cache.insert(level_3_cache_key, hash);
+	}
+
+	return hash;
+}
+
+// The spatial hash of three floats, read back with only the bytes from the first to the last of them.
+static uint32_t ReadBackSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
+		const UINT offset_x, const UINT offset_y, const UINT offset_z, const float cell_size)
+{
+	D3D11_BUFFER_DESC desc;
+	buffer->GetDesc(&desc);
+
+	const UINT first = (std::min)({offset_x, offset_y, offset_z});
+	const UINT last = (std::max)({offset_x, offset_y, offset_z});
+
+	if (!IsDataCachedBuffer(desc) || static_cast<uint64_t>(last) * sizeof(float) + sizeof(float) > desc.ByteWidth)
+		return 0;
+
+	uint32_t hash = 0;
+	ReadBackBufferRange(context, buffer, first * sizeof(float), (last - first + 1) * sizeof(float),
+			[&](const uint8_t* data) {
+				const float* floats = reinterpret_cast<const float*>(data);
+				hash = xxmi::core::PackCellCoords(floats[offset_x - first], floats[offset_y - first],
+						floats[offset_z - first], cell_size);
+			});
+
+	return hash;
 }
 
 // Returns a CRC32 hash for a specific region of the buffer.
@@ -140,7 +219,10 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 
 	// A size without data is a snapshot that was never filled:
 	if (!handle_info->cached_data_size || !handle_info->cached_data) {
+		const bool read_region = handle_info->written_unseen;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
+		if (custom_resource == nullptr && read_region)
+			return ReadBackRegionHash(context, buffer, level_2_cache_key, level_3_cache_key);
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
 			if (!CacheBufferData(context, buffer)) {
@@ -216,7 +298,10 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 
 	// A size without data is a snapshot that was never filled:
 	if (!handle_info->cached_data_size || !handle_info->cached_data) {
+		const bool read_region = handle_info->written_unseen;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
+		if (custom_resource == nullptr && read_region)
+			return ReadBackSpatialHash(context, buffer, offset_x, offset_y, offset_z, cell_size);
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
 			if (!CacheBufferData(context, buffer)) {
@@ -399,6 +484,7 @@ void ResourceHandleInfo::InitializeDataCache(size_t size, size_t offset)
 	cached_data.reset();
 	cached_data_offset = offset;
 	cached_data_size = size;
+	written_unseen = false;
 
 	// Initialize region hashes cache.
 	if (!region_hashes_cache)
@@ -463,6 +549,10 @@ uint8_t* ResourceHandleInfo::GetCachedData() {
 // This forces region hashes to be recomputed the next time they are requested.
 void ResourceHandleInfo::ClearDataCache()
 {
+	// Region hashes that were read back on their own exist without a snapshot:
+	if (region_hashes_cache)
+		region_hashes_cache->Clear();
+
 	if (!cached_data_size)
 		return;
 
@@ -471,10 +561,6 @@ void ResourceHandleInfo::ClearDataCache()
 	cached_data.reset();
 	cached_data_offset = 0;
 	cached_data_size = 0;
-
-	// Drop all cached hashes and CPU snapshot.
-	if (region_hashes_cache)
-		region_hashes_cache->Clear();
 }
 
 void ResourceHandleInfo::CacheRegionHash(const RegionHashKeyL2& key, uint32_t hash) const
@@ -488,6 +574,17 @@ uint32_t ResourceHandleInfo::GetCachedRegionHash(const RegionHashKeyL2& key) con
 	if (!region_hashes_cache)
 		return 0;
 	return region_hashes_cache->Get(key);
+}
+
+// Without a snapshot there may be no cache yet, or one that was never sized:
+void ResourceHandleInfo::CacheReadBackRegionHash(const size_t byte_width, const RegionHashKeyL2& key, const uint32_t hash)
+{
+	if (!region_hashes_cache) {
+		region_hashes_cache = std::make_unique<RegionHashesCache>();
+		region_hashes_cache->Initialize(byte_width);
+	}
+
+	CacheRegionHash(key, hash);
 }
 
 void ResourceHandleInfo::ProcessResourceCopy(const ResourceHandleInfo* srcInfo)
@@ -538,4 +635,14 @@ void ClearResourceRegionHashCache(ID3D11Resource* resource)
 	if (!info)
 		return;
 	info->ClearDataCache();
+}
+
+void MarkResourceWrittenUnseen(ID3D11Resource* resource)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+	ClearResourceRegionHashCache(resource);
+
+	ResourceHandleInfo* info = GetResourceHandleInfo(resource);
+	if (info)
+		info->written_unseen = true;
 }

@@ -90,6 +90,23 @@ inline bool clamp_cache_view(const size_t source_size, const size_t offset, cons
 	return true;
 }
 
+// The bytes to copy so that a range of a buffer can be read back: D3D11 copies a constant buffer only whole,
+// and a structured buffer only by whole elements. A stride of 0 takes the range as it is.
+inline CacheCopyRange widen_readback_range(const CacheCopyRange &range, const size_t byte_width,
+		const size_t stride, const bool whole_buffer)
+{
+	if (whole_buffer)
+		return { 0, byte_width };
+
+	if (!stride)
+		return range;
+
+	const size_t first = range.offset / stride * stride;
+	const size_t end = (range.offset + range.size + stride - 1) / stride * stride;
+
+	return { first, (end < byte_width ? end : byte_width) - first };
+}
+
 }
 
 // Subresource-generation tracking moved from Graphics/DirectX11/Resources/ResourceHash.cpp.

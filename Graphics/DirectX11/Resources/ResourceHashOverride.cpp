@@ -1,4 +1,5 @@
 #include "Graphics/DirectX11/Resources/ResourceHash.h"
+#include <wrl/client.h>
 #include "Core/ResourceRegions.h"
 #include "Core/Hash.h"
 #include "Core/Logging/log.h"
