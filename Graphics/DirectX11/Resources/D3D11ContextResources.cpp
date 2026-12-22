@@ -262,6 +262,34 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 	//LogInfo("Unmap CacheBufferData size=%d, hash=%08lx, data_hash=%08lx, pResource=0x%p\n", size, info->hash, info->cached_data_hash, pResource);
 }
 
+static bool IsBufferResource(ID3D11Resource* resource)
+{
+	D3D11_RESOURCE_DIMENSION dimension;
+	resource->GetType(&dimension);
+
+	return dimension == D3D11_RESOURCE_DIMENSION_BUFFER;
+}
+
+// Only the private copy of a diverted write can become the snapshot:
+// without one map.pData is driver memory, which is gone after Unmap.
+// The other writable maps change the buffer unseen, so they drop the snapshot.
+static void UpdateResourceDataCacheAfterWrite(ID3D11Resource* pResource, const MappedResourceInfo& map_info,
+		bool* deallocate_diverted_memory)
+{
+	if (G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+		return;
+
+	if (!map_info.orig_pData) {
+		// Only buffer snapshots are ever read back, so a texture write skips the lock:
+		if (IsBufferResource(pResource))
+			ClearResourceRegionHashCache(pResource);
+		return;
+	}
+
+	if ((map_info.bind_flags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) != 0)
+		UpdateResourceDataCacheFromMap(pResource, map_info.map.pData, map_info.size, deallocate_diverted_memory);
+}
+
 void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, const UINT Subresource)
 {
 	Profiling::State profiling_state;
@@ -281,17 +309,8 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, c
 
 			bool deallocate_diverted_memory = true;
 
-			const bool cached_binding = (map_info->bind_flags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0;
-
-			// Only the private copy of a diverted write can become the snapshot:
-			// without one map.pData is driver memory, which is gone after Unmap.
-			if (map_info->mapped_writable && cached_binding)
-			{
-				if (map_info->orig_pData)
-					UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
-				else
-					ClearResourceRegionHashCache(pResource);
-			}
+			if (map_info->mapped_writable)
+				UpdateResourceDataCacheAfterWrite(pResource, *map_info, &deallocate_diverted_memory);
 
 			if (G->resources.track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
 				UpdateResourceHashFromCPU(pResource, map_info->map.pData, map_info->map.RowPitch, map_info->map.DepthPitch);
