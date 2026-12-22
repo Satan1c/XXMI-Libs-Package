@@ -198,6 +198,41 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 	return operation;
 }
 
+static xxmi::PoolVariableRange pool_variable_range(const std::shared_ptr<PoolVariableTarget>& target,
+		ResourceCopyTarget PoolVariableTarget::*side, const bool is_assignment)
+{
+	xxmi::PoolVariableRange range;
+
+	range.resolve = [target, side](xxmi::ExecutionContext &context, int *first, unsigned *count) {
+		return (target.get()->*side).ResolveRange(&dynamic_cast<CommandListState &>(context), first, count);
+	};
+	// GetVariable(id, template_lookup, use_ring_index, is_assignment):
+	range.element = [target, side, is_assignment](const int first, const unsigned index) {
+		return (target.get()->*side).custom_resource_pool->GetVariable(static_cast<float>(first + static_cast<int>(index)), false, true, is_assignment);
+	};
+
+	return range;
+}
+
+static void wire_pool_variable_range(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target,
+		const bool copy)
+{
+	portable.dst_range = pool_variable_range(target, &PoolVariableTarget::dst, true);
+	if (!copy) {
+		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::RANGE;
+		return;
+	}
+
+	portable.target_kind = xxmi::PoolVariableOperation::TargetKind::RANGE_COPY;
+	portable.src_range = pool_variable_range(target, &PoolVariableTarget::src, false);
+	portable.locate_ring = [target](const int src_first, const int dst_first, xxmi::core::PoolRingPositions *ring) {
+		return locate_pool_ring(target->dst, target->src, src_first, dst_first, ring);
+	};
+	portable.warn = [](const std::wstring &text) {
+		LogOverlayW(LOG_WARNING, L"%ls", text.c_str());
+	};
+}
+
 // The variable-write shape is portable (Core ResourceCommands.h):
 // it flushes the pending binds, resolves the target and the pool size on each run,
 // then evaluates the expression. The target kind is fixed by the parsed dst:
@@ -207,6 +242,11 @@ static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, 
 	portable.analyse_frame = []() { return G->analysis.analyse_frame; };
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.format_value = xxmi::FormatLogFloat;
+
+	if (target->dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE) {
+		wire_pool_variable_range(portable, target, target->src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+		return;
+	}
 
 	if (target->dst.spec.type == ResourceCopyTargetType::POOL) {
 		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::POOL;
@@ -234,6 +274,7 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 {
 	const auto target = std::make_shared<PoolVariableTarget>();
 	target->dst.Adopt(std::move(spec.dst));
+	target->src.Adopt(std::move(spec.src));
 
 	auto operation = std::make_unique<::PoolVariableOperation>();
 	operation->expression = std::move(spec.expression);
@@ -262,15 +303,23 @@ std::string slot_log_name(const ResourceCopyTarget &target, const unsigned slot)
 	return buf;
 }
 
+bool optimise_range_bounds(const ResourceCopyTarget &target)
+{
+	bool ret = false;
+
+	if (target.range_start)
+		ret = optimise_command_list_expression(*target.range_start) || ret;
+	if (target.range_end)
+		ret = optimise_command_list_expression(*target.range_end) || ret;
+
+	return ret;
+}
+
 bool PoolRangeCopyOperation::optimise(xxmi::d3d11::D3D11Device *device)
 {
 	bool ret = false;
-	for (ResourceCopyTarget *target : { &src, &dst }) {
-		if (target->range_start)
-			ret = optimise_command_list_expression(*target->range_start) || ret;
-		if (target->range_end)
-			ret = optimise_command_list_expression(*target->range_end) || ret;
-	}
+	for (const ResourceCopyTarget *target : { &src, &dst })
+		ret = optimise_range_bounds(*target) || ret;
 	return ret;
 }
 
@@ -320,7 +369,20 @@ void PoolRangeCopyOperation::WarnWraps(void *context)
 {
 	const auto *self = static_cast<PoolRangeCopyOperation*>(context);
 
-	LogOverlayW(LOG_WARNING, L"Pool range wraps onto itself, skipping the copy\n - [%ls]\n", self->ini_line.c_str());
+	LogOverlayW(LOG_WARNING, L"%ls", xxmi::core::PoolRangeWrapsText(self->ini_line).c_str());
+}
+
+bool locate_pool_ring(const ResourceCopyTarget &dst, const ResourceCopyTarget &src, const int src_first, const int dst_first, xxmi::core::PoolRingPositions *ring)
+{
+	CustomResourcePool *pool = dst.custom_resource_pool->ResolvePool();
+
+	if (pool != src.custom_resource_pool->ResolvePool())
+		return false;
+
+	ring->pool_size = pool->GetPoolSize();
+	ring->dst_first_wrapped = pool->RingIndex(static_cast<float>(dst_first));
+	ring->src_first_wrapped = pool->RingIndex(static_cast<float>(src_first));
+	return true;
 }
 
 // Within one pool a later element may be the source of an earlier write, or the reverse,
@@ -328,16 +390,10 @@ void PoolRangeCopyOperation::WarnWraps(void *context)
 // ResolveRange() has rejected an empty pool and a range larger than its pool.
 PoolRangeCopyOperation::Order PoolRangeCopyOperation::CopyOrder(int src_first, int dst_first, unsigned count)
 {
-	CustomResourcePool *pool = dst.custom_resource_pool->ResolvePool();
-
-	// Different root pools have no element in common, so no order can read an overwritten element:
-	if (pool != src.custom_resource_pool->ResolvePool())
-		return Order::FORWARD;
-
 	// The ring math and the wrap warning route live in Core (ResourceCommands.h):
-	xxmi::core::PoolRangeCopyOrder order = xxmi::core::PoolRangeCopyOrderFor(
-		pool->GetPoolSize(), pool->RingIndex((float)dst_first), pool->RingIndex((float)src_first),
-		count, WarnWraps, this);
+	xxmi::core::PoolRingPositions ring;
+	const bool same_pool = locate_pool_ring(dst, src, src_first, dst_first, &ring);
+	const xxmi::core::PoolRangeCopyOrder order = xxmi::core::PoolRangeCopyOrderIn(same_pool ? &ring : nullptr, count, WarnWraps, this);
 
 	switch (order) {
 	case xxmi::core::PoolRangeCopyOrder::FORWARD:
@@ -358,18 +414,21 @@ void PoolRangeCopyOperation::run(xxmi::ExecutionContext &context)
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
 	int src_first = 0, dst_first = 0;
-	unsigned src_count = 0, dst_count = 0;
+	unsigned count = 0;
 
-	if (!src.ResolveRange(state, &src_first, &src_count) || !dst.ResolveRange(state, &dst_first, &dst_count))
-		return;
+	const bool resolved = xxmi::core::ResolveEqualRanges(
+		[&](int *first, unsigned *size) { return src.ResolveRange(state, first, size); },
+		[&](int *first, unsigned *size) { return dst.ResolveRange(state, first, size); },
+		[&](const unsigned dst_count, const unsigned src_count) {
+			LogOverlayW(LOG_WARNING, L"%ls", xxmi::core::PoolRangeSizesDifferText(dst_count, src_count, ini_line).c_str());
+		},
+		&src_first, &dst_first, &count);
 
-	if (src_count != dst_count) {
-		LogOverlayW(LOG_WARNING, L"Pool range sizes differ (%u vs %u)\n - [%ls]\n", dst_count, src_count, ini_line.c_str());
+	if (!resolved)
 		return;
-	}
 
 	// Walk away from the overlap so that no element is read after it was overwritten:
-	Order order = CopyOrder(src_first, dst_first, src_count);
+	const Order order = CopyOrder(src_first, dst_first, count);
 
 	switch (order) {
 	case Order::FORWARD:
@@ -391,8 +450,8 @@ void PoolRangeCopyOperation::run(xxmi::ExecutionContext &context)
 	element_op.src.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
 	element_op.dst.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
 
-	for (unsigned n = 0; n < src_count; n++)
-		CopyElement(state, element_op, src_first, dst_first, order == Order::BACKWARD ? src_count - 1 - n : n);
+	for (unsigned n = 0; n < count; n++)
+		CopyElement(state, element_op, src_first, dst_first, order == Order::BACKWARD ? count - 1 - n : n);
 
 	element_op.log_line = nullptr;
 }

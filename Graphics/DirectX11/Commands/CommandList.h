@@ -1059,6 +1059,8 @@ private:
 // What the portable pool variable write acts on, shared by the actions injected into it:
 struct PoolVariableTarget {
 	ResourceCopyTarget dst;
+	// Only a range copy has a source target:
+	ResourceCopyTarget src;
 };
 
 // Carries the target for the optimisation pass:

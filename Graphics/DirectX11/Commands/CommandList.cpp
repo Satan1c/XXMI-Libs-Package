@@ -158,7 +158,12 @@ static void optimise_pool_variable_operation(const PoolVariableOperation &operat
 	if (index && !optimise_command_list_expression(*index))
 		return;
 
-	optimise_command_list_expression(as_command_list_expression(*operation.expression));
+	optimise_range_bounds(operation.target->dst);
+	optimise_range_bounds(operation.target->src);
+
+	// A range copy has no expression:
+	if (operation.expression)
+		optimise_command_list_expression(as_command_list_expression(*operation.expression));
 }
 
 // The Core commands have no D3D11ScriptCommand to carry the pass hooks,

@@ -219,8 +219,38 @@ bool HasPoolIndexRange(const std::wstring_view token)
 		return false;
 
 	const size_t open = token.find(L'[');
+	if (open == std::wstring_view::npos)
+		return false;
 
-	return open != std::wstring_view::npos && token.find(L':', open) != std::wstring_view::npos;
+	// Only a colon directly inside the first bracket is a range:
+	// in "$A[$B[0:1]]" it belongs to the index of the inner pool.
+	int depth = 0;
+
+	for (size_t i = open + 1; i < token.size(); ++i) {
+		const wchar_t c = token[i];
+
+		if (c == L'[' || c == L'(')
+			++depth;
+		else if (c == L']' || c == L')')
+			--depth;
+		else if (c == L':' && depth == 0)
+			return true;
+	}
+
+	return false;
+}
+
+bool IsPoolIndexRange(const std::wstring_view text)
+{
+	if (!HasPoolIndexRange(text))
+		return false;
+
+	try {
+		return FindResourceCopyTargetTokenEnd(text, 1) == text.size();
+	} catch (const ExpressionSyntaxError &) {
+		// An open bracket is not a token; the parser that reads the text reports it.
+		return false;
+	}
 }
 
 }

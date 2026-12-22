@@ -263,7 +263,9 @@ bool ResourceTargetParser::Parse(const wchar_t *target, const bool is_source, co
 // so noting them covers every command list and expression without walking them.
 bool ResourceTargetParser::Accept(const IniParserResult ret, const bool allow_range)
 {
-	if (ret != IniParserResult::TOKEN_FOUND || (!allow_range && m_spec.IsRange()))
+	const bool is_range = m_spec.IsRange() || m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE;
+
+	if (ret != IniParserResult::TOKEN_FOUND || (!allow_range && is_range))
 		return false;
 
 	if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_REGION_HASH
@@ -489,17 +491,20 @@ IniParserResult ResourceTargetParser::ParsePoolIndex(const wstring &pool_index_t
 		return IniParserResult::TOKEN_FOUND;
 	}
 
-	// Pool range: PoolFoo[$a:$b], resources only.
+	// Pool range: PoolFoo[$a:$b] for resources, $PoolFoo[$a:$b] for variables.
 	const size_t colon = pool_index_text.find(L':');
 	if (colon != wstring::npos) {
-		if (m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE)
+		const bool is_variable = m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::VARIABLE;
+		if (!is_variable && m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE)
 			return IniParserResult::SYNTAX_ERROR;
 
 		if (!ParseRangeBounds(pool_index_text, colon))
 			return IniParserResult::SYNTAX_ERROR;
 
 		m_spec.type = ResourceCopyTargetType::POOL;
-		m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::POOL_RANGE;
+		m_spec.evaluation_mode = is_variable
+			? ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE
+			: ResourceCopyTargetEvaluationMode::POOL_RANGE;
 		return IniParserResult::TOKEN_FOUND;
 	}
 

@@ -102,24 +102,12 @@ bool ResourceCopyTarget::ResolveRange(CommandListState *state, int *first, unsig
 	const float start = range_start->evaluate(state);
 	const float end = range_end->evaluate(state);
 	const unsigned limit = RangeLimit();
-	bool valid;
 
-	if (spec.type == ResourceCopyTargetType::POOL) {
-		// Pool indices wrap like PoolFoo[-1], so only the size is bounded.
-		// The size is checked on the truncated indices that count is taken from:
-		// [0.9:4.5] spans less than 4 as floats, yet 5 elements as indices.
-		valid = end >= start && static_cast<float>(static_cast<int>(end) - static_cast<int>(start)) < static_cast<float>(limit);
-	} else {
-		valid = start >= 0 && end >= start && end < (float)limit;
-	}
-
-	if (!valid) {
+	if (!xxmi::core::ResolveRangeBounds(start, end, limit, spec.type == ResourceCopyTargetType::POOL, first, count)) {
 		LogOverlayW(LOG_WARNING, L"Range [%f:%f] is invalid (limit %u)\n", start, end, limit);
 		return false;
 	}
 
-	*first = static_cast<int>(start);
-	*count = static_cast<unsigned>(static_cast<int>(end) - static_cast<int>(start) + 1);
 	return true;
 }
 

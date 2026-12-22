@@ -2,10 +2,11 @@
 #include "Core/State/CoreState.h"
 #include "Core/Variables/Variables.h"
 #include "Script/Expressions/ExpressionParser.h"
+#include "Script/Expressions/ExpressionLexer.h"
 #include "Script/Commands/ParseEnvironment.h"
 #include "Script/Commands/CommandSpecs.h"
-#include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/TargetParse.h"
+#include "Script/Commands/ArgumentReader.h"
 #include "Core/Commands/ScriptCommands.h"
 
 using std::wstring;
@@ -77,6 +78,24 @@ std::unique_ptr<Expression> ParseValue(const wstring &value, const wstring *ini_
 	return ParseCommandExpression(environment, value, ini_namespace, scope);
 }
 
+bool IsRangeDestination(const ParsedResourceTarget &dst)
+{
+	return dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE;
+}
+
+// A value that is only one pool variable range copies it; any other value is a fill expression.
+bool ParseRangeCopySource(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
+		VariableScope *scope, ParseEnvironment &environment, ParsedResourceTarget *src)
+{
+	if (!ParseResourceTarget(value.c_str(), true, ini_namespace, scope, true, true, environment, src)
+			|| !IsRangeDestination(*src)) {
+		WarnAtSection(environment, POOL_VARIABLE_RANGE_ERROR + wstring(key) + L" = " + value, section, ini_namespace);
+		return false;
+	}
+
+	return true;
+}
+
 }
 
 std::unique_ptr<ScriptCommand> ParsePoolCopyOperation(const wchar_t *section, const wstring *ini_namespace,
@@ -123,9 +142,14 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 		return nullptr;
 
 	PoolVariableSpec spec;
-	spec.expression = ParseValue(value, ini_namespace, scope, compound, environment);
-	if (!spec.expression)
-		return nullptr;
+	if (IsRangeDestination(dst) && IsPoolIndexRange(value)) {
+		if (!ParseRangeCopySource(section, key, value, ini_namespace, scope, environment, &spec.src))
+			return nullptr;
+	} else {
+		spec.expression = ParseValue(value, ini_namespace, scope, compound, environment);
+		if (!spec.expression)
+			return nullptr;
+	}
 
 	spec.dst = std::move(dst);
 

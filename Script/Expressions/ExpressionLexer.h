@@ -81,7 +81,11 @@ size_t FindResourceCopyTargetTokenEnd(std::wstring_view str, size_t start = 0);
 // True for a target token like `PoolFoo[$a:$b]`: a colon inside the closing bracket pair.
 bool HasPoolIndexRange(std::wstring_view token);
 
-inline constexpr const wchar_t *POOL_VARIABLE_RANGE_ERROR = L"A pool variable takes a single index or [*], not a range: ";
+// True when the whole text is one such token, so no operator or second token follows it.
+bool IsPoolIndexRange(std::wstring_view text);
+
+inline constexpr const wchar_t *POOL_VARIABLE_RANGE_ERROR =
+	L"A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: ";
 
 }
 

@@ -95,21 +95,22 @@ static void TestPoolVariableRangeRejects()
 {
 	Fixture f;
 
-	EXPECT_TRUE(!f.Copy(L"$poolfoo[$a:$b]", L"1"));
-	EXPECT_TRUE(!f.Copy(L"$poolfoo[0:3]", L"$x * 2"));
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[:$b]", L"1"));
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[$a:]", L"$x * 2"));
 	EXPECT_TRUE(f.list.commands.empty());
 	EXPECT_EQ(f.Built(), 0u);
-	EXPECT_EQ(f.env.warnings.size(), 2u);
-	EXPECT_TRUE(!f.env.warnings[0].monospace);
-	EXPECT_TRUE(f.env.warnings[0].message.find(L"single index or [*]") != std::wstring::npos);
-	EXPECT_TRUE(f.env.warnings[0].message.find(L"$poolfoo[$a:$b] = 1") != std::wstring::npos);
-	EXPECT_TRUE(f.env.warnings[0].message.find(L"[CommandListTest] @ [mod]") != std::wstring::npos);
+	// Each line reports the bound that did not parse, then what a range may be:
+	EXPECT_EQ(f.env.warnings.size(), 4u);
+	EXPECT_TRUE(!f.env.warnings[1].monospace);
+	EXPECT_TRUE(f.env.warnings[1].message.find(L"is only allowed as") != std::wstring::npos);
+	EXPECT_TRUE(f.env.warnings[1].message.find(L"$poolfoo[:$b] = 1") != std::wstring::npos);
+	EXPECT_TRUE(f.env.warnings[1].message.find(L"[CommandListTest] @ [mod]") != std::wstring::npos);
 
 	// A single index and [*] still build:
 	EXPECT_TRUE(f.Copy(L"$poolfoo[$a]", L"1"));
 	EXPECT_TRUE(f.Copy(L"$poolfoo[*]", L"1"));
 	EXPECT_EQ(f.Built(), 2u);
-	EXPECT_EQ(f.env.warnings.size(), 2u);
+	EXPECT_EQ(f.env.warnings.size(), 4u);
 }
 
 // The range is read from a pool variable (a source) rather than written to it.
@@ -120,8 +121,90 @@ static void TestPoolVariableRangeInExpressionRejects()
 	EXPECT_TRUE(!f.Copy(L"$poolfoo[1]", L"$poolbar[$a:$b]"));
 	EXPECT_EQ(f.Built(), 0u);
 	EXPECT_EQ(f.env.warnings.size(), 1u);
-	EXPECT_TRUE(f.env.warnings[0].message.find(L"single index or [*]") != std::wstring::npos);
+	EXPECT_TRUE(f.env.warnings[0].message.find(L"is only allowed as") != std::wstring::npos);
 	EXPECT_TRUE(f.env.warnings[0].message.find(L"$poolbar[$a:$b]") != std::wstring::npos);
+}
+
+static void TestPoolVariableRangeFill()
+{
+	Fixture f;
+
+	EXPECT_TRUE(f.Copy(L"$poolfoo[$a:$b]", L"$x * 2"));
+	EXPECT_EQ(f.factory.pool_variable_operations.size(), 1u);
+	EXPECT_EQ(f.Built(), 1u);
+
+	const PoolVariableSpec &spec = f.factory.pool_variable_operations[0];
+	EXPECT_TRUE(spec.dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+	EXPECT_TRUE(spec.dst.range_start && spec.dst.range_end);
+	EXPECT_TRUE(spec.expression != nullptr);
+	EXPECT_TRUE(spec.src.pool == nullptr);
+	EXPECT_TRUE(f.env.warnings.empty());
+}
+
+static void TestPoolVariableRangeCopy()
+{
+	Fixture f;
+
+	EXPECT_TRUE(f.Copy(L"$poolfoo[$a:$b]", L"$poolbar[$c:$d]"));
+	EXPECT_EQ(f.factory.pool_variable_operations.size(), 1u);
+	EXPECT_EQ(f.Built(), 1u);
+
+	const PoolVariableSpec &spec = f.factory.pool_variable_operations[0];
+	EXPECT_TRUE(spec.expression == nullptr);
+	EXPECT_TRUE(spec.dst.pool == &f.env.pools[L"poolfoo"]);
+	EXPECT_TRUE(spec.dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+	EXPECT_TRUE(spec.src.pool == &f.env.pools[L"poolbar"]);
+	EXPECT_TRUE(spec.src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+	EXPECT_TRUE(spec.src.range_start && spec.src.range_end);
+
+	// Both sides may be one pool, and bounds may be literals:
+	EXPECT_TRUE(f.Copy(L"$poolfoo[0:1]", L"$poolfoo[2:3]"));
+	EXPECT_EQ(f.factory.pool_variable_operations.size(), 2u);
+	EXPECT_TRUE(f.env.warnings.empty());
+}
+
+static void TestPoolVariableRangeNamespacedPool()
+{
+	Fixture f;
+	f.env.pools[L"pool\\other\\a"].name = L"A";
+	f.env.pools[L"pool\\other\\b"].name = L"B";
+
+	EXPECT_TRUE(f.Copy(L"$pool\\other\\a[$a:$b]", L"$pool\\other\\b[$c:$d]"));
+	EXPECT_TRUE(f.Copy(L"$pool\\other\\a[$a:$b]", L"1"));
+	EXPECT_EQ(f.factory.pool_variable_operations.size(), 2u);
+	EXPECT_TRUE(f.factory.pool_variable_operations[0].dst.pool == &f.env.pools[L"pool\\other\\a"]);
+	EXPECT_TRUE(f.factory.pool_variable_operations[0].src.pool == &f.env.pools[L"pool\\other\\b"]);
+	EXPECT_TRUE(f.env.warnings.empty());
+}
+
+// A range may be the whole value or the whole fill expression, never a part of a larger one.
+static void TestPoolVariableRangeSourceMisuse()
+{
+	Fixture f;
+
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[$a:$b]", L"$poolbar[$c:$d] * 2"));
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[$a:$b]", L"$poolbar[$c:$d] + $poolbar[1]"));
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[$a:$b]", L"$poolbar[:$d]"));
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[$a:$b]", L"$poolbar[$c:"));
+	EXPECT_TRUE(!f.Copy(L"$poolfoo[1]", L"$poolbar[$c:$d]"));
+	EXPECT_EQ(f.Built(), 0u);
+
+	size_t explained = 0;
+	for (const auto &warning : f.env.warnings)
+		explained += warning.message.find(L"is only allowed as") != std::wstring::npos;
+	EXPECT_EQ(explained, 4u);
+}
+
+// Any other destination would copy the whole pool, so the range source is refused:
+static void TestPoolVariableRangeSourceForOtherDestinations()
+{
+	Fixture f;
+
+	EXPECT_TRUE(!f.Copy(L"poolfoo", L"ref $poolbar[$a:$b]"));
+	EXPECT_TRUE(!f.Copy(L"resourcefoo", L"copy $poolbar[$a:$b]"));
+	EXPECT_EQ(f.Built(), 0u);
+	EXPECT_EQ(f.env.warnings.size(), 2u);
+	EXPECT_TRUE(f.env.warnings[0].message.find(L"is only allowed as") != std::wstring::npos);
 }
 
 static void TestFullRangeVariableNullIsAPoolReset()
@@ -289,6 +372,11 @@ int main()
 	TestPoolVariableDestinations();
 	TestPoolVariableRangeRejects();
 	TestPoolVariableRangeInExpressionRejects();
+	TestPoolVariableRangeFill();
+	TestPoolVariableRangeCopy();
+	TestPoolVariableRangeNamespacedPool();
+	TestPoolVariableRangeSourceMisuse();
+	TestPoolVariableRangeSourceForOtherDestinations();
 	TestFullRangeVariableNullIsAPoolReset();
 	TestUnparsableVariableExpressionRejects();
 	TestPoolBindingComesBeforeTheCopyParsers();

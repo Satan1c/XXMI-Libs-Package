@@ -183,6 +183,35 @@ static void TestRanges()
 	EXPECT_TRUE(!bad_bound.range_start && !bad_bound.range_end);
 }
 
+static void TestPoolVariableRanges()
+{
+	RecordingParseEnvironment env;
+	env.pools[L"poolfoo"];
+	env.pools[L"pool\\mod\\foo"];
+
+	ParsedResourceTarget refused;
+	EXPECT_TRUE(!Parse(env, L"$poolfoo[$a:$b]", true, &refused));
+
+	ParsedResourceTarget range;
+	EXPECT_TRUE(Parse(env, L"$poolfoo[$a:$b]", true, &range, true));
+	EXPECT_TRUE(range.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+	EXPECT_TRUE(range.spec.type == ResourceCopyTargetType::POOL);
+	EXPECT_TRUE(range.range_start && range.range_end);
+
+	ParsedResourceTarget namespaced;
+	EXPECT_TRUE(Parse(env, L"$pool\\mod\\foo[$a:$b]", true, &namespaced, true));
+	EXPECT_TRUE(namespaced.pool == &env.pools[L"pool\\mod\\foo"]);
+	EXPECT_TRUE(namespaced.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+
+	// Open or unparsable bounds stay a syntax error:
+	ParsedResourceTarget open_start;
+	EXPECT_TRUE(!Parse(env, L"$poolfoo[:$b]", true, &open_start, true));
+	ParsedResourceTarget open_end;
+	EXPECT_TRUE(!Parse(env, L"$poolfoo[$a:]", true, &open_end, true));
+	ParsedResourceTarget bad_bound;
+	EXPECT_TRUE(!Parse(env, L"$poolfoo[$a:$missing]", true, &bad_bound, true));
+}
+
 static void TestSlotExpressionsAndFilters()
 {
 	RecordingParseEnvironment env;
@@ -250,6 +279,7 @@ int main()
 	TestResourceMembers();
 	TestPools();
 	TestRanges();
+	TestPoolVariableRanges();
 	TestSlotExpressionsAndFilters();
 	TestReaderWarningOrder();
 	TestReaderFilters();
