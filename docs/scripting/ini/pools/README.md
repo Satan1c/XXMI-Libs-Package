@@ -12,6 +12,7 @@ A pool manages a fixed number of elements that can be accessed using different i
 - [Pool Operations](pool-operations.md) — pool references (proxies), descriptor copies and resets
 - [Resources](resources.md) — pool resource templates, access, assignment, ranges and usage
 - [Variables](variables.md) — pool variable access, assignment, full range operations and persistence
+- [Threads](threads.md) - what is safe to do from several threads, and what is not
 
 ## Examples
 
