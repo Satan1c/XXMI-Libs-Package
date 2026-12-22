@@ -6,6 +6,7 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Platform/Windows/Os/cursor.h"
+#include "Platform/Windows/Os/System.h"
 #include <atomic>
 #include <cassert>
 #include <mutex>
@@ -136,7 +137,7 @@ static void _CreateTextureFromBitmap(HDC dc, const BITMAP *bitmap_obj,
 	hr = state->mOrigDevice1->CreateTexture2D(&desc, &data, tex);
 	UnlockResourceCreationMode();
 	if (FAILED(hr)) {
-		LogInfo("Software Mouse: CreateTexture2D Failed: 0x%x\n", hr);
+		LogInfo("Software Mouse: CreateTexture2D Failed: %S\n", DescribeHresult(hr).c_str());
 		goto err_free;
 	}
 
@@ -147,7 +148,7 @@ static void _CreateTextureFromBitmap(HDC dc, const BITMAP *bitmap_obj,
 
 	hr = state->mOrigDevice1->CreateShaderResourceView(*tex, &rv_desc, view);
 	if (FAILED(hr)) {
-		LogInfo("Software Mouse: CreateShaderResourceView Failed: 0x%x\n", hr);
+		LogInfo("Software Mouse: CreateShaderResourceView Failed: %S\n", DescribeHresult(hr).c_str());
 		goto err_release_tex;
 	}
 

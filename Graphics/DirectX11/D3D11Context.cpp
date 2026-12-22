@@ -21,6 +21,7 @@
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Platform/Windows/Os/ReShadeRuntime.hpp"
+#include "Platform/Windows/Os/System.h"
 #include "com_ptr.hpp"
 #include "com_utils.hpp"
 
@@ -127,7 +128,7 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 		const HRESULT hr = mDHasher.Initialize(pDevice1);
 
 		if (FAILED(hr))
-			LogOverlayW(LOG_WARNING, L"Failed to initialize DHash64Gpu: 0x%08X\n", hr);
+			LogOverlayW(LOG_WARNING, L"Failed to initialize DHash64Gpu: %ls\n", DescribeHresult(hr).c_str());
 	}
 }
 

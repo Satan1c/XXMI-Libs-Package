@@ -1,11 +1,16 @@
 #pragma once
 
+#include <string>
 #include <windows.h>
 #include <cstring>
 #include <span>
-#include <string>
 #include <cstdio>
 #include <share.h>
+
+// Plain-words text for an HRESULT, ending in the symbolic name and hex code for bug reports:
+// "file not found (ERROR_FILE_NOT_FOUND, 0x80070002)".
+// Only for failure paths: it formats a message and allocates.
+std::wstring DescribeHresult(HRESULT hr);
 
 // This DLL's own module handle, set by the composition root in DllMain.
 extern HMODULE migoto_handle;

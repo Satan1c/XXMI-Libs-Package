@@ -10,6 +10,7 @@
 #include "Script/Commands/TargetParse.h"
 #include <algorithm>
 #include "Graphics/DirectX11/D3D11Device.h"
+#include "Platform/Windows/Os/System.h"
 #include <D3Dcompiler.h>
 
 namespace xxmi::d3d11 {
@@ -633,7 +634,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 
 	if (FAILED(ret))
 	{
-		LogInfo("    CreateTexture1D call failed with result = %x.\n", ret);
+		LogInfo("    CreateTexture1D call failed with result = %S.\n", DescribeHresult(ret).c_str());
 
 		return ret;
 	}
@@ -652,7 +653,7 @@ HRESULT xxmi::d3d11::D3D11Device::CreateIniParamResources()
 
 	if (FAILED(ret))
 	{
-		LogInfo("   CreateShaderResourceView call failed with result = %x.\n", ret);
+		LogInfo("   CreateShaderResourceView call failed with result = %S.\n", DescribeHresult(ret).c_str());
 
 		return ret;
 	}
@@ -684,7 +685,7 @@ void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 			CleanupShaderMaps(G->hunting_d3d11.mPinkingShader);
 
 			if (FAILED(hr))
-				LogInfo("  Failed to create pinking pixel shader: %d\n", hr);
+				LogInfo("  Failed to create pinking pixel shader: %S\n", DescribeHresult(hr).c_str());
 			blob->Release();
 		}
 	}
@@ -697,11 +698,11 @@ void xxmi::d3d11::D3D11Device::Create3DMigotoResources()
 {
 	LogInfo("D3D11Device::Create3DMigotoResources(%s@%p) called.\n", type_name(this), this);
 
-	// XXX: Ignoring the return values for now because so do our callers.
-
 	LockResourceCreationMode();
 
-	CreateIniParamResources();
+	const HRESULT hr_ini = CreateIniParamResources();
+	if (FAILED(hr_ini))
+		LogOverlay(LOG_WARNING, "WARNING: CreateIniParamResources failed: 0x%x\n", hr_ini);
 	CreatePinkHuntingResources();
 
 	UnlockResourceCreationMode();
