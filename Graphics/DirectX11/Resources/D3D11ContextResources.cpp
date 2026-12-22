@@ -281,8 +281,17 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, c
 
 			bool deallocate_diverted_memory = true;
 
-			if ((map_info->bind_flags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0)
-				UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
+			const bool cached_binding = (map_info->bind_flags & (D3D11_BIND_FLAG)G->resources.cache_resource_data) != 0;
+
+			// Only the private copy of a diverted write can become the snapshot:
+			// without one map.pData is driver memory, which is gone after Unmap.
+			if (map_info->mapped_writable && cached_binding)
+			{
+				if (map_info->orig_pData)
+					UpdateResourceDataCacheFromMap(pResource, map_info->map.pData, map_info->size, &deallocate_diverted_memory);
+				else
+					ClearResourceRegionHashCache(pResource);
+			}
 
 			if (G->resources.track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable)
 				UpdateResourceHashFromCPU(pResource, map_info->map.pData, map_info->map.RowPitch, map_info->map.DepthPitch);
