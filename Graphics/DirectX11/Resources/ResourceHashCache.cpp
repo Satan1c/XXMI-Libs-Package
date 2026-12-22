@@ -131,9 +131,12 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	// Lookup offset in fast L3 cache.
+	// Custom resources stay out of it:
+	// a "ref" one reads a shared buffer from an offset of its own, which the key does not hold.
 	// A writer's rehash frees the slot, so copy the hash out before unlocking.
 	RegionHashKeyL3 level_3_cache_key{ reinterpret_cast<uint64_t>(buffer), offset, size };
-	if (const uint32_t* h = region_hashes_global_cache.find_ptr(level_3_cache_key))
+	const uint32_t* h = custom_resource ? nullptr : region_hashes_global_cache.find_ptr(level_3_cache_key);
+	if (h)
 	{
 		//LogInfo("GetRegionHash: From L3 cache: hash=%08lx, offset=%d, size=%d, pResource=0x%p, cache_size=%d \n", *h, offset, size, buffer, region_hashes_global_cache.size());
 		const uint32_t cached_hash = *h;
@@ -154,7 +157,8 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	RegionHashKeyL2 level_2_cache_key{ static_cast<uint64_t>(offset), size };
 	hash = handle_info->GetCachedRegionHash(level_2_cache_key);
 	if (hash) {
-		region_hashes_global_cache.insert(level_3_cache_key, hash);
+		if (!custom_resource)
+			region_hashes_global_cache.insert(level_3_cache_key, hash);
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		//LogInfo("GetRegionHash: From L2 cache: hash=%08lx, offset=%d, size=%d, full_hash=%08lx, pResource=0x%p, cache_size=%d \n", hash, offset, size, handle_info->hash, buffer, handle_info->region_hashes_cache->GetSize());
 		return hash;
@@ -197,7 +201,8 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	// Store computed region hash in the L2 cache (local per ResourceHandleInfo).
 	handle_info->CacheRegionHash(level_2_cache_key, hash);
 	// Store computed region hash in the L3 cache (global per-frame).
-	region_hashes_global_cache.insert(level_3_cache_key, hash);
+	if (!custom_resource)
+		region_hashes_global_cache.insert(level_3_cache_key, hash);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
