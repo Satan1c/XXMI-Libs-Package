@@ -2,6 +2,7 @@
 
 #include "Script/Host/IniHost.h"
 #include "Core/Text.h"
+#include "Common/Utf8.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -83,6 +84,15 @@ void log_info(const std::wstring &message)
 		policy.fatal();
 
 	std::abort();
+}
+
+void require_output(const void *ret)
+{
+	if (ret)
+		return;
+
+	log_info(L"BUG: Misuse of GetIniString()\n");
+	fatal();
 }
 
 std::wstring text_of(const std::wstring_view view)
@@ -195,25 +205,33 @@ int GetIniString(const std::wstring_view section, const std::wstring_view key,
 }
 
 bool GetIniString(const std::wstring_view section, const std::wstring_view key,
-		const wchar_t *def, std::string *ret)
+		const wchar_t *def, std::wstring *ret)
 {
-	if (!ret) {
-		log_info(L"BUG: Misuse of GetIniString()\n");
-		fatal();
-	}
+	require_output(ret);
 
-	std::wstring wret;
 	const std::wstring *val = find_value(section, key);
 
 	if (val)
-		wret = *val;
+		*ret = *val;
 	else if (def)
-		wret = def;
-
-	// Narrowing each character, as the legacy reader did.
-	*ret = narrow_low_bytes(wret);
+		*ret = def;
+	else
+		ret->clear();
 
 	return val != nullptr;
+}
+
+bool GetIniString(const std::wstring_view section, const std::wstring_view key,
+		const wchar_t *def, std::string *ret)
+{
+	require_output(ret);
+
+	std::wstring wret;
+	const bool found = GetIniString(section, key, def, &wret);
+
+	*ret = wide_to_utf8(wret);
+
+	return found;
 }
 
 std::vector<std::wstring> GetIniStringMultipleKeys(const wchar_t *section, const wchar_t *key)

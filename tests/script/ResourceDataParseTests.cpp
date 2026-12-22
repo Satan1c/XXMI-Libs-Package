@@ -120,4 +120,10 @@ int main()
 	const CustomResourceDesc element = resource;
 	EXPECT_TRUE(element.initial_data == resource.initial_data);
 	EXPECT_EQ(resource.initial_data.use_count(), 2);
+
+	// One byte per character: U+00E9 keeps its byte, U+0131 does not fit one and becomes '?'.
+	SetData(L"\"\u00e9\u0131\"");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<unsigned char>{0xE9, '?'});
+	EXPECT_TRUE(warnings.empty());
 }

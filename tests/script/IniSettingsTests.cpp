@@ -281,11 +281,65 @@ static void TestEnumClassReaders()
 	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
 }
 
+static void TestUtf8Values()
+{
+	Add(L"twobyte", L"\u00e9");
+	Add(L"threebyte", L"\u20ac");
+	Add(L"dotless", L"\u0131");
+	std::string value;
+	std::wstring wide;
+
+	EXPECT_TRUE(GetIniString(L"Sec", L"twobyte", nullptr, &value));
+	EXPECT_TRUE(value == "\xc3\xa9");
+	EXPECT_TRUE(GetIniString(L"Sec", L"threebyte", nullptr, &value));
+	EXPECT_TRUE(value == "\xe2\x82\xac");
+	EXPECT_TRUE(GetIniString(L"Sec", L"missing", L"d3dx_user.ini", &value) == false);
+	EXPECT_TRUE(value == "d3dx_user.ini");
+
+	EXPECT_TRUE(GetIniString(L"Sec", L"dotless", nullptr, &wide));
+	EXPECT_TRUE(wide == L"\u0131");
+	EXPECT_FALSE(GetIniString(L"Sec", L"missing", nullptr, &wide));
+	EXPECT_TRUE(wide.empty());
+}
+
+static void TestSurrogateValues()
+{
+	const std::wstring lone = {static_cast<wchar_t>(0xD800), L'x'};
+	std::string value;
+
+	Add(L"lone", lone.c_str());
+	EXPECT_TRUE(GetIniString(L"Sec", L"lone", nullptr, &value));
+	EXPECT_TRUE(value == "\xef\xbf\xbdx");
+
+	if constexpr (sizeof(wchar_t) == 2) {
+		const std::wstring pair = {static_cast<wchar_t>(0xD83D), static_cast<wchar_t>(0xDE00)};
+
+		Add(L"pair", pair.c_str());
+		EXPECT_TRUE(GetIniString(L"Sec", L"pair", nullptr, &value));
+		EXPECT_TRUE(value == "\xf0\x9f\x98\x80");
+	}
+}
+
+static void TestNonAsciiDigitIsNotParsed()
+{
+	// U+0131 used to truncate to '1', so these parsed as valid numbers.
+	Add(L"dotlesshash", L"\u0131");
+	Add(L"dotlesshex", L"a\u0131");
+	bool found = true;
+
+	EXPECT_TRUE(GetIniHash(L"Sec", L"dotlesshash", 9, &found) == 9);
+	EXPECT_FALSE(found);
+	EXPECT_EQ(GetIniHexString(L"Sec", L"dotlesshex", 3, &found), 3);
+	EXPECT_FALSE(found);
+	EXPECT_EQ(narrow_warnings.size(), static_cast<size_t>(2));
+	EXPECT_TRUE(narrow_warnings[0].value == "\xc4\xb1");
+}
+
 static void TestNarrowDiagnosticsPreserveBytes()
 {
-	// The reader retains the legacy per-character narrowing. Its diagnostics must retain the resulting bytes.
+	// Diagnostics receive the reader's UTF-8 bytes unchanged.
 	Add(L"narrowbytes", L"\u00c3\u00a9");
-	const std::string expected = "\xc3\xa9";
+	const std::string expected = "\xc3\x83\xc2\xa9";
 	std::string value;
 	bool found = false;
 
@@ -342,6 +396,15 @@ int main()
 
 	Setup();
 	TestEnumClassReaders();
+
+	Setup();
+	TestUtf8Values();
+
+	Setup();
+	TestSurrogateValues();
+
+	Setup();
+	TestNonAsciiDigitIsNotParsed();
 
 	Setup();
 	TestNarrowDiagnosticsPreserveBytes();

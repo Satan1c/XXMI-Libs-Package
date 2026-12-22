@@ -316,7 +316,7 @@ std::string NameFromIID(IID id)
 	wchar_t wiid[128];
 	if (SUCCEEDED(StringFromGUID2(id, wiid, 128)))
 	{
-		iidString = xxmi::narrow_low_bytes(wiid);
+		iidString = to_utf8(std::wstring(wiid));
 	}
 	else
 	{

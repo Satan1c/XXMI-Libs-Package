@@ -236,6 +236,19 @@ static void ConstructInitialDataNorm(CustomResourceDesc &resource, std::istrings
 	resource.initial_data = std::make_shared<const std::vector<unsigned char>>(std::move(buf));
 }
 
+// The text becomes buffer bytes one character at a time, so keep the legacy byte-per-character mapping.
+static std::string text_to_data_bytes(const std::wstring &text)
+{
+	constexpr wchar_t MAX_BYTE_CHARACTER = 0xFF;
+	std::string bytes;
+
+	bytes.reserve(text.size());
+	for (const wchar_t c : text)
+		bytes.push_back(c <= MAX_BYTE_CHARACTER ? static_cast<char>(c) : '?');
+
+	return bytes;
+}
+
 static void ConstructInitialDataString(CustomResourceDesc &resource, const std::string *data, DxgiFormatCode &runtime_format, const ResourceDataWarning warn_narrow)
 {
 	// Currently this requires a byte array format,
@@ -388,8 +401,13 @@ void ParseResourceInitialData(CustomResourceDesc &resource, const wchar_t *secti
 	}
 
 	// Check for text data:
-	if (setting.length() >= 2 && setting.front() == '"' && setting.back() == '"')
-		return ConstructInitialDataString(resource, &setting, runtime_format, warn_narrow);
+	if (setting.length() >= 2 && setting.front() == '"' && setting.back() == '"') {
+		std::wstring wide_setting;
+		GetIniString(section, L"data", nullptr, &wide_setting);
+
+		const std::string bytes = text_to_data_bytes(wide_setting);
+		return ConstructInitialDataString(resource, &bytes, runtime_format, warn_narrow);
+	}
 
 	// The format can be specified inline as the first entry in the data line, or separately as its own setting.
 	// Specifying it inline is mostly intended for structured buffers,

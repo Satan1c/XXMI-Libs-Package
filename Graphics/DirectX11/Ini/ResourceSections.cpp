@@ -270,16 +270,11 @@ static bool parse_shader_regex_section_pattern(const std::wstring *section_id, c
 	IniSectionVector *section = nullptr;
 	IniSectionVector::iterator entry;
 	ShaderRegexPattern *regex_pattern;
-	std::wstring *wline;
 	std::string aline, pattern;
 
 	GetIniSection(&section, section_id->c_str());
 	for (entry = section->begin(); entry < section->end(); entry++) {
-		// FIXME: ini parser shouldn't be converting to wide characters
-		// in the first place, but we have to change types all over the place to fix that,
-		// which is a large and risky refactoring job for another day
-		wline = &entry->raw_line;
-		aline = xxmi::narrow_low_bytes(*wline);
+		aline = to_utf8(entry->raw_line);
 		LogInfo("  %s\n", aline.c_str());
 		pattern.append(aline);
 	}
@@ -313,16 +308,11 @@ static bool parse_shader_regex_section_declarations(const std::wstring *section_
 {
 	IniSectionVector *section = nullptr;
 	IniSectionVector::iterator entry;
-	std::wstring *wline;
 	std::string aline;
 
 	GetIniSection(&section, section_id->c_str());
 	for (entry = section->begin(); entry < section->end(); entry++) {
-		// FIXME: ini parser shouldn't be converting to wide characters
-		// in the first place, but we have to change types all over the place to fix that,
-		// which is a large and risky refactoring job for another day
-		wline = &entry->raw_line;
-		aline = xxmi::narrow_low_bytes(*wline);
+		aline = to_utf8(entry->raw_line);
 		LogInfo("  %s\n", aline.c_str());
 		regex_group->declarations.push_back(aline);
 	}
@@ -335,7 +325,6 @@ static bool parse_shader_regex_section_replace(const std::wstring *section_id, c
 	IniSectionVector *section = nullptr;
 	IniSectionVector::iterator entry;
 	ShaderRegexPattern *regex_pattern;
-	std::wstring *wline;
 	std::string aline;
 
 	try {
@@ -347,11 +336,7 @@ static bool parse_shader_regex_section_replace(const std::wstring *section_id, c
 
 	GetIniSection(&section, section_id->c_str());
 	for (entry = section->begin(); entry < section->end(); entry++) {
-		// FIXME: ini parser shouldn't be converting to wide characters
-		// in the first place, but we have to change types all over the place to fix that,
-		// which is a large and risky refactoring job for another day
-		wline = &entry->raw_line;
-		aline = xxmi::narrow_low_bytes(*wline);
+		aline = to_utf8(entry->raw_line);
 		LogInfo("  %s\n", aline.c_str());
 		regex_pattern->replace.append(aline);
 	}

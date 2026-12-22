@@ -2,6 +2,7 @@
 
 #include <string>
 #include <windows.h>
+#include "Common/Utf8.h"
 #include <cstring>
 #include <span>
 #include <cstdio>
@@ -49,14 +50,7 @@ inline std::wstring utf8_first_line_to_wstring(const std::span<const char> data)
 
 inline std::string to_utf8(const std::wstring &wstr)
 {
-	if (wstr.empty())
-		return std::string();
-	const int len = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, nullptr, 0, nullptr, nullptr);
-	if (len == 0)
-		return std::string();
-	std::string utf8_str(len, 0);
-	WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, &utf8_str[0], len, nullptr, nullptr);
-	return utf8_str;
+	return xxmi::wide_to_utf8(wstr);
 }
 
 inline bool ReadIniFileBytes(const wchar_t *ini, std::string *bytes)
