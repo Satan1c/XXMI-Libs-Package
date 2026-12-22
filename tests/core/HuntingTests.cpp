@@ -64,50 +64,6 @@ static void TestNextMarkingModeNeedsEnabledHunting()
 	CHECK(state.marking_mode == MarkingMode::SKIP);
 }
 
-static void TestTuneStepsTheSelectedValue()
-{
-	HuntingState &state = FreshHuntingState();
-	RuntimeState &runtime = core_state().runtime;
-	state.hunting = HUNTING_MODE_ENABLED;
-	runtime.gTuneStep = 0.5f;
-
-	hunting::TuneUp(reinterpret_cast<void *>(static_cast<std::intptr_t>(2)));
-	hunting::TuneUp(reinterpret_cast<void *>(static_cast<std::intptr_t>(2)));
-	hunting::TuneDown(reinterpret_cast<void *>(static_cast<std::intptr_t>(3)));
-
-	CHECK(runtime.gTuneValue[0] == 0.0f);
-	CHECK(runtime.gTuneValue[1] == 0.0f);
-	CHECK(runtime.gTuneValue[2] == 1.0f);
-	CHECK(runtime.gTuneValue[3] == -0.5f);
-}
-
-static void TestTuneIsNotClamped()
-{
-	HuntingState &state = FreshHuntingState();
-	RuntimeState &runtime = core_state().runtime;
-	state.hunting = HUNTING_MODE_ENABLED;
-	runtime.gTuneStep = 10.0f;
-
-	hunting::TuneDown(nullptr);
-	hunting::TuneDown(nullptr);
-
-	CHECK(runtime.gTuneValue[0] == -20.0f);
-}
-
-static void TestTuneNeedsEnabledHunting()
-{
-	HuntingState &state = FreshHuntingState();
-	RuntimeState &runtime = core_state().runtime;
-	runtime.gTuneStep = 1.0f;
-
-	state.hunting = HUNTING_MODE_SOFT_DISABLED;
-	hunting::TuneUp(nullptr);
-	hunting::TuneDown(reinterpret_cast<void *>(static_cast<std::intptr_t>(1)));
-
-	CHECK(runtime.gTuneValue[0] == 0.0f);
-	CHECK(runtime.gTuneValue[1] == 0.0f);
-}
-
 static void TestToggleHuntingCyclesBetweenEnabledStates()
 {
 	const HuntingState &state = FreshHuntingState();
@@ -422,9 +378,6 @@ int main()
 	TestNextMarkingModeCyclesInEnumOrder();
 	TestNextMarkingModeFromUnsetStartsAtSkip();
 	TestNextMarkingModeNeedsEnabledHunting();
-	TestTuneStepsTheSelectedValue();
-	TestTuneIsNotClamped();
-	TestTuneNeedsEnabledHunting();
 	TestToggleHuntingCyclesBetweenEnabledStates();
 	TestShowOriginalSwitchesFixes();
 	TestShowOriginalNeedsEnabledHunting();

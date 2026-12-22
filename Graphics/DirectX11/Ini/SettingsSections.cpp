@@ -21,8 +21,6 @@
 
 void LoadLoggingGlobals()
 {
-	G->runtime.dump_all_profiles = GetIniBool(L"Logging", L"dump_all_profiles", false, nullptr);
-
 	if (GetIniBool(L"Logging", L"debug_locks", false, nullptr))
 		enable_lock_dependency_checks();
 
@@ -71,24 +69,13 @@ void LoadSystemGlobals()
 
 void LoadDeviceGlobals()
 {
-	wchar_t setting[MAX_PATH];
-
 	G->config.SCREEN_WIDTH = GetIniInt(L"Device", L"width", -1, nullptr);
 	G->config.SCREEN_HEIGHT = GetIniInt(L"Device", L"height", -1, nullptr);
 	G->config.SCREEN_REFRESH = GetIniInt(L"Device", L"refresh_rate", -1, nullptr);
 
-	if (GetIniStringAndLog(L"Device", L"filter_refresh_rate", 0, setting, MAX_PATH))
-	{
-		swscanf_s(setting, L"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-			G->config.FILTER_REFRESH + 0, G->config.FILTER_REFRESH + 1, G->config.FILTER_REFRESH + 2, G->config.FILTER_REFRESH + 3, 
-			G->config.FILTER_REFRESH + 4, G->config.FILTER_REFRESH + 5, G->config.FILTER_REFRESH + 6, G->config.FILTER_REFRESH + 7, 
-			G->config.FILTER_REFRESH + 8, G->config.FILTER_REFRESH + 9);
-	}
-
 	G->config.SCREEN_FULLSCREEN = GetIniInt(L"Device", L"full_screen", -1, nullptr);
 	RegisterIniKeyBinding(L"Device", L"toggle_full_screen", ToggleFullScreen, nullptr, 0, nullptr);
 	RegisterIniKeyBinding(L"Device", L"force_full_screen_on_key", ForceFullScreen, nullptr, 0, nullptr);
-	G->config.SCREEN_ALLOW_COMMANDS = GetIniBool(L"Device", L"allow_windowcommands", false, nullptr);
 	G->runtime.mResolutionInfo.from = GetIniEnumClass(L"Device", L"get_resolution_from", GetResolutionFrom::INVALID, nullptr, GetResolutionFromNames);
 }
 

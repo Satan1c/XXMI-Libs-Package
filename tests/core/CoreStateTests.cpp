@@ -40,7 +40,6 @@ int main()
 	CHECK(state.analysis.def_analyse_options == FrameAnalysisOptions::INVALID);
 	CHECK(!state.analysis.analyse_frame);
 
-	CHECK(state.runtime.gTuneStep == 0.001f);
 	CHECK(state.runtime.mResolutionInfo.width == -1);
 	CHECK(state.runtime.mResolutionInfo.from == GetResolutionFrom::INVALID);
 

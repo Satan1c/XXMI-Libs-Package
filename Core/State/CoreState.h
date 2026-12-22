@@ -36,8 +36,6 @@ struct ConfigState
 	int SCREEN_HEIGHT = -1;
 	int SCREEN_REFRESH = -1;
 	int SCREEN_FULLSCREEN = 0;
-	int FILTER_REFRESH[11]{};
-	bool SCREEN_ALLOW_COMMANDS = false;
 	bool implicit_post_checktextureoverride_used = false;
 	bool config_reloadable = false;
 	int iniParamsReserved = 0;
@@ -360,11 +358,7 @@ struct ResolutionInfo
 
 struct RuntimeState
 {
-	bool dump_all_profiles = false;
 	bool SCISSOR_DISABLE = false;
-	bool ENABLE_TUNE = false;
-	float gTuneValue[4]{};
-	float gTuneStep = 0.001f;
 	ResolutionInfo mResolutionInfo{};
 	bool constants_run = false;
 	bool gForceDetectColorSpace = false;
@@ -445,18 +439,10 @@ struct RuntimeGlobals : CoreState
 
 	RuntimeGlobals()
 	{
-		int i;
-
 		shaders.SHADER_PATH[0] = 0;
 		shaders.SHADER_CACHE_PATH[0] = 0;
 
 		analysis.ANALYSIS_PATH[0] = 0;
-
-		for (i = 0; i < 4; i++)
-			runtime.gTuneValue[i] = 1.0f;
-
-		for (i = 0; i < 11; i++)
-			config.FILTER_REFRESH[i] = 0;
 	}
 };
 

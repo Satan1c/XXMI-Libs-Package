@@ -222,20 +222,6 @@ static void register_selection_keys(const int repeat)
 	RegisterIniKeyBinding(L"Hunting", L"mark_rendertarget", MarkRenderTarget, nullptr, noRepeat, nullptr);
 }
 
-static void register_tune_keys(const int repeat)
-{
-	wchar_t buf[MAX_PATH];
-	intptr_t i;
-
-	for (i = 0; i < 4; i++) {
-		_snwprintf(buf, 16, L"tune%Ii_up", i + 1);
-		RegisterIniKeyBinding(L"Hunting", buf, xxmi::hunting::TuneUp, nullptr, repeat, reinterpret_cast<void*>(i));
-
-		_snwprintf(buf, 16, L"tune%Ii_down", i + 1);
-		RegisterIniKeyBinding(L"Hunting", buf, xxmi::hunting::TuneDown, nullptr, repeat, reinterpret_cast<void*>(i));
-	}
-}
-
 void ParseHuntingSection()
 {
 	wchar_t buf[MAX_PATH];
@@ -310,11 +296,6 @@ void ParseHuntingSection()
 
 	// Quick hacks to see if DX11 features that we only have limited support for are responsible for anything important:
 	RegisterIniKeyBinding(L"Hunting", L"kill_deferred", xxmi::hunting::DisableDeferred, xxmi::hunting::EnableDeferred, noRepeat, nullptr);
-
-	G->runtime.ENABLE_TUNE = GetIniBool(L"Hunting", L"tune_enable", false, nullptr);
-	G->runtime.gTuneStep = GetIniFloat(L"Hunting", L"tune_step", 1.0f, nullptr);
-
-	register_tune_keys(repeat);
 
 	G->hunting.verbose_overlay = GetIniBool(L"Hunting", L"verbose_overlay", false, nullptr);
 
