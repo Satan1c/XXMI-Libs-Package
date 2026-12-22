@@ -1037,29 +1037,35 @@ void CustomResourcePool::Initialize(size_t pool_size)
 	if (CustomResourcePool* source = source_pool)
 		return source->Initialize(pool_size);
 
-	slots.Locked([this, pool_size](auto& tables) {
-		tables.Resize(pool_size);
+	slots.Rebuild(pool_size, [this](auto& tables) { MirrorSettings(tables); });
 
-		// The parse code sets the backend fields; mirror them into Core's copy.
-		xxmi::core::PoolIndex& index = tables.index;
-		index.index_type = static_cast<xxmi::core::PoolIndexType>(index_type);
-		index.lazy_initialization = lazy_initialization;
-		index.element_type_switch_reset = element_type_switch_reset;
-		index.allocate_slot_on_missing = allocate_slot_on_missing;
-		index.expiration_timeout_frames = expiration_timeout_frames;
-		index.reset_expired_elements = reset_expired_elements;
-		index.read_refreshes_expiration = read_refreshes_expiration;
-		index.spatial_radius = spatial_radius;
-		index.reset_element = [this, &tables](const size_t slot) { ResetElement(tables.elements[slot]); };
-		index.Initialize(pool_size);
-	});
+	InitializeElements(pool_size);
+}
 
-	if (!lazy_initialization)
-	{
-		for (size_t i = 0; i < pool_size; ++i) {
-			InitializeVariable(i);
-			InitializeResource(i);
-		}
+// The parse code sets the backend fields; mirror them into Core's copy.
+// Runs under the pool lock.
+void CustomResourcePool::MirrorSettings(xxmi::core::PoolSlots<PoolElement>::Tables& tables)
+{
+	xxmi::core::PoolIndex& index = tables.index;
+	index.index_type = static_cast<xxmi::core::PoolIndexType>(index_type);
+	index.lazy_initialization = lazy_initialization;
+	index.element_type_switch_reset = element_type_switch_reset;
+	index.allocate_slot_on_missing = allocate_slot_on_missing;
+	index.expiration_timeout_frames = expiration_timeout_frames;
+	index.reset_expired_elements = reset_expired_elements;
+	index.read_refreshes_expiration = read_refreshes_expiration;
+	index.spatial_radius = spatial_radius;
+	index.reset_element = [this, &tables](const size_t slot) { ResetElement(tables.elements[slot]); };
+}
+
+void CustomResourcePool::InitializeElements(const size_t pool_size)
+{
+	if (lazy_initialization)
+		return;
+
+	for (size_t i = 0; i < pool_size; ++i) {
+		InitializeVariable(i);
+		InitializeResource(i);
 	}
 }
 
@@ -1224,19 +1230,8 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 	// Disable pool proxy mode.
 	SetSourcePool(nullptr);
 
-	// Reset index metadata, keep resources in slots untouched.
-	ResetPool(false);
-
 	// The two pool locks are taken one after the other, never nested:
 	const size_t src_size = src.TableSize();
-
-	slots.Locked([this, &src](auto&) {
-		index_type = src.index_type;
-		lazy_initialization = src.lazy_initialization;
-		spatial_radius = src.spatial_radius;
-		expiration_timeout_frames = src.expiration_timeout_frames;
-		reset_expired_elements = src.reset_expired_elements;
-	});
 
 	// Import pool resource template settings.
 	if (resource_template && src.resource_template)
@@ -1246,8 +1241,20 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 	if (variable_template && src.variable_template)
 		variable_template->CopyStateFrom(*src.variable_template);
 
-	// Initialize index state and resize resources vector.
-	Initialize(src_size);
+	// Reset index metadata, keep resources in slots untouched, and resize to the source's size.
+	slots.Rebuild(src_size, [this, &src](auto& tables) {
+		tables.index.ResetSlotMetadata();
+
+		index_type = src.index_type;
+		lazy_initialization = src.lazy_initialization;
+		spatial_radius = src.spatial_radius;
+		expiration_timeout_frames = src.expiration_timeout_frames;
+		reset_expired_elements = src.reset_expired_elements;
+
+		MirrorSettings(tables);
+	});
+
+	InitializeElements(src_size);
 }
 
 void CustomResourcePool::ResetElements(PoolElement::ResetType reset_type)

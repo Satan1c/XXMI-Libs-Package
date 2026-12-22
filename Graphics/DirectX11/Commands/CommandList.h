@@ -445,6 +445,9 @@ private:
 	PoolElement ElementAt(size_t pool_index) const;
 	size_t TableSize() const;
 
+	void MirrorSettings(xxmi::core::PoolSlots<PoolElement>::Tables& tables);
+	void InitializeElements(size_t pool_size);
+
 	CustomResource* InitializeResourceOnce(size_t pool_index);
 	CommandListVariable* InitializeVariableOnce(size_t pool_index);
 	CustomResource* InitializeResource(size_t pool_index);

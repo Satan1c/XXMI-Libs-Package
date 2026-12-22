@@ -132,6 +132,18 @@ public:
 		}
 	};
 
+	// Lets configure set the index up, then resizes the tables to match.
+	// One locked step: in between, a lookup would pair new settings with tables of the old size.
+	template <typename Configure>
+	void Rebuild(const size_t new_size, Configure &&configure)
+	{
+		Locked([new_size, &configure](Tables &tables) {
+			configure(tables);
+			tables.Resize(new_size);
+			tables.index.Initialize(new_size);
+		});
+	}
+
 	template <typename Operation>
 	auto Locked(Operation &&operation)
 	{

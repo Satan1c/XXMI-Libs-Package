@@ -16,6 +16,7 @@ namespace {
 constexpr size_t FIRST_SIZE = 2;
 constexpr size_t LAST_SIZE = 2048;
 constexpr size_t READER_COUNT = 3;
+constexpr size_t REBUILD_COUNT = 2000;
 
 struct Element {
 	size_t number = 0;
@@ -48,27 +49,73 @@ void look_up_until(Slots &slots, const std::atomic<bool> &done)
 	}
 }
 
+// The timeout stands for the settings that a pool mirrors into its index: they belong to one size.
+void rebuild(Slots &slots, const size_t size)
+{
+	slots.Rebuild(size, [size](auto &tables) {
+		tables.index.ResetSlotMetadata();
+		tables.index.index_type = PoolIndexType::FIFO;
+		tables.index.expiration_timeout_frames = static_cast<unsigned>(size);
+	});
 }
 
-int main()
+void look_up_rebuilt_until(Slots &slots, const std::atomic<bool> &done)
+{
+	for (size_t id = 0; !done; ++id) {
+		slots.Locked([id](auto &tables) {
+			const size_t index = tables.index.GetElementIndex(static_cast<float>(id), false, true, PoolIndexEnv());
+
+			EXPECT_TRUE(index < tables.size);
+			EXPECT_EQ(tables.index.expiration_timeout_frames, tables.size);
+		});
+	}
+}
+
+template <typename Reader, typename Writer>
+void read_while_writing(Slots &slots, Reader &&read_until, Writer &&write)
+{
+	std::atomic<bool> done = false;
+	std::vector<std::thread> readers;
+
+	for (size_t i = 0; i < READER_COUNT; ++i)
+		readers.emplace_back(read_until, std::ref(slots), std::cref(done));
+
+	write(slots);
+	done = true;
+
+	for (std::thread &reader : readers)
+		reader.join();
+}
+
+void test_lookup_during_growth()
 {
 	Slots slots;
 	slots.Locked([](auto &tables) { tables.index.index_type = PoolIndexType::FIFO; });
 	grow(slots, FIRST_SIZE);
 
-	std::atomic<bool> done = false;
-	std::vector<std::thread> readers;
+	read_while_writing(slots, look_up_until, [](Slots &growing) {
+		for (size_t size = FIRST_SIZE + 1; size <= LAST_SIZE; ++size)
+			grow(growing, size);
+	});
+}
 
-	for (size_t i = 0; i < READER_COUNT; ++i)
-		readers.emplace_back(look_up_until, std::ref(slots), std::cref(done));
+void test_lookup_during_rebuild()
+{
+	Slots slots;
+	rebuild(slots, FIRST_SIZE);
 
-	for (size_t size = FIRST_SIZE + 1; size <= LAST_SIZE; ++size)
-		grow(slots, size);
+	read_while_writing(slots, look_up_rebuilt_until, [](Slots &rebuilt) {
+		for (size_t i = 0; i < REBUILD_COUNT; ++i)
+			rebuild(rebuilt, i % 2 ? FIRST_SIZE : LAST_SIZE);
+	});
+}
 
-	done = true;
+}
 
-	for (std::thread &reader : readers)
-		reader.join();
+int main()
+{
+	test_lookup_during_growth();
+	test_lookup_during_rebuild();
 
 	return 0;
 }
