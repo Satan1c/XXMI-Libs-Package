@@ -1255,17 +1255,19 @@ static xxmi::core::PoolIndexEnv CurrentIndexEnv()
 
 void CustomResourcePool::Initialize(size_t pool_size)
 {
-	if (source_pool)
-		return source_pool->Initialize(pool_size);
+	if (CustomResourcePool* source = source_pool)
+		return source->Initialize(pool_size);
 
-	this->pool_size = pool_size;
+	slots.Rebuild(pool_size, [this](auto& tables) { MirrorSettings(tables); });
 
-	// Extend elements cache for larger pool size.
-	// Never shrink the cache to avoid reallocations at runtime.
-	if (elements.size() < pool_size)
-		elements.resize(pool_size);
+	InitializeElements(pool_size);
+}
 
-	// The parse code sets the backend fields; mirror them into Core's copy.
+// The parse code sets the backend fields; mirror them into Core's copy.
+// Runs under the pool lock.
+void CustomResourcePool::MirrorSettings(xxmi::core::PoolSlots<PoolElement>::Tables& tables)
+{
+	xxmi::core::PoolIndex& index = tables.index;
 	index.index_type = static_cast<xxmi::core::PoolIndexType>(index_type);
 	index.lazy_initialization = lazy_initialization;
 	index.element_type_switch_reset = element_type_switch_reset;
@@ -1274,32 +1276,42 @@ void CustomResourcePool::Initialize(size_t pool_size)
 	index.reset_expired_elements = reset_expired_elements;
 	index.read_refreshes_expiration = read_refreshes_expiration;
 	index.spatial_radius = spatial_radius;
-	index.reset_element = [this](const size_t slot) { ResetElement(slot); };
-	index.Initialize(pool_size);
+	index.reset_element = [this, &tables](const size_t slot) { ResetElement(tables.elements[slot]); };
+}
 
-	if (!lazy_initialization)
-	{
-		for (size_t i = 0; i < pool_size; ++i) {
-			InitializeVariable(i);
-			InitializeResource(i);
-		}
+void CustomResourcePool::InitializeElements(const size_t pool_size)
+{
+	if (lazy_initialization)
+		return;
+
+	for (size_t i = 0; i < pool_size; ++i) {
+		InitializeVariable(i);
+		InitializeResource(i);
 	}
 }
 
 bool CustomResourcePool::PropagateFlags(D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags)
 {
-	if (source_pool)
-		return source_pool->PropagateFlags(bind_flags, misc_flags);
+	if (CustomResourcePool* source = source_pool)
+		return source->PropagateFlags(bind_flags, misc_flags);
 
 	bool ret = resource_template->AddFlags(bind_flags, misc_flags, false);
 
-	for (PoolElement& element : elements) {
-		CustomResource* resource = std::atomic_ref(element.resource).load(std::memory_order_acquire);
+	// AddFlags can warn on the overlay, so it runs after the pool lock is released:
+	const std::vector<CustomResource*> resources = slots.Locked([](auto& tables) {
+		std::vector<CustomResource*> initialized;
 
-		if (resource) {
-			if (!resource->AddFlags(bind_flags, misc_flags, false))
-				ret = false;
+		for (const PoolElement& element : tables.elements) {
+			if (element.resource)
+				initialized.push_back(element.resource);
 		}
+
+		return initialized;
+	});
+
+	for (CustomResource* resource : resources) {
+		if (!resource->AddFlags(bind_flags, misc_flags, false))
+			ret = false;
 	}
 
 	return ret;
@@ -1307,94 +1319,119 @@ bool CustomResourcePool::PropagateFlags(D3D11_BIND_FLAG bind_flags, D3D11_RESOUR
 
 size_t CustomResourcePool::RingIndex(float id) const
 {
-	return index.RingIndex(id);
+	return slots.Locked([id](auto& tables) { return tables.index.RingIndex(id); });
 }
 
-size_t CustomResourcePool::GetElementIndex(float id, bool use_ring_index, bool is_assignment)
+CustomResourcePool::ElementLookup CustomResourcePool::LookupElement(float id, bool use_ring_index,
+		bool is_assignment, PoolElement::Type assigned_type)
 {
-	return index.GetElementIndex(id, use_ring_index, is_assignment, CurrentIndexEnv());
+	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
+
+	return slots.Locked([&](auto& tables) {
+		ElementLookup found;
+		found.pool_index = tables.index.GetElementIndex(id, use_ring_index, is_assignment, env);
+
+		if (found.pool_index == SIZE_MAX)
+			return found;
+
+		PoolElement& element = tables.elements[found.pool_index];
+
+		if (is_assignment)
+			SwitchElementType(element, assigned_type);
+
+		found.element = element;
+		found.lazy = lazy_initialization;
+
+		return found;
+	});
+}
+
+PoolElement CustomResourcePool::ElementAt(size_t pool_index) const
+{
+	return slots.Locked([pool_index](auto& tables) { return tables.elements[pool_index]; });
+}
+
+size_t CustomResourcePool::TableSize() const
+{
+	return slots.Locked([](auto& tables) { return tables.size; });
 }
 
 CustomResource* CustomResourcePool::GetResource(float id, bool template_lookup, bool use_ring_index, bool is_assignment)
 {
-	if (source_pool)
-		return source_pool->GetResource(id, template_lookup, use_ring_index, is_assignment);
+	if (CustomResourcePool* source = source_pool)
+		return source->GetResource(id, template_lookup, use_ring_index, is_assignment);
 
 	// During static evaluation (parsing time) we cannot evaluate dynamic indexes.
 	// So parsing-time config has to be applied to the entire pool
 	if (template_lookup)
 		return resource_template;
 
-	size_t pool_index = GetElementIndex(id, use_ring_index, is_assignment);
+	const ElementLookup found = LookupElement(id, use_ring_index, is_assignment,
+			element_type_switch_reset ? PoolElement::Type::Resource : PoolElement::Type::Mixed);
 
-	if (pool_index == SIZE_MAX)
+	if (found.pool_index == SIZE_MAX)
 		return resource_template;
 
-	PoolElement& element = elements[pool_index];
+	if (found.lazy && !found.element.resource)
+		return InitializeResourceOnce(found.pool_index);
 
-	if (is_assignment)
-		SwitchElementType(element, element_type_switch_reset ? PoolElement::Type::Resource : PoolElement::Type::Mixed);
-
-	if (lazy_initialization)
-		InitializeResourceOnce(pool_index);
-
-	return element.resource;
+	return found.element.resource;
 }
 
 CommandListVariable* CustomResourcePool::GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment)
 {
-	if (source_pool)
-		return source_pool->GetVariable(id, template_lookup, use_ring_index, is_assignment);
+	if (CustomResourcePool* source = source_pool)
+		return source->GetVariable(id, template_lookup, use_ring_index, is_assignment);
 
 	// During static evaluation (parsing time) we cannot evaluate dynamic indexes.
 	// So parsing-time config has to be applied to the entire pool
 	if (template_lookup)
 		return variable_template.get();
 
-	size_t pool_index = GetElementIndex(id, use_ring_index, is_assignment);
+	const ElementLookup found = LookupElement(id, use_ring_index, is_assignment,
+			element_type_switch_reset ? PoolElement::Type::Variable : PoolElement::Type::Mixed);
 
-	if (pool_index == SIZE_MAX)
+	if (found.pool_index == SIZE_MAX)
 		return variable_template.get();
 
-	PoolElement& element = elements[pool_index];
+	if (found.lazy && !found.element.variable)
+		return InitializeVariableOnce(found.pool_index);
 
-	if (is_assignment)
-		SwitchElementType(element, element_type_switch_reset ? PoolElement::Type::Variable : PoolElement::Type::Mixed);
-
-	if (lazy_initialization)
-		InitializeVariableOnce(pool_index);
-
-	return element.variable;
+	return found.element.variable;
 }
 
 unsigned CustomResourcePool::GetLastUpdateFrame(float id, bool use_ring_index)
 {
-	if (source_pool)
-		return source_pool->GetLastUpdateFrame(id, use_ring_index);
+	if (CustomResourcePool* source = source_pool)
+		return source->GetLastUpdateFrame(id, use_ring_index);
 
-	return index.GetLastUpdateFrame(id, use_ring_index, CurrentIndexEnv());
+	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
+
+	return slots.Locked([&](auto& tables) { return tables.index.GetLastUpdateFrame(id, use_ring_index, env); });
 }
 
 bool CustomResourcePool::SnapshotVariableValues(std::vector<float>& values)
 {
-	CriticalSectionGuard(&G->locks.mCriticalSection);
-
 	CustomResourcePool* pool = ResolvePool();
+	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
 
-	if (!xxmi::core::IsValidPoolBufferSize(pool->pool_size))
-		return false;
+	// Pool lookups can expire elements, so they share the pool's lock with this snapshot.
+	return pool->slots.Locked([pool, &env, &values](auto& tables) {
+		if (!xxmi::core::IsValidPoolBufferSize(tables.size))
+			return false;
 
-	pool->index.ExpireElements(CurrentIndexEnv());
+		tables.index.ExpireElements(env);
 
-	return xxmi::core::SnapshotPoolValues(pool->pool_size, [pool](const size_t i) {
-		const CommandListVariable* variable = pool->elements[i].variable;
-		return variable ? variable->fval : pool->variable_template->fval;
-	}, values);
+		return xxmi::core::SnapshotPoolValues(tables.size, [pool, &tables](const size_t i) {
+			const CommandListVariable* variable = tables.elements[i].variable;
+			return variable ? variable->fval : pool->variable_template->fval;
+		}, values);
+	});
 }
 
 size_t CustomResourcePool::GetPoolSize()
 {
-	return ResolvePool()->pool_size;
+	return ResolvePool()->TableSize();
 }
 
 // An element that does not exist yet starts from the template, so it is pending too.
@@ -1409,15 +1446,17 @@ bool CustomResourcePool::MayHavePendingFile(const int first, const unsigned coun
 
 	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
 
-	for (unsigned i = 0; i < count; i++) {
-		const size_t pool_index = pool->RingIndex(static_cast<float>(first + static_cast<int>(i)));
-		const CustomResource* resource = std::atomic_ref(pool->elements[pool_index].resource).load(std::memory_order_acquire);
+	return pool->slots.Locked([first, count, &env](auto& tables) {
+		for (unsigned i = 0; i < count; i++) {
+			const size_t pool_index = tables.index.RingIndex(static_cast<float>(first + static_cast<int>(i)));
+			const CustomResource* resource = tables.elements[pool_index].resource;
 
-		if (!resource || !resource->substantiated || pool->index.WouldExpire(pool_index, env))
-			return true;
-	}
+			if (!resource || !resource->substantiated || tables.index.WouldExpire(pool_index, env))
+				return true;
+		}
 
-	return false;
+		return false;
+	});
 }
 
 bool CustomResourcePool::SetSourcePool(CustomResourcePool* src)
@@ -1446,7 +1485,9 @@ bool CustomResourcePool::SetSourcePool(CustomResourcePool* src)
 
 CustomResourcePool* CustomResourcePool::ResolvePool()
 {
-	return source_pool ? source_pool->ResolvePool() : this;
+	CustomResourcePool* source = source_pool;
+
+	return source ? source->ResolvePool() : this;
 }
 
 void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
@@ -1454,12 +1495,8 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 	// Disable pool proxy mode.
 	SetSourcePool(nullptr);
 
-	// Reset index metadata, keep resources in slots untouched.
-	ResetPool(false);
-
-	pool_size = src.pool_size;
-	index_type = src.index_type;
-	lazy_initialization = src.lazy_initialization;
+	// The two pool locks are taken one after the other, never nested:
+	const size_t src_size = src.TableSize();
 
 	// Import pool resource template settings.
 	if (resource_template && src.resource_template)
@@ -1469,22 +1506,31 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 	if (variable_template && src.variable_template)
 		variable_template->CopyStateFrom(*src.variable_template);
 
-	spatial_radius = src.spatial_radius;
+	// Reset index metadata, keep resources in slots untouched, and resize to the source's size.
+	slots.Rebuild(src_size, [this, &src](auto& tables) {
+		tables.index.ResetSlotMetadata();
 
-	expiration_timeout_frames = src.expiration_timeout_frames;
-	reset_expired_elements = src.reset_expired_elements;
+		index_type = src.index_type;
+		lazy_initialization = src.lazy_initialization;
+		spatial_radius = src.spatial_radius;
+		expiration_timeout_frames = src.expiration_timeout_frames;
+		reset_expired_elements = src.reset_expired_elements;
 
-	// Initialize index state and resize resources vector.
-	Initialize(src.pool_size);
+		MirrorSettings(tables);
+	});
+
+	InitializeElements(src_size);
 }
 
 void CustomResourcePool::ResetElements(PoolElement::ResetType reset_type)
 {
-	if (source_pool)
-		return source_pool->ResetElements(reset_type);
+	if (CustomResourcePool* source = source_pool)
+		return source->ResetElements(reset_type);
 
-	for (size_t i = 0; i < pool_size; ++i)
-		ResetElement(i, reset_type);
+	slots.Locked([this, reset_type](auto& tables) {
+		for (size_t i = 0; i < tables.size; ++i)
+			ResetElement(tables.elements[i], reset_type);
+	});
 }
 
 void CustomResourcePool::ResetPool(bool reset_elements)
@@ -1495,7 +1541,7 @@ void CustomResourcePool::ResetPool(bool reset_elements)
 		return;
 	}
 
-	index.ResetSlotMetadata();
+	slots.Locked([](auto& tables) { tables.index.ResetSlotMetadata(); });
 
 	// Reset elements to default state.
 	if (reset_elements)
@@ -1518,40 +1564,32 @@ CustomResourcePool* FindCustomResourcePool(const wstring& name, const wstring* i
 // Lazy initialization runs while a command list executes, possibly on several threads at once.
 // Checking and creating happen in one locked step:
 // a thread that lost the race must not initialize the element again and reset what the winner assigned.
-// The pointers are published with release stores, so existing elements are read without the lock.
-void CustomResourcePool::InitializeResourceOnce(size_t pool_index)
+CustomResource* CustomResourcePool::InitializeResourceOnce(size_t pool_index)
 {
-	PoolElement& element = elements[pool_index];
-
-	if (std::atomic_ref(element.resource).load(std::memory_order_acquire))
-		return;
-
 	CriticalSectionGuard(&G->locks.mCriticalSection);
 
-	if (!element.resource)
-		InitializeResource(pool_index);
+	if (CustomResource* resource = ElementAt(pool_index).resource)
+		return resource;
+
+	return InitializeResource(pool_index);
 }
 
-void CustomResourcePool::InitializeVariableOnce(size_t pool_index)
+CommandListVariable* CustomResourcePool::InitializeVariableOnce(size_t pool_index)
 {
-	PoolElement& element = elements[pool_index];
-
-	if (std::atomic_ref(element.variable).load(std::memory_order_acquire))
-		return;
-
 	CriticalSectionGuard(&G->locks.mCriticalSection);
 
-	if (!element.variable)
-		InitializeVariable(pool_index);
+	if (CommandListVariable* variable = ElementAt(pool_index).variable)
+		return variable;
+
+	return InitializeVariable(pool_index);
 }
 
 // The registries have no lock of their own, so inserting into them takes the global one.
-void CustomResourcePool::InitializeResource(size_t pool_index)
+CustomResource* CustomResourcePool::InitializeResource(size_t pool_index)
 {
 	CriticalSectionGuard(&G->locks.mCriticalSection);
 
-	PoolElement& element = elements[pool_index];
-	CustomResource* resource = element.resource;
+	CustomResource* resource = ElementAt(pool_index).resource;
 
 	if (!resource) {
 		const wstring resource_id = wstring(name) + L"_" + std::to_wstring(pool_index);
@@ -1564,25 +1602,29 @@ void CustomResourcePool::InitializeResource(size_t pool_index)
 	}
 
 	resource->CopyMetadataFrom(*resource_template);
-	std::atomic_ref(element.resource).store(resource, std::memory_order_release);
+	slots.Locked([pool_index, resource](auto& tables) { tables.elements[pool_index].resource = resource; });
+
+	return resource;
 }
 
-void CustomResourcePool::InitializeVariable(size_t pool_index)
+CommandListVariable* CustomResourcePool::InitializeVariable(size_t pool_index)
 {
 	CriticalSectionGuard(&G->locks.mCriticalSection);
 
-	PoolElement& element = elements[pool_index];
+	CommandListVariable* variable = ElementAt(pool_index).variable;
 
-	if (!element.variable) {
+	if (!variable) {
 		const wstring variable_id = L"$" + name + L"[" + std::to_wstring(pool_index) + L"]";
-		CommandListVariable* variable = RegisterGlobalVariable(variable_id, variable_template->fval, variable_template->flags);
+		variable = RegisterGlobalVariable(variable_id, variable_template->fval, variable_template->flags);
 
-		std::atomic_ref(element.variable).store(variable, std::memory_order_release);
+		slots.Locked([pool_index, variable](auto& tables) { tables.elements[pool_index].variable = variable; });
 	}
 	else {
-		element.variable->fval = variable_template->fval;
-		element.variable->flags = variable_template->flags;
+		variable->fval = variable_template->fval;
+		variable->flags = variable_template->flags;
 	}
+
+	return variable;
 }
 
 void CustomResourcePool::SwitchElementType(PoolElement& element, PoolElement::Type new_type)
@@ -1624,9 +1666,8 @@ void CustomResourcePool::ResetVariable(CommandListVariable* variable) const
 	variable->fval = variable_template->fval;
 }
 
-void CustomResourcePool::ResetElement(size_t pool_index, PoolElement::ResetType reset_type)
+void CustomResourcePool::ResetElement(PoolElement& element, PoolElement::ResetType reset_type)
 {
-	PoolElement& element = elements[pool_index];
 	switch (element.type)
 	{
 	case PoolElement::Type::Resource:
