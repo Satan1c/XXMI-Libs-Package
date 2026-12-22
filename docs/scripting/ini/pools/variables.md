@@ -104,7 +104,7 @@ Resets every pool variable to `pool_variable_default_value`. Resources of the po
 
 ## Variable Ranges
 
-`$PoolFoo[$first:$last]` addresses the variables of the elements from `$first` to `$last`, both included. Both bounds are required and can be expressions. Like `[*]`, it is only valid as an assignment target.
+`$PoolFoo[$first:$last]` addresses the variables of the elements from `$first` to `$last`, both included. Both bounds are required and can be expressions. Apart from the right-hand side of a range copy, it is only valid as an assignment target.
 
 ### Set a Range
 
@@ -122,11 +122,15 @@ $PoolFoo[0:3] = $PoolBar[4:7]
 $PoolFoo[1:4] = $PoolFoo[0:3] ; Overlapping ranges are copied correctly.
 ```
 
-Both ranges must have the same size, otherwise a warning is logged and nothing is copied. The source is read as a whole: the value is a single range, not a part of a larger expression, so `$PoolFoo[0:3] = $PoolBar[0:3] * 2` is an error.
+Both ranges must have the same size, otherwise the warning `Pool range sizes differ (<target size> vs <source size>)` is logged and nothing is copied. The source is read as a whole: the value is a single range, not a part of a larger expression, so `$PoolFoo[0:3] = $PoolBar[0:3] * 2` is an error. A range in any other form logs:
+
+```text
+A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: <line>
+```
 
 ### Indexing
 
-Bounds are direct element indices, regardless of the pool's index type, and wrap like a single index (`-1` is the last element). A range larger than the pool, with `$first` greater than `$last`, or with a bound that is not a finite number below 16777216 is invalid: a warning is logged and nothing is changed. A range that wraps onto itself within one pool is skipped with a warning.
+Bounds are direct element indices, regardless of the pool's index type, and wrap like a single index (`-1` is the last element). A range is invalid when it is larger than the pool, when `$first` is greater than `$last`, or when a bound is not a number or has a magnitude above 16777216. An invalid range logs `Range [first:last] is invalid (limit N)`, where `N` is the pool size, and nothing is changed. A range copy that wraps onto itself within one pool is skipped with the warning `Pool range wraps onto itself, skipping the copy`.
 
 For `fifo` and `spatial` pools, values are copied by element: keys are not affected and no element is evicted. Writing to an element refreshes its expiration. Like a single assignment, this switches every element of the range to the variable type, so with the default `pool_element_type_switch_reset = 1` their resources are set to `null`.
 
