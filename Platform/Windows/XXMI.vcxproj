@@ -339,8 +339,8 @@
     <ClInclude Include="..\..\Core\Containers.h" />
     <ClInclude Include="..\..\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\ResourceRegions.h" />
-    <ClInclude Include="..\..\Core\Text.h" />
     <ClInclude Include="..\..\Core\ShaderText.h" />
+    <ClInclude Include="..\..\Core\Text.h" />
     <ClInclude Include="..\..\Core\State\CoreState.h" />
     <ClInclude Include="..\..\Core\PoolIndex.h" />
     <ClInclude Include="..\..\Core\FuzzyMatch.h" />

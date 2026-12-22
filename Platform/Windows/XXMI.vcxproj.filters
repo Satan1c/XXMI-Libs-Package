@@ -709,10 +709,10 @@
     <ClInclude Include="..\..\Core\ResourceRegions.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\Text.h">
+    <ClInclude Include="..\..\Core\ShaderText.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\ShaderText.h">
+    <ClInclude Include="..\..\Core\Text.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\State\CoreState.h">

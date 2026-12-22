@@ -1,10 +1,34 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <algorithm>
 #include <charconv>
-#include <cstddef>
 #include <string>
 #include <vector>
+
+namespace xxmi {
+
+// A section starts with a four byte signature and the size of its data.
+inline constexpr size_t DXBC_SIGNATURE_SIZE = 4;
+inline constexpr size_t DXBC_SECTION_HEADER_SIZE = DXBC_SIGNATURE_SIZE + sizeof(uint32_t);
+
+// Whether the section at offset lies within the blob.
+// Both the offset and the section size come from the game,
+// so the header must be inside the blob before the size is read.
+inline bool dxbc_section_fits(const void *blob, const size_t length, const size_t offset)
+{
+	if (offset > length || length - offset < DXBC_SECTION_HEADER_SIZE)
+		return false;
+
+	uint32_t size = 0;
+	std::memcpy(&size, static_cast<const uint8_t*>(blob) + offset + DXBC_SIGNATURE_SIZE, sizeof(size));
+
+	return size <= length - offset - DXBC_SECTION_HEADER_SIZE;
+}
+
+}
 
 // Shader-assembly text transforms moved from Graphics/DirectX11/Shaders/ShaderRegex.cpp.
 // std::string only: no pcre2, no D3D. LogInfo calls dropped.

@@ -7,6 +7,7 @@
 #include <span>
 
 #include "Core/Logging/log.h"
+#include "Core/ShaderText.h"
 #include "Graphics/DirectX11/util.h"
 #include "Core/Text.h"
 #include "Core/shader.h"
@@ -996,9 +997,10 @@ static uint32_t hash_shader_bytecode(struct dxbc_header *header, SIZE_T Bytecode
 		return 0;
 
 	for (i = 0; i < header->num_sections; i++) {
-		section = (struct section_header*)((char*)header + offsets[i]);
-		if (BytecodeLength < (char*)section - (char*)header + sizeof(struct section_header) + section->size)
+		if (!xxmi::dxbc_section_fits(header, BytecodeLength, offsets[i]))
 			return 0;
+
+		section = reinterpret_cast<struct section_header*>(reinterpret_cast<char*>(header) + offsets[i]);
 
 		for (j = 0; j < ARRAYSIZE(hash_whitelisted_sections); j++) {
 			if (!strncmp(section->signature, hash_whitelisted_sections[j], 4))
