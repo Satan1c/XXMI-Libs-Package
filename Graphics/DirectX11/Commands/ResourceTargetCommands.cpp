@@ -819,3 +819,81 @@ float ResourceCopyTarget::GetPoolElementLastFrame(CommandListState* state)
 
 	return static_cast<float>(pool->GetLastUpdateFrame(id, false));
 }
+
+void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
+{
+	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+
+	ResourceCopyTarget *saved_this = nullptr;
+	bool saved_post;
+	unsigned i;
+
+	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+
+	// A range checks every slot or element in turn,
+	// as the equivalent single lines would. "this" refers to the one being checked:
+	int first = static_cast<int>(target.spec.slot);
+	unsigned count = 1;
+	if (target.IsRange() && !target.ResolveRange(state, &first, &count))
+		return;
+
+	saved_this = state->this_target;
+	for (unsigned s = 0; s < count; s++) {
+		TextureOverrideMatches matches;
+		// Each slot or element of a range is checked through a local target,
+		// rather than rewriting the command's own, which every context running it shares:
+		ResourceCopyTarget range_target;
+		ResourceCopyTarget &checked = target.IsRange() ? range_target : target;
+
+		if (target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE) {
+			// Range bounds are element indices on every pool type,
+			// and checking an element does not count as updating it:
+			CustomResource *element = pool_element(target.custom_resource_pool, first, s, false);
+
+			range_target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
+			range_target.SetCustomResource(element);
+			COMMAND_LIST_LOG(state, "  checktextureoverride = %S\n", element ? element->name.c_str() : L"null");
+		} else if (target.IsRange()) {
+			range_target.spec.type = target.spec.type;
+			range_target.spec.shader_type = target.spec.shader_type;
+			range_target.spec.slot = (unsigned)first + s;
+			COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(range_target, range_target.spec.slot).c_str());
+		}
+
+		// A "this" resolved for the previous target would answer for this one:
+		invalidate_resolved_resources(state);
+		state->this_target = &checked;
+		checked.FindTextureOverrides(state, nullptr, &matches);
+
+		if (run_pre_and_post_together) {
+			saved_post = state->post;
+			state->post = false;
+			for (i = 0; i < matches.size(); i++)
+				RunD3D11Script(&matches[i]->command_list, state);
+			state->post = true;
+			for (i = 0; i < matches.size(); i++)
+				RunD3D11Script(&matches[i]->post_command_list, state);
+			state->post = saved_post;
+		} else {
+			for (i = 0; i < matches.size(); i++) {
+				if (state->post)
+					RunD3D11Script(&matches[i]->post_command_list, state);
+				else
+					RunD3D11Script(&matches[i]->command_list, state);
+			}
+		}
+	}
+
+	invalidate_resolved_resources(state);
+	state->this_target = saved_this;
+}
+
+bool CheckTextureOverrideCommand::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
+{
+	if (run_pre_and_post_together)
+		return (ignore_cto_pre && ignore_cto_post);
+
+	if (post)
+		return ignore_cto_post;
+	return ignore_cto_pre;
+}

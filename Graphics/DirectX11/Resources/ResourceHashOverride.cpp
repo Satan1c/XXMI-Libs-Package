@@ -4,7 +4,6 @@
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/util.h"
 #include "Graphics/DirectX11/globals.h"
-#include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/Overlay.h"
 #include <DirectXTex.h>

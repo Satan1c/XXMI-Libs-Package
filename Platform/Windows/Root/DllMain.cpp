@@ -7,7 +7,6 @@
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/IniHandler.h"
-#include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include "Script/Host/IniHost.h"
 #include "Platform/Windows/Os/System.h"

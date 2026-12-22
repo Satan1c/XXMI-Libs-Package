@@ -51,6 +51,15 @@ extern std::unordered_set<CommandList*> command_lists_profiling;
 extern std::unordered_set<CommandListCommand*> command_lists_cmd_profiling;
 void clear_command_list_profiling();
 
+class D3D11ScriptCommand : public CommandListCommand {
+public:
+	// Builds anything derived from the parsed fields once, after the parser set ini_line,
+	// so run() never has to touch shared state:
+	virtual void finalise() {}
+	virtual bool optimise(xxmi::d3d11::D3D11Device *device) { return false; }
+	virtual bool noop(bool post, bool ignore_cto_pre, bool ignore_cto_post) { return false; }
+};
+
 // Forward declaration to avoid circular reference since Override.h includes
 // D3D11Device.h includes D3D11Context.h includes CommandList.h
 namespace xxmi { class PresetOverride; }
@@ -1201,16 +1210,16 @@ public:
 };
 
 bool ParseCommandListGeneralCommands(const wchar_t *section,
-		const wchar_t *key, const wstring *val,
+		const wchar_t *key, const std::wstring *val,
 		CommandList *explicit_command_list,
 		CommandList *pre_command_list, CommandList *post_command_list,
-		const wstring *ini_namespace);
+		const std::wstring *ini_namespace);
 // Keeps the branches of an if command alive and queues them for the optimisation pass.
 void RegisterConditionalBranches(const xxmi::ConditionalBranches &branches);
 // XXX: If the linked command is ever used for a purpose other than ShaderRegex,
 // make sure the unlink_command_lists_and_filter_index function won't break whatever it is used for.
 std::shared_ptr<xxmi::RunLinkedCommandList>
-		LinkCommandLists(CommandList *dst, CommandList *link, const wstring *ini_line);
+		LinkCommandLists(CommandList *dst, CommandList *link, const std::wstring *ini_line);
 void optimise_command_lists(xxmi::d3d11::D3D11Device *device);
 
 // Adds consistent "3DMigoto" prefix to frame analysis log with appropriate level of indentation for the current recursion level.

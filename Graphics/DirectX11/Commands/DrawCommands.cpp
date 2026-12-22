@@ -530,3 +530,14 @@ bool RunCustomShaderCommand::noop(bool post, bool ignore_cto_pre, bool ignore_ct
 {
 	return (custom_shader->command_list.noop() && custom_shader->post_command_list.noop());
 }
+
+void CommandPlaceholder::run(xxmi::ExecutionContext &context)
+{
+	LogOverlay(LOG_DIRE, "BUG: Placeholder command executed: %S\n", ini_line.c_str());
+}
+
+bool CommandPlaceholder::noop(bool post, bool ignore_cto_pre, bool ignore_cto_post)
+{
+	LogOverlayW(LOG_WARNING, L"Command not terminated\n - [%ls]\n", ini_line.c_str());
+	return true;
+}

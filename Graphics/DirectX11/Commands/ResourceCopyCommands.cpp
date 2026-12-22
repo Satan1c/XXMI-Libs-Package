@@ -2128,6 +2128,17 @@ UINT get_resource_bind_flags(ID3D11Resource *resource)
 	return 0;
 }
 
+ClearViewCommand::ClearViewCommand() :
+	dsv_depth(0.0),
+	dsv_stencil(0),
+	clear_depth(false),
+	clear_stencil(false),
+	clear_uav_uint(false)
+{
+	memset(fval, 0, sizeof(fval));
+	memset(uval, 0, sizeof(uval));
+}
+
 // info is by value: there was no view to describe the resource with,
 // so the gaps are filled in here from the resource itself.
 ID3D11View* ClearViewCommand::create_best_view(ID3D11Resource *resource, CommandListState *state, ResourceCopyInfo info) const
