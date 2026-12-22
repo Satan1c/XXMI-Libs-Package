@@ -410,6 +410,8 @@ void UpdateTextureSubresourceStateFromCopy(
 // Grid packing and the spatial-distance math moved to Core/Hash.h:
 using GridPos = xxmi::core::GridPos;
 
+// The size of a buffer whose data may be read back, 0 for any other resource.
+size_t DataCachedBufferSize(ID3D11Resource* resource);
 uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset, UINT size, CustomResource* custom_resource = nullptr);
 uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset_x, UINT offset_y, UINT offset_z, float cell_size = 0.125f, CustomResource* custom_resource = nullptr);
 bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT prefer_mip_size, bool rehash_updated_mip, uint64_t& out_hash, ID3D11View* view = nullptr);

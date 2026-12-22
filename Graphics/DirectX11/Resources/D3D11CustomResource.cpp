@@ -104,7 +104,8 @@ static void WarnCacheViewOutside()
 // Creates a view into cached CPU-side data of another resource.
 // Shares ownership of the underlying buffer (no copying), only offset/size metadata changes.
 // Enables GetRegionHash() on subregions of GPU-copy-like resources with minimal overhead.
-void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size)
+// Without cached data the view is read back from the resource this one resolves to, starting at resolved_offset.
+void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size, size_t resolved_offset)
 {
 	if (!source)
 		return;
@@ -114,21 +115,33 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 
 		const ResourceHandleInfo* src_handle_info = GetResourceHandleInfo(source);
 
-		if (!src_handle_info || !src_handle_info->cached_data || !src_handle_info->cached_data_size)
+		const bool has_snapshot = src_handle_info && src_handle_info->cached_data && src_handle_info->cached_data_size;
+		const size_t source_size = has_snapshot ? src_handle_info->cached_data_size : DataCachedBufferSize(source);
+
+		// A source that cannot be hashed must not leave the view of the previous one:
+		if (!source_size) {
+			if (handle_info)
+				handle_info->ClearDataCache();
 			return;
+		}
 
 		if (!handle_info)
 			handle_info = std::make_unique<ResourceHandleInfo>();
 
-		// The offset and size come from the script, so they are cut to what the source snapshot holds:
+		// The offset and size come from the script, so they are cut to what the source holds:
 		xxmi::CacheCopyRange view;
-		if (!xxmi::clamp_cache_view(src_handle_info->cached_data_size, offset, data_size, &view)) {
+		if (!xxmi::clamp_cache_view(source_size, offset, data_size, &view)) {
 			handle_info->ClearDataCache();
 			WarnCacheViewOutside();
 			return;
 		}
 		if (data_size && view.size < data_size)
 			WarnCacheViewOutside();
+
+		if (!has_snapshot) {
+			handle_info->InitializeDataCache(view.size, resolved_offset);
+			return;
+		}
 
 		// Initialize cache view using the clamped size and an offset relative to the shared source cache.
 		handle_info->InitializeDataCache(view.size, src_handle_info->cached_data_offset + view.offset);
@@ -140,7 +153,8 @@ void CustomResource::SetHandleInfo(ID3D11Resource* source, size_t offset, size_t
 
 ResourceHandleInfo* CustomResource::GetHandleInfo() const
 {
-	if (!handle_info || !handle_info->cached_data || !handle_info->cached_data_size) {
+	// A view with a size and no data is one to read back:
+	if (!handle_info || !handle_info->cached_data_size) {
 		return nullptr;
 	}
 

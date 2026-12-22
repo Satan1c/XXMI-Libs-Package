@@ -16,6 +16,19 @@ static bool IsDataCachedBuffer(const D3D11_BUFFER_DESC& desc)
 	return (desc.BindFlags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) != 0;
 }
 
+size_t DataCachedBufferSize(ID3D11Resource* resource)
+{
+	D3D11_RESOURCE_DIMENSION dimension;
+	resource->GetType(&dimension);
+	if (dimension != D3D11_RESOURCE_DIMENSION_BUFFER)
+		return 0;
+
+	D3D11_BUFFER_DESC desc;
+	static_cast<ID3D11Buffer*>(resource)->GetDesc(&desc);
+
+	return IsDataCachedBuffer(desc) ? desc.ByteWidth : 0;
+}
+
 // Copies a range of the buffer to a staging buffer and passes the mapped bytes to read.
 // WARNING: this may cause a GPU/CPU sync and stall.
 template <typename Reader>
@@ -131,8 +144,7 @@ static uint32_t ReadBackRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buf
 	buffer->GetDesc(&desc);
 
 	xxmi::CacheCopyRange region;
-	if (!IsDataCachedBuffer(desc) ||
-		!xxmi::clamp_cache_view(desc.ByteWidth, level_2_cache_key.offset, level_2_cache_key.size, &region))
+	if (!xxmi::clamp_cache_view(desc.ByteWidth, level_2_cache_key.offset, level_2_cache_key.size, &region))
 		return 0;
 
 	uint32_t hash = 0;
@@ -165,7 +177,7 @@ static uint32_t ReadBackSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Bu
 	const UINT first = (std::min)({offset_x, offset_y, offset_z});
 	const UINT last = (std::max)({offset_x, offset_y, offset_z});
 
-	if (!IsDataCachedBuffer(desc) || static_cast<uint64_t>(last) * sizeof(float) + sizeof(float) > desc.ByteWidth)
+	if (static_cast<uint64_t>(last) * sizeof(float) + sizeof(float) > desc.ByteWidth)
 		return 0;
 
 	uint32_t hash = 0;
@@ -179,6 +191,61 @@ static uint32_t ReadBackSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Bu
 	return hash;
 }
 
+// Whether the custom resource holds a view without data, which has to be read back to be hashed.
+static bool FindReadBackView(CustomResource* custom_resource, xxmi::CacheCopyRange* view)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const ResourceHandleInfo* handle_info = custom_resource->GetHandleInfo();
+	if (!handle_info || handle_info->cached_data)
+		return false;
+
+	*view = { handle_info->cached_data_offset, handle_info->cached_data_size };
+
+	return true;
+}
+
+// The source of a reference is tracked, so it is hashed just as its slot is.
+// The buffer of a copy is not, and is read back on every call.
+static bool IsTrackedBuffer(ID3D11Buffer* buffer)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	return GetResourceHandleInfo(buffer) != nullptr;
+}
+
+static uint32_t ReadBackViewRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
+		const xxmi::CacheCopyRange& view, const UINT offset, const UINT size)
+{
+	xxmi::CacheCopyRange region;
+	if (!xxmi::clamp_cache_view(view.size, offset, size, &region))
+		return 0;
+
+	const UINT first = static_cast<UINT>(view.offset + region.offset);
+	const UINT region_size = static_cast<UINT>(region.size);
+
+	if (IsTrackedBuffer(buffer))
+		return GetRegionHash(context, buffer, first, region_size);
+
+	return ReadBackRegionHash(context, buffer, { first, region_size },
+			{ reinterpret_cast<uint64_t>(buffer), first, region_size });
+}
+
+static uint32_t ReadBackViewSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
+		const xxmi::CacheCopyRange& view, const UINT offset_x, const UINT offset_y, const UINT offset_z, const float cell_size)
+{
+	const UINT last = (std::max)({offset_x, offset_y, offset_z});
+	if (static_cast<uint64_t>(last) * sizeof(float) + sizeof(float) > view.size)
+		return 0;
+
+	const UINT first = static_cast<UINT>(view.offset / sizeof(float));
+
+	if (IsTrackedBuffer(buffer))
+		return GetSpatialHash(context, buffer, first + offset_x, first + offset_y, first + offset_z, cell_size);
+
+	return ReadBackSpatialHash(context, buffer, first + offset_x, first + offset_y, first + offset_z, cell_size);
+}
+
 // Returns a CRC32 hash for a specific region of the buffer.
 // The hash is cached per offset to avoid recomputing it for repeated draw calls.
 // When `custom_resource` is supplied, it's used instead of a `buffer` as input.
@@ -187,6 +254,11 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 	if (!context || !buffer || !size) {
 		return 0;
 	}
+
+	// Ahead of the L3 cache, whose key does not know where the view starts:
+	xxmi::CacheCopyRange view;
+	if (custom_resource && FindReadBackView(custom_resource, &view))
+		return ReadBackViewRegionHash(context, buffer, view, offset, size);
 
 	// Lookup offset in fast L3 cache without any locking involved.
 	RegionHashKeyL3 level_3_cache_key{ reinterpret_cast<uint64_t>(buffer), offset, size };
@@ -222,7 +294,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 		const bool read_region = handle_info->written_unseen;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		if (custom_resource == nullptr && read_region)
-			return ReadBackRegionHash(context, buffer, level_2_cache_key, level_3_cache_key);
+			return DataCachedBufferSize(buffer) ? ReadBackRegionHash(context, buffer, level_2_cache_key, level_3_cache_key) : 0;
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
 			if (!CacheBufferData(context, buffer)) {
@@ -287,6 +359,10 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 		return 0;
 	}
 
+	xxmi::CacheCopyRange view;
+	if (custom_resource && FindReadBackView(custom_resource, &view))
+		return ReadBackViewSpatialHash(context, buffer, view, offset_x, offset_y, offset_z, cell_size);
+
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 	// Acquire HandleInfo. For dozens of thousands of handles in unordered_map, usually it's more expensive than L3 cache lookup. 
@@ -301,7 +377,7 @@ uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer
 		const bool read_region = handle_info->written_unseen;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 		if (custom_resource == nullptr && read_region)
-			return ReadBackSpatialHash(context, buffer, offset_x, offset_y, offset_z, cell_size);
+			return DataCachedBufferSize(buffer) ? ReadBackSpatialHash(context, buffer, offset_x, offset_y, offset_z, cell_size) : 0;
 		if (custom_resource == nullptr) {
 			// Stall GPU to fetch buffer data from VRAM.
 			if (!CacheBufferData(context, buffer)) {

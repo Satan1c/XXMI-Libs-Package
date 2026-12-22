@@ -426,7 +426,7 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 			src_info->stride, src_info->offset, src_info->size, dst_info->size);
 		Profiling::buffer_region_copies++;
 		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size);
+			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size, 0);
 		// Clears src_info's offset:
 		// the region lands at the start of the destination,
 		// so nothing downstream may apply it a second time.
@@ -438,7 +438,7 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 			src_info->stride, src_info->offset, src_info->size);
 		Profiling::resource_full_copies++;
 		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-			cache.custom_resource->SetHandleInfo(src_info->resource, 0, dst_info->size);
+			cache.custom_resource->SetHandleInfo(src_info->resource, 0, dst_info->size, 0);
 		state->mOrigContext1->CopyResource(dst_info->resource, src_info->resource);
 	}
 
@@ -456,7 +456,8 @@ void ResourceCopyOperation::ReferenceSource(CommandListState* state, ResourceCop
 	Profiling::resource_reference_copies++;
 
 	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-		cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size ? dst_info->size : src_info->size);
+		cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size ? dst_info->size : src_info->size,
+				src_info->offset);
 
 	dst_info->resource = src_info->resource;
 	dst_info->view = UsableRefView(&dst_target, state, src_info->view, dst_info->resource);

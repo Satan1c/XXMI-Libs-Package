@@ -325,7 +325,7 @@ public:
 	const std::wstring &Name() const override { return name; }
 	bool AddUsageFlags(const xxmi::ResourceUsageFlags &extra) override;
 	void InitializeHandleInfo(void* data, size_t data_size);
-	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size);
+	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size, size_t resolved_offset);
 	ResourceHandleInfo* GetHandleInfo() const;
 	void Substantiate(ID3D11Device *mOrigDevice, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
 	void OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const;
