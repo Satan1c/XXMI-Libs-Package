@@ -8,6 +8,7 @@
 #include <dxgi1_5.h>
 
 #include "Graphics/DirectX11/D3D11Context.h"
+#include "Core/Runtime/ScriptRuntime.h"
 #include "Graphics/DirectX11/Diagnostics/Overlay.h"
 
 
@@ -109,6 +110,9 @@ public:
 	unsigned short _interface_version = 0;
 
 private:
+	// The present pre and post lists are one pair, run in two calls of this chain.
+	PreSkips present_pre_skips;
+
 	void on_present(UINT flags, [[maybe_unused]] const DXGI_PRESENT_PARAMETERS * params = nullptr);
 	void on_finish_present(HRESULT hr, UINT flags);
 };

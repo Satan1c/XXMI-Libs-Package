@@ -23,6 +23,7 @@
 #include <optional>
 #include "Graphics/DirectX11/Commands/Override.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Graphics/DirectX11/Commands/SectionGates.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 #include "Platform/Windows/Os/cursor.h"

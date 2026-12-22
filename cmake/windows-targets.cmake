@@ -280,6 +280,9 @@ set(XXMI_D3D11_SOURCES
   "Core/Hunting/HuntingActions.cpp"
   "Core/ShaderCacheFormat.cpp"
   "Graphics/DirectX11/Shaders/ShaderCache.cpp"
+  "Core/Threading/BackgroundJobLog.cpp"
+  "Core/Threading/Threading.cpp"
+  "Graphics/DirectX11/Commands/SectionGates.cpp"
 )
 
 set(XXMI_STDCPP17_SOURCES

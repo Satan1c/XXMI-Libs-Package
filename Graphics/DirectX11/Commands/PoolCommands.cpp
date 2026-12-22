@@ -27,6 +27,13 @@
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
 #include "Core/Expressions/Expressions.h"
 
+// A pool element still loading its file is null, which an assignment from it must not copy over the destination.
+// Only meaningful after the source was resolved, since that is what starts the read.
+bool pool_source_pending(const CustomResource *element)
+{
+	return element && element->IsFileLoadPending();
+}
+
 ResourcePool::~ResourcePool()
 {
 	ResourcePoolCache::iterator i;
@@ -278,19 +285,21 @@ void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOp
 		src_name = pool_element_log_name(src, src_first, index);
 	}
 
-	element_op.src.SetCustomResource(pool_element(src.custom_resource_pool, src_first, index, false));
+	CustomResource *source = pool_element(src.custom_resource_pool, src_first, index, false);
+	element_op.src.SetCustomResource(source);
 	// Only read for its bind flags, which come from the pool's template:
 	// the real destination waits until the source is known to be copied.
 	element_op.dst.SetCustomResource(dst.custom_resource_pool->ResolvePool()->resource_template);
 	src_info.resource = element_op.src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &element_op.dst : nullptr);
 
 	// unless_null must leave the element exactly as it was,
-	// so bail before resolving it as an assignment, which postpones its expiration:
-	if (!src_info.resource && (options & ResourceCopyOptions::UNLESS_NULL)) {
-		SLOT_RANGE_LOG(state, "  %S = %s %S: source is NULL, keeping current resource\n",
-			dst_name.c_str(), copy_type_name(options), src_name.c_str());
-		if (src_info.view)
-			src_info.view->Release();
+	// so bail before resolving it as an assignment, which postpones its expiration.
+	// A source still loading its file is left out the same way:
+	const bool pending = pool_source_pending(source);
+	if (pending || (!src_info.resource && (options & ResourceCopyOptions::UNLESS_NULL))) {
+		SLOT_RANGE_LOG(state, "  %S = %s %S: source is %s, keeping current resource\n",
+			dst_name.c_str(), copy_type_name(options), src_name.c_str(), pending ? "still loading" : "NULL");
+		release_source_info(src_info);
 		return;
 	}
 

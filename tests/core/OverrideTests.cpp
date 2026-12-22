@@ -104,6 +104,10 @@ void activate_runs_the_pre_list_now_and_the_post_list_after_the_transition()
 	assert(test::OverrideProgramRuns()[1].post);
 	assert(pending_post_command_lists.empty());
 
+	// Both lists of the activation share its ledger, so their gates skip together:
+	assert(test::OverrideProgramRuns()[0].pre_skips == &key.pre_skips);
+	assert(test::OverrideProgramRuns()[1].pre_skips == &key.pre_skips);
+
 	// type=activate never restores:
 	key.UpEvent();
 	present();
@@ -187,6 +191,24 @@ void hold_activates_on_press_and_deactivates_on_release_once()
 
 	key.UpEvent();
 	assert(runs() == 2);
+}
+
+void an_activation_forgets_skips_an_earlier_one_left_unpaired()
+{
+	reset_world();
+	KeyOverride key = make_key(KeyOverrideType::HOLD, 5);
+	const int gate = 0;
+
+	key.DownEvent();
+	note_pre_skip(key.pre_skips, &gate, true);
+	key.UpEvent();
+
+	// The deactivation of this pair finds the skip its own pre run left:
+	assert(take_pre_skip(key.pre_skips, &gate));
+
+	note_pre_skip(key.pre_skips, &gate, true);
+	key.DownEvent();
+	assert(!take_pre_skip(key.pre_skips, &gate));
 }
 
 void cycle_steps_forward_wraps_and_steps_back()
@@ -556,6 +578,7 @@ int main()
 	condition_gates_activate_and_toggle_in_both_directions();
 	toggle_restores_the_saved_value_and_runs_the_post_list_now();
 	hold_activates_on_press_and_deactivates_on_release_once();
+	an_activation_forgets_skips_an_earlier_one_left_unpaired();
 	cycle_steps_forward_wraps_and_steps_back();
 	cycle_without_wrap_stops_at_both_ends();
 	a_smart_cycle_resyncs_to_the_preset_matching_reality();

@@ -40,9 +40,9 @@ std::uint64_t MonotonicMs()
 static std::vector<test::OverrideProgramRun> override_runs;
 static unsigned ini_param_uploads = 0;
 
-void RunOverrideProgram(ScriptProgram &program, const bool post)
+void RunOverrideProgram(ScriptProgram &program, const bool post, PreSkips &pre_skips)
 {
-	override_runs.push_back({.program = &program, .post = post});
+	override_runs.push_back({.program = &program, .post = post, .pre_skips = &pre_skips});
 }
 
 void UploadIniParams()

@@ -24,6 +24,7 @@
 #include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Script/Commands/CommandParsers.h"
+#include "Graphics/DirectX11/Commands/SectionGates.h"
 #include "Core/Expressions/Expressions.h"
 
 CustomResources customResources;
@@ -281,6 +282,8 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 	} while (making_progress);
 
 	Profiling::update_cto_warning(!ignore_cto_post);
+
+	BuildSectionLoadGates();
 
 	LogInfo("Command List Optimiser finished after %ums\n", GetTickCount() - start);
 	registered_command_lists.clear();

@@ -2,6 +2,7 @@
 
 #include "Graphics/DirectX11/D3D11ScriptBackend.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
+#include "Graphics/DirectX11/Commands/SectionGates.h"
 #include "Graphics/DirectX11/D3D11Context.h"
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
@@ -159,14 +160,15 @@ xxmi::d3d11::D3D11Device *xxmi::d3d11::RequireDispatchDevice(const char *caller)
 	return device;
 }
 
-void xxmi::RunOverrideProgram(ScriptProgram &program, const bool post)
+void xxmi::RunOverrideProgram(ScriptProgram &program, const bool post, xxmi::PreSkips &pre_skips)
 {
 	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
 
 	if (!device)
 		return;
 
-	RunCommandList(device, device->GetD3D11Context(), &program, nullptr, post);
+	RunCommandList(device, device->GetD3D11Context(), &program, nullptr, post,
+		xxmi::GraphicsEventType::Standalone, &pre_skips);
 }
 
 void xxmi::UploadIniParams()
@@ -405,7 +407,8 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		ID3D11Resource **resource,
 		ID3D11View *view,
 		const bool post,
-		const xxmi::GraphicsEventType event_type)
+		const xxmi::GraphicsEventType event_type,
+		xxmi::PreSkips *pre_skips)
 {
 	if (RunHasNothingToDo(context, command_list))
 		return;
@@ -422,6 +425,11 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	state.post = post;
 
 	const PendingBindsRun run(context->mPendingBinds);
+
+	// A draw's two lists pair through the draw; every other pair through the ledger its caller owns:
+	state.shared_pre_skips = call_info ? &call_info->skipped_pre_gates : pre_skips;
+
+	SetLoadGateDevice(state.mOrigDevice1);
 
 	// Every resource this run reads is resolved once,
 	// however many conditions and properties ask for it, until something binds:
@@ -462,19 +470,20 @@ void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
 	}
 
 	RunCommandListComplete(device, context, command_list,
-		call_info, resource, nullptr, post, event_type);
+		call_info, resource, nullptr, post, event_type, nullptr);
 }
 
 void RunCommandList(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
 		DrawCallInfo *call_info,
-		const bool post, const xxmi::GraphicsEventType event_type)
+		const bool post, const xxmi::GraphicsEventType event_type,
+		xxmi::PreSkips *pre_skips)
 {
 	if (call_info)
 		RunCommandListInScope(device, context, command_list, call_info, post);
 	else
-		RunCommandListComplete(device, context, command_list, nullptr, nullptr, nullptr, post, event_type);
+		RunCommandListComplete(device, context, command_list, nullptr, nullptr, nullptr, post, event_type, pre_skips);
 }
 
 void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
@@ -484,14 +493,14 @@ void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
 		bool post)
 {
 	RunCommandListComplete(device, context, command_list,
-			nullptr, resource, nullptr, post, xxmi::GraphicsEventType::Resource);
+			nullptr, resource, nullptr, post, xxmi::GraphicsEventType::Resource, nullptr);
 }
 
 void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,
 		ID3D11View *view,
-		bool post)
+		bool post, xxmi::PreSkips &pre_skips)
 {
 	ID3D11Resource *res = nullptr;
 
@@ -503,7 +512,7 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 		view->GetResource(&res);
 
 	RunCommandListComplete(device, context, command_list,
-			nullptr, &res, view, post, xxmi::GraphicsEventType::ClearView);
+			nullptr, &res, view, post, xxmi::GraphicsEventType::ClearView, &pre_skips);
 
 	if (res)
 		res->Release();

@@ -1,15 +1,43 @@
 #pragma once
 
 #include <algorithm>
+#include <vector>
 #include <cstdint>
 #include "Common/GraphicsEvent.h"
 #include <string>
 #include <memory>
 #include <cstddef>
 #include <forward_list>
-#include <vector>
 #include "Core/Commands/ScriptCommand.h"
 #include "Core/Variables/Variables.h"
+
+namespace xxmi {
+
+// The gates that skipped a pre run, one entry per skipped run, for the post list of the same pair to skip as well.
+// The caller that runs the pair owns the ledger (a draw, a swap chain, a key override or a hook's stack),
+// so another pair, thread or context never sees its entries.
+using PreSkips = std::vector<const void*>;
+
+// A gate can run a section's pre list more than once in one pair, and its readiness can change between the runs.
+// Each skipped run is one entry, so the post list skips as many runs as the pre list did.
+inline void note_pre_skip(PreSkips &skips, const void *gate, const bool skipped)
+{
+	if (skipped)
+		skips.push_back(gate);
+}
+
+inline bool take_pre_skip(PreSkips &skips, const void *gate)
+{
+	const auto found = std::find(skips.begin(), skips.end(), gate);
+
+	if (found == skips.end())
+		return false;
+
+	skips.erase(found);
+	return true;
+}
+
+}
 
 class FPSCounter
 {
@@ -65,6 +93,23 @@ inline float FPSCounter::GetFPS() const
 
 namespace xxmi {
 
+class ExecutionContext;
+
+// Lets a backend hold a program back until what it depends on is ready,
+// without the runtime knowing what that is.
+class LoadGate {
+public:
+	virtual ~LoadGate() = default;
+
+	// Called for each run of the program the gate is attached to, with that run's context;
+	// false skips the whole run.
+	virtual bool Allows(ExecutionContext &context, bool post) = 0;
+};
+
+}
+
+namespace xxmi {
+
 class ExecutionContext {
 public:
 	explicit ExecutionContext(const GraphicsEvent event = {}) : event(event) {}
@@ -95,6 +140,57 @@ public:
 	bool aborted = false;
 	int recursion = 0;
 	int extra_indent = 0;
+
+	// Points at the ledger of the pre/post pair this run belongs to when the caller that runs the pair owns one.
+	// Without one, the run keeps its own, which is right for lists run together in one context.
+	PreSkips *shared_pre_skips = nullptr;
+
+	PreSkips &pre_skips() { return shared_pre_skips ? *shared_pre_skips : own_pre_skips; }
+
+private:
+	PreSkips own_pre_skips;
+};
+
+}
+
+namespace xxmi {
+
+// A load gate whose post list skips exactly the runs its pre list skipped,
+// so that the two lists of a section both run or both skip, whenever the files finish loading in between.
+// The skips live in the run's pair ledger, not in the gate.
+class PairedLoadGate : public LoadGate {
+public:
+	explicit PairedLoadGate(const bool has_pre) :
+		has_pre(has_pre)
+	{}
+
+	bool Allows(ExecutionContext &context, const bool post) final
+	{
+		PreSkips &skips = context.pre_skips();
+
+		// A shader regex can link a pre list into a section whose gate was built without one,
+		// so the ledger is asked first:
+		if (post) {
+			if (take_pre_skip(skips, this))
+				return false;
+
+			if (has_pre)
+				return true;
+		}
+
+		const bool ready = IsReady(context);
+
+		if (!post)
+			note_pre_skip(skips, this, !ready);
+
+		return ready;
+	}
+
+protected:
+	virtual bool IsReady(ExecutionContext &context) = 0;
+
+private:
+	bool has_pre;
 };
 
 }
@@ -132,6 +228,7 @@ ScriptProgram &BranchForPhase(const ExecutionContext &context, ScriptProgram &pr
 // and the host tests link the stubs in tests/support/RuntimeBackendStubs.cpp.
 
 
+
 // Lets GCC and Clang check the arguments against a printf-style format;
 // MSVC has no equivalent attribute and skips it.
 #if defined(__GNUC__) || defined(__clang__)
@@ -158,7 +255,8 @@ std::uint64_t MonotonicMs();
 
 // Runs a command list on the immediate context,
 // of the device that is dispatching overrides.
-void RunOverrideProgram(ScriptProgram &program, bool post);
+// The pre and post runs of one override pass the same ledger, which its gates skip through.
+void RunOverrideProgram(ScriptProgram &program, bool post, PreSkips &pre_skips);
 
 // Writes the ini params to the GPU after an override changed them.
 void UploadIniParams();
@@ -196,6 +294,9 @@ public:
 	unsigned profiling_generation = 0;
 
 	bool runtime_populated = false;
+
+	// Shared, because a program is copied by value in places (key overrides):
+	std::shared_ptr<LoadGate> load_gate;
 
 	void clear();
 

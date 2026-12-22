@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "float.h"
 
+#include <mutex>
 #include <stdexcept>
 
 using namespace std;
@@ -14,6 +15,17 @@ using namespace std;
 #define UCOUNTOF(...) static_cast<unsigned>(_countof(__VA_ARGS__))
 
 static unordered_map<string, vector<DWORD>> codeBin;
+
+// The disassembler fills codeBin whenever a round trip fails,
+// and it runs on the background worker as well as the render thread.
+static mutex codeBinMutex;
+
+static void store_code_bin(const string &key, const vector<DWORD> &code)
+{
+	const lock_guard<mutex> lock(codeBinMutex);
+
+	codeBin[key] = code;
+}
 
 static DWORD strToDWORD(string s)
 {
@@ -180,6 +192,7 @@ void writeLUT()
 	if (!f)
 		return;
 
+	const lock_guard<mutex> lock(codeBinMutex);
 	for (unordered_map<string, vector<DWORD>>::iterator it = codeBin.begin(); it != codeBin.end(); ++it) {
 		fputs(it->first.c_str(), f);
 		fputs(":->", f);
@@ -2477,17 +2490,17 @@ static string assembleAndCompare(string s, vector<DWORD> v)
 			} else {
 				s2 = s;
 				s2.append(" orig");
-				codeBin[s2] = v;
+				store_code_bin(s2, v);
 				s2 = s;
 				s2.append(" fail");
-				codeBin[s2] = v2;
+				store_code_bin(s2, v2);
 			}
 		}
 	} else {
 		if (s != "undecipherable custom data") {
 			s2 = "!missing ";
 			s2.append(s);
-			codeBin[s2] = v;
+			store_code_bin(s2, v);
 		}
 	}
 	string ret = "";

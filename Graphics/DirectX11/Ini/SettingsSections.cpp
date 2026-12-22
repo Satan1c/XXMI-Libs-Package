@@ -130,6 +130,19 @@ static void LoadShaderCacheReadAhead()
 	G->shaders.SHADER_CACHE_READ_AHEAD = clamped;
 }
 
+// An unparsable value is warned about by the getter and reads as the default.
+static void LoadAsyncFrameBudget()
+{
+	int async_frame_budget = GetIniInt(L"Rendering", L"async_frame_budget", 0, nullptr);
+
+	if (async_frame_budget < 0) {
+		IniWarning("async_frame_budget: %d is negative, using 0 (unlimited)\n", async_frame_budget);
+		async_frame_budget = 0;
+	}
+
+	G->async_apply_budget.set_limit(static_cast<unsigned>(async_frame_budget));
+}
+
 // What the user wrote in cache_resource_data, kept apart from the types region hashing adds on top.
 static DataCacheBindFlags user_cache_resource_data = DataCacheBindFlags::INVALID;
 
@@ -170,6 +183,10 @@ void LoadRenderingGlobals()
 	G->resources.track_region_hashes = GetIniBool(L"Rendering", L"track_region_hashes", false, nullptr);
 	// The buffer types region hashing needs in RAM are only known once every command list is parsed.
 	ClearRegionHashTypes();
+
+	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
+
+	LoadAsyncFrameBudget();
 
 	G->resources.track_implicit_index_buffers = GetIniBool(L"Rendering", L"track_implicit_index_buffers", false, nullptr);
 	G->resources.allow_buffer_resize = GetIniBool(L"Rendering", L"allow_buffer_resize", true, nullptr);

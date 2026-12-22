@@ -30,5 +30,5 @@ See [Limits](../../scripting/ini/expressions/limits.md) for the exact values.
 | `Cannot open log file, logging disabled` | The log file cannot be created, and nothing is logged to it. The message has the file name and `errno`. Check the folder permissions. |
 | `Shader file name does not start with a hash: <file>` | A shader file is named incorrectly. Start the name with the shader hash. |
 | `WARNING: Shader slot out of range (valid slots are 0-<last>), reading as not declared` | A shader declaration query names a slot that does not exist, and it reads as `-1`. This warning is logged once. |
-| `Cannot determine the size of custom buffer file <file> (or it is over 4GiB)` | The file is over 4 GiB or unreadable. Use a smaller file and check that it opens. |
+| `Error reading custom buffer from file <file>` | The file is over 4 GiB, does not fit in the free memory, or the read failed. Use a smaller file, or check that the file can be read. |
 | `A Region or buffer offset reaches past the cached data of its source, so the hash region is cut to what is cached` | A hashed region is larger than the data available. Reduce the offset or size. This warning is logged once. |

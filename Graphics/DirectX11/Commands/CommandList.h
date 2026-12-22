@@ -3,6 +3,7 @@
 #include "Graphics/DirectX11/D3D11Objects.h"
 #include <memory>
 #include <array>
+#include <span>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -22,6 +23,7 @@
 #include "Core/PoolIndex.h"
 #include "Core/Values.h"
 #include "Core/State/CoreState.h"
+#include "Core/Threading/Threading.h"
 #include "Core/Commands/ScriptCommands.h"
 #include "Core/Commands/ResourceCommands.h"
 #include "Core/Expressions/Expressions.h"
@@ -288,6 +290,23 @@ public:
 
 class CustomResourcePool;
 
+// What a background read of a custom resource's file produced.
+struct LoadedResourceFile {
+	HRESULT hr = E_FAIL;
+	bool open_failed = false;
+	std::vector<uint8_t> data;
+};
+using CustomResourceFileReads = xxmi::core::PendingGroup<LoadedResourceFile>;
+
+// The reads of the files of one mod's buffers, or of its textures, that become ready together.
+// The jobs capture the group, so they outlive a reload that drops the resources.
+struct CustomResourceFileGroup {
+	explicit CustomResourceFileGroup(std::vector<wstring> names) : filenames(std::move(names)), reads(filenames.size()) {}
+
+	std::vector<wstring> filenames;
+	CustomResourceFileReads reads;
+};
+
 class CustomResource : public xxmi::BackendResource
 {
 public:
@@ -319,10 +338,20 @@ public:
 	CustomResourceDesc ini_desc;
 	bool substantiated;
 
+	// The background reads (async_resource_load) this resource's file belongs to, and its place in them.
+	// Dropping the group orphans its jobs, which then complete into nobody.
+	// file_requested is set once this resource has joined the reads, whoever posted them.
+	std::shared_ptr<CustomResourceFileGroup> file_group;
+	size_t file_group_index = 0;
+	bool file_requested = false;
+
 	CustomResource();
 	~CustomResource();
 
+	bool IsBuffer() const;
 	DXGI_FORMAT OverrideFormat() const { return static_cast<DXGI_FORMAT>(ini_desc.override_format); }
+	// A failed read ends it too, so a missing file is not pending:
+	bool IsFileLoadPending() const { return file_requested; }
 	bool AddFlags(D3D11_BIND_FLAG extra_bind_flags, D3D11_RESOURCE_MISC_FLAG extra_misc_flags, bool recursive = true);
 	xxmi::ResourceUsageFlags UsageFlags() const override;
 	const std::wstring &Name() const override { return name; }
@@ -331,6 +360,7 @@ public:
 	void SetHandleInfo(ID3D11Resource* source, size_t offset, size_t data_size, size_t resolved_offset);
 	ResourceHandleInfo* GetHandleInfo() const;
 	void Substantiate(ID3D11Device *mOrigDevice, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
+	bool AdvanceFileLoad(ID3D11Device *mOrigDevice1, D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
 	void OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const;
 	void OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc) const;
 	void OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc) const;
@@ -341,10 +371,14 @@ public:
 	void expire(ID3D11Device *mOrigDevice1, ID3D11DeviceContext *mOrigContext1);
 
 private:
-	bool HasPNGsRGBChunk(wstring filename);
-	DirectX::WIC_LOADER_FLAGS GetWICFlags(wstring filename);
+	bool HasPNGsRGBChunk(std::span<const uint8_t> data);
+	DirectX::WIC_LOADER_FLAGS GetWICFlags(std::span<const uint8_t> data);
 	DirectX::DDS_LOADER_FLAGS GetDDSFlags() const;
-	void LoadFromFile(ID3D11Device *mOrigDevice);
+	void LoadFromFile(ID3D11Device *mOrigDevice, std::vector<uint8_t> *preread = nullptr);
+	void StartFileRead();
+	void FinishFileRead(ID3D11Device *mOrigDevice);
+	void CreateBufferFromData(ID3D11Device *mOrigDevice, const std::vector<uint8_t> &data);
+	void SubstantiateLoadedBuffer(ID3D11Device *mOrigDevice, const void *buf, DWORD size);
 	void LoadBufferFromFile(ID3D11Device *mOrigDevice);
 	void SubstantiateIniBuffer(ID3D11Device *mOrigDevice);
 	void SubstantiateBuffer(ID3D11Device *mOrigDevice, const void *buf, DWORD size);
@@ -352,6 +386,9 @@ private:
 	void SubstantiateTexture2D(ID3D11Device *mOrigDevice);
 	void SubstantiateTexture3D(ID3D11Device *mOrigDevice);
 };
+
+// Makes the resources' file reads land together; the group holds filenames, not resources.
+void group_custom_resource_reads(const std::vector<CustomResource*> &members);
 
 typedef std::unordered_map<std::wstring, class CustomResource> CustomResources;
 extern CustomResources customResources;
@@ -431,6 +468,7 @@ public:
 	CustomResource* GetResource(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	CommandListVariable* GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	size_t GetPoolSize();
+	bool MayHavePendingFile(int first, unsigned count);
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index);
 
 	bool SetSourcePool(CustomResourcePool* source);
@@ -880,6 +918,7 @@ public:
 
 	void run(xxmi::ExecutionContext &context) override;
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
+	bool UsesSlotOps() const;
 
 private:
 	// One cached view per slot for binds that need a view of the slot's
@@ -889,7 +928,6 @@ private:
 	// single slot operation per slot and only shares the bind call:
 	std::vector<std::unique_ptr<ResourceCopyOperation>> slot_ops;
 
-	bool UsesSlotOps() const;
 	ResourceCopyOperation* SlotOp(unsigned index, unsigned slot);
 	void RunBind(CommandListState *state, unsigned first, unsigned count, int pool_first);
 	void RunFetch(CommandListState *state, unsigned first, unsigned count, int pool_first);
