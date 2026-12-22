@@ -1,6 +1,6 @@
 # Deprecated and removed features
 
-This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer reads, ignores or has a newer form for.
+This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer reads, ignores, has a newer form for, or handles differently from upstream XXMI-Libs.
 
 ## Removed
 
@@ -62,6 +62,15 @@ x = oD
 ```
 
 In the shader, `asint(IniParams[0].x) == asint(-0.0)` means that no depth buffer is bound.
+
+## Changed behavior
+
+Compared with upstream XXMI-Libs:
+
+| What | Change | Who is affected | What to do |
+|---|---|---|---|
+| `[Rendering] cache_resource_data = all` | Also caches shader resource and unordered access buffers. | Files that set `all`. More buffers are held in RAM, and their `Map` calls go through a CPU copy. | To keep the old set, use `vertex_buffer index_buffer constant_buffer`. See [resource data cache](../../graphics/dx11/resource-data-cache.md). |
+| `[Rendering] track_region_hashes = 1` | No longer always caches constant buffers. They are cached when a loaded INI file hashes or stores one, or a custom resource. | No mod has to change. `->HashRegion()`, `->SpatialHash()` and `Store` are the only readers of cached constant buffers. | Nothing |
 
 ## Example
 
