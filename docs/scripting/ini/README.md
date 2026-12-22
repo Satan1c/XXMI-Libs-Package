@@ -12,3 +12,4 @@
 * [Pools](pools/README.md) — indexed storage for resources and variables
 * [Input Layouts](input-layouts/README.md) — vertex input layout overrides
 * [Examples](examples/README.md) — practical scripts combining the extensions above
+* [Deprecated and Removed Features](deprecated.md): INI lines that are old, ignored or removed

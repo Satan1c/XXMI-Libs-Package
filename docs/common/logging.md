@@ -35,6 +35,7 @@ Set these keys in the `[Logging]` section of `d3dx.ini`:
 
 The defaults are the values used when a key is absent.
 The sample `d3dx.ini` sets `log_level` to `disabled` and `show_warnings` to `0`.
+[Deprecated and removed features](../scripting/ini/deprecated.md) lists old and removed `[Logging]` keys.
 
 To write the info level without buffering:
 

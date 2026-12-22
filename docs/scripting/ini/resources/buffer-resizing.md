@@ -70,6 +70,8 @@ For backward compatibility with older mods, a `[TextureOverride]` section contai
 
 Explicit buffer resizing takes precedence over this legacy fallback.
 
+See [Deprecated and Removed Features](../deprecated.md) for other old forms.
+
 ### Disabling buffer resizing
 
 Set `allow_buffer_resize = 0` in `[Rendering]` to disable both explicit buffer resizing and legacy `VertexLimitRaise` behavior.

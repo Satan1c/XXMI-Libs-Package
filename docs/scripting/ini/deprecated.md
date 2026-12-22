@@ -1,0 +1,81 @@
+# Deprecated and removed features
+
+This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer reads, ignores or has a newer form for.
+
+## Removed
+
+XXMI does not read these keys. A line that is left in the file is ignored without a warning. Delete it.
+
+| Section | Key | What it did | Use instead |
+|---|---|---|---|
+| `[Logging]` | `dump_all_profiles` | Nothing. The value was never used. | Nothing |
+| `[Device]` | `allow_windowcommands` | Nothing. The value was never used. | Nothing |
+| `[Device]` | `filter_refresh_rate` | Nothing. The values were never used. | Nothing. `refresh_rate` is a separate setting, not a replacement. |
+| `[Hunting]` | `tune_enable` | Nothing. The value was never used. | Nothing |
+| `[Hunting]` | `tune_step` | Set the step for the tune keys below. | Nothing |
+| `[Hunting]` | `tune1_up`, `tune1_down` to `tune4_up`, `tune4_down` | Changed a number and logged it. Nothing else read the number. | Nothing |
+
+## Accepted but ignored
+
+These lines load without a warning and have no effect. This was already so in upstream XXMI-Libs.
+
+| Where | Line | Notes |
+|---|---|---|
+| Whole section | `[Stereo]`, `[Profile]`, `[ConvergenceMap]` | No key in these sections is read. |
+| Expressions | `sli`, `stereo_active`, `stereo_available` | Always `0`. A condition that needs one of them is never true. |
+| `[Hunting]` | `marking_mode = mono` | The selected shader is not highlighted. Use `skip`, `pink` or `original`. |
+| `[Hunting]` | `mark_snapshot` | Use `mono_snapshot` in `marking_actions`. |
+| `[Hunting]` | `take_screenshot` | No key is bound. |
+| `[Rendering]` | `storage_directory` | Nothing is written there. |
+| Resource copy | `mono` option | The copy works as it does without the option. |
+| `analyse_options` | `mono` | Frame analysis always dumps in mono. |
+| `analyse_options` | `log` | The log is always written. |
+
+## Old forms that still work
+
+| Old form | Preferred form | Notes |
+|---|---|---|
+| `[Logging] calls = 1` | `log_level = info` | `calls` and `debug` are read only when `log_level` is missing or has an unknown value. See [logging](../../common/logging.md). |
+| `[Logging] calls = 1` with `debug = 1` | `log_level = debug` | `debug = 1` without `calls = 1` does nothing. |
+| `[ShaderOverride] depth_filter = depth_active` or `depth_inactive` | `x = oD`, then test it in the shader | Still filters, and shows an overlay notice. The new form needs a shader edit, see below. |
+| `[ShaderOverride] disable_scissor = 1` | `Run = BuiltInCustomShaderDisableScissorClipping` | |
+| `[ShaderOverride] disable_scissor = 0` | `Run = BuiltInCustomShaderEnableScissorClipping` | |
+| `VertexLimitRaise` in a `[TextureOverride]` section name | `override_vertex_count` with `override_byte_stride` | See [buffer resizing](resources/buffer-resizing.md#legacy-vertexlimitraise-behavior). |
+| `analyse_options = dump_rt_jps` | `dump_rt jps` | |
+| `analyse_options = dump_rt_dds` | `dump_rt dds buf` | |
+| `analyse_options = dump_depth_jps` | `dump_depth jps` | The code marks this as not working yet. |
+| `analyse_options = dump_depth_dds` | `dump_depth dds buf` | |
+| `analyse_options = dump_tex_jps` | `dump_tex jps` | |
+| `analyse_options = dump_tex_dds` | `dump_tex dds buf` | |
+| `analyse_options = dump_cb_txt` | `dump_cb txt` | |
+| `analyse_options = dump_vb_txt` | `dump_vb txt` | |
+| `analyse_options = dump_ib_txt` | `dump_ib txt` | |
+
+See [frame analysis](../../graphics/dx11/frame-analysis.md) for the other options.
+
+To replace `depth_filter`, pass the depth slot to the shader:
+
+```ini
+[ShaderOverrideExample]
+hash = 0123456789abcdef
+x = oD
+```
+
+In the shader, `asint(IniParams[0].x) == asint(-0.0)` means that no depth buffer is bound.
+
+## Example
+
+Before:
+
+```ini
+[Logging]
+calls = 1
+debug = 1
+```
+
+After:
+
+```ini
+[Logging]
+log_level = debug
+```

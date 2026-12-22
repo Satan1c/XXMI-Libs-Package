@@ -9,6 +9,7 @@
   - [key-bindings.md](common/key-bindings.md): `[Key*]` and `[Preset*]` sections.
   - [persistent-variables.md](common/persistent-variables.md): values kept across game restarts.
 - [scripting/ini/](scripting/ini/): the INI language.
+  - [deprecated.md](scripting/ini/deprecated.md): old, ignored and removed INI lines.
 - [graphics/dx11/](graphics/dx11/): DirectX 11 specific pages.
   - [frame-analysis.md](graphics/dx11/frame-analysis.md): dumping the resources of one frame.
   - [overlay.md](graphics/dx11/overlay.md): notices and the hunting display.

@@ -58,6 +58,7 @@ These options are accepted, but their effects are not documented on this page ye
 
 Legacy combined values are also accepted: `dump_rt_jps`, `dump_rt_dds`, `dump_depth_jps`, `dump_depth_dds`, `dump_tex_jps`, `dump_tex_dds`, `dump_cb_txt`, `dump_vb_txt` and `dump_ib_txt`.
 The code marks `dump_depth_jps` as not working yet.
+[Deprecated and removed features](../../scripting/ini/deprecated.md#old-forms-that-still-work) lists the newer forms.
 
 - `analyse_options` in a command list accepts unknown words with a warning. The command is still accepted.
 
