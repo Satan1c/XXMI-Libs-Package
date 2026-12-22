@@ -24,7 +24,7 @@
 
 void PresetCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	const CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -34,7 +34,7 @@ void PresetCommand::run(xxmi::ExecutionContext &context)
 		preset->Trigger(this);
 }
 
-static UINT get_vertex_count_from_current_vb(ID3D11DeviceContext* mOrigContext1)
+static UINT get_vertex_count_from_current_vb(xxmi::d3d11::D3D11StateTracker &tracker)
 {
 	ID3D11Buffer* vb;
 	D3D11_BUFFER_DESC desc;
@@ -51,29 +51,27 @@ static UINT get_vertex_count_from_current_vb(ID3D11DeviceContext* mOrigContext1)
 	//
 	// Let's just keep this simple and fast,
 	// and if a game comes along that doesn't work with this the modder can always specify the vertex count manually.
-	mOrigContext1->IAGetVertexBuffers(0, 1, &vb, &stride, &offset);
+	tracker.VertexBuffers(0, 1, &vb, &stride, &offset);
 	if (!vb)
 		return 0;
 
 	vb->GetDesc(&desc);
-	vb->Release();
 
 	return (desc.ByteWidth - offset) / stride;
 }
 
-static UINT get_index_count_from_current_ib(ID3D11DeviceContext *mOrigContext1)
+static UINT get_index_count_from_current_ib(xxmi::d3d11::D3D11StateTracker &tracker)
 {
-	ID3D11Buffer *ib;
+	const xxmi::d3d11::IndexBufferBinding index = tracker.IndexBuffer();
+	ID3D11Buffer *ib = index.buffer;
 	D3D11_BUFFER_DESC desc;
-	DXGI_FORMAT format;
-	UINT offset;
+	const DXGI_FORMAT format = index.format;
+	const UINT offset = index.offset;
 
-	mOrigContext1->IAGetIndexBuffer(&ib, &format, &offset);
 	if (!ib)
 		return 0;
 
 	ib->GetDesc(&desc);
-	ib->Release();
 
 	switch(format) {
 		case DXGI_FORMAT_R16_UINT:
@@ -118,7 +116,7 @@ void DrawCommand::eval_args(int nargs, INT result[5], CommandListState *state)
 
 void DrawCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	xxmi::d3d11::D3D11Context *mContext = state->mContext;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
@@ -142,8 +140,6 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 
 	// Ensure IniParams are visible:
 	FlushD3D11ScriptState(state);
-
-	FlushD3D11ScriptSlots(state);
 
 	Profiling::injected_draw_calls++;
 
@@ -246,7 +242,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 			}
 			break;
 		case DrawCommandType::AUTO_VERTEX_COUNT:
-			auto_count = get_vertex_count_from_current_vb(mOrigContext1);
+			auto_count = get_vertex_count_from_current_vb(mContext->mTracker);
 			COMMAND_LIST_LOG(state, "[%S] draw = auto -> Draw(%u, 0)\n", ini_section.c_str(), auto_count);
 			if (auto_count)
 				mOrigContext1->Draw(auto_count, 0);
@@ -254,7 +250,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				COMMAND_LIST_LOG(state, "  Unable to determine vertex count\n");
 			break;
 		case DrawCommandType::AUTO_INDEX_COUNT:
-			auto_count = get_index_count_from_current_ib(mOrigContext1);
+			auto_count = get_index_count_from_current_ib(mContext->mTracker);
 			COMMAND_LIST_LOG(state, "[%S] drawindexed = auto -> DrawIndexed(%u, 0, 0)\n", ini_section.c_str(), auto_count);
 			if (auto_count)
 				mOrigContext1->DrawIndexed(auto_count, 0, 0);
@@ -266,7 +262,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				COMMAND_LIST_LOG(state, "[%S] drawindexedinstanced = auto -> NO ACTIVE DRAW CALL\n", ini_section.c_str());
 				break;
 			}
-			auto_count = get_index_count_from_current_ib(mOrigContext1);
+			auto_count = get_index_count_from_current_ib(mContext->mTracker);
 			COMMAND_LIST_LOG(state, "[%S] drawindexedinstanced = auto -> DrawIndexedInstanced(%u, %u, 0, 0, %u)\n", ini_section.c_str(), auto_count, info->InstanceCount, info->FirstInstance);
 			if (auto_count)
 				mOrigContext1->DrawIndexedInstanced(auto_count, info->InstanceCount, 0, 0, info->FirstInstance);
@@ -296,6 +292,29 @@ struct saved_shader_inst
 	}
 };
 
+// The tracker keeps no class instances, so a shader bound with some is read from D3D itself:
+template <class Shader,
+	void (__stdcall ID3D11DeviceContext::*Get)(Shader **, ID3D11ClassInstance **, UINT *)>
+static void save_shader(D3D11StateTracker &tracker, const Stage stage, Shader **saved, saved_shader_inst *inst)
+{
+	if (tracker.HasClassInstances(stage)) {
+		(tracker.Context()->*Get)(saved, inst->instances, &inst->num_instances);
+		return;
+	}
+
+	*saved = static_cast<Shader *>(tracker.Shader(stage));
+	if (*saved)
+		(*saved)->AddRef();
+}
+
+template <class Shader,
+	void (__stdcall ID3D11DeviceContext::*Set)(Shader *, ID3D11ClassInstance *const *, UINT)>
+static void bind_shader(D3D11StateTracker &tracker, const Stage stage, Shader *shader, ID3D11ClassInstance *const *instances, const UINT num_instances)
+{
+	(tracker.Context()->*Set)(shader, instances, num_instances);
+	tracker.RecordShader(stage, shader, num_instances);
+}
+
 static constexpr UINT num_sampler = D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT;
 
 // What a custom shader run replaces, kept so that it can be put back afterwards.
@@ -321,108 +340,140 @@ struct SavedCustomShaderState
 	ID3D11SamplerState *sampler_states[D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
 };
 
-static void bind_custom_shaders(CustomShader &shader, ID3D11DeviceContext *context, SavedCustomShaderState &saved)
+static void bind_custom_shaders(CustomShader &shader, D3D11StateTracker &tracker, SavedCustomShaderState &saved)
 {
 	if (shader.vs_override) {
-		context->VSGetShader(&saved.vs, saved.vs_inst.instances, &saved.vs_inst.num_instances);
-		context->VSSetShader(shader.vs, nullptr, 0);
+		save_shader<ID3D11VertexShader, &ID3D11DeviceContext::VSGetShader>(tracker, Stage::VS, &saved.vs, &saved.vs_inst);
+		bind_shader<ID3D11VertexShader, &ID3D11DeviceContext::VSSetShader>(tracker, Stage::VS, shader.vs, nullptr, 0);
 	}
 
 	if (shader.hs_override) {
-		context->HSGetShader(&saved.hs, saved.hs_inst.instances, &saved.hs_inst.num_instances);
-		context->HSSetShader(shader.hs, nullptr, 0);
+		save_shader<ID3D11HullShader, &ID3D11DeviceContext::HSGetShader>(tracker, Stage::HS, &saved.hs, &saved.hs_inst);
+		bind_shader<ID3D11HullShader, &ID3D11DeviceContext::HSSetShader>(tracker, Stage::HS, shader.hs, nullptr, 0);
 	}
 
 	if (shader.ds_override) {
-		context->DSGetShader(&saved.ds, saved.ds_inst.instances, &saved.ds_inst.num_instances);
-		context->DSSetShader(shader.ds, nullptr, 0);
+		save_shader<ID3D11DomainShader, &ID3D11DeviceContext::DSGetShader>(tracker, Stage::DS, &saved.ds, &saved.ds_inst);
+		bind_shader<ID3D11DomainShader, &ID3D11DeviceContext::DSSetShader>(tracker, Stage::DS, shader.ds, nullptr, 0);
 	}
 
 	if (shader.gs_override) {
-		context->GSGetShader(&saved.gs, saved.gs_inst.instances, &saved.gs_inst.num_instances);
-		context->GSSetShader(shader.gs, nullptr, 0);
+		save_shader<ID3D11GeometryShader, &ID3D11DeviceContext::GSGetShader>(tracker, Stage::GS, &saved.gs, &saved.gs_inst);
+		bind_shader<ID3D11GeometryShader, &ID3D11DeviceContext::GSSetShader>(tracker, Stage::GS, shader.gs, nullptr, 0);
 	}
 
 	if (shader.ps_override) {
-		context->PSGetShader(&saved.ps, saved.ps_inst.instances, &saved.ps_inst.num_instances);
-		context->PSSetShader(shader.ps, nullptr, 0);
+		save_shader<ID3D11PixelShader, &ID3D11DeviceContext::PSGetShader>(tracker, Stage::PS, &saved.ps, &saved.ps_inst);
+		bind_shader<ID3D11PixelShader, &ID3D11DeviceContext::PSSetShader>(tracker, Stage::PS, shader.ps, nullptr, 0);
 	}
 
 	if (shader.cs_override) {
-		context->CSGetShader(&saved.cs, saved.cs_inst.instances, &saved.cs_inst.num_instances);
-		context->CSSetShader(shader.cs, nullptr, 0);
+		save_shader<ID3D11ComputeShader, &ID3D11DeviceContext::CSGetShader>(tracker, Stage::CS, &saved.cs, &saved.cs_inst);
+		bind_shader<ID3D11ComputeShader, &ID3D11DeviceContext::CSSetShader>(tracker, Stage::CS, shader.cs, nullptr, 0);
 	}
 }
 
-static void bind_custom_states(CustomShader &shader, ID3D11Device *device,
+static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker, ID3D11Device *device,
 		ID3D11DeviceContext *context, SavedCustomShaderState &saved)
 {
 	if (shader.blend_override) {
-		context->OMGetBlendState(&saved.blend, saved.blend_factor, &saved.sample_mask);
+		xxmi::d3d11::BlendBinding blend = tracker.BlendState();
+
+		saved.blend = blend.state;
+		std::copy_n(blend.factor, 4, saved.blend_factor);
+		saved.sample_mask = blend.sample_mask;
+
+		if (saved.blend)
+			saved.blend->AddRef();
 		shader.merge_blend_states(saved.blend, saved.blend_factor, saved.sample_mask, device);
 		context->OMSetBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
+		tracker.RecordBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
 	}
 
 	if (shader.depth_stencil_override) {
-		context->OMGetDepthStencilState(&saved.depth_stencil, &saved.stencil_ref);
+		const xxmi::d3d11::DepthStencilBinding depth_stencil = tracker.DepthStencilState();
+
+		saved.depth_stencil = depth_stencil.state;
+		saved.stencil_ref = depth_stencil.stencil_ref;
+
+		if (saved.depth_stencil)
+			saved.depth_stencil->AddRef();
 		shader.merge_depth_stencil_states(saved.depth_stencil, saved.stencil_ref, device);
 		context->OMSetDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
+		tracker.RecordDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
 	}
 
 	if (shader.rs_override) {
-		context->RSGetState(&saved.rs);
+		saved.rs = tracker.RasterizerState();
+
+		if (saved.rs)
+			saved.rs->AddRef();
 		shader.merge_rasterizer_states(saved.rs, device);
 		context->RSSetState(shader.rs_state);
+		tracker.RecordRasterizerState(shader.rs_state);
 	}
 
 	if (shader.topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
-		context->IAGetPrimitiveTopology(&saved.topology);
+		saved.topology = tracker.Topology();
 		context->IASetPrimitiveTopology(shader.topology);
+		tracker.RecordTopology(shader.topology);
 	}
 
 	if (shader.sampler_override) {
-		context->PSGetSamplers(0, num_sampler, saved.sampler_states);
+		tracker.Samplers(Stage::PS, 0, num_sampler, saved.sampler_states);
+		add_ref_slots(saved.sampler_states, num_sampler);
 		context->PSSetSamplers(0, 1, &shader.sampler_state); //just one slot for the moment TODO: allow more via *.ini file
+		tracker.RecordSamplers(Stage::PS, 0, 1, &shader.sampler_state);
 	}
 }
 
-static void restore_shaders(CustomShader &shader, ID3D11DeviceContext *context, SavedCustomShaderState &saved)
+static void restore_shaders(CustomShader &shader, D3D11StateTracker &tracker, SavedCustomShaderState &saved)
 {
 	if (shader.vs_override)
-		context->VSSetShader(saved.vs, saved.vs_inst.instances, saved.vs_inst.num_instances);
+		bind_shader<ID3D11VertexShader, &ID3D11DeviceContext::VSSetShader>(tracker, Stage::VS, saved.vs, saved.vs_inst.instances, saved.vs_inst.num_instances);
 
 	if (shader.hs_override)
-		context->HSSetShader(saved.hs, saved.hs_inst.instances, saved.hs_inst.num_instances);
+		bind_shader<ID3D11HullShader, &ID3D11DeviceContext::HSSetShader>(tracker, Stage::HS, saved.hs, saved.hs_inst.instances, saved.hs_inst.num_instances);
 
 	if (shader.ds_override)
-		context->DSSetShader(saved.ds, saved.ds_inst.instances, saved.ds_inst.num_instances);
+		bind_shader<ID3D11DomainShader, &ID3D11DeviceContext::DSSetShader>(tracker, Stage::DS, saved.ds, saved.ds_inst.instances, saved.ds_inst.num_instances);
 
 	if (shader.gs_override)
-		context->GSSetShader(saved.gs, saved.gs_inst.instances, saved.gs_inst.num_instances);
+		bind_shader<ID3D11GeometryShader, &ID3D11DeviceContext::GSSetShader>(tracker, Stage::GS, saved.gs, saved.gs_inst.instances, saved.gs_inst.num_instances);
 
 	if (shader.ps_override)
-		context->PSSetShader(saved.ps, saved.ps_inst.instances, saved.ps_inst.num_instances);
+		bind_shader<ID3D11PixelShader, &ID3D11DeviceContext::PSSetShader>(tracker, Stage::PS, saved.ps, saved.ps_inst.instances, saved.ps_inst.num_instances);
 
 	if (shader.cs_override)
-		context->CSSetShader(saved.cs, saved.cs_inst.instances, saved.cs_inst.num_instances);
+		bind_shader<ID3D11ComputeShader, &ID3D11DeviceContext::CSSetShader>(tracker, Stage::CS, saved.cs, saved.cs_inst.instances, saved.cs_inst.num_instances);
 }
 
-static void restore_states(CustomShader &shader, ID3D11DeviceContext *context, SavedCustomShaderState &saved)
+static void restore_states(CustomShader &shader, D3D11StateTracker &tracker, ID3D11DeviceContext *context, SavedCustomShaderState &saved)
 {
-	if (shader.blend_override)
+	if (shader.blend_override) {
 		context->OMSetBlendState(saved.blend, saved.blend_factor, saved.sample_mask);
+		tracker.RecordBlendState(saved.blend, saved.blend_factor, saved.sample_mask);
+	}
 
-	if (shader.depth_stencil_override)
+	if (shader.depth_stencil_override) {
 		context->OMSetDepthStencilState(saved.depth_stencil, saved.stencil_ref);
+		tracker.RecordDepthStencilState(saved.depth_stencil, saved.stencil_ref);
+	}
 
-	if (shader.rs_override)
+	if (shader.rs_override) {
 		context->RSSetState(saved.rs);
+		tracker.RecordRasterizerState(saved.rs);
+	}
 
-	if (shader.topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED)
+	if (shader.topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
 		context->IASetPrimitiveTopology(saved.topology);
+		tracker.RecordTopology(saved.topology);
+	}
 
-	if (shader.sampler_override)
+	if (shader.sampler_override) {
 		context->PSSetSamplers(0, num_sampler, saved.sampler_states);
+		tracker.RecordSamplers(Stage::PS, 0, num_sampler, saved.sampler_states);
+	}
 }
 
 static void release_saved_state(SavedCustomShaderState &saved)
@@ -462,8 +513,9 @@ static void release_saved_state(SavedCustomShaderState &saved)
 
 void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
+	D3D11StateTracker &tracker = state->mContext->mTracker;
 	ID3D11Device *mOrigDevice1 = state->mOrigDevice1;
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
 	SavedCustomShaderState saved;
@@ -486,16 +538,15 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	custom_shader->substantiate(mOrigDevice1);
 
 	// Assign custom shaders first before running the command lists, and restore them last. This is so that if someone was injecting a sequence of pixel shaders that all shared a common vertex shader we can avoid having to repeatedly save & restore the vertex shader by calling the next shader in sequence from the command list after the draw call.
-
-	bind_custom_shaders(*custom_shader, mOrigContext1, saved);
-	bind_custom_states(*custom_shader, mOrigDevice1, mOrigContext1, saved);
+	bind_custom_shaders(*custom_shader, tracker, saved);
+	bind_custom_states(*custom_shader, tracker, mOrigDevice1, mOrigContext1, saved);
 
 	// We save off the viewports unconditionally for now.
 	// We could potentially skip this by flagging if a command list may alter them,
 	// but that probably wouldn't buy us anything:
-	mOrigContext1->RSGetViewports(&saved.num_viewports, saved.viewports);
+	saved.num_viewports = tracker.Viewports(saved.num_viewports, saved.viewports);
 	// Likewise, save off all RTVs, UAVs and DSVs unconditionally:
-	save_om_state(state->mOrigContext1, &saved.om_state);
+	save_om_state(tracker, &saved.om_state);
 
 	// Run the command lists.
 	// This should generally include a draw or dispatch call, or call out to another command list which does.
@@ -508,16 +559,17 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	RunD3D11Script(&custom_shader->post_command_list, state);
 	state->post = saved_post;
 
+	// Binds recorded by the lists go out while the custom shader is still bound, as they would have been made:
+	FlushD3D11ScriptSlots(state);
+
 	// Finally restore the original shaders
-	restore_shaders(*custom_shader, mOrigContext1, saved);
-	restore_states(*custom_shader, mOrigContext1, saved);
+	restore_shaders(*custom_shader, tracker, saved);
+	restore_states(*custom_shader, tracker, mOrigContext1, saved);
 
 	mOrigContext1->RSSetViewports(saved.num_viewports, saved.viewports);
+	tracker.RecordViewports(saved.num_viewports, saved.viewports);
 
-	// Rebinding the outputs unbinds any t slot that views them, so a pending write has to land first:
-	FlushD3D11ScriptSlots(state);
-	restore_om_state(mOrigContext1, &saved.om_state);
-	state->slot_cache->OnOutputsChanged();
+	restore_om_state(tracker, &saved.om_state);
 
 	// restore_om_state() rebinds the render targets, the depth target and the UAVs with one OMSetRenderTargetsAndUnorderedAccessViews() of its own,
 	// so it is the one bind in a command list run that does not pass through SetResource().
@@ -534,6 +586,8 @@ bool RunCustomShaderCommand::noop(bool post, bool ignore_cto_pre, bool ignore_ct
 
 void CommandPlaceholder::run(xxmi::ExecutionContext &context)
 {
+	EnterD3D11Command(context, keeps_binds);
+
 	LogOverlay(LOG_DIRE, "BUG: Placeholder command executed: %S\n", ini_line.c_str());
 }
 

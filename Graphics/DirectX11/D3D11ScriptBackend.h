@@ -11,7 +11,6 @@
 #include "Graphics/DirectX11/Commands/CommandListType.h"
 
 class ResourceCopyTarget;
-class SlotCache;
 struct ResolvedResource;
 
 using CommandListCommand = xxmi::ScriptCommand;
@@ -47,8 +46,6 @@ public:
 	xxmi::d3d11::D3D11Context *mContext;
 	ID3D11Device1 *mOrigDevice1;
 	ID3D11DeviceContext1 *mOrigContext1;
-	// The context's t and cb slots, as the run sees them:
-	SlotCache *slot_cache;
 
 	// Used to avoid querying the render target dimensions twice in the common case we are going to store both width & height in separate ini params:
 	float rt_width, rt_height;
@@ -103,14 +100,30 @@ inline CommandListState &as_d3d11_state(xxmi::ExecutionContext &context)
 }
 
 void RunD3D11Script(CommandList *command_list, CommandListState *state, bool recursive = true);
+// Flushes for a run, and drops the resolves the bind order would make stale:
 void FlushD3D11ScriptSlots(CommandListState *state);
 void FlushD3D11ScriptState(CommandListState *state);
+// First statement of every D3D11 command's run(): downcasts the context,
+// and flushes the pending binds unless the command keeps them.
+// A Core command cannot touch D3D11, so it runs without this and needs no flush.
+CommandListState *EnterD3D11Command(xxmi::ExecutionContext &context, bool keeps_binds);
 void UpdateInputLayout(const wchar_t *ini_section, CommandListState *state);
 
-// Sends the slot cache's pending binds, and empties it once the scope is over.
-void FlushSlotCache(xxmi::d3d11::D3D11Context *context);
-void EndSlotCacheScope(xxmi::d3d11::D3D11Context *context);
-// Leaves the cache to the caller, which owns the scope: the draw and dispatch paths.
+// Makes the binds that command list runs left pending instead of flushing them at their end:
+void FlushPendingBinds(xxmi::d3d11::D3D11Context *context);
+
+// Keeps the binds of the top level runs made while it lives pending, and makes them on the way out.
+class PendingBindsHold {
+public:
+	explicit PendingBindsHold(xxmi::d3d11::D3D11Context *context);
+	~PendingBindsHold();
+	PendingBindsHold(const PendingBindsHold &) = delete;
+	PendingBindsHold &operator=(const PendingBindsHold &) = delete;
+
+private:
+	xxmi::d3d11::D3D11Context *context;
+};
+
 void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list, DrawCallInfo *call_info,

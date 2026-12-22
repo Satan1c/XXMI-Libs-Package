@@ -395,9 +395,11 @@ void ProcessParamRTSize(CommandListState *state)
 	if (state->rt_width != -1)
 		return;
 
-	state->mOrigContext1->OMGetRenderTargets(1, &view, nullptr);
+	state->mContext->mTracker.RenderTargets(1, &view);
 	if (!view)
 		return;
+
+	view->AddRef();
 
 	view->GetDesc(&view_desc);
 
@@ -422,12 +424,12 @@ out_release_view:
 
 void UpdateScissorInfo(CommandListState *state)
 {
-	UINT num = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+	const UINT num = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
 
 	if (state->scissor_valid)
 		return;
 
-	state->mOrigContext1->RSGetScissorRects(&num, state->scissor_rects);
+	state->mContext->mTracker.ScissorRects(num, state->scissor_rects);
 
 	state->scissor_valid = true;
 }
@@ -708,7 +710,7 @@ float ProcessResourceFilter(CommandListState* state, ResourceFilterTarget &filte
 		return filter_target.GetFilterId(state);
 
 	case ResourceFilterTargetEvaluationMode::FORMAT:
-		return (float)resource_filter->match_format;
+		return static_cast<float>(static_cast<DXGI_FORMAT>(resource_filter->match_format));
 
 	case ResourceFilterTargetEvaluationMode::CONFIDENCE:
 		return resource_filter->match_confidence;

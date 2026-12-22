@@ -80,6 +80,13 @@ float ResourceFilterTarget::GetFilterId(CommandListState* state)
 	return xxmi::core::EncodeFloat30(static_cast<uint32_t>(hash));
 }
 
+// A Core command has no keeps_binds:
+// a copy that must not run over pending binds flushes them through this action.
+void flush_pending_binds_action(xxmi::ExecutionContext &context)
+{
+	EnterD3D11Command(context, false);
+}
+
 // What the portable filter copy acts on, shared by the actions injected into it:
 struct FilterCopyTargets {
 	ResourceFilterTarget src;
@@ -124,6 +131,7 @@ static void wire_filter_copy_operation(xxmi::ResourceFilterCopyOperation& portab
 		? xxmi::ResourceFilterCopyOperation::SourceKind::FILTER
 		: xxmi::ResourceFilterCopyOperation::SourceKind::EMPTY;
 
+	portable.enter_command = flush_pending_binds_action;
 	portable.copy_filter_fields = [targets](xxmi::ExecutionContext &context) {
 		copy_filter_fields(*targets, &as_d3d11_state(context));
 	};
@@ -302,9 +310,13 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 
 		const UINT count = slot - first;
 
-		// PSGetShaderResources AddRefs each returned non-null view.
+		// The snapshot is of what is bound:
+		FlushD3D11ScriptSlots(state);
+
+		// The tracker lends its views, so each non-null one is AddRef'd here.
 		// These references are retained by the cache until next SnapshotInitialTextures or Clear.
-		state->slot_cache->GetShaderResources(state->mOrigContext1, L'p', first, count, initial_textures.data() + first);
+		state->mContext->mTracker.ShaderResources(Stage::PS, first, count, initial_textures.data() + first);
+		add_ref_slots(initial_textures.data() + first, count);
 
 		// Initialize the best Hamming distance for each captured, non-null initial SRV.
 		// A value of 65 means no filter has matched yet.
@@ -320,7 +332,7 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 // This snapshot is shared by all TextureOverrideOperations executed during the draw.
 void SnapshotInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	if (!state || !state->mContext)
 		return;
@@ -349,7 +361,7 @@ RestoreInitialTexturesOperation::RestoreInitialTexturesOperation()
 // Restore all initial pixel-shader SRV references captured by the current draw.
 void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	if (!state || !state->mContext)
 		return;
@@ -400,6 +412,9 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 // Returns the smallest valid distance, or 65 if no comparison succeeds.
 unsigned FindBestMatchingTextureDistance(CommandListState* state, const ResourceFilter* slot_filter, std::array<uint8_t, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT>& distances)
 {
+	// GetDhash hashes through cs-t0:
+	FlushD3D11ScriptSlots(state);
+
 	// Initialize every slot as having no valid comparison.
 	// This also excludes undeclared slots and slots without initial SRVs.
 	distances.fill(65);
@@ -417,13 +432,13 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, const Resource
 			continue;
 
 		// If match_format is provided, skip slot on format mismatch.
-		if (slot_filter->match_format != DXGI_FORMAT_UNKNOWN)
+		if (static_cast<DXGI_FORMAT>(slot_filter->match_format) != DXGI_FORMAT_UNKNOWN)
 		{
 			// Only compare textures with the same SRV format as the filter.
 			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
 			initial_srv->GetDesc(&srv_desc);
 
-			if (srv_desc.Format != slot_filter->match_format)
+			if (srv_desc.Format != static_cast<DXGI_FORMAT>(slot_filter->match_format))
 				continue;
 		}
 
@@ -555,7 +570,7 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 
 void SlotFilterOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -564,7 +579,7 @@ void SlotFilterOperation::run(xxmi::ExecutionContext &context)
 
 void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
@@ -580,7 +595,7 @@ void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 
 void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(execution_context);
+	CommandListState *state = EnterD3D11Command(execution_context, keeps_binds);
 
 	xxmi::d3d11::D3D11Context* context = state->mContext;
 	ID3D11DeviceContext* orig_context = state->mOrigContext1;

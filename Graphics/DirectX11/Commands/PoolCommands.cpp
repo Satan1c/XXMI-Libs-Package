@@ -126,10 +126,11 @@ static void copy_pool_to_pool(PoolCopyTargets& targets, const CommandListState* 
 }
 
 // The dispatch shape is portable (Core ResourceCommands.h):
-// it logs the ini_line, invalidates the resolved resources,
+// it flushes the pending binds, logs the ini_line, invalidates the resolved resources,
 // then dispatches on the source kind. The bodies are the original ones:
 static void wire_pool_copy_operation(xxmi::PoolCopyOperation& portable, const std::shared_ptr<PoolCopyTargets>& targets)
 {
+	portable.enter_command = flush_pending_binds_action;
 	portable.invalidate_resolved = [](xxmi::ExecutionContext &context) {
 		invalidate_resolved_resources(&as_d3d11_state(context));
 	};
@@ -186,10 +187,11 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 }
 
 // The variable-write shape is portable (Core ResourceCommands.h):
-// it resolves the target and the pool size on each run,
+// it flushes the pending binds, resolves the target and the pool size on each run,
 // then evaluates the expression. The target kind is fixed by the parsed dst:
 static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target)
 {
+	portable.enter_command = flush_pending_binds_action;
 	portable.analyse_frame = []() { return G->analysis.analyse_frame; };
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.format_value = xxmi::FormatLogFloat;
@@ -337,7 +339,7 @@ PoolRangeCopyOperation::Order PoolRangeCopyOperation::CopyOrder(int src_first, i
 
 void PoolRangeCopyOperation::run(xxmi::ExecutionContext &context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(context);
+	CommandListState *state = EnterD3D11Command(context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 

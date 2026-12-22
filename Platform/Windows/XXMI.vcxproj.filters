@@ -70,6 +70,12 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceBindCommands.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceCopyCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -82,9 +88,6 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\FrameAnalysisCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceBindCommands.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PoolCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -92,9 +95,6 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Graphics\DirectX11\Resources\SlotCache.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\Override.cpp">
@@ -451,6 +451,12 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandList.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListInternal.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
@@ -458,12 +464,6 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h">
-      <Filter>INI Runtime</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Graphics\DirectX11\Resources\SlotCache.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h">
@@ -727,9 +727,6 @@
     <ClInclude Include="..\..\Core\BoundSlots.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\SlotCacheState.h">
-      <Filter>Core</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -746,9 +743,6 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Hunting\HuntingActions.h">
-      <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\Commands\ConditionalSlotCopy.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\DecompilerSettings.h">

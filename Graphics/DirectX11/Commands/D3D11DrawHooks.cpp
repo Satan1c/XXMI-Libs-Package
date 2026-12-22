@@ -53,8 +53,14 @@ void xxmi::d3d11::D3D11Context::OverrideInputLayout()
 
 	LogDebug("D3D11Context::OverrideInputLayout(%s@%p) called mOverrideInputLayout=%p\n", type_name(this), this, mOverrideInputLayout);
 
-	if (mOriginalInputLayout == nullptr)
+	if (mOriginalInputLayout == nullptr) {
+		// Own the saved layout: IASetInputLayout releases the current wrapper,
+		// so without an AddRef here the saved pointer can dangle before RestoreInputLayout runs if the game holds no reference of its own.
 		mOriginalInputLayout = mCurrentInputLayout;
+		if (mOriginalInputLayout)
+			mOriginalInputLayout->AddRef();
+	}
+	mInputLayoutOverridden = true;
 
 	IASetInputLayout(mOverrideInputLayout);
 }
@@ -67,8 +73,12 @@ void xxmi::d3d11::D3D11Context::RestoreInputLayout()
 
 	IASetInputLayout(mOriginalInputLayout);
 
+	if (mOriginalInputLayout)
+		mOriginalInputLayout->Release();
+
 	mOverrideInputLayout = nullptr;
 	mOriginalInputLayout = nullptr;
+	mInputLayoutOverridden = false;
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetInputLayout(THIS_
@@ -85,7 +95,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetInputLayout(THIS_
 	if (mCurrentInputLayout)
 		mCurrentInputLayout->AddRef();
 
-	_orig->IASetInputLayout(mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr);
+	ID3D11InputLayout *orig_layout = mCurrentInputLayout ? mCurrentInputLayout->GetOrigInputLayout() : nullptr;
+	_orig->IASetInputLayout(orig_layout);
+	mTracker.RecordInputLayout(orig_layout);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IAGetInputLayout(THIS_
@@ -101,6 +113,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IAGetInputLayout(THIS_
 		mCurrentInputLayout->AddRef();
 }
 
+// Register currently set index and vertex buffers for browsing in Shader Hunting Mode overlay.
 void xxmi::d3d11::D3D11Context::RegisterHuntedBuffers(DrawContext &data)
 {
 	// Register Index Buffer hash.
@@ -276,6 +289,9 @@ void xxmi::d3d11::D3D11Context::RunShaderOverrides(DrawContext &data)
 {
 	ShaderOverride *shader_override;
 
+	// One flush for the binds of all the runs below, before the draw:
+	const PendingBindsHold hold(this);
+
 	// Fetched right before each run, not up front:
 	// a run may reload the ini and leave earlier pointers dangling.
 	shader_override = GetBoundShaderOverride(mVertexShaderOverride, mCurrentVertexShader);
@@ -339,6 +355,7 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 
 		if (!b.is_explicit && b.buffer && data.call_info.IndexCount) {
 			_orig->IASetIndexBuffer(b.buffer, b.format, b.offset);
+			mTracker.RecordIndexBuffer(b.buffer, b.format, b.offset);
 		}
 
 		b.is_explicit = false;
@@ -358,8 +375,6 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		RunShaderOverrides(data);
 
 out_profile:
-	FlushSlotCache(this);
-
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::draw_overhead);
 }
@@ -396,12 +411,9 @@ void xxmi::d3d11::D3D11Context::AfterDraw(DrawContext &data)
 			ret->Release();
 	}
 
-	if (mOriginalInputLayout != nullptr) {
+	if (mInputLayoutOverridden) {
 		RestoreInputLayout();
-		mOriginalInputLayout = nullptr;
 	}
-
-	EndSlotCacheScope(this);
 
 	if (Profiling::mode == Profiling::Mode::SUMMARY)
 		Profiling::end(&profiling_state, &Profiling::draw_overhead);
@@ -555,7 +567,6 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 			// lot of it's logic doesn't really apply to compute shaders.
 			// The main thing we care about is the command list, so just run that:
 			RunCommandListInScope(mDevice, this, &shader_override->command_list, &context->call_info, false);
-			FlushSlotCache(this);
 			return !context->call_info.skip;
 		}
 	}
@@ -567,8 +578,6 @@ void xxmi::d3d11::D3D11Context::AfterDispatch(DispatchContext *context)
 {
 	if (context->post_commands)
 		RunCommandListInScope(mDevice, this, context->post_commands, &context->call_info, true);
-
-	EndSlotCacheScope(this);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Dispatch(THIS_

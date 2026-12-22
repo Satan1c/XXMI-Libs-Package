@@ -4,6 +4,21 @@
 
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Platform/Windows/Os/System.h"
+#include "Graphics/DirectX11/State/D3D11StateTracker.h"
+using xxmi::d3d11::D3D11StateTracker;
+using xxmi::d3d11::Stage;
+using xxmi::d3d11::StageFromShaderType;
+
+// A read from the tracker hands out borrowed pointers,
+// while the callers of the Get wrappers own what they are given and release it:
+template <typename T>
+void add_ref_slots(T **array, const UINT count)
+{
+	for (UINT i = 0; i < count; i++) {
+		if (array[i])
+			array[i]->AddRef();
+	}
+}
 
 extern std::vector<std::shared_ptr<CommandList>> dynamically_allocated_command_lists;
 
@@ -11,39 +26,28 @@ void invalidate_resolved_resources(CommandListState *state);
 
 // Drops every resolve on the way in and again when it goes out of scope,
 // for a function that binds, has more than one way out and evaluates expressions in between.
-// OWN_SLOT is for a bind that drops only the resolves of its own slot, which it does itself.
-enum class ResolvedInvalidation { ALL, OWN_SLOT };
-
 struct InvalidateResolvedAround {
 	CommandListState *state;
-	bool enabled;
 
-	InvalidateResolvedAround(CommandListState *state, ResolvedInvalidation mode) : state(state), enabled(mode == ResolvedInvalidation::ALL)
-	{
-		if (enabled)
-			invalidate_resolved_resources(state);
-	}
-	~InvalidateResolvedAround()
-	{
-		if (enabled)
-			invalidate_resolved_resources(state);
-	}
+	explicit InvalidateResolvedAround(CommandListState *state) : state(state) { invalidate_resolved_resources(state); }
+	~InvalidateResolvedAround() { invalidate_resolved_resources(state); }
 };
 
-void invalidate_resolved_slot(CommandListState *state, ResourceCopyTargetType type, wchar_t shader_type, unsigned slot);
-
-// A cb bind the runtime may have rejected is dropped from the cache by the flush,
-// so the resolves of that slot are as stale as after a write.
-struct ResolvedSlotInvalidator : SlotCache::DropListener {
-	CommandListState *state;
-
-	ResolvedSlotInvalidator(CommandListState *state) : state(state) {}
-
-	void OnSlotDropped(wchar_t shader_type, unsigned slot) override
-	{
-		invalidate_resolved_slot(state, ResourceCopyTargetType::CONSTANT_BUFFER, shader_type, slot);
-	}
-};
+void SetShaderResourcesBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11ShaderResourceView *const *views);
+void SetConstantBuffersBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer *const *buffers);
+void SetConstantBufferRegionsBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer *const *buffers, const UINT *cb_first, const UINT *cb_counts);
+void GetConstantBuffersBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer **buffers, UINT *cb_offsets, UINT *cb_sizes);
+void GetShaderResourcesBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11ShaderResourceView **views);
+void GetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11UnorderedAccessView **views);
+void SetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11UnorderedAccessView *const *views, const UINT *initial_counts);
+void flush_pending_binds_action(xxmi::ExecutionContext &context);
 
 bool optimise_command_list_expression(CommandListExpression &expression);
 CommandListExpression &as_command_list_expression(xxmi::Expression &expression);
@@ -216,9 +220,3 @@ bool ViewMatchesResource(ID3D11View *view, const ID3D11Resource *resource);
 	} while (0)
 
 const char* copy_type_name(ResourceCopyOptions options);
-
-void GetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
-		ID3D11UnorderedAccessView **views);
-
-void SetUnorderedAccessViewsBatch(ID3D11DeviceContext1 *context, wchar_t shader_type, UINT first, UINT count,
-		ID3D11UnorderedAccessView *const *views, const UINT *initial_counts);

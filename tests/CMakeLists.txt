@@ -73,8 +73,6 @@ xxmi_add_test(t9_ResetPerFrameLimits
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResetPerFrameLimitsTests.cpp)
 xxmi_add_test(t10_FilterCopy
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterCopyTests.cpp)
-xxmi_add_test(t11_ConditionalSlotCopy
-    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ConditionalSlotCopyTests.cpp)
 
 # Standalone Core test binaries (outside the doc gate, same flags).
 xxmi_add_test(HashTests
@@ -210,8 +208,11 @@ xxmi_add_test(FilterIndexLookupTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterIndexLookupTests.cpp)
 xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
-xxmi_add_test(SlotCacheStateTests
-    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SlotCacheStateTests.cpp)
+xxmi_add_test(PendingBindMasksTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PendingBindMasksTests.cpp)
+xxmi_add_test(BoundSlotTableTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BoundSlotTableTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/BoundSlots.cpp)
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)

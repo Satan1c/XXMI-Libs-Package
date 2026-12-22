@@ -5,6 +5,7 @@
 #include "Graphics/DirectX11/D3D11ScriptBackend.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
+#include "Graphics/DirectX11/State/D3D11StateTracker.h"
 
 void xxmi::d3d11::D3D11Context::ResolveShaderOverride(BoundShaderOverride *bound, const UINT64 hash)
 {
@@ -114,6 +115,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 
 	// Call through to original XXSetShader, but pShader may have been replaced.
 	(_orig->*OrigSetShader)(repl_shader, ppClassInstances, NumClassInstances);
+	mTracker.RecordShader(ShaderStage<ID3D11Shader>(), repl_shader, NumClassInstances);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetShader(THIS_
@@ -136,7 +138,7 @@ template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 		UINT StartSlot,
 		UINT NumViews,
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-void xxmi::d3d11::D3D11Context::BindResources()
+void xxmi::d3d11::D3D11Context::BindResources(const Stage stage)
 {
 	if (!mDevice) {
 		LogInfo("  error querying device. Can't set INI parameters texture.\n");
@@ -148,6 +150,7 @@ void xxmi::d3d11::D3D11Context::BindResources()
 		LogDebug("  adding ini constants as texture to shader resources in slot %i.\n", G->config.IniParamsReg);
 
 		(_orig->*OrigSetShaderResources)(G->config.IniParamsReg, 1, &mDevice->mIniResourceView);
+		mTracker.RecordShaderResources(stage, G->config.IniParamsReg, 1, &mDevice->mIniResourceView);
 	}
 }
 
@@ -161,12 +164,12 @@ void xxmi::d3d11::D3D11Context::Bind3DMigotoResources()
 	// Our new strategy is to bind them when the context is created,
 	// then make sure that they stay bound in the SetShaderResource() calls.
 	// We do this after the SetD3D11Device call because we need mDevice
-	BindResources<&ID3D11DeviceContext::VSSetShaderResources>();
-	BindResources<&ID3D11DeviceContext::HSSetShaderResources>();
-	BindResources<&ID3D11DeviceContext::DSSetShaderResources>();
-	BindResources<&ID3D11DeviceContext::GSSetShaderResources>();
-	BindResources<&ID3D11DeviceContext::PSSetShaderResources>();
-	BindResources<&ID3D11DeviceContext::CSSetShaderResources>();
+	BindResources<&ID3D11DeviceContext::VSSetShaderResources>(Stage::VS);
+	BindResources<&ID3D11DeviceContext::HSSetShaderResources>(Stage::HS);
+	BindResources<&ID3D11DeviceContext::DSSetShaderResources>(Stage::DS);
+	BindResources<&ID3D11DeviceContext::GSSetShaderResources>(Stage::GS);
+	BindResources<&ID3D11DeviceContext::PSSetShaderResources>(Stage::PS);
+	BindResources<&ID3D11DeviceContext::CSSetShaderResources>(Stage::CS);
 }
 
 void xxmi::d3d11::D3D11Context::InitIniParams()
@@ -237,7 +240,7 @@ template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 		UINT StartSlot,
 		UINT NumViews,
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-void xxmi::d3d11::D3D11Context::SetShaderResources(UINT StartSlot, UINT NumViews,
+void xxmi::d3d11::D3D11Context::SetShaderResources(const Stage stage, const UINT StartSlot, const UINT NumViews,
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
 	ID3D11ShaderResourceView **override_srvs = nullptr;
@@ -258,9 +261,11 @@ void xxmi::d3d11::D3D11Context::SetShaderResources(UINT StartSlot, UINT NumViews
 
 	if (override_srvs) {
 		(_orig->*OrigSetShaderResources)(StartSlot, NumViews, override_srvs);
+		mTracker.RecordShaderResources(stage, StartSlot, NumViews, override_srvs);
 		delete [] override_srvs;
 	} else {
 		(_orig->*OrigSetShaderResources)(StartSlot, NumViews, ppShaderResourceViews);
+		mTracker.RecordShaderResources(stage, StartSlot, NumViews, ppShaderResourceViews);
 	}
 }
 
@@ -288,7 +293,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::PSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::PSSetShaderResources>(Stage::PS, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShader(THIS_
@@ -313,6 +318,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShader(THIS_
 			LogDebug("  adding Z buffer to shader resources in slot 126.\n");
 
 			_orig->PSSetShaderResources(126, 1, &mDevice->mZBufferResourceView);
+			mTracker.RecordShaderResources(Stage::PS, 126, 1, &mDevice->mZBufferResourceView);
 		}
 	}
 }
@@ -341,7 +347,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::GSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::GSSetShaderResources>(Stage::GS, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShaderResources(THIS_
@@ -352,7 +358,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::HSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::HSSetShaderResources>(Stage::HS, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShader(THIS_
@@ -379,7 +385,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::DSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::DSSetShaderResources>(Stage::DS, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShader(THIS_
@@ -406,7 +412,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(Stage::CS, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShaderResources(THIS_
@@ -417,7 +423,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::VSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::VSSetShaderResources>(Stage::VS, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 ID3D11VertexShader* xxmi::d3d11::D3D11Context::SwitchVSShader(ID3D11VertexShader *shader)
@@ -430,6 +436,7 @@ ID3D11VertexShader* xxmi::d3d11::D3D11Context::SwitchVSShader(ID3D11VertexShader
 	// We can possibly save the need to get the current shader by saving the ClassInstances
 	_orig->VSGetShader(&pVertexShader, &pClassInstances, &NumClassInstances);
 	_orig->VSSetShader(shader, &pClassInstances, NumClassInstances);
+	mTracker.RecordShader(Stage::VS, shader, NumClassInstances);
 
 	for (i = 0; i < NumClassInstances; i++)
 		pClassInstances[i].Release();
@@ -447,6 +454,7 @@ ID3D11PixelShader* xxmi::d3d11::D3D11Context::SwitchPSShader(ID3D11PixelShader *
 	// We can possibly save the need to get the current shader by saving the ClassInstances
 	_orig->PSGetShader(&pPixelShader, &pClassInstances, &NumClassInstances);
 	_orig->PSSetShader(shader, &pClassInstances, NumClassInstances);
+	mTracker.RecordShader(Stage::PS, shader, NumClassInstances);
 
 	for (i = 0; i < NumClassInstances; i++)
 		pClassInstances[i].Release();
@@ -468,9 +476,9 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		// Deprecated: The texture filtering support in the command list can match oD for the depth buffer,
 		// which will return negative zero -0.0 if no depth buffer is assigned.
 		if (shaderOverride->depth_filter != DepthBufferFilter::NONE) {
-			ID3D11DepthStencilView *pDepthStencilView = nullptr;
+			const ID3D11DepthStencilView *pDepthStencilView = nullptr;
 
-			_orig->OMGetRenderTargets(0, nullptr, &pDepthStencilView);
+			pDepthStencilView = mTracker.DepthStencil();
 
 			// Remember - we are NOT switching to the original shader when the condition is true
 			if (shaderOverride->depth_filter == DepthBufferFilter::DEPTH_ACTIVE && !pDepthStencilView) {
@@ -479,9 +487,6 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 			else if (shaderOverride->depth_filter == DepthBufferFilter::DEPTH_INACTIVE && pDepthStencilView) {
 				use_orig = true;
 			}
-
-			if (pDepthStencilView)
-				pDepthStencilView->Release();
 
 			// TODO: Add alternate filter type where the depth
 			// buffer state is passed as an input to the shader
@@ -679,6 +684,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	// VS2015 toolchain does not suffer from this bug.
 	(_orig->*GetShaderVS2013BUGWORKAROUND)(&orig_shader, class_instances, &num_instances);
 	(_orig->*SetShaderVS2013BUGWORKAROUND)(patched_shader, class_instances, num_instances);
+	mTracker.RecordShader(ShaderStage<ID3D11Shader>(), patched_shader, num_instances);
 	if (orig_shader)
 		orig_shader->Release();
 	for (i = 0; i < num_instances; i++) {

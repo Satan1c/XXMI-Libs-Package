@@ -392,9 +392,10 @@ void FlushD3D11ScriptState(CommandListState* state)
 
 // An empty list leaves the context exactly as it found it:
 // no state to set up, nothing to resolve, nothing to flush.
-static bool RunHasNothingToDo(CommandList *command_list)
+// Binds pending on the context are the exception, since a run flushes them on its way out.
+static bool RunHasNothingToDo(const xxmi::d3d11::D3D11Context *context, CommandList *command_list)
 {
-	return command_list->empty();
+	return command_list->empty() && context->mPendingBinds.Empty();
 }
 
 static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
@@ -406,7 +407,7 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 		const bool post,
 		const xxmi::GraphicsEventType event_type)
 {
-	if (RunHasNothingToDo(command_list))
+	if (RunHasNothingToDo(context, command_list))
 		return;
 
 	CommandListState state({xxmi::GraphicsApi::DirectX11, event_type, call_info});
@@ -414,12 +415,13 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	state.mContext = context;
 	state.mOrigDevice1 = device->GetPassThroughOrigDevice1();
 	state.mOrigContext1 = context->GetPassThroughOrigContext1();
-	state.slot_cache = &context->mSlotCache;
 
 	state.call_info = call_info;
 	state.resource = resource;
 	state.view = view;
 	state.post = post;
+
+	const PendingBindsRun run(context->mPendingBinds);
 
 	// Every resource this run reads is resolved once,
 	// however many conditions and properties ask for it, until something binds:
@@ -434,24 +436,12 @@ static void RunCommandListComplete(xxmi::d3d11::D3D11Device *device,
 	if (!post && !state.input_layout_overrides.empty())
 		UpdateInputLayout(command_list->ini_section.c_str(), &state);
 
+	// An aborted list and the recursion limit leave binds pending as well:
+	// nothing outside a run may find one, other than a draw that holds them for its next run.
+	if (!context->mPendingBinds.KeptAtRunEnd())
+		FlushD3D11ScriptSlots(&state);
+
 	FlushD3D11ScriptState(&state);
-}
-
-// No run is live at a scope boundary, so there are no resolves to invalidate.
-struct NoopDropListener : SlotCache::DropListener {
-	void OnSlotDropped(wchar_t shader_type, unsigned slot) override {}
-};
-static NoopDropListener scope_drop_listener;
-
-void FlushSlotCache(xxmi::d3d11::D3D11Context *context)
-{
-	context->mSlotCache.Flush(context->GetPassThroughOrigContext1(), scope_drop_listener);
-}
-
-void EndSlotCacheScope(xxmi::d3d11::D3D11Context *context)
-{
-	FlushSlotCache(context);
-	context->mSlotCache.Reset();
 }
 
 void RunCommandListInScope(xxmi::d3d11::D3D11Device *device,
@@ -485,8 +475,6 @@ void RunCommandList(xxmi::d3d11::D3D11Device *device,
 		RunCommandListInScope(device, context, command_list, call_info, post);
 	else
 		RunCommandListComplete(device, context, command_list, nullptr, nullptr, nullptr, post, event_type);
-
-	EndSlotCacheScope(context);
 }
 
 void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
@@ -497,7 +485,6 @@ void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
 {
 	RunCommandListComplete(device, context, command_list,
 			nullptr, resource, nullptr, post, xxmi::GraphicsEventType::Resource);
-	EndSlotCacheScope(context);
 }
 
 void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
@@ -509,7 +496,7 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 	ID3D11Resource *res = nullptr;
 
 	// Before GetResource(), whose AddRef and Release are the cost being skipped:
-	if (RunHasNothingToDo(command_list))
+	if (RunHasNothingToDo(context, command_list))
 		return;
 
 	if (view)
@@ -517,7 +504,6 @@ void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 
 	RunCommandListComplete(device, context, command_list,
 			nullptr, &res, view, post, xxmi::GraphicsEventType::ClearView);
-	EndSlotCacheScope(context);
 
 	if (res)
 		res->Release();
@@ -529,7 +515,6 @@ CommandListState::CommandListState(const xxmi::GraphicsEvent event) :
 	mContext(nullptr),
 	mOrigDevice1(nullptr),
 	mOrigContext1(nullptr),
-	slot_cache(nullptr),
 	rt_width(-1),
 	rt_height(-1),
 	call_info(nullptr),
@@ -593,3 +578,12 @@ bool CommandListState::ScriptLogEnabled() const
 	return G->analysis.analyse_frame || gLogVerbosity >= LogVerbosity::DEBUG;
 }
 
+CommandListState *EnterD3D11Command(xxmi::ExecutionContext &context, const bool keeps_binds)
+{
+	CommandListState *state = &as_d3d11_state(context);
+
+	if (!state->mContext->mPendingBinds.Empty() && !keeps_binds)
+		FlushD3D11ScriptSlots(state);
+
+	return state;
+}

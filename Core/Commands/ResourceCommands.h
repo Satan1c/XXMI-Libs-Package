@@ -53,6 +53,7 @@ public:
 	SourceKind src_kind;
 
 	// Injected filter actions:
+	ContextAction enter_command;        // EnterD3D11Command(context, false): flush the pending binds
 	ContextAction copy_filter_fields;   // dst.filter->CopyMetadataFrom(*src.filter)
 	ContextAction reset_filter;         // dst.filter->SetSource(nullptr)
 
@@ -62,6 +63,9 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
+		if (enter_command)
+			enter_command(context);
+
 		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 
@@ -97,6 +101,7 @@ public:
 	SourceKind src_kind;
 
 	// Injected pool actions (backend resolves the ResourceCopyTarget):
+	ContextAction enter_command;            // EnterD3D11Command(context, false): flush the pending binds
 	ContextAction invalidate_resolved;      // invalidate_resolved_resources(state)
 	ContextAction copy_pool_to_pool;        // CopyPoolToPool body (metadata/ref + failed_root)
 	ContextAction reset_elements_resource;  // ResetElements(ResetType::Resource)
@@ -114,6 +119,9 @@ public:
 
 	void run(ExecutionContext &context) override
 	{
+		if (enter_command)
+			enter_command(context);
+
 		// The original logged "%S\n" (CommandList.cpp):
 		context.ScriptLogLine(ini_line);
 
@@ -218,6 +226,8 @@ public:
 	enum class TargetKind { VARIABLE, POOL, NONE };
 	TargetKind target_kind = TargetKind::VARIABLE;
 
+	ContextAction enter_command;  // EnterD3D11Command(context, false): flush the pending binds
+
 	// For VARIABLE: the single variable to set,
 	// resolved on each run (dst.GetPoolVariable(state, true)):
 	std::function<ScriptVariable*(ExecutionContext &)> resolve_variable;
@@ -237,6 +247,9 @@ public:
 	// Injected variable, pool size and analyse flag are called on each run, so one instance is thread-safe:
 	void run(ExecutionContext &context) override
 	{
+		if (enter_command)
+			enter_command(context);
+
 		const bool analyse = analyse_frame();
 
 		// The expression runs before the target is resolved, as in 1.4.6:

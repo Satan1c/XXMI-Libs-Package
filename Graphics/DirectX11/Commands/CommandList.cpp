@@ -280,9 +280,6 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 		// but would be nice if this sort of thing worked more generally.
 	} while (making_progress);
 
-	for (CommandList *command_list : registered_command_lists)
-		merge_shader_resource_batches(command_list);
-
 	Profiling::update_cto_warning(!ignore_cto_post);
 
 	LogInfo("Command List Optimiser finished after %ums\n", GetTickCount() - start);
