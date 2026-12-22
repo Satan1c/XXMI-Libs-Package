@@ -75,6 +75,19 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 	return custom_resource;
 }
 
+// A filter pool has one entry per filter, so a size and an expiration have nothing to act on.
+static void ApplyFilterPoolOptions(CustomResourcePool* pool, int& pool_size, int expiration_timeout_frames)
+{
+	if (pool_size != 1)
+		IniWarningW(L"pool_size is ignored for \"filter\" index type (one entry per filter).\n - [%ls]\n", pool->name.c_str());
+
+	if (expiration_timeout_frames >= 0)
+		IniWarningW(L"Pool expiration is not supported for \"filter\" index type.\n - [%ls]\n", pool->name.c_str());
+
+	pool_size = 1;
+	pool->expiration_timeout_frames = UINT32_MAX;
+}
+
 static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 {
 	const int requested_pool_size = GetIniInt(section_name, L"pool_size", 1, nullptr);
@@ -82,9 +95,9 @@ static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 	if (requested_pool_size < 1)
 		return nullptr;
 
-	const size_t pool_size = xxmi::core::limit_pool_size(requested_pool_size);
-	if (pool_size < static_cast<size_t>(requested_pool_size))
-		IniWarningW(L"pool_size %d is above the maximum %zu, using the maximum.\n - [%ls]\n",
+	int pool_size = static_cast<int>(xxmi::core::limit_pool_size(requested_pool_size));
+	if (pool_size < requested_pool_size)
+		IniWarningW(L"pool_size %d is above the maximum %d, using the maximum.\n - [%ls]\n",
 			requested_pool_size, pool_size, section_name);
 
 	wstring pool_id = section_name;
@@ -104,6 +117,9 @@ static CustomResourcePool* ParseResourcePoolSection(const wchar_t* section_name)
 		pool->expiration_timeout_frames = static_cast<unsigned>(expiration_timeout_frames);
 	pool->reset_expired_elements = GetIniBool(section_name, L"pool_expiration_reset_elements", true, nullptr);
 	pool->read_refreshes_expiration = GetIniBool(section_name, L"pool_expiration_refresh_on_read", false, nullptr);
+
+	if (pool->index_type == PoolIndexType::FILTER)
+		ApplyFilterPoolOptions(pool, pool_size, expiration_timeout_frames);
 	
 	int spatial_radius = GetIniInt(section_name, L"pool_spatial_radius", 1, nullptr);
 	if (spatial_radius < 1) {

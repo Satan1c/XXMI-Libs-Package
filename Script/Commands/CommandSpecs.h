@@ -230,6 +230,13 @@ struct PoolCopySpec {
 	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
 };
 
+// Pool[Filter.Name] = ref Resource.Name, or null to remove the entry.
+// The pool keeps a link to the resource, so nothing is loaded until the pool matches.
+struct FilterPoolStoreSpec {
+	ParsedResourceTarget dst;
+	BackendResource *resource = nullptr;
+};
+
 // $Pool[0] = expression, or every variable of the pool for $Pool[*], or a range for $Pool[$a:$b].
 // $PoolFoo[$a:$b] = $PoolBar[$c:$d] has a source and no expression.
 struct PoolVariableSpec {
@@ -317,6 +324,7 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreatePoolCopy(PoolCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreatePoolVariableOperation(PoolVariableSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateBindPoolVariables(PoolBindingSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreateFilterPoolStore(FilterPoolStoreSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFilterCopy(FilterCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSlotFilter(SlotFilterSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSlotRangeCopy(SlotRangeSpec &&spec) = 0;

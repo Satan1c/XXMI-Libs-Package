@@ -289,6 +289,12 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 
 namespace {
 
+// $PoolFoo[index], or $PoolFoo->Match(x), which only the pool parser can reject by name.
+bool IsPoolVariableTarget(const std::wstring &target)
+{
+	return target[0] == L'$' && (target.back() == L']' || target.find(L"->match(") != std::wstring::npos);
+}
+
 bool ParseCompoundPoolVariableTarget(const wchar_t *section, const CompoundAssignment &compound, const std::wstring *rhs,
 		ScriptProgram *command_list, const std::wstring *ini_namespace, ParseEnvironment &environment,
 		CommandFactory &factory)
@@ -326,7 +332,7 @@ CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const w
 		parsed = ReportCompoundError(environment, L"Compound assignment cannot declare a local variable", compound.line, section, ini_namespace);
 	} else if (target[0] == L'$' && !IsSingleToken(target)) {
 		parsed = ReportCompoundError(environment, L"Compound assignment target must be a single variable", compound.line, section, ini_namespace);
-	} else if (target[0] == L'$' && target.back() == L']') {
+	} else if (IsPoolVariableTarget(target)) {
 		parsed = ParseCompoundPoolVariableTarget(section, compound, &rhs, command_list, ini_namespace, environment, factory);
 	} else if (target[0] == L'$') {
 		parsed = ParseVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, ini_namespace, environment, &compound);

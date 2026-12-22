@@ -13,6 +13,7 @@
 #include <vector>
 #include "Core/Variables/Variables.h"
 #include "Graphics/DirectX11/IniHandler.h"
+#include "Graphics/DirectX11/D3D11Context.h"
 
 CustomResource::CustomResource() :
 	resource(nullptr),
@@ -1253,6 +1254,18 @@ static xxmi::core::PoolIndexEnv CurrentIndexEnv()
 	return env;
 }
 
+static xxmi::core::FilterRulesPtr filter_rules_of(void* key)
+{
+	const ResourceFilter* filter = static_cast<ResourceFilter*>(key)->ResolveFilter();
+	xxmi::core::FilterRulesPtr rules = filter->RulesSnapshot();
+
+	// A key whose filter lost its hashes since it was stored would match every resource.
+	if (filter->is_empty || (rules->hashes.empty() && rules->dhashes.empty()))
+		return nullptr;
+
+	return rules;
+}
+
 void CustomResourcePool::Initialize(size_t pool_size)
 {
 	if (CustomResourcePool* source = source_pool)
@@ -1281,6 +1294,9 @@ void CustomResourcePool::MirrorSettings(xxmi::core::PoolSlots<PoolElement>::Tabl
 
 void CustomResourcePool::InitializeElements(const size_t pool_size)
 {
+	if (index_type == PoolIndexType::FILTER)
+		filter_entries.Configure({ filter_rules_of, FilterRulesRevision }, variable_template->fval, element_type_switch_reset);
+
 	if (lazy_initialization)
 		return;
 
@@ -1431,7 +1447,9 @@ bool CustomResourcePool::SnapshotVariableValues(std::vector<float>& values)
 
 size_t CustomResourcePool::GetPoolSize()
 {
-	return ResolvePool()->TableSize();
+	const CustomResourcePool* pool = ResolvePool();
+
+	return pool->index_type == PoolIndexType::FILTER ? pool->filter_entries.Size() : pool->TableSize();
 }
 
 // An element that does not exist yet starts from the template, so it is pending too.
@@ -1508,7 +1526,7 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 
 	// Reset index metadata, keep resources in slots untouched, and resize to the source's size.
 	slots.Rebuild(src_size, [this, &src](auto& tables) {
-		tables.index.ResetSlotMetadata();
+		xxmi::core::reset_pool_keys(tables.index, filter_entries);
 
 		index_type = src.index_type;
 		lazy_initialization = src.lazy_initialization;
@@ -1541,7 +1559,7 @@ void CustomResourcePool::ResetPool(bool reset_elements)
 		return;
 	}
 
-	slots.Locked([](auto& tables) { tables.index.ResetSlotMetadata(); });
+	slots.Locked([this](auto& tables) { xxmi::core::reset_pool_keys(tables.index, filter_entries); });
 
 	// Reset elements to default state.
 	if (reset_elements)

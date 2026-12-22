@@ -28,6 +28,7 @@
 #include "Core/Commands/ScriptCommands.h"
 #include "Core/Commands/ResourceCommands.h"
 #include "Core/FilterMatch.h"
+#include "Core/FilterPoolEntries.h"
 #include "Core/Expressions/Expressions.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Script/Commands/TargetSpecs.h"
@@ -267,6 +268,11 @@ private:
 	xxmi::core::PublishedFilterRules published_rules;
 };
 
+// Bumped whenever the rules of any filter may have changed,
+// so that a pool keyed by filters rebuilds its hash index.
+uint64_t FilterRulesRevision();
+void BumpFilterRulesRevision();
+
 typedef std::unordered_map<std::wstring, class ResourceFilter> ResourceFilters;
 extern ResourceFilters resourceFilters;
 
@@ -415,6 +421,9 @@ enum class PoolIndexType : uint8_t {
 	SPATIAL          = 0b00001000,
 
 	INDEX_TABLE_MASK = 0b00001100,
+
+	// Keyed by filters, not by index; the index math does not apply.
+	FILTER           = 0b00010000,
 };
 SENSIBLE_ENUM(PoolIndexType);
 
@@ -423,6 +432,7 @@ static constexpr EnumName_t<const wchar_t*, PoolIndexType> PoolIndexTypeNames[] 
 	{L"fifo",    PoolIndexType::FIFO},
 	{L"static",  PoolIndexType::STATIC},
 	{L"spatial", PoolIndexType::SPATIAL},
+	{L"filter",  PoolIndexType::FILTER},
 	{nullptr, PoolIndexType::INVALID} // End of list marker
 };
 
@@ -464,6 +474,10 @@ public:
 
 	CustomResource* resource_template = nullptr;
 	std::unique_ptr<CommandListVariable> variable_template;
+
+	// Filter index type: resources (CustomResource) and variables, picked by the filter (ResourceFilter) that matches a resource.
+	// Storing a resource loads nothing; its file is loaded when the resource a match returns is bound.
+	xxmi::core::FilterPoolEntries filter_entries;
 
 	void Initialize(size_t pool_size);
 	bool PropagateFlags(D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
@@ -615,6 +629,9 @@ struct ResourceCopyInfo {
 	UINT size = 0;   // In bytes
 	UINT uav_counter = xxmi::UAV_COUNT_KEEP; // Only for a UAV slot
 
+	// The custom resource a source resolved to, for the stage that needs more of it than the layout above.
+	CustomResource *custom_source = nullptr;
+
 	ResourceCopyInfo() {}
 	ResourceCopyInfo(ID3D11Resource *resource, ID3D11View *view) :
 		resource(resource), view(view)
@@ -746,6 +763,9 @@ public:
 
 	ResourceFilter* slot_filter = nullptr;
 
+	// The entry $PoolFoo[Filter.A] names on a filter pool.
+	xxmi::core::FilterPoolEntry* filter_entry = nullptr;
+
 	// allow_range: accept ps-t[$a:$b] / PoolFoo[$a:$b] / bare ps-t targets,
 	// only meaningful for commands that iterate the range.
 	bool ParseTarget(const wchar_t *target, bool is_source, const wstring *ini_namespace, CommandListScope* scope, bool allow_custom = true, bool allow_range = false);
@@ -772,7 +792,12 @@ public:
 	StaticT* GetPoolObject(StaticT* static_object, CommandListState* state, bool is_assignment, Getter getter);
 
 	CustomResource* GetCustomResource(CommandListState* state, bool is_assignment = false);
+	// The filter pool entry PoolFoo->Match(x) picks right now, or null.
+	xxmi::core::FilterPoolEntry* MatchPoolEntry(CommandListState* state);
+	// A variable of a filter pool has no CommandListVariable: go through the two functions below.
 	CommandListVariable* GetPoolVariable(CommandListState* state, bool is_assignment = false);
+	float ReadPoolVariable(CommandListState* state);
+	void WritePoolVariable(CommandListState* state, float value);
 	ResourceFilter* GetSlotFilter() const { return slot_filter ? slot_filter->ResolveFilter() : nullptr; };
 
 	// What the target holds right now, with the layout it is bound with filled into info.
@@ -828,6 +853,8 @@ private:
 	UINT BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info) const;
 
 	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
+
+	CustomResource* MatchPoolResource(CommandListState* state);
 
 	CustomResource* static_custom_resource = nullptr;  // Read access should go via GetCustomResource
 	CommandListVariable* static_pool_variable = nullptr;

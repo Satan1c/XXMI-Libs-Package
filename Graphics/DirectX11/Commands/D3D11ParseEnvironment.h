@@ -23,6 +23,7 @@ public:
 	BackendObject *FindFilter(const std::wstring &key) override;
 	BackendObject *FindCustomShader(const std::wstring &key) override;
 	const std::wstring &FilterName(const BackendObject &filter) const override;
+	bool FilterHasMatchKey(const BackendObject &filter) const override;
 	ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) override;
 	PresetOverride *FindPreset(const std::wstring &key) override;
 	BackendObject *FindSound(const std::wstring &key) override;
@@ -32,6 +33,7 @@ public:
 	int *ExecutionsThisFrame(BackendObject &shader) override;
 
 	bool PoolHasStaticIndex(const BackendObject &pool) const override;
+	bool PoolIsFilterIndexed(const BackendObject &pool) const override;
 	BackendResource *StaticPoolResource(BackendObject &pool, float index, bool is_assignment) override;
 	BackendResource *PoolTemplateResource(BackendObject &pool) override;
 	ScriptVariable *StaticPoolVariable(BackendObject &pool, float index, bool is_assignment) override;
@@ -61,6 +63,7 @@ public:
 	std::unique_ptr<ScriptCommand> CreatePoolCopy(PoolCopySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreatePoolVariableOperation(PoolVariableSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateBindPoolVariables(PoolBindingSpec &&spec) override;
+	std::unique_ptr<ScriptCommand> CreateFilterPoolStore(FilterPoolStoreSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateFilterCopy(FilterCopySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateSlotFilter(SlotFilterSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateSlotRangeCopy(SlotRangeSpec &&spec) override;

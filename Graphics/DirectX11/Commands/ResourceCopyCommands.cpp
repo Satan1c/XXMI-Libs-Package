@@ -350,7 +350,7 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	// A custom resource source passes on the stride it recorded in turn,
 	// so that a chain of copies still reports the stride it started out with:
 	if (src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE) {
-		CustomResource* src_custom_resource = src.GetCustomResource(state);
+		const CustomResource* src_custom_resource = src.spec.pool_match ? src_info->custom_source : src.GetCustomResource(state);
 		custom_resource->source_stride = src_custom_resource->source_stride > 0 ? src_custom_resource->source_stride : src_info->stride;
 	} else {
 		custom_resource->source_stride = src_info->stride;
@@ -598,10 +598,17 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 		return;
 	}
 
+	// Matched once: the entry is what gets loaded, bound and referenced, as if it had been named on the right side.
+	CustomResource* matched = src.spec.pool_match ? src.GetCustomResource(state) : nullptr;
+	if (src.spec.pool_match && !matched) {
+		COMMAND_LIST_LOG(state, "  no resource matched, nothing assigned\n");
+		return;
+	}
+
 	ResourceCopyInfo src_info;
 
 	const bool named = names_pool_element(src);
-	CustomResource *named_element = named ? src.GetCustomResource(state) : nullptr;
+	CustomResource *named_element = src.spec.pool_match ? matched : (named ? src.GetCustomResource(state) : nullptr);
 
 	// A named element that resolved to null is a null source, as GetResource would find it:
 	// asking it again would evaluate the index a second time.

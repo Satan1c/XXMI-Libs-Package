@@ -19,6 +19,8 @@ class FakeBackendObject : public xxmi::BackendObject {
 public:
 	std::wstring name;
 	int executions_this_frame = 0;
+	// What FilterHasMatchKey reports when this object is a filter:
+	bool match_key = true;
 };
 
 class FakeResource : public xxmi::BackendResource {
@@ -98,6 +100,7 @@ public:
 	std::map<std::wstring, FakeBackendObject> filters;
 	std::map<std::wstring, FakeBackendObject> shaders;
 	std::set<std::wstring> static_pools;
+	std::set<std::wstring> filter_pools;
 	std::map<std::wstring, xxmi::ExplicitCommandListSection> command_lists;
 	std::map<std::wstring, xxmi::PresetOverride> presets;
 	std::map<std::wstring, FakeBackendObject> sounds;
@@ -167,6 +170,10 @@ public:
 	{
 		return static_cast<const FakeBackendObject &>(filter).name;
 	}
+	bool FilterHasMatchKey(const xxmi::BackendObject &filter) const override
+	{
+		return static_cast<const FakeBackendObject &>(filter).match_key;
+	}
 	xxmi::ExplicitCommandListSection *FindExplicitCommandList(const std::wstring &key) override { return Find(command_lists, key); }
 	xxmi::PresetOverride *FindPreset(const std::wstring &key) override { return Find(presets, key); }
 	xxmi::BackendObject *FindSound(const std::wstring &key) override { return Find(sounds, key); }
@@ -195,6 +202,13 @@ public:
 		for (const auto &entry : pools)
 			if (&entry.second == &pool)
 				return static_pools.contains(entry.first);
+		return false;
+	}
+	bool PoolIsFilterIndexed(const xxmi::BackendObject &pool) const override
+	{
+		for (const auto &entry : pools)
+			if (&entry.second == &pool)
+				return filter_pools.contains(entry.first);
 		return false;
 	}
 	xxmi::BackendResource *StaticPoolResource(xxmi::BackendObject &, const float index, const bool is_assignment) override

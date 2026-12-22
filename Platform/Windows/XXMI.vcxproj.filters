@@ -214,6 +214,9 @@
     <ClCompile Include="..\..\Script\Commands\TargetParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Script\Commands\ResourceParse.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -221,9 +224,6 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Commands\FlowParse.cpp">
-      <Filter>INI Runtime</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Script\Commands\DrawParse.cpp">
@@ -351,6 +351,9 @@
     </ClCompile>
     <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
     <ClCompile Include="..\..\Core\FilterMatch.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\FilterPoolEntries.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\SlotMatch.cpp">
@@ -681,6 +684,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\FilterMatch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\FilterPoolEntries.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\SlotMatch.h">

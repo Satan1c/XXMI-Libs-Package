@@ -440,10 +440,14 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 	switch (texture_filter_target.spec.evaluation_mode)
 	{
 		case ResourceCopyTargetEvaluationMode::RESOURCE:
+			// A pool match as a condition only asks whether an entry matches: the entry's file is not loaded.
+			if (texture_filter_target.spec.pool_match)
+				return texture_filter_target.MatchPoolEntry(state) ? 1.0f : 0.0f;
+
 			return texture_filter_target.TextureFilterIndex(state);
 
 		case ResourceCopyTargetEvaluationMode::VARIABLE:
-			return texture_filter_target.GetPoolVariable(state, false)->fval;
+			return texture_filter_target.ReadPoolVariable(state);
 
 		case ResourceCopyTargetEvaluationMode::RESOURCE_IDENTITY:
 			return texture_filter_target.GetResourceId(state);

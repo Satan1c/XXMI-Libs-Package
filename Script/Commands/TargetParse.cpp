@@ -1,6 +1,7 @@
 #include "Script/Commands/TargetParse.h"
 #include <cwchar>
 #include "Script/Commands/ArgumentReader.h"
+#include <cassert>
 #include <climits>
 #include <string>
 #include <string_view>
@@ -46,6 +47,20 @@ bool HasUnclosedParenthesis(const wchar_t *begin, const wchar_t *end)
 
 	return depth > 0;
 }
+
+// Per thread: ini files load on more than one thread.
+thread_local size_t resource_target_nesting = 0;
+
+class ResourceTargetNestingGuard {
+public:
+	ResourceTargetNestingGuard() { ++resource_target_nesting; }
+	~ResourceTargetNestingGuard() { --resource_target_nesting; }
+
+	ResourceTargetNestingGuard(const ResourceTargetNestingGuard &) = delete;
+	ResourceTargetNestingGuard &operator=(const ResourceTargetNestingGuard &) = delete;
+
+	bool exceeded() const { return resource_target_nesting > kMaxResourceTargetNesting; }
+};
 
 }
 
@@ -119,6 +134,11 @@ bool ParseMemberArguments(const wchar_t *keyword, const std::array<MemberArgType
 		}
 
 		case MemberArgType::Resource: {
+			const ResourceTargetNestingGuard nesting;
+
+			if (nesting.exceeded())
+				return args.FailWith(L"Resource targets are nested too deeply (at most " + std::to_wstring(kMaxResourceTargetNesting) + L" levels)", ini_line);
+
 			auto resource = std::make_unique<ParsedResourceTarget>();
 
 			if (!args.GetParsedTarget(resource.get(), true, ArgumentReader::PeekMode::Token, false, false))
@@ -238,14 +258,28 @@ private:
 	const wstring *m_ini_namespace;
 	VariableScope *m_scope;
 	ParseEnvironment &m_environment;
+	// The target starts with `$`.
+	bool m_has_variable_prefix = false;
+	// The target names one variable of a pool.
+	// A member such as ->Match(x) replaces the evaluation mode that says so.
+	bool m_is_pool_variable = false;
 
 	bool Accept(IniParserResult ret, bool allow_range);
 	IniParserResult ParsePrefix(const wchar_t *&target, size_t &length);
+	IniParserResult ParsePoolVariable(const wchar_t *&target, size_t length, wstring &temp_target, bool is_source);
 	IniParserResult ParseMember(const wchar_t *&target, size_t &length, wstring &temp_target);
 	IniParserResult ParseCustomResource(const wchar_t *&target, size_t length);
 	IniParserResult ParsePool(const wchar_t *&target, size_t length, bool is_source);
 	IniParserResult SplitPoolTarget(const wchar_t *target, size_t length, wstring &pool_id, wstring &pool_index_text);
 	IniParserResult ParsePoolIndex(const wstring &pool_index_text, bool is_source);
+	IniParserResult ParseFilterPoolTarget(const wstring &index_text, bool is_source);
+	IniParserResult ParsePoolMatch(bool is_source);
+	IniParserResult ParseFilterPoolKey(const wstring &index_text, bool is_source);
+	IniParserResult RejectFilterOnPool(const wstring &index_text);
+	wstring FilterPoolText() const;
+	bool NamesDeclaredVariable() const;
+	BackendObject *FindFilterKey(const wstring &text);
+	IniParserResult WarnSyntax(std::initializer_list<std::wstring_view> parts);
 	IniParserResult ParseStaticPoolIndex(const wstring &index_text, bool is_source);
 	IniParserResult ParseDynamicPoolIndex(const wstring &index_text);
 	bool ParseRangeBounds(const wstring &text, size_t colon);
@@ -277,8 +311,8 @@ bool ResourceTargetParser::Parse(const wchar_t *target, const bool is_source, co
 		// Parse pool variable early.
 		if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::VARIABLE)
 		{
-			// Parse pool variable (e.g. `$PoolFoo[0]`).
-			ret = ParsePool(target, length, is_source);
+			// Parse pool variable (e.g. `$PoolFoo[0]` or `$PoolFoo->Match(ps-t0)`).
+			ret = ParsePoolVariable(target, length, temp_target, is_source);
 			return Accept(ret, allow_range);
 		}
 
@@ -337,7 +371,10 @@ IniParserResult ResourceTargetParser::ParsePrefix(const wchar_t *&target, size_t
 {
 	switch (target[0]) {
 	case L'$':
-		if ((target[length - 1] == L']') && !wcsncmp(target, L"$pool", 5)) {
+		m_has_variable_prefix = true;
+
+		if (NamesPoolVariable({ target, length })) {
+			m_is_pool_variable = true;
 			m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::VARIABLE;
 			target++;
 			length--;
@@ -363,9 +400,32 @@ IniParserResult ResourceTargetParser::ParsePrefix(const wchar_t *&target, size_t
 	return IniParserResult::TOKEN_NOT_FOUND;
 }
 
+// PoolFoo[0]->Match(...) is a match on the element, which the member table below handles.
+bool IsBarePoolMatch(const wchar_t *target, size_t length)
+{
+	if (length < 7 || wcsncmp(target, L"pool", 4))
+		return false;
+
+	const wchar_t *arrow = wcsstr(target, L"->");
+	return arrow && arrow[-1] != L']';
+}
+
 IniParserResult ResourceTargetParser::ParseMember(const wchar_t *&target, size_t &length, wstring &temp_target)
 {
 	using Member = MemberInfo<ResourceCopyTargetEvaluationMode>;
+
+	if (IsBarePoolMatch(target, length)) {
+		static constexpr Member pool_members[] = {
+			{ L"->match", 7, ResourceCopyTargetEvaluationMode::RESOURCE_MATCH, {{
+				MemberArgType::Resource // The resource or slot to pick for
+			}} },
+		};
+
+		const IniParserResult ret = xxmi::ParseTargetMember(pool_members, target, length, temp_target, m_spec.evaluation_mode,
+				m_out.member_args, m_ini_namespace, m_scope, m_environment);
+		if (ret != IniParserResult::TOKEN_NOT_FOUND)
+			return ret;
+	}
 
 	if (length < 8 // Smallest possible match is "ib->size", so this check rejects almost everything except custom resources.
 		|| !(m_spec.evaluation_mode & ResourceCopyTargetEvaluationMode::RESOURCE_MASK)) // Members are supported only for Resources.
@@ -499,12 +559,21 @@ IniParserResult ResourceTargetParser::SplitPoolTarget(const wchar_t *target, siz
 		pool_id = wstring(target);
 	}
 	else if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE
-			|| m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::VARIABLE)
+			|| m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::VARIABLE
+			|| m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_MATCH)
 	{
 		pool_id = wstring(target);
 	}
 
 	return IniParserResult::TOKEN_FOUND;
+}
+
+IniParserResult ResourceTargetParser::ParsePoolVariable(const wchar_t *&target, size_t length, wstring &temp_target, const bool is_source)
+{
+	if (target[length - 1] != L']' && ParseMember(target, length, temp_target) == IniParserResult::SYNTAX_ERROR)
+		return IniParserResult::SYNTAX_ERROR;
+
+	return ParsePool(target, length, is_source);
 }
 
 IniParserResult ResourceTargetParser::ParsePool(const wchar_t *&target, size_t length, bool is_source)
@@ -531,9 +600,18 @@ IniParserResult ResourceTargetParser::ParsePool(const wchar_t *&target, size_t l
 	return ParsePoolIndex(pool_index_text, is_source);
 }
 
-// The part of a pool target after the bracket text: whole pool, range or one element.
+// The part of a pool target after the bracket text: filter, whole pool, range or one element.
 IniParserResult ResourceTargetParser::ParsePoolIndex(const wstring &pool_index_text, const bool is_source)
 {
+	if (m_environment.PoolIsFilterIndexed(*m_out.pool))
+		return ParseFilterPoolTarget(pool_index_text, is_source);
+
+	if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_MATCH && pool_index_text.empty())
+		return RejectFilterOnPool(pool_index_text);
+
+	if (FindFilterKey(pool_index_text))
+		return RejectFilterOnPool(pool_index_text);
+
 	// No pool index specified, treat target as non-evaluatable pool.
 	if (pool_index_text.empty()) {
 		m_spec.type = ResourceCopyTargetType::POOL;
@@ -573,6 +651,129 @@ IniParserResult ResourceTargetParser::ParsePoolIndex(const wstring &pool_index_t
 		return ParseStaticPoolIndex(pool_index_text, is_source);
 
 	return ParseDynamicPoolIndex(pool_index_text);
+}
+
+BackendObject *ResourceTargetParser::FindFilterKey(const wstring &text)
+{
+	if (text.empty())
+		return nullptr;
+
+	return FindBySectionName(m_environment, text, m_ini_namespace, nullptr,
+			[this](const wstring &name) { return m_environment.FindFilter(name); });
+}
+
+IniParserResult ResourceTargetParser::WarnSyntax(const std::initializer_list<std::wstring_view> parts)
+{
+	WarnLine(m_environment, m_ini_namespace, parts);
+	m_out.rejected = true;
+
+	return IniParserResult::SYNTAX_ERROR;
+}
+
+// A filter as the key of a pool that is not keyed by filters, or a match on one.
+IniParserResult ResourceTargetParser::RejectFilterOnPool(const wstring &index_text)
+{
+	const wstring &name = m_environment.PoolName(*m_out.pool);
+	const bool is_match = index_text.empty();
+
+	return WarnSyntax({ L"Pool ", name, L" is not keyed by filters: add pool_index_type = filter to [", name, L"] to use ", name,
+			is_match ? L"->Match(x)" : L"[", index_text, is_match ? L"" : L"]" });
+}
+
+// The pool as the rejected line wrote it: `$PoolFoo` for a variable, `PoolFoo` for a resource.
+wstring ResourceTargetParser::FilterPoolText() const
+{
+	return (m_is_pool_variable ? L"$" : L"") + m_environment.PoolName(*m_out.pool);
+}
+
+// `$PoolFoo` reads a variable declared with that name, even when a pool has the name too.
+bool ResourceTargetParser::NamesDeclaredVariable() const
+{
+	const wstring name = L"$" + m_spec.custom_resource_name;
+	ScriptVariable *variable = nullptr;
+
+	return find_local_variable(name, m_scope, &variable) || find_global_variable(name, m_ini_namespace, &variable);
+}
+
+IniParserResult ResourceTargetParser::ParseFilterPoolTarget(const wstring &index_text, bool is_source)
+{
+	const wstring &name = m_environment.PoolName(*m_out.pool);
+
+	if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_MATCH && !index_text.empty())
+		return WarnSyntax({ L"Filter pool ", name, L" has no entry to match at ", index_text, L": pick one for a resource with ",
+				name, L"->Match(x)" });
+
+	if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_MATCH)
+		return ParsePoolMatch(is_source);
+
+	if (is_source && m_has_variable_prefix && m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_IDENTITY) {
+		if (NamesDeclaredVariable())
+			return IniParserResult::SYNTAX_ERROR;
+
+		return WarnSyntax({ FilterPoolAdvice(name, FilterPoolUse::READ) });
+	}
+
+	if (index_text.empty() && !m_is_pool_variable) {
+		m_spec.type = ResourceCopyTargetType::POOL;
+		return IniParserResult::TOKEN_FOUND;
+	}
+
+	if (index_text.empty() || index_text == L"*" || index_text.find(L':') != wstring::npos)
+		return WarnSyntax({ L"Filter pool ", name, L" has no index range: its keys are filters, as in ", FilterPoolText(),
+				L"[Filter.Name]" });
+
+	return ParseFilterPoolKey(index_text, is_source);
+}
+
+// PoolFoo->Match(x) reads like the resource it picks, so the target becomes a custom resource that is resolved when it runs;
+// $PoolFoo->Match(x) becomes a pool variable the same way.
+// The operand to pick for stays in member_args[0].
+IniParserResult ResourceTargetParser::ParsePoolMatch(bool is_source)
+{
+	const wstring pool = FilterPoolText();
+
+	if (!is_source)
+		return WarnSyntax({ L"Cannot assign to ", pool, L"->Match(x): store with ", pool,
+				m_is_pool_variable ? L"[Filter.Name] = value" : L"[Filter.Name] = ref Resource.Name" });
+
+	m_spec.type = m_is_pool_variable ? ResourceCopyTargetType::VARIABLE : ResourceCopyTargetType::CUSTOM_RESOURCE;
+	m_spec.evaluation_mode = m_is_pool_variable ? ResourceCopyTargetEvaluationMode::VARIABLE
+			: ResourceCopyTargetEvaluationMode::RESOURCE;
+	m_spec.pool_match = true;
+
+	return IniParserResult::TOKEN_FOUND;
+}
+
+// The key must be a filter that tells resources apart by hash or dhash.
+// A resource under it is only the target of a store; a variable can be read as well.
+IniParserResult ResourceTargetParser::ParseFilterPoolKey(const wstring &index_text, bool is_source)
+{
+	const wstring &name = m_environment.PoolName(*m_out.pool);
+	BackendObject *filter = FindFilterKey(index_text);
+
+	if (!filter)
+		return WarnSyntax({ L"Filter pool ", name, L" is keyed by filters, but ", index_text, L" is not one: write ",
+				FilterPoolText(), L"[Filter.Name]" });
+
+	if (!m_is_pool_variable && (is_source || m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE))
+		return WarnSyntax({ L"A resource under a filter key of pool ", name, L" can only be assigned to: read it with ", name,
+				L"->Match(x), or a variable with $", name, L"[Filter.Name]" });
+
+	if (!m_environment.FilterHasMatchKey(*filter))
+		return WarnSyntax({ L"Filter ", m_environment.FilterName(*filter), L" cannot be a key of pool ", name,
+				L": it needs match_hash or match_dhash" });
+
+	m_out.pool_filter = filter;
+
+	if (m_is_pool_variable) {
+		m_spec.type = ResourceCopyTargetType::VARIABLE;
+		return IniParserResult::TOKEN_FOUND;
+	}
+
+	m_spec.type = ResourceCopyTargetType::POOL;
+	m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::POOL_FILTER_ENTRY;
+
+	return IniParserResult::TOKEN_FOUND;
 }
 
 // Statically resolves the custom resource or variable from the pool.
@@ -808,6 +1009,41 @@ IniParserResult ResourceTargetParser::ParsePipelineSlot(const wchar_t *&target, 
 
 }
 
+bool NamesPoolVariable(const std::wstring_view target)
+{
+	if (!target.starts_with(L"$pool"))
+		return false;
+
+	if (target.ends_with(L']'))
+		return true;
+
+	// A `[` before the arrow makes it a match on one element instead.
+	const size_t arrow = target.find(L"->");
+
+	return arrow != target.npos && target.substr(arrow).starts_with(L"->match(") && target.find(L'[') > arrow;
+}
+
+std::wstring FilterPoolAdvice(const std::wstring &pool_name, const FilterPoolUse use)
+{
+	switch (use) {
+	case FilterPoolUse::READ:
+		return JoinText({ L"Filter pool ", pool_name, L" has no value of its own: read $", pool_name, L"[Filter.Name] or $",
+				pool_name, L"->Match(x), or ", pool_name, L"->Match(x) for a resource" });
+
+	case FilterPoolUse::ASSIGN_TO_RESOURCE:
+		return JoinText({ L"A slot or resource cannot take filter pool ", pool_name, L" or its variables: assign ",
+				pool_name, L"->Match(x)" });
+
+	case FilterPoolUse::WRITE:
+		return JoinText({ L"Cannot assign to filter pool ", pool_name, L" as a whole: store with $", pool_name,
+				L"[Filter.Name] = value or ", pool_name, L"[Filter.Name] = ref Resource.Name" });
+	}
+
+	assert(false); // Should never happen.
+
+	return {};
+}
+
 bool ParseResourceTarget(const wchar_t *target, const bool is_source, const wstring *ini_namespace, VariableScope *scope,
 		const bool allow_custom, const bool allow_range, ParseEnvironment &environment, ParsedResourceTarget *out)
 {
@@ -934,7 +1170,7 @@ BackendResource *CustomResourceOf(const ParsedResourceTarget &target, ParseEnvir
 	if (target.custom_resource)
 		return target.custom_resource;
 
-	if (!target.pool_dynamic_index && target.spec.type != ResourceCopyTargetType::POOL)
+	if (!target.pool_dynamic_index && !target.spec.pool_match && target.spec.type != ResourceCopyTargetType::POOL)
 		return nullptr;
 
 	if (!target.pool)

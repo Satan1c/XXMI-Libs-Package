@@ -64,6 +64,9 @@ public:
 	// ini_line names the whole line when the reader parses only part of it, as a member argument does.
 	bool Fail(const std::wstring &ini_line = std::wstring()) const;
 
+	// For an error the reader itself did not hit, such as a limit of the caller's:
+	bool FailWith(const std::wstring &error, const std::wstring &ini_line);
+
 protected:
 	const wchar_t* m_section;
 	const std::wstring* m_ini_namespace;

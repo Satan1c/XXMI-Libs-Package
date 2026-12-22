@@ -233,9 +233,47 @@ static void wire_pool_variable_range(xxmi::PoolVariableOperation& portable, cons
 	};
 }
 
+// Resolved links, not views: storing an entry loads no file.
+// The pool, filter and resource are owned by the global maps, so the raw pointers outlive the command.
+// A null resource removes the entry.
+namespace {
+
+class FilterPoolStoreCommand : public xxmi::ScriptCommand {
+public:
+	FilterPoolStoreCommand(CustomResourcePool* pool, ResourceFilter* filter, CustomResource* resource) :
+		entries(pool->filter_entries), entry(entries.EntryOf(filter)), resource(resource)
+	{}
+
+	void run(xxmi::ExecutionContext& context) override
+	{
+		context.ScriptLog((ini_line + L"\n").c_str());
+
+		if (resource)
+			entries.StoreResource(entry, resource);
+		else
+			entries.Remove(entry);
+
+		invalidate_resolved_resources(&dynamic_cast<CommandListState&>(context));
+	}
+
+private:
+	xxmi::core::FilterPoolEntries& entries;
+	xxmi::core::FilterPoolEntry& entry;
+	CustomResource* resource;
+};
+
+}
+
+std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreateFilterPoolStore(xxmi::FilterPoolStoreSpec &&spec)
+{
+	return std::make_unique<FilterPoolStoreCommand>(static_cast<CustomResourcePool*>(spec.dst.pool),
+		static_cast<ResourceFilter*>(spec.dst.pool_filter), static_cast<CustomResource*>(spec.resource));
+}
+
 // The variable-write shape is portable (Core ResourceCommands.h):
-// it flushes the pending binds, resolves the target and the pool size on each run,
-// then evaluates the expression. The target kind is fixed by the parsed dst:
+// it flushes the pending binds and evaluates the expression,
+// then resolves the target variable, range or pool size on each run.
+// The target kind is fixed by the parsed dst:
 static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target)
 {
 	portable.enter_command = flush_pending_binds_action;
@@ -261,6 +299,14 @@ static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, 
 
 	if (target->dst.spec.type != ResourceCopyTargetType::VARIABLE) {
 		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::NONE;
+		return;
+	}
+
+	if (target->dst.filter_entry) {
+		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::FILTER_ENTRY;
+		portable.store_entry = [target](const float value) {
+			target->dst.custom_resource_pool->filter_entries.StoreVariable(*target->dst.filter_entry, value);
+		};
 		return;
 	}
 

@@ -53,8 +53,41 @@ StaticT* ResourceCopyTarget::GetPoolObject(StaticT* static_object, CommandListSt
 	return getter(id, state == nullptr, is_assignment);
 }
 
+// The operand is read like any source, so a slot or a resource gives the entry its own match, nothing loaded.
+xxmi::core::FilterPoolEntry* ResourceCopyTarget::MatchPoolEntry(CommandListState* state)
+{
+	ResourceCopyInfo info;
+	ID3D11Resource* resource = member_args[0].resource->GetResource(state, &info);
+
+	ID3D11ShaderResourceView* srv = nullptr;
+	if (resource && info.view)
+		info.view->QueryInterface(IID_PPV_ARGS(&srv));
+
+	xxmi::core::FilterPoolEntry* matched = MatchFilterPoolEntry(state->mContext, custom_resource_pool->filter_entries,
+		resource, srv, state->call_info);
+
+	if (srv)
+		srv->Release();
+
+	if (info.view)
+		info.view->Release();
+
+	if (resource)
+		resource->Release();
+
+	return matched;
+}
+
+CustomResource* ResourceCopyTarget::MatchPoolResource(CommandListState* state)
+{
+	return static_cast<CustomResource*>(xxmi::core::FilterPoolEntries::ResourceToRead(MatchPoolEntry(state)));
+}
+
 CustomResource* ResourceCopyTarget::GetCustomResource(CommandListState* state, bool is_assignment)
 {
+	if (spec.pool_match)
+		return state ? MatchPoolResource(state) : custom_resource_pool->GetResource(FLT_MAX, true, false, is_assignment);
+
 	return GetPoolObject(
 		static_custom_resource,
 		state,
@@ -77,6 +110,22 @@ CommandListVariable* ResourceCopyTarget::GetPoolVariable(CommandListState* state
 			return custom_resource_pool->GetVariable(id, template_lookup, false, assign);
 		}
 	);
+}
+
+float ResourceCopyTarget::ReadPoolVariable(CommandListState* state)
+{
+	if (filter_entry || spec.pool_match)
+		return custom_resource_pool->filter_entries.VariableToRead(spec.pool_match ? MatchPoolEntry(state) : filter_entry);
+
+	return GetPoolVariable(state, false)->fval;
+}
+
+void ResourceCopyTarget::WritePoolVariable(CommandListState* state, float value)
+{
+	if (filter_entry)
+		return custom_resource_pool->filter_entries.StoreVariable(*filter_entry, value);
+
+	GetPoolVariable(state, true)->fval = value;
 }
 
 unsigned ResourceCopyTarget::ResolveSlot(CommandListState *state) const

@@ -43,6 +43,29 @@ bool EvaluateResourceFilter(xxmi::d3d11::D3D11Context *context, const xxmi::core
 	return true;
 }
 
+xxmi::core::FilterPoolEntry *MatchFilterPoolEntry(xxmi::d3d11::D3D11Context *context, xxmi::core::FilterPoolEntries &entries,
+		ID3D11Resource *resource, ID3D11ShaderResourceView *view, const DrawCallInfo *call_info)
+{
+	if (entries.Size() == 0)
+		return nullptr;
+
+	xxmi::core::FilterPoolProbe probe;
+	if (!resource || !describe_for_filter(resource, view, probe.resource))
+		return nullptr;
+
+	probe.has_resource = true;
+	probe.resource.hash = get_hash_for_resource(resource);
+
+	const xxmi::core::DrawCallCounts counts = call_info ? to_draw_counts(call_info) : xxmi::core::DrawCallCounts();
+	probe.draw = call_info ? &counts : nullptr;
+	probe.resolution = fuzzy_resolution();
+
+	FilterDhashQuery query = {context, resource, view};
+	probe.dhash = {get_filter_dhash, &query};
+
+	return entries.Match(probe);
+}
+
 TextureOverrideFuzzyMatches* get_fuzzy_matches_by_draw_info(const DrawCallInfo* call_info)
 {
 	if (!call_info)

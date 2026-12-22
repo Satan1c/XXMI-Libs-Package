@@ -27,6 +27,13 @@ $PoolFooFIFO[$object_id]
 $PoolFooSpatial[$spatial_hash]
 ```
 
+For `filter` pools it is a filter, and `->Match` picks the entry whose filter matches a resource. See [Filter Pools](filter-pools.md#variables):
+
+```ini
+$PoolFooFilter[Filter.Alice.Icon]
+$PoolFooFilter->Match(ps-t0)
+```
+
 A pool variable can be used anywhere a global variable is accepted, including expressions, conditions, section options and as an argument to other pool indices:
 
 ```ini

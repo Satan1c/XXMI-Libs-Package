@@ -6,6 +6,9 @@
 #include <vector>
 #include <atomic>
 #include <memory>
+#include "Core/PoolIndex.h"
+#include <cstddef>
+#include <mutex>
 
 // The draw call options of an override or a filter:
 // match_first_vertex, match_first_index, match_first_instance,
@@ -213,3 +216,104 @@ private:
 };
 
 }
+
+// The key table of a FILTER pool: filters as keys, values picked by best match.
+// Keys and values are caller ids (indexes into the backend registries of filters and resources).
+
+
+
+namespace xxmi::core {
+
+using FilterRulesPtr = std::shared_ptr<const FilterRules>;
+
+// Returns the rules the key currently has, or nullptr when the filter is gone.
+// The pointer keeps the rules alive while a matcher reads them,
+// since a filter copy on another thread can replace them.
+// Called on every index rebuild and on every candidate check, so it must be cheap.
+struct FilterPoolRules {
+	FilterRulesPtr (*get)(const void *context, uint32_t key) = nullptr;
+	const void *context = nullptr;
+};
+
+struct FilterPoolProbe {
+	bool has_resource = false;
+	FilterResource resource;
+	const DrawCallCounts *draw = nullptr;
+	FuzzyResolution resolution;
+	DhashSource dhash;
+};
+
+// Append-only list of caller objects; an id is the position of the object.
+// Readers take a snapshot, so a push never moves the memory they are reading.
+class FilterObjectRegistry {
+public:
+	FilterObjectRegistry();
+
+	// Adds the object when it is not listed yet.
+	[[nodiscard]] uint32_t IdOf(void *object);
+	[[nodiscard]] std::shared_ptr<const std::vector<void *>> Snapshot() const { return objects.load(); }
+
+private:
+	std::atomic<std::shared_ptr<const std::vector<void *>>> objects;
+	std::mutex writer;
+};
+
+// Command lists of several contexts run on several threads, and Store and Remove can run beside Match.
+// The entries and the hash index form one immutable state: writers publish a new one under a mutex,
+// and Match reads the current one without locking.
+class FilterPoolTable {
+public:
+	FilterPoolTable();
+
+	// Storing under an existing key replaces the value and keeps the position.
+	// Every change rebuilds the hash index for revision, so Match never has to.
+	void Store(const FilterPoolRules &rules, uint64_t revision, uint32_t key, uint32_t value);
+	bool Remove(const FilterPoolRules &rules, uint64_t revision, uint32_t key);
+	void Clear();
+
+	// Rebuilds the hash index when it was built for another revision.
+	void Refresh(const FilterPoolRules &rules, uint64_t revision);
+
+	[[nodiscard]] size_t Size() const { return state.load()->entries.size(); }
+	[[nodiscard]] bool Find(uint32_t key, uint32_t &value) const;
+
+	// Best entry for the probe. Order:
+	// higher priority (as for fuzzy TextureOverrides), then an exact hash, then the smaller dhash distance,
+	// then the entry stored first.
+	// The dhash of the resource is read at most once per call.
+	// revision changes whenever any filter rule may have changed.
+	// An index built for another revision is not trusted: every entry is checked in order until Refresh.
+	[[nodiscard]] bool Match(const FilterPoolRules &rules, uint64_t revision, const FilterPoolProbe &probe, uint32_t &value) const;
+
+private:
+	struct Entry {
+		uint32_t key;
+		uint32_t value;
+	};
+
+	struct State {
+		std::vector<Entry> entries;
+
+		// Entries with match_hash as (hash << 32 | position), sorted; the others are checked in order.
+		// A sorted vector of integers needs no map or sort instance of its own.
+		std::vector<uint64_t> by_hash;
+		std::vector<uint32_t> unhashed;
+		uint64_t indexed_revision = 0;
+	};
+
+	static void BuildIndex(State &next, const FilterPoolRules &rules, uint64_t revision);
+	void Publish(State next, const FilterPoolRules &rules, uint64_t revision);
+
+	std::atomic<std::shared_ptr<const State>> state;
+	std::mutex writer;
+};
+
+// Forgets the keys of a pool: the slot keys of the index and the filter keys of the table or its entries.
+template <typename FilterKeys>
+void reset_pool_keys(PoolIndex &index, FilterKeys &filters)
+{
+	index.ResetSlotMetadata();
+	filters.Clear();
+}
+
+} // namespace xxmi::core

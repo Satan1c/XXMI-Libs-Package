@@ -37,6 +37,9 @@ enum class PoolIndexType : uint8_t {
 	SPATIAL          = 0b00001000,
 
 	INDEX_TABLE_MASK = 0b00001100,
+
+	// Keyed by filters, not by index; the index math does not apply.
+	FILTER           = 0b00010000,
 };
 SENSIBLE_ENUM(PoolIndexType)
 
@@ -115,8 +118,8 @@ private:
 namespace xxmi::core {
 
 // The index tables and elements of one pool behind a lock of their own.
-// The lock is a leaf: its holder takes no other lock and calls nothing outside the pool,
-// so it cannot invert a lock order.
+// The lock is a leaf: its holder calls nothing outside the pool,
+// and the only lock it takes is the writer lock of the pool's filter key table, whose holders never take this one.
 // A resize moves the elements, so an operation returns copies and never a reference into the tables.
 template <typename Element>
 class PoolSlots {

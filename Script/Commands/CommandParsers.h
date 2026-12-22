@@ -110,6 +110,16 @@ std::unique_ptr<ScriptCommand> ParseFilterTargetDirective(const wchar_t *section
 
 namespace xxmi {
 
+// Pool[Filter.Name] = ref Resource.Name, or null to remove the entry.
+// Null when the source is anything else, or has a copy option: the pool keeps a link, never a copy.
+std::unique_ptr<ScriptCommand> ParseFilterPoolStore(const wchar_t *section, const std::wstring *ini_namespace,
+		ParsedResourceTarget &&dst, ParsedResourceTarget &&src, ResourceCopyOptions options,
+		ParseEnvironment &environment, CommandFactory &factory);
+
+}
+
+namespace xxmi {
+
 // The lines whose whole meaning is a fixed word:
 // "handling = skip" or "= abort", "special = draw_3dmigoto_overlay",
 // and "<any key> = snapshotinitialtextures" or "= restoreinitialtextures".
@@ -203,6 +213,11 @@ namespace xxmi {
 bool ParseResourceCopySource(const wchar_t *section, const wchar_t *key, const std::wstring &value,
 		const std::wstring *ini_namespace, VariableScope *scope, ParseEnvironment &environment,
 		ParsedResourceTarget *src, ResourceCopyOptions *options);
+
+// Makes the custom resource the source stands for carry the flags the destination needs.
+// False, with a warning, when the flags are incompatible.
+bool LinkReferenceFlags(const wchar_t *section, const std::wstring *ini_namespace, const ParsedResourceTarget &src,
+		const ParsedResourceTarget &dst, ParseEnvironment &environment);
 
 // Settles the options the ini left out and makes a referenced source carry the flags its destination needs;
 // null when the flags are incompatible or a target names no resource.

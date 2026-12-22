@@ -133,10 +133,10 @@
     <ClCompile Include="..\..\Script\Commands\ArgumentReader.cpp" />
     <ClCompile Include="..\..\Script\Commands\ExpressionParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\TargetParse.cpp" />
+    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp" />
     <ClCompile Include="..\..\Script\Commands\ResourceParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\PoolParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\FlowParse.cpp" />
-    <ClCompile Include="..\..\Script\Commands\ParseEnvironment.cpp" />
     <ClCompile Include="..\..\Script\Commands\DrawParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\RunShaderParse.cpp" />
     <ClCompile Include="..\..\Script\Commands\SoundParse.cpp" />
@@ -177,6 +177,7 @@
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />
     <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
     <ClCompile Include="..\..\Core\FilterMatch.cpp" />
+    <ClCompile Include="..\..\Core\FilterPoolEntries.cpp" />
     <ClCompile Include="..\..\Core\SlotMatch.cpp" />
     <ClCompile Include="..\..\Core\Input\InputActions.cpp" />
     <ClCompile Include="..\..\Core\Overrides\Overrides.cpp" />
@@ -296,6 +297,7 @@
     <ClInclude Include="..\..\Core\FuzzyMatch.h" />
     <ClInclude Include="..\..\Core\Sound\Sound.h" />
     <ClInclude Include="..\..\Core\FilterMatch.h" />
+    <ClInclude Include="..\..\Core\FilterPoolEntries.h" />
     <ClInclude Include="..\..\Core\SlotMatch.h" />
     <ClInclude Include="..\..\Core\BoundSlots.h" />
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h" />

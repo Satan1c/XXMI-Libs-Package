@@ -49,6 +49,26 @@ bool AddCommandToList(ParseEnvironment &environment, std::unique_ptr<ScriptComma
 
 namespace xxmi {
 
+std::wstring JoinText(const std::initializer_list<std::wstring_view> parts)
+{
+	std::wstring text;
+
+	for (const std::wstring_view part : parts)
+		text.append(part);
+
+	return text;
+}
+
+void WarnLine(ParseEnvironment &environment, const std::wstring *ini_namespace,
+		const std::initializer_list<std::wstring_view> parts)
+{
+	environment.Warn(JoinText(parts) + environment.LineSuffix(ini_namespace), false);
+}
+
+}
+
+namespace xxmi {
+
 OptionWord NextOptionWord(const std::wstring &text, size_t &pos)
 {
 	while (pos < text.size() && text[pos] == L' ')

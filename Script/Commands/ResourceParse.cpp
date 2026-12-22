@@ -1,4 +1,5 @@
 #include "Script/Commands/CommandParsers.h"
+#include "Core/State/CoreState.h"
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/TargetParse.h"
 #include "Script/Commands/ParseEnvironment.h"
@@ -190,6 +191,12 @@ bool ParseResourceCopySource(const wchar_t *section, const wchar_t *key, const w
 	return src_found;
 }
 
+bool LinkReferenceFlags(const wchar_t *section, const wstring *ini_namespace, const ParsedResourceTarget &src,
+		const ParsedResourceTarget &dst, ParseEnvironment &environment)
+{
+	return AddReferenceFlags(section, ini_namespace, src, dst, environment);
+}
+
 std::unique_ptr<ScriptCommand> ParseResourceCopyOperation(const wchar_t *section, const wstring *ini_namespace,
 		ParsedResourceTarget &&dst, ParsedResourceTarget &&src, ResourceCopyOptions options,
 		ParseEnvironment &environment, CommandFactory &factory)
@@ -248,10 +255,71 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableDirective(const DirectiveLine &l
 			std::move(dst), line.environment, line.factory);
 }
 
+bool WarnOnLine(const DirectiveLine &line, const std::initializer_list<std::wstring_view> parts)
+{
+	WarnLine(line.environment, line.ini_namespace, parts);
+	return false;
+}
+
+// A filter pool gives a slot or resource only what a match picks, not the pool or a variable.
+bool CanTakeFromFilterPool(const DirectiveLine &line, const ParsedResourceTarget &dst, const ParsedResourceTarget &src)
+{
+	if (!src.pool || !line.environment.PoolIsFilterIndexed(*src.pool))
+		return true;
+
+	const bool takes_whole_pool = src.spec.type == ResourceCopyTargetType::POOL && dst.spec.type != ResourceCopyTargetType::POOL;
+
+	if (src.spec.type != ResourceCopyTargetType::VARIABLE && !takes_whole_pool)
+		return true;
+
+	return WarnOnLine(line, { FilterPoolAdvice(line.environment.PoolName(*src.pool), FilterPoolUse::ASSIGN_TO_RESOURCE) });
+}
+
+// "$PoolFoo = 1" names no entry of a filter pool. "null" resets the pool,
+// and a value left in the user config is reported as an unknown setting.
+bool CanAssignToPool(const DirectiveLine &line, const ParsedResourceTarget &dst)
+{
+	if (!line.environment.PoolIsFilterIndexed(*dst.pool) || line.value == L"null"
+			|| *line.ini_namespace == core_state().config.user_config)
+		return true;
+
+	return WarnOnLine(line, { FilterPoolAdvice(line.environment.PoolName(*dst.pool), FilterPoolUse::WRITE) });
+}
+
+// A matched resource is only known when the line runs, which a slot filter or a range cannot wait for.
+bool CanTakeMatchedSource(const DirectiveLine &line, const ParsedResourceTarget &dst, const ParsedResourceTarget &src)
+{
+	if (!src.spec.pool_match)
+		return true;
+
+	if (dst.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::SLOT_FILTER && !IsSlotRange(dst) && !IsPoolRange(dst))
+		return true;
+
+	return WarnOnLine(line, { L"Pool->Match(x) cannot be assigned to a slot filter or a range: assign it to one slot or resource" });
+}
+
+// A filter pool has no elements to copy a resource into: its entries are stored one filter at a time.
+bool CanFillPool(const DirectiveLine &line, const ParsedResourceTarget &dst, const ParsedResourceTarget &src)
+{
+	if (dst.spec.type != ResourceCopyTargetType::POOL || !dst.pool || !line.environment.PoolIsFilterIndexed(*dst.pool))
+		return true;
+
+	if (src.spec.type == ResourceCopyTargetType::EMPTY || src.spec.type == ResourceCopyTargetType::POOL)
+		return true;
+
+	const wstring &name = line.environment.PoolName(*dst.pool);
+
+	return WarnOnLine(line, { L"Cannot copy a resource into filter pool ", name, L": store it with ", name,
+			L"[Filter.Name] = ref Resource.Name" });
+}
+
 // Chooses by the kinds of the two sides once the source is known.
 std::unique_ptr<ScriptCommand> ParseOperationBySource(const DirectiveLine &line, ParsedResourceTarget &&dst,
 		ParsedResourceTarget &&src, const ResourceCopyOptions options)
 {
+	if (!CanTakeFromFilterPool(line, dst, src) || !CanTakeMatchedSource(line, dst, src) || !CanFillPool(line, dst, src))
+		return nullptr;
+
 	// It would otherwise copy the whole pool; only a pool variable range reads a variable range:
 	if (IsPoolVariableRange(src)) {
 		WarnAtSection(line.environment, POOL_VARIABLE_RANGE_ERROR + wstring(line.key) + L" = " + line.value, line.section,
@@ -313,6 +381,18 @@ std::unique_ptr<ScriptCommand> ParseCopyDirective(const DirectiveLine &line, Par
 	return ParseOperationBySource(line, std::move(dst), std::move(src), options);
 }
 
+std::unique_ptr<ScriptCommand> ParseFilterPoolDirective(const DirectiveLine &line, ParsedResourceTarget &&dst)
+{
+	ParsedResourceTarget src;
+	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
+	if (!ParseResourceCopySource(line.section, line.key, line.value, line.ini_namespace, line.scope, line.environment,
+			&src, &options))
+		return nullptr;
+
+	return ParseFilterPoolStore(line.section, line.ini_namespace, std::move(dst), std::move(src), options,
+			line.environment, line.factory);
+}
+
 std::unique_ptr<ScriptCommand> ParseOperationByDestination(const DirectiveLine &line, ParsedResourceTarget &&dst)
 {
 	switch (dst.spec.evaluation_mode) {
@@ -320,6 +400,14 @@ std::unique_ptr<ScriptCommand> ParseOperationByDestination(const DirectiveLine &
 	case ResourceCopyTargetEvaluationMode::LAYOUT_ELEMENT_OFFSET:
 		return ParseLayoutElementOperation(line.section, line.ini_namespace, std::move(dst), line.value,
 				line.environment, line.factory);
+
+	case ResourceCopyTargetEvaluationMode::POOL_FILTER_ENTRY:
+		return ParseFilterPoolDirective(line, std::move(dst));
+
+	case ResourceCopyTargetEvaluationMode::POOL_IDENTITY:
+		if (!CanAssignToPool(line, dst))
+			return nullptr;
+		return ParseCopyDirective(line, std::move(dst));
 
 	case ResourceCopyTargetEvaluationMode::VARIABLE:
 	case ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE:
@@ -360,7 +448,9 @@ bool ParseResourceCopyTargetDirective(const wchar_t *section, const wchar_t *key
 		return false;
 
 	if (dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::VARIABLE && HasPoolIndexRange(key)) {
-		WarnAtSection(environment, POOL_VARIABLE_RANGE_ERROR + wstring(key) + L" = " + value, section, ini_namespace);
+		if (!dst.rejected)
+			WarnAtSection(environment, POOL_VARIABLE_RANGE_ERROR + wstring(key) + L" = " + value, section, ini_namespace);
+
 		return false;
 	}
 

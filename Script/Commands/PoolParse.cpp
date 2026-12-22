@@ -30,6 +30,11 @@ bool LinkSourcePool(const wchar_t *section, const wstring *ini_namespace, const 
 	if (!src.pool || !dst.pool)
 		return false;
 
+	if (environment.PoolIsFilterIndexed(*src.pool) || environment.PoolIsFilterIndexed(*dst.pool)) {
+		WarnLine(environment, ini_namespace, { L"A filter pool cannot be copied to or from another pool: store each entry with Pool[Filter.Name]" });
+		return false;
+	}
+
 	if (!(*options & ResourceCopyOptions::COPY_TYPE_MASK)) {
 		// Pool can be copied only to another pool, prefer proxy mode by default.
 		*options |= ResourceCopyOptions::REFERENCE;
@@ -89,7 +94,9 @@ bool ParseRangeCopySource(const wchar_t *section, const wchar_t *key, const wstr
 {
 	if (!ParseResourceTarget(value.c_str(), true, ini_namespace, scope, true, true, environment, src)
 			|| !IsRangeDestination(*src)) {
-		WarnAtSection(environment, POOL_VARIABLE_RANGE_ERROR + wstring(key) + L" = " + value, section, ini_namespace);
+		if (!src->rejected)
+			WarnAtSection(environment, POOL_VARIABLE_RANGE_ERROR + wstring(key) + L" = " + value, section, ini_namespace);
+
 		return false;
 	}
 
@@ -138,6 +145,10 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 		return nullptr;
 	}
 
+	// An operation on a rejected target would evaluate and store nothing.
+	if (dst.rejected)
+		return nullptr;
+
 	if (value.empty())
 		return nullptr;
 
@@ -166,6 +177,9 @@ std::unique_ptr<ScriptCommand> ParseCompoundPoolVariable(const wchar_t *section,
 	// an unresolved pool variable still parses as VARIABLE,
 	// and the pool variable operation rejects or records it:
 	const bool parsed = ParseResourceTarget(compound.target.c_str(), false, ini_namespace, scope, true, true, environment, &dst);
+
+	if (dst.rejected)
+		return nullptr;
 
 	if (!parsed && dst.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::VARIABLE) {
 		ReportCompoundError(environment, L"Unknown compound assignment target", compound.line, section, ini_namespace);
@@ -196,7 +210,9 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableBinding(ParsedResourceTarget &ds
 
 	BackendObject *pool = FindBySectionName(environment, value.substr(1), ini_namespace, nullptr,
 			[&environment](const wstring &key) { return environment.FindPool(key); });
-	if (!pool)
+
+	// The variables of a filter pool have no index to bind them by: the source parse rejects the line.
+	if (!pool || environment.PoolIsFilterIndexed(*pool))
 		return nullptr;
 
 	PoolBindingSpec spec;
@@ -339,10 +355,66 @@ namespace xxmi {
 
 namespace {
 
-bool IsPoolVariableToken(const wstring &token)
+// Only a plain link to the resource is stored: no copy, view or bind option applies.
+constexpr int Bits(ResourceCopyOptions option)
 {
-	return token.ends_with(L']') && token.starts_with(L"$pool");
+	return static_cast<int>(option);
 }
+
+constexpr int UNSUPPORTED_OPTIONS = Bits(ResourceCopyOptions::COPY_MASK) | Bits(ResourceCopyOptions::UNLESS_NULL)
+		| Bits(ResourceCopyOptions::MONO) | Bits(ResourceCopyOptions::SET_VIEWPORT)
+		| Bits(ResourceCopyOptions::NO_VIEW_CACHE) | Bits(ResourceCopyOptions::RAW_VIEW);
+
+std::unique_ptr<ScriptCommand> RejectStore(ParseEnvironment &environment, const wstring *ini_namespace,
+		const std::initializer_list<std::wstring_view> parts)
+{
+	WarnLine(environment, ini_namespace, parts);
+	return nullptr;
+}
+
+bool IsStaticCustomResource(const ParsedResourceTarget &src)
+{
+	return src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE
+			&& src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE
+			&& !src.spec.pool_match && src.custom_resource;
+}
+
+}
+
+std::unique_ptr<ScriptCommand> ParseFilterPoolStore(const wchar_t *section, const wstring *ini_namespace,
+		ParsedResourceTarget &&dst, ParsedResourceTarget &&src, ResourceCopyOptions options,
+		ParseEnvironment &environment, CommandFactory &factory)
+{
+	const wstring &pool_name = environment.PoolName(*dst.pool);
+
+	FilterPoolStoreSpec spec;
+
+	if (src.spec.type != ResourceCopyTargetType::EMPTY) {
+		if (!IsStaticCustomResource(src))
+			return RejectStore(environment, ini_namespace, { L"A filter pool stores a custom resource: write ", pool_name, L"[",
+					environment.FilterName(*dst.pool_filter), L"] = ref Resource.Name, or null to remove it" });
+
+		if (Bits(options) & UNSUPPORTED_OPTIONS)
+			return RejectStore(environment, ini_namespace, { L"A filter pool stores a reference: use ref, not copy or other options" });
+
+		if (!LinkReferenceFlags(section, ini_namespace, src, dst, environment))
+			return nullptr;
+
+		spec.resource = src.custom_resource;
+	}
+
+	spec.dst = std::move(dst);
+
+	return factory.CreateFilterPoolStore(std::move(spec));
+}
+
+}
+
+using std::wstring;
+
+namespace xxmi {
+
+namespace {
 
 bool ReadDestination(ArgumentReader &args, StoreSpec &spec)
 {
@@ -351,13 +423,16 @@ bool ReadDestination(ArgumentReader &args, StoreSpec &spec)
 	if (!args.PeekToken(&token, ArgumentReader::PeekMode::Argument))
 		return false;
 
-	if (!IsPoolVariableToken(token))
+	if (!NamesPoolVariable(token))
 		return args.GetVariable(spec.variable, false);
 
 	// A pool variable, e.g. `$PoolFoo[$index]`.
 	spec.pool_variable.emplace();
 
-	return args.GetParsedTarget(&*spec.pool_variable, true);
+	// A match cannot be written to: parsed as a destination, it is rejected with the form to use.
+	const bool is_match = !token.ends_with(L']');
+
+	return args.GetParsedTarget(&*spec.pool_variable, !is_match);
 }
 
 bool ReadArguments(ArgumentReader &args, ParseEnvironment &environment, StoreSpec &spec)
