@@ -8,6 +8,15 @@ With the additional INI runtime features implemented in the XXMI DLL, the origin
 
 The limit applies to nested command-list execution and prevents excessively deep or accidental infinitely recursive command-lists.
 
+## Execution Limit
+
+`max_executions_per_frame` in a `[CustomShader*]` section limits how many times per frame that custom shader runs. Further runs in the same frame are skipped, together with the commands in its section. The default is `0`, which is no limit.
+
+```ini
+[CustomShaderBlur]
+max_executions_per_frame = 1
+```
+
 ## Proxy Command Lists
 
 Command lists support **proxying by reference**, similar to copy-by-reference for resources.
@@ -37,7 +46,7 @@ CommandListA = ref CommandListB
 After assignment above, when `CommandListA` is run, it executes `CommandListB` instead:
 
 ```ini
-run = CommandListA ; Runs CommandListB
+Run = CommandListA ; Runs CommandListB
 ```
 
 If `CommandListA` already contains its own commands, those commands will not be executed as long as the proxy reference is active.
@@ -55,7 +64,7 @@ CommandListA = null
 After the proxy reference is cleared, `CommandListA` behaves normally again:
 
 ```ini
-run = CommandListA ; Runs CommandListA
+Run = CommandListA ; Runs CommandListA
 ```
 
 If `CommandListA` contains its own commands, clearing the proxy reference makes those commands runnable again.
@@ -72,7 +81,7 @@ CommandListB = ref CommandListC
 Running `CommandListA` follows the chain and ultimately executes `CommandListC`:
 
 ```ini
-run = CommandListA ; Runs CommandListC
+Run = CommandListA ; Runs CommandListC
 ```
 
 This makes command-list indirection useful for building callback-based APIs, where a command list can serve as a stable entry point while its implementation is redirected or replaced elsewhere.
@@ -81,7 +90,7 @@ This makes command-list indirection useful for building callback-based APIs, whe
 
 Daisy-chains are validated automatically at runtime.
 
-If a proxy assignment would create a circular reference, the assignment is treated as a **no-op**. This prevents future `run` calls from following the chain indefinitely.
+If a proxy assignment would create a circular reference, the assignment is treated as a **no-op**. This prevents future `Run` calls from following the chain indefinitely.
 
 For example:
 
@@ -100,7 +109,7 @@ CommandListB = ref CommandListA
 Therefore:
 
 ```ini
-run = CommandListA
+Run = CommandListA
 ; Runs CommandListB
 ```
 

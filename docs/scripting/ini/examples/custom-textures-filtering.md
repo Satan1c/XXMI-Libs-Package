@@ -21,16 +21,16 @@ global $last_slot_id = 0
 $slot_id = ps->srv_first_slot
 $last_slot_id = ps->srv_last_slot
 if $slot_id >= 0
-    run = CommandList_IterateTextureSlotsRecursive_Internal
+    Run = CommandList_IterateTextureSlotsRecursive_Internal
 endif
 
 [CommandList_IterateTextureSlotsRecursive_Internal]
 if ps->srv_type($slot_id) > 0
-    run = CommandListCallback_OnTexture
+    Run = CommandListCallback_OnTexture
 endif
 $slot_id = $slot_id + 1
 if $slot_id <= $last_slot_id
-    run = CommandList_IterateTextureSlotsRecursive_Internal
+    Run = CommandList_IterateTextureSlotsRecursive_Internal
 endif
 
 
@@ -63,10 +63,10 @@ $PoolInitialTextures[$slot_id] = 65
 ; Snapshot the original texture references for all texture slots used by the current pixel shader.
 [CommandListSnapshotInitialTextures]
 if $use_dll_strategy
-    run = SnapshotInitialTextures
+    Run = SnapshotInitialTextures
 else
     CommandListCallback_OnTextureSlot = ref CommandListSnapshotInitialTexture
-    run = CommandListIterateTextureSlots
+    Run = CommandListIterateTextureSlots
 endif
 
 
@@ -80,10 +80,10 @@ $PoolInitialTextures[$slot_id] = 65
 ; Restore the original textures in all texture slots used by the current pixel shader.
 [CommandListRestoreInitialTextures]
 if $use_dll_strategy
-    run = RestoreInitialTextures
+    Run = RestoreInitialTextures
 else
     CommandListCallback_OnTextureSlot = ref CommandListRestoreInitialTexture
-    run = CommandListIterateTextureSlots
+    Run = CommandListIterateTextureSlots
 endif
 
 
@@ -121,12 +121,12 @@ else
     ; The smallest Hamming distance will be stored in $best_hamming_distance.
     $best_hamming_distance = 65
     CommandListCallback_OnTextureSlot = ref CommandListCalculateHammingDistance
-    run = CommandListIterateTextureSlots
+    Run = CommandListIterateTextureSlots
 
     ; PASS 2. Replace textures in ps-t slots with ResourceTexture when their Hamming distance is equal to $best_hamming_distance.  
     if $best_hamming_distance <= $hamming_threshold
         CommandListCallback_OnTextureSlot = ref CommandListOverrideMatchingTexture
-        run = CommandListIterateTextureSlots
+        Run = CommandListIterateTextureSlots
     endif
 endif
 

@@ -28,7 +28,7 @@ Supported slot types:
 
 The index is truncated to an integer. An index outside the valid range logs a warning and the operation is skipped.
 
-A dynamic slot index is accepted anywhere a pipeline slot is, including `CheckTextureOverride`, `dump` and expressions:
+A dynamic slot index is accepted anywhere a pipeline slot is, including `CheckTextureOverride`, `Dump` and expressions:
 
 ```ini
 CheckTextureOverride = ps-t[$index]
@@ -97,14 +97,14 @@ The frame analysis log lists every slot of the range as the equivalent single-sl
 
 ### Frame Analysis Dump
 
-`dump` accepts a slot range or a pool range and dumps each slot or element in turn. The slot number or element index is appended to the dump file name.
+`Dump` accepts a slot range or a pool range and dumps each slot or element in turn. The slot number or element index is appended to the dump file name.
 
 ```ini
-dump = ps-t[0:3]
-dump = PoolFoo[0:3]
+Dump = ps-t[0:3]
+Dump = PoolFoo[0:3]
 ```
 
-Dumping a pool element does not count as updating it, so it does not postpone [expiration](../pools/declaration.md#element-expiration). A whole pool (`dump = PoolFoo`) has no resource of its own to dump.
+Dumping a pool element does not count as updating it, so it does not postpone [expiration](../pools/declaration.md#element-expiration). A whole pool (`Dump = PoolFoo`) has no resource of its own to dump.
 
 ### CheckTextureOverride
 
@@ -115,7 +115,7 @@ CheckTextureOverride = ps-t[0:9]  ; Same as CheckTextureOverride = ps-t0 ... ps-
 CheckTextureOverride = PoolFoo[0:3]
 ```
 
-A single pool element, `CheckTextureOverride = PoolFoo[$i]`, works as any custom resource does. Checking an element does not count as updating it either. A whole pool (`CheckTextureOverride = PoolFoo`) has no resource of its own to check. Commands other than `dump` and `CheckTextureOverride` do not accept ranges.
+A single pool element, `CheckTextureOverride = PoolFoo[$i]`, works as any custom resource does. Checking an element does not count as updating it either. A whole pool (`CheckTextureOverride = PoolFoo`) has no resource of its own to check. Commands other than `Dump` and `CheckTextureOverride` do not accept ranges.
 
 ## Examples
 

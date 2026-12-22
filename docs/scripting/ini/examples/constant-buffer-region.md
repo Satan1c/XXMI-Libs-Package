@@ -5,7 +5,7 @@ Suppose the game packs the data of many objects into one large constant buffer a
 ```ini
 [TextureOverrideCharacter]
 hash = 12345678
-run = CommandListSkinning
+Run = CommandListSkinning
 
 [CommandListSkinning]
 ; Absolute byte offset of the window the game bound for this draw.
@@ -14,7 +14,7 @@ $base = vs-cb1->Offset
 ; Reference the bone matrices only, no data is copied.
 cs-cb0 = ref vs-cb1->Region($base + 256, 3072)
 
-run = CustomShaderSkinning
+Run = CustomShaderSkinning
 cs-cb0 = null
 ```
 

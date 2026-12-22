@@ -8,5 +8,5 @@ Practical scripts that combine several INI language extensions.
 * [Slot Range Capture](slot-range-capture.md) — save, rebind and restore a whole range of pipeline slots through a pool
 * [Slot Scan](slot-scan.md) — loop over slots with a dynamic slot index and resource metadata
 * [Command List Callbacks](command-list-callbacks.md) — expose hook points between namespaces with proxy command lists
-* [GPU Readback](gpu-readback.md) — read a value from a GPU resource with `store` without stalling every frame
+* [GPU Readback](gpu-readback.md) — read a value from a GPU resource with `Store` without stalling every frame
 * [Constant Buffer Region](constant-buffer-region.md) — bind or copy part of a constant buffer with `->Region` and `->Offset`

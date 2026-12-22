@@ -13,7 +13,7 @@ XXMI DLL significantly extends the original 3DMigoto INI scripting system with n
 - **Expressions:** Extended operators, HLSL-style mathematical and procedural functions, binary and enumeration literals.
 - **Variables & Command Lists:** Expression-based initialization, locked variables, proxy references, chaining and callbacks.
 - **Runtime Parameters:** Frame, draw call, dispatch, timing and FPS information.
-- **Commands:** GPU resource readback (`store`), texture snapshots and restoration.
+- **Commands:** GPU resource readback (`Store`), texture snapshots and restoration.
 - **Resources:** Resource metadata, hashing, buffer regions, dynamic slot indexing, slot ranges and Stream Output.
 - **Pools:** Indexed resource and variable storage with Ring, Static, FIFO and Spatial indexing strategies.
 - **Filters:** Content-based texture identification and replacement using dHash, configurable confidence and format restrictions.

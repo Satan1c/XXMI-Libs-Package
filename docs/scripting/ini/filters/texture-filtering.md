@@ -13,7 +13,7 @@ Assign a replacement Resource to a filtered pixel-shader texture slots:
 ```ini
 [CommandListExample]
 ps-t[FilterTexture] = ref ResourceTexture
-drawindexed = 1000, 0, 0
+DrawIndexed = 1000, 0, 0
 
 [FilterTexture]
 match_format = BC7_UNORM
@@ -72,7 +72,7 @@ Assign a separate Filter to each replacement:
 ```ini
 ps-t[FilterDiffuse] = ref ResourceDiffuse
 ps-t[FilterNormalMap] = ref ResourceNormalMap
-drawindexed = 1000, 0, 0
+DrawIndexed = 1000, 0, 0
 
 [ResourceDiffuse]
 filename = Diffuse.dds
@@ -102,11 +102,11 @@ For example:
 ```ini
 ; Draw the first 1000 indices using ResourceDiffuseA.
 ps-t[FilterDiffuse] = ref ResourceDiffuseA
-drawindexed = 1000, 0, 0
+DrawIndexed = 1000, 0, 0
 
 ; Draw the next 1000 indices using ResourceDiffuseB and the same Filter.
 ps-t[FilterDiffuse] = ref ResourceDiffuseB
-drawindexed = 1000, 1000, 0
+DrawIndexed = 1000, 1000, 0
 ```
 
 Each assignment matches against the original texture stored in the [initial texture snapshot](#capturing-the-initial-texture-snapshot), rather than against a texture installed by a previous assignment.
@@ -124,11 +124,11 @@ The **initial texture snapshot** is the set of `ps-t` bindings saved at a partic
 
 If no snapshot has been captured explicitly, the toolkit captures one automatically immediately before processing the first Filter-based assignment (`ps-t[FilterTexture] =`). Any texture changes made before that first assignment are therefore included in the automatic snapshot.
 
-Use `run = SnapshotInitialTextures` to choose exactly when the snapshot is captured:
+Use `Run = SnapshotInitialTextures` to choose exactly when the snapshot is captured:
 
 ```ini
 ; Save the current texture bindings before changing any slots.
-run = SnapshotInitialTextures
+Run = SnapshotInitialTextures
 
 ; Override a slot directly.
 ps-t0 = ref ResourceFallback
@@ -136,7 +136,7 @@ ps-t0 = ref ResourceFallback
 ; Filter matching still uses the snapshot captured above.
 ps-t[FilterDiffuse] = ref ResourceDiffuse
 ps-t[FilterNormalMap] = ref ResourceNormalMap
-drawindexed = 1000, 0, 0
+DrawIndexed = 1000, 0, 0
 ```
 
 A snapshot can be captured only once for a given draw call. Further `SnapshotInitialTextures` calls during that draw call are ignored.
@@ -148,21 +148,21 @@ Some model importers and mod INI templates manage snapshot capture automatically
 
 ### Restoring the Initial Texture Snapshot
 
-Use `run = RestoreInitialTextures` to restore the `ps-t` bindings saved in the snapshot. This is useful when a game reuses texture bindings between draws, as in Wuthering Waves, or uses instanced draws, as in Arknights: Endfield, and you want replacements to affect only selected draws.
+Use `Run = RestoreInitialTextures` to restore the `ps-t` bindings saved in the snapshot. This is useful when a game reuses texture bindings between draws, as in Wuthering Waves, or uses instanced draws, as in Arknights: Endfield, and you want replacements to affect only selected draws.
 
 ```ini
-run = SnapshotInitialTextures
+Run = SnapshotInitialTextures
 
 ps-t[FilterDiffuse] = ref ResourceDiffuse
 ps-t[FilterNormalMap] = ref ResourceNormalMap
 
 ; Draw using the replacement textures.
-drawindexed = 1000, 0, 0
+DrawIndexed = 1000, 0, 0
 
-run = RestoreInitialTextures
+Run = RestoreInitialTextures
 
 ; Draw again using the snapshotted textures.
-drawindexed = 1000, 1000, 0
+DrawIndexed = 1000, 1000, 0
 ```
 
 A captured snapshot can be restored multiple times. Restoring it also resets the per-slot best-match tracking, allowing subsequent Filter assignments to be evaluated against the restored bindings.

@@ -71,10 +71,10 @@ $PoolFoo[$index] = $PoolBar[$index] * $scale
 
 For `fifo` and `spatial` pools, assigning a new key allocates an element, evicting the oldest one when the pool is full. See [FIFO Indexing → Assignment](indexing.md#assignment).
 
-The [`store`](../commands/README.md#store) command writes its result to a pool variable the same way, which keeps a read-back value per object instead of in a single global:
+The [`Store`](../commands/README.md#store) command writes its result to a pool variable the same way, which keeps a read-back value per object instead of in a single global:
 
 ```ini
-store = $PoolFoo[$object_id], vs-cb1, 4
+Store = $PoolFoo[$object_id], vs-cb1, 4
 ```
 
 > Assignment to a pool variable resets the resource of the same element unless `pool_element_type_switch_reset = 0` is set. See [Element Types](declaration.md#element-types).
@@ -129,7 +129,7 @@ pool_persist_variables = 1
 
 [KeyToggle]
 key = F5
-run = CommandListToggle
+Run = CommandListToggle
 
 [CommandListToggle]
 $PoolSettings[$active] = 1 - $PoolSettings[$active] ; Saved across game restarts.
@@ -170,7 +170,7 @@ pool_element_type_switch_reset = 0 ; Keep both the resource and the variable.
 [TextureOverrideCSU0]
 hash = 12345678
 handling = skip
-draw = from_caller ; Run the game's dispatch, then capture its output.
+Draw = from_caller ; Run the game's dispatch, then capture its output.
 PoolHistory[FRAME_NUMBER] = copy cs-u0
 $PoolHistory[FRAME_NUMBER] = FRAME_NUMBER
 

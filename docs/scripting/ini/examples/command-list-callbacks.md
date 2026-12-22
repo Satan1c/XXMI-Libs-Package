@@ -12,14 +12,14 @@ namespace = CharacterLib
 
 [TextureOverrideCharacter]
 hash = 12345678
-run = CommandListCharacter
+Run = CommandListCharacter
 
 [CommandListCharacter]
 ; Library work...
 $character_drawn = 1
 
 ; Hook point. Empty by default, so this is a no-op until someone attaches to it.
-run = CommandListOnCharacterDraw
+Run = CommandListOnCharacterDraw
 
 [CommandListOnCharacterDraw]
 ```
@@ -37,7 +37,7 @@ CommandList\CharacterLib\OnCharacterDraw = ref CommandListOutfitHandler
 ps-t3 = ref ResourceOutfitTexture
 ```
 
-`CommandList\CharacterLib\OnCharacterDraw` refers to the library's `[CommandListOnCharacterDraw]` section through its namespace. From now on, `run = CommandListOnCharacterDraw` in the library executes `CommandListOutfitHandler` instead.
+`CommandList\CharacterLib\OnCharacterDraw` refers to the library's `[CommandListOnCharacterDraw]` section through its namespace. From now on, `Run = CommandListOnCharacterDraw` in the library executes `CommandListOutfitHandler` instead.
 
 Overriding a command list from a different namespace is only allowed while it is empty. This is what makes the hook safe: a consumer can attach to the empty callback, but cannot replace the library's real command lists.
 
@@ -50,7 +50,7 @@ The reference is a runtime state, so it can be changed by a key or a condition:
 key = F6
 type = cycle
 $outfit = 0, 1
-run = CommandListApplyOutfit
+Run = CommandListApplyOutfit
 
 [CommandListApplyOutfit]
 if $outfit == 1
@@ -70,7 +70,7 @@ A consumer that wants to keep an existing handler in place can chain: point the 
 CommandList\CharacterLib\OnCharacterDraw = ref CommandListEffectsHandler
 
 [CommandListEffectsHandler]
-run = CommandList\Outfit\OutfitHandler ; Keep the outfit handler.
+Run = CommandList\Outfit\OutfitHandler ; Keep the outfit handler.
 ps-t4 = ref ResourceEffectTexture
 ```
 

@@ -21,7 +21,7 @@ if $PoolObjects[$object_id] == FRAME_NUMBER
 elif $PoolObjects[$object_id] == FRAME_NUMBER - 1
     ; Instance was drawn last frame, its previous transform is available.
     cs-cb1 = ref PoolObjects[$object_id]
-    run = CommandListMotionVectors
+    Run = CommandListMotionVectors
 endif
 
 ; Remember the current transform for the next frame.
@@ -30,7 +30,7 @@ $PoolObjects[$object_id] = FRAME_NUMBER
 
 [KeyReset]
 key = F9
-run = CommandListReset
+Run = CommandListReset
 
 [CommandListReset]
 PoolObjects[*] = null  ; Set all saved buffers to null.
