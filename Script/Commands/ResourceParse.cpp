@@ -590,6 +590,56 @@ namespace xxmi {
 
 namespace {
 
+struct FilterLookup {
+	ParseEnvironment &environment;
+	const wstring *ini_namespace;
+	ParsedSlotMatch &out;
+};
+
+bool resolve_filter(void *context, const std::wstring_view name, uint32_t &index)
+{
+	FilterLookup &lookup = *static_cast<FilterLookup *>(context);
+
+	BackendObject *filter = FindBySectionName(lookup.environment, wstring(name), lookup.ini_namespace, nullptr,
+			[&](const wstring &key) { return lookup.environment.FindFilter(key); });
+	if (!filter)
+		return false;
+
+	std::vector<BackendObject *> &filters = lookup.out.filters;
+	const auto known = std::find(filters.begin(), filters.end(), filter);
+
+	if (known != filters.end()) {
+		index = static_cast<uint32_t>(known - filters.begin());
+		return true;
+	}
+
+	// push_back may reallocate, which invalidates `known`, so the index is taken first.
+	index = static_cast<uint32_t>(filters.size());
+	filters.push_back(filter);
+	return true;
+}
+
+}
+
+bool ParseSlotMatchArgument(const std::wstring_view text, const wstring *ini_namespace, ParseEnvironment &environment,
+		ParsedSlotMatch &out, core::SlotMatchError &error)
+{
+	out.filters.clear();
+
+	FilterLookup lookup{ environment, ini_namespace, out };
+	const core::SlotMatchResolver resolver{ resolve_filter, &lookup };
+
+	return core::ParseSlotMatch(text, resolver, out.tree, error);
+}
+
+}
+
+using std::wstring;
+
+namespace xxmi {
+
+namespace {
+
 constexpr size_t kMaxSemanticNameLength = 256;
 
 bool ParseReplacement(const wchar_t *section, const wstring *ini_namespace, const wstring &value,

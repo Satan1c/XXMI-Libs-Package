@@ -231,6 +231,27 @@ bool ArgumentReader::GetParsedFilter(ParsedFilterTarget* out, const bool is_sour
 	return true;
 }
 
+bool ArgumentReader::GetSlotMatch(ParsedSlotMatch* out)
+{
+	SkipWhitespace();
+
+	const size_t start = m_pos;
+	core::SlotMatchError error;
+
+	if (!ParseSlotMatchArgument(std::wstring_view(m_input).substr(start), m_ini_namespace, m_environment, *out, error))
+	{
+		SetError(error.message, start + error.position);
+		return false;
+	}
+
+	m_has_peek_token = false;
+	m_pos = m_input.size();
+
+	m_environment.Debug(L"  SlotMatch: '" + m_input.substr(start) + L"'\n");
+
+	return true;
+}
+
 bool ArgumentReader::GetParsedExpression(std::unique_ptr<Expression>* out)
 {
 	wstring token;
@@ -318,7 +339,7 @@ bool ArgumentReader::Finished()
 	return true;
 }
 
-bool ArgumentReader::Fail() const
+bool ArgumentReader::Fail(const wstring &ini_line) const
 {
 	const wchar_t* error = m_error.empty() ? L"Unknown syntax error" : m_error.c_str();
 
@@ -328,7 +349,8 @@ bool ArgumentReader::Fail() const
 	m_environment.Warn(
 		prefix + m_input + L"`\n" +
 		wstring(caret, L' ') + L"^ " + error + L"\n" +
-		L"  [" + m_section + L"] @ [" + *m_ini_namespace + L"]\n",
+		L"  [" + m_section + L"] @ [" + *m_ini_namespace + L"]\n" +
+		(ini_line.empty() ? wstring() : L"  line: " + ini_line + L"\n"),
 		true);
 
 	return false;

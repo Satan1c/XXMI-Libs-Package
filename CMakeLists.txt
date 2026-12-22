@@ -51,6 +51,7 @@ add_library(xxmi_core STATIC
   Core/FuzzyMatch.cpp
   Core/Sound/Sound.cpp
   Core/FilterMatch.cpp
+  Core/SlotMatch.cpp
   Core/Input/InputActions.cpp
   Core/Overrides/Overrides.cpp
   Core/Hunting/HuntingActions.cpp

@@ -1,5 +1,6 @@
 #include "Script/Host/IniHost.h"
 
+#include "Script/Commands/ParseEnvironment.h"
 #include "Script/Expressions/ExpressionParser.h"
 
 #include <cmath>
@@ -10,8 +11,36 @@
 
 namespace xxmi::host {
 
+namespace {
+
+// Lets warnings raised below a command parser name the line, and clears it again so none outlives its line.
+class ParsedLineScope {
+public:
+	explicit ParsedLineScope(const IniCommandLine &line) : m_environment(line.environment)
+	{
+		if (m_environment)
+			m_environment->SetLine(line.section, line.raw);
+	}
+
+	~ParsedLineScope()
+	{
+		if (m_environment)
+			m_environment->SetLine(nullptr, nullptr);
+	}
+
+	ParsedLineScope(const ParsedLineScope &) = delete;
+	ParsedLineScope &operator=(const ParsedLineScope &) = delete;
+
+private:
+	ParseEnvironment *const m_environment;
+};
+
+}
+
 bool ParseCommandListLine(const IniCommandLine &line, const std::span<const CommandParser> parsers)
 {
+	const ParsedLineScope scope(line);
+
 	// Parsers are tried in registration order; INI command syntax can overlap.
 	return ParseScriptCommand(line, parsers);
 }

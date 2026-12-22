@@ -419,6 +419,8 @@ using GridPos = xxmi::core::GridPos;
 size_t DataCachedBufferSize(ID3D11Resource* resource);
 uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset, UINT size, CustomResource* custom_resource = nullptr);
 uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset_x, UINT offset_y, UINT offset_z, float cell_size = 0.125f, CustomResource* custom_resource = nullptr);
+// The hash of a resource under the global lock; 0 for a resource without one.
+uint32_t get_hash_for_resource(ID3D11Resource* resource);
 // Tests a Filter section against a resource and the current draw call, if any.
 // The view format replaces the resource format when given.
 // Returns false for a resource the filter cannot describe; result is then unset.
@@ -567,7 +569,6 @@ void InvalidateRegionHashesForDataChange(const ID3D11Resource* buffer, UINT offs
 size_t Texture1DLength(const D3D11_TEXTURE1D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, UINT level);
 size_t Texture3DLength(const D3D11_TEXTURE3D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, UINT level);
 xxmi::core::FuzzyResolution fuzzy_resolution();
-uint32_t get_hash_for_resource(ID3D11Resource *resource);
 xxmi::core::DrawCallCounts to_draw_counts(const DrawCallInfo *call_info);
 bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info);
 bool describe_for_filter(ID3D11Resource *resource, ID3D11ShaderResourceView *view, xxmi::core::FilterResource &out);

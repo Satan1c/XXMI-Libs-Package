@@ -33,6 +33,29 @@ class ParseEnvironment {
 public:
 	virtual ~ParseEnvironment() = default;
 
+	// The ini line being parsed, so a warning raised deep inside a target parser can still name it.
+	// The host sets it around each command line, and both are null outside one.
+	void SetLine(const wchar_t *section, const std::wstring *text)
+	{
+		m_line_section = section;
+		m_line_text = text;
+	}
+	const wchar_t *LineSection() const { return m_line_section ? m_line_section : L""; }
+	std::wstring LineText() const { return m_line_text ? *m_line_text : std::wstring(); }
+
+	// The end of a warning: the section and namespace, then the line when one is being parsed.
+	std::wstring LineSuffix(const std::wstring *ini_namespace) const
+	{
+		if (!m_line_section)
+			return L"\n";
+
+		std::wstring suffix = L"\n - [" + std::wstring(m_line_section) + L"]";
+		if (ini_namespace)
+			suffix += L" @ [" + *ini_namespace + L"]";
+
+		return suffix + L"\n" + (m_line_text ? L"   " + *m_line_text + L"\n" : std::wstring());
+	}
+
 	virtual const BackendLimits &Limits() const = 0;
 
 	// Reaches the overlay as a warning: monospace keeps the alignment of messages that quote the parsed line.
@@ -99,6 +122,10 @@ public:
 	// The operand names an expression may use, or null when the backend has not registered them yet.
 	// The caller names the parse for the backend's diagnostic.
 	virtual const OperandRegistry *Operands(const char *caller) = 0;
+
+private:
+	const wchar_t *m_line_section = nullptr;
+	const std::wstring *m_line_text = nullptr;
 };
 
 }

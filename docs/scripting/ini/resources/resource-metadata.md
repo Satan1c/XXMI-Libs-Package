@@ -203,6 +203,16 @@ match_dhash = 56577a2d6a2759a8
 - Larger values indicate greater differences.
 - `64` represents the maximum possible Hamming distance.
 
+### `Match(Expression)`
+
+Returns `1` when the resource in the slot satisfies the expression and `0` otherwise, including when the slot is empty. The expression joins [Filter](../filters/README.md) names and texture hashes with `~ & ^ |` and parentheses.
+
+```ini
+if ps-t0->Match((FilterEyes | cafe86c8) & ~FilterHidden)
+```
+
+See [Slot Match](../filters/slot-match.md) for the operands, the operators and the slots it works on.
+
 ### Performance
 
 Accessing `->` attributes from custom resources is extremely inexpensive, as the metadata is stored directly with the custom resource.

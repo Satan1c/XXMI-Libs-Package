@@ -469,6 +469,9 @@ float ProcessTextureFilter(CommandListState *state, ResourceCopyTarget &texture_
 		case ResourceCopyTargetEvaluationMode::RESOURCE_HAMMING_DISTANCE:
 			return texture_filter_target.GetResourceHammingDistance(state);
 
+		case ResourceCopyTargetEvaluationMode::RESOURCE_MATCH:
+			return texture_filter_target.GetResourceMatch(state);
+
 		case ResourceCopyTargetEvaluationMode::RESOURCE_BIND_FLAGS:
 			return static_cast<float>(texture_filter_target.GetResourceBindFlags(state));
 
