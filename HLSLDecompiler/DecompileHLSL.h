@@ -17,6 +17,7 @@ const int stringSize = 256;
 struct ParseParameters
 {
 	const void *bytecode;
+	size_t bytecodeSize;
 	const char *asmText;
 	size_t asmTextSize;
 	bool ZeroOutput;

@@ -6778,9 +6778,10 @@ string DecompileBinaryHLSL(const ParseParameters &params, bool &patched, std::st
 	// It's worth noting that some fatal exceptions will still bypass this catch,
 	// like a stack corruption, stack overflow, or out of memory, and crash the game.
 	// The termination handler approach does not catch those errors either.
+	Shader *shader = nullptr;
 	try
 	{
-		Shader *shader = DecodeDXBC(static_cast<uint32_t*>(const_cast<void*>(params.bytecode)));
+		shader = DecodeDXBC(static_cast<uint32_t*>(const_cast<void*>(params.bytecode)), params.bytecodeSize);
 		if (!shader) return string();
 
 		if (shader->dx9Shader)
@@ -6814,6 +6815,7 @@ string DecompileBinaryHLSL(const ParseParameters &params, bool &patched, std::st
 		errorOccurred = d.mErrorOccurred;
 		FreeShaderInfo(shader->sInfo);
 		delete shader;
+		shader = nullptr;
 		patched = d.mPatched;
 		return string(d.mOutput.begin(), d.mOutput.end());
 	}
@@ -6821,6 +6823,10 @@ string DecompileBinaryHLSL(const ParseParameters &params, bool &patched, std::st
 	{
 		// Fatal error, but catch it and mark it as bad.
 		LogInfo("   ******* Exception caught while decompiling shader ******\n");
+		if (shader) {
+			FreeShaderInfo(shader->sInfo);
+			delete shader;
+		}
 
 		errorOccurred = true;
 		return string();

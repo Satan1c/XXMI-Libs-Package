@@ -415,7 +415,6 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 	// Clear it if that invariant has been violated.
 	if (snapshot.frame_number != G->timing.frame_no || snapshot.call_number != state->mContext->GetCallNumber())
 	{
-		assert(false);
 		snapshot.Clear();
 		return;
 	}
@@ -561,10 +560,7 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 		snapshot.SnapshotInitialTextures(state);
 
 		if (!snapshot.active || snapshot.frame_number != G->timing.frame_no || snapshot.call_number != current_call_number)
-		{
-			assert(false);
 			return;
-		}
 	}
 
 	ResourceFilter* slot_filter = dst.GetSlotFilter();

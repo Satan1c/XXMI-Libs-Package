@@ -513,6 +513,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	ParseParameters p;
 	p.bytecode = pShaderBytecode;
+	p.bytecodeSize = BytecodeLength;
 	p.asmText = asmText.c_str();
 	p.asmTextSize = asmText.size();
 	p.ZeroOutput = false;
@@ -1090,14 +1091,11 @@ static void CacheShaderBindings(uint64_t hash, const void* pShaderBytecode, SIZE
 			return;
 		}
 
+		// A failed parse still caches the empty entry, so readers find it and the parse is not repeated:
 		if (!parsed)
-		{
 			LogInfo("  Failed to parse %016I64x shader bindings from bytecode.\n", hash);
-		}
 		else
-		{
 			LogDebug("  Cached %016I64x shader bindings (parsed from bytecode).\n", hash);
-		}
 	}
 }
 

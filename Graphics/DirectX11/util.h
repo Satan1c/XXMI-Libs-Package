@@ -451,7 +451,10 @@ static string BinaryToAsmText(const void *pShaderBytecode, size_t BytecodeLength
 		LogInfo("  disassembly failed. Exception: %s\n", e.what());
 		return "";
 	}
-	if (FAILED(r)) {
+	// S_FALSE means the input was not a usable DXBC container:
+	// the disassembly output was never filled in.
+	// FAILED() alone would treat it as success and return an empty string with no diagnostic.
+	if (FAILED(r) || r == S_FALSE) {
 		LogInfo("  disassembly failed. Error: %x\n", r);
 		return "";
 	}

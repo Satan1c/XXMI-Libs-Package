@@ -1375,7 +1375,7 @@ void Decode(const uint32_t* pui32Tokens, Shader* psShader)
 	DecodeShaderPhase(pui32CurrentToken, psShader, MAIN_PHASE);
 }
 
-Shader* DecodeDXBC(uint32_t* data)
+Shader* DecodeDXBC(uint32_t* data, const size_t dataSize)
 {
     Shader* psShader;
 	DXBCContainerHeader* header = reinterpret_cast<DXBCContainerHeader*>(data);
@@ -1384,6 +1384,9 @@ Shader* DecodeDXBC(uint32_t* data)
 	uint32_t* chunkOffsets;
     ReflectionChunks refChunks;
     const uint32_t* shaderChunk = 0;
+
+	if (!data || dataSize < sizeof(DXBCContainerHeader))
+		return 0;
 
 	if(header->fourcc != FOURCC_DXBC)
 	{
@@ -1411,9 +1414,17 @@ Shader* DecodeDXBC(uint32_t* data)
 
 	chunkCount = header->chunkCount;
 
+	// The offset table itself must fit in the buffer.
+	if (static_cast<uint64_t>(chunkCount) * sizeof(uint32_t) > dataSize - sizeof(DXBCContainerHeader))
+		return 0;
+
 	for(i = 0; i < chunkCount; ++i)
 	{
-		uint32_t offset = chunkOffsets[i];
+		const uint64_t offset = chunkOffsets[i];
+
+		// Every chunk header and its offset must be inside the buffer.
+		if (offset + sizeof(DXBCChunkHeader) > dataSize)
+			continue;
 
 		DXBCChunkHeader* chunk = reinterpret_cast<DXBCChunkHeader*>(reinterpret_cast<char*>(data) + offset);
 

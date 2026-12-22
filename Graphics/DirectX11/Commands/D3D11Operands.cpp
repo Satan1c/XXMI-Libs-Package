@@ -603,8 +603,7 @@ float ProcessShaderFilter(CommandListState *state, ShaderTarget &shader_target)
 
 	const ShaderBindings *bindings = find_shader_bindings(*shader_hash);
 	if (!bindings) {
-		assert(false);
-		return 0.0;  // Safety check, should never happen;
+		return 0.0;  // No cached bindings: nothing to match;
 	}
 
 	switch (shader_target.evaluation_mode)
