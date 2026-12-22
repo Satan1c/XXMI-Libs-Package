@@ -3,6 +3,7 @@
 #include "Core/Variables/Variables.h"
 #include "Script/Ini/IniDocument.h"
 #include "Script/Ini/ResourceDesc.h"
+#include "Core/FilterMatch.h"
 #include "Core/Overrides/Overrides.h"
 
 namespace xxmi {
@@ -27,6 +28,9 @@ struct FilterDesc {
 	std::uint64_t match_dhash = 0;
 	DxgiFormatCode match_format = 0; // DXGI_FORMAT_UNKNOWN
 	float match_confidence = 0.75f;
+
+	// Every match_ option; the scalar fields above hold the first match_dhash and match_format for script reads.
+	core::FilterRules rules;
 };
 
 using FilterLookup = FilterDesc &(*)(const std::wstring &id);
@@ -63,9 +67,12 @@ struct TextureOverrideParsePolicy {
 extern const wchar_t *TextureOverrideIniKeys[];
 
 void ParseFuzzyNumericMatchExpression(const wchar_t *setting, core::FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy);
+void ParseDrawCallMatch(const wchar_t *section, core::DrawCallMatch *match, const TextureOverrideParsePolicy &policy);
 bool ParseTextureOverrideCommon(const wchar_t *section, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy);
 bool TextureOverrideHasFuzzyKeys(const IniSections &sections, const wchar_t *section);
-bool ParseTextureOverrideFuzzyMatch(const wchar_t *section, core::FuzzyResourceMatch *fuzzy, const TextureOverrideParsePolicy &policy);
+// default_usage adds match_usage = default when the section has none, as TextureOverride sections always have.
+bool ParseTextureOverrideFuzzyMatch(const wchar_t *section, core::FuzzyResourceMatch *fuzzy, const TextureOverrideParsePolicy &policy,
+		bool default_usage = true);
 
 }
 

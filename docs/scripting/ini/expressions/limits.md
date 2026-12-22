@@ -33,4 +33,4 @@ Windows paths are limited to 259 characters here. A longer path is not used, and
 
 Some settings are read into a fixed buffer of 260 characters. A value longer than 259 characters is cut to that length, and the warning `"key=value" too long` is logged with the section name. The warning shows the whole line, so a long value is repeated in the log.
 
-Settings that use this buffer include the `filename`, `format`, `bind_flags`, `misc_flags` and `model` keys, and the `match_` keys other than `match_priority`, `match_dhash` and `match_confidence`. Keep long paths and lists short.
+Settings that use this buffer include the `filename`, `format`, `bind_flags`, `misc_flags` and `model` keys, and the `match_` keys other than `match_priority`, `match_confidence` and a single `match_dhash`. Keep long paths and lists short.

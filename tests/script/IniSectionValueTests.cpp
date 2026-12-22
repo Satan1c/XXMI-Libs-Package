@@ -4,6 +4,7 @@
 #include "Core/Variables/Variables.h"
 #include "tests/test_support.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cstring>
 #include <unordered_map>
@@ -214,7 +215,10 @@ static void TestFilters()
 	EXPECT_FALSE(filters.at(L"filterd").is_empty);
 	EXPECT_EQ(filters.at(L"filterempty").match_confidence, 0.75f);
 	EXPECT_TRUE(filters.at(L"filterempty").is_empty);
-	EXPECT_TRUE(HasEvent(L"Unknown match_format \"invalid\"\n - [FilterB]\n"));
+	EXPECT_TRUE(HasEvent(L"Unknown format \"invalid\" in match_format\n - [FilterB]\n"));
+	EXPECT_EQ(std::count_if(events.begin(), events.end(), [](const std::wstring &event) {
+		return event.find(L"nknown") != std::wstring::npos;
+	}), 1);
 	EXPECT_TRUE(HasEvent(L"  match_format=R8G8B8A8_UNORM\n"));
 }
 

@@ -137,6 +137,9 @@ xxmi_add_test(IniSettingsTests
 xxmi_add_test(IniSectionValueTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniSectionValueTests.cpp
     LIBS xxmi_script)
+xxmi_add_test(MatchOptionParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/MatchOptionParseTests.cpp
+    LIBS xxmi_script)
 xxmi_add_test(ResourceDataParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ResourceDataParseTests.cpp
     LIBS xxmi_script)
@@ -248,6 +251,14 @@ xxmi_add_test(FuzzyMatchTests
             ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp)
 xxmi_add_test(FilterIndexLookupTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterIndexLookupTests.cpp)
+xxmi_add_test(FuzzyExpressionTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FuzzyExpressionTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp)
+xxmi_add_test(FilterMatchTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterMatchTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/FilterMatch.cpp
+            ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Hash.cpp)
 xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
 xxmi_add_test(PendingBindMasksTests
@@ -377,3 +388,7 @@ xxmi_add_test(FrameAnalysisParseTests
 xxmi_add_test(CommandListInsertionTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/CommandListInsertionTests.cpp
     LIBS xxmi_script)
+find_package(Threads REQUIRED)
+xxmi_add_test(PublishedFilterRulesTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PublishedFilterRulesTests.cpp
+    LIBS xxmi_core Threads::Threads)

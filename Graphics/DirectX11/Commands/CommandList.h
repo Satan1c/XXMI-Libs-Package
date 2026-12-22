@@ -27,6 +27,7 @@
 #include "Core/Threading/Threading.h"
 #include "Core/Commands/ScriptCommands.h"
 #include "Core/Commands/ResourceCommands.h"
+#include "Core/FilterMatch.h"
 #include "Core/Expressions/Expressions.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Script/Commands/TargetSpecs.h"
@@ -258,8 +259,12 @@ public:
 	bool SetSource(ResourceFilter* source);
 	void CopyMetadataFrom(const ResourceFilter& src);
 
+	// What an evaluation reads: a copy from another filter swaps the whole set, so the snapshot stays valid.
+	std::shared_ptr<const xxmi::core::FilterRules> RulesSnapshot() const { return published_rules.Get(rules); }
+
 private:
 	ResourceFilter* source_filter = nullptr;
+	xxmi::core::PublishedFilterRules published_rules;
 };
 
 typedef std::unordered_map<std::wstring, class ResourceFilter> ResourceFilters;

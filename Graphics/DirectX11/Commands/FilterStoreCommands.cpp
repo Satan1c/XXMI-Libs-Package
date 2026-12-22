@@ -65,6 +65,7 @@ void ResourceFilter::CopyMetadataFrom(const ResourceFilter& src)
 	match_dhash = src.match_dhash;
 	match_format = src.match_format;
 	match_confidence = src.match_confidence;
+	published_rules.Publish(src.RulesSnapshot());
 }
 
 float ResourceFilterTarget::GetFilterId(CommandListState* state)
@@ -458,6 +459,7 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, const Resource
 	distances.fill(65);
 
 	InitialTexturesSnapshot& snapshot = state->mContext->GetInitialTexturesSnapshot();
+	const std::shared_ptr<const xxmi::core::FilterRules> rules = slot_filter->RulesSnapshot();
 
 	unsigned best_distance = 65;
 
@@ -469,37 +471,22 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, const Resource
 		if (!initial_srv)
 			continue;
 
-		// If match_format is provided, skip slot on format mismatch.
-		if (static_cast<DXGI_FORMAT>(slot_filter->match_format) != DXGI_FORMAT_UNKNOWN)
-		{
-			// Only compare textures with the same SRV format as the filter.
-			D3D11_SHADER_RESOURCE_VIEW_DESC srv_desc = {};
-			initial_srv->GetDesc(&srv_desc);
-
-			if (srv_desc.Format != static_cast<DXGI_FORMAT>(slot_filter->match_format))
-				continue;
-		}
-
-		// Retrieve the initial resource so its dHash can be calculated.
 		ID3D11Resource* initial_resource = nullptr;
 		initial_srv->GetResource(&initial_resource);
 
 		if (!initial_resource)
 			continue;
 
-		uint64_t initial_dhash = 0;
-
-		// Calculate the initial texture's dHash and compare it with the filter's precomputed match_dhash.
-		const bool has_dhash = GetDhash(state->mContext, initial_resource, G->resources.dhash_mip_size, G->resources.dhash_allow_rehash, initial_dhash, initial_srv);
+		// The filter decides on every match_ option; a failed dHash calculation makes the slot ineligible.
+		xxmi::core::FilterResult result;
+		const bool evaluated = EvaluateResourceFilter(state->mContext, *rules, initial_resource, initial_srv, state->call_info, result);
 
 		initial_resource->Release();
 
-		// A failed dHash calculation makes this slot ineligible for matching.
-		if (!has_dhash)
+		if (!evaluated || !result.matched)
 			continue;
 
-		// Store this filter's distance for the slot.
-		const unsigned distance = xxmi::core::HammingDistance(slot_filter->match_dhash, initial_dhash);
+		const unsigned distance = result.dhash_distance;
 
 		// Keep track of the smallest valid distance across all eligible slots.
 		distances[slot] = static_cast<uint8_t>(distance);
@@ -568,7 +555,7 @@ void SlotFilterOperation::OverrideMatchingTextures(CommandListState* state)
 	// Convert confidence into the maximum acceptable Hamming distance.
 	// For example, 0.75 confidence permits a distance of 16.
 	// The comparison below is inclusive: a distance equal to this limit is accepted.
-	const unsigned max_distance = static_cast<unsigned>((1.0f - slot_filter->match_confidence) * 64.0f);
+	const unsigned max_distance = xxmi::core::MaxDhashDistance(slot_filter->match_confidence);
 
 	std::array<uint8_t, SLOT_COUNT> distances;
 

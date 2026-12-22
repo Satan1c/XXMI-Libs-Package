@@ -419,6 +419,11 @@ using GridPos = xxmi::core::GridPos;
 size_t DataCachedBufferSize(ID3D11Resource* resource);
 uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset, UINT size, CustomResource* custom_resource = nullptr);
 uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, UINT offset_x, UINT offset_y, UINT offset_z, float cell_size = 0.125f, CustomResource* custom_resource = nullptr);
+// Tests a Filter section against a resource and the current draw call, if any.
+// The view format replaces the resource format when given.
+// Returns false for a resource the filter cannot describe; result is then unset.
+bool EvaluateResourceFilter(xxmi::d3d11::D3D11Context* context, const xxmi::core::FilterRules& rules, ID3D11Resource* resource,
+		ID3D11ShaderResourceView* view, const DrawCallInfo* call_info, xxmi::core::FilterResult& result);
 bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, UINT prefer_mip_size, bool rehash_updated_mip, uint64_t& out_hash, ID3D11View* view = nullptr);
 
 void MarkResourceHashContaminated(ID3D11Resource *dest, UINT DstSubresource,
@@ -497,11 +502,6 @@ using xxmi::core::FuzzyMatchOperandType;
 struct TextureOverride;
 
 class FuzzyMatchResourceDesc : public xxmi::core::FuzzyResourceMatch {
-private:
-	template <typename DescType>
-	bool check_common_resource_fields(const DescType *desc) const;
-	template <typename DescType>
-	bool check_common_texture_fields(const DescType *desc) const;
 public:
 	struct TextureOverride *texture_override;
 
@@ -512,7 +512,6 @@ public:
 	bool matches(const D3D11_TEXTURE2D_DESC *desc) const;
 	bool matches(const D3D11_TEXTURE3D_DESC *desc) const;
 };
-bool TextureOverrideLess(const struct TextureOverride &lhs, const struct TextureOverride &rhs);
 struct FuzzyMatchResourceDescLess {
 	bool operator() (const std::shared_ptr<FuzzyMatchResourceDesc> &lhs, const std::shared_ptr<FuzzyMatchResourceDesc> &rhs) const;
 };
@@ -569,4 +568,6 @@ size_t Texture1DLength(const D3D11_TEXTURE1D_DESC *pDesc, const D3D11_SUBRESOURC
 size_t Texture3DLength(const D3D11_TEXTURE3D_DESC *pDesc, const D3D11_SUBRESOURCE_DATA *pInitialData, UINT level);
 xxmi::core::FuzzyResolution fuzzy_resolution();
 uint32_t get_hash_for_resource(ID3D11Resource *resource);
+xxmi::core::DrawCallCounts to_draw_counts(const DrawCallInfo *call_info);
 bool matches_draw_info(const TextureOverride *tex_override, const DrawCallInfo *call_info);
+bool describe_for_filter(ID3D11Resource *resource, ID3D11ShaderResourceView *view, xxmi::core::FilterResource &out);

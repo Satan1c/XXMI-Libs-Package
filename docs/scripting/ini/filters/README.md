@@ -11,6 +11,7 @@ A `Filter` describes **what to match**; a [Resource section](../resources/README
 ## Topics
 
 - [Declaration](filter-declaration.md) — how to define a Filter and specify its matching criteria.
+- [Match Option Syntax](match-syntax.md) - lists, ranges and exclusions in `match_` options.
 - [Metadata](filter-metadata.md) — metadata exposed by Filter sections.
 - [Operations](filter-operations.md) — operations for applying and working with Filter matches.
 - [Texture Filtering](texture-filtering.md) — practical guide to replacing textures using Filters.

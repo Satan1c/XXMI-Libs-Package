@@ -15,6 +15,7 @@
 #include <string>
 #include <unordered_set>
 #include <unordered_map>
+#include "Core/FilterMatch.h"
 #include "Core/FuzzyMatch.h"
 
 namespace xxmi {
@@ -309,7 +310,7 @@ struct ShaderOverride {
 };
 typedef std::unordered_map<std::uint64_t, struct ShaderOverride> ShaderOverrideMap;
 
-struct TextureOverride {
+struct TextureOverride : xxmi::core::DrawCallMatch {
 	std::wstring ini_section;
 	int format;
 	int width;
@@ -324,15 +325,8 @@ struct TextureOverride {
 	float filter_index;
 	float backup_filter_index;
 
-	bool has_draw_context_match;
 	bool has_match_priority;
 	int priority;
-	xxmi::core::FuzzyMatch match_first_vertex;
-	xxmi::core::FuzzyMatch match_first_index;
-	xxmi::core::FuzzyMatch match_first_instance;
-	xxmi::core::FuzzyMatch match_vertex_count;
-	xxmi::core::FuzzyMatch match_index_count;
-	xxmi::core::FuzzyMatch match_instance_count;
 
 	xxmi::ScriptProgram command_list;
 	xxmi::ScriptProgram post_command_list;
@@ -348,11 +342,20 @@ struct TextureOverride {
 		expand_region_copy(false),
 		deny_cpu_read(false),
 		filter_index(FLT_MAX),
-		has_draw_context_match(false),
 		has_match_priority(false),
 		priority(0)
 	{}
 };
+
+// The highest priority override must be processed last so it takes precedence,
+// for texture create time overrides and for texture filtering alike.
+// Equal priorities fall back to the ini section name for consistent results.
+inline bool TextureOverrideLess(const TextureOverride &lhs, const TextureOverride &rhs)
+{
+	if (lhs.priority != rhs.priority)
+		return lhs.priority < rhs.priority;
+	return lhs.ini_section < rhs.ini_section;
+}
 
 // The TextureOverrideList will be sorted because we want multiple [TextureOverrides] that share the same hash
 // (differentiated by draw context matching) to always be processed in the same order for consistent results.

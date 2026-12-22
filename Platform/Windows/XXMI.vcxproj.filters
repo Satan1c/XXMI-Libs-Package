@@ -349,7 +349,8 @@
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Sound\Sound.cpp">
+    <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
+    <ClCompile Include="..\..\Core\FilterMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
   </ItemGroup>
@@ -676,6 +677,9 @@
     <ClInclude Include="..\..\Core\Sound\Sound.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\FilterMatch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\BoundSlots.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -702,9 +706,6 @@
     </ClInclude>
     <ClInclude Include="..\..\Common\Utf8.h">
       <Filter>Common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Core\FilterMatch.h">
-      <Filter>Core</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

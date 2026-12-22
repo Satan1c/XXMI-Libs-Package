@@ -1,6 +1,7 @@
 #include "Script/Ini/SectionParse.h"
 
 #include "Core/Values.h"
+#include "Core/FuzzyMatch.h"
 #include "Core/Text.h"
 #include "Script/Ini/ResourceDesc.h"
 #include "Script/Ini/IniSettings.h"
@@ -78,11 +79,15 @@ static const wchar_t *TextureOverrideFuzzyMatchesIniKeys[] = {
 	nullptr
 };
 
-static void parse_fuzzy_numeric_match_expression_error(const wchar_t *text, const TextureOverrideParsePolicy &policy)
+static bool parse_fuzzy_numeric_match_expression_error(const wchar_t *text, const TextureOverrideParsePolicy &policy)
 {
-	policy.warn(wstring(L"Unable to parse expression - must be in the simple form:\n"
+	wstring message = L"Unable to parse expression - must be in the simple form:\n"
 		L"    [ operator ] value | field_name [ * field_name ] [ * multiplier ] [ / divider ]\n"
-		L"    Parse error on text: \"") + text + L"\"\n");
+		L"    Parse error on text: \"";
+	message += text;
+	message += L"\"\n";
+	policy.warn(message);
+	return false;
 }
 
 static bool parse_fuzzy_field_name(const wchar_t **ptr, FuzzyMatchOperandType *field_type)
@@ -164,19 +169,15 @@ static bool parse_fuzzy_numerator(const wchar_t **ptr, FuzzyMatch *matcher, cons
 
 	// No numerator (yet?). Check for 2nd named field?
 	// In RE7: 'match_byte_width = res_width * res_height'
-	if (!parse_fuzzy_field_name(ptr, &matcher->rhs_type2)) {
-		parse_fuzzy_numeric_match_expression_error(*ptr, policy);
-		return false;
-	}
+	if (!parse_fuzzy_field_name(ptr, &matcher->rhs_type2))
+		return parse_fuzzy_numeric_match_expression_error(*ptr, policy);
 
 	// numerator?
 	if (**ptr == L'*') {
 		ret = ScanNumbers(++*ptr, L"%u%n", &matcher->numerator, &len);
 
-		if (ret == 0 || ret == EOF) {
-			parse_fuzzy_numeric_match_expression_error(*ptr, policy);
-			return false;
-		}
+		if (ret == 0 || ret == EOF)
+			return parse_fuzzy_numeric_match_expression_error(*ptr, policy);
 		*ptr += len;
 	}
 
@@ -191,10 +192,8 @@ static bool parse_fuzzy_denominator(const wchar_t **ptr, FuzzyMatch *matcher, co
 	if (**ptr == L'/') {
 		const int ret = ScanNumbers(++*ptr, L"%u%n", &matcher->denominator, &len);
 
-		if (ret == 0 || ret == EOF) {
-			parse_fuzzy_numeric_match_expression_error(*ptr, policy);
-			return false;
-		}
+		if (ret == 0 || ret == EOF)
+			return parse_fuzzy_numeric_match_expression_error(*ptr, policy);
 
 		if (matcher->denominator == 0) {
 			matcher->denominator = 1;
@@ -206,15 +205,14 @@ static bool parse_fuzzy_denominator(const wchar_t **ptr, FuzzyMatch *matcher, co
 		*ptr += len;
 	}
 
-	if (**ptr) {
-		parse_fuzzy_numeric_match_expression_error(*ptr, policy);
-		return false;
-	}
+	if (**ptr)
+		return parse_fuzzy_numeric_match_expression_error(*ptr, policy);
 
 	return true;
 }
 
-void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy)
+// A single term, which reports its own errors. Returns false when it could not parse the text.
+static bool parse_fuzzy_numeric_term(const wchar_t *setting, FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy)
 {
 	const wchar_t *ptr = setting;
 	int ret, len;
@@ -239,19 +237,99 @@ void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matche
 	ret = ScanNumbers(ptr, L"%u%n", &matcher->val, &len);
 
 	if (ret != 0 && ret != EOF && len == wcslen(ptr))
-		return;
+		return true;
 
 	// field_name
 	if (!parse_fuzzy_field_name(&ptr, &matcher->rhs_type1))
 		return parse_fuzzy_numeric_match_expression_error(ptr, policy);
 
 	if (!parse_fuzzy_numerator(&ptr, matcher, policy))
-		return;
+		return false;
 
 	// whitespace
 	for (; *ptr == L' '; ptr++);
 
-	parse_fuzzy_denominator(&ptr, matcher, policy);
+	return parse_fuzzy_denominator(&ptr, matcher, policy);
+}
+
+// Names take "|" and "!" as well, so "!" alone already makes a list.
+static bool has_list_syntax(const wchar_t *setting, const core::FuzzyListKind kind)
+{
+	if (core::HasListSyntax(setting))
+		return true;
+
+	return kind == core::FuzzyListKind::NAME && wcschr(setting, L'!');
+}
+
+// A failed list matches nothing, and says why unless the term parser has already.
+// A key and section name the ini line in the warning.
+static void parse_match_list(const wchar_t *setting, const core::FuzzyListKind kind,
+		const core::FuzzyTermParser &parse_term, FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy,
+		const wchar_t *section = nullptr, const wchar_t *key = nullptr)
+{
+	wstring error;
+	FuzzyMatch parsed;
+
+	if (!core::ParseFuzzyList(setting, kind, parse_term, parsed, error) && !error.empty()) {
+		wstring message = L"Unable to parse ";
+		if (key) {
+			message += key;
+			message += L" ";
+		}
+		message += L"\"";
+		message += setting;
+		message += L"\": ";
+		message += error;
+		message += L"\n";
+		if (section) {
+			message += L" - [";
+			message += section;
+			message += L"]\n";
+		}
+		policy.warn(message);
+	}
+
+	*matcher = std::move(parsed);
+}
+
+void ParseFuzzyNumericMatchExpression(const wchar_t *setting, FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy)
+{
+	if (!has_list_syntax(setting, core::FuzzyListKind::NUMBER)) {
+		parse_fuzzy_numeric_term(setting, matcher, policy);
+		return;
+	}
+
+	const auto parse_term = [&policy](const std::wstring_view term, FuzzyMatch &out, wstring &) {
+		return parse_fuzzy_numeric_term(wstring(term).c_str(), &out, policy);
+	};
+	parse_match_list(setting, core::FuzzyListKind::NUMBER, parse_term, matcher, policy);
+}
+
+void ParseDrawCallMatch(const wchar_t *id, core::DrawCallMatch *match, const TextureOverrideParsePolicy &policy)
+{
+	// A table keeps the per-key parsing in one place instead of inlining it once per key.
+	static const struct {
+		const wchar_t *key;
+
+		FuzzyMatch core::DrawCallMatch::*field;
+	} options[] = {
+		{L"match_first_vertex", &core::DrawCallMatch::match_first_vertex},
+		{L"match_first_index", &core::DrawCallMatch::match_first_index},
+		{L"match_first_instance", &core::DrawCallMatch::match_first_instance},
+		{L"match_vertex_count", &core::DrawCallMatch::match_vertex_count},
+		{L"match_index_count", &core::DrawCallMatch::match_index_count},
+		{L"match_instance_count", &core::DrawCallMatch::match_instance_count},
+	};
+
+	wchar_t setting[INI_SETTINGS_BUFFER];
+
+	for (const auto &option : options) {
+		if (!GetIniStringAndLog(id, option.key, 0, setting, INI_SETTINGS_BUFFER))
+			continue;
+
+		ParseFuzzyNumericMatchExpression(setting, &(match->*option.field), policy);
+		match->has_draw_context_match = true;
+	}
 }
 
 // Handle buffer resize aka vertex limit raise feature; false when the override must be skipped.
@@ -323,7 +401,6 @@ static void parse_iterations(const wchar_t *id, TextureOverride *override, const
 
 bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy)
 {
-	wchar_t setting[INI_SETTINGS_BUFFER];
 	bool found;
 
 	// Priority can be used for both fuzzy resource description matching and draw context matching.
@@ -348,31 +425,7 @@ bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bo
 	override->expand_region_copy = GetIniBool(id, L"expand_region_copy", false, nullptr);
 	override->deny_cpu_read = GetIniBool(id, L"deny_cpu_read", false, nullptr);
 
-	// Draw call context matching:
-	if (GetIniStringAndLog(id, L"match_first_vertex", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_first_vertex, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_first_index", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_first_index, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_first_instance", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_first_instance, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_vertex_count", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_vertex_count, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_index_count", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_index_count, policy);
-		override->has_draw_context_match = true;
-	}
-	if (GetIniStringAndLog(id, L"match_instance_count", 0, setting, INI_SETTINGS_BUFFER)) {
-		ParseFuzzyNumericMatchExpression(setting, &override->match_instance_count, policy);
-		override->has_draw_context_match = true;
-	}
+	ParseDrawCallMatch(id, override, policy);
 
 	return true;
 }
@@ -400,9 +453,21 @@ static void log_flags(unsigned value, unsigned mask, const TextureOverrideParseP
 	policy.log(text);
 }
 
+// Looks one flag name up in its enum table; 0 when the name is unknown.
+using FlagLookup = unsigned (*)(const wchar_t *name);
+
 template <class T>
+static unsigned lookup_flag(EnumName_t<const wchar_t *, T> const *enum_names, const wchar_t *name)
+{
+	return static_cast<unsigned>(core::lookup_enum_val<const wchar_t *, T>(enum_names, name, static_cast<T>(0)));
+}
+
+static unsigned lookup_bind_flag(const wchar_t *name) { return lookup_flag(CustomResourceBindFlagNames, name); }
+static unsigned lookup_cpu_access_flag(const wchar_t *name) { return lookup_flag(ResourceCPUAccessFlagNames, name); }
+static unsigned lookup_misc_flag(const wchar_t *name) { return lookup_flag(ResourceMiscFlagNames, name); }
+
 static bool parse_masked_flags_field(const wstring &setting, unsigned *val, unsigned *mask,
-		EnumName_t<const wchar_t *, T> const *enum_names, const TextureOverrideParsePolicy &policy)
+		const FlagLookup lookup, const TextureOverrideParsePolicy &policy)
 {
 	std::vector<std::wstring> tokens;
 	std::wstring token;
@@ -449,8 +514,7 @@ static bool parse_masked_flags_field(const wstring &setting, unsigned *val, unsi
 			set = true;
 		}
 
-		tmp = static_cast<unsigned>(core::lookup_enum_val<const wchar_t*, T>
-			(enum_names, token.c_str(), (T)0));
+		tmp = lookup(token.c_str());
 
 		if (!tmp) {
 			policy.warn(L"Invalid flag " + token + L"\n");
@@ -474,17 +538,94 @@ static bool parse_masked_flags_field(const wstring &setting, unsigned *val, unsi
 	return true;
 }
 
-bool ParseTextureOverrideFuzzyMatch(const wchar_t *section, FuzzyResourceMatch *fuzzy, const TextureOverrideParsePolicy &policy)
+// Alternatives of flag sets: "shader_resource | shader_resource render_target".
+static void parse_flags_option(const wchar_t *setting, FuzzyMatch *match,
+		const FlagLookup lookup, const TextureOverrideParsePolicy &policy)
+{
+	if (!has_list_syntax(setting, core::FuzzyListKind::FLAGS)) {
+		if (parse_masked_flags_field(setting, &match->val, &match->mask, lookup, policy))
+			match->op = FuzzyMatchOp::EQUAL;
+		return;
+	}
+
+	const auto parse_term = [&](const std::wstring_view term, FuzzyMatch &out, wstring &) {
+		if (!parse_masked_flags_field(wstring(term), &out.val, &out.mask, lookup, policy))
+			return false;
+
+		out.op = FuzzyMatchOp::EQUAL;
+		return true;
+	};
+	parse_match_list(setting, core::FuzzyListKind::FLAGS, parse_term, match, policy);
+}
+
+// An enum name in a list of names, after the optional prefix.
+static auto enum_term_parser(const wchar_t *prefix, const wchar_t *names[], const int names_len, const int first)
+{
+	return [=](const std::wstring_view term, FuzzyMatch &out, wstring &error) {
+		try {
+			out.val = static_cast<uint32_t>(ParseEnum(wstring(term).c_str(), prefix, names, names_len, first));
+		} catch (const EnumParseError &) {
+			error = L"Unrecognised name \"" + wstring(term) + L"\"";
+			return false;
+		}
+
+		out.op = FuzzyMatchOp::EQUAL;
+		return true;
+	};
+}
+
+static auto format_term_parser()
+{
+	return [](const std::wstring_view term, FuzzyMatch &out, wstring &error) {
+		out.val = ParseDxgiFormatCode(wstring(term).c_str(), true);
+		if (out.val == static_cast<uint32_t>(kDxgiFormatInvalid)) {
+			error = L"Unknown format \"" + wstring(term) + L"\"";
+			return false;
+		}
+
+		out.op = FuzzyMatchOp::EQUAL;
+		return true;
+	};
+}
+
+// match_type = buffer | texture2d, or "!buffer" for everything else.
+// Returns false when the setting is a single name, which the enum parser handles.
+static bool parse_resource_type_list(const wchar_t *section, FuzzyResourceMatch *fuzzy, const TextureOverrideParsePolicy &policy)
+{
+	wchar_t setting[INI_SETTINGS_BUFFER];
+	if (!GetIniString(section, L"match_type", nullptr, setting, INI_SETTINGS_BUFFER)
+	 || !has_list_syntax(setting, core::FuzzyListKind::NAME))
+		return false;
+
+	GetIniStringAndLog(section, L"match_type", 0, setting, INI_SETTINGS_BUFFER);
+
+	// The list parser numbers the types as ResourceDimensions does, and a bad name leaves nothing allowed.
+	FuzzyMatch types;
+	const auto parse_term = enum_term_parser(L"D3D11_RESOURCE_DIMENSION_", ResourceDimensions, std::size(ResourceDimensions), 1);
+	parse_match_list(setting, core::FuzzyListKind::NAME, parse_term, &types, policy);
+
+	fuzzy->matches_buffer = types.matches_uint(static_cast<uint32_t>(FuzzyResourceType::BUFFER));
+	fuzzy->matches_tex1d = types.matches_uint(static_cast<uint32_t>(FuzzyResourceType::TEXTURE1D));
+	fuzzy->matches_tex2d = types.matches_uint(static_cast<uint32_t>(FuzzyResourceType::TEXTURE2D));
+	fuzzy->matches_tex3d = types.matches_uint(static_cast<uint32_t>(FuzzyResourceType::TEXTURE3D));
+
+	return true;
+}
+
+bool ParseTextureOverrideFuzzyMatch(const wchar_t *section, FuzzyResourceMatch *fuzzy, const TextureOverrideParsePolicy &policy,
+		const bool default_usage)
 {
 	wchar_t setting[INI_SETTINGS_BUFFER];
 	bool found;
 	int ival;
 
-	ival = GetIniEnum(section, L"match_type",
-			static_cast<int>(FuzzyResourceType::UNKNOWN), &found,
-			L"D3D11_RESOURCE_DIMENSION_", ResourceDimensions,
-			std::size(ResourceDimensions), 1);
-	fuzzy->set_resource_type(static_cast<FuzzyResourceType>(ival));
+	if (!parse_resource_type_list(section, fuzzy, policy)) {
+		ival = GetIniEnum(section, L"match_type",
+				static_cast<int>(FuzzyResourceType::UNKNOWN), &found,
+				L"D3D11_RESOURCE_DIMENSION_", ResourceDimensions,
+				std::size(ResourceDimensions), 1);
+		fuzzy->set_resource_type(static_cast<FuzzyResourceType>(ival));
+	}
 
 	// We always use match_usage=default if it is not explicitly specified,
 	// since forcing the stereo mode doesn't make much sense for other usage types,
@@ -494,57 +635,61 @@ bool ParseTextureOverrideFuzzyMatch(const wchar_t *section, FuzzyResourceMatch *
 	// https://forums.geforce.com/default/topic/1029242/3d-vision/mass-effect-andromeda-100-plus-10-3d-vision-ready-fix/post/5279617/#5279617
 	//
 	// If someone needs to match a different usage type they can always explicitly specify it, or match by hash.
-	ival = GetIniEnum(section, L"match_usage",
-			0, &found, L"D3D11_USAGE_",
-			ResourceUsage, std::size(ResourceUsage), 0);
-	fuzzy->Usage.op = FuzzyMatchOp::EQUAL;
-	fuzzy->Usage.val = ival;
+	// Filters match what they are given and nothing else, so they skip the default.
+	const bool has_usage = GetIniString(section, L"match_usage", nullptr, setting, INI_SETTINGS_BUFFER) != 0;
+	if (has_usage && has_list_syntax(setting, core::FuzzyListKind::NAME)) {
+		GetIniStringAndLog(section, L"match_usage", 0, setting, INI_SETTINGS_BUFFER);
+		const auto parse_term = enum_term_parser(L"D3D11_USAGE_", ResourceUsage, std::size(ResourceUsage), 0);
+		parse_match_list(setting, core::FuzzyListKind::NAME, parse_term, &fuzzy->Usage, policy);
+	} else if (default_usage || has_usage) {
+		ival = GetIniEnum(section, L"match_usage",
+				0, &found, L"D3D11_USAGE_",
+				ResourceUsage, std::size(ResourceUsage), 0);
+		fuzzy->Usage.op = FuzzyMatchOp::EQUAL;
+		fuzzy->Usage.val = ival;
+	}
 
 	// Flags
-	if (GetIniStringAndLog(section, L"match_bind_flags", 0, setting, INI_SETTINGS_BUFFER)) {
-		if (parse_masked_flags_field(setting, &fuzzy->BindFlags.val, &fuzzy->BindFlags.mask, CustomResourceBindFlagNames, policy)) {
-			fuzzy->BindFlags.op = FuzzyMatchOp::EQUAL;
-		}
-	}
-	if (GetIniStringAndLog(section, L"match_cpu_access_flags", 0, setting, INI_SETTINGS_BUFFER)) {
-		if (parse_masked_flags_field(setting, &fuzzy->CPUAccessFlags.val, &fuzzy->CPUAccessFlags.mask, ResourceCPUAccessFlagNames, policy)) {
-			fuzzy->CPUAccessFlags.op = FuzzyMatchOp::EQUAL;
-		}
-	}
-	if (GetIniStringAndLog(section, L"match_misc_flags", 0, setting, INI_SETTINGS_BUFFER)) {
-		if (parse_masked_flags_field(setting, &fuzzy->MiscFlags.val, &fuzzy->MiscFlags.mask, ResourceMiscFlagNames, policy)) {
-			fuzzy->MiscFlags.op = FuzzyMatchOp::EQUAL;
-		}
-	}
+	if (GetIniStringAndLog(section, L"match_bind_flags", 0, setting, INI_SETTINGS_BUFFER))
+		parse_flags_option(setting, &fuzzy->BindFlags, lookup_bind_flag, policy);
+	if (GetIniStringAndLog(section, L"match_cpu_access_flags", 0, setting, INI_SETTINGS_BUFFER))
+		parse_flags_option(setting, &fuzzy->CPUAccessFlags, lookup_cpu_access_flag, policy);
+	if (GetIniStringAndLog(section, L"match_misc_flags", 0, setting, INI_SETTINGS_BUFFER))
+		parse_flags_option(setting, &fuzzy->MiscFlags, lookup_misc_flag, policy);
 
 	// Format string
 	if (GetIniStringAndLog(section, L"match_format", 0, setting, INI_SETTINGS_BUFFER)) {
-		fuzzy->Format.val = ParseDxgiFormatCode(setting, true);
-		if (fuzzy->Format.val == static_cast<uint32_t>(kDxgiFormatInvalid))
-			policy.warn(wstring(L"Unknown format \"") + setting + L"\"\n");
-		else
-			fuzzy->Format.op = FuzzyMatchOp::EQUAL;
+		if (has_list_syntax(setting, core::FuzzyListKind::NAME)) {
+			const auto parse_term = format_term_parser();
+			parse_match_list(setting, core::FuzzyListKind::NAME, parse_term, &fuzzy->Format, policy, section, L"match_format");
+		} else {
+			fuzzy->Format.val = ParseDxgiFormatCode(setting, true);
+			if (fuzzy->Format.val == static_cast<uint32_t>(kDxgiFormatInvalid))
+				policy.warn(wstring(L"Unknown format \"") + setting + L"\" in match_format\n - [" + section + L"]\n");
+			else
+				fuzzy->Format.op = FuzzyMatchOp::EQUAL;
+		}
 	}
 
 	// Simple numeric expressions:
-	if (GetIniStringAndLog(section, L"match_byte_width", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->ByteWidth, policy);
-	if (GetIniStringAndLog(section, L"match_stride", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->StructureByteStride, policy);
-	if (GetIniStringAndLog(section, L"match_mips", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->MipLevels, policy);
-	if (GetIniStringAndLog(section, L"match_width", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->Width, policy);
-	if (GetIniStringAndLog(section, L"match_height", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->Height, policy);
-	if (GetIniStringAndLog(section, L"match_depth", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->Depth, policy);
-	if (GetIniStringAndLog(section, L"match_array", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->ArraySize, policy);
-	if (GetIniStringAndLog(section, L"match_msaa", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->SampleDesc_Count, policy);
-	if (GetIniStringAndLog(section, L"match_msaa_quality", 0, setting, INI_SETTINGS_BUFFER))
-		ParseFuzzyNumericMatchExpression(setting, &fuzzy->SampleDesc_Quality, policy);
+	static const struct {
+		const wchar_t *key;
+		FuzzyMatch FuzzyResourceMatch::*field;
+	} numeric_options[] = {
+		{L"match_byte_width", &FuzzyResourceMatch::ByteWidth},
+		{L"match_stride", &FuzzyResourceMatch::StructureByteStride},
+		{L"match_mips", &FuzzyResourceMatch::MipLevels},
+		{L"match_width", &FuzzyResourceMatch::Width},
+		{L"match_height", &FuzzyResourceMatch::Height},
+		{L"match_depth", &FuzzyResourceMatch::Depth},
+		{L"match_array", &FuzzyResourceMatch::ArraySize},
+		{L"match_msaa", &FuzzyResourceMatch::SampleDesc_Count},
+		{L"match_msaa_quality", &FuzzyResourceMatch::SampleDesc_Quality},
+	};
+	for (const auto &option : numeric_options) {
+		if (GetIniStringAndLog(section, option.key, 0, setting, INI_SETTINGS_BUFFER))
+			ParseFuzzyNumericMatchExpression(setting, &(fuzzy->*option.field), policy);
+	}
 
 	if (!fuzzy->update_types_matched()) {
 		policy.warn(wstring(L"Section can never match any resources\n - [") + section + L"]\n");
