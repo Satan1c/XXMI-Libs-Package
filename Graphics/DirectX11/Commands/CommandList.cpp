@@ -26,6 +26,7 @@
 #include "Script/Commands/CommandParsers.h"
 #include "Graphics/DirectX11/Commands/SectionGates.h"
 #include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
+#include "Core/Commands/ScriptCommands.h"
 #include "Core/Expressions/Expressions.h"
 
 CustomResources customResources;
@@ -166,6 +167,8 @@ static void optimise_core_command(CommandListCommand *command, const xxmi::d3d11
 {
 	if (const auto *param = dynamic_cast<xxmi::ParamOverride*>(command))
 		optimise_command_list_expression(as_command_list_expression(*param->expression));
+	else if (const auto *indexed = dynamic_cast<xxmi::IndexedParamOverride*>(command))
+		optimise_command_list_expression(as_command_list_expression(*indexed->expression));
 	else if (const auto *assignment = dynamic_cast<xxmi::VariableAssignment*>(command))
 		optimise_command_list_expression(as_command_list_expression(*assignment->expression));
 	else if (const auto *if_command = dynamic_cast<xxmi::IfCommand*>(command))

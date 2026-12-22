@@ -5,6 +5,7 @@
 #include "Core/Commands/ScriptCommand.h"
 #include "Core/Expressions/Expressions.h"
 #include "Core/Variables/Variables.h"
+#include "Script/Expressions/ExpressionLexer.h"
 #include "Script/Commands/TargetSpecs.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Script/Ini/IniDocument.h"
@@ -128,6 +129,19 @@ inline CommandListTargets PreListDefault(CommandListTargets lists)
 // lets the backend finalise it, then adds it.
 bool AddCommandToList(ParseEnvironment &environment, std::unique_ptr<ScriptCommand> command,
 		const CommandListTargets &targets, const wchar_t *section, const wchar_t *key, const std::wstring *value);
+
+}
+
+namespace xxmi {
+
+// A compound line never falls through to the plain parsers,
+// which would stay silent about a target they cannot resolve.
+inline bool ReportCompoundError(ParseEnvironment &environment, const wchar_t *reason, const std::wstring &line,
+		const wchar_t *section, const std::wstring *ini_namespace)
+{
+	environment.Warn(std::wstring(reason) + L": \"" + line + L"\"\n - [" + section + L"] @ [" + *ini_namespace + L"]\n", false);
+	return false;
+}
 
 }
 

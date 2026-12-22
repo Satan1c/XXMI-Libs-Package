@@ -239,7 +239,7 @@ bool IsPoolRange(const ParsedResourceTarget &target)
 
 std::unique_ptr<ScriptCommand> ParsePoolVariableDirective(const DirectiveLine &line, ParsedResourceTarget &&dst)
 {
-	return ParsePoolVariableOperation(line.section, line.key, line.value, line.ini_namespace, line.scope,
+	return ParsePoolVariableOperation(line.section, line.key, line.value, line.ini_namespace, line.scope, nullptr,
 			std::move(dst), line.environment, line.factory);
 }
 

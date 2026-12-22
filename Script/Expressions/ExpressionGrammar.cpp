@@ -1,10 +1,104 @@
 #include "Script/Expressions/ExpressionParser.h"
-
+#include "Script/Expressions/ExpressionLexer.h"
 #include <cwctype>
 #include <vector>
-
 #include "Core/Expressions/Expressions.h"
-#include "Script/Expressions/ExpressionLexer.h"
+
+namespace xxmi {
+
+namespace {
+
+bool ParseBound(IndexedIniParamBound &bound, const std::wstring_view text, const int limit,
+		const IndexedBoundParser &parse_bound, std::wstring *error)
+{
+	const size_t begin = text.find_first_not_of(L" \t");
+	if (begin == std::wstring_view::npos) {
+		*error = L"Empty IniParam index";
+		return false;
+	}
+
+	const size_t end = text.find_last_not_of(L" \t");
+	const std::wstring source(text.substr(begin, end - begin + 1));
+
+	bound.node = parse_bound(source);
+	if (!bound.node) {
+		*error = L"Invalid IniParam index expression";
+		return false;
+	}
+
+	float value;
+	size_t length;
+
+	if (!ParseFloatToken(source, value, length) || length != source.size())
+		return true;
+
+	bound.literal = CheckedIniParamIndex(value, limit);
+	if (bound.literal < 0) {
+		*error = L"IniParam index " + source + L" is out of range, valid indices are 0 to " +
+			std::to_wstring(limit - 1);
+		return false;
+	}
+
+	bound.node.reset();
+	return true;
+}
+
+}
+
+bool ParseIndexedIniParam(const std::wstring_view target, const size_t separator,
+		const IndexedBoundParser &parse_bound, IndexedIniParam &param, std::wstring *error)
+{
+	const size_t open = IndexedIniParamPrefixLength(target);
+	const size_t start = open + 1;
+	const size_t end = target.size() - 1;
+
+	param.name.assign(target);
+	if (open == COMPONENT_NAME_LENGTH) {
+		param.component = core::IniParamComponent::FromChar(target[0]);
+		if (param.component == core::IniParamComponent::Type::INVALID) {
+			*error = L"Unknown IniParam component";
+			return false;
+		}
+	}
+
+	const int limit = param.Limit(MAX_INI_PARAM_ROWS);
+
+	if (separator == std::wstring_view::npos)
+		return ParseBound(param.first, target.substr(start, end - start), limit, parse_bound, error);
+
+	param.last.emplace();
+	if (!ParseBound(param.first, target.substr(start, separator - start), limit, parse_bound, error) ||
+		!ParseBound(*param.last, target.substr(separator + 1, end - separator - 1), limit, parse_bound, error))
+		return false;
+
+	if (param.last->literal >= 0 && param.first.literal > param.last->literal) {
+		*error = L"Reversed IniParam range, the first index is greater than the last";
+		return false;
+	}
+
+	return true;
+}
+
+bool ParseIndexedIniParamKey(const std::wstring_view key, const size_t open,
+		const IndexedBoundParser &parse_bound, IndexedIniParam &param, std::wstring *error)
+{
+	size_t separator;
+	const size_t end = ScanIndexedIniParam(key, open, &separator);
+
+	if (!end) {
+		*error = L"Unterminated IniParam index";
+		return false;
+	}
+
+	if (end != key.size()) {
+		*error = L"Unexpected text after the IniParam index";
+		return false;
+	}
+
+	return ParseIndexedIniParam(key, separator, parse_bound, param, error);
+}
+
+}
 
 namespace xxmi {
 
@@ -244,6 +338,9 @@ public:
 		const bool has_prefix = remain[0] == L'@' || remain[0] == L'#';
 
 		if (!has_prefix) {
+			if (LexedOperand lexed = lex_indexed_ini_param(remain, pos); lexed.node)
+				return lexed;
+
 			if (LexedOperand lexed = lex_identifier(remain); lexed.node)
 				return lexed;
 		}
@@ -318,6 +415,38 @@ private:
 			throw ExpressionSyntaxError(POOL_VARIABLE_RANGE_ERROR + std::wstring(remain.substr(0, pool_length)), pos);
 
 		throw ExpressionSyntaxError(L"Variable not recognized: " + std::wstring(remain), pos);
+	}
+
+	// A range is only an assignment target: an expression reads one value.
+	LexedOperand lex_indexed_ini_param(const std::wstring_view remain, const size_t pos)
+	{
+		const size_t open = IndexedIniParamPrefixLength(remain);
+		if (!open)
+			return {};
+
+		size_t separator;
+		const size_t end = ScanIndexedIniParam(remain, open, &separator);
+		if (!end)
+			throw ExpressionSyntaxError(L"Unterminated IniParam index", pos);
+		if (separator != std::wstring_view::npos)
+			throw ExpressionSyntaxError(L"IniParam ranges require an assignment target", pos);
+
+		const auto parse_bound = [this, pos](const std::wstring &text) {
+			const ExpressionParseResult bound = ParseExpression(text, registry, context);
+			if (!bound.node)
+				throw ExpressionSyntaxError(L"Invalid IniParam index expression: " + bound.error, pos);
+
+			return bound.node;
+		};
+
+		std::wstring error;
+		const auto node = std::make_shared<IndexedIniParamOperand>();
+		if (!ParseIndexedIniParam(remain.substr(0, end), separator, parse_bound, node->param, &error))
+			throw ExpressionSyntaxError(error, pos);
+
+		node->param.Reserve();
+		token.assign(remain.substr(0, end));
+		return {.node = node, .length = end};
 	}
 
 	LexedOperand lex_identifier(const std::wstring_view remain)
@@ -592,6 +721,20 @@ void transform_operators(SyntaxTree &tree, const uint32_t mask)
 	}
 }
 
+ExpressionNodePtr reduce_tokens(SyntaxTree &tree, const uint32_t mask)
+{
+	group_parenthesis(tree);
+	transform_operators(tree, mask);
+
+	return tree.finalise()->node;
+}
+
+void set_error(ExpressionParseResult &result, const ExpressionSyntaxError &e)
+{
+	result.error = e.msg;
+	result.error_pos = e.pos;
+}
+
 }
 
 ExpressionParseResult ParseExpression(const std::wstring &expression, const OperandRegistry &registry, const OperandLookupScope &context)
@@ -610,13 +753,53 @@ ExpressionParseResult ParseExpression(const std::wstring &expression, const Oper
 		uint32_t mask = 0;
 
 		tokenise(expression, tree, lexer, mask);
-		group_parenthesis(tree);
-		transform_operators(tree, mask);
 
-		result.node = tree.finalise()->node;
+		result.node = reduce_tokens(tree, mask);
 	} catch (const ExpressionSyntaxError &e) {
-		result.error = e.msg;
-		result.error_pos = e.pos;
+		set_error(result, e);
+	}
+
+	return result;
+}
+
+ExpressionParseResult ParseCompoundExpression(const std::wstring &target, const std::wstring &op, const std::wstring &rhs,
+		const OperandRegistry &registry, const OperandLookupScope &context)
+{
+	ExpressionParseResult result;
+	const NestingGuard nesting;
+
+	if (NestingGuard::too_deep()) {
+		result.error = L"Expressions are nested too deeply";
+		return result;
+	}
+
+	SyntaxTree tree(0);
+	const auto rhs_tree = std::make_shared<SyntaxTree>(0);
+	OperandLexer lexer(registry, context);
+	uint32_t mask = 0;
+
+	try {
+		tokenise(target, tree, lexer, mask);
+	} catch (const ExpressionSyntaxError &e) {
+		set_error(result, e);
+		result.error_in_target = true;
+		return result;
+	}
+
+	// "$x += 1" evaluates as "$x + (1)":
+	// the right hand side is grouped as a tree of its own, so it is evaluated whole;
+	// a parenthesis cannot pair across the two sides ("$x -= 1) + (2" is not "$x - (1) + (2)").
+	try {
+		tokenise(rhs, *rhs_tree, lexer, mask);
+		group_parenthesis(*rhs_tree);
+
+		mask |= operator_mask(op);
+		tree.tokens.push_back(std::make_shared<OperatorToken>(0, op));
+		tree.tokens.push_back(rhs_tree);
+
+		result.node = reduce_tokens(tree, mask);
+	} catch (const ExpressionSyntaxError &e) {
+		set_error(result, e);
 	}
 
 	return result;

@@ -13,12 +13,7 @@
 
 using namespace xxmi;
 
-static CoreState state;
-
-CoreState &core_state()
-{
-	return state;
-}
+static CoreState &state = core_state();
 
 static OperandRegistry registry;
 
@@ -349,6 +344,31 @@ static std::wstring nest_with_unary(const size_t depth, const size_t unary_per_l
 	return text;
 }
 
+// ParseCompoundExpression opens the shared token budget like ParseExpression:
+// the count must not carry over between lines, and nested operands must not reset it.
+static void test_compound_token_budget()
+{
+	const std::wstring too_many = L"Expression has too many tokens";
+
+	OperandRegistry nesting;
+	nesting.add_resolver(OperandStage::Target, resolve_nested_index);
+	nesting_registry = &nesting;
+	const OperandLookupScope context{.ini_namespace = &state.config.gDefaultNamespace, .scope = nullptr};
+
+	for (size_t i = 0; i < 300; i++)
+		EXPECT_TRUE(ParseCompoundExpression(L"0", L"+", L"1", registry, context).node != nullptr);
+
+	std::wstring rhs = L"nest[1]";
+	for (size_t i = 0; i < 1000; i++)
+		rhs += L"+nest[1]";
+
+	const ExpressionParseResult refused = ParseCompoundExpression(L"0", L"+", rhs, nesting, context);
+	EXPECT_TRUE(refused.node == nullptr);
+	EXPECT_TRUE(refused.error == too_many);
+
+	EXPECT_TRUE(ParseCompoundExpression(L"0", L"+", L"1", registry, context).node != nullptr);
+}
+
 static void test_nesting_limits()
 {
 	const size_t excessive = 100000;
@@ -393,6 +413,7 @@ int main()
 	test_keyword_whole_token();
 	test_optimise_folding();
 	test_errors();
+	test_compound_token_budget();
 	test_nesting_limits();
 
 	// A registry nobody registered in knows no operands at all:

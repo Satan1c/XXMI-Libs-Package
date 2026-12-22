@@ -142,16 +142,25 @@ set(XXMI_EXPRESSION_TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionParser.cpp
     ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionLexer.cpp
     ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionGrammar.cpp
-    ${CMAKE_SOURCE_DIR}/Core/Expressions/Expressions.cpp
     ${CMAKE_SOURCE_DIR}/Core/Expressions/Operands.cpp
-    ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp)
+    ${CMAKE_SOURCE_DIR}/Core/Expressions/Expressions.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp
+    ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(ExpressionGrammarTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ExpressionGrammarTests.cpp
+            ${XXMI_EXPRESSION_TEST_SOURCES})
+xxmi_add_test(CompoundAssignmentTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/CompoundAssignmentTests.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionLexer.cpp
+            ${XXMI_EXPRESSION_TEST_SOURCES})
+xxmi_add_test(IndexedIniParamTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IndexedIniParamTests.cpp
             ${XXMI_EXPRESSION_TEST_SOURCES})
 xxmi_add_test(IniParserHostileTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniParserHostileTests.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniParser.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniIncludes.cpp
+            ${CMAKE_SOURCE_DIR}/Script/Expressions/ExpressionLexer.cpp
             ${CMAKE_SOURCE_DIR}/Script/Ini/IniDocument.cpp)
 xxmi_add_test(FlowControlTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FlowControlTests.cpp

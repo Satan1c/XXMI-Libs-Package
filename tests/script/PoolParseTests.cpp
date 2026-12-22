@@ -44,8 +44,19 @@ bool ParseVariableLine(RecordingParseEnvironment &env, RecordingCommandFactory &
 	ParsedResourceTarget dst;
 	ParseTarget(env, key, &dst);
 
-	return ParsePoolVariableOperation(section, key.c_str(), value, &ini_namespace, nullptr, std::move(dst), env,
+	return ParsePoolVariableOperation(section, key.c_str(), value, &ini_namespace, nullptr, nullptr, std::move(dst), env,
 			factory) != nullptr;
+}
+
+bool ParseCompoundLine(RecordingParseEnvironment &env, RecordingCommandFactory &factory, const std::wstring &target,
+		const std::wstring &op, const std::wstring &rhs)
+{
+	CompoundAssignment compound;
+	compound.target = target;
+	compound.op = op;
+	compound.line = target + L" " + op + L"= " + rhs;
+
+	return ParseCompoundPoolVariable(section, compound, rhs, &ini_namespace, nullptr, env, factory) != nullptr;
 }
 
 void AddPools(RecordingParseEnvironment &env)
@@ -178,6 +189,38 @@ static void TestUnknownPoolVariableInUserConfig()
 	state.config.user_config.clear();
 }
 
+static void TestCompoundPoolVariable()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	state.config.user_config = L"user";
+
+	EXPECT_TRUE(ParseCompoundLine(env, factory, L"$poolfoo[$i]", L"+", L"1"));
+	EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
+	EXPECT_EQ(EvaluateParsed(*factory.pool_variable_operations[0].expression), 6.0f);
+	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestCompoundPoolVariableRejected()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	state.config.user_config = L"user";
+
+	EXPECT_TRUE(!ParseCompoundLine(env, factory, L"$poolmissing[0]", L"+", L"1"));
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].message
+			== L"Unknown compound assignment target: \"$poolmissing[0] += 1\"\n - [CommandListTest] @ [mod]\n");
+
+	EXPECT_TRUE(!ParseCompoundLine(env, factory, L"$poolfoo[*]", L"+", L"1"));
+	EXPECT_EQ(env.warnings.size(), 2u);
+	EXPECT_TRUE(env.warnings[1].message.find(L"Compound assignment target must be a single pool variable") == 0);
+
+	EXPECT_TRUE(factory.pool_variable_operations.empty());
+}
+
 int main()
 {
 	TestPoolReferenceAndNull();
@@ -187,5 +230,7 @@ int main()
 	TestPoolVariableOperation();
 	TestPoolVariableRangeNamesNoVariable();
 	TestUnknownPoolVariableInUserConfig();
+	TestCompoundPoolVariable();
+	TestCompoundPoolVariableRejected();
 	return 0;
 }
