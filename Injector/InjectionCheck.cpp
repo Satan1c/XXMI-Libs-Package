@@ -8,8 +8,15 @@
 // The shared scan is used by two executables with independent process lifetimes,
 // so the per-run PID sets are function-local statics.
 
+static bool log_target_process_once(const DWORD process_id)
+{
+	static std::set<DWORD> logged_pids;
+
+	return logged_pids.insert(process_id).second;
+}
+
 static bool verify_injection(PROCESSENTRY32 *pe, const wchar_t *module,
-		bool log_name, const InjectionCheckPolicy &policy)
+		const InjectionCheckPolicy &policy)
 {
 	HANDLE snapshot;
 	MODULEENTRY32 me;
@@ -40,7 +47,7 @@ static bool verify_injection(PROCESSENTRY32 *pe, const wchar_t *module,
 	}
 
 	// First module is the executable, and this is how we get the full path:
-	if (log_name)
+	if (log_target_process_once(pe->th32ProcessID))
 		printf("Target process found (%lu): %S\n", pe->th32ProcessID, me.szExePath);
 	wcscpy_s(exe_path, MAX_PATH, me.szExePath);
 
@@ -83,7 +90,6 @@ bool check_for_running_target(const LPCWSTR target, const LPCWSTR module, const 
 	PROCESSENTRY32 pe;
 	bool rc = false;
 	const wchar_t *basename = wcsrchr(target, '\\');
-	static std::set<DWORD> pids;
 
 	if (basename)
 		basename++;
@@ -106,8 +112,7 @@ bool check_for_running_target(const LPCWSTR target, const LPCWSTR module, const 
 		if (_wcsicmp(pe.szExeFile, basename))
 			continue;
 
-		rc = verify_injection(&pe, module, !pids.count(pe.th32ProcessID), policy) || rc;
-		pids.insert(pe.th32ProcessID);
+		rc = verify_injection(&pe, module, policy) || rc;
 	} while (Process32Next(snapshot, &pe));
 
 out_close:
