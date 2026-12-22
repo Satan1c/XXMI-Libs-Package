@@ -1,8 +1,9 @@
 #include "um/d3d11TokenizedProgramFormat.hpp"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
-#include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Core/Logging/log.h"
+#include <atomic>
+#include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Core/ShaderText.h"
 #include <algorithm>
 #include <iterator>
@@ -263,6 +264,95 @@ bool get_shader_bindings_from_bytecode(const void* data, size_t size, ShaderBind
 	return false;
 }
 
+namespace {
+	const size_t JIT_STACK_START_SIZE = 32 * 1024;
+	const size_t JIT_STACK_MAX_SIZE = 1024 * 1024;
+
+	// Owns the match context and JIT stack of one thread.
+	// get() is null when either allocation failed, which selects PCRE2's default stack:
+	class ThreadJitStack {
+	public:
+		ThreadJitStack()
+		{
+			stack = pcre2_jit_stack_create(JIT_STACK_START_SIZE, JIT_STACK_MAX_SIZE, nullptr);
+			context = pcre2_match_context_create(nullptr);
+
+			if (stack && context) {
+				pcre2_jit_stack_assign(context, nullptr, stack);
+				return;
+			}
+
+			warn_allocation_failed_once();
+			release();
+		}
+
+		~ThreadJitStack() { release(); }
+
+		ThreadJitStack(const ThreadJitStack &) = delete;
+		ThreadJitStack &operator=(const ThreadJitStack &) = delete;
+
+		pcre2_match_context *get() const { return context; }
+
+	private:
+		pcre2_jit_stack *stack = nullptr;
+		pcre2_match_context *context = nullptr;
+
+		void release()
+		{
+			// The context refers to the stack, so it goes first:
+			pcre2_match_context_free(context);
+			pcre2_jit_stack_free(stack);
+			context = nullptr;
+			stack = nullptr;
+		}
+
+		static void warn_allocation_failed_once()
+		{
+			static std::atomic<bool> warned{ false };
+
+			if (!warned.exchange(true))
+				LogWarning("  WARNING: could not allocate a PCRE2 JIT stack, using the default 32K one\n");
+		}
+	};
+
+	pcre2_match_context *thread_jit_match_context()
+	{
+		thread_local const ThreadJitStack context;
+
+		return context.get();
+	}
+}
+
+int shader_regex_match(const pcre2_code *code, const PCRE2_SPTR subject, const PCRE2_SIZE length, pcre2_match_data *match_data)
+{
+	pcre2_match_context *context = thread_jit_match_context();
+	int rc = pcre2_match(code, subject, length, 0, 0, match_data, context);
+
+	if (rc == PCRE2_ERROR_JIT_STACKLIMIT)
+		rc = pcre2_match(code, subject, length, 0, PCRE2_NO_JIT, match_data, context);
+
+	return rc;
+}
+
+int shader_regex_substitute(const pcre2_code *code, const PCRE2_SPTR subject, const PCRE2_SIZE length, const uint32_t options,
+		pcre2_match_data *match_data, const PCRE2_SPTR replacement, const PCRE2_SIZE replacement_length,
+		PCRE2_UCHAR *output, PCRE2_SIZE *output_length)
+{
+	pcre2_match_context *context = thread_jit_match_context();
+	const PCRE2_SIZE capacity = *output_length;
+	int rc = pcre2_substitute(code, subject, length, 0, options, match_data, context,
+			replacement, replacement_length, output, output_length);
+
+	if (rc == PCRE2_ERROR_JIT_STACKLIMIT) {
+		// A failed call may have overwritten the length:
+		*output_length = capacity;
+		rc = pcre2_substitute(code, subject, length, 0, options | PCRE2_NO_JIT, match_data, context,
+				replacement, replacement_length, output, output_length);
+	}
+
+	return rc;
+}
+
 ShaderRegexGroups shader_regex_groups;
 std::vector<ShaderRegexGroup*> shader_regex_group_index;
 uint32_t shader_regex_hash;
@@ -356,9 +446,21 @@ bool ShaderRegexPattern::compile(std::string *pattern)
 
 		regex = std::shared_ptr<pcre2_code>(compiled, pcre2_code_free);
 
-		// TODO: Use callback to confirm that JIT does actually get used, as in
-		// some cases pcre2 can fall back to using the slower interpreter
-		pcre2_jit_compile(regex.get(), 0);
+		// COMPLETE enables JIT for the matching mode used by pcre2_match.
+		// JIT failure is non-fatal: pcre2_match can use the interpreter.
+		// Check whether pcre2 was built with JIT support and whether this pattern was JIT-compiled (JITSIZE non-zero),
+		// as there is no per-match signal without a JIT callback + stack:
+		pcre2_jit_compile(regex.get(), PCRE2_JIT_COMPLETE);
+
+		uint32_t jit_supported = 0;
+		uint32_t jitsize = 0;
+
+		if (pcre2_config(PCRE2_CONFIG_JIT, &jit_supported) == 0 && jit_supported &&
+				pcre2_pattern_info(regex.get(), PCRE2_INFO_JITSIZE, &jitsize) == 0 &&
+				jitsize != 0)
+			LogInfo("  PCRE2 JIT compiled (%u bytes), matches will use JIT code\n", jitsize);
+		else
+			LogInfo("  PCRE2 JIT not used for this pattern, falling back to interpreter\n");
 
 		compiled_regex_cache[*pattern] = { regex, regex_cache_reload };
 	}
@@ -396,15 +498,11 @@ ShaderRegexOutcome ShaderRegexPattern::matches(std::string *asm_text) const
 	ShaderRegexOutcome outcome = ShaderRegexOutcome::NoMatch;
 	int rc;
 
-	// TODO: Assign per-thread JIT stack if the default 32K turns out to be
-	// insufficient. Can probably store this in the context, as that is
-	// supposed to be per-thread, or use thread local storage.
-
 	match_data = pcre2_match_data_create_from_pattern(regex.get(), nullptr);
 
 	// TODO: Consider using pcre2_jit_match - doco claims 10% faster, but
 	// has less sanity checks. TODO: Use callback to confirm JIT was used
-	rc = pcre2_match(regex.get(), (PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0, 0, match_data, nullptr);
+	rc = shader_regex_match(regex.get(), reinterpret_cast<PCRE2_SPTR>(asm_text->c_str()), asm_text->length(), match_data);
 	if (rc == PCRE2_ERROR_NOMATCH)
 		goto out_free;
 	if (rc < 0) {
@@ -479,10 +577,10 @@ ShaderRegexOutcome ShaderRegexPattern::patch(std::string *asm_text, const Shader
 
 	output_size = est_size = asm_text->length() + replace_copy.length() + 1024;
 	buf = new PCRE2_UCHAR[output_size];
-	rc = pcre2_substitute(regex.get(),
-			(PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0,
+	rc = shader_regex_substitute(regex.get(),
+			reinterpret_cast<PCRE2_SPTR>(asm_text->c_str()), asm_text->length(),
 			options | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH,
-			match_data, nullptr,
+			match_data,
 			reinterpret_cast<PCRE2_SPTR>(replace_copy.c_str()), replace_copy.length(),
 			buf, &output_size);
 
@@ -496,10 +594,10 @@ ShaderRegexOutcome ShaderRegexPattern::patch(std::string *asm_text, const Shader
 		delete [] buf;
 		buf = new PCRE2_UCHAR[output_size];
 
-		rc = pcre2_substitute(regex.get(),
-				(PCRE2_SPTR)asm_text->c_str(), asm_text->length(), 0,
+		rc = shader_regex_substitute(regex.get(),
+				reinterpret_cast<PCRE2_SPTR>(asm_text->c_str()), asm_text->length(),
 				options, // No PCRE2_SUBSTITUTE_OVERFLOW_LENGTH this time
-				match_data, nullptr,
+				match_data,
 				reinterpret_cast<PCRE2_SPTR>(replace_copy.c_str()), replace_copy.length(),
 				buf, &output_size);
 	}
