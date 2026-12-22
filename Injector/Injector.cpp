@@ -67,7 +67,7 @@ static bool check_file_description(const char *buf, const char *module_path)
 		// Only look for the 3Dmigoto prefix. We've had a whitespace
 		// error in the description for all this time that we want to
 		// ignore, and we later might want to add other 3DMigoto DLLs
-		// like d3d9 and d3d12 with injection support
+		// with injection support.
 		printf("%s description: \"%s\"\n", module_path, file_description);
 		if (!strncmp(file_description, "3Dmigoto", 8))
 			return true;

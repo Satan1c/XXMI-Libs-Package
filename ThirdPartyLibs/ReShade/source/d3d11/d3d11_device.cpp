@@ -5,7 +5,6 @@
 
 #include "d3d11_device.hpp"
 #include "d3d11_device_context.hpp"
-#include "d3d11on12_device.hpp"
 #include "d3d11_resource.hpp"
 #include "d3d11_impl_type_convert.hpp"
 #include "dll_log.hpp" // Include late to get 'hr_to_string' helper function
@@ -161,16 +160,6 @@ HRESULT STDMETHODCALLTYPE D3D11Device::QueryInterface(REFIID riid, void **ppvObj
 		return S_OK;
 	}
 
-	if (riid == __uuidof(ID3D11On12Device) ||  // {85611E73-70A9-490E-9614-A9E302777904}
-		riid == __uuidof(ID3D11On12Device1) || // {BDB64DF4-EA2F-4C70-B861-AAAB1258BB5D}
-		riid == __uuidof(ID3D11On12Device2))   // {DC90F331-4740-43FA-866E-67F12CB58223}
-	{
-		if (_d3d11on12_device != nullptr)
-			return _d3d11on12_device->QueryInterface(riid, ppvObj);
-		else
-			return E_NOINTERFACE;
-	}
-
 	// Unimplemented interfaces:
 	//   ID3D11Debug        {79CF2233-7536-4948-9D36-1E4692DC5760}
 	//   ID3D11InfoQueue    {6543DBB6-1B48-42F5-AB82-E97EC74326F6}
@@ -193,13 +182,6 @@ ULONG   STDMETHODCALLTYPE D3D11Device::Release()
 	{
 		_orig->Release();
 		return ref;
-	}
-
-	if (_d3d11on12_device != nullptr)
-	{
-		// Release the reference that was added when the D3D11on12 device was first queried in 'D3D11On12CreateDevice'
-		_d3d11on12_device->_orig->Release();
-		delete _d3d11on12_device;
 	}
 
 	// Release the reference that was added by 'GetImmediateContext' in 'D3D11CreateDeviceAndSwapChain'
