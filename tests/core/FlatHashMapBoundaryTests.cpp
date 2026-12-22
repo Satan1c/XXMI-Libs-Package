@@ -9,8 +9,25 @@
 
 using namespace xxmi::core;
 
+// A table of one slot is full after one insert, and a probe for another key never ends.
+static void test_minimum_capacity()
+{
+	for (const size_t requested : { size_t(0), size_t(1) }) {
+		FlatHashMap<uint32_t, size_t> map(requested);
+		EXPECT_TRUE(map.capacity() >= 2);
+		map.insert(1, 10);
+
+		size_t out = 0;
+		EXPECT_FALSE(map.find(2, out));
+		EXPECT_TRUE(map.find_ptr(2) == nullptr);
+		EXPECT_FALSE(map.erase(2));
+	}
+}
+
 int main()
 {
+	test_minimum_capacity();
+
 	// Rehash fires when size exceeds load * capacity:
 	FlatHashMap<uint32_t, size_t> map(4);
 	for (uint32_t i = 0; i < 8; i++)

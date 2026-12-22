@@ -1,11 +1,11 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <utility>
 #include <vector>
-#include <algorithm>
 #include <memory>
 
 // Moved verbatim from Graphics/DirectX11/Resources/ResourceHash.h
@@ -48,7 +48,8 @@ public:
 	// - Larger initial capacity reduces need for rehashing
 	explicit FlatHashMap(size_t initial_capacity = 1024)
 	{
-		initial_capacity = NextPow2(initial_capacity);
+		// A table of one slot fills up, and a probe in a full table never ends:
+		initial_capacity = NextPow2(std::max<size_t>(initial_capacity, 2));
 		table.resize(initial_capacity);
 		mask = initial_capacity - 1;
 		count = 0;
