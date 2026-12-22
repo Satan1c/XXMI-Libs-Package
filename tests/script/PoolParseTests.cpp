@@ -221,6 +221,45 @@ static void TestCompoundPoolVariableRejected()
 	EXPECT_TRUE(factory.pool_variable_operations.empty());
 }
 
+static void TestPoolBinding()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+
+	ParsedResourceTarget dst;
+	EXPECT_TRUE(ParseTarget(env, L"ps-t5", &dst));
+
+	EXPECT_TRUE(ParsePoolVariableBinding(dst, L"$poolmissing", &ini_namespace, env, factory) == nullptr);
+	EXPECT_TRUE(ParsePoolVariableBinding(dst, L"$poolfoo[0]", &ini_namespace, env, factory) == nullptr);
+	EXPECT_TRUE(ParsePoolVariableBinding(dst, L"resourcefoo", &ini_namespace, env, factory) == nullptr);
+	EXPECT_TRUE(factory.pool_bindings.empty());
+	EXPECT_TRUE(dst.spec.type == ResourceCopyTargetType::SHADER_RESOURCE);
+	EXPECT_EQ(dst.spec.slot, 5u);
+
+	EXPECT_TRUE(ParsePoolVariableBinding(dst, L"$poolfoo", &ini_namespace, env, factory) != nullptr);
+	EXPECT_EQ(factory.pool_bindings.size(), 1u);
+	EXPECT_TRUE(factory.pool_bindings[0].pool == &env.pools[L"poolfoo"]);
+	EXPECT_EQ(factory.pool_bindings[0].dst.spec.slot, 5u);
+	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestPoolBindingOnlyForShaderResources()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+
+	ParsedResourceTarget unordered;
+	EXPECT_TRUE(ParseTarget(env, L"ps-u1", &unordered));
+	EXPECT_TRUE(ParsePoolVariableBinding(unordered, L"$poolfoo", &ini_namespace, env, factory) == nullptr);
+
+	ParsedResourceTarget indexed;
+	EXPECT_TRUE(ParseTarget(env, L"ps-t[$i]", &indexed));
+	EXPECT_TRUE(ParsePoolVariableBinding(indexed, L"$poolfoo", &ini_namespace, env, factory) == nullptr);
+	EXPECT_TRUE(factory.pool_bindings.empty());
+}
+
 int main()
 {
 	TestPoolReferenceAndNull();
@@ -232,5 +271,7 @@ int main()
 	TestUnknownPoolVariableInUserConfig();
 	TestCompoundPoolVariable();
 	TestCompoundPoolVariableRejected();
+	TestPoolBinding();
+	TestPoolBindingOnlyForShaderResources();
 	return 0;
 }

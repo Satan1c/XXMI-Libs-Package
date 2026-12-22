@@ -62,7 +62,8 @@ static CustomResource* ParseResourceSection(const wchar_t* section_name, const w
 	custom_resource->pool_index = -2;
 
 	xxmi::DxgiFormatCode runtime_format = static_cast<xxmi::DxgiFormatCode>(custom_resource->format);
-	xxmi::ParseResourceSectionDesc(section_name, custom_resource->ini_desc, runtime_format,
+	xxmi::ParseResourceSectionDesc(section_name, custom_resource->ini_desc, custom_resource->uav_counter,
+		runtime_format,
 		[](const wchar_t *section, const wchar_t *filename) {
 			const AccumulatedPhaseTimer::Slice lookup_slice(reload_sub_timers.resource_file_lookup);
 			return resolve_section_filename(section, filename);

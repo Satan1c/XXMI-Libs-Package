@@ -59,6 +59,28 @@ endif
 
 See [Lookup Misses](declaration.md#lookup-misses) to change this behavior.
 
+## Binding Pool Variables to a Shader
+
+Assign a whole variable pool to one fixed shader-resource slot:
+
+```ini
+cs-t2 = $PoolFoo
+```
+
+The value must be the pool name without an index, and the target must be a shader-resource (`t`) slot with no slot expression. In HLSL, declare `Buffer<float> PoolValues : register(t2);`.
+
+The buffer is an `R32_FLOAT` typed buffer with one float per pool element, and it is recreated when the pool size changes. Each execution uploads the values in physical index order. On FIFO and spatial pools, buffer indices refer to physical elements. Uninitialized variables use `pool_variable_default_value`. Binding expires elements that are past their timeout before it reads the values, and it does not refresh the timeout of the elements it reads.
+
+A mistyped binding, such as a pool name that does not exist, a missing `$`, a slot expression like `ps-t[$i]` or a target that is not a `t` slot, has no message of its own. The log shows the generic `Unrecognised entry:` warning with the line, section and namespace, and the line has no effect.
+
+If the upload fails, the slot is left unchanged and one of these warnings is logged with the line:
+
+- `Invalid variable pool buffer size`
+- `Failed to create variable pool buffer (hr=0x...)`
+- `Failed to map variable pool buffer (hr=0x...)`
+
+To bind a pool's resources across multiple shader slots, use explicit [pool and slot ranges](../resources/slot-indexing.md#pool-ranges).
+
 ## Pool Variable Assignment
 
 Pool variables are assigned like global variables. The right-hand side is an expression:

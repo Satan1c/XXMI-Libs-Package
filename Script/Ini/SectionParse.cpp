@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cwctype>
 #include <cstdlib>
+#include "Core/Values.h"
 
 namespace xxmi {
 
@@ -406,6 +407,14 @@ void warn(const std::wstring &message)
 		policy.warn(message);
 }
 
+static void ParseUavCounterKey(const wchar_t *section_name, uint32_t &uav_counter)
+{
+	const int value = GetIniInt(section_name, L"uav_counter", -1, nullptr);
+
+	if (!ParseUavCounter(value, &uav_counter))
+		warn(L"Invalid uav_counter: " + std::to_wstring(value) + L" (use 0 or more, or -1 to leave the count alone)\n - [" + section_name + L"]\n");
+}
+
 }
 
 std::wstring ResourceSectionId(const wchar_t *section_name, const wchar_t *resource_id_suffix)
@@ -423,15 +432,16 @@ std::wstring ResourceSectionId(const wchar_t *section_name, const wchar_t *resou
 }
 
 void ParseResourceSectionDesc(const wchar_t *section_name, CustomResourceDesc &resource,
-		DxgiFormatCode &runtime_format, SectionFilenameResolver resolve_filename,
+		uint32_t &uav_counter, DxgiFormatCode &runtime_format, const SectionFilenameResolver resolve_filename,
 		void (*warn_option)(wchar_t *), const ResourceDataWarning warn_narrow)
 {
 	wchar_t setting[INI_SETTINGS_BUFFER];
 
 	resource.max_copies_per_frame = GetIniInt(section_name, L"max_copies_per_frame", 0, nullptr);
 
-	if (GetIniStringAndLog(section_name, L"filename", 0, setting, INI_SETTINGS_BUFFER))
+	if (GetIniStringAndLog(section_name, L"filename", 0, setting, INI_SETTINGS_BUFFER)) {
 		resource.filename = resolve_filename(section_name, setting);
+	}
 
 	resource.override_type = GetIniEnumClass(section_name, L"type", CustomResourceType::INVALID, nullptr, CustomResourceTypeNames);
 
@@ -454,6 +464,7 @@ void ParseResourceSectionDesc(const wchar_t *section_name, CustomResourceDesc &r
 	resource.override_msaa_quality = GetIniInt(section_name, L"msaa_quality", -1, nullptr);
 	resource.override_byte_width = GetIniInt(section_name, L"byte_width", -1, nullptr);
 	resource.override_stride = GetIniInt(section_name, L"stride", -1, nullptr);
+	ParseUavCounterKey(section_name, uav_counter);
 
 	resource.width_multiply = GetIniFloat(section_name, L"width_multiply", 1.0f, nullptr);
 	resource.height_multiply = GetIniFloat(section_name, L"height_multiply", 1.0f, nullptr);

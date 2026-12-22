@@ -270,6 +270,10 @@ xxmi_add_test(SoundMathTests
 xxmi_add_test(WavDiagnosisTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavDiagnosisTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp)
+xxmi_add_test(PoolVariableSnapshotTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableSnapshotTests.cpp)
+xxmi_add_test(UavCounterTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/UavCounterTests.cpp)
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)

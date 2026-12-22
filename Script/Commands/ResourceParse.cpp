@@ -287,6 +287,11 @@ std::unique_ptr<ScriptCommand> ParseOperationBySource(const DirectiveLine &line,
 
 std::unique_ptr<ScriptCommand> ParseCopyDirective(const DirectiveLine &line, ParsedResourceTarget &&dst)
 {
+	std::unique_ptr<ScriptCommand> binding = ParsePoolVariableBinding(dst, line.value, line.ini_namespace,
+			line.environment, line.factory);
+	if (binding)
+		return binding;
+
 	ParsedResourceTarget src;
 	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
 	if (!ParseResourceCopySource(line.section, line.key, line.value, line.ini_namespace, line.scope, line.environment,

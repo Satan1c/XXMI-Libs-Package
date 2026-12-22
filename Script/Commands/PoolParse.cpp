@@ -162,6 +162,26 @@ std::unique_ptr<ScriptCommand> ParseCompoundPoolVariable(const wchar_t *section,
 	return command;
 }
 
+std::unique_ptr<ScriptCommand> ParsePoolVariableBinding(ParsedResourceTarget &dst, const wstring &value,
+		const wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory)
+{
+	if (dst.spec.type != ResourceCopyTargetType::SHADER_RESOURCE
+		|| dst.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE
+		|| dst.slot_expression || !core::IsPoolBindingValue(value))
+		return nullptr;
+
+	BackendObject *pool = FindBySectionName(environment, value.substr(1), ini_namespace, nullptr,
+			[&environment](const wstring &key) { return environment.FindPool(key); });
+	if (!pool)
+		return nullptr;
+
+	PoolBindingSpec spec;
+	spec.dst = std::move(dst);
+	spec.pool = pool;
+
+	return factory.CreateBindPoolVariables(std::move(spec));
+}
+
 }
 
 using std::wstring;

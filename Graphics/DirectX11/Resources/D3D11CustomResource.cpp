@@ -11,6 +11,7 @@
 #include <atomic>
 #include <new>
 #include <vector>
+#include "Core/Variables/Variables.h"
 #include "Graphics/DirectX11/IniHandler.h"
 
 CustomResource::CustomResource() :
@@ -25,6 +26,7 @@ CustomResource::CustomResource() :
 	offset(0),
 	buf_size(0),
 	format(DXGI_FORMAT_UNKNOWN),
+	uav_counter(xxmi::UAV_COUNT_KEEP),
 	source_stride(0),
 	frame_no(0),
 	copies_this_frame(0),
@@ -889,6 +891,7 @@ void CustomResource::CopyMetadataFrom(const CustomResource& src)
 
 	bind_flags = src.bind_flags;
 	misc_flags = src.misc_flags;
+	uav_counter = src.uav_counter;
 }
 
 // Returns 1 for definite dsv formats
@@ -1372,6 +1375,23 @@ unsigned CustomResourcePool::GetLastUpdateFrame(float id, bool use_ring_index)
 	return index.GetLastUpdateFrame(id, use_ring_index, CurrentIndexEnv());
 }
 
+bool CustomResourcePool::SnapshotVariableValues(std::vector<float>& values)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	CustomResourcePool* pool = ResolvePool();
+
+	if (!xxmi::core::IsValidPoolBufferSize(pool->pool_size))
+		return false;
+
+	pool->index.ExpireElements(CurrentIndexEnv());
+
+	return xxmi::core::SnapshotPoolValues(pool->pool_size, [pool](const size_t i) {
+		const CommandListVariable* variable = pool->elements[i].variable;
+		return variable ? variable->fval : pool->variable_template->fval;
+	}, values);
+}
+
 size_t CustomResourcePool::GetPoolSize()
 {
 	return ResolvePool()->pool_size;
@@ -1480,6 +1500,19 @@ void CustomResourcePool::ResetPool(bool reset_elements)
 	// Reset elements to default state.
 	if (reset_elements)
 		ResetElements();
+}
+
+CustomResourcePool* FindCustomResourcePool(const wstring& name, const wstring* ini_namespace)
+{
+	wstring namespaced_section;
+	if (get_namespaced_section_name_lower(&name, ini_namespace, &namespaced_section)) {
+		const auto pool = customResourcePools.find(namespaced_section);
+		if (pool != customResourcePools.end())
+			return &pool->second;
+	}
+
+	const auto pool = customResourcePools.find(name);
+	return pool != customResourcePools.end() ? &pool->second : nullptr;
 }
 
 // Lazy initialization runs while a command list executes, possibly on several threads at once.

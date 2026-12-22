@@ -91,6 +91,8 @@ public:
 
 	// Whether ExpireElements run now would expire the slot, without expiring it:
 	[[nodiscard]] bool WouldExpire(size_t slot, const PoolIndexEnv &env) const;
+	// Run by every lookup; public so a caller that reads slots without a lookup can expire them first:
+	void ExpireElements(const PoolIndexEnv &env);
 
 private:
 	size_t pool_size = 0;
@@ -102,7 +104,6 @@ private:
 	unsigned last_expiration_run = UINT32_MAX;
 
 	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env) const;
-	void ExpireElements(const PoolIndexEnv &env);
 	void AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
 };
 
