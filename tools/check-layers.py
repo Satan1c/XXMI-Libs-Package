@@ -52,6 +52,7 @@ LAYER_DIRS = {
     "Injector": "injector",
     "InjectorLib": "injector-lib",
     "Platform/Windows/Os": "windows-os",
+    "Platform/Windows/Profiling": "windows-profiling",
     "Platform/Windows/Root": "windows-root",
 }
 
@@ -75,11 +76,12 @@ LAYER_RULES = {
     "cmd-decompiler": {"hlsl-decompiler", "core", "common"},
     "binary-decompiler": {"core", "common"},
     "d3d-shaders": {"core", "common"},
-    "dx11": {"core", "script", "common", "windows-os", "hlsl-decompiler", "d3d-shaders"},
+    "dx11": {"core", "script", "common", "windows-os", "hlsl-decompiler", "d3d-shaders", "windows-profiling"},
     "dxgi": {"dx11", "core", "common"},
     "injector": {"common"},
     "injector-lib": {"injector"},
-    "windows-os": {"common"},
+    "windows-os": {"common", "windows-profiling"},
+    "windows-profiling": {"core", "common"},
     "windows-root": {"common", "core", "script", "dx11", "windows-os"},
 }
 

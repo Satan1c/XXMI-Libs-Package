@@ -102,6 +102,8 @@ xxmi_add_test(ShaderBytecodeValidationTests
             ${CMAKE_SOURCE_DIR}/Core/ShaderCacheFormat.cpp)
 xxmi_add_test(ShaderFixesIndexTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderFixesIndexTests.cpp)
+xxmi_add_test(ClipToLinesTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ClipToLinesTests.cpp)
 xxmi_add_test(CoreStateTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CoreStateTests.cpp)
 xxmi_add_test(RuntimeGlobalsTests

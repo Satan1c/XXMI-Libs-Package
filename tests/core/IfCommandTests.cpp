@@ -1,6 +1,5 @@
 #include "Core/Commands/ScriptCommands.h"
 #include "Core/Runtime/ScriptRuntime.h"
-#include "tests/support/RuntimeBackendStubs.h"
 
 #include <cassert>
 #include <string>
@@ -22,37 +21,20 @@ public:
 	float evaluate(ExecutionContext &) override { return value; }
 };
 
+class CountingObserver : public ScriptRunObserver {
+public:
+	int programs = 0;
+	int blocks = 0;
+	void BeginProgram(ScriptProgram &, ExecutionContext &, ScriptRunTiming &) override { programs++; }
+	void BeginBlock(const ExecutionContext &) override { blocks++; }
+};
+
 class MarkerCommand : public ScriptCommand {
 public:
 	int *counter;
 	explicit MarkerCommand(int *counter) : counter(counter) {}
 	void run(ExecutionContext &) override { (*counter)++; }
 };
-
-class CountingObserver : public ScriptRunObserver {
-public:
-	int commands = 0;
-	[[nodiscard]] bool ProfileCommands() const override { return true; }
-	void BeginCommand(ScriptCommand &, ScriptRunTiming &) override { commands++; }
-};
-
-// 1.4.6 ran both branches through the observer, so profiling times their commands:
-void test_observer_sees_commands_in_both_branches(IfCommand &cmd)
-{
-	CountingObserver observer;
-	test::SetScriptObserver(&observer);
-	LogContext ctx;
-
-	cmd.expression = std::make_unique<ConstExpr>(1.0f);
-	cmd.run(ctx);
-	assert(observer.commands == 1);
-
-	cmd.expression = std::make_unique<ConstExpr>(0.0f);
-	cmd.run(ctx);
-	assert(observer.commands == 2);
-
-	test::SetScriptObserver(nullptr);
-}
 }
 
 int main()
@@ -82,5 +64,9 @@ int main()
 	assert(ctx.logs.back() == L"} endif\n");
 	assert(ctx.extra_indent == 0);
 
-	test_observer_sees_commands_in_both_branches(cmd);
+	// A nested branch is observed as a program of its own, but not as a recursion block:
+	runs = 0;
+	CountingObserver observer;
+	RunIf(ctx, cond, cmd, L"TestIf", L"if", &observer);
+	assert(runs == 1 && observer.programs == 1 && observer.blocks == 0);
 }

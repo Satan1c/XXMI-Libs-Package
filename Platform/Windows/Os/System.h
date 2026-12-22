@@ -7,6 +7,7 @@
 #include <span>
 #include <cstdio>
 #include <share.h>
+#include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
 
 // Plain-words text for an HRESULT, ending in the symbolic name and hex code for bug reports:
 // "file not found (ERROR_FILE_NOT_FOUND, 0x80070002)".
@@ -70,16 +71,21 @@ inline bool ReadIniFileBytes(const wchar_t *ini, std::string *bytes)
 }
 
 template<typename Visitor>
-bool EnumerateDirectoryEntries(const std::wstring &search_path, Visitor visitor)
+bool EnumerateDirectoryEntries(const std::wstring &search_path, AccumulatedPhaseTimer &find_timer, const Visitor visitor)
 {
 	WIN32_FIND_DATA find_data;
-	HANDLE handle = FindFirstFile(search_path.c_str(), &find_data);
+	HANDLE handle;
+	{
+		const AccumulatedPhaseTimer::Slice slice(find_timer);
+		handle = FindFirstFile(search_path.c_str(), &find_data);
+	}
 	if (handle == INVALID_HANDLE_VALUE)
 		return false;
 
 	BOOL more;
 	do {
 		visitor(find_data.cFileName, !!(find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY));
+		const AccumulatedPhaseTimer::Slice slice(find_timer);
 		more = FindNextFile(handle, &find_data);
 	} while (more);
 

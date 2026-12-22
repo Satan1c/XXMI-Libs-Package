@@ -17,12 +17,23 @@ namespace Profiling {
 	Overhead overlay_overhead;
 	Overhead draw_overhead;
 	Overhead map_overhead;
+	Overhead map_early_out_overhead;
+	Overhead map_track_hash_overhead;
+	Overhead map_deny_read_overhead;
+	Overhead map_region_hashes_overhead;
+	Overhead map_divert_copy_overhead;
+	Overhead unmap_early_out_overhead;
+	Overhead unmap_data_cache_overhead;
+	Overhead unmap_rehash_overhead;
+	Overhead unmap_copy_back_overhead;
+	Overhead unmap_texture_state_overhead;
 	Overhead hash_tracking_overhead;
 	Overhead region_tracking_overhead;
 	Overhead stat_overhead;
 	Overhead shaderregex_overhead;
 	Overhead cursor_overhead;
 	wstring text;
+	UINT64 text_revision;
 	wstring cto_warning;
 	INT64 interval;
 	bool freeze;
@@ -128,6 +139,22 @@ static void update_txt_cto_warning()
 	Profiling::text += L" (post [TextureOverride] commands):\n" + Profiling::cto_warning;
 }
 
+// Count is the number of times the path ran; the time is a subset of the Map/Unmap overhead.
+static void append_map_path(const wchar_t *label, const Profiling::Overhead &overhead,
+		const LARGE_INTEGER collection_duration, const LARGE_INTEGER freq, const unsigned frames)
+{
+	wchar_t buf[128];
+	const LONGLONG us = overhead.cpu.QuadPart * 1000000 / freq.QuadPart;
+
+	_snwprintf_s(buf, ARRAYSIZE(buf), _TRUNCATE,
+			L"%21ls: %7.2fus/frame ~%ffps (%u calls/frame)\n",
+			label,
+			static_cast<float>(us) / frames,
+			60.0 * us / collection_duration.QuadPart,
+			overhead.count / frames);
+	Profiling::text += buf;
+}
+
 static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER freq, unsigned frames)
 {
 	LARGE_INTEGER present_overhead = {0};
@@ -230,6 +257,18 @@ static void update_txt_summary(LARGE_INTEGER collection_duration, LARGE_INTEGER 
 			    60.0 * cursor_overhead.QuadPart / collection_duration.QuadPart
 	);
 	Profiling::text += buf;
+
+	Profiling::text += L"\nMap/Unmap paths (CPU, included in Map/Unmap overhead):\n";
+	append_map_path(L"Map: early out", Profiling::map_early_out_overhead, collection_duration, freq, frames);
+	append_map_path(L"Map: hash tracking", Profiling::map_track_hash_overhead, collection_duration, freq, frames);
+	append_map_path(L"Map: deny CPU read", Profiling::map_deny_read_overhead, collection_duration, freq, frames);
+	append_map_path(L"Map: region hashes", Profiling::map_region_hashes_overhead, collection_duration, freq, frames);
+	append_map_path(L"Map: divert copy", Profiling::map_divert_copy_overhead, collection_duration, freq, frames);
+	append_map_path(L"Unmap: early out", Profiling::unmap_early_out_overhead, collection_duration, freq, frames);
+	append_map_path(L"Unmap: data cache", Profiling::unmap_data_cache_overhead, collection_duration, freq, frames);
+	append_map_path(L"Unmap: rehash", Profiling::unmap_rehash_overhead, collection_duration, freq, frames);
+	append_map_path(L"Unmap: copy back", Profiling::unmap_copy_back_overhead, collection_duration, freq, frames);
+	append_map_path(L"Unmap: texture state", Profiling::unmap_texture_state_overhead, collection_duration, freq, frames);
 
 	_snwprintf_s(buf, ARRAYSIZE(buf), _TRUNCATE,
 			    L"\n"
@@ -472,6 +511,7 @@ void Profiling::update_txt()
 				update_txt_cto_warning();
 				break;
 		}
+		text_revision++;
 	}
 
 	// Restart profiling for the next time interval:
@@ -485,6 +525,16 @@ void Profiling::clear()
 	overlay_overhead.clear();
 	draw_overhead.clear();
 	map_overhead.clear();
+	map_early_out_overhead.clear();
+	map_track_hash_overhead.clear();
+	map_deny_read_overhead.clear();
+	map_region_hashes_overhead.clear();
+	map_divert_copy_overhead.clear();
+	unmap_early_out_overhead.clear();
+	unmap_data_cache_overhead.clear();
+	unmap_rehash_overhead.clear();
+	unmap_copy_back_overhead.clear();
+	unmap_texture_state_overhead.clear();
 	hash_tracking_overhead.clear();
 	region_tracking_overhead.clear();
 	stat_overhead.clear();

@@ -160,7 +160,12 @@ void LoadRenderingGlobals()
 	G->resources.dhash_allow_rehash = GetIniBool(L"Rendering", L"dhash_allow_rehash", false, nullptr);
 
 	LoadDirectorySetting(L"override_directory", G->shaders.SHADER_PATH);
-	RebuildShaderFixesIndex();
+	{
+		const ScopedPhaseTimer index_timer("ShaderFixes index");
+
+		RebuildShaderFixesIndex();
+	}
+
 	LoadDirectorySetting(L"cache_directory", G->shaders.SHADER_CACHE_PATH);
 
 	G->shaders.CACHE_SHADERS = GetIniBool(L"Rendering", L"cache_shaders", false, nullptr);
