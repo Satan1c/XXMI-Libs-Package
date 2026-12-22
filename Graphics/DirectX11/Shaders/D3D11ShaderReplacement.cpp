@@ -46,6 +46,7 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 	G->shaders_d3d11.mReloadedShaders[ppShader].infoText = text;
 	G->shaders_d3d11.mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
 	G->shaders_d3d11.mReloadedShaders[ppShader].deferred_replacement_processed = false;
+	G->shaders_d3d11.mReloadedShaders[ppShader].regex_job.reset();
 }
 
 

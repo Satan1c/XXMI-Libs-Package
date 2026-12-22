@@ -184,6 +184,7 @@ void LoadRenderingGlobals()
 	// The buffer types region hashing needs in RAM are only known once every command list is parsed.
 	ClearRegionHashTypes();
 
+	G->shaders.async_shader_regex = GetIniBool(L"Rendering", L"async_shader_regex", false, nullptr);
 	G->resources.async_resource_load = GetIniBool(L"Rendering", L"async_resource_load", false, nullptr);
 
 	LoadAsyncFrameBudget();

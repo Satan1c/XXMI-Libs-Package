@@ -65,6 +65,10 @@ struct OriginalShaderInfo
 	bool deferred_replacement_candidate;
 	bool deferred_replacement_processed;
 	std::wstring infoText;
+
+	// The background ShaderRegex analysis in flight for this shader, if any.
+	// Dropping it orphans the job, which then completes into nobody.
+	std::shared_ptr<ShaderRegexJobSlot> regex_job;
 };
 
 // Call this after any CreateXXXShader call to ensure that all references to
