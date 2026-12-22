@@ -1,6 +1,6 @@
 # Deprecated and removed features
 
-This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer reads, ignores or has a newer form for.
+This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer reads, ignores, has a newer form for, or handles differently from upstream XXMI-Libs.
 
 ## Removed
 
@@ -62,6 +62,14 @@ x = oD
 ```
 
 In the shader, `asint(IniParams[0].x) == asint(-0.0)` means that no depth buffer is bound.
+
+## Changed behavior
+
+Compared with upstream XXMI-Libs:
+
+| What | Change | Who is affected | What to do |
+|---|---|---|---|
+| Shader regex cache files | `*_regex.dat` and `*_regex.bin` are no longer read. `ShaderRegexCache.dat` and `.blob` replace them. | Users with an old cache, and mods that ship one. Shaders are processed again. | Delete the old files. See [shader regex cache](../../graphics/dx11/shader-regex-cache.md). |
 
 ## Example
 
