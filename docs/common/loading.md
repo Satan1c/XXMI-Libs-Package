@@ -11,8 +11,8 @@ On `DLL_PROCESS_ATTACH`, the DLL does the following in order:
 1. Records the DLL and game executable paths.
 2. Reads `d3dx.ini` from the DLL directory. If the file cannot be read, attach fails and the DLL does not load.
 3. Opens the ReShade hook log `com_log.txt` when `[Logging] log_level` is set and not `disabled`.
-4. Checks that the DLL is in the intended game. The check passes when the DLL and the executable share a directory, or when the executable name matches `[Loader] loader` or `[Loader] target`. If the check fails, attach fails and the DLL does not load.
-5. Installs the graphics hooks for the system `d3d11.dll` and `dxgi.dll`.
+4. Installs the graphics hooks for the system `d3d11.dll` and `dxgi.dll`.
+5. Checks that the DLL is in the intended game. The check passes when the DLL and the executable share a directory, or when the executable name matches `[Loader] loader` or `[Loader] target`. If the check fails, attach fails and the DLL does not load.
 
 The first call to `D3D11CreateDevice*`, `CreateDXGIFactory1` or `CreateDXGIFactory2` runs the one-time setup:
 
@@ -44,13 +44,13 @@ It reads these `[Loader]` keys:
 | `entry_point` | `CBTProc` | Exported hook procedure in the DLL |
 | `hook_proc` | `WH_CBT` | Windows hook type |
 | `launch` | unset | Program to start before waiting |
-| `wait_for_target` | `true` | Keep the loader open until the target runs |
+| `wait_for_target` | `true` | Wait until 3DMigoto is seen loaded in the target |
 | `delay` | `0` | Seconds to wait after the target starts before the loader exits |
 
 If `d3dx.ini` is missing, the loader prints its usage text and waits for Enter before it exits.
-`target` and `module` are required in `[Loader]`.
+`target` and `module` are required in `[Loader]`. Key details are in [Loader settings](settings/loader.md).
 
 ## Failure behavior
 
-- A DLL that fails the target check returns `FALSE` from attach, so it does not load. Its graphics hooks are not installed.
+- A DLL that fails the target check returns `FALSE` from attach, so it does not load.
 - A missing `d3dx.ini` in the DLL directory stops the DLL from loading.

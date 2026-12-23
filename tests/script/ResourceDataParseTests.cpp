@@ -38,6 +38,30 @@ void ExpectData(const CustomResourceDesc &resource, const std::vector<T> &expect
 }
 }
 
+static void ExpectDataRejected(CustomResourceDesc &resource, const std::wstring &warning)
+{
+	DxgiFormatCode runtime_format = 0;
+
+	SetData(L"\"payload\"");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+
+	EXPECT_EQ(warnings.size(), size_t(1));
+	EXPECT_EQ(warnings[0], warning);
+	EXPECT_TRUE(resource.initial_data == nullptr);
+}
+
+static void TestInitialDataNeedsABufferWithoutAFile()
+{
+	CustomResourceDesc with_file;
+	with_file.override_type = CustomResourceType::BUFFER;
+	with_file.filename = L"data.bin";
+	ExpectDataRejected(with_file, L"Initial data and filename cannot be used together\n - [ResourceA]\n");
+
+	CustomResourceDesc texture;
+	texture.override_type = CustomResourceType::TEXTURE2D;
+	ExpectDataRejected(texture, L"Initial data currently only supported on buffers\n - [ResourceA]\n");
+}
+
 int main()
 {
 	host::SetIniHostPolicy({
@@ -54,6 +78,8 @@ int main()
 		.warn_narrow_value = WarnNarrow,
 	});
 	SetIniSettingsSections(sections);
+
+	TestInitialDataNeedsABufferWithoutAFile();
 
 	CustomResourceDesc resource;
 	resource.override_type = CustomResourceType::BUFFER;
