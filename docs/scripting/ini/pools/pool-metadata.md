@@ -22,7 +22,7 @@ These forms of a pool target are accepted in the destination or source of an ass
 | `$PoolFilter[Filter.Name]` | Variable of the filter entry | `pool_variable_default_value` | `$PoolFilter[Filter.Alice.Icon] = 1` |
 | `$PoolFilter->Match(x)` | Variable of the entry whose filter matches `x` | See [Filter Pools](filter-pools.md) | `$value = $PoolFilter->Match(ps-t0)` |
 
-`Filter.X` and `->Match(x)` are covered in [Filter Pools](filter-pools.md). `PoolFoo[*]`, `$PoolFoo[*]` and `PoolFoo[a:b]` are covered in [Variables](variables.md#full-range-operations) and [Pool Resource Ranges](resources.md#pool-resource-ranges).
+`Filter.Name` and `->Match(x)` are covered in [Filter Pools](filter-pools.md). `PoolFoo[*]`, `$PoolFoo[*]` and `PoolFoo[a:b]` are covered in [Variables](variables.md#full-range-operations) and [Pool Resource Ranges](resources.md#pool-resource-ranges).
 
 ## Pool Resource Identity (`@`)
 
