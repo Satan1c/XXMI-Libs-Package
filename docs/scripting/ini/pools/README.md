@@ -10,7 +10,7 @@ A pool manages a fixed number of elements that can be accessed using different i
 - [Indexing](indexing.md) — Ring, Static, FIFO and Spatial indexing
 - [Pool Metadata](pool-metadata.md) — pool and element identity, indices, size, etc
 - [Pool Operations](pool-operations.md) — pool references (proxies), descriptor copies and resets
-- [Filter Pools](filter-pools.md) - store resources under filters and load the matching one with `Pool->Match(x)`
+- [Filter Pools](filter-pools.md) - store resources and variables under filters and read the matching one with `Pool->Match(x)` or `$Pool->Match(x)`
 - [Resources](resources.md) — pool resource templates, access, assignment, ranges and usage
 - [Variables](variables.md) — pool variable access, assignment, full range operations and persistence
 

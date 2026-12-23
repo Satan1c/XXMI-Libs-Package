@@ -129,7 +129,7 @@ See [Spatial Indexing](indexing.md#spatial-indexing) for more details.
 
 ### Filter
 
-Keys are filters, and `PoolFoo->Match(x)` returns the stored resource whose filter matches `x`.
+Keys are filters, and `PoolFoo->Match(x)` returns the stored resource whose filter matches `x`. `$PoolFoo->Match(x)` returns the stored variable.
 
 ```ini
 [PoolFoo]

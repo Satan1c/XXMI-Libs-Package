@@ -1,6 +1,6 @@
 # Filter Pools
 
-A filter pool is keyed by [Filter](../filters/filter-declaration.md) sections instead of numbers. It stores custom resources under filters, and `Pool->Match(x)` returns the stored resource whose filter matches `x`. The file of that resource is loaded only when it is matched.
+A filter pool is keyed by [Filter](../filters/filter-declaration.md) sections instead of numbers. It stores custom resources and variables under filters. `Pool->Match(x)` returns the stored resource whose filter matches `x`, and `$Pool->Match(x)` returns the stored variable. The file of a resource is loaded only when it is matched.
 
 ```ini
 [Filter.Alice.Icon]
@@ -32,9 +32,40 @@ ps-t0 = PoolIcons->Match(ps-t0)
 
 Without the pool, every icon would need its own TextureOverride. Here the one assignment loads only the icon of the character in `ps-t0`.
 
+Variables work the same way. This pool gives each icon a number, and -1 to every other texture:
+
+```ini
+[PoolIds]
+pool_index_type = filter
+pool_variable_default_value = -1
+
+[Constants]
+global $id
+post Run = CommandListSetupIds
+
+[CommandListSetupIds]
+$PoolIds[Filter.Alice.Icon] = 40
+$PoolIds[Filter.Bob.Icon]   = $PoolIds[Filter.Alice.Icon] + 1
+
+[ShaderOverrideReadId]
+hash = 0123456789abcdef
+Run = CommandListReadId
+
+[CommandListReadId]
+$id = $PoolIds->Match(ps-t0)
+
+if $id == 40
+    ; ps-t0 holds Alice's icon.
+elif $id == -1
+    ; No entry matches ps-t0.
+endif
+```
+
 ## Declaring
 
 Set `pool_index_type = filter` in the `[Pool]` section. A filter pool has one entry per filter and no element count: a `pool_size` above 1 and a `pool_expiration_timeout_frames` of 0 or more are ignored with a warning, and `pool_expiration_reset_elements` and `pool_expiration_refresh_on_read` are ignored without one. A `pool_size` below 1 leaves the pool undeclared, and the section gives no warning.
+
+`pool_variable_default_value` is what a variable reads when its entry is not set or when nothing matches. It is 0 if left out.
 
 ## Storing
 
@@ -42,12 +73,31 @@ Set `pool_index_type = filter` in the `[Pool]` section. A filter pool has one en
 | ---- | ------ |
 | `Pool[Filter.X] = ref Resource.Y` | Store a link to the custom resource under the filter. |
 | `Pool[Filter.X] = Resource.Y` | Same, with the usual rules for the missing keyword, which lead to a reference. |
-| `Pool[Filter.X] = null` | Remove the entry. |
+| `$Pool[Filter.X] = expression` | Store the value of the expression under the filter. |
+| `Pool[Filter.X] = null` | Remove the entry, whatever it holds. |
 | `Pool = null` | Remove every entry. |
 
-Storing again under the same filter replaces the resource and keeps the entry's position. Storing loads nothing: the pool keeps a link to the custom resource, not a view of it.
+Storing again under the same filter replaces the resource or the value and keeps the entry's position. Storing a resource loads nothing: the pool keeps a link to the custom resource, not a view of it.
 
-A key must be a filter with at least one `match_hash` or `match_dhash`, since a filter without them would match every resource. The filter can be declared later in the ini or in another file, with the same namespace rules as other filter references. The value must be a custom resource: `copy` and the other copy options are rejected, since there is nothing to copy at the time of storing.
+A key must be a filter with at least one `match_hash` or `match_dhash`, since a filter without them would match every resource. The filter can be declared later in the ini or in another file, with the same namespace rules as other filter references. The value of a resource entry must be a custom resource: `copy` and the other copy options are rejected, since there is nothing to copy at the time of storing.
+
+### Variables
+
+`$Pool[Filter.X]` reads and writes the variable of one entry, without a match. It can stand wherever a [pool variable](variables.md#pool-variable-access) is valid: in expressions, conditions, on the right side of an assignment, in command arguments and as the destination of `Store`. The first write creates the entry, after the right side is evaluated, so `$Pool[Filter.X] = $Pool->Match(x)` cannot match the entry it creates. Reading an entry that is not set gives the default value and creates nothing.
+
+### Resources and variables in one pool
+
+An entry is an ordinary pool element, so [`pool_element_type_switch_reset`](declaration.md#element-types) applies. With the default of 1, storing a variable under a filter drops the resource stored there, and storing a resource sets the variable back to the default value. With 0 the entry keeps both:
+
+```ini
+[PoolIcons]
+pool_index_type = filter
+pool_element_type_switch_reset = 0
+
+[CommandListSetupIcons]
+PoolIcons[Filter.Alice.Icon]  = ref Resource.Alice.Icon
+$PoolIcons[Filter.Alice.Icon] = 40
+```
 
 ## Matching
 
@@ -60,9 +110,11 @@ Resource.Copy = copy PoolIcons->Match(ps-t1)
 
 The matched resource behaves as if it stood on the right side of the assignment, so `ps-t0 = PoolIcons->Match(ps-t0)` acts like `ps-t0 = Resource.Alice.Icon` when Alice's filter matches. That covers when the file is loaded, whether it loads in the background, what is bound while it is pending, `copy` against `ref` and how long the resource lives.
 
-When no entry matches, or the operand is empty, the assignment does nothing and the target keeps its binding. This differs from assigning an empty resource, which unbinds the target.
+When no entry matches, the matching entry holds no resource, or the operand is empty, the assignment does nothing and the target keeps its binding. This differs from assigning an empty resource, which unbinds the target.
 
-As a condition, `if PoolIcons->Match(ps-t0)` is true when an entry matches. It loads nothing.
+As a condition, `if PoolIcons->Match(ps-t0)` is true when an entry matches, whether it holds a resource or a variable. It loads nothing.
+
+`$Pool->Match(x)` takes the same operands and gives the variable of the matching entry. It can stand wherever `$Pool[Filter.X]` can be read. When no entry matches, or the operand is empty, it gives the default value.
 
 ### Which entry wins
 
@@ -75,9 +127,11 @@ When several entries match, the entry is chosen by these rules in order:
 
 Rule 1 comes first to be consistent with TextureOverride sections, which also sort by priority before anything else.
 
+Resources and variables compete in the same list: `Pool->Match(x)` and `$Pool->Match(x)` pick the same entry for the same `x`. If that entry holds only the other kind, the read acts as if nothing matched: `$Pool->Match(x)` gives the default value, and an assignment from `Pool->Match(x)` does nothing. The next best entry is not tried.
+
 ### Cost
 
-Entries with a `match_hash` are found by binary search in a sorted hash index. The others are checked in order, cheapest options first, and the dhash of the operand is calculated at most once per `Match`. Storing or removing an entry rebuilds the index. After any filter is reassigned, whether it is a key or not, the next `Match` rebuilds it.
+Entries with a `match_hash` are found by binary search in a sorted hash index. The others are checked in order, cheapest options first, and the dhash of the operand is calculated at most once per `Match`. Adding or removing an entry rebuilds the index. Storing again under a filter that already has an entry does not. After any filter is reassigned, whether it is a key or not, the next `Match` rebuilds it.
 
 ## Rejected
 
@@ -89,9 +143,16 @@ These forms give a warning at load time and the line is skipped:
 * `Pool[Filter.X] = copy ...` and any other copy option.
 * A key filter without `match_hash` or `match_dhash`.
 * `Pool->Match(x)` as a destination, or on a pool of another type.
-* `Pool[Filter.Name]->Match(x)` and `Pool[0]->Match(x)`: an entry is picked for a resource with `Pool->Match(x)`, and its key is write-only.
-* Pool variables (`$Pool[...]`), `*` and `a:b` ranges, and `Pool[Filter.X]` as a source.
+* `$Pool->Match(x)` as a destination, also of `Store`. The warning says to write `$Pool[Filter.Name] = value`.
+* `$Pool` on its own, as a value or in `$Pool = 40`: it names no entry. `$Pool = null` removes every entry, like `Pool = null`.
+* `Pool`, `$Pool[Filter.X]` or `$Pool->Match(x)` assigned to a slot or resource. A resource is assigned with `Pool->Match(x)`.
+* `Pool[Filter.Name]->Match(x)` and `Pool[0]->Match(x)`: an entry is picked for a resource with `Pool->Match(x)`.
+* `*` and `a:b` ranges, for resources and variables.
+* `Pool[Filter.X]` as a source: a resource is read with `Pool->Match(x)`. `$Pool[Filter.X]` can be read.
+* A key that names no Filter section.
 * Pool to pool copy, in either direction, and `copy_desc` involving a filter pool.
 * `Pool->Match(x)` assigned to a slot filter, a slot range or a pool range.
+
+`pool_persist_variables` gives a warning and is turned off, since only `ring` pools can persist variables.
 
 `Pool[ps-t0]` on a pool of another type is the dynamic index lookup and is unchanged.
