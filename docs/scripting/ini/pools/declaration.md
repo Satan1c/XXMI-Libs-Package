@@ -98,7 +98,7 @@ $PoolFoo[-1] = 1
 PoolFoo[$i] = ref vs-cb0
 ```
 
-Accessing a static pool element has the same cost as accessing a regular `[Resource]` or global variable, since no index evaluation happens at runtime.
+No index is evaluated at runtime. Accessing a static pool element costs slightly more than accessing a regular `[Resource]` or global variable, because each access takes the [pool's lock](threads.md) once.
 
 See [Static Indexing](indexing.md#static-indexing) for more details.
 

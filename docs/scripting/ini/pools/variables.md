@@ -171,7 +171,7 @@ Resource ranges are separate, see [Pool Resource Ranges](resources.md#pool-resou
 
 ## Static Pools
 
-For [static pools](indexing.md#static-indexing), the index must be a numeric literal and the variable is resolved at parse time, so it is as cheap as a global variable:
+For [static pools](indexing.md#static-indexing), the index must be a numeric literal and the variable is resolved at parse time, so no index is evaluated at runtime:
 
 ```ini
 [PoolFooStatic]
