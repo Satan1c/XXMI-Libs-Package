@@ -160,6 +160,7 @@ Settings and behavior that apply to every graphics API.
 - [frame-analysis.md](graphics/dx11/frame-analysis.md): DirectX 11 specifics of frame analysis.
 - [overlay.md](graphics/dx11/overlay.md): notices and the hunting display.
 - [creation-log.md](graphics/dx11/creation-log.md): log lines of shader and 3D texture creation.
+- [resource-data-cache.md](graphics/dx11/resource-data-cache.md): buffer copies kept in RAM.
 - [loader-exports.md](graphics/dx11/loader-exports.md): DLL exports for launchers and injectors.
 
 ## Where new pages go

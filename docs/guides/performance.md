@@ -70,15 +70,14 @@ Before adding work to a `[ShaderOverride*]`, check the `count` of that section i
 | `ref` | Binds the same resource. No data is copied. | The view is reused between runs, unless `no_view_cache` is set. |
 | `copy` | The GPU copies the data on every run. The destination is created when it first meets a source of a new description. | `ref` is enough, or `max_copies_per_frame` limits it. |
 | `Run = CustomShader*` | Saves the pipeline state, binds yours, runs the section and restores the state, on every run. | It runs fewer times. |
-| `Store` | Reads RAM if a copy of the buffer is held. Otherwise a GPU readback: the CPU waits for the GPU. | The type is in `cache_resource_data` and the game writes the buffer with a `Map` that discards or reads and writes. |
-| `->HashRegion()` | With a copy held, hashes a region once until the data changes. Without one, reads the whole buffer back once and keeps it. | The game writes the buffer with such a `Map`. |
+| `Store` | Reads RAM if a [cached copy](../graphics/dx11/resource-data-cache.md#store) is held. Otherwise a GPU readback: the CPU waits for the GPU. | The type is in `cache_resource_data` and the game writes the buffer in a [captured way](../graphics/dx11/resource-data-cache.md#copy-updates). A `copy` custom resource is always read from the GPU. |
+| `->HashRegion()` | With a copy held, hashes a region once until the data changes. Without one, reads the whole buffer back once and keeps it. | The buffer is written in a way the [cache captures](../graphics/dx11/resource-data-cache.md#copy-updates). |
 | `->SpatialHash()` | The same as `->HashRegion()`, for three floats. | Same as above. |
 
-`UpdateSubresource` and `CopyResource` drop the copy.
-Until the next such `Map`, every `Store` then reads back, and the next hash reads the buffer back once.
-A GPU write does not change a held copy, so the value read from it can be old.
+A GPU write, `UpdateSubresource` and [other writes](../graphics/dx11/resource-data-cache.md#copy-updates) drop the copy.
+Until a captured write, every `Store` then reads back, and the next hash reads the buffer back once.
 Hashing a buffer type that is not cached does no readback and returns `-1`.
-[Resource Metadata](../scripting/ini/resources/resource-metadata.md#hashregionbyte_offset-byte_size) describes the hashes.
+[Resource Data Cache](../graphics/dx11/resource-data-cache.md#readers) lists every case.
 
 ## Patterns
 
@@ -119,7 +118,7 @@ endif
 ```
 
 Later draws in the frame keep the value read by the first one.
-If the game fills the buffer with a `Map` that discards the old contents, `cache_resource_data = constant_buffer` in `d3dx.ini` also removes the wait.
+If the game fills the buffer with a `Map` that the cache captures, `cache_resource_data = constant_buffer` in `d3dx.ini` also removes the wait.
 [GPU Readback](../scripting/ini/examples/gpu-readback.md#reading-on-a-change) has more ways to read rarely.
 
 ### A copy Where ref Is Enough
@@ -196,8 +195,8 @@ The defaults below are the DLL's; the shipped `d3dx.ini` does not change them.
 | Setting | Section | Default | Gain | Cost | Turn on when |
 | --- | --- | --- | --- | --- | --- |
 | `hunting` | `[Hunting]` | `0` | None, it is a development tool. | Extra work on every draw. | Only while finding hashes. |
-| `cache_resource_data` | `[Rendering]` | `none` | `Store` without a readback when a copy is held. Region and spatial hashes need it or `track_region_hashes`. | RAM, and every `Map` of a listed type goes through a CPU copy. | You use `Store` or the hashes. List only the types you read. |
-| `track_region_hashes` | `[Rendering]` | `0` | None. It matches meshes packed into one buffer. | Caches vertex, index and constant buffers and hashes buffer regions on draws. | A mod needs region matching. |
+| `cache_resource_data` | `[Rendering]` | `none` | `Store` without a readback when a copy is held. Region and spatial hashes need it or `track_region_hashes`. | RAM, and every `Map` of a listed type goes through a CPU copy. | You use `Store` or the hashes. List only the [types](../graphics/dx11/resource-data-cache.md#setting) you read. |
+| `track_region_hashes` | `[Rendering]` | `0` | None. It matches meshes packed into one buffer. | Caches more buffer types and hashes buffer regions on draws. | A mod needs [region matching](../graphics/dx11/resource-data-cache.md#track-region-hashes). |
 | `cache_shaders` | `[Rendering]` | `0` | Later launches skip shader work, including `[ShaderRegex]` analysis. | Disk space. An edit to `[ShaderRegex]` rebuilds the regex cache. | You use `[ShaderRegex]` or HLSL replacements and are not editing them. |
 | `track_texture_updates` | `[Rendering]` | `0` | None. It updates a texture hash when the game replaces the first mip. Draws and compute writes are not tracked. | The CPU hashes tracked texture writes. | A texture hash does not follow an update. |
 | `track_implicit_index_buffers` | `[Rendering]` | `0` | None. It keeps `ib` known for draws that reuse it. | An extra index buffer bind on each indexed draw that reuses the previous one. | `CheckTextureOverride = ib` misses draws. |

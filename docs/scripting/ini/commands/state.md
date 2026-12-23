@@ -32,7 +32,7 @@ Store = $out, ResourceFoo, $offset
 
 The source must be a buffer, because the DLL does not check its type. Structured buffers are read as a flat sequence of 4-byte values. An offset past the end of the buffer stores `0`. An empty source leaves the variable unchanged and logs a message.
 
-If [`cache_resource_data`](../../../common/settings/rendering.md) keeps a copy of the source buffer in RAM, `Store` reads the value from that copy. Otherwise it copies the value from the GPU into a staging buffer and waits for the GPU. That wait can stall the frame, so run `Store` only when the value is needed, and guard it so it does not run on every draw. See [GPU readback](../examples/gpu-readback.md) for patterns.
+If the source has a copy in the [resource data cache](../../../graphics/dx11/resource-data-cache.md), `Store` reads the value from that copy. Otherwise it copies the value from the GPU into a staging buffer and waits for the GPU. That wait can stall the frame, so run `Store` only when the value is needed, and guard it so it does not run on every draw. See [GPU readback](../examples/gpu-readback.md) for patterns.
 
 `Store` goes to the pre list by default.
 

@@ -23,3 +23,4 @@ These pages cover the parts of the DLL that work on Direct3D 11 calls: replaceme
 - [Creation log](creation-log.md)
 - [Overlay](overlay.md)
 - [Frame analysis](frame-analysis.md)
+- [Resource data cache](resource-data-cache.md)

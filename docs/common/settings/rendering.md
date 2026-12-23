@@ -12,7 +12,7 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 | `dhash_mip_size` | integer, pixels | `256` | not in sample | Minimum length of the shorter side of the mip used for the dHash. `0` uses the largest mip with uploaded data. A non-zero value picks the smallest mip that still meets the size, with mip 0 as the fallback. The value is not clamped. | Yes |
 | `dhash_allow_rehash` | bool | `false` | not in sample | Recalculates a dHash after the texture changes. Without it, the old dHash stays in use, except that the first comparison after the change reads a dHash of 0. | Yes |
 | `recursive_include` | bool or `-1` | `false` | `1` | Non-zero enables recursive lookup of shader includes for hunting. `-1` selects the standard D3D include handler for custom shaders. | Yes |
-| `track_region_hashes` | bool | `false` | `0` | Matches a `[TextureOverride]` hash with the part of a vertex or index buffer that a draw uses. Adds `vertex_buffer`, `index_buffer` and `constant_buffer` to `cache_resource_data`. | Yes |
+| `track_region_hashes` | bool | `false` | `0` | Matches a `[TextureOverride]` hash with the part of a vertex or index buffer that a draw uses. Adds the buffer types that the loaded INI files hash or store from to `cache_resource_data`. See [resource-data-cache.md](../../graphics/dx11/resource-data-cache.md#track-region-hashes). | Yes |
 | `track_texture_updates` | `0`, `1`, `2` | `0` | `0` | `1` updates a texture hash when the game replaces the first mip. `2` turns off hash contamination tracking in hunting. | Yes |
 | `track_implicit_index_buffers` | bool | `false` | `0` | Keeps the index buffer known for draws that reuse it. Adds an index buffer bind on each indexed draw that reuses the previous buffer. | Yes |
 
@@ -28,7 +28,7 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
-| `cache_resource_data` | `none` or a list of `vertex_buffer`, `index_buffer`, `constant_buffer`, `all` | `none` | commented out | Keeps a copy in RAM of the data that the game writes to buffers of the listed types. [`Store`](../../scripting/ini/commands/state.md#store) and [`HashRegion`](../../scripting/ini/resources/resource-metadata.md#hashregionbyte_offset-byte_size) read this copy. | Yes |
+| `cache_resource_data` | `none` or a list of `vertex_buffer`, `index_buffer`, `constant_buffer`, `shader_resource`, `unordered_access`, `all` | `none` | commented out | Keeps a copy in RAM of the data that the game writes to buffers of the listed types. [`Store`](../../scripting/ini/commands/state.md#store) and [`HashRegion`](../../scripting/ini/resources/resource-metadata.md#hashregionbyte_offset-byte_size) read this copy. See [resource-data-cache.md](../../graphics/dx11/resource-data-cache.md). | Yes |
 
 ## Rendering behavior
 
