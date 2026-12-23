@@ -4,7 +4,7 @@ INI values have a fixed maximum length, and the number of IniParams has a fixed 
 
 ## IniParams
 
-An IniParam can have at most **16384** rows. The highest row number of an IniParam in use sets the size of the IniParams texture. More than **256** rows log `NOTICE: <count> requested IniParams exceeds the recommended 256`, and the rows still work.
+IniParams can have at most **16384** rows. The highest row number of an IniParam in use sets the size of the IniParams texture. More than **256** rows log `NOTICE: <count> requested IniParams exceeds the recommended 256`, and the rows still work.
 
 ## INI Value Length
 
