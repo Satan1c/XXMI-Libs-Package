@@ -76,6 +76,7 @@ Settings and behavior that apply to every graphics API.
 - [loading.md](common/loading.md): startup order, the proxy DLL and the loader.
 - [logging.md](common/logging.md): the log file and its levels.
 - [key-bindings.md](common/key-bindings.md): `[Key*]` and `[Preset*]` sections.
+- [troubleshooting/limit-errors-and-warnings.md](common/troubleshooting/limit-errors-and-warnings.md): limit errors and warnings.
 
 ## INI language
 
@@ -115,7 +116,7 @@ Settings and behavior that apply to every graphics API.
 - [operators.md](scripting/ini/expressions/operators.md): operators and their precedence.
 - [functions.md](scripting/ini/expressions/functions.md): HLSL-style functions.
 - [literals.md](scripting/ini/expressions/literals.md): binary and enumeration literals.
-- [limits.md](scripting/ini/expressions/limits.md): length limit of INI values and the number of IniParams.
+- [limits.md](scripting/ini/expressions/limits.md): size limits of expressions, pools, paths and INI values.
 - [variables/README.md](scripting/ini/variables/README.md): declaring and assigning INI variables.
 
 ## Resources

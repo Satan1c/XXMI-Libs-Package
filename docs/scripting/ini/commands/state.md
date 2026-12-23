@@ -30,7 +30,7 @@ Store = $out, ResourceFoo, $offset
 2. The source: a resource target.
 3. The offset: an expression for the index of the 4-byte value to read. `4` reads the fifth float, because the index counts values and not bytes.
 
-The source must be a buffer, because the DLL does not check its type. Structured buffers are read as a flat sequence of 4-byte values. An offset past the end of the buffer stores `0`. An empty source leaves the variable unchanged and logs a message.
+A source that is not a buffer stores `0` and logs a message. Structured buffers are read as a flat sequence of 4-byte values. An offset past the end of the buffer stores `0`. An empty source leaves the variable unchanged and logs a message.
 
 If [`cache_resource_data`](../../../common/settings/rendering.md) keeps a copy of the source buffer in RAM, `Store` reads the value from that copy. Otherwise it copies the value from the GPU into a staging buffer and waits for the GPU. That wait can stall the frame, so run `Store` only when the value is needed, and guard it so it does not run on every draw. See [GPU readback](../examples/gpu-readback.md) for patterns.
 

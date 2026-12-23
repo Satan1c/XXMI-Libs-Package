@@ -168,7 +168,7 @@ Cached data is captured when the game writes the buffer through a `Map` that dis
 
 A buffer is cached when any of its bind flags is listed, and `all` covers every type above. Textures are never cached: hashing one returns an [error value](#error-values).
 
-The copy holds what the CPU wrote. A draw or dispatch that writes the buffer on the GPU does not change the copy, so the hash keeps its old value until the game writes the buffer again. A `Map` with `WRITE_NO_OVERWRITE` does not update the copy either.
+The copy holds what the CPU wrote. A draw or dispatch that writes the buffer on the GPU does not change the copy, so the hash keeps its old value until the game writes the buffer again. A `Map` with `WRITE` or `WRITE_NO_OVERWRITE` drops the copy. After that, a region hash reads its region back once after each such write, and `->SpatialHash()` reads back on every call.
 
 > `track_region_hashes = 1` adds `vertex_buffer`, `index_buffer` and `constant_buffer` to this list, so ini files that only set it keep working.
 

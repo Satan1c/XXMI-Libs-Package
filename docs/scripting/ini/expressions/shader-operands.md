@@ -57,7 +57,7 @@ The members read the constant buffer (`cb`) and shader resource (`srv`, the `t` 
 
 Every member reads `-0.0` when no shader is bound to the stage, and `0` when the DLL has no declarations stored for the shader.
 
-`slot` is an expression, and its fraction is dropped. Constant buffer slots go from `0` to `13`, and shader resource slots from `0` to `127`. The DLL does not check the number, so use only these slots.
+`slot` is an expression, and its fraction is dropped. Constant buffer slots go from `0` to `13`, and shader resource slots from `0` to `127`. Any other slot reads `-1` and shows the warning `Shader slot out of range` once.
 
 ### Dimensions
 

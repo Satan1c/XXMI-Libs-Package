@@ -16,7 +16,7 @@ All pool options start with the `pool_` prefix. Any other option in a `[Pool]` s
 
 | Option | Values | Default | Limit | Description |
 | --- | --- | --- | --- | --- |
-| `pool_size` | Integer | `1` | Minimum `1`. Below `1` the pool is not created. | Number of elements in the pool. See [Pool Size](#pool-size). |
+| `pool_size` | Integer | `1` | `1` to `65536`. Below `1` the pool is not created. Above `65536` it is clamped with a warning. | Number of elements in the pool. See [Pool Size](#pool-size). |
 | `pool_index_type` | `ring`, `static`, `fifo` or `spatial` | `ring` | None. | Element lookup strategy. See [Pool Index Types](#pool-index-types). |
 | `pool_lazy_initialization` | `0` or `1` | `1` | None. | Initialize elements on first access instead of at parse time. See [Element Initialization](#element-initialization). |
 | `pool_allocate_slot_on_missing` | `0` or `1` | `0` | `fifo` and `spatial` only. | Allocate a slot when an unknown key is **read**. See [Lookup Misses](#lookup-misses). |
@@ -30,7 +30,7 @@ All pool options start with the `pool_` prefix. Any other option in a `[Pool]` s
 
 ## Pool Size
 
-Specifies the number of elements that the pool can contain. The default is `1`.
+Specifies the number of elements that the pool can contain. The default is `1`. The largest accepted value is `65536`; a larger value is clamped to it with a warning.
 
 Use `pool_size = X`:
 ```ini

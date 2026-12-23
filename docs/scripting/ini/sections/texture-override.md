@@ -57,7 +57,7 @@ Sections that match the same hash are sorted by `match_priority`, lowest first. 
 | `override_byte_stride` | Integer above 0 | -1 (not set) | Bytes per vertex. |
 | `uav_byte_stride` | Integer above 0 | -1 (not set) | Stride used for the element count of a UAV. |
 
-The buffer size is `override_byte_stride` times `override_vertex_count`. A buffer that is already larger is left unchanged. Without `uav_byte_stride`, the element count is the vertex count. With it, the element count is the buffer size divided by the stride.
+The buffer size is `override_byte_stride` times `override_vertex_count`. A buffer that is already larger is left unchanged. The section is skipped with an error if the product overflows. Without `uav_byte_stride`, the element count is the vertex count. With it, the element count is the buffer size divided by the stride.
 
 A section whose name contains `VertexLimitRaise` gets a buffer size of 8800000 bytes when it does not set `override_vertex_count`. See [Buffer Resizing](../resources/buffer-resizing.md).
 

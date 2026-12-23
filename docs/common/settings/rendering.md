@@ -10,7 +10,7 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 | `shader_hash` | `3dmigoto`, `embedded`, `bytecode` | `3dmigoto` | `3dmigoto` | Hash method used to name shaders. | New shaders only |
 | `texture_hash` | integer | `0` | `0` | Non-zero selects the accurate texture data hash. | New textures only |
 | `dhash_mip_size` | integer, pixels | `256` | not in sample | Minimum length of the shorter side of the mip used for the dHash. `0` uses the largest mip with uploaded data. A non-zero value picks the smallest mip that still meets the size, with mip 0 as the fallback. The value is not clamped. | Yes |
-| `dhash_allow_rehash` | bool | `false` | not in sample | Recalculates a dHash after the texture changes. Without it, the old dHash stays in use, except that the first comparison after the change reads a dHash of 0. | Yes |
+| `dhash_allow_rehash` | bool | `false` | not in sample | Recalculates a dHash after the texture changes. Without it, a texture changed after hashing has no dHash. | Yes |
 | `recursive_include` | bool or `-1` | `false` | `1` | Non-zero enables recursive lookup of shader includes for hunting. `-1` selects the standard D3D include handler for custom shaders. | Yes |
 | `track_region_hashes` | bool | `false` | `0` | Matches a `[TextureOverride]` hash with the part of a vertex or index buffer that a draw uses. Adds `vertex_buffer`, `index_buffer` and `constant_buffer` to `cache_resource_data`. | Yes |
 | `track_texture_updates` | `0`, `1`, `2` | `0` | `0` | `1` updates a texture hash when the game replaces the first mip. `2` turns off hash contamination tracking in hunting. | Yes |
@@ -59,7 +59,7 @@ These keys set values for the shader decompiler. Each row gives the form of the 
 
 | Key | Value | Effect |
 |-----|-------|--------|
-| `fix_ZRepair_DepthTexture1`, `fix_ZRepair_DepthTexture2` | texture name, one separator character and a channel letter, e.g. `SceneDepthTexture.x` | Depth texture for the ZRepair fix. The last character is the channel letter and the separator is not checked. |
+| `fix_ZRepair_DepthTexture1`, `fix_ZRepair_DepthTexture2` | texture name, one separator character and a channel letter, e.g. `SceneDepthTexture.x` | Depth texture for the ZRepair fix. The last character is the channel letter and the separator is not checked. A value shorter than two characters gives a warning. |
 | `fix_ZRepair_ZPosCalc1`, `fix_ZRepair_ZPosCalc2` | expression | Expression for the Z position, e.g. `zTex * MinZ_MaxZRatio.z - MinZ_MaxZRatio.w`. |
 | `fix_ZRepair_PositionTexture` | texture name | Texture that holds the world position, as the decompiled shader names it. The decompiler finds the line that samples it (`name.Sample`) and passes the sample to `fix_ZRepair_PositionCalc`. Used only when the shader has no world position of its own. |
 | `fix_ZRepair_PositionCalc` | format string with one `%s` | Format string for the position calculation, e.g. `1024 * %s`. The `%s` is replaced with the sampled value of `fix_ZRepair_PositionTexture`, with a `.xyz` swizzle. |
@@ -79,6 +79,8 @@ The text keys in the table are set only when present in the file.
 ## Directories
 
 A relative path in `override_directory` or `cache_directory` is under the install directory.
+An empty value gives a warning and is ignored.
+A path that is too long is rejected.
 
 `storage_directory` is in the sample file, but nothing in this repo reads it.
 

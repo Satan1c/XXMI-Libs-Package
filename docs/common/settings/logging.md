@@ -8,7 +8,7 @@ These keys are in the `[Logging]` section. The log levels are described in [logg
 |-----|--------|---------|--------|--------|--------|
 | `log_level` | `disabled`, `warning`, `info`, `debug` | `disabled` | `disabled` | Level written to the log file. Unknown values use `disabled`. | Yes |
 | `show_warnings` | bool | `true` | `0` | Shows warnings on the overlay and plays the warning beep. | Yes |
-| `unbuffered` | bool | `false` | `0` | Writes the log without buffering. | Enables only |
+| `unbuffered` | bool | `false` | `0` | Writes the log without buffering. Takes effect when the log file opens. | Restart |
 | `debug_locks` | bool | `false` | `0` | Enables lock dependency checks. | Enables only |
 | `force_cpu_affinity` | bool | `false` | `0` | Sets the process CPU affinity to CPU 0. | Stays set once applied |
 | `crash` | integer | `0` | `0` | `0` is off. Any other value installs the crash handler. `2` opens an interactive handler. | Changes the level. Cannot turn off |

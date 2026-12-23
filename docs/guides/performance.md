@@ -71,12 +71,13 @@ Before adding work to a `[ShaderOverride*]`, check the `count` of that section i
 | `copy` | The GPU copies the data on every run. The destination is created when it first meets a source of a new description. | `ref` is enough, or `max_copies_per_frame` limits it. |
 | `Run = CustomShader*` | Saves the pipeline state, binds yours, runs the section and restores the state, on every run. | It runs fewer times. |
 | `Store` | Reads RAM if a copy of the buffer is held. Otherwise a GPU readback: the CPU waits for the GPU. | The type is in `cache_resource_data` and the game writes the buffer with a `Map` that discards or reads and writes. |
-| `->HashRegion()` | With a copy held, hashes a region once until the data changes. Without one, reads the whole buffer back once and keeps it. | The game writes the buffer with such a `Map`. |
-| `->SpatialHash()` | The same as `->HashRegion()`, for three floats. | Same as above. |
+| `->HashRegion()` | With a copy held, hashes a region once until the data changes. Without one, reads the whole buffer back once and keeps it. After a `D3D11_MAP_WRITE` or `NO_OVERWRITE` write, reads the region back again after each such write. | The game writes the buffer with such a `Map`. |
+| `->SpatialHash()` | With a copy held, reads three floats on each call. Without one, reads back like `->HashRegion()`, but after a `D3D11_MAP_WRITE` or `NO_OVERWRITE` write it reads back on every call. | Same as above. |
 
 `UpdateSubresource` and `CopyResource` drop the copy.
 Until the next such `Map`, every `Store` then reads back, and the next hash reads the buffer back once.
 A GPU write does not change a held copy, so the value read from it can be old.
+A hash of a `copy` custom resource whose source had no copy reads back every time.
 Hashing a buffer type that is not cached does no readback and returns `-1`.
 [Resource Metadata](../scripting/ini/resources/resource-metadata.md#hashregionbyte_offset-byte_size) describes the hashes.
 
@@ -201,7 +202,7 @@ The defaults below are the DLL's; the shipped `d3dx.ini` does not change them.
 | `cache_shaders` | `[Rendering]` | `0` | Later launches skip shader work, including `[ShaderRegex]` analysis. | Disk space. An edit to `[ShaderRegex]` rebuilds the regex cache. | You use `[ShaderRegex]` or HLSL replacements and are not editing them. |
 | `track_texture_updates` | `[Rendering]` | `0` | None. It updates a texture hash when the game replaces the first mip. Draws and compute writes are not tracked. | The CPU hashes tracked texture writes. | A texture hash does not follow an update. |
 | `track_implicit_index_buffers` | `[Rendering]` | `0` | None. It keeps `ib` known for draws that reuse it. | An extra index buffer bind on each indexed draw that reuses the previous one. | `CheckTextureOverride = ib` misses draws. |
-| `dhash_allow_rehash` | `[Rendering]` | `0` | None. Without it, a texture changed by a `Map`, `UpdateSubresource` or copy after it was hashed keeps the old dHash. | A new dHash and readback after a change. | A dHash filter must follow texture updates. |
+| `dhash_allow_rehash` | `[Rendering]` | `0` | None. Without it, a texture changed by a `Map`, `UpdateSubresource` or copy after it was hashed has no dHash. | A new dHash and readback after a change. | A dHash filter must follow texture updates. |
 
 ## What XXMI Already Does
 
