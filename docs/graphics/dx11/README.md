@@ -19,5 +19,6 @@ These pages cover the parts of the DLL that work on Direct3D 11 calls: replaceme
 
 ## Other pages
 
+- [Creation log](creation-log.md)
 - [Overlay](overlay.md)
 - [Frame analysis](frame-analysis.md)

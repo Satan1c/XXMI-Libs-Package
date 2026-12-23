@@ -211,6 +211,7 @@ You do not need to work around these costs.
 | --- | --- |
 | Removes empty command lists, the `Run =` lines that call them, and `if` branches whose condition is a constant. | A condition that uses a variable is evaluated at run time. |
 | Removes `CheckTextureOverride` work before or after the draw when no `[TextureOverride*]` section has commands for that side. | [One `post` command](#post-commands-in-textureoverride). |
+| Finds the `[ShaderOverride*]` section when a shader is bound, not on each draw. | Nothing in an INI file. |
 | Remembers which `[TextureOverride*]` sections match each resource. | A change of the resource hash repeats the hash lookup. A reload repeats everything. |
 | Caches region hashes and dHashes. | Writes to the resource. A dHash is recalculated only with `dhash_allow_rehash = 1`, and draws or compute writes into a texture never change it. |
 | Reads a custom resource file when it is first needed, not at launch. | The first use pays for the read. |
