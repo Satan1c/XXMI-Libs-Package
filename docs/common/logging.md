@@ -22,7 +22,7 @@ The first lines are a banner:
 
 ## Settings
 
-Set these keys in the `[Logging]` section of `d3dx.ini`:
+Set these keys in the `[Logging]` section of `d3dx.ini`. See [Logging settings](settings/logging.md) for the effect of each key:
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -47,3 +47,28 @@ unbuffered = 1
 
 - `calls` and `debug` are the older keys, read only when `log_level` is absent or not recognised. `calls = 1` then opens the log at the `info` level. With `debug = 1` as well, the level is `debug`.
 - The DLL flushes the log on every `Present` call.
+
+## Raise the detail
+
+- Set `log_level = info` to see the messages in the table below.
+- Set `log_level = debug` to see the most lines. It includes the `info` messages.
+- Each frame analysis folder has its own `log.txt` with the analysis messages.
+
+## Common messages
+
+These messages come from hunting, frame analysis, reload and user settings.
+| Message | Cause | Fix |
+|---------|-------|-----|
+| `Frame Analysis Context is missing: Restart the game with hunting enabled` | The device context was created without frame analysis support. `hunting = 0` does not cause this, because it is read as soft disabled. | Restart the game. |
+| `Frame analysis aborted` | The `analyse_frame` key was pressed during an analysis. | None. Press the key again to start a new analysis. |
+| `Error creating frame analysis directory: <code>` | The analysis folder could not be created. The number is a Windows error code. | Check that the DLL folder is writable. |
+| `WARNING: dump_on_<type> used on deferred context, but no deferred_ctx options enabled` | `dump_on_unmap` or `dump_on_update` runs on a deferred context with no deferred option set. | Add `deferred_ctx_immediate` or `deferred_ctx_accurate` to `analyse_options`. |
+| `Symlinking <new> -> <old> failed (<code>), trying hard link` | Windows did not create the symbolic link requested by `symlink`. | None needed. The file is saved as a hard link. |
+| `Max hard links exceeded, rotating deduped file: <name>` | A deduplicated file reached the hard link limit. | None. A new copy is started. |
+| `marked shader file already exists: <path>` | Marking found a file with the same name in `ShaderFixes`. | None. The old file is kept. Rename or delete it to write it again. |
+| `cached shader found, but lacks a matching .txt file: <path>` | A `.bin` shader cache file has no source text file in `ShaderFixes`. | Add the matching `.txt` file or delete the `.bin` file. |
+| `FAILED to copy Marked shader to ShaderFixes` | Marking wrote no file. | Add `hlsl`, `asm` or `regex` to `marking_actions`. Check that `ShaderFixes` is writable. |
+| `Reverting <hash> not found in ShaderFixes` | The fix file for this shader was removed, so the original code runs again. | None needed. Restore the file and press `reload_fixes` to use it again. |
+| `Cleared <n> unknown user settings from d3dx_user.ini` | The settings are not declared by any loaded mod, and `clear_unknown_settings` is on. | Declare the variables with `persist`, or set `clear_unknown_settings = 0` in `[System]` to keep them. |
+| `Unable to save settings in <file>` | The user config file cannot be written. | Check the write permission of the file and its folder. |
+| `Recursive include path "<path>" not found` | An `include_recursive` folder does not exist. | Correct the path in `[Include]`. |
