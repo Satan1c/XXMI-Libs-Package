@@ -19,8 +19,9 @@ These forms of a pool target are accepted in the destination or source of an ass
 | `PoolFoo[*]` | Resources of all elements, assignment target only | Not applicable | `PoolFoo[*] = null` |
 | `$PoolFoo[*]` | Variables of all elements, assignment target only | Not applicable | `$PoolFoo[*] = 0` |
 | `PoolFoo[a:b]` | Resources of elements `a` to `b`, both included | Not applicable | `PoolFoo[0:3] = ref ps-t[0:3]` |
+| `$PoolFoo[a:b]` | Variables of elements `a` to `b`, both included | Not applicable | `$PoolFoo[0:3] = 0` |
 
-`PoolFoo[*]`, `$PoolFoo[*]` and `PoolFoo[a:b]` are covered in [Variables](variables.md#full-range-operations) and [Pool Resource Ranges](resources.md#pool-resource-ranges).
+`PoolFoo[*]`, `PoolFoo[a:b]` and their `$` forms are covered in [Variables](variables.md#full-range-operations) and [Pool Resource Ranges](resources.md#pool-resource-ranges).
 
 ## Pool Resource Identity (`@`)
 
