@@ -2,11 +2,17 @@
 
 The **XXMI DLL** provides the `Filter` section for defining reusable criteria that identify existing resources.
 
-Filters are currently implemented as a minimal, texture-focused feature. Their primary use is identifying textures bound to pixel-shader resource slots (`ps-t`) by their dHash (difference hash), allowing texture overrides based on visual content rather than fixed shader slot indices or resource hashes.
+Their main use is identifying textures bound to pixel shader resource slots (`ps-t`) by their dHash (difference hash), which follows the visual content.
 
-This texture-filtering implementation is an initial step, not the intended limit of the feature. In future versions, Filters are planned to match against the full resource metadata, enabling broader resource-identification scenarios beyond texture dHash matching.
+Filters also match by resource hash, format, type, usage, size, flags and draw call values. [Filter Options](filter-declaration.md#filter-options) lists every option.
 
 A `Filter` describes **what to match**; a [Resource section](../resources/README.md) describes **what to bind as a replacement**. Filters identify resources already used by the game, while Resources provide the replacements.
+
+## When to Use
+
+Use a Filter when a texture override must find a texture by its content rather than by its slot or resource hash. The dHash is computed from the texture's pixels, so the match follows what the texture looks like.
+
+A resource with a known hash needs no Filter.
 
 ## Topics
 
