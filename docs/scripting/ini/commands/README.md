@@ -1,74 +1,36 @@
 # Commands
 
-## `SnapshotInitialTextures`
+A command is a `key = value` line in a command list section. The key names the command and the value holds its arguments. Commands run in the order they are written.
 
-[Captures the initial textures](../filters/texture-filtering.md#capturing-the-initial-texture-snapshot) in the `ps-t` slots declared by the currently bound pixel shader.
+## Phases
 
-```ini
-Run = SnapshotInitialTextures
-```
-
-A snapshot can be captured only once for a given draw call. Further `SnapshotInitialTextures` calls during that draw call are ignored.
-
-This snapshot is used as the reference state for subsequent [textures filtering operations](../filters/texture-filtering.md).
-
-A snapshot is also captured automatically when the first filter-based slot operation executes without an active snapshot.
-
-## `RestoreInitialTextures`
-
-[Restores the textures](../filters/texture-filtering.md#restoring-the-initial-texture-snapshot) captured by `SnapshotInitialTextures`.
+A key can start with `pre ` or `post ` (case-insensitive, one space) to put the command in one list only:
 
 ```ini
-Run = RestoreInitialTextures
+pre draw = 3, 0
+post run = CustomShaderFoo
 ```
 
-It also resets per-slot best-match distances, allowing subsequent [textures filtering operations](../filters/texture-filtering.md) to start with a clean state.
+Without a prefix, a command goes to its default list when it has one:
 
-It is generally recommended to restore the initial textures after the draw call that uses the replacements.
+- Pre list: the draw and dispatch commands, `analyse_options`, `dump`, `store`, `clear`, `reset_per_frame_limits`, `preset`, `exclude_preset`, resource copies and binds (`Target = Source`), assignments to variables, IniParams and pools (`$x = 1`, `x0 = 1`), `local`, `run = CustomShaderFoo`, `handling = skip`, and the `SnapshotInitialTextures`, `RestoreInitialTextures` and `special = draw_3dmigoto_overlay` values.
+- Both lists: `if`, `elif`, `else` and `endif`, `checktextureoverride`, `run = CommandListFoo`, `CommandListFoo = ...`, `handling = abort`, `play` and `stop`. "Both" means the pre and post lists when the section has a post list, and the pre list otherwise.
 
-## `Store`
+## Commands
 
-Reads a 32-bit floating-point value from a GPU resource and stores it in an INI runtime variable or a [pool variable](../pools/variables.md).
+| Command | Purpose | Page |
+| --- | --- | --- |
+| `draw`, `drawauto`, `drawindexed`, `drawindexedinstanced`, `drawinstanced`, `dispatch` | Issue a draw or compute dispatch | [draw.md](draw.md) |
+| `drawinstancedindirect`, `drawindexedinstancedindirect`, `dispatchindirect` | Issue a draw or dispatch with arguments read from a buffer | [draw.md](draw.md) |
+| `Target = Source`, `clear` | Copy or bind a resource, clear a view | [copy.md](copy.md) |
+| `run`, `CommandListFoo = ...` | Run a custom shader or command list, copy a command list reference | [run.md](run.md) |
+| `preset`, `exclude_preset`, `reset_per_frame_limits`, `checktextureoverride` | Apply a preset, reset per-frame limits, check a texture override | [run.md](run.md) |
+| `if`, `elif`, `else`, `endif`, `local` | Conditional blocks and local variables | [flow.md](flow.md) |
+| `handling`, `special` | Skip or abort a draw call, draw the overlay | [flow.md](flow.md) |
+| `store`, `SnapshotInitialTextures`, `RestoreInitialTextures` | Read a GPU value into a variable, save and restore texture state | [state.md](state.md) |
+| `play`, `stop` | Start or stop a sound | [sound.md](sound.md) |
+| `analyse_options`, `dump` | Set frame analysis options and dump resources | [debug.md](debug.md) |
 
-```ini
-Store = $out, ResourceFoo, $offset
-```
+Assignments such as `$x = 1` and `$x += 2` are described in [variables](../variables/README.md) and [expressions](../expressions/README.md).
 
-> ⚠️ **`Store` is VERY expensive** unless the value comes from a [cached buffer](#cached-reads). A readback stalls the CPU until the GPU has finished all queued work. Used on every draw call, or even every frame, it **will kill the frame rate**. Gate it so it runs rarely, see [GPU Readback](../examples/gpu-readback.md).
-
-The command takes three arguments:
-
-1. **Output variable** — the INI variable or pool variable that receives the value, such as `$out` or `$PoolFoo[$index]`.
-2. **Resource target** — the pipeline slot or custom resource to read from.
-3. **Offset expression** — a dynamically evaluated expression specifying which 32-bit value to read.
-
-For example:
-
-```ini
-Store = $out, ResourceFoo, 4
-```
-
-The offset is interpreted as a **32-bit value index**, so `4` reads the fifth 32-bit value from the resource.
-
-### GPU Readback
-
-`Store` performs **GPU → CPU readback**. The requested data is copied from the GPU resource into a CPU-readable staging buffer and then read by the CPU.
-
-Only the required data is read back whenever possible. For regular buffers, only the requested 4-byte value is copied. For structured buffers, the smallest range containing the required complete structures is copied.
-
-Readback staging buffers are reused across `Store` invocations rather than recreated for every call.
-
-Despite these optimizations, GPU → CPU readback remains **very expensive**: the CPU has to wait for the GPU to finish everything it was given before the value can be read, which serializes the two and can cut the frame rate by a large factor when done frequently. `Store` should therefore only be used when the value is actually needed by the CPU-side INI runtime, there is no other way around it, and the call is guarded so it does not execute on every draw or frame.
-
-### Cached Reads
-
-Buffer types listed in `cache_resource_data` in the `[Rendering]` section are kept in RAM when the game writes them through a `Map` that discards or reads and writes. `Store` reads such a value straight from that copy, with no staging buffer and no stall. With no copy held, `Store` reads from the GPU:
-
-```ini
-[Rendering]
-cache_resource_data = constant_buffer
-```
-
-A buffer is cached when any of its bind flags is listed; `all` covers vertex, index, constant, `shader_resource` and `unordered_access` buffers, and textures are never cached. A copy is dropped when the game writes the buffer with `UpdateSubresource` and when the GPU may have written it, such as a draw or dispatch with it bound as a UAV. `Store` then reads from the GPU until a new copy is captured. See [Resource Data Cache](../../../graphics/dx11/resource-data-cache.md) for every case. So a buffer a compute shader writes every frame is read back every time, like a buffer of a type that is not cached.
-
-See [GPU Readback](../examples/gpu-readback.md) for practical usage patterns.
+Recursion, proxy command lists and execution limits are in [command lists](../command-lists/README.md).
