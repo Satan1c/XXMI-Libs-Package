@@ -156,7 +156,7 @@ $object_id = vs-cb1->HashRegion(0, 64)
 
 The value is a CRC32C of the data encoded as a 30-bit float, so it fits an INI variable and can be compared or used as a [FIFO pool](../pools/indexing.md#fifo-indexing) key. It is derived from the data itself, unlike the [resource identity](#resource-identity-), so equal data in different buffers produces the same hash.
 
-Hashing requires a CPU-side copy of the buffer contents, so the buffer type has to be listed in `cache_resource_data` in the `[Rendering]` section. Hashing a buffer of a type that is not cached returns an [error value](#error-values). A buffer of a cached type that has no CPU copy yet is read from the GPU, which stalls the GPU. A custom resource with no CPU copy returns the error value without a GPU read.
+Hashing requires a CPU-side copy of the buffer contents, so the buffer type has to be listed in `cache_resource_data` in the `[Rendering]` section. Hashing a buffer of a type that is not cached returns an [error value](#error-values). A buffer of a cached type that has no CPU copy yet is read from the GPU, which stalls the GPU.
 
 ```ini
 [Rendering]
@@ -168,11 +168,11 @@ Cached data is captured when the game writes the buffer through a `Map` that dis
 
 A buffer is cached when any of its bind flags is listed. `shader_resource` and `unordered_access` cover structured, raw and typed buffers bound as SRVs or UAVs, and `all` covers every type above. Textures are never cached: hashing one returns an [error value](#error-values).
 
-The copy is dropped whenever the GPU may have written the buffer: a draw or dispatch with it bound as a UAV or stream output target, a render target view or UAV clear, `ClearView`, the INI `Clear` command, `CopyStructureCount`, or a copy into it that brings no cached data. The next hash reads it back again. This is decided when the call is recorded, as with `Map`, so writes made by a deferred context invalidate the copy when its command list is recorded, not when it is executed.
+The copy is dropped whenever the GPU may have written the buffer: a draw or dispatch with it bound as a UAV or stream output target, a render target view or UAV clear, `ClearView`, the INI `Clear` command, `CopyStructureCount`, or a copy into it that brings no cached data. The next hash reads it back again. This is decided when the call is recorded, as with `Map`, so writes made by a deferred context invalidate the copy when its command list is recorded, not when it is executed. A `Map` with `WRITE` or `WRITE_NO_OVERWRITE` drops the copy too. After that, a region hash reads its region back once after each such write, and `->SpatialHash()` reads back on every call.
 
 > `track_region_hashes = 1` adds the buffer types the loaded ini files hash or `Store` from to this list, so ini files that only set it keep working. A target that is not a `vb`, `ib`, `cb`, `t` or `u` slot (such as a custom resource) counts as every type, and vertex and index buffers are always included.
 
-For custom resources, the hash additionally requires that the data was captured from a pipeline slot (`ref` or `copy`). Other custom resources return an [error value](#error-values).
+A custom resource can be hashed only after `ref` or `copy` assigned it from a buffer of a cached type. Other custom resources return an [error value](#error-values). If the source had no CPU copy at that time, the hash reads from the GPU. See [HashRegion and SpatialHash](../../../graphics/dx11/resource-data-cache.md#hashregion-and-spatialhash).
 
 > **Experimental:** `->HashRegion(...)` is experimental and its behavior may change. **Only CB regions** are really tested.
 
