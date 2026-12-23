@@ -29,6 +29,7 @@ Every section type that the INI parser registers. The section name decides which
 | `Resource` | Prefix | Custom resource | [Resources](../resources/README.md) |
 | `Pool` | Prefix | Resource pool | [Pools](../pools/README.md) |
 | `Filter` | Prefix | Texture filter | [Filters](../filters/README.md) |
+| `Sound` | Prefix | Sound playback | [Sounds](../sounds/README.md) |
 | `Include` | Prefix | Lists more INI files to read | [File structure](file-structure.md) |
 | `Hunting`, `Logging`, `System`, `Input`, `Device`, `Rendering`, `Loader` | Exact | Global settings | [Global Settings](../../../common/settings/README.md) |
 | `Profile`, `Stereo`, `ConvergenceMap` | Exact | No effect | [Deprecated](../deprecated.md) |

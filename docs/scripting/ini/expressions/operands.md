@@ -58,6 +58,7 @@ These read the state of the draw or dispatch call that is running. Use them insi
 
 - Shader stages, such as `ps` and `ps->srv_type(0)`: [shader operands](shader-operands.md).
 - Resource members, such as `ResourceFoo->width`: [resource metadata](../resources/resource-metadata.md).
+- Sound properties, such as `SoundFoo->volume`: [sounds](../sounds/README.md).
 - Pool variables and filter values: [pool variables](../pools/variables.md) and [filters](../filters/texture-filtering.md).
 
 ## Example

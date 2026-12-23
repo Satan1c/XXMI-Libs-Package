@@ -68,6 +68,8 @@ type = Texture2D
 filename = textures\body.dds
 ```
 
+[Sound](../sounds/README.md) sections resolve `filename` the same way.
+
 `filename` and `data` cannot be used together. The section logs a warning and the data is ignored.
 
 ## Initial Data

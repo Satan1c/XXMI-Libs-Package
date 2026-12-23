@@ -19,6 +19,7 @@ Step-by-step tasks. Read them in the order of the [guide list](guides/README.md)
 - [custom-shader-pass.md](guides/custom-shader-pass.md): run a custom pixel shader declared in INI.
 - [shader-regex-patch.md](guides/shader-regex-patch.md): patch shader assembly with a regular expression.
 - [track-objects-with-pools.md](guides/track-objects-with-pools.md): store one value per object and read it on a later frame.
+- [play-sounds.md](guides/play-sounds.md): play and stop a sound from keys.
 - [debug-a-mod.md](guides/debug-a-mod.md): find out why a mod does not work.
 - [performance.md](guides/performance.md): find expensive INI lines and tune the frame rate.
 
@@ -30,6 +31,7 @@ Complete INI scripts that combine several features. The [examples index](scripti
 - [hold-to-preview.md](scripting/ini/examples/hold-to-preview.md): show a texture variant while a key is held.
 - [hide-draw-by-index-range.md](scripting/ini/examples/hide-draw-by-index-range.md): skip one part of a mesh by its index range.
 - [conditional-draw.md](scripting/ini/examples/conditional-draw.md): choose a vertex buffer by the index count of a draw.
+- [sound-on-toggle.md](scripting/ini/examples/sound-on-toggle.md): play a sound when a toggle turns a feature on.
 - [dump-on-key.md](scripting/ini/examples/dump-on-key.md): save a copied buffer to the frame analysis folder.
 - [binary-flags.md](scripting/ini/examples/binary-flags.md): store up to 24 on/off flags in one variable.
 - [buffer-from-data.md](scripting/ini/examples/buffer-from-data.md): define a lookup buffer inside the INI file.
@@ -101,6 +103,7 @@ Settings and behavior that apply to every graphics API.
 - [README.md](scripting/ini/commands/README.md): the command syntax and the phases `pre` and `post`.
 - [draw.md](scripting/ini/commands/draw.md): draw and dispatch commands.
 - [run.md](scripting/ini/commands/run.md): run a command list, custom shader or preset, and the run limits.
+- [sound.md](scripting/ini/commands/sound.md): `Play` and related sound commands.
 - [state.md](scripting/ini/commands/state.md): snapshot and restore texture state and GPU reads.
 - [copy.md](scripting/ini/commands/copy.md): copy resources and clear them.
 - [handling.md](scripting/ini/commands/handling.md): skip the game's draw call or stop the command lists.
@@ -148,6 +151,10 @@ Settings and behavior that apply to every graphics API.
 - [match-syntax.md](scripting/ini/filters/match-syntax.md): the value syntax of `match_` options.
 - [texture-filtering.md](scripting/ini/filters/texture-filtering.md): replace textures by visual similarity.
 - [texture-filtering-advanced.md](scripting/ini/filters/texture-filtering-advanced.md): how `match_confidence` compares fingerprints.
+
+## Sounds
+
+- [README.md](scripting/ini/sounds/README.md): play WAV files from an INI.
 
 ## DirectX 11
 

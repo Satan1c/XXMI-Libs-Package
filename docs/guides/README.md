@@ -13,5 +13,6 @@ Read them in this order. Later guides reuse files from earlier ones.
 | 6 | [Custom Shader Pass](custom-shader-pass.md) | Declaring a custom pixel shader in INI and drawing an object again with it. |
 | 7 | [Shader Regex Patch](shader-regex-patch.md) | Patching shader assembly with a regular expression. |
 | 8 | [Track Objects with Pools](track-objects-with-pools.md) | Storing one buffer per object and reading it on the next frame. |
-| 9 | [Debug a Mod](debug-a-mod.md) | The log, warnings, frame analysis, and live reload. |
-| 10 | [Performance Tips](performance.md) | How often INI lines run, what they cost, and how to find an expensive one. |
+| 9 | [Play Sounds](play-sounds.md) | Declaring a sound and playing or stopping it from keys. |
+| 10 | [Debug a Mod](debug-a-mod.md) | The log, warnings, frame analysis, and live reload. |
+| 11 | [Performance Tips](performance.md) | How often INI lines run, what they cost, and how to find an expensive one. |
