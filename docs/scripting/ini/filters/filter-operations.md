@@ -19,9 +19,11 @@ While proxy mode is active, operations using `FilterFoo` resolve to the referenc
 match_format = DXGI_FORMAT_BC7_UNORM
 
 [CommandListExample]
-$format = FilterFoo->Format ; Returns FilterFoo's default enum value `DXGI_FORMAT_UNKNOWN`
+; Returns FilterFoo's default enum value `DXGI_FORMAT_UNKNOWN`
+local $format = FilterFoo->Format
 FilterFoo = ref FilterBar
-$format = FilterFoo->Format ; Returns proxied FilterBar's enum value `DXGI_FORMAT_BC7_UNORM`
+; Returns proxied FilterBar's enum value `DXGI_FORMAT_BC7_UNORM`
+$format = FilterFoo->Format
 ```
 
 References can also be used to share filter definitions between command lists and avoid repeating matching criteria.
@@ -36,9 +38,12 @@ After proxy mode is unset, `FilterFoo` uses its own declared filter fields again
 
 ```ini
 [CommandListExample]
-$format = FilterFoo->Format ; Returns FilterFoo's default enum value `DXGI_FORMAT_UNKNOWN`
+; Returns FilterFoo's default enum value `DXGI_FORMAT_UNKNOWN`
+local $format = FilterFoo->Format
 FilterFoo = ref FilterBar
-$format = FilterFoo->Format ; Returns proxied FilterBar's enum value `DXGI_FORMAT_BC7_UNORM`
-FilterFoo = null ;
-$format = FilterFoo->Format ; Returns FilterFoo's default enum value `DXGI_FORMAT_UNKNOWN`
+; Returns proxied FilterBar's enum value `DXGI_FORMAT_BC7_UNORM`
+$format = FilterFoo->Format
+FilterFoo = null
+; Returns FilterFoo's default enum value `DXGI_FORMAT_UNKNOWN`
+$format = FilterFoo->Format
 ```
