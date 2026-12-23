@@ -20,7 +20,9 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
-| `cache_shaders` | bool | `false` | `0` | Caches shader work in `cache_directory` so later launches skip it. This includes the `[ShaderRegex]` result of each shader. | Yes |
+| `cache_shaders` | bool | `false` | `0` | Caches shader work in `cache_directory` so later launches skip it. The ShaderRegex cache needs this on. See [shader-regex-cache.md](../../graphics/dx11/shader-regex-cache.md). | Yes |
+| `disable_shader_regex_cache` | bool | `false` | `0` | Turns off the ShaderRegex cache while `cache_shaders` is on. | Yes |
+| `shader_cache_read_ahead` | integer, bytes | `131072` | `131072` | Read-ahead size for the regex cache. Negative values become `0`. Values above `4194304` are clamped with a warning. | Yes |
 | `override_directory` | path | `ShaderFixes` | `ShaderFixes` | Folder for shader fixes. A relative path is under the install directory. | Yes |
 | `cache_directory` | path | `ShaderCache` | `ShaderCache` | Folder for cached data. A relative path is under the install directory. | Yes |
 
@@ -89,6 +91,7 @@ A relative path in `override_directory` or `cache_directory` is under the instal
 ```ini
 [Rendering]
 cache_shaders = 1
+shader_cache_read_ahead = 131072
 ```
 
 ### Export HLSL and the original ASM
@@ -114,6 +117,8 @@ texture_hash = 0
 override_directory = ShaderFixes
 cache_directory = ShaderCache
 cache_shaders = 1
+disable_shader_regex_cache = 0
+shader_cache_read_ahead = 131072
 rasterizer_disable_scissor = 0
 track_texture_updates = 0
 track_implicit_index_buffers = 0

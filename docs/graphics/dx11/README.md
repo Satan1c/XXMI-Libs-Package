@@ -6,6 +6,7 @@ These pages cover the parts of the DLL that work on Direct3D 11 calls: replaceme
 
 - [Shader fixes](shader-fixes.md): replacement shaders in the ShaderFixes folder, their file names, load order and reload.
 - [IniParams in shaders](ini-params-in-shaders.md): reading INI values from HLSL.
+- [Shader regex cache](shader-regex-cache.md): cached results of `[ShaderRegex]` analysis.
 
 ## Binds
 
