@@ -1128,6 +1128,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
 	 _orig->IASetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
 	mTracker.RecordVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
 
+	 if (G->resources.track_game_bindings)
+		 mGameBindings.SetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
+
 	 // Register hashes of vertex buffers for browsing in Shader Hunting Mode.
 	 if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		 EnterCriticalSectionPretty(&G->locks.mCriticalSection);
@@ -1168,6 +1171,9 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetIndexBuffer(THIS_
 {
 	_orig->IASetIndexBuffer(pIndexBuffer, Format, Offset);
 	mTracker.RecordIndexBuffer(pIndexBuffer, Format, Offset);
+
+	if (G->resources.track_game_bindings)
+		mGameBindings.SetIndexBuffer(pIndexBuffer, Format, Offset);
 
 	// Register hash of index buffer for browsing in Shader Hunting Mode.
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {

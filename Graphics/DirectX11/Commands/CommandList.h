@@ -695,9 +695,7 @@ struct ResourceDescInfo {
 // so `ps-t0->Width` and `ps-t0->Height` arrive as two targets naming one slot.
 // Every field is a plain member of the target, so building a key resolves nothing and costs nothing.
 struct ResolvedResourceKey {
-	ResourceCopyTargetType type = ResourceCopyTargetType::INVALID;
-	wchar_t shader_type = L'\0';
-	unsigned slot = 0;
+	xxmi::SlotKey slot;
 	// A custom resource named directly, or indexed statically (PoolFoo[0]):
 	const CustomResource *custom_resource = nullptr;
 	// A bare pool, which answers for its template, and tells two of them apart:
@@ -794,6 +792,8 @@ public:
 	// Slot for this draw, or UINT_MAX (with a warning) if a dynamic slot
 	// expression is out of range:
 	unsigned ResolveSlot(CommandListState *state) const;
+	// The slot src-ps-t[FilterA] picks for this read, or UINT_MAX when the filter matches none:
+	unsigned MatchGameSlot(CommandListState *state) const;
 	// Range bounds for this draw; false (with a warning) if invalid. Pool
 	// bounds may be negative or past the end, they wrap like PoolFoo[-1]:
 	bool ResolveRange(CommandListState *state, int *first, unsigned *count);

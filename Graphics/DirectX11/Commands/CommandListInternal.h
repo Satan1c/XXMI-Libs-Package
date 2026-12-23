@@ -62,6 +62,12 @@ bool locate_pool_ring(const ResourceCopyTarget &dst, const ResourceCopyTarget &s
 // Drops the references GetResource() took for a source that is not copied.
 void release_source_info(const ResourceCopyInfo &src_info);
 
+// More than any confidence accepts: a dhash has 64 bits.
+constexpr unsigned NO_FILTER_MATCH = 65;
+// The dhash distance of a resource the filter matches, or NO_FILTER_MATCH.
+unsigned matched_filter_distance(const CommandListState *state, const xxmi::core::FilterRules &rules, ID3D11Resource *resource,
+		ID3D11ShaderResourceView *view);
+
 struct ViewInfo {
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 	bool is_buffer_view = false;

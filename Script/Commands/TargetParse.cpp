@@ -8,6 +8,7 @@
 #include "Script/Expressions/ExpressionParser.h"
 #include "Script/Commands/CommandParsers.h"
 #include "Script/Commands/ParseEnvironment.h"
+#include "Core/State/CoreState.h"
 #include "Core/Text.h"
 #include "Common/EnumName.h"
 #include "Script/Ini/ResourceDesc.h"
@@ -238,6 +239,23 @@ bool match_prefixed_number(const wchar_t *text, const size_t length, const wchar
 	return true;
 }
 
+constexpr std::wstring_view kGameBindingPrefix = L"src-";
+
+// The slots whose binds by the game are recorded.
+bool IsGameBindingType(const ResourceCopyTargetType type)
+{
+	switch (type) {
+	case ResourceCopyTargetType::SHADER_RESOURCE:
+	case ResourceCopyTargetType::CONSTANT_BUFFER:
+	case ResourceCopyTargetType::VERTEX_BUFFER:
+	case ResourceCopyTargetType::INDEX_BUFFER:
+		return true;
+
+	default:
+		return false;
+	}
+}
+
 class ResourceTargetParser {
 public:
 	ResourceTargetParser(ParsedResourceTarget &out, const wstring *ini_namespace, VariableScope *scope,
@@ -286,6 +304,8 @@ private:
 	IniParserResult ParseSlotExpression(std::wstring_view text);
 	IniParserResult ParseSlotBrackets(const wstring &inner, bool range_allowed);
 	IniParserResult ParsePipelineSlot(const wchar_t *&target, size_t length, bool is_source);
+	bool NamesGameBinding(const wchar_t *target) const;
+	IniParserResult ParseGameBinding(const wchar_t *target, size_t length, bool is_source);
 	void WarnIfNullMatch(IniParserResult ret);
 };
 
@@ -320,7 +340,14 @@ bool ResourceTargetParser::Parse(const wchar_t *target, const bool is_source, co
 		ret = ParseMember(target, length, temp_target);
 		if (ret == IniParserResult::SYNTAX_ERROR)
 			return false;
+	}
 
+	// Parse the remainder as a slot the game bound (e.g. `src-ps-t0`).
+	if (NamesGameBinding(target))
+		return Accept(ParseGameBinding(target, length, is_source), allow_range);
+
+	if (allow_custom)
+	{
 		// Parse the remainder as a custom resource (e.g. `ResourceFoo`).
 		ret = ParseCustomResource(target, length);
 		if (ret != IniParserResult::TOKEN_NOT_FOUND)
@@ -877,7 +904,10 @@ IniParserResult ResourceTargetParser::ParseSlotBrackets(const wstring &inner, co
 
 	if (ParseFilterTarget(inner.c_str(), false, m_ini_namespace, m_scope, m_environment, &filter)) {
 		m_out.slot_filter = filter.filter;
-		m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::SLOT_FILTER;
+
+		// src-ps-t[FilterA] is one slot, picked when the line runs, so it keeps its members.
+		if (!m_spec.game_binding)
+			m_spec.evaluation_mode = ResourceCopyTargetEvaluationMode::SLOT_FILTER;
 
 		return IniParserResult::TOKEN_FOUND;
 	}
@@ -1007,6 +1037,35 @@ IniParserResult ResourceTargetParser::ParsePipelineSlot(const wchar_t *&target, 
 	}
 
 	return IniParserResult::TOKEN_NOT_FOUND;
+}
+
+// `$src-1` subtracts from a variable.
+bool ResourceTargetParser::NamesGameBinding(const wchar_t *target) const
+{
+	return !m_has_variable_prefix && std::wstring_view(target).starts_with(kGameBindingPrefix);
+}
+
+IniParserResult ResourceTargetParser::ParseGameBinding(const wchar_t *target, const size_t length, const bool is_source)
+{
+	const std::wstring_view name(target, length);
+	const wchar_t *slot_name = target + kGameBindingPrefix.size();
+
+	if (!is_source)
+		return WarnSyntax({ name, L" is read-only: assign to ", slot_name });
+
+	m_spec.game_binding = true;
+
+	const IniParserResult ret = ParsePipelineSlot(slot_name, length - kGameBindingPrefix.size(), is_source);
+	if (ret != IniParserResult::TOKEN_FOUND || !IsGameBindingType(m_spec.type)) {
+		// The next word of the line is parsed into this same target.
+		m_spec.game_binding = false;
+
+		return WarnSyntax({ name, L" is not a game binding: src- needs a t, cb, vb or ib slot, as in src-ps-t0" });
+	}
+
+	core_state().config.game_bindings_used = true;
+
+	return IniParserResult::TOKEN_FOUND;
 }
 
 }

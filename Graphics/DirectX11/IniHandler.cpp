@@ -549,6 +549,7 @@ void LoadConfigFile()
 	// section registered in this set will be a candidate for optimisation:
 	registered_command_lists.clear();
 	G->config.implicit_post_checktextureoverride_used = false;
+	G->config.game_bindings_used = false;
 
 	// Splitting the enumeration of these sections out from parsing them as
 	// they can be referenced from other command list sections, keys and
@@ -637,6 +638,7 @@ void LoadConfigFile()
 	// through chains of custom resource references:
 	PropagateDeferredBindFlags();
 	apply_cache_resource_data();
+	G->resources.track_game_bindings = G->config.game_bindings_used;
 
 
 	reload_sub_timers.Log();
@@ -970,6 +972,9 @@ void ReloadConfig(xxmi::d3d11::D3D11Device *device)
 	// initialise iniParams and perform any other custom initialisation the
 	// user may have defined:
 	if (context) {
+		if (!G->resources.track_game_bindings)
+			context->mGameBindings.Clear();
+
 		if (G->config_d3d11.iniParams.size() != G->config.iniParamsReserved) {
 			LogInfo("  Resizing IniParams from %Ii to %d\n", G->config_d3d11.iniParams.size(), G->config.iniParamsReserved);
 			device->CreateIniParamResources();

@@ -18,6 +18,8 @@ Run = RestoreInitialTextures
 
 Both values go to the pre list by default. Any key accepts them, because the value is matched on its own.
 
+To read or restore the game's binding of a single slot, no snapshot is needed: `src-ps-t0` is what the game last bound to `ps-t0`. See [Game Bindings](../resources/game-bindings.md).
+
 ## Store
 
 ```ini

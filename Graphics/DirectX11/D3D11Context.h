@@ -14,6 +14,7 @@
 #include "Graphics/DirectX11/Resources/D3D11InputLayout.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Resources/DHash64Gpu.h"
+#include "Graphics/DirectX11/Resources/GameBindings.h"
 
 // {A3046B1E-336B-4D90-9FD6-234BC09B8687}
 DEFINE_GUID(IID_D3D11Context,
@@ -223,6 +224,8 @@ private:
 			UINT NumViews,
 			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
 	void SetShaderResources(Stage stage, UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
+	void RecordGameConstantBuffers(Stage stage, UINT StartSlot, UINT NumBuffers, ID3D11Buffer *const *ppConstantBuffers,
+			const UINT *pFirstConstant = nullptr, const UINT *pNumConstants = nullptr);
 
 protected:
 	// Allow FrameAnalysisContext access to these as an interim measure
@@ -283,6 +286,8 @@ public:
 
 	// What the game and the scripts have bound, so reading it back costs no Get call:
 	D3D11StateTracker mTracker;
+
+	GameBindings mGameBindings;
 
 	// For after the GPU may have written buffers whose data the resource data cache holds.
 	// The empty check is all a draw or dispatch costs while none is bound as an output.

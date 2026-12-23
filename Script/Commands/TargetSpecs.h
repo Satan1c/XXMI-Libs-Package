@@ -239,12 +239,36 @@ struct ResourceTargetSpec {
 	bool forbid_view_cache = false;
 	// PoolFoo->Match(x) on a filter pool: a custom resource target whose resource is picked when it runs.
 	bool pool_match = false;
+	// src-ps-t0: what the game last bound to the slot, whatever is bound to it now.
+	bool game_binding = false;
 
 	bool IsRange() const
 	{
 		return evaluation_mode == ResourceCopyTargetEvaluationMode::SLOT_RANGE
 			|| evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE;
 	}
+
+	// src-ps-t0->Match(x) as a source: the slot is only taken when it matches.
+	bool IsGameBindingMatch() const
+	{
+		return game_binding && evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_MATCH;
+	}
+};
+
+// What two reads have to agree on to be reading the same pipeline slot.
+struct SlotKey {
+	ResourceCopyTargetType type = ResourceCopyTargetType::INVALID;
+	wchar_t shader_type = L'\0';
+	unsigned slot = 0;
+	// ps-t0 and src-ps-t0 can hold different resources.
+	bool game_binding = false;
+
+	SlotKey() = default;
+	explicit SlotKey(const ResourceTargetSpec &spec) :
+		type(spec.type), shader_type(spec.shader_type), slot(spec.slot), game_binding(spec.game_binding)
+	{}
+
+	bool operator==(const SlotKey &) const = default;
 };
 
 }

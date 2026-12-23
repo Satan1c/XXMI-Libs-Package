@@ -273,6 +273,9 @@ void xxmi::d3d11::D3D11Context::SetShaderResources(const Stage stage, const UINT
 		(_orig->*OrigSetShaderResources)(StartSlot, NumViews, ppShaderResourceViews);
 		mTracker.RecordShaderResources(stage, StartSlot, NumViews, ppShaderResourceViews);
 	}
+
+	if (G->resources.track_game_bindings)
+		mGameBindings.SetShaderResources(stage, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShader(THIS_

@@ -38,6 +38,8 @@ struct ConfigState
 	int SCREEN_REFRESH = -1;
 	int SCREEN_FULLSCREEN = 0;
 	bool implicit_post_checktextureoverride_used = false;
+	// An ini being loaded reads src-ps-t0 or another slot as the game bound it.
+	bool game_bindings_used = false;
 	bool config_reloadable = false;
 	int iniParamsReserved = 0;
 	int IniParamsReg = 0;
@@ -324,6 +326,7 @@ struct ResourceState
 	bool async_resource_load = false;
 	DataCacheBindFlags cache_resource_data = static_cast<DataCacheBindFlags>(0);
 	bool track_implicit_index_buffers = false;
+	bool track_game_bindings = false;
 	bool allow_buffer_resize = true;
 	int texture_hash_version = 0;
 	int dhash_mip_size = 0;

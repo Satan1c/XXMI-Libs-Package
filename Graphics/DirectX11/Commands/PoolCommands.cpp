@@ -344,8 +344,9 @@ std::string slot_log_name(const ResourceCopyTarget &target, const unsigned slot)
 {
 	const char *kind = target.spec.type == ResourceCopyTargetType::CONSTANT_BUFFER ? "cb"
 		: target.spec.type == ResourceCopyTargetType::UNORDERED_ACCESS_VIEW ? "u" : "t";
+	const char *source = target.spec.game_binding ? "src-" : "";
 	char buf[16];
-	_snprintf_s(buf, sizeof(buf), _TRUNCATE, "%cs-%s%u", static_cast<char>(target.spec.shader_type), kind, slot);
+	_snprintf_s(buf, sizeof(buf), _TRUNCATE, "%s%cs-%s%u", source, static_cast<char>(target.spec.shader_type), kind, slot);
 	return buf;
 }
 

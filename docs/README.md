@@ -134,6 +134,7 @@ Settings and behavior that apply to every graphics API.
 - [resource-regions.md](scripting/ini/resources/resource-regions.md): byte ranges of a buffer.
 - [buffer-resizing.md](scripting/ini/resources/buffer-resizing.md): resize vertex and structured buffers.
 - [slot-indexing.md](scripting/ini/resources/slot-indexing.md): slot numbers given as expressions or ranges.
+- [game-bindings.md](scripting/ini/resources/game-bindings.md): `src-ps-t0` and the other slots as the game bound them.
 - [stream-output.md](scripting/ini/resources/stream-output.md): the `so0` to `so3` stream output slots.
 
 ## Pools

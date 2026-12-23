@@ -5,6 +5,7 @@
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include <DDSTextureLoader.h>
 #include <algorithm>
+#include <cassert>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -107,6 +108,48 @@ static ID3D11Resource *share_resource(ID3D11Resource *res, ID3D11View *held_view
 	return res;
 }
 
+static Stage game_binding_stage(const ResourceTargetSpec &spec)
+{
+	Stage stage = Stage::VS;
+	[[maybe_unused]] const bool known = StageFromShaderType(spec.shader_type, &stage);
+
+	// The parser only takes the letters of the six stages.
+	assert(known);
+
+	return stage;
+}
+
+// What a range of t slots holds, or what the game last bound to it for a src- target.
+static void read_shader_resources(CommandListState *state, const ResourceTargetSpec &spec, unsigned first, unsigned count,
+		ID3D11ShaderResourceView **views)
+{
+	if (spec.game_binding) {
+		state->mContext->mGameBindings.GetShaderResources(game_binding_stage(spec), first, count, views);
+		return;
+	}
+
+	FlushD3D11ScriptSlots(state);
+	GetShaderResourcesBatch(state->mContext->mTracker, spec.shader_type, first, count, views);
+}
+
+// The same for cb slots, with the offsets and sizes in bytes.
+static void read_constant_buffers(CommandListState *state, const ResourceTargetSpec &spec, unsigned first, unsigned count,
+		ID3D11Buffer **buffers, UINT *offsets, UINT *sizes)
+{
+	if (spec.game_binding) {
+		state->mContext->mGameBindings.GetConstantBuffers(game_binding_stage(spec), first, count, buffers, offsets, sizes);
+	} else {
+		FlushD3D11ScriptSlots(state);
+		GetConstantBuffersBatch(state->mContext->mTracker, spec.shader_type, first, count, buffers, offsets, sizes);
+	}
+
+	// FirstConstant and NumConstants (bound via VSSetConstantBuffers1) count constants of 16 bytes (4 * 32-bit components).
+	for (unsigned i = 0; i < count; i++) {
+		offsets[i] *= 16;
+		sizes[i] *= 16;
+	}
+}
+
 ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst,
 		CustomResource *resolved_custom)
 {
@@ -132,25 +175,16 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
 	{
 		// Not written by the call for a stage it does not know, which is a bug:
-		// keep the unit conversion below from working on garbage.
+		// keep the unit conversion from working on garbage.
 		info->offset = 0;
 		info->size = 0;
 
-		FlushD3D11ScriptSlots(state);
-		GetConstantBuffersBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &buf, &info->offset, &info->size);
-
-		// Derive data offset in bytes from FirstConstant, where each constant is 16 bytes long (4 * 32-bit components).
-		// FirstConstant specifies index of the first constant of CB region that is currently visible to shaders (bound via VSSetConstantBuffers1).
-		info->offset *= 16;
-		// Derive data size in bytes from NumConstants, where each constant is 16 bytes long (4 * 32-bit components).
-		// NumConstants define length of CB region in constants that is currently visible to shaders (bound via VSSetConstantBuffers1).
-		info->size *= 16;
+		read_constant_buffers(state, spec, slot, 1, &buf, &info->offset, &info->size);
 
 		return buf;
 	}
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		FlushD3D11ScriptSlots(state);
-		GetShaderResourcesBatch(state->mContext->mTracker, spec.shader_type, slot, 1, &resource_view);
+		read_shader_resources(state, spec, slot, 1, &resource_view);
 		return resource_from_view(resource_view, info);
 
 	// TODO: case ResourceCopyTargetType::SAMPLER: // Not an ID3D11Resource, need to think about this one
@@ -160,6 +194,11 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 		// TODO: If copying this to a constant buffer, provide some
 		// means to get the strides + offsets from within the shader.
 		// Perhaps as an IniParam, or in another constant buffer?
+		if (spec.game_binding) {
+			state->mContext->mGameBindings.GetVertexBuffer(slot, &buf, &info->stride, &info->offset);
+			return buf;
+		}
+
 		state->mContext->mTracker.VertexBuffers(slot, 1, &buf, &info->stride, &info->offset);
 		if (buf)
 			buf->AddRef();
@@ -168,6 +207,12 @@ ID3D11Resource *ResourceCopyTarget::GetResource(CommandListState *state, Resourc
 	case ResourceCopyTargetType::INDEX_BUFFER:
 		// TODO: Similar comment as vertex buffers above, provide a
 		// means for a shader to get format + offset.
+		if (spec.game_binding) {
+			state->mContext->mGameBindings.GetIndexBuffer(&buf, &info->format, &info->offset);
+			info->stride = dxgi_format_size(info->format);
+			return buf;
+		}
+
 		{
 			const xxmi::d3d11::IndexBufferBinding index = state->mContext->mTracker.IndexBuffer();
 			buf = index.buffer;
@@ -505,6 +550,11 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		break;
 
 	case ResourceCopyTargetType::THIS_RESOURCE:
+		if (state->this_target && state->this_target->spec.game_binding) {
+			COMMAND_LIST_LOG(state, "  \"this\" is a src- slot, which is read-only\n");
+			return;
+		}
+
 		if (state->this_target)
 			return state->this_target->SetResource(state, binding);
 
@@ -718,20 +768,13 @@ static void GetSlotRange(CommandListState *state, const ResourceCopyTarget &targ
 
 	switch (target.spec.type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
-		FlushD3D11ScriptSlots(state);
-		GetShaderResourcesBatch(tracker, target.spec.shader_type, first, count, reinterpret_cast<ID3D11ShaderResourceView**>(bindings.views));
+		read_shader_resources(state, target.spec, first, count, reinterpret_cast<ID3D11ShaderResourceView**>(bindings.views));
 		break;
 	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
 		GetUnorderedAccessViewsBatch(tracker, target.spec.shader_type, first, count, reinterpret_cast<ID3D11UnorderedAccessView**>(bindings.views));
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
-		FlushD3D11ScriptSlots(state);
-		GetConstantBuffersBatch(tracker, target.spec.shader_type, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
-		// Same unit conversion as GetResource(): constants -> bytes
-		for (unsigned i = 0; i < count; i++) {
-			bindings.cb_offsets[i] *= 16;
-			bindings.cb_sizes[i] *= 16;
-		}
+		read_constant_buffers(state, target.spec, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
 		break;
 	}
 }
@@ -861,6 +904,7 @@ ResourceCopyOperation* SlotRangeCopyOperation::SlotOp(unsigned index, unsigned s
 		op_slot.spec.type = range.spec.type;
 		op_slot.spec.shader_type = range.spec.shader_type;
 		op_slot.spec.max_slot = range.spec.max_slot;
+		op_slot.spec.game_binding = range.spec.game_binding;
 		op_resource.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
 		op->options = options;
 		op->ini_line = ini_line;

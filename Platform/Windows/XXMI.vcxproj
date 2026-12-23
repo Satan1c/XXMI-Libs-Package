@@ -126,6 +126,7 @@
       <ObjectFileName>$(IntDir)Commands_Override.obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Diagnostics\profiling.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Resources\GameBindings.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHashCache.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHash.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHashOverride.cpp" />
@@ -254,6 +255,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\Override.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Resources\GameBindings.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11ParseEnvironment.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
@@ -304,6 +306,7 @@
     <ClInclude Include="..\..\Core\FilterPoolEntries.h" />
     <ClInclude Include="..\..\Core\SlotMatch.h" />
     <ClInclude Include="..\..\Core\BoundSlots.h" />
+    <ClInclude Include="..\..\Core\GameBindingTable.h" />
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h" />
     <ClInclude Include="..\..\Core\Commands\ResourceCommands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\DrawCallInfo.h" />

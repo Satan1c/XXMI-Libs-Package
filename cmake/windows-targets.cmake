@@ -242,6 +242,7 @@ set(XXMI_D3D11_SOURCES
   "Graphics/DirectX11/Diagnostics/Hunting.cpp"  "Graphics/DirectX11/Diagnostics/HuntingShaders.cpp"  "Graphics/DirectX11/IniHandler.cpp"  "Graphics/DirectX11/Ini/CommandListSections.cpp"  "Graphics/DirectX11/Ini/PipelineStateSections.cpp"  "Graphics/DirectX11/Ini/ResourceSections.cpp"  "Graphics/DirectX11/Ini/SettingsSections.cpp"
   "Graphics/DirectX11/Input/input.cpp"  "Platform/Windows/Os/lock.cpp"  "Graphics/DirectX11/Diagnostics/Overlay.cpp"
   "Graphics/DirectX11/Commands/Override.cpp"  "Graphics/DirectX11/Diagnostics/profiling.cpp"
+  "Graphics/DirectX11/Resources/GameBindings.cpp"
   "Graphics/DirectX11/Resources/ResourceHashCache.cpp"  "Graphics/DirectX11/Resources/ResourceHash.cpp"  "Graphics/DirectX11/Resources/ResourceHashOverride.cpp"
   "Script/Commands/CommandRegistry.cpp"  "Script/Commands/ArgumentReader.cpp"  "Script/Commands/ExpressionParse.cpp"  "Script/Commands/DrawParse.cpp"  "Script/Commands/TargetParse.cpp"  "Script/Commands/FlowParse.cpp"  "Script/Commands/ParseEnvironment.cpp"  "Script/Commands/ResourceParse.cpp"  "Script/Commands/PoolParse.cpp"  "Script/Commands/RunShaderParse.cpp"  "Script/Ini/IniParser.cpp"  "Script/Ini/IniIncludes.cpp"  "Script/Ini/IniExpressions.cpp"  "Script/Ini/IncludeGlob.cpp"  "Script/Ini/IniSettings.cpp"  "Core/Runtime/ScriptRuntime.cpp"  "Script/Expressions/ExpressionParser.cpp"  "Script/Expressions/ExpressionLexer.cpp"  "Script/Expressions/ExpressionGrammar.cpp"
   "Script/Ini/IniDocument.cpp"

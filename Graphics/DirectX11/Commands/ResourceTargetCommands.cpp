@@ -141,8 +141,35 @@ void ResourceCopyTarget::WritePoolVariable(CommandListState* state, float value)
 	GetPoolVariable(state, true)->fval = value;
 }
 
+unsigned ResourceCopyTarget::MatchGameSlot(CommandListState *state) const
+{
+	const std::shared_ptr<const xxmi::core::FilterRules> rules = GetSlotFilter()->RulesSnapshot();
+	ResourceCopyTarget candidate;
+	candidate.spec = spec;
+
+	return xxmi::ClosestSlot(spec.max_slot, xxmi::core::MaxDhashDistance(rules->confidence), [&](const unsigned slot) {
+		ResourceCopyInfo info;
+		candidate.spec.slot = slot;
+		info.resource = candidate.GetResource(state, &info);
+		if (!info.resource)
+			return NO_FILTER_MATCH;
+
+		// Only a t slot has a view, which is always a shader resource view.
+		const unsigned distance = matched_filter_distance(state, *rules, info.resource, static_cast<ID3D11ShaderResourceView*>(info.view));
+
+		if (info.view)
+			info.view->Release();
+		info.resource->Release();
+
+		return distance;
+	});
+}
+
 unsigned ResourceCopyTarget::ResolveSlot(CommandListState *state) const
 {
+	if (spec.game_binding && slot_filter)
+		return MatchGameSlot(state);
+
 	if (!slot_expression)
 		return spec.slot;
 
@@ -491,12 +518,16 @@ ResolvedResourceScope::~ResolvedResourceScope()
 }
 
 // Whether resolving the target, or reading a property off it, can flush the pending binds:
-// a t or cb slot is read from the pipeline, and an argument such as the offset of HashRegion is an expression that may read one.
+// a t or cb slot is read from the pipeline unless it is a src- slot,
+// and an argument such as the offset of HashRegion is an expression that may read one.
 static bool resolve_may_flush(const ResourceCopyTarget &target)
 {
 	switch (target.spec.type) {
 		case ResourceCopyTargetType::SHADER_RESOURCE:
 		case ResourceCopyTargetType::CONSTANT_BUFFER:
+			if (!target.spec.game_binding)
+				return true;
+			break;
 		case ResourceCopyTargetType::THIS_RESOURCE:
 			return true;
 	}
@@ -529,16 +560,14 @@ ResolvedResource *ResourceCopyTarget::ResolveForProperty(CommandListState *state
 	if (custom && !custom_resource)
 		return local;
 
-	// A slot given as an expression is left out:
+	// A slot given as an expression or a filter is left out:
 	// resolving it is GetResource()'s job,
-	// and asking for it here as well would evaluate that expression, and repeat anything it warns about, a second time.
+	// and asking for it here as well would evaluate it, and repeat anything it warns about, a second time.
 	// The back buffer is left out because holding a reference on it blocks ResizeBuffers(),
 	// which is what forbid_view_cache already says about it.
-	if (state && state->resolved_resources && !slot_expression && !spec.forbid_view_cache) {
+	if (state && state->resolved_resources && !slot_expression && !slot_filter && !spec.forbid_view_cache) {
 		ResolvedResourceKey key;
-		key.type = spec.type;
-		key.shader_type = spec.shader_type;
-		key.slot = spec.slot;
+		key.slot = xxmi::SlotKey(spec);
 		key.custom_resource = custom_resource;
 		key.pool = custom_resource_pool;
 
@@ -1033,6 +1062,7 @@ void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)
 			range_target->spec.type = target.spec.type;
 			range_target->spec.shader_type = target.spec.shader_type;
 			range_target->spec.slot = static_cast<unsigned>(first) + s;
+			range_target->spec.game_binding = target.spec.game_binding;
 			if (G->analysis.analyse_frame || gLogDebug)
 				COMMAND_LIST_LOG(state, "  checktextureoverride = %s\n", slot_log_name(*range_target, range_target->spec.slot).c_str());
 		}
