@@ -71,10 +71,10 @@ See [Lookup Misses](declaration.md#lookup-misses) to change this behavior.
 
 ## Binding Pool Variables to a Shader
 
-Assign a whole variable pool to one fixed shader-resource slot. The pool name is written in lowercase in this example:
+Assign a whole variable pool to one fixed shader-resource slot:
 
 ```ini
-cs-t2 = $poolfoo
+cs-t2 = $PoolFoo
 ```
 
 The value must be the pool name without an index, and the target must be a shader-resource (`t`) slot with no slot expression. In HLSL, declare `Buffer<float> PoolValues : register(t2);`.
