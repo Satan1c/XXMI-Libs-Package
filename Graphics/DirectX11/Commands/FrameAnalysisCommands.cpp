@@ -246,6 +246,7 @@ void FrameAnalysisDumpCommand::run(xxmi::ExecutionContext &context)
 				element.spec.type = target.spec.type;
 				element.spec.shader_type = target.spec.shader_type;
 				element.spec.slot = static_cast<unsigned>(index);
+				element.spec.game_binding = target.spec.game_binding;
 			}
 		}
 

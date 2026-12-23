@@ -708,6 +708,7 @@ static bool is_batchable_fetch(const ResourceCopyOperation *op)
 
 	return op->src.spec.type == ResourceCopyTargetType::SHADER_RESOURCE
 		&& op->src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE
+		&& !op->src.spec.game_binding
 		&& !op->src.slot_expression
 		&& op->dst.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE
 		&& op->dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE;
