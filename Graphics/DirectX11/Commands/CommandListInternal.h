@@ -50,6 +50,12 @@ CommandListExpression &as_command_list_expression(xxmi::Expression &expression);
 std::string slot_log_name(const ResourceCopyTarget &target, unsigned slot);
 CustomResource* pool_element(CustomResourcePool *pool, int pool_first, unsigned index, bool is_assignment);
 
+// More than any confidence accepts: a dhash has 64 bits.
+constexpr unsigned NO_FILTER_MATCH = 65;
+// The dhash distance of a resource the filter matches, or NO_FILTER_MATCH.
+unsigned matched_filter_distance(const CommandListState *state, const xxmi::core::FilterRules &rules, ID3D11Resource *resource,
+		ID3D11ShaderResourceView *view);
+
 struct ViewInfo {
 	DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 	bool is_buffer_view = false;

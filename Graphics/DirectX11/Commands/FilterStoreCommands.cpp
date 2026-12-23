@@ -417,6 +417,16 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 	snapshot.ResetMatches();
 }
 
+// The filter decides on every match_ option; a failed dHash calculation makes the resource ineligible.
+unsigned matched_filter_distance(const CommandListState *state, const xxmi::core::FilterRules &rules, ID3D11Resource *resource,
+		ID3D11ShaderResourceView *view)
+{
+	xxmi::core::FilterResult result;
+	const bool evaluated = EvaluateResourceFilter(state->mContext, rules, resource, view, state->call_info, result);
+
+	return evaluated && result.matched ? result.dhash_distance : NO_FILTER_MATCH;
+}
+
 // Calculate the Hamming distance between a filter and each captured initial SRV whose format matches the filter.
 // Returns the smallest valid distance, or 65 if no comparison succeeds.
 unsigned FindBestMatchingTextureDistance(CommandListState* state, const ResourceFilter* slot_filter, std::array<uint8_t, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT>& distances)
@@ -444,16 +454,12 @@ unsigned FindBestMatchingTextureDistance(CommandListState* state, const Resource
 		if (!initial_resource)
 			continue;
 
-		// The filter decides on every match_ option; a failed dHash calculation makes the slot ineligible.
-		xxmi::core::FilterResult result;
-		const bool evaluated = EvaluateResourceFilter(state->mContext, *rules, initial_resource, initial_srv, state->call_info, result);
+		const unsigned distance = matched_filter_distance(state, *rules, initial_resource, initial_srv);
 
 		initial_resource->Release();
 
-		if (!evaluated || !result.matched)
+		if (distance == NO_FILTER_MATCH)
 			continue;
-
-		const unsigned distance = result.dhash_distance;
 
 		// Keep track of the smallest valid distance across all eligible slots.
 		distances[slot] = static_cast<uint8_t>(distance);
