@@ -122,7 +122,7 @@ Settings and behavior that apply to every graphics API.
 
 - [README.md](scripting/ini/resources/README.md): custom resources and when to use them.
 - [resource-declaration.md](scripting/ini/resources/resource-declaration.md): the keys of a `[Resource]` section.
-- [resource-options.md](scripting/ini/resources/resource-options.md): `max_copies_per_frame` and `color_space`.
+- [resource-options.md](scripting/ini/resources/resource-options.md): `max_copies_per_frame`, `color_space` and `uav_counter`.
 - [resource-metadata.md](scripting/ini/resources/resource-metadata.md): `@` and `->` on resources.
 - [resource-regions.md](scripting/ini/resources/resource-regions.md): byte ranges of a buffer.
 - [buffer-resizing.md](scripting/ini/resources/buffer-resizing.md): resize vertex and structured buffers.

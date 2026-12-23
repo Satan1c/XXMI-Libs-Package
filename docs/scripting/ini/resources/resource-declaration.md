@@ -22,6 +22,7 @@ The keys below are read in addition to the options on [Resource Options](resourc
 | `width_multiply`, `height_multiply` | `1.0` | Scale factors applied to the width and height. |
 | `color_space` | `DEFAULT` | See [Resource Options](resource-options.md). |
 | `max_copies_per_frame` | `0` | See [Resource Options](resource-options.md). |
+| `uav_counter` | `-1` | See [Resource Options](resource-options.md). |
 
 ```ini
 [ResourceLightColors]
@@ -125,7 +126,23 @@ type = Texture2D
 misc_flags = generate_mips
 ```
 
-## `uav_byte_stride` and `expand_region_copy`
+## UAV Keys
+
+### `uav_counter`
+
+Sets the hidden counter of an append or consume buffer when the resource is bound to a UAV slot. The default is `-1`.
+
+| Value | Effect |
+| ----- | ------ |
+| `-1` | Leave the counter as it is. |
+| `0` or more | Set the counter to this value on bind. |
+| Any other negative value | Rejected, with a warning. |
+
+D3D11 uses the count only for views created with `D3D11_BUFFER_UAV_FLAG_APPEND` or `D3D11_BUFFER_UAV_FLAG_COUNTER`, and ignores it for other views. The fork never creates such a view, so the key only applies to a view the game created that this resource holds, such as one captured with `ResourceFoo = ref cs-u0`.
+
+See [Resource Options](resource-options.md#uav_counter) for how the value reaches the bind.
+
+### `uav_byte_stride` and `expand_region_copy`
 
 These are `[TextureOverride]` keys, not `[Resource]` keys. `uav_byte_stride` is described in [Buffer Resizing](buffer-resizing.md). `expand_region_copy` is set on the `[TextureOverride]` of the destination texture to copy the full width of the destination.
 

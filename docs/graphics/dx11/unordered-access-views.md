@@ -39,8 +39,10 @@ The INI accepts `ps-u` and `cs-u` slots 0 to 63. See [D3D11 UAV limits](binding-
 
 An append or consume buffer has a hidden counter.
 D3D11 uses the counter only for a view created with the append or counter flag.
-The DLL creates only raw or plain buffer views, so a counter exists only for a view that the game created and a resource holds by `ref`.
-Binding such a view from INI keeps the current count.
+The fork creates only raw or plain buffer views, so `uav_counter` reaches only a view the game created that this resource holds.
+
+`uav_counter` sets the count each time the resource is bound to a UAV slot: `-1` keeps the current count, `0` or more sets it, and other negative values are rejected.
+See [uav_counter](../../scripting/ini/resources/resource-options.md#uav_counter).
 
 ## Byte stride
 
