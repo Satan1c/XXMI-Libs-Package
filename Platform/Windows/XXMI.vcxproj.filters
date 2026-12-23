@@ -43,6 +43,9 @@
     <ClCompile Include="..\..\ThirdPartyLibs\CRC32C\crc32c.cpp">
       <Filter>Third-Party Dependencies\CRC32C</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\ThirdPartyLibs\dr_libs\dr_mp3.cpp">
+      <Filter>Third-Party Dependencies\dr_libs</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\D3D_Shaders\Assembler.cpp">
       <Filter>Third-Party Dependencies\D3D_Shaders</Filter>
     </ClCompile>
@@ -439,6 +442,9 @@
     <ClInclude Include="..\..\ThirdPartyLibs\CRC32C\crc32c.h">
       <Filter>Third-Party Dependencies\CRC32C</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\ThirdPartyLibs\dr_libs\dr_mp3.h">
+      <Filter>Third-Party Dependencies\dr_libs</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\ThirdPartyLibs\WindowsSDK\um\d3d11TokenizedProgramFormat.hpp">
       <Filter>Third-Party Dependencies\WindowsSDK</Filter>
     </ClInclude>
@@ -782,6 +788,9 @@
     </Filter>
     <Filter Include="Third-Party Dependencies\CRC32C">
       <UniqueIdentifier>{3c6996cb-1a2f-4360-ba3d-36fa93b4a946}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Third-Party Dependencies\dr_libs">
+      <UniqueIdentifier>{cf787131-e53c-47fd-a167-d4086905e26d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Third-Party Dependencies\ReShade">
       <UniqueIdentifier>{849b646f-b11c-4f5a-93c4-097db93c8d76}</UniqueIdentifier>

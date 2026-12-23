@@ -231,7 +231,7 @@ endfunction()
 
 set(XXMI_D3D11_SOURCES
   "D3D_Shaders/Assembler.cpp"  "D3D_Shaders/SignatureParser.cpp"  "HLSLDecompiler/DecompileHLSL.cpp"
-  "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
+  "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/dr_libs/dr_mp3.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device_context.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_extensions.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_device.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_type_convert.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_resource.cpp"  "ThirdPartyLibs/ReShade/source/dll_log.cpp"  "ThirdPartyLibs/ReShade/source/dll_main.cpp"
