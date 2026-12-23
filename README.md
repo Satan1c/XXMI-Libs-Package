@@ -34,6 +34,15 @@ XXMI DLL significantly extends the original 3DMigoto INI scripting system with n
 * Periodic auto-saving of persistent variables to `d3dx_user.ini` (every minute by default).
 * UTF-8 support for file paths and namespaces.
 
+## Documentation
+
+- [Documentation index](docs/README.md): every page, grouped by task.
+- [Getting started](docs/guides/getting-started.md): build a first mod.
+- [Examples](docs/scripting/ini/examples/README.md): practical INI scripts that combine several features.
+- [Settings reference](docs/common/settings/README.md): the keys in `d3dx.ini`.
+- [INI language](docs/scripting/ini/README.md): sections, commands, expressions, resources and pools.
+- [DirectX 11](docs/graphics/dx11/README.md): shaders, resource binds and the loader.
+
 ## Building from Source
 
 See [Building XXMI DLL](docs/BUILDING.md) for prerequisites and build instructions.
