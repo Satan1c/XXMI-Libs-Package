@@ -45,7 +45,7 @@ The expression syntax is described in [Expressions](../expressions/README.md).
 
 ## Includes
 
-An `[Include...]` section lists more files to read. The keys are described in [Configuration](../../../common/configuration.md). Each file is read once. A file listed a second time logs a `File included multiple times` warning and is skipped.
+An `[Include...]` section lists more files to read. The keys are described in [Configuration](../../../common/configuration.md). A file that an `include` line names a second time logs a `File included multiple times` warning and is skipped. Files found by `include_recursive` are not checked for this.
 
 ## Namespaces
 

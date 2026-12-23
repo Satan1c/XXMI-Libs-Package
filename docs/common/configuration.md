@@ -28,6 +28,7 @@ exclude_recursive = desktop.ini
 - Only files with the `.ini` suffix are loaded. The suffix match is case-sensitive.
 - Within a directory, INI files load before subdirectories. Names are sorted case-insensitively.
 - An unknown key in `[Include]` gives a warning and is ignored.
+- A file that `include` names twice is read once, with a `File included multiple times` warning. Files found by `include_recursive` are not checked for this.
 - Included files may contain their own `[Include]` section.
 
 ## Namespaces

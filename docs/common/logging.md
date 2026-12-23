@@ -61,7 +61,7 @@ Messages about limits, names and config syntax are in [Limit errors and warnings
 
 | Message | Cause | Fix |
 |---------|-------|-----|
-| `Frame Analysis Context is missing: Restart the game with hunting enabled` | The game started with hunting off, so frame analysis cannot run. | Set `hunting = 1` and restart the game. |
+| `Frame Analysis Context is missing: Restart the game with hunting enabled` | The device context was created without frame analysis support. `hunting = 0` does not cause this, because it is read as soft disabled. | Restart the game. |
 | `Frame analysis aborted` | The `analyse_frame` key was pressed during an analysis. | None. Press the key again to start a new analysis. |
 | `Error creating frame analysis directory: <code>` | The analysis folder could not be created. The number is a Windows error code. | Check that the DLL folder is writable. |
 | `WARNING: dump_on_<type> used on deferred context, but no deferred_ctx options enabled` | `dump_on_unmap` or `dump_on_update` runs on a deferred context with no deferred option set. | Add `deferred_ctx_immediate` or `deferred_ctx_accurate` to `analyse_options`. |

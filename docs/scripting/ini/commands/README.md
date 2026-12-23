@@ -13,8 +13,8 @@ post run = CustomShaderFoo
 
 Without a prefix, a command goes to its default list when it has one:
 
-- Pre list: the draw and dispatch commands, `analyse_options`, `dump`, `store`, `clear`, `reset_per_frame_limits`, `preset`, `exclude_preset`, `run = CustomShaderFoo`, `handling = skip`, and the `SnapshotInitialTextures`, `RestoreInitialTextures` and `special = draw_3dmigoto_overlay` values.
-- Both lists: every other command, including resource copies, `play`, `stop`, `run = CommandListFoo`, `handling = abort`, `checktextureoverride` and `if`. "Both" means the pre and post lists when the section has a post list, and the pre list otherwise.
+- Pre list: the draw and dispatch commands, `analyse_options`, `dump`, `store`, `clear`, `reset_per_frame_limits`, `preset`, `exclude_preset`, resource copies and binds (`Target = Source`), assignments to variables, IniParams and pools (`$x = 1`, `x0 = 1`), `local`, `run = CustomShaderFoo`, `handling = skip`, and the `SnapshotInitialTextures`, `RestoreInitialTextures` and `special = draw_3dmigoto_overlay` values.
+- Both lists: `if`, `elif`, `else` and `endif`, `checktextureoverride`, `run = CommandListFoo`, `CommandListFoo = ...`, `handling = abort`, `play` and `stop`. "Both" means the pre and post lists when the section has a post list, and the pre list otherwise.
 
 ## Commands
 

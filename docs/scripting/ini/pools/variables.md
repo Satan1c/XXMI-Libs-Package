@@ -267,6 +267,11 @@ pool_size = 2
 ; Keep both the resource and the variable.
 pool_element_type_switch_reset = 0
 
+; Runs [TextureOverrideCSU0] for this compute shader.
+[ShaderOverrideHistory]
+hash = 0123456789abcdef
+CheckTextureOverride = cs-u0
+
 [TextureOverrideCSU0]
 hash = 12345678
 handling = skip

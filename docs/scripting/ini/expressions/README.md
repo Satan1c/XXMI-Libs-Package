@@ -5,6 +5,7 @@ Expressions are a fundamental part of INI syntax. **XXMI DLL** extends the expre
 - [Operators](operators.md) - additional operators, including bitwise, bitshift and compound assignment operators
 - [Functions](functions.md) — HLSL-style mathematical, bitwise, and procedural functions
 - [Operands](operands.md) - core values, command list state and scissor keywords
+- [Shader Operands](shader-operands.md) - the `filter_index` and declared slots of the bound shaders
 - [Limits](limits.md) - size limits on expressions, pools, paths and INI values
 - [Literals](literals.md) — binary and enumeration literals
 - [Indexed IniParams](ini-params.md) - packed indices, component indices and range fills

@@ -116,6 +116,7 @@ Settings and behavior that apply to every graphics API.
 
 - [README.md](scripting/ini/expressions/README.md): the expression system.
 - [operands.md](scripting/ini/expressions/operands.md): the keyword names an expression reads.
+- [shader-operands.md](scripting/ini/expressions/shader-operands.md): `vs` to `cs`, the value and declared slots of a bound shader.
 - [operators.md](scripting/ini/expressions/operators.md): operators and their precedence.
 - [functions.md](scripting/ini/expressions/functions.md): HLSL-style functions.
 - [literals.md](scripting/ini/expressions/literals.md): binary and enumeration literals.

@@ -20,8 +20,12 @@ That is not enough for the usual case. Capturing geometry means writing it throu
 ```ini
 [ResourceSkinned]
 type = Buffer
+format = R32_FLOAT
+byte_width = 1048576
 bind_flags = stream_output shader_resource
 ```
+
+The section also needs a size, here 1 MiB. A buffer with no size cannot be created.
 
 With frame analysis active, a reference copy whose source is missing a bind flag its destination requires is reported in the log.
 

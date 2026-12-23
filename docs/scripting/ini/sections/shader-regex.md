@@ -21,7 +21,7 @@ A `Replace` section without `Pattern` disables the group. So does any invalid su
 | --- | --- | --- | --- |
 | `shader_model` | Shader models, space-separated, such as `ps_5_0` | None | Shader models the group applies to. Required. |
 | `temps` | Space-separated names | None | Names for temporary registers used in the replacement. See [Temps](#temps). |
-| `filter_index` | Number | Not set | Filter index set on the `ShaderOverride` of each matched shader. |
+| `filter_index` | Number | Not set | Filter index set on the `ShaderOverride` of each matched shader. The [shader operands](../expressions/shader-operands.md) read it. |
 
 Command lines in the main section run for each shader the group matches.
 

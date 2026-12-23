@@ -36,4 +36,20 @@ All functions are exported with C linkage.
 | 300 | The DLL has no `CBTProc` export. |
 | 400 | The hook could not be installed. |
 
+`Inject` returns 0 on success and these codes on failure:
+
+| Code | Meaning |
+|------|---------|
+| 100 | The process could not be opened. |
+| 110 | The DLL path is missing or the file was not found. |
+| 120 | `kernel32.dll` was not found. |
+| 130 | `LoadLibraryW` was not found. |
+| 200 | Memory could not be allocated in the process. |
+| 300 | The DLL path could not be written to the process. |
+| 400 | The remote thread could not be created. |
+| 500 | The load did not finish before the timeout. |
+| 510 | Waiting for the remote thread failed. |
+| 600 | `LoadLibraryW` failed in the process, so the DLL is not loaded. |
+| 700 | The exit code of the remote thread could not be read. |
+
 Call `UnhookLibrary` when the hook is no longer needed.

@@ -37,7 +37,7 @@ Other keys:
 | `toggle_hunting` | Switches between on and soft disabled. Works only when `hunting` is `1` or `2`. |
 | `next_marking_mode` | Moves `marking_mode` to the next value. |
 | `show_original` | While held, replaced shaders run their original code. |
-| `done_hunting` | Clears the list of visited shaders and buffers, so the next hunt starts empty. |
+| `done_hunting` | Clears the selection, so skipped shaders are drawn again, and empties the lists of visited shaders and buffers. |
 | `kill_deferred` | While held, deferred command lists are not run. Released, they run again. |
 | `reload_fixes` | Reloads the shader fixes. See [Live reload](live-reload.md). |
 | `reload_config` | Reloads the config. See [Live reload](live-reload.md). |

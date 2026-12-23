@@ -22,12 +22,12 @@ Every key on this page is read on each load, so a reload applies it.
 
 ### Key bindings
 
-These keys bind a key to an action. The sample file sets them all. A key that is not set is not bound.
+These keys bind a key to an action. The sample file sets them all except `kill_deferred`. A key that is not set is not bound.
 The syntax is described in [key-bindings.md](../key-bindings.md).
 
 | Key | Action |
 |-----|--------|
-| `done_hunting` | Turns off the selection and re-enables shaders. |
+| `done_hunting` | Clears the selection, so skipped shaders are drawn again, and empties the lists of visited shaders and buffers. Works only while hunting is on. |
 | `reload_fixes` | Reloads the fixes in the ShaderFixes folder. |
 | `reload_config` | Reloads `d3dx.ini`. |
 | `wipe_user_config` | Deletes the user config file and reloads settings. |
@@ -35,6 +35,7 @@ The syntax is described in [key-bindings.md](../key-bindings.md).
 | `monitor_performance` | Shows the CPU cost of each active command list. |
 | `freeze_performance_monitor` | Freezes the performance monitor display. |
 | `analyse_frame` | Starts a frame analysis. |
+| `kill_deferred` | While held, deferred command lists are not run. Released, they run again. Works only while hunting is on. |
 
 `reload_config`, `wipe_user_config`, `monitor_performance` and `freeze_performance_monitor` are registered even when `hunting` is `0`.
 

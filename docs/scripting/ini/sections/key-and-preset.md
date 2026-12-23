@@ -8,7 +8,7 @@ A Key section holds the input binding, the press type and the override keys.
 
 | Key | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `key` | Input name | None | Input that triggers the section. May repeat. |
+| `key` | Input name | None | Input that triggers the section. May repeat. See [Key syntax](../../../common/key-bindings.md#key-syntax) for keyboard and [gamepad](../../../common/key-bindings.md#gamepad) names. |
 | `back` | Input name | None | Input that steps a `cycle` back one step. May repeat. |
 | `type` | `activate`, `hold`, `toggle`, `cycle` | `activate` | What a press and a release do (see below). |
 | `delay` | Integer, milliseconds | 0 | The key must stay down this long before the press counts. |
@@ -48,7 +48,7 @@ Key and Preset sections take these keys.
 
 ### Cycle steps
 
-In a `type = cycle` section, each override key takes a comma-separated list. The first press uses the first item, the second press the second item, and so on. An empty item uses the default for that step.
+In a `type = cycle` section, each override key takes a comma-separated list. The first press uses the first item, the second press the second item, and so on. With `smart` on, a press first looks for the step that matches the current values. If the first item already matches, the first press goes to the second item. An empty item uses the default for that step.
 
 When a list is shorter than the number of presses, the last item repeats.
 
@@ -91,7 +91,7 @@ transition = 0, 250, 250
 wrap = false
 ```
 
-`KeyDayNight` fades `x` to 1.0 over 500 ms on each press, and back on the next press. `CommandListDayNight` stores the time of the press that starts the fade in `y`. `KeyLevelCycle` steps through `x` = 0, 1 and 2. `F2` steps back. `wrap = false` stops the cycle at the last step.
+`KeyDayNight` fades `x` to 1.0 over 500 ms when a press turns it on. The next press restores `x` at once, because `release_transition` is not set. `CommandListDayNight` stores the time of the press that starts the fade in `y`. `KeyLevelCycle` steps through `x` = 0, 1 and 2. `F2` steps back. `wrap = false` stops the cycle at the last step.
 
 ## Preset
 
@@ -99,7 +99,7 @@ A Preset section holds override keys and no `key`. A command starts and stops it
 
 | Key | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `unique_triggers_required` | Integer | 0 | Number of different command lists that must trigger the preset in one frame. 0 needs one trigger. |
+| `unique_triggers_required` | Integer | 0 | Number of different `preset =` lines that must trigger the preset in one frame. 0 needs one trigger. |
 
 The override keys from the table above apply to presets too.
 
@@ -124,7 +124,7 @@ x = 1.0
 transition = 500
 ```
 
-Realistic: the preset activates only when two command lists trigger it in the same frame.
+Realistic: the preset activates only when two `preset` lines trigger it in the same frame.
 
 ```ini
 [PresetDayNight]
@@ -134,6 +134,9 @@ unique_triggers_required = 2
 
 [CommandListOnScene]
 preset = DayNight
+
+[CommandListOnSky]
+preset = DayNight
 ```
 
-`preset = DayNight` matches `[PresetDayNight]` by prefix. Two different command lists must send the trigger in the same frame, or the preset stays inactive. One command list cannot count twice toward the total.
+`preset = DayNight` matches `[PresetDayNight]` by prefix. Both command lists must run in the same frame, or the preset stays inactive. Each `preset =` line counts once per frame, however often it runs. Two such lines in one command list count as two.

@@ -8,8 +8,13 @@ In INI, a UAV is a custom resource with the `unordered_access` bind flag, bound 
 ```ini
 [ResourceCounter]
 type = Buffer
+format = R32_UINT
+array = 1
 bind_flags = unordered_access
 ```
+
+A buffer needs a size, or it cannot be created. Here `array` gives one element of the 4-byte `format`.
+The size can also come from `byte_width`, from `array` with `stride`, or from `data` or `filename`.
 
 A buffer with `unordered_access` cannot also be a constant or stream output buffer. Vertex, index and shader resource use is allowed.
 A structured buffer can only be a shader resource or a UAV.

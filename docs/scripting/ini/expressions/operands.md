@@ -56,6 +56,7 @@ These read the state of the draw or dispatch call that is running. Use them insi
 
 ## Related Operands
 
+- Shader stages, such as `ps` and `ps->srv_type(0)`: [shader operands](shader-operands.md).
 - Indexed IniParams, such as `x[row]`: [IniParams](ini-params.md).
 - Resource members, such as `ResourceFoo->width`: [resource metadata](../resources/resource-metadata.md).
 - Sound properties, such as `SoundFoo->volume`: [sounds](../sounds/README.md).

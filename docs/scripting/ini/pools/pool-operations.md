@@ -76,9 +76,11 @@ Copies the configuration of `PoolBar` into `PoolFoo`, without copying any elemen
 * [Template resource](resources.md#template-resource) options and initial data
 * [Variable template](variables.md): `pool_variable_default_value` and `pool_persist_variables`
 
+`pool_allocate_slot_on_missing`, `pool_expiration_refresh_on_read` and `pool_element_type_switch_reset` are not copied.
+
 If `PoolFoo` was a proxy, the proxy is dropped first. The index state of `PoolFoo` is cleared as with `PoolFoo = null`, and the pool is re-initialized with the new size.
 
-Elements that were already initialized keep their contents. With `pool_lazy_initialization = 0` in the copied configuration, every element is re-initialized from the new templates immediately.
+Elements that were already initialized keep their contents. With `pool_lazy_initialization = 0` in the copied configuration, they keep their resources, and every variable is reset to `pool_variable_default_value`.
 
 ```ini
 [PoolTemplateA]
@@ -104,7 +106,7 @@ Otherwise, clears the pool's index state:
 
 * `filter` pools remove every entry.
 * `fifo` and `spatial` pools forget all key assignments, and the FIFO eviction order restarts from the first element.
-* [Expiration](declaration.md#element-expiration) records are cleared, so every element counts as expired. With `pool_expiration_reset_elements = 1` (default), all elements are reset on the next access to the pool.
+* [Expiration](declaration.md#element-expiration) records are cleared. In a pool with an expiration timeout, every element then counts as expired. With `pool_expiration_reset_elements = 1` (default), all elements are reset at the next expiration check, which runs once per frame on the first access to the pool.
 
 Element resources and variables are not reset by the operation itself. Use the [full range operations](variables.md#full-range-operations) for that:
 

@@ -10,7 +10,7 @@ Nothing on screen changes yet. The [variants guide](toggles-and-variants.md) sho
 
 ## What you need
 
-- A game that loads the XXMI DLL. Install it with your launcher. This guide assumes the DLL already loads the game.
+- A game that loads the XXMI DLL. Install it with your launcher. This guide assumes the game already loads the DLL.
 - The `d3dx.ini` file from the package, in the same folder as the DLL.
 - A plain text editor.
 

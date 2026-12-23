@@ -20,7 +20,7 @@ This applies to `match_width`, `match_height`, `match_depth`, `match_mips`, `mat
 
 `&` binds tighter than `|`, so `>= 256 & <= 512 | 4096` is the range 256 to 512, or 4096. Spaces around the operators are optional.
 
-Each term can still use a resource field and a multiplier, such as `width / 2` or `res_width * 2`, and a range can use them: `width / 2 : width`.
+Each term can still use a resource field and a multiplier, such as `width / 2` or `res_width * 2`, and a range can use them: `width / 2 : width`. The fields are `width`, `height`, `depth`, `array`, `res_width` and `res_height`. A field can be multiplied by a second field first, as in `res_width * res_height * 4`.
 
 Draw call options never match a value that reads a resource field.
 
@@ -33,6 +33,12 @@ match_format = BC7_UNORM | BC7_UNORM_SRGB
 match_usage = !staging
 match_type = texture2d | texture3d
 ```
+
+| Option | Names |
+| ------ | ----- |
+| `match_usage` | `default`, `immutable`, `dynamic`, `staging`. The `D3D11_USAGE_` prefix is optional. |
+| `match_type` | `buffer`, `texture1d`, `texture2d`, `texture3d`. The `D3D11_RESOURCE_DIMENSION_` prefix is optional. |
+| `match_format` | [DXGI_FORMAT](https://learn.microsoft.com/en-us/windows/win32/api/dxgiformat/ne-dxgiformat-dxgi_format) names. The `DXGI_FORMAT_` prefix is optional. |
 
 Names take no ranges and no bounds. `match_type = !buffer` allows every type except a buffer.
 

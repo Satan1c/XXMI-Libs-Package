@@ -37,7 +37,9 @@ See [loading.md](../loading.md) for their meaning.
 | Key | Sample | Note |
 |-----|--------|------|
 | `module` | `d3d11.dll` | DLL to load. Nothing in the DLL reads it. |
+| `check_version` | not in sample | `true` (default) refuses a DLL older than 1.3.15. `false` skips the check, for a third-party DLL that uses the same hook method. |
 | `require_admin` | `true` | Relaunches the loader elevated. |
+| `entry_point` | not in sample | Exported function used as the hook procedure. Default `CBTProc`. |
 | `hook_proc` | not in sample | Windows hook type passed to `SetWindowsHookEx`. Default `WH_CBT`. |
 | `wait_for_target` | not in sample | `true` (default) waits until 3DMigoto is seen loaded in the target. `false` skips the wait. |
 | `launch` | commented out | Program to start before waiting. |

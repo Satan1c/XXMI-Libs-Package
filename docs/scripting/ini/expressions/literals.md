@@ -12,6 +12,8 @@ A binary literal can have at most **64** digits. Values are stored as `float32`,
 
 Decimal numbers and hexadecimal numbers with a `0x` prefix are also accepted.
 
+`inf` and `nan` are infinity and not-a-number, in any letter case. `-inf` is negative infinity.
+
 ## D3D11_BIND_FLAGS Enum Literals
 
 D3D11 bind flags literals use the `D3D11_BIND_` prefix and evaluate to the corresponding integer value from the [D3D11_BIND_FLAG Enumeration](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ne-d3d11-d3d11_bind_flag).

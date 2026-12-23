@@ -29,7 +29,7 @@ The DLL chooses the mip level used to create the fingerprint. By default, it **p
 
 ### Computation and Performance
 
-The dHash is computed on the GPU by a dedicated compute shader. The resulting 64-bit hash is then transferred back to the CPU through a synchronous readback and cached for the lifetime of the resource. Because the hash is cached, the readback is normally a one-time cost per resource rather than work repeated for every draw that uses it.
+The dHash is computed on the GPU by a dedicated compute shader. The resulting 64-bit hash is then transferred back to the CPU through a synchronous readback and cached until the game writes to the texture through `Map`, `UpdateSubresource` or a copy. After that the texture has no dHash, unless `dhash_allow_rehash = 1` is set. Because the hash is cached, the readback is normally a one-time cost per resource rather than work repeated for every draw that uses it.
 
 A typical end-to-end dHash operation takes around 0.5 ms, with most of that time spent transferring the result from the GPU to the CPU rather than running the shader itself. In common modding scenarios, this overhead is generally not noticeable. It could become more significant if hundreds of distinct modded textures need to be hashed in the same frame, since each new resource may require its own readback.
 

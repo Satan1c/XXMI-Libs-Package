@@ -12,7 +12,7 @@ The keys below are read in addition to the options on [Resource Options](resourc
 | `format` | not set | A DXGI format name, such as `R32_FLOAT`. An unknown name logs a warning. |
 | `filename` | not set | The file to load. See [Files](#files). |
 | `data` | not set | Initial contents for a buffer. See [Initial Data](#initial-data). |
-| `bind_flags` | not set | Bind flags to set on the resource. See [Bind Flags](#bind-flags). |
+| `bind_flags` | not set | Bind flags to set on the resource, instead of the automatic ones. See [Bind Flags](#bind-flags). |
 | `misc_flags` | not set | Miscellaneous flags to set on the resource. See [Misc Flags](#misc-flags). |
 | `width`, `height`, `depth` | `-1` | Size in texels. `-1` leaves the size unchanged. |
 | `mips`, `array` | `-1` | Mip level and array slice counts. `-1` leaves the count unchanged. |
@@ -85,7 +85,7 @@ type = Buffer
 data = "hello"
 ```
 
-Any other value is a list of numbers. If the first word is a format name, it sets the format of the numbers, and the rest are the values:
+Any other value is a list of numbers. If the first word is a format name, it sets the format of the numbers, and the rest are the values. Otherwise the numbers use `format`:
 
 ```ini
 [ResourceIndices]
@@ -93,6 +93,13 @@ type = Buffer
 data = R32_UINT 0 1 2 2 3 0
 ```
 
+The number formats are:
+
+- 32-bit `FLOAT`, `UINT` and `SINT`, and `D32_FLOAT`.
+- 16-bit `UNORM`, `SNORM`, `UINT` and `SINT`, and `D16_UNORM`.
+- 8-bit `UNORM`, `SNORM`, `UINT` and `SINT`, including the sRGB formats, `B8G8R8A8` and `A8`.
+
+Other formats, such as 16-bit float, `B8G8R8X8`, packed and compressed formats, log an `Unsupported format` warning. A quoted string needs `R8_UINT`, `R8_SINT` or no format. A number with a `0x` prefix gives the bits of the value, not its numeric value.
 
 ## Bind Flags
 
@@ -103,9 +110,17 @@ data = R32_UINT 0 1 2 2 3 0
 - `render_target`, `depth_stencil`, `unordered_access`
 - `decoder`, `video_encoder`
 
+Without this key, the DLL picks the flags from how the resource is used. The key replaces those flags, so list every use.
+
 ## Misc Flags
 
-`misc_flags` takes one or more miscellaneous flag names, separated by spaces. The names are the D3D11 flags in lower case, without their prefix, such as `generate_mips`, `shared`, `texturecube` and `drawindirect_args`.
+`misc_flags` takes one or more miscellaneous flag names, separated by spaces. The names are the D3D11 flags in lower case, without their prefix:
+
+- `generate_mips`, `texturecube`, `resource_clamp`, `gdi_compatible`
+- `drawindirect_args`, `buffer_allow_raw_views`, `buffer_structured`
+- `shared`, `shared_keyedmutex`, `shared_nthandle`
+- `restricted_content`, `restrict_shared_resource`, `restrict_shared_resource_driver`, `guarded`, `hw_protected`
+- `tile_pool`, `tiled`
 
 ```ini
 [ResourceMipped]

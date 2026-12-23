@@ -26,7 +26,7 @@ CommandListFoo = ref CommandListBar
 CommandListFoo = null
 ```
 
-This line makes `CommandListFoo` run the commands of `CommandListBar`. Only the `ref` option is accepted. `null` clears the reference. A non-empty list that another namespace defined cannot be overwritten. See [proxy command lists](../command-lists/README.md#proxy-command-lists) for chaining and circular references.
+This line makes `CommandListFoo` run the commands of `CommandListBar`. `ref` is the only option. Any other option logs `CommandList copy source contains invalid options`, and the line still applies. `null` clears the reference. A non-empty list that another namespace defined cannot be overwritten. See [proxy command lists](../command-lists/README.md#proxy-command-lists) for chaining and circular references.
 
 ## Presets
 
@@ -35,7 +35,7 @@ preset = Foo
 exclude_preset = Foo
 ```
 
-`preset` applies the named `[Preset...]` section. `exclude_preset` excludes it. The name can be given with or without the `preset` prefix. The lookup tries the name with the `preset` prefix first, then the bare name. Each spelling is looked up in the current namespace before the global one. Presets go to the pre list by default.
+`preset` applies the named `[Preset...]` section. `exclude_preset` excludes it. The name can be given with or without the `preset` prefix. The lookup tries the current namespace first, then the global names. In each, it tries the name with the `preset` prefix first, then the name as written. Presets go to the pre list by default.
 
 ## Reset Per-Frame Limits
 

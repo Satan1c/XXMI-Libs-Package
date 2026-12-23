@@ -102,5 +102,4 @@ When no value is found, the slot reads:
 - `1` when a [TextureOverride] matches but none of the matches sets `filter_index`.
 - `-0.0` when the slot holds no resource. It equals `0` in a comparison.
 
-
 > See [Texture Filtering - Advanced](texture-filtering-advanced.md#4-how-match_confidence-becomes-a-distance-limit-and-how-to-tune-it) for practical tuning guidance and the confidence-to-Hamming-distance conversion.

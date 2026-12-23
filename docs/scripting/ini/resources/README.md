@@ -8,7 +8,7 @@ Use a Resource section to bind a replacement buffer or texture in place of one t
 
 ## Topics
 
-* [Resource Declaration](resource-declaration.md) — the keys of a `[Resource*]` section: type, format, filename, initial data, flags and sizes
+* [Resource Declaration](resource-declaration.md) - the keys of a `[Resource*]` section: type, format, filename, initial data, flags and sizes
 * [Resource Options](resource-options.md) — color space override
 * [Resource Metadata](resource-metadata.md) — resource identity and attributes such as size, stride, offset, region and spatial hashes
 * [Resource Regions](resource-regions.md) — existing buffer regions and explicit regions for `copy` and `ref` operations

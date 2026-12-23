@@ -60,7 +60,7 @@ Compiled bytecode is cached next to the HLSL file, as `name.ps_5_0.FLAGS.bin` wi
 | `blend[0-7]`, `alpha[0-7]`, `mask[0-7]` | Same as above | Settings for one render target. |
 | `alpha_to_coverage` | Boolean | Alpha to coverage. Default `false`. |
 | `sample_mask` | Hexadecimal | Sample mask. Default `0xffffffff`. |
-| `blend_factor[0-3]` | Float | Blend factor for each component. Default `1.0`. |
+| `blend_factor[0-3]` | Float | Blend factor for each component. Default `0.0`. |
 | `blend_state_merge` | Boolean | Merges the blend keys with the game's state. See [Merge keys](#merge-keys). |
 
 Operations: `ADD`, `SUBTRACT`, `REV_SUBTRACT`, `MIN`, `MAX`. The `D3D11_BLEND_OP_` prefix is optional.
@@ -79,6 +79,8 @@ Factors: `ZERO`, `ONE`, `SRC_COLOR`, `INV_SRC_COLOR`, `SRC_ALPHA`, `INV_SRC_ALPH
 | `stencil_front`, `stencil_back` | `func pass depth_fail stencil_fail` | Operations `KEEP` | Stencil settings for front or back faces. |
 | `stencil_ref` | Integer | 0 | Stencil reference value. |
 | `depth_stencil_state_merge` | Boolean | `false` | Merges the depth and stencil keys with the game's state. See [Merge keys](#merge-keys). |
+
+The `D3D11_DEPTH_WRITE_MASK_` prefix of `depth_write_mask` values is optional.
 
 Comparison functions: `NEVER`, `LESS`, `EQUAL`, `LESS_EQUAL`, `GREATER`, `NOT_EQUAL`, `GREATER_EQUAL`, `ALWAYS`. The `D3D11_COMPARISON_` prefix is optional.
 
@@ -100,11 +102,13 @@ Stencil operations: `KEEP`, `ZERO`, `REPLACE`, `INCR_SAT`, `DECR_SAT`, `INVERT`,
 | `antialiased_line_enable` | Boolean | `false` | Antialiased lines. |
 | `rasterizer_state_merge` | Boolean | `false` | Merges the rasterizer keys with the game's state. See [Merge keys](#merge-keys). |
 
+The `D3D11_FILL_` and `D3D11_CULL_` prefixes are optional.
+
 ## Topology
 
-`topology` sets the primitive topology. Values: `UNDEFINED`, `POINT_LIST`, `LINE_LIST`, `LINE_STRIP`, `TRIANGLE_LIST`, `TRIANGLE_STRIP`, `LINE_LIST_ADJ`, `LINE_STRIP_ADJ`, `TRIANGLE_LIST_ADJ`, `TRIANGLE_STRIP_ADJ`, and `1_CONTROL_POINT_PATCH_LIST` to `32_CONTROL_POINT_PATCH_LIST`. The `D3D11_PRIMITIVE_TOPOLOGY_` prefix is optional.
+`topology` sets the primitive topology. Values: `POINT_LIST`, `LINE_LIST`, `LINE_STRIP`, `TRIANGLE_LIST`, `TRIANGLE_STRIP`, `LINE_LIST_ADJ`, `LINE_STRIP_ADJ`, `TRIANGLE_LIST_ADJ`, `TRIANGLE_STRIP_ADJ`, and `1_CONTROL_POINT_PATCH_LIST` to `32_CONTROL_POINT_PATCH_LIST`. The `D3D11_PRIMITIVE_TOPOLOGY_` prefix is optional.
 
-The default is `UNDEFINED`, which leaves the game's topology unchanged. Topology has no merge key.
+Without `topology`, the game's topology is unchanged. An unknown value, `UNDEFINED` included, logs `Unrecognised primitive topology` and also leaves it unchanged. Topology has no merge key.
 
 ## Sampler
 
@@ -115,9 +119,9 @@ The default is `UNDEFINED`, which leaves the game's topology unchanged. Topology
 | `point_filter` | Comparison, minimum linear, magnification and mip point | Clamp addressing, max anisotropy 1 |
 | `linear_filter` | Comparison, linear minimum, magnification and mip | Clamp addressing, max anisotropy 1 |
 | `anisotropic_filter` | Comparison, anisotropic | Clamp addressing, max anisotropy 16 |
-| `null` | No sampler is set | |
+| `null` | None, the game's sampler is kept | |
 
-All values use the comparison function `ALWAYS`, a LOD range of 0 to 1, so mip levels above 1 are not sampled. An unrecognised value logs `Unknown sampler` and sets nothing. If `sampler` is not set, the game's sampler is kept.
+The three filters use the comparison function `ALWAYS`, a LOD range of 0 to 1, so mip levels above 1 are not sampled. An unrecognised value logs `Unknown sampler` and sets nothing. If `sampler` is not set, the game's sampler is kept.
 
 ## Merge keys
 
@@ -125,7 +129,7 @@ The three `*_merge` keys change how a state group combines with the game's state
 
 - A key set in the section uses the value from the section.
 - A key not set in the section keeps the value the game has bound when the custom shader runs.
-- Without a merge key, keys not set in the section use the defaults in the tables above.
+- Without a merge key, keys not set in the section use the defaults in the tables above, as long as the section sets at least one key of the group. If it sets none, the game's state for the group is kept.
 
 The keys and the groups they affect:
 

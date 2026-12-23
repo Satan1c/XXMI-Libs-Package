@@ -79,4 +79,4 @@ x0 |= 4
 
 Supported operators: `+=`, `-=`, `*=`, `/=`, `//=`, `%=`, `**=`, `<<=`, `>>=`, `&=`, `|=`, `^=`, `&&=` and `||=`.
 
-The right-hand side is evaluated as a whole before the operator is applied. The target can be an INI variable, a pool variable or an IniParam.
+The right-hand side is evaluated as a whole before the operator is applied. The target can be an INI variable, a pool variable or an IniParam, and the `pre` and `post` [prefixes](../commands/README.md#phases) are accepted.

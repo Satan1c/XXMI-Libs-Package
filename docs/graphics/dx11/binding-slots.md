@@ -50,7 +50,10 @@ With `o0` and `o1` bound, the first free UAV slot is `u2`, and `ps-u0` unbinds b
 
 ## Input after output
 
-If a buffer is bound for writing (as a UAV, render target or stream output target) and then bound as an input, the write slot that held it is set to NULL.
+A resource cannot be bound for writing (as a UAV, render target or stream output target) and as an input at the same time:
+
+- When it is bound for writing and then bound as an input, D3D11 sets the input slot to NULL. The write slot keeps the resource.
+- When it is bound as an input and then bound for writing, D3D11 sets the input slots that hold it to NULL.
 
 ## Stream output
 
