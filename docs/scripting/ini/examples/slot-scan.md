@@ -1,6 +1,6 @@
 # Slot Scan
 
-Suppose a shader binds its textures in a different order depending on the material, and we need the slot that holds the `R16G16B16A16_FLOAT` texture. A [dynamic slot index](../resources/slot-indexing.md#dynamic-slot-index) makes it possible to inspect slots by number, and a recursive command list turns that into a loop over the slots.
+A shader binds its textures in a different order for each material. This example finds the slot that holds a `R16G16B16A16_FLOAT` texture. A [dynamic slot index](../resources/slot-indexing.md#dynamic-slot-index) reads the slot by number, and a recursive command list turns that into a loop.
 
 ```ini
 [Constants]
@@ -9,9 +9,13 @@ global $i = 0
 
 [TextureOverrideMaterial]
 hash = 12345678
+Run = CommandListScanSlots
+
+[CommandListScanSlots]
 $slot = -1
 $i = 0
 Run = CommandListFindSlot
+
 if $slot >= 0
     ResourceNormals = ref ps-t[$slot]
 endif
@@ -27,16 +31,29 @@ else
 endif
 ```
 
-* `ps-t[$i]->Format` queries the resource bound to slot `$i` and compares it with a [DXGI_FORMAT literal](../expressions/literals.md#dxgi_format-enum-literals). An empty slot returns an [error value](../resources/resource-metadata.md#error-values), which never matches.
-* `Run = CommandListFindSlot` inside its own body recurses until a match is found or `$i` reaches `16`. Each level counts against the [recursion limit](../command-lists/README.md#recursion-limit) of 256, so a scan over all 128 `t` slots is still within bounds.
-* `ResourceNormals = ref ps-t[$slot]` uses the found slot number directly in a resource copy.
+## How it works
 
-The same pattern works with any per-slot metadata, for example `ps-t[$i]->Width` to find the largest texture, or `@ps-t[$i]` to find the slot a known resource is bound to:
+* `[CommandListScanSlots]` resets `$slot` and `$i`, then starts the search. `$slot` stays `-1` when no slot matches.
+* `ps-t[$i]->Format` reads the format of the texture bound to slot `$i`. The result is compared with a [DXGI_FORMAT literal](../expressions/literals.md#dxgi_format-enum-literals).
+* `[CommandListFindSlot]` calls itself with the next slot until a match is found or `$i` reaches `16`. Recursion stops at the limit in the [command lists](../command-lists/README.md) reference, so keep the scan range small.
+* `ResourceNormals = ref ps-t[$slot]` uses the found slot number directly in a reference.
+
+## Other Metadata
+
+The same loop works with any per-slot metadata. For example, `ps-t[$i]->Width` finds the widest texture:
 
 ```ini
-if @ps-t[$i] == @ResourceFoo
-    $slot = $i
+; Declare $widest_slot and $widest_width as global variables first.
+if ps-t[$i]->Width > $widest_width
+    $widest_slot = $i
+    $widest_width = ps-t[$i]->Width
 endif
 ```
 
-> Slot metadata requires querying the D3D11 resource, roughly 10-100 ns per slot. Cache the result in a variable rather than scanning on every draw when the layout is stable.
+Each metadata read queries the bound resource. Cache the result in a variable when the slot layout is stable, instead of scanning on every draw.
+
+## Related reference
+
+* [Slot indexing](../resources/slot-indexing.md)
+* [Resource metadata](../resources/resource-metadata.md)
+* [Command lists](../command-lists/README.md)

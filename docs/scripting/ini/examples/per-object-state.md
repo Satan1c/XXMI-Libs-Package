@@ -1,30 +1,33 @@
-### Per-Object State
+# Per-Object State
 
-Suppose a game draws many instances of the same mesh, and we want to keep the previous frame's transform of every instance to compute motion vectors, without knowing in advance how many instances there are.
-
-A `fifo` pool can track each instance by a key. Here the identity of the per-object constant buffer `vs-cb1` is used as the key, assuming the game keeps one buffer per instance. Each pool element stores the buffer from the previous frame as its resource, and the frame it was captured in as its variable:
+The game draws many instances of the same mesh. This example keeps the previous frame's transform of each instance, so a motion vector shader can compare the two transforms. The number of instances is not known in advance, so the pool evicts the oldest instance when it is full.
 
 ```ini
 [PoolObjects]
+; Keep up to 32 instances.
 pool_size = 32
 pool_index_type = fifo
-pool_element_type_switch_reset = 0 ; Each element keeps both a resource and a variable.
-pool_expiration_timeout_frames = 1 ; Forget instances that were not drawn for more than 1 frame.
-pool_variable_default_value = -1   ; -1 marks an instance that has not been seen yet.
+; Each element keeps both a resource and a variable.
+pool_element_type_switch_reset = 0
+; Forget an instance that was not drawn for more than 1 frame.
+pool_expiration_timeout_frames = 1
+; -1 marks an instance that was not seen yet.
+pool_variable_default_value = -1
 
 [TextureOverrideObject]
 hash = 12345678
-$object_id = @vs-cb1
+; Key for this instance. The offset is only unique if the game gives each object its own window.
+$object_id = vs-cb1->Offset
 
 if $PoolObjects[$object_id] == FRAME_NUMBER
-    ; Second draw of this instance in the same frame, previous transform is already saved.
+    ; Second draw of this instance in the same frame. The previous transform is already saved.
 elif $PoolObjects[$object_id] == FRAME_NUMBER - 1
-    ; Instance was drawn last frame, its previous transform is available.
+    ; Drawn last frame, so the previous transform is available.
     cs-cb1 = ref PoolObjects[$object_id]
     Run = CommandListMotionVectors
 endif
 
-; Remember the current transform for the next frame.
+; Save the current transform for the next frame.
 PoolObjects[$object_id] = copy vs-cb1
 $PoolObjects[$object_id] = FRAME_NUMBER
 
@@ -33,15 +36,30 @@ key = F9
 Run = CommandListReset
 
 [CommandListReset]
-PoolObjects[*] = null  ; Set all saved buffers to null.
-$PoolObjects[*] = null ; Mark every element as unseen (-1).
+PoolObjects[*] = null
+$PoolObjects[*] = null
 ```
 
-How the pool options work together:
+The hash is a placeholder. Replace it with the hash of your object's shader or texture.
 
-* `pool_index_type = fifo` maps each `$object_id` to its own element. Once all 32 elements are taken, a new instance evicts the oldest one.
-* `pool_variable_default_value = -1` makes `$PoolObjects[$object_id]` return `-1` for an instance that is not tracked, so the `if` falls through and the instance is simply recorded.
-* `pool_element_type_switch_reset = 0` allows `PoolObjects[$object_id]` and `$PoolObjects[$object_id]` to be assigned independently. With the default `1`, the `$PoolObjects[...]` assignment would set the resource that was just copied to `null`.
-* `pool_expiration_timeout_frames = 1` expires elements that were not assigned for more than one frame. An instance that stops being drawn is forgotten: its key no longer resolves, its resource is set to `null` and its variable back to `-1`, so a stale transform is never paired with a new instance that happens to reuse the same key.
+## How it works
 
-With this timeout, an element that is still tracked was always updated in the previous frame, so the `elif` condition is equivalent to checking that the instance is tracked at all. The explicit `FRAME_NUMBER - 1` comparison keeps the logic correct if the timeout is raised, for example to survive frames where the instance is culled.
+* `pool_index_type = fifo` gives each `$object_id` its own element. When all 32 elements are taken, a new instance evicts the oldest one.
+* `pool_variable_default_value = -1` makes `$PoolObjects[$object_id]` return `-1` for an instance that is not tracked, so the first `if` and `elif` both fail and the instance is recorded.
+* `pool_element_type_switch_reset = 0` lets the resource and the variable of an element be assigned separately. With the default of `1`, the `$PoolObjects[...]` assignment would clear the resource that was copied just before.
+* `pool_expiration_timeout_frames = 1` expires an element that was not assigned for more than one frame. A key that is no longer drawn is forgotten, so a stale transform is never paired with a new instance that reuses the key.
+* `$PoolObjects[$object_id] = FRAME_NUMBER` stores the frame of the last draw. The `elif` branch checks that the instance was drawn in the previous frame.
+* `[KeyReset]` clears every element. `PoolObjects[*] = null` clears the saved resources, and `$PoolObjects[*] = null` marks every element as not seen.
+
+Because the timeout is 1 frame, a tracked instance was always updated in the previous frame. The explicit `FRAME_NUMBER - 1` check keeps the logic correct when the timeout is raised, for example for an instance that is culled for a frame.
+
+## Adapting it
+
+* Replace `vs-cb1->Offset` with any value that identifies the object, such as a value the game writes into a constant buffer.
+* Raise `pool_expiration_timeout_frames` to keep an instance through short gaps, such as culled frames.
+
+## Related reference
+
+* [Pool declaration](../pools/declaration.md)
+* [Pool variables](../pools/variables.md)
+* [Resource metadata](../resources/resource-metadata.md)

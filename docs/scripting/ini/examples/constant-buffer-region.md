@@ -1,6 +1,6 @@
 # Constant Buffer Region
 
-Suppose the game packs the data of many objects into one large constant buffer and binds a window of it per draw with `VSSetConstantBuffers1`. Our compute shader needs only the bone matrices of the current object, which sit `256` bytes into that window and take `3072` bytes. [Resource regions](../resources/resource-regions.md) allow to reference exactly that part of the buffer.
+The game packs the data of many objects into one large constant buffer and binds a window of it for each draw. A compute shader needs only the bone matrices of the current object, which start `256` bytes into that window and take `3072` bytes. [Resource regions](../resources/resource-regions.md) reference exactly that part of the buffer.
 
 ```ini
 [TextureOverrideCharacter]
@@ -8,44 +8,45 @@ hash = 12345678
 Run = CommandListSkinning
 
 [CommandListSkinning]
-; Absolute byte offset of the window the game bound for this draw.
+; Byte offset of the window that the game bound for this draw.
 $base = vs-cb1->Offset
 
-; Reference the bone matrices only, no data is copied.
+; Reference the bone matrices only. No data is copied.
 cs-cb0 = ref vs-cb1->Region($base + 256, 3072)
 
 Run = CustomShaderSkinning
 cs-cb0 = null
 ```
 
-* [`vs-cb1->Offset`](../resources/resource-metadata.md#offset) returns the byte offset of the region currently visible to the vertex shader, derived from the `FirstConstant` the game passed.
-* `->Region($byte_offset, $byte_size)` takes an absolute byte offset into the underlying buffer, so the visible offset is added to the local offset of the bone data.
-* `ref` binds the same D3D11 buffer with a new region, and `cs-cb0` sees the data as if the region started at register `c0`. D3D11 requires constant buffer regions to start and end on 256-byte boundaries (multiples of 16 shader constants), which `256` and `3072` satisfy.
+## How it works
 
-## Copying a Region
+* `[TextureOverrideCharacter]` runs the command list on each draw of the character.
+* `vs-cb1->Offset` gives the offset of the window that the game bound to `vs-cb1`. The offset is stored in a variable, because the region is built from it.
+* `vs-cb1->Region($base + 256, 3072)` builds a region of the buffer, starting `256` bytes after the window start and `3072` bytes long. `ref` binds that region to `cs-cb0`, so the shader sees the bone data at its first constant.
+* `cs-cb0 = null` removes the binding after the custom shader runs, so later draws do not see the region.
 
-To keep the data past this draw, for example to compare bone matrices between frames, copy the region into a custom resource instead:
-
-```ini
-[ResourceBones]
-type = Buffer
-
-[CommandListSkinning]
-$base = vs-cb1->Offset
-ResourceBones = copy vs-cb1->Region($base + 256, 3072)
-```
-
-Only `3072` bytes are copied. `ResourceBones->Size` reports `3072` afterwards, and [`->Offset`](../resources/resource-metadata.md#offset) of the copy is `0`.
+The values `256` and `3072` are multiples of 256 bytes, which matches the alignment Direct3D 11 requires for constant buffer regions.
 
 ## Checking the Window Size
 
-Some games bind the whole buffer for small objects and a window for large ones. [`->Size`](../resources/resource-metadata.md#size) of the slot reports the size of the visible region, so the script can tell them apart before picking offsets:
+Some games bind the whole buffer for small objects and a window for large ones. `vs-cb1->Size` gives the size of the visible region, so the script can choose the offset for each case:
 
 ```ini
 if vs-cb1->Size == 4096
-    ; Whole per-object block is visible.
     cs-cb0 = ref vs-cb1
 else
     cs-cb0 = ref vs-cb1->Region(vs-cb1->Offset + 256, 3072)
 endif
 ```
+
+The `4096` in this example is a placeholder for the size your game uses. Read the size from your own frame analysis.
+
+## Adapting it
+
+* Change `256` and `3072` to the offset and size of the data your shader reads.
+* To keep the data for later frames, copy the region instead of referencing it. Declare the destination first, for example `[ResourceBones]` with `type = Buffer`, and use `ResourceBones = copy vs-cb1->Region($base + 256, 3072)`.
+
+## Related reference
+
+* [Resource regions](../resources/resource-regions.md)
+* [Resource metadata](../resources/resource-metadata.md)

@@ -1,10 +1,8 @@
 # GPU Readback
 
-Suppose the distance from the camera to a character lives in a constant buffer, and the INI script needs it on the CPU side to decide which vertex buffer variant to bind. The [`Store`](../commands/README.md#store) command reads a single 32-bit value back from a GPU resource into an INI variable or a [pool variable](../pools/variables.md).
+The distance from the camera to a character is stored in a constant buffer, and the INI script needs it on the CPU side to choose a vertex buffer variant. The [`Store`](../commands/README.md#store) command reads a value from a GPU resource into an INI variable or a pool variable.
 
-> ⚠️ **`Store` is VERY expensive** unless the buffer is [cached in RAM](#reading-without-a-stall). A readback forces the CPU to wait until the GPU has finished all queued work and copied the value back, which throws away the CPU/GPU parallelism the game relies on. A `Store` that runs on every draw call, or even once per frame for several objects, **will kill the frame rate**. Treat it as a last resort, and never let it run unconditionally in a `[TextureOverride]` or `[ShaderOverride]` section: always gate it so it executes rarely, as shown in [Reading Sparingly](#reading-sparingly).
-
-The naive version below reads the value on every draw of the character. It works, but it is exactly the pattern to avoid:
+A readback makes the CPU wait until the GPU has finished the queued work and copied the value back. Run `Store` rarely, not on every draw. The first version below reads on every draw, which is the pattern to avoid:
 
 ```ini
 [Constants]
@@ -12,7 +10,7 @@ global $distance = 0
 
 [TextureOverrideCharacter]
 hash = 12345678
-; The value lives at 32-bit index 4 (byte 16) of the visible cb region.
+; Reads the 32-bit value at offset 4 of the visible vs-cb1 region.
 Store = $distance, vs-cb1, 4
 
 if $distance < 10
@@ -22,11 +20,11 @@ else
 endif
 ```
 
-The third argument is an index of a 32-bit value, not a byte offset, so `4` reads the fifth 32-bit value of the buffer region. The value is interpreted as a `float`. An integer stored in the buffer comes back as its raw bit pattern rather than its numeric value, so `Store` is meant for values the shader writes as floats.
+The third argument is the offset of the value in the source. Check the offset unit in the [Store](../commands/README.md#store) reference before reusing this example.
 
 ## Reading Sparingly
 
-Each `Store` stalls the pipeline: the value is copied into a staging buffer and the CPU blocks until the GPU catches up. A single readback per frame is already noticeable, and a readback per draw call is disastrous. When the value changes rarely, read it rarely:
+When the value changes rarely, read it on a schedule:
 
 ```ini
 [TextureOverrideCharacter]
@@ -36,53 +34,20 @@ if FRAME_NUMBER % 30 == 0
 endif
 ```
 
-Or read it once and re-read only when something that could change it happens, such as a key press or a resource identity change:
+This reads once every 30 frames. The stored value stays in `$distance` between reads.
 
-```ini
-[Constants]
-global $last_cb = 0
+## Reading From a Computed Result
 
-[TextureOverrideCharacter]
-hash = 12345678
-if @vs-cb1 != $last_cb
-    $last_cb = @vs-cb1
-    Store = $distance, vs-cb1, 4
-endif
-```
-
-Here [`@vs-cb1`](../resources/resource-metadata.md#resource-identity-) is a cheap identity of the bound buffer, so the readback only happens when the game switches to a different constant buffer.
-
-## Reading Without a Stall
-
-A buffer type listed in `cache_resource_data` is kept in RAM when the game writes it through a `Map` that discards or reads and writes, and `Store` then reads the value from that copy instead of the GPU. See [Resource Data Cache](../../../graphics/dx11/resource-data-cache.md):
-
-```ini
-[Rendering]
-cache_resource_data = constant_buffer
-```
-
-This removes the stall for constant buffers the game fills with such a map, so the guards above are not needed for them once a copy is held. It does not help with buffers written by the GPU or with `UpdateSubresource`: each such write drops the copy, so those still take the readback path.
-
-## Storing Into a Pool Variable
-
-The destination can be a pool variable, which is how a readback is kept per object rather than in a single global:
-
-```ini
-[TextureOverrideCharacter]
-hash = 12345678
-$object_id = @vs-cb1
-Store = $PoolObjects[$object_id], vs-cb1, 4
-```
-
-## Reading Computed Results
-
-`Store` also reads from custom resources, which makes it possible to fetch a result computed by a custom compute shader:
+`Store` also reads from custom resources, so a custom compute shader can compute a value and the INI script can read it back:
 
 ```ini
 [ResourceResult]
 type = RWBuffer
 format = R32_FLOAT
 array = 4
+
+[CustomShaderMeasure]
+cs = measure.hlsl
 
 [CommandListMeasure]
 cs-u0 = ref ResourceResult
@@ -93,12 +58,26 @@ Store = $height, ResourceResult, 0
 Store = $width, ResourceResult, 1
 ```
 
-Each `Store` is a separate readback and a separate stall. When several values are needed, pack them into one structured buffer element so the smallest range containing the whole structure is copied once and the values are read from the staging copy.
+Each `Store` is a separate readback. To read several values with one stall, write them into one structured buffer and read the elements from it.
 
-## Alternatives
+## Reading Without a Stall
 
-Before reaching for `Store`, check whether the decision can be made without leaving the GPU or with data the INI runtime already has for free:
+When the buffer type is listed in `cache_resource_data`, the game writes to it through a path the mod can cache. With the cache on, `Store` can read the value from the RAM copy instead of waiting for the GPU:
 
-* [Resource metadata](../resources/resource-metadata.md) such as `->Size`, `->Stride`, `->Format` or `@` identity costs nanoseconds and often distinguishes the cases that a readback would.
-* A custom shader can branch on the value itself, so the choice is made on the GPU instead of the CPU.
-* [`->HashRegion`](../resources/resource-metadata.md#hashregionbyte_offset-byte_size) tells whether data changed without stalling, for the buffer types listed in `cache_resource_data`.
+```ini
+[Rendering]
+cache_resource_data = constant_buffer
+```
+
+The cache only helps for the buffer types that it lists. Keep the rarely-run pattern above for the other buffers.
+
+## Adapting it
+
+* Change the offset to the value that the shader writes. The offset counts from the start of the visible region.
+* Use `$PoolObjects[$object_id]` as the destination to keep one value per object. See [Per-object state](per-object-state.md).
+
+## Related reference
+
+* [Commands](../commands/README.md)
+* [Pool variables](../pools/variables.md)
+* [Resource metadata](../resources/resource-metadata.md)

@@ -1,33 +1,41 @@
-### Pool-Based Tracker
+# Pool-Based Tracker
 
-Suppose we want to keep the shapekey calculation results for an object from the last two frames while the game processes all objects in a single batch. Assuming shapekeys compute shader hash is `0123456789absdef` and `cs-u0` hash for our object is `12345678`, we can do the following:
+This example keeps the `cs-u0` result of each frame in a two-element pool, so a compute shader can read the results of the last two frames. The game processes all objects in one batch, and the pool keeps the results of the previous frame next to the current one.
 
 ```ini
-
 [PoolHistory]
 pool_size = 2
-max_copies_per_frame = 1
 
 [ShaderOverrideShapeKeyCS]
-hash = 0123456789absdef
+; Replace with the hash of the compute shader.
+hash = 0123456789abcdef
 allow_duplicate_hash = true
 CheckTextureOverride = cs-u0
 
 [TextureOverrideCSU0]
+; Replace with the hash of the object's cs-u0 resource.
 hash = 12345678
 post PoolHistory[FRAME_NUMBER] = copy cs-u0
 ```
-Because `PoolHistory` is a `Ring` pool and `FRAME_NUMBER` is used as the pool index, it automatically wraps to one of the two available slots.
 
-With `pool_size = 2`, the resources are stored as follows:
+The hashes above are placeholders. Replace them with the hashes from your own frame analysis.
 
-```
-Frame 0 -> PoolHistory[0]
-Frame 1 -> PoolHistory[1]
-Frame 2 -> PoolHistory[0]
-Frame 3 -> PoolHistory[1]
-```
+## How it works
 
-On frame 2, `PoolHistory[0]` is overwritten with the new result, so the pool always contains the results from the two most recent frames.
+* `[PoolHistory]` declares a pool with two elements. `pool_size` is the only key needed, because the default index type is `ring`.
+* `[ShaderOverrideShapeKeyCS]` runs its `CheckTextureOverride` line each time the compute shader is dispatched, so `cs-u0` is checked on those draws. `allow_duplicate_hash` lets more than one shader section share the hash.
+* `[TextureOverrideCSU0]` matches the `cs-u0` resource. Its `post` line copies the resource after the draw.
+* `PoolHistory[FRAME_NUMBER]` uses the frame number as the pool index. The ring index wraps around the pool size, so frame 0 and frame 2 both write element 0, and frame 1 and frame 3 both write element 1.
 
-Both `PoolHistory[0]` and `PoolHistory[1]` can then be used as inputs to a custom compute shader, for example to calculate per-vertex movement vectors.
+Writing frame 2 overwrites element 0, so the pool always holds the results of the two most recent frames.
+
+## Adapting it
+
+* Bind the two elements to a custom compute shader with `cs-t0 = ref PoolHistory[0]` and `cs-t1 = ref PoolHistory[1]`, or with `PoolHistory[FRAME_NUMBER]` and the element before it.
+* Raise `pool_size` to keep more frames. Each element holds one copy of the resource.
+
+## Related reference
+
+* [Pool declaration](../pools/declaration.md)
+* [Pool indexing](../pools/indexing.md)
+* [Texture override sections](../sections/texture-override.md)

@@ -1,10 +1,10 @@
 # Command List Callbacks
 
-Suppose a shared "library" INI handles a character's draw calls, and other mods want to run their own commands at a specific point of that handling, without editing the library. [Proxy command lists](../command-lists/README.md#proxy-command-lists) let the library expose an empty callback that other namespaces redirect to their own command lists.
+A shared library INI handles the draw calls of a character. Other mods need to run their own commands at one point of that handling, without editing the library. The library exposes an empty command list as a hook, and other namespaces point the hook at their own command lists. See [Proxy command lists](../command-lists/README.md#proxy-command-lists).
 
 ## Library
 
-The library declares an empty `CommandListOnCharacterDraw` and runs it where the hook should fire:
+The library runs an empty `CommandListOnCharacterDraw` at the point where the hook fires:
 
 ```ini
 ; Mods\CharacterLib\lib.ini
@@ -15,10 +15,9 @@ hash = 12345678
 Run = CommandListCharacter
 
 [CommandListCharacter]
-; Library work...
 $character_drawn = 1
 
-; Hook point. Empty by default, so this is a no-op until someone attaches to it.
+; Hook point. Empty by default, so this does nothing until another namespace attaches to it.
 Run = CommandListOnCharacterDraw
 
 [CommandListOnCharacterDraw]
@@ -26,7 +25,7 @@ Run = CommandListOnCharacterDraw
 
 ## Consumer
 
-Another mod attaches its handler once at startup by pointing the library's callback at a command list of its own:
+Another mod attaches its handler by pointing the library's hook at its own command list:
 
 ```ini
 ; Mods\Outfit\outfit.ini
@@ -37,32 +36,11 @@ CommandList\CharacterLib\OnCharacterDraw = ref CommandListOutfitHandler
 ps-t3 = ref ResourceOutfitTexture
 ```
 
-`CommandList\CharacterLib\OnCharacterDraw` refers to the library's `[CommandListOnCharacterDraw]` section through its namespace. From now on, `Run = CommandListOnCharacterDraw` in the library executes `CommandListOutfitHandler` instead.
-
-Overriding a command list from a different namespace is only allowed while it is empty. This is what makes the hook safe: a consumer can attach to the empty callback, but cannot replace the library's real command lists.
-
-## Detaching and Switching
-
-The reference is a runtime state, so it can be changed by a key or a condition:
-
-```ini
-[KeyToggleOutfit]
-key = F6
-type = cycle
-$outfit = 0, 1
-Run = CommandListApplyOutfit
-
-[CommandListApplyOutfit]
-if $outfit == 1
-    CommandList\CharacterLib\OnCharacterDraw = ref CommandListOutfitHandler
-else
-    CommandList\CharacterLib\OnCharacterDraw = null ; Back to the empty callback.
-endif
-```
+`CommandList\CharacterLib\OnCharacterDraw` refers to the library's `[CommandListOnCharacterDraw]` through its namespace. After this assignment, `Run = CommandListOnCharacterDraw` in the library runs `CommandListOutfitHandler`.
 
 ## Chaining Consumers
 
-A consumer that wants to keep an existing handler in place can chain: point the callback at its own command list and run the previous handler from there.
+A consumer that keeps an existing handler can point the hook at its own command list and run the previous handler from there:
 
 ```ini
 ; Mods\Effects\effects.ini
@@ -70,8 +48,18 @@ A consumer that wants to keep an existing handler in place can chain: point the 
 CommandList\CharacterLib\OnCharacterDraw = ref CommandListEffectsHandler
 
 [CommandListEffectsHandler]
-Run = CommandList\Outfit\OutfitHandler ; Keep the outfit handler.
+Run = CommandList\Outfit\OutfitHandler
 ps-t4 = ref ResourceEffectTexture
 ```
 
-Assignments that would form a loop, such as the outfit handler referencing the effects handler back, are ignored, so a broken chain never recurses forever. See [Circular References](../command-lists/README.md#circular-references).
+The effects handler runs the outfit handler first, then binds its own texture. See [Circular references](../command-lists/README.md#circular-references) before chaining in both directions.
+
+## Adapting it
+
+* Add more hook points in the library by placing more empty command lists where the library needs them.
+* Choose the hook target with a key or a condition by assigning the reference from a command list.
+
+## Related reference
+
+* [Command lists](../command-lists/README.md)
+* [Run command](../commands/run.md)
