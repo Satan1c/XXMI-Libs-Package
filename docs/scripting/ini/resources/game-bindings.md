@@ -69,7 +69,11 @@ An empty slot reads as `null`. A slot is empty when:
 - the game has not bound the slot since `src-` came into use, for example right after an ini reload;
 - the game resized its swap chain and the slot held a view of the back buffer.
 
-Each deferred context has its own record, which starts empty with every command list. A game that relies on its engine to skip repeated binds can leave a slot empty for some time after a reload.
+A state swapped in with `SwapDeviceContextState` can already have resources bound. Their `src-` slots still read as empty until the game binds them again.
+
+Each deferred context has its own record. `FinishCommandList(FALSE)` empties it, and `FinishCommandList(TRUE)` keeps it for the next command list.
+
+> **Warning:** After the ini reload that first adds `src-`, every slot is empty until the game binds it. An engine that skips repeated binds can leave a slot empty for some time. Restoring from an empty slot, as `post ps-t0 = ref src-ps-t0` does, unbinds the texture. Restart the game after adding the first `src-` to avoid this.
 
 D3D11 unbinds a texture from its slot when the game binds the same texture as an output. `src-ps-t0` still returns that texture, because the game did not bind anything else to the slot.
 
