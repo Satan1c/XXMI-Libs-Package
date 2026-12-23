@@ -102,3 +102,31 @@ namespace xxmi::core {
 std::wstring DescribeWavProblem(const std::vector<uint8_t> &head);
 
 }
+
+namespace xxmi::core {
+
+// What turns a sound file into samples.
+enum class SoundDecoder {
+	WAV,
+	MP3,
+	MEDIA_FOUNDATION,
+};
+
+// Chosen by the extension, in any case.
+// An unknown one is taken for a wav, whose loader says what is wrong with the file.
+SoundDecoder SoundDecoderFor(const std::wstring &path);
+
+// Whether `added` more bytes keep a buffer that holds `held` within `limit`.
+inline bool fits_sound_buffer(const size_t held, const size_t added, const size_t limit)
+{
+	return held <= limit && added <= limit - held;
+}
+
+// Whether decoded bytes make up whole samples of every channel, and at least one.
+// XAudio2 refuses a buffer that ends inside one.
+inline bool holds_whole_samples(const size_t bytes, const size_t block_align)
+{
+	return bytes && block_align && bytes % block_align == 0;
+}
+
+}

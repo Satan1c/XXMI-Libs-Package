@@ -177,7 +177,7 @@ static float GetClampedIniFloat(const wchar_t *section, const wchar_t *key,
 	return result.value;
 }
 
-// A [Sound*] section names a wav and how an ini wants it played.
+// A [Sound*] section names a file and how an ini wants it played.
 // The file is resolved the same way a [Resource*] filename is:
 // beside the ini that declared it first, then beside the dll.
 static void ParseSoundSection(const wchar_t *section_name)
