@@ -220,6 +220,8 @@ xxmi_add_test(SubresourceTrackingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SubresourceTrackingTests.cpp)
 xxmi_add_test(SlotCacheStateTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SlotCacheStateTests.cpp)
+xxmi_add_test(GameBindingTableTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GameBindingTableTests.cpp)
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)
