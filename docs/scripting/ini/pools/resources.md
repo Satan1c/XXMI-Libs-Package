@@ -45,11 +45,15 @@ Pool element resources support assignment in the same way as resources declared 
 Both copy types are supported:
 
 ```ini
-PoolFoo[$index] = ref ResourceText  ; Reference Copy (cheap).
-PoolFoo[$index] = copy ResourceText ; Full Copy (expensive).
+; Reference Copy (cheap).
+PoolFoo[$index] = ref ResourceText
+; Full Copy (expensive).
+PoolFoo[$index] = copy ResourceText
 ```
 
 > `ref` performs a reference copy by pointing to the underlying D3D resource, while `copy` creates a full copy of the underlying resource.
+
+The other [copy options](../commands/copy.md#options), such as `unless_null`, also work on pool elements.
 
 > Assignment to a pool resource resets the variable of the same element unless `pool_element_type_switch_reset = 0` is set. See [Element Types](declaration.md#element-types).
 
@@ -73,10 +77,14 @@ See [Slot Indexing → Slot Ranges](../resources/slot-indexing.md#slot-ranges) f
 A range of pool elements can also be copied to a range of elements of the same or another pool. Both copy types are supported, and `copy` is the default:
 
 ```ini
-PoolFoo[0:3] = copy PoolBar[0:3]             ; Full copy (expensive)
-PoolFoo[0:3] = PoolBar[0:3]                  ; Same as above
-PoolFoo[0:3] = ref PoolBar[0:3]              ; Reference copy (cheap)
-PoolFoo[0:3] = ref PoolBar[4:7] unless_null  ; Skip elements whose source is null
+; Full copy (expensive)
+PoolFoo[0:3] = copy PoolBar[0:3]
+; Same as above
+PoolFoo[0:3] = PoolBar[0:3]
+; Reference copy (cheap)
+PoolFoo[0:3] = ref PoolBar[0:3]
+; Skip elements whose source is null
+PoolFoo[0:3] = ref PoolBar[4:7] unless_null
 ```
 
 See [Slot Indexing → Pool Ranges](../resources/slot-indexing.md#pool-ranges) for details.
@@ -86,7 +94,8 @@ See [Slot Indexing → Pool Ranges](../resources/slot-indexing.md#pool-ranges) f
 `PoolFoo[*]` addresses the resources of **all** pool elements at once. It is only valid as the target of a `null` assignment:
 
 ```ini
-PoolFoo[*] = null ; Set every pool resource to null.
+; Set every pool resource to null.
+PoolFoo[*] = null
 ```
 
 Variables of the pool are left untouched, use `$PoolFoo[*] = null` to reset those. See [Variables → Full Range Operations](variables.md#full-range-operations).
