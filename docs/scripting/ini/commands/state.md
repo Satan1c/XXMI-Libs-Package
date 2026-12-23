@@ -3,7 +3,7 @@
 ## SnapshotInitialTextures
 
 ```ini
-Run = snapshotinitialtextures
+Run = SnapshotInitialTextures
 ```
 
 Captures the textures of the `ps-t` slots that the bound pixel shader declares. [Texture filtering](../filters/texture-filtering.md#capturing-the-initial-texture-snapshot) uses this snapshot as the reference state.
@@ -11,7 +11,7 @@ Captures the textures of the `ps-t` slots that the bound pixel shader declares. 
 ## RestoreInitialTextures
 
 ```ini
-Run = restoreinitialtextures
+Run = RestoreInitialTextures
 ```
 
 [Restores the textures](../filters/texture-filtering.md#restoring-the-initial-texture-snapshot) captured by `SnapshotInitialTextures`. Run the restore in the same draw call as the snapshot, after the draw that uses the replacements. In another draw call or frame, the restore clears the snapshot and does nothing.
