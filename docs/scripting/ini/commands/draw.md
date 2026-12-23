@@ -32,9 +32,12 @@ A line with the wrong number of arguments is rejected.
 | `DispatchIndirect` | buffer, offset | `DispatchIndirect(buffer, offset)` |
 
 The buffer is the first comma-separated item and must be a resource target, such as `ResourceFoo`. A pool match such as `PoolFoo->Match(...)` is rejected.
+
 ```ini
 DrawInstancedIndirect = ResourceArgs, 16
 ```
+
+The line is rejected with a warning if a line parsed before it binds the same custom resource to a constant buffer slot by reference, such as `vs-cb0 = ResourceArgs`. The `bind_flags` key of the `[Resource]` section does not count.
 
 ## Keyword Values
 
