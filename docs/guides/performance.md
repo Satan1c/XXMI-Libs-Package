@@ -123,7 +123,7 @@ endif
 
 Later draws in the frame keep the value read by the first one.
 If the game fills the buffer with a `Map` that the cache captures, `cache_resource_data = constant_buffer` in `d3dx.ini` also removes the wait.
-[GPU Readback](../scripting/ini/examples/gpu-readback.md#reading-sparingly) has more ways to read rarely.
+[GPU Readback](../scripting/ini/examples/gpu-readback.md#reading-on-a-change) has more ways to read rarely.
 
 ### A copy Where ref Is Enough
 

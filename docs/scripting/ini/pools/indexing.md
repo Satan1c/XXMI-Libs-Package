@@ -70,10 +70,14 @@ Static indexing resolves elements exactly like Ring indexing, but at parse time 
 The value inside brackets must be a numeric literal:
 
 ```ini
-PoolFooStatic[0]   ; OK
-PoolFooStatic[-1]  ; OK, wraps to the last element
-$PoolFooStatic[5]  ; OK, wraps around the pool size
-PoolFooStatic[$i]  ; Syntax error
+; OK
+PoolFooStatic[0]
+; OK, wraps to the last element
+PoolFooStatic[-1]
+; OK, wraps around the pool size
+$PoolFooStatic[5]
+; Syntax error
+PoolFooStatic[$i]
 ```
 
 Since the element is known when the line is parsed, it is accessed directly with no per-run index evaluation. Use a static pool when the indices are fixed and the pool is accessed in hot command lists.
@@ -89,9 +93,17 @@ A fixed pair of texture layers, where each layer always holds the same resource:
 pool_size = 2
 pool_index_type = static
 
+[ResourceDiffuse]
+filename = Diffuse.dds
+
+[ResourceNormal]
+filename = Normal.dds
+
 [CommandListSetupLayers]
-PoolLayers[0] = ref ResourceDiffuse ; Layer 0 always holds the diffuse texture.
-PoolLayers[1] = ref ResourceNormal  ; Layer 1 always holds the normal map.
+; Layer 0 always holds the diffuse texture.
+PoolLayers[0] = ref ResourceDiffuse
+; Layer 1 always holds the normal map.
+PoolLayers[1] = ref ResourceNormal
 
 [CommandListBindLayers]
 ps-t0 = ref PoolLayers[0]
@@ -150,8 +162,10 @@ produce:
 Subsequent lookups return the same assignments:
 
 ```ini
-PoolFooFIFO[1.0] ; index 0 ref Resource10
-PoolFooFIFO[2.0] ; index 1 ref Resource20
+; Element 0, which holds Resource10.
+PoolFooFIFO[1.0]
+; Element 1, which holds Resource20.
+PoolFooFIFO[2.0]
 ```
 
 Assigning another UID:
@@ -216,7 +230,7 @@ pool_expiration_timeout_frames = 60
 
 [TextureOverrideObject]
 hash = 12345678
-$hash = vs-cb1->SpatialHash(12, 13, 14, 0.5)
+local $hash = vs-cb1->SpatialHash(12, 13, 14, 0.5)
 PoolObjects[$hash] = ref vs-cb1
 ```
 

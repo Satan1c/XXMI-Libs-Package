@@ -24,6 +24,9 @@ local $x = 1
 `local` declares a variable in the current scope. A name can be declared again in separate branches, such as an `if` and its `else`. Declaring a name that an enclosing scope already has produces a warning, and so does an illegal name. A `local` line cannot be a compound assignment. See [variables](../variables/README.md) for global, persistent and locked variables.
 
 ```ini
+[Constants]
+global $mode = 1
+
 [CommandListFoo]
 if $mode == 1
   local $scale = 2
@@ -34,7 +37,7 @@ else
 endif
 ```
 
-Each branch declares its own `$scale`. `$mode` is a global variable declared elsewhere, such as `global $mode = 1` in `[Constants]`.
+Each branch declares its own `$scale`. `$mode` is a global variable.
 
 ## Handling a Draw Call
 

@@ -220,6 +220,12 @@ match_format = BC7_UNORM
 match_dhash = 1363895a02495a04
 match_confidence = 0.95
 
+[ResourceGroundWet]
+filename = GroundWet.dds
+
+[ResourceGroundDry]
+filename = GroundDry.dds
+
 [CommandListGround]
 ps-t[FilterGroundWet] = ref ResourceGroundWet
 ps-t[FilterGroundDry] = ref ResourceGroundDry

@@ -68,7 +68,8 @@ Returns the index of the pool element that the bracket value resolves to.
 For Ring-indexed pools, this is the normalized index. For a pool with a size of `4`:
 
 ```ini
-$index = PoolFoo[7]->Index ; Returns 3.
+; Returns 3.
+$index = PoolFoo[7]->Index
 ```
 
 For FIFO-indexed pools, this is the element currently assigned to the specified UID:
@@ -106,7 +107,8 @@ When applied directly to a pool, `Size` returns the configured pool capacity.
 For `[PoolFoo]` with `pool_size = 4`:
 
 ```ini
-$pool_size = PoolFoo->Size ; Returns 4.
+; Returns 4.
+$pool_size = PoolFoo->Size
 ```
 
 For a [proxy](pool-operations.md#pool-reference) pool, the size of the pool it resolves to is returned.

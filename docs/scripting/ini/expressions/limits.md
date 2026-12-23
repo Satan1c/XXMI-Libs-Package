@@ -11,12 +11,18 @@ An expression can have at most **512** tokens. Each token counts, and index expr
 Expressions can nest at most **16** levels deep. The outer expression is one level, and each index expression inside it adds one.
 
 ```ini
-[Constants]
-global $id = 2
-global $value = $PoolFoo[$PoolBar[$id]]
+[PoolFoo]
+pool_size = 4
+
+[PoolBar]
+pool_size = 4
+
+[CommandListReadValue]
+local $id = 2
+local $value = $PoolFoo[$PoolBar[$id]]
 ```
 
-This line uses three levels: the outer expression, `$PoolFoo[...]` and `$PoolBar[...]`.
+The last line uses three levels: the outer expression, `$PoolFoo[...]` and `$PoolBar[...]`.
 
 ## Expression Errors
 

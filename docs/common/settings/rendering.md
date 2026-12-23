@@ -7,8 +7,8 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
-| `shader_hash` | `3dmigoto`, `embedded`, `bytecode` | `3dmigoto` | `3dmigoto` | Hash method used to name shaders. | Yes |
-| `texture_hash` | integer | `0` | `0` | Non-zero selects the accurate texture data hash. | Yes |
+| `shader_hash` | `3dmigoto`, `embedded`, `bytecode` | `3dmigoto` | `3dmigoto` | Hash method used to name shaders. | New shaders only |
+| `texture_hash` | integer | `0` | `0` | Non-zero selects the accurate texture data hash. | New textures only |
 | `dhash_mip_size` | integer, pixels | `256` | not in sample | Minimum length of the shorter side of the mip used for the dHash. `0` uses the largest mip with uploaded data. A non-zero value picks the smallest mip that still meets the size, with mip 0 as the fallback. The value is not clamped. | Yes |
 | `dhash_allow_rehash` | bool | `false` | not in sample | Recalculates a dHash after the texture changes. Without it, a texture changed after hashing has no dHash. | Yes |
 | `recursive_include` | bool or `-1` | `false` | `1` | Non-zero enables recursive lookup of shader includes for hunting. `-1` selects the standard D3D include handler for custom shaders. | Yes |
@@ -41,7 +41,7 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 |-----|--------|---------|--------|--------|--------|
 | `rasterizer_disable_scissor` | bool | `false` | `0` | Turns off the scissor test in rasterizer states created after the value is set. States created earlier are not changed. | Yes |
 | `allow_buffer_resize` | bool | `true` | `1` | Allows buffer resizing. See [buffer-resizing.md](../../scripting/ini/resources/buffer-resizing.md). | Yes |
-| `ini_params` | integer | `120` | `120` | Shader resource slot where the `[Constants]` values are bound as a texture. `-1` turns the binding off. Values at or above the slot count become `-1` with a warning. | Yes |
+| `ini_params` | integer | `120` | `120` | Shader resource slot where the `[Constants]` values are bound as a texture. `-1` turns the binding off. Values at or above the slot count become `-1` with a warning. | At the next bind of the texture. Restart to be sure |
 | `assemble_signature_comments` | bool | `false` | `1` | Reads signature comments when assembling ASM shaders. | Yes |
 | `disassemble_undecipherable_custom_data` | bool | `false` | `1` | Controls disassembly of custom data the decoder cannot read. | Yes |
 | `patch_assembly_cb_offsets` | bool | `false` | `1` | Patches constant buffer offsets in assembly shaders. | Yes |
@@ -52,10 +52,10 @@ The deprecated `disable_scissor` key is read from `[ShaderOverride]` sections, n
 
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
-| `export_hlsl` | `0` to `3` | `0` | `0` | `0` is off. `1` writes the decompiled HLSL to `cache_directory` as `<hash>-<type>_replace.txt`. `2` also adds the original ASM to that file as comments. `3` also adds the recompiled ASM. | Yes |
-| `export_fixed` | bool | `false` | `0` | Exports fixed assembly. | Yes |
-| `export_shaders` | bool | `false` | `0` | Writes each shader's disassembly to `cache_directory` as `<hash>-<type>.txt` when the shader is created. Not limited to replaced shaders. | Yes |
-| `export_binary` | bool | `false` | `0` | Writes each shader's original bytecode to `cache_directory` as `<hash>-<type>.bin`. If the content differs from an existing file, the name gets an `_N` suffix. | Yes |
+| `export_hlsl` | `0` to `3` | `0` | `0` | `0` is off. `1` writes the decompiled HLSL to `cache_directory` as `<hash>-<type>_replace.txt`. `2` also adds the original ASM to that file as comments. `3` also adds the recompiled ASM. | New shaders only |
+| `export_fixed` | bool | `false` | `0` | Exports fixed assembly. | New shaders only |
+| `export_shaders` | bool | `false` | `0` | Writes each shader's disassembly to `cache_directory` as `<hash>-<type>.txt` when the shader is created. Not limited to replaced shaders. | New shaders only |
+| `export_binary` | bool | `false` | `0` | Writes each shader's original bytecode to `cache_directory` as `<hash>-<type>.bin`. If the content differs from an existing file, the name gets an `_N` suffix. | New shaders only |
 | `dump_usage` | bool | `false` | `0` | Records shader usage. Writes `ShaderUsage.txt` to the analysis folder when a frame analysis ends. Adds overhead per draw. See [Frame analysis](../frame-analysis.md). | Yes |
 
 ## Decompiler fixes

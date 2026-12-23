@@ -136,7 +136,8 @@ These are `[TextureOverride]` keys, not `[Resource]` keys. `uav_byte_stride` is 
 ```ini
 [TextureOverrideRefraction]
 hash = 12345678
-expand_region_copy = 1 ; Widen copies into this texture to its full width.
+; Widen copies into this texture to its full width.
+expand_region_copy = 1
 ```
 
 The section matches the destination texture by its hash. A copy into that texture starts at x = 0 and spans the full width of the texture. The rows stay as the game set them. Both the source and the destination must be 2D textures.

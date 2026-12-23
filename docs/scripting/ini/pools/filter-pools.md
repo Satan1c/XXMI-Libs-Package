@@ -83,7 +83,8 @@ pool_index_type = filter
 
 [CommandListTag]
 $PoolTags[Filter.Alice.Icon] = 1
-$tag = $PoolTags->Match(ps-t0) ; 1 when ps-t0 matches Alice's filter, otherwise 0.
+; 1 when ps-t0 matches Alice's filter, otherwise 0.
+local $tag = $PoolTags->Match(ps-t0)
 ```
 
 ## Storing
@@ -99,7 +100,7 @@ $tag = $PoolTags->Match(ps-t0) ; 1 when ps-t0 matches Alice's filter, otherwise 
 
 Storing again under the same filter replaces the resource or the value and keeps the entry's position. Storing a resource loads nothing: the pool keeps a link to the custom resource, not a view of it.
 
-A key must be a filter with at least one `match_hash` or `match_dhash`, since a filter without them would match every resource. The filter can be declared later in the ini or in another file, with the same namespace rules as other filter references. The value of a resource entry must be a custom resource: `copy` and the other copy options are rejected, since there is nothing to copy at the time of storing.
+A key must be a filter with at least one `match_hash` or `match_dhash`, since a filter without them would match every resource. The filter can be declared later in the ini or in another file, with the same namespace rules as other filter references. The value of a resource entry must be a custom resource: `copy` and the other [copy options](../commands/copy.md#options) are rejected, since there is nothing to copy at the time of storing.
 
 ### Variables
 
@@ -160,7 +161,7 @@ These forms give a warning at load time and the line is skipped:
 * A filter key on a pool of another type. The warning says to add `pool_index_type = filter`.
 * A number key on a filter pool. The warning says to write `[Filter.Name]` as the key.
 * `Pool->Match(x)` as an indirect argument buffer.
-* `Pool[Filter.X] = copy ...` and any other copy option.
+* `Pool[Filter.X] = copy ...` and every other copy option except `ref`.
 * A key filter without `match_hash` or `match_dhash`.
 * `Pool->Match(x)` as a destination, or on a pool of another type.
 * `$Pool->Match(x)` as a destination, also of `Store` or a compound assignment. The warning says to write `$Pool[Filter.Name] = value`.

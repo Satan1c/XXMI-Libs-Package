@@ -83,7 +83,7 @@ This uses the sample keys. The sample sets `marking_mode = skip`, so the selecte
 4. If it does not, press `next_pixelshader` or `previous_pixelshader` (`NUMPAD2` or `NUMPAD1`) until it does.
 5. Press `mark_pixelshader` (`NUMPAD3`). The overlay confirms the copy with `hash ... copied to clipboard` when `clipboard` is set.
 6. Paste the clipboard into a text editor. The hash is 16 hex digits.
-7. Check `ShaderFixes` for the new files, which start with the same hash.
+7. Check `ShaderFixes` for the new file, whose name starts with the same hash.
 
 To find the object without skipping it, press `next_marking_mode` until the overlay shows `marking: pink`. The selected shader's draws then turn pink.
 
@@ -103,10 +103,11 @@ The sample sets `verbose_overlay = 1`. Its comment recommends the file route ove
 ## Output
 
 Marking writes into `ShaderFixes`, which is the `[Rendering] override_directory` folder.
+Each marked shader gets one shader file: `regex` is tried first, then `hlsl`, then `asm`.
 
 | File | Written by | Content |
 |------|------------|---------|
-| `<hash>-<type>.txt` | `asm` | The disassembly. When the shader was decompiled, the HLSL is in a comment block. |
+| `<hash>-<type>.txt` | `asm`, `regex` | The disassembly, patched when `regex` wrote it. HLSL that did not compile is added in a comment block. |
 | `<hash>-<type>_replace.txt` | `hlsl` | The decompiled HLSL, with the disassembly in a comment block. Reloaded by [Live reload](live-reload.md). |
 | `<hash>-<type>.jpg` | `mono_snapshot` | The back buffer screenshot. |
 
@@ -118,7 +119,6 @@ Example after marking one pixel shader with the default actions:
 
 ```text
 ShaderFixes/0123456789abcdef-ps_replace.txt
-ShaderFixes/0123456789abcdef-ps.txt
 ```
 
-The hash in these names is an example.
+The hash in this name is an example.

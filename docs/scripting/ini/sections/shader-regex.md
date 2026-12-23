@@ -104,11 +104,11 @@ ret\n
 - `ret\n` matches the first `ret` line.
 - The replacement writes red to `o0`, the first output register, and then puts `ret` back.
 
-Realistic: scale the output colour by the `x` IniParam, read from the IniParams texture.
+Realistic: scale the output colour by the `x0` IniParam, read from the IniParams texture. The [Shader Regex Patch](../../../guides/shader-regex-patch.md) guide builds the same patch step by step.
 
 ```ini
 [Constants]
-x = 0.5
+x0 = 0.5
 
 [ShaderRegexScaleByX]
 shader_model = ps_5_0
@@ -118,20 +118,22 @@ temps = tmp1
 dcl_resource_texture1d (float,float,float,float) t120
 
 [ShaderRegexScaleByX.Pattern]
+mov o0\.xyzw, (?P<colour>r\d+\.[xyzw]{4})\n
 ret\n
 
 [ShaderRegexScaleByX.Pattern.Replace]
 ld_indexable(texture1d)(float,float,float,float) ${tmp1}.x, l(0, 0, 0, 0), t120.xyzw\n
-mul o0.xyzw, o0.xyzw, ${tmp1}.xxxx\n
+mul o0.xyzw, ${colour}, ${tmp1}.xxxx\n
 ret\n
 ```
 
-- `[Constants] x = 0.5` sets the `x` IniParam to 0.5 when the config loads.
+- `[Constants] x0 = 0.5` sets the `x0` IniParam to 0.5 when the config loads.
 - `dcl_resource_texture1d` declares `t120`, the IniParams texture. The register follows `ini_params` in `[Rendering]` (default 120). IniParams is bound to that register for every shader stage.
-- `ld_indexable` reads texel 0 of `t120`. Its `.x` component holds the `x` IniParam, and the result goes to `tmp1`.
-- `mul` multiplies `o0` by the `x` value in place, so no `mov` is needed.
+- The pattern matches a copy to `o0` with a `ret` right after it. The `colour` group stores the source register.
+- `ld_indexable` reads texel 0 of `t120`. Its `.x` component holds the `x0` IniParam, and the result goes to `tmp1`.
+- `mul` writes the stored register, multiplied by `x0`, to `o0`. It replaces the `mov`, because a shader model 5 shader cannot read an output register such as `o0`.
 - `ret` ends the shader as before.
 
 `temps = tmp1` gives the group one temp register. With `dcl_temps 2` in the shader, `tmp1` is `r2`.
 
-This assumes the shader writes its colour to `o0` before the first `ret`. A shader with several `ret` lines changes only the first one.
+The pattern matches only a shader that copies a register to `o0` right before a `ret`. In a shader with several such places, only the first one changes.

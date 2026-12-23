@@ -79,6 +79,9 @@ transition = 500
 transition_type = cosine
 run = CommandListDayNight
 
+[CommandListDayNight]
+y = time
+
 [KeyLevelCycle]
 type = cycle
 key = F1
@@ -88,7 +91,7 @@ transition = 0, 250, 250
 wrap = false
 ```
 
-`KeyDayNight` fades `x` to 1.0 over 500 ms on each press, and back on the next press. `KeyLevelCycle` steps through `x` = 0, 1 and 2. `F2` steps back. `wrap = false` stops the cycle at the last step.
+`KeyDayNight` fades `x` to 1.0 over 500 ms on each press, and back on the next press. `CommandListDayNight` stores the time of the press that starts the fade in `y`. `KeyLevelCycle` steps through `x` = 0, 1 and 2. `F2` steps back. `wrap = false` stops the cycle at the last step.
 
 ## Preset
 

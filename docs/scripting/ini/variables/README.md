@@ -27,6 +27,34 @@ Variables can also be used in most part of section options, since XXMI DLL intro
 - Using a name that was never declared is an error: `Unknown variable: $x` inside a command list, or `Unknown global variable: $x` outside one.
 - In a namespaced INI file, `$name` reads the file's own global first, then the plain global with that name.
 
+### Variables of Another Namespace
+
+`$\namespace\name` reads or assigns a global that belongs to another namespace. A plain `$name` never finds it.
+
+The namespace of an included file is its path relative to the install folder, such as `Mods\MyMod\mod.ini`. A `namespace` line before the first section replaces it. See [Namespaces](../sections/file-structure.md#namespaces).
+
+This file declares the variable:
+
+```ini
+namespace = Mods\Shared
+
+[Constants]
+global $enabled = 1
+```
+
+Any other file can read and assign it:
+
+```ini
+[CommandListHideOnce]
+if $\Mods\Shared\enabled == 1
+    $\Mods\Shared\enabled = 0
+endif
+```
+
+- The case of the letters does not matter.
+- The first part of the namespace can hold any character. The parts after it can hold only letters, digits, `_` and `.`. If a folder or file name in the path has a space or a `-`, set a `namespace` without them.
+- If no loaded file declares the variable, the line is rejected.
+
 ## Reload and Persistence
 
 - Each config load declares the globals again and sets them from their initializers. Without an initializer, a global is `0`. A reload (`reload_config`, F10 in the default `d3dx.ini`) therefore resets every runtime change to a non-persistent global.
@@ -54,7 +82,8 @@ $x = $var + 1
 but cannot be assigned a new value after its declaration. An assignment fails and logs `Unable to assign value to <locked> variable: <token>`:
 
 ```ini
-$var = 1 ; Rejected with a warning
+; Rejected with a warning
+$var = 1
 ```
 
 A locked variable is useful when a value should be initialized once and then treated as read-only.

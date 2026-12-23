@@ -18,7 +18,7 @@ In a command list, `analyse_options` changes the options of the analysis in prog
 dump = dump_rt dds PoolFoo[$index]
 ```
 
-`dump` takes option words, then one resource target. The option words are the same as for `analyse_options`. The target must be a pool element or a pool range, such as `PoolFoo[$index]`. A whole pool is rejected. The target is parsed like other [resource targets](copy.md#targets).
+`dump` takes option words, then one resource target. The option words are the same as for `analyse_options`. The target can be any [resource target](copy.md#targets) that a copy source accepts: a slot such as `ps-t0`, a slot range, a custom resource, a pool element or a pool range. A whole pool is rejected.
 
 The file name contains `[section]-target`, with the target as written. Characters that are reserved in file names (`<>:"/\|?*`) become `_`. A pool range adds `-` and the index to the name. The name also starts with the draw call number and a dump counter, and ends with the resource hash when the resource has one.
 

@@ -16,6 +16,9 @@ A declaration with an illegal name logs an `Illegal Global Variable Name` warnin
 global $night_mode = 0
 global $fade_speed = 0.5
 run = CommandListSetup
+
+[CommandListSetup]
+x = $fade_speed
 ```
 
 ## Present
@@ -25,6 +28,9 @@ run = CommandListSetup
 ```ini
 [Present]
 run = CommandListPerFrame
+
+[CommandListPerFrame]
+y = time
 ```
 
 ## Clear sections
@@ -58,6 +64,14 @@ Realistic: a flag set by one key and read each frame.
 [Constants]
 global $hide_hud = 0
 
+[KeyHideHud]
+key = H
+type = toggle
+$hide_hud = 1
+
 [Present]
 run = CommandListHideHud
+
+[CommandListHideHud]
+x = $hide_hud
 ```

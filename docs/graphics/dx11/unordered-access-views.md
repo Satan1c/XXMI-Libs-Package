@@ -22,7 +22,7 @@ Bind the resource to a compute shader slot with `ref`:
 
 ```ini
 cs-u0 = ref ResourceCounter
-cs-u[0:3] = ref PoolAppendBuffers
+cs-u[0:3] = ref PoolAppendBuffers[0:3]
 ```
 
 Binding a `u` slot in a pixel shader follows the [shared output range](binding-slots.md#shared-output-range) rule.

@@ -7,7 +7,8 @@ No declaration is required beyond the `[Pool]` section itself:
 ```ini
 [PoolFoo]
 pool_size = 4
-pool_variable_default_value = 0 ; Optional, 0 is the default.
+; Optional, 0 is the default.
+pool_variable_default_value = 0
 ```
 
 ## Pool Variable Access
@@ -52,6 +53,9 @@ x = $PoolFoo[$index]
 When an unassigned UID is requested for a [FIFO-indexed](indexing.md#fifo-indexing) or [spatial](indexing.md#spatial-indexing) pool, `pool_variable_default_value` is returned and no element is allocated:
 
 ```ini
+[Constants]
+global $object_id = 1
+
 [PoolFooFIFO]
 pool_size = 4
 pool_index_type = fifo
@@ -99,7 +103,7 @@ $PoolFoo[$index] = $PoolBar[$index] * $scale
 
 For `fifo` and `spatial` pools, assigning a new key allocates an element, evicting the oldest one when the pool is full. See [FIFO Indexing → Assignment](indexing.md#assignment).
 
-The [`Store`](../commands/README.md#store) command writes its result to a pool variable the same way, which keeps a read-back value per object instead of in a single global:
+The [`Store`](../commands/state.md#store) command writes its result to a pool variable the same way, which keeps a read-back value per object instead of in a single global:
 
 ```ini
 Store = $PoolFoo[$object_id], vs-cb1, 4
@@ -147,7 +151,8 @@ The expression is evaluated once, before the range is resolved, and the result i
 
 ```ini
 $PoolFoo[0:3] = $PoolBar[4:7]
-$PoolFoo[1:4] = $PoolFoo[0:3] ; Overlapping ranges are copied correctly.
+; Overlapping ranges are copied correctly.
+$PoolFoo[1:4] = $PoolFoo[0:3]
 ```
 
 Both ranges must have the same size, otherwise the warning `Pool range sizes differ (<target size> vs <source size>)` is logged and nothing is copied. The source is read as a whole: the value is a single range, not a part of a larger expression, so `$PoolFoo[0:3] = $PoolBar[0:3] * 2` is an error. A range in any other form logs:
@@ -175,7 +180,8 @@ pool_index_type = static
 
 [CommandListFoo]
 $PoolFooStatic[0] = $PoolFooStatic[0] + 1
-$PoolFooStatic[-1] = 0 ; Wraps to element 3.
+; Wraps to element 3.
+$PoolFooStatic[-1] = 0
 ```
 
 ## Persistence
@@ -183,6 +189,9 @@ $PoolFooStatic[-1] = 0 ; Wraps to element 3.
 Set `pool_persist_variables = 1` to save the pool's variables to `d3dx_user.ini`, like `persist` global variables. Persistence is only available for `ring` pools:
 
 ```ini
+[Constants]
+global $active = 0
+
 [PoolSettings]
 pool_size = 8
 pool_persist_variables = 1
@@ -192,7 +201,8 @@ key = F5
 Run = CommandListToggle
 
 [CommandListToggle]
-$PoolSettings[$active] = 1 - $PoolSettings[$active] ; Saved across game restarts.
+; Saved across game restarts.
+$PoolSettings[$active] = 1 - $PoolSettings[$active]
 ```
 
 Only elements that have been initialized are saved. With the default `pool_lazy_initialization = 1`, a variable that has never been accessed is not written to the file. Set `pool_lazy_initialization = 0` to always save every element.
@@ -212,7 +222,8 @@ key = F6
 Run = CommandListCount
 
 [CommandListCount]
-$PoolCounter[0] = $PoolCounter[0] + 1 ; Element 0 starts at pool_variable_default_value (0).
+; Element 0 starts at pool_variable_default_value (0).
+$PoolCounter[0] = $PoolCounter[0] + 1
 ```
 
 Each press runs the command list, which adds 1 to element 0. Element 1 is not used.
@@ -225,11 +236,13 @@ Count how many times each object was drawn this frame, using a `fifo` pool keyed
 [PoolDrawCount]
 pool_size = 64
 pool_index_type = fifo
-pool_expiration_timeout_frames = 0 ; Forget objects that were not drawn this frame.
+; Forget objects that were not drawn this frame.
+pool_expiration_timeout_frames = 0
 
 [TextureOverrideObject]
 hash = 12345678
-$object_id = @vs-cb1 ; Identity of the per-object constant buffer.
+; Identity of the per-object constant buffer.
+local $object_id = @vs-cb1
 $PoolDrawCount[$object_id] = $PoolDrawCount[$object_id] + 1
 if $PoolDrawCount[$object_id] == 1
     ; First draw call of this object in the current frame
@@ -240,23 +253,32 @@ Each object gets its own counter. An object that is not drawn in a frame expires
 
 ### Pairing Variables With Resources
 
-Store a resource and a related value in the same element, for example the frame a resource was captured in. `$frame` is a global variable that your ini keeps up to date each frame; this example does not show how.
+Store a resource and a related value in the same element, for example the frame a resource was captured in. `[Present]` adds 1 to `$frame` each frame.
 
 ```ini
+[Constants]
+global $frame = 0
+
+[Present]
+$frame = $frame + 1
+
 [PoolHistory]
 pool_size = 2
-pool_element_type_switch_reset = 0 ; Keep both the resource and the variable.
+; Keep both the resource and the variable.
+pool_element_type_switch_reset = 0
 
 [TextureOverrideCSU0]
 hash = 12345678
 handling = skip
-Draw = from_caller ; Run the game's dispatch, then capture its output.
+; Run the game's dispatch, then capture its output.
+Draw = from_caller
 PoolHistory[$frame] = copy cs-u0
 $PoolHistory[$frame] = $frame
 
 [CommandListUseHistory]
 if $PoolHistory[$frame - 1] == $frame - 1
-    cs-t0 = ref PoolHistory[$frame - 1] ; Previous frame result is available.
+    ; Previous frame result is available.
+    cs-t0 = ref PoolHistory[$frame - 1]
 endif
 ```
 

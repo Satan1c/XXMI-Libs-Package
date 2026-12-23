@@ -50,6 +50,12 @@ run = CommandListHairFix
 hash = 1a2b3c4d
 allow_duplicate_hash = true
 run = CommandListHairExtra
+
+[CommandListHairFix]
+x = 1
+
+[CommandListHairExtra]
+y = 1
 ```
 
 Both sections set `allow_duplicate_hash = true`, so no warning is logged. Both `run` lines are added to the override, in file order. The second section does not set `filter_index`, so `filter_index` is reset to not set.

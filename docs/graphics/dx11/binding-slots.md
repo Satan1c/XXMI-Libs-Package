@@ -21,8 +21,10 @@ The depth target `od` has no number.
 A slot number outside its range is not accepted.
 
 ```ini
-ps-t127 = ref ResourceLast   ; last shader resource slot
-ps-t[0:3] = ref ResourceFoo  ; slots t0 to t3 with the same resource
+; last shader resource slot
+ps-t127 = ref ResourceLast
+; slots t0 to t3 with the same resource
+ps-t[0:3] = ref ResourceFoo
 ```
 
 ## D3D11 UAV limits

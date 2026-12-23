@@ -9,6 +9,9 @@ A `[Key*]` section names one or more keys and the values to apply.
 A section can set `x`, `y`, `z` or `w` (IniParam values) and `$name` variables.
 
 ```ini
+[Constants]
+global $my_named_variable = 0
+
 [KeyBasicExample]
 Key = z
 x = 0.98
@@ -59,6 +62,9 @@ A `[Preset*]` section sets values the same way as a `[Key*]` section.
 It reads `transition` and `release_transition`.
 
 ```ini
+[Constants]
+global $some_variable = 0
+
 [PresetExample]
 $some_variable = 1
 transition = 100

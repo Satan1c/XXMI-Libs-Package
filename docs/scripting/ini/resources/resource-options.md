@@ -40,7 +40,7 @@ The value is passed as the slot's `pUAVInitialCounts` entry. Unset, it stays `-1
 
 ```ini
 cs-u0 = ref ResourceAppendBuffer
-cs-u[0:3] = ref PoolAppendBuffers
+cs-u[0:3] = ref PoolAppendBuffers[0:3]
 ```
 
 Being declared on the resource, the count applies to every bind, so it cannot be varied per draw call. A bind skipped by `unless_null` does not apply it.

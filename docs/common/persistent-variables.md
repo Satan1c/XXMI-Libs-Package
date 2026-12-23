@@ -12,7 +12,7 @@ Declare the variable in `[Constants]` with the `persist` keyword:
 global persist $my_setting = 1
 ```
 
-The name is the variable name, including the `$`. The name is the key written to the user config file.
+The key written to the user config file is the variable name, including the `$`. For a variable declared in an included file, the key also holds the namespace of that file, in lower case: `$my_setting` in `Mods\MyMod\mod.ini` is saved as `$\mods\mymod\mod.ini\my_setting`.
 
 ## Storage
 
@@ -48,7 +48,7 @@ See [Live reload](live-reload.md) for the other reload keys.
 
 ## Example
 
-With these declarations in a mod:
+With these declarations in `Mods\MyMod\mod.ini`:
 
 ```ini
 [Constants]
@@ -58,7 +58,7 @@ global persist $camera_zoom = 0.75
 
 After the next save, `d3dx_user.ini` contains the current values:
 
-```ini
+```text
 ; AUTOMATICALLY GENERATED FILE - DO NOT EDIT
 ;
 ; 3DMigoto will overwrite this file whenever any persistent settings are
@@ -67,8 +67,8 @@ After the next save, `d3dx_user.ini` contains the current values:
 ; command list if you need to do any intialisation after this file is loaded.
 ;
 [Constants]
-$my_setting = 1
-$camera_zoom = 0.75
+$\mods\mymod\mod.ini\my_setting = 1
+$\mods\mymod\mod.ini\camera_zoom = 0.75
 ```
 
 The header says not to edit the file. Edits are lost at the next save, so change the value in the game or with a command instead.

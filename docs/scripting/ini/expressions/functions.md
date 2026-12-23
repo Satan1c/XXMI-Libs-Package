@@ -65,15 +65,26 @@ $offset = random(-10)
 
 ```ini
 [Constants]
-global $bits = countbits(5)       ; 2, since 5 is 101 in binary
-global $size = abs(-2.5)          ; 2.5
-global $sign = sign(-3)           ; -1
-global $ceiling = ceil(1.2)       ; 2
-global $floor = floor(1.8)        ; 1
-global $truncated = trunc(-1.8)   ; -1
-global $fraction = frac(1.25)     ; 0.25
-global $root = sqrt(16)           ; 4
-global $level = saturate(1.5)     ; 1
-global $power = exp2(3)           ; 8
-global $log = log2(8)             ; 3
+; 5 is 101 in binary, so $bits is 2.
+global $bits = countbits(5)
+; $size is 2.5.
+global $size = abs(-2.5)
+; $sign is -1.
+global $sign = sign(-3)
+; $ceiling is 2.
+global $ceiling = ceil(1.2)
+; $floor is 1.
+global $floor = floor(1.8)
+; $truncated is -1.
+global $truncated = trunc(-1.8)
+; $fraction is 0.25.
+global $fraction = frac(1.25)
+; $root is 4.
+global $root = sqrt(16)
+; $level is 1.
+global $level = saturate(1.5)
+; $power is 8.
+global $power = exp2(3)
+; $log is 3.
+global $log = log2(8)
 ```

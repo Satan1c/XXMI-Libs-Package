@@ -2,7 +2,7 @@
 
 ## Copy Syntax
 
-A copy line assigns a source to a target. The source is a resource target, a custom resource or a command list reference. Options can appear before the source:
+A copy line assigns a source to a target. The source is a resource target, a custom resource or a command list reference. Options can appear before or after the source:
 
 ```ini
 ps-t0 = ResourceFoo
@@ -41,7 +41,10 @@ The rows apply from top to bottom. The first row that matches sets the type.
 | `raw` | Forces a raw view. |
 | `mono` | Accepted by the parser, but has no effect on resource copies. Filter pool stores reject it. |
 
-Filter pool stores reject `copy`, `copy_desc`, `unless_null`, `mono`, `set_viewport`, `no_view_cache` and `raw`.
+The options also work when either side is a pool element or a pool range. The exceptions are:
+
+- A store into a [filter pool](../pools/filter-pools.md#storing), such as `PoolIcons[Filter.Name] = ref ResourceFoo`, rejects `copy`, `copy_desc`, `unless_null`, `mono`, `set_viewport`, `no_view_cache` and `raw`.
+- An assignment between [whole pools](../pools/pool-operations.md) takes only `ref` or `copy_desc`.
 
 Unknown words are skipped and the line still applies. The parser warns about each unknown word except the first and the last, then logs `Resource copy source contains invalid options`.
 
@@ -89,6 +92,8 @@ A resource target can read a member with `->`, such as `ResourceFoo->width`. The
 This shader section copies `ps-t0` into a custom resource before the draw, then binds the copy to `ps-t1`:
 
 ```ini
+[ResourceBlurSource]
+
 [ShaderOverrideBlur]
 hash = 2222bbbb3333cccc
 ResourceBlurSource = copy ps-t0

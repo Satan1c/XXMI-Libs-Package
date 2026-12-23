@@ -3,9 +3,12 @@
 Stream output targets are addressed as `so0` to `so3`, the four slots D3D11 provides. They are the buffers the geometry (or vertex) shader stage writes its output into, which makes them the way to capture geometry the GPU has already transformed.
 
 ```ini
-so0 = ref ResourceSkinned      ; bind a buffer as the stream output target
-so0 = null                     ; unbind the slot
-ResourceCopy = ref so0         ; read whatever the game currently has bound
+; bind a buffer as the stream output target
+so0 = ref ResourceSkinned
+; unbind the slot
+so0 = null
+; read whatever the game currently has bound
+ResourceCopy = ref so0
 ```
 
 ## Bind Flags

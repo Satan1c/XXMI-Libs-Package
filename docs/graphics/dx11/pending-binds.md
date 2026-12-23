@@ -7,6 +7,12 @@ Shader resource (`t`) and constant buffer (`cb`) binds made by INI commands are 
 Binding the same slot twice in one run sends only the second bind to Direct3D 11:
 
 ```ini
+[ResourceFirst]
+filename = First.dds
+
+[ResourceSecond]
+filename = Second.dds
+
 [CommandListBindTwice]
 ps-t0 = ref ResourceFirst
 ps-t0 = ref ResourceSecond

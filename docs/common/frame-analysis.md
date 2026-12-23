@@ -94,6 +94,9 @@ analyse_options = dump_tex dds
 
 The hash in this example is a placeholder.
 
+The dumps of a draw run after its `post` commands. They miss a resource that a command list binds only for the draw and unbinds in `post`.
+Use the [`dump`](../scripting/ini/commands/debug.md#dump) command in the command list to write such a resource.
+
 ## Output
 
 Each analysis writes a folder named `FrameAnalysis-YYYY-MM-DD-HHMMSS` in the DLL directory.

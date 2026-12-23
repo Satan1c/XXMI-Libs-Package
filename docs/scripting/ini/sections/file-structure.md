@@ -28,14 +28,14 @@ hash = 0123abcd
 
 Lines before the first section can set two keys:
 
-- `condition = expression`: evaluated when the file loads. When the expression is false, the rest of the file is not read.
+- `condition = expression`: evaluated when the file loads. When the expression is false, the rest of the file is not read. The expression can hold only constants, such as `0` or `1`. With a variable or another value that is known only at run time, the parser logs a warning and does not read the rest of the file.
 - `namespace = name`: sets the namespace for the file's sections, replacing the path-based default described below.
 
 Any other line before the first section logs an `Entry outside of section` warning.
 
 ```ini
 namespace = MyMod
-condition = $enable_mod
+condition = 1
 
 [TextureOverrideExample]
 hash = 0123abcd
@@ -62,12 +62,12 @@ Minimal:
 hash = 0123abcd
 ```
 
-Realistic: a mod file that is only read when a condition holds, under a fixed namespace.
+Realistic: a mod file with a fixed namespace. Change `condition` to `0` to turn the whole file off.
 
 ```ini
 ; MyMod/MyMod.ini
 namespace = MyMod
-condition = $enable_mod
+condition = 1
 
 [TextureOverrideHair]
 hash = 5f0a3c21

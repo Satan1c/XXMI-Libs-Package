@@ -80,6 +80,7 @@ A modded draw often needs several textures replaced, such as diffuse, normal, an
 Assign a separate Filter to each replacement:
 
 ```ini
+[CommandListDrawBody]
 ps-t[FilterDiffuse] = ref ResourceDiffuse
 ps-t[FilterNormalMap] = ref ResourceNormalMap
 DrawIndexed = 1000, 0, 0
@@ -121,6 +122,8 @@ DrawIndexed = 1000, 1000, 0
 
 Each assignment matches against the original texture stored in the [initial texture snapshot](#capturing-the-initial-texture-snapshot), rather than against a texture installed by a previous assignment.
 
+The snapshot lasts for one draw call of the game, so this holds for every INI draw that runs during that call. The first Filter-based assignment in the next draw call of the game captures the current `ps-t` bindings again. If a replacement is still bound then, Filters match against the replacement and not the original texture. [Restore the snapshot](#restoring-the-initial-texture-snapshot) before the draw call ends to avoid this.
+
 To prevent weaker matches from overriding better ones, the implementation tracks the best match accepted for each slot during the current draw. A replacement is applied only when both conditions are met:
 
 1. Its similarity ties the Filter's best match across all eligible slots for the current assignment.
@@ -149,7 +152,7 @@ ps-t[FilterNormalMap] = ref ResourceNormalMap
 DrawIndexed = 1000, 0, 0
 ```
 
-A snapshot can be captured only once for a given draw call. Further `SnapshotInitialTextures` calls during that draw call are ignored.
+A snapshot can be captured only once for a given draw call of the game. Further `SnapshotInitialTextures` calls during that draw call are ignored.
 
 Some model importers and mod INI templates manage snapshot capture automatically. Check their command lists before adding an explicit snapshot:
 
@@ -158,7 +161,7 @@ Some model importers and mod INI templates manage snapshot capture automatically
 
 ### Restoring the Initial Texture Snapshot
 
-Use `Run = RestoreInitialTextures` to restore the `ps-t` bindings saved in the snapshot. A restore works only in the draw call that captured the snapshot. A restore that runs after a draw call clears the snapshot without restoring anything.
+Use `Run = RestoreInitialTextures` to restore the `ps-t` bindings saved in the snapshot. A restore works only in the draw call of the game that captured the snapshot, including its `post` commands. A restore in a later draw call clears the snapshot without restoring anything.
 
 ```ini
 Run = SnapshotInitialTextures

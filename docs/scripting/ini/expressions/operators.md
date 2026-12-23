@@ -69,9 +69,12 @@ The following bitwise operators are supported:
 Any binary operator can be combined with `=` to apply it to the current value of the target:
 
 ```ini
-$x += 1      ; $x = ($x) + (1)
-$x *= 2 + 3  ; $x = ($x) * (2 + 3)
-x0 |= 4      ; x0 = (x0) | (4)
+; Same as $x = ($x) + (1)
+$x += 1
+; Same as $x = ($x) * (2 + 3)
+$x *= 2 + 3
+; Same as x0 = (x0) | (4)
+x0 |= 4
 ```
 
 Supported operators: `+=`, `-=`, `*=`, `/=`, `//=`, `%=`, `**=`, `<<=`, `>>=`, `&=`, `|=`, `^=`, `&&=` and `||=`.

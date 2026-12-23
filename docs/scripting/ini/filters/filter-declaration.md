@@ -84,6 +84,9 @@ filter_index = 3
 A resource target such as `ps-t0` in a condition gives the value:
 
 ```ini
+[ResourceEyesHighRes]
+filename = EyesHighRes.dds
+
 [CommandListEyes]
 if ps-t0 == 3
     ps-t0 = ref ResourceEyesHighRes

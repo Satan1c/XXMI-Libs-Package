@@ -62,6 +62,9 @@ Each sounding voice costs a resample and a mix on the audio thread, so hundreds 
 ## Playing and Stopping
 
 ```ini
+[SoundMap]
+filename = map.wav
+
 [KeyPlay]
 key = p
 Run = CommandListPlay
@@ -73,7 +76,8 @@ Play = SoundMap
 `Play` optionally takes a second argument, an expression giving where in the sound to begin, in milliseconds:
 
 ```ini
-Play = SoundMap, 500          ; Half a second in
+; Half a second in
+Play = SoundMap, 500
 Play = SoundMap, $resume_at
 ```
 
@@ -103,7 +107,7 @@ A declared sound answers for its own state through `->`, which makes it a clock 
 
 ```ini
 [CommandListBeat]
-$beat = SoundMap->Position / 500
+local $beat = SoundMap->Position / 500
 if SoundMap->Playing && SoundMap->Position > SoundMap->Length - 2000
     ; Two seconds left
 endif

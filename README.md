@@ -19,8 +19,6 @@ XXMI DLL significantly extends the original 3DMigoto INI scripting system with n
 - **Filters:** Content-based texture identification and replacement using dHash, configurable confidence and format restrictions.
 - **Input Layouts:** Vertex element format and offset overrides.
 
-**Documentation:** [Expressions](docs/scripting/ini/expressions/README.md) · [Variables](docs/scripting/ini/variables/README.md) · [Commands](docs/scripting/ini/commands/README.md) · [Command Lists](docs/scripting/ini/command-lists/README.md) · [Runtime Parameters](docs/scripting/ini/parameters/README.md) · [Resources](docs/scripting/ini/resources/README.md) · [Input Layouts](docs/scripting/ini/input-layouts/README.md) · [Filters](docs/scripting/ini/filters/README.md) · [Pools](docs/scripting/ini/pools/README.md) · [Examples](docs/scripting/ini/examples/README.md)
-
 ## Runtime and Compatibility
 
 - Optimized rendering pipeline and resource management.
@@ -40,7 +38,7 @@ XXMI DLL significantly extends the original 3DMigoto INI scripting system with n
 - [Getting started](docs/guides/getting-started.md): build a first mod.
 - [Examples](docs/scripting/ini/examples/README.md): practical INI scripts that combine several features.
 - [Settings reference](docs/common/settings/README.md): the keys in `d3dx.ini`.
-- [INI language](docs/scripting/ini/README.md): sections, commands, expressions, resources and pools.
+- [INI language](docs/scripting/ini/README.md): [Sections](docs/scripting/ini/sections/README.md), [Expressions](docs/scripting/ini/expressions/README.md), [Variables](docs/scripting/ini/variables/README.md), [Commands](docs/scripting/ini/commands/README.md), [Command Lists](docs/scripting/ini/command-lists/README.md), [Runtime Parameters](docs/scripting/ini/parameters/README.md), [Resources](docs/scripting/ini/resources/README.md), [Input Layouts](docs/scripting/ini/input-layouts/README.md), [Filters](docs/scripting/ini/filters/README.md) and [Pools](docs/scripting/ini/pools/README.md).
 - [DirectX 11](docs/graphics/dx11/README.md): shaders, resource binds and the loader.
 
 ## Building from Source
