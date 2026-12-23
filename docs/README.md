@@ -4,7 +4,7 @@
 
 - New modder: [Getting started](guides/getting-started.md), then the [guides](guides/README.md) in order and the [examples](scripting/ini/examples/README.md).
 - Looking up a key or command: [Commands](scripting/ini/commands/README.md), [Expressions](scripting/ini/expressions/README.md), [Settings](common/settings/README.md). Old or removed lines are in [Deprecated](scripting/ini/deprecated.md).
-- Fixing a broken mod: [Debug a mod](guides/debug-a-mod.md), [Logging](common/logging.md) and [Hunting](common/hunting.md).
+- Fixing a broken mod: [Debug a mod](guides/debug-a-mod.md), [Logging](common/logging.md), [Hunting](common/hunting.md) and the [troubleshooting](common/troubleshooting/error-messages.md) pages.
 - Launcher author: [Loading](common/loading.md), [Configuration](common/configuration.md) and [Loader exports](graphics/dx11/loader-exports.md).
 
 ## Guides
@@ -76,6 +76,7 @@ Settings and behavior that apply to every graphics API.
 - [loading.md](common/loading.md): startup order, the proxy DLL and the loader.
 - [logging.md](common/logging.md): the log file and its levels.
 - [key-bindings.md](common/key-bindings.md): `[Key*]` and `[Preset*]` sections.
+- [troubleshooting/error-messages.md](common/troubleshooting/error-messages.md): Windows error codes in messages.
 
 ## INI language
 

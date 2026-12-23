@@ -57,6 +57,8 @@ unbuffered = 1
 ## Common messages
 
 These messages come from hunting, frame analysis, reload and user settings.
+Windows error codes in messages are listed in [Error codes](troubleshooting/error-messages.md).
+
 | Message | Cause | Fix |
 |---------|-------|-----|
 | `Frame Analysis Context is missing: Restart the game with hunting enabled` | The device context was created without frame analysis support. `hunting = 0` does not cause this, because it is read as soft disabled. | Restart the game. |
