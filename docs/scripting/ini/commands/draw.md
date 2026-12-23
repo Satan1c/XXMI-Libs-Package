@@ -37,6 +37,8 @@ The buffer is the first comma-separated item and must be a resource target, such
 DrawInstancedIndirect = ResourceArgs, 16
 ```
 
+The line is rejected with a warning if a line parsed before it binds the same custom resource to a constant buffer slot by reference, such as `vs-cb0 = ResourceArgs`. The `bind_flags` key of the `[Resource]` section does not count.
+
 ## Keyword Values
 
 These values are accepted only as the whole value of the key. The game's own draw call still runs after the pre list unless [`handling = skip`](handling.md) is set, so use that line with `handling = skip` to replace it:
