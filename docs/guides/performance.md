@@ -41,7 +41,7 @@ A large time with a count of 1 means one run is expensive.
 5. Look up the operation in [What Each Operation Costs](#what-each-operation-costs).
 
 A GPU readback shows up as CPU time of the line that does it, because the line waits for the GPU.
-[Diagnostics](../common/diagnostics.md) describes the monitor keys and views.
+[Diagnostics](../common/diagnostics.md) covers the Map/Unmap rows and reload timings.
 
 ## How Often Your Lines Run
 

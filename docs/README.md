@@ -64,7 +64,7 @@ Day-to-day tasks while a mod runs.
 - [hunting.md](common/hunting.md): step through the shaders and buffers of a scene and mark one.
 - [frame-analysis.md](common/frame-analysis.md): write the resources of one frame to disk.
 - [live-reload.md](common/live-reload.md): apply config and shader changes while the game runs.
-- [diagnostics.md](common/diagnostics.md): the performance monitor.
+- [diagnostics.md](common/diagnostics.md): timing output for config reloads and frames.
 - [persistent-variables.md](common/persistent-variables.md): keep a variable across game restarts.
 
 ## Common
