@@ -143,7 +143,7 @@ When several entries match, the entry is chosen by these rules in order:
 
 1. The higher `match_priority` of the filter.
 2. An exact `match_hash` over a `match_dhash` match.
-3. The smaller dhash distance.
+3. The smaller dHash distance.
 4. The entry stored first.
 
 Rule 1 comes first to be consistent with TextureOverride sections, which also sort by priority before anything else.
@@ -152,7 +152,7 @@ Resources and variables compete in the same list: `Pool->Match(x)` and `$Pool->M
 
 ### Cost
 
-Entries with a `match_hash` are found by binary search in a sorted hash index. The others are checked in order, cheapest options first, and the dhash of the operand is calculated at most once per `Match`. Adding or removing an entry rebuilds the index. Storing again under a filter that already has an entry does not. After any filter is reassigned, whether it is a key or not, the next `Match` rebuilds it.
+Entries with a `match_hash` are found by binary search in a sorted hash index. The others are checked in order, cheapest options first, and the dHash of the operand is calculated at most once per `Match`. Adding or removing an entry rebuilds the index. Storing again under a filter that already has an entry does not. After any filter is reassigned, whether it is a key or not, the next `Match` rebuilds it.
 
 ## Rejected
 
