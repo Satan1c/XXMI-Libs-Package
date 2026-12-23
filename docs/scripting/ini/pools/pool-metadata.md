@@ -108,7 +108,7 @@ Returns the frame of the last update of the pool element that the bracket value 
 
 It returns `-1` when there is no frame to return:
 
-* The element was never written, or it expired.
+* The element was never written, it expired, or `PoolFoo = null` cleared the pool.
 * The key of a `fifo` or `spatial` pool is not assigned to any element.
 * The pool has no expiration.
 * The target is not a pool element, e.g. `ResourceFoo->LastFrame`.
@@ -134,8 +134,6 @@ endif
 ```
 
 > With `pool_expiration_refresh_on_read = 1`, reading `LastFrame` is itself an update, so an element always returns the current frame.
-
-> In a `static` pool, an assignment to a single element, e.g. `PoolFoo[0] = ref ps-t0`, records its frame only when the config is loaded.
 
 ### `Size`
 
