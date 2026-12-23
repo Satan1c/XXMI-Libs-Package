@@ -225,9 +225,19 @@ static void TestMatchTakesTheSlot()
 	EXPECT_EQ(f.factory.copies.size(), 1u);
 
 	const ParsedResourceTarget &src = f.factory.copies[0].src;
-	EXPECT_TRUE(src.spec.game_binding);
+	EXPECT_TRUE(src.spec.IsGameBindingMatch());
 	EXPECT_TRUE(src.member_args[0].match != nullptr);
 	EXPECT_TRUE(f.env.warnings.empty());
+}
+
+static void TestMatchedSlotNeedsOneDestination()
+{
+	for (const wchar_t *destination : { L"ps-t[filtera]", L"ps-t[0:2]", L"poolfoo[0:2]" }) {
+		Fixture f;
+
+		EXPECT_FALSE(f.Copy(destination, L"ref src-ps-t0->match(filterb)"));
+		EXPECT_TRUE(f.Warned(L"src-<slot>->Match(x) cannot be assigned to a slot filter or a range"));
+	}
 }
 
 static void TestPoolMatchComparesTheGameBinding()
@@ -370,6 +380,7 @@ int main()
 
 	TestMatchChecksTheSlot();
 	TestMatchTakesTheSlot();
+	TestMatchedSlotNeedsOneDestination();
 	TestPoolMatchComparesTheGameBinding();
 
 	TestSourceOfEveryCommand();

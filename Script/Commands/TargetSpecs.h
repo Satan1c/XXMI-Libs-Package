@@ -244,6 +244,12 @@ struct ResourceTargetSpec {
 		return evaluation_mode == ResourceCopyTargetEvaluationMode::SLOT_RANGE
 			|| evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE;
 	}
+
+	// src-ps-t0->Match(x) as a source: the slot is only taken when it matches.
+	bool IsGameBindingMatch() const
+	{
+		return game_binding && evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE_MATCH;
+	}
 };
 
 // What two reads have to agree on to be reading the same pipeline slot.

@@ -283,13 +283,13 @@ bool CanAssignToPool(const DirectiveLine &line, const ParsedResourceTarget &dst)
 // A matched resource is only known when the line runs, which a slot filter or a range cannot wait for.
 bool CanTakeMatchedSource(const DirectiveLine &line, const ParsedResourceTarget &dst, const ParsedResourceTarget &src)
 {
-	if (!src.spec.pool_match)
+	if (!src.spec.pool_match && !src.spec.IsGameBindingMatch())
 		return true;
 
 	if (dst.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::SLOT_FILTER && !IsSlotRange(dst) && !IsPoolRange(dst))
 		return true;
 
-	return WarnOnLine(line, { L"Pool->Match(x) cannot be assigned to a slot filter or a range: assign it to one slot or resource" });
+	return WarnOnLine(line, { src.spec.pool_match ? L"Pool->Match(x)" : L"src-<slot>->Match(x)", L" cannot be assigned to a slot filter or a range: assign it to one slot or resource" });
 }
 
 // A filter pool has no elements to copy a resource into: its entries are stored one filter at a time.

@@ -576,6 +576,11 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 		return;
 	}
 
+	if (src.spec.IsGameBindingMatch() && !src.GetResourceMatch(state)) {
+		COMMAND_LIST_LOG(state, "  the game's resource does not match, nothing assigned\n");
+		return;
+	}
+
 	ResourceCopyInfo src_info;
 
 	src_info.resource = src.GetResource(state, &src_info, (options & ResourceCopyOptions::REFERENCE) ? &dst : nullptr, matched);
