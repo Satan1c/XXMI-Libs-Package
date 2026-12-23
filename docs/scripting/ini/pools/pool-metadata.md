@@ -5,6 +5,23 @@ Pool metadata can be accessed using two operators:
 * `@` returns the identity of a pool or resolved pool resource.
 * `->` returns attributes. Two of them are pool-specific: `->Index` of a pool element and `->Size` of a pool. All other [resource attributes](../resources/resource-metadata.md), such as `->Stride` or `->Format`, work on a pool element exactly as on a custom resource.
 
+## Evaluation Modes
+
+These forms of a pool target are accepted in the destination or source of an assignment. Each one resolves to a different value.
+
+| Form | Result | Missing entry | Example |
+| --- | --- | --- | --- |
+| `@PoolFoo` | Identity of the pool | Not applicable | `$pool_id = @PoolFoo` |
+| `PoolFoo->Size` | Configured pool size | Not applicable | `$size = PoolFoo->Size` |
+| `PoolFoo[$index]->Index` | Element index. For `fifo` and `spatial`, the element the key is assigned to | `-1` for an unassigned `fifo` or `spatial` key, nothing is allocated | `$index = PoolFooFIFO[$uid]->Index` |
+| `PoolFoo[$index]` | Resource of the element | `fifo` and `spatial`: the template resource, nothing is allocated | `vs-cb0 = ref PoolFoo[$index]` |
+| `$PoolFoo[$index]` | Variable of the element | `fifo` and `spatial`: `pool_variable_default_value`, nothing is allocated | `$x = $PoolFoo[$index]` |
+| `PoolFoo[*]` | Resources of all elements, assignment target only | Not applicable | `PoolFoo[*] = null` |
+| `$PoolFoo[*]` | Variables of all elements, assignment target only | Not applicable | `$PoolFoo[*] = 0` |
+| `PoolFoo[a:b]` | Resources of elements `a` to `b`, both included | Not applicable | `PoolFoo[0:3] = ref ps-t[0:3]` |
+
+`PoolFoo[*]`, `$PoolFoo[*]` and `PoolFoo[a:b]` are covered in [Variables](variables.md#full-range-operations) and [Pool Resource Ranges](resources.md#pool-resource-ranges).
+
 ## Pool Resource Identity (`@`)
 
 When used with a pool resource, `@` returns an identity value for the resolved resource.
@@ -48,7 +65,8 @@ Returns the index of the pool element that the bracket value resolves to.
 For Ring-indexed pools, this is the normalized index. For a pool with a size of `4`:
 
 ```ini
-$index = PoolFoo[7]->Index ; Returns 3.
+; Returns 3.
+$index = PoolFoo[7]->Index
 ```
 
 For FIFO-indexed pools, this is the element currently assigned to the specified UID:
@@ -86,7 +104,8 @@ When applied directly to a pool, `Size` returns the configured pool capacity.
 For `[PoolFoo]` with `pool_size = 4`:
 
 ```ini
-$pool_size = PoolFoo->Size ; Returns 4.
+; Returns 4.
+$pool_size = PoolFoo->Size
 ```
 
 For a [proxy](pool-operations.md#pool-reference) pool, the size of the pool it resolves to is returned.

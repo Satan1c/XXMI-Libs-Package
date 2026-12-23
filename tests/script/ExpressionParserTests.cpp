@@ -8,6 +8,59 @@
 
 using namespace xxmi;
 
+namespace {
+
+struct OutOfRangeLiteral { const wchar_t *text; bool zero; bool negative; };
+
+void expect_out_of_range(const OutOfRangeLiteral &literal, const float value)
+{
+	EXPECT_TRUE(literal.zero ? value == 0.0f : std::isinf(value));
+	EXPECT_EQ(std::signbit(value), literal.negative);
+}
+
+// Underflow is a signed zero and overflow is infinity, in decimal and hex,
+// including exponents too large for any integer type:
+void test_out_of_range_literals()
+{
+	static constexpr OutOfRangeLiteral literals[] = {
+		{.text = L"1e-50", .zero = true, .negative = false},
+		{.text = L"-1e-50", .zero = true, .negative = true},
+		{.text = L"0x1p-200", .zero = true, .negative = false},
+		{.text = L"1e-99999999999999999999", .zero = true, .negative = false},
+		{.text = L"1e99999999999999999999", .zero = false, .negative = false},
+		{.text = L"-1e50", .zero = false, .negative = true},
+		{.text = L"0x1p+200", .zero = false, .negative = false},
+	};
+
+	for (const OutOfRangeLiteral &literal : literals) {
+		const std::wstring text = literal.text;
+		float value;
+		std::size_t length;
+
+		EXPECT_TRUE(TryParseFloatLiteral(text, value));
+		expect_out_of_range(literal, value);
+
+		EXPECT_TRUE(ParseFloatToken(text, value, length));
+		expect_out_of_range(literal, value);
+		EXPECT_EQ(length, text.size());
+	}
+}
+
+// A mantissa too long for the from_chars fast path, offset by its exponent:
+void test_long_mantissas()
+{
+	const std::wstring leading_zeros = L"0." + std::wstring(80, L'0') + L"1e+";
+	float value;
+
+	EXPECT_TRUE(TryParseFloatLiteral(leading_zeros + L"30", value));
+	EXPECT_TRUE(value == 0.0f);
+
+	EXPECT_TRUE(TryParseFloatLiteral(leading_zeros + L"130", value));
+	EXPECT_TRUE(std::isinf(value));
+}
+
+}
+
 int main()
 {
 	float value;
@@ -20,6 +73,9 @@ int main()
 	EXPECT_TRUE(value == 0.0f);
 	EXPECT_TRUE(ParseFloatToken(L"5e-324", value, length));
 	EXPECT_TRUE(value == 0.0f);
+
+	test_out_of_range_literals();
+	test_long_mantissas();
 
 	// Infinity/NaN tokens are rejected by BOTH entry points:
 	EXPECT_FALSE(ParseFloatToken(L"#INF", value, length));
