@@ -426,6 +426,11 @@ void ResourceCopyTarget::StoreInCustomResource(CommandListState *state, const Re
 	}
 }
 
+bool ResourceCopyTarget::IsReadOnlyThis(const CommandListState *state) const
+{
+	return spec.type == ResourceCopyTargetType::THIS_RESOURCE && state->this_target && state->this_target->spec.game_binding;
+}
+
 void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopyInfo &binding)
 {
 	ID3D11DeviceContext1 *mOrigContext1 = state->mOrigContext1;
@@ -527,7 +532,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		break;
 
 	case ResourceCopyTargetType::THIS_RESOURCE:
-		if (state->this_target && state->this_target->spec.game_binding) {
+		if (IsReadOnlyThis(state)) {
 			COMMAND_LIST_LOG(state, "  \"this\" is a src- slot, which is read-only\n");
 			return;
 		}

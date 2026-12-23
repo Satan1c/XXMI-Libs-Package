@@ -58,7 +58,7 @@ local $bytes = src-vb0->Size
 
 Vertex and index buffers keep the stride, format and offset the game bound them with. Constant buffers keep the range given to `XXSetConstantBuffers1`.
 
-It is read-only. `src-ps-t0 = ...` and `Clear = src-ps-t0` give a warning when the ini loads, and the line is skipped. Inside a section run by `CheckTextureOverride = src-ps-t0`, `this` is the game's resource and an assignment to `this` does nothing: assign to the slot by name instead.
+It is read-only. `src-ps-t0 = ...` and `Clear = src-ps-t0` give a warning when the ini loads, and the line is skipped. Inside a section run by `CheckTextureOverride = src-ps-t0`, `this` is the game's resource and an assignment to `this` does nothing except give a warning the first time the line runs: assign to the slot by name instead.
 
 ## Empty Slots
 
