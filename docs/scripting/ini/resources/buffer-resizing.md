@@ -28,7 +28,7 @@ Specifies the size of a single vertex data, in bytes.
 
 **Required** when using `override_vertex_count`. The resulting buffer size is calculated as:
 
-```ini
+```text
 Buffer ByteWidth = override_vertex_count * override_byte_stride
 ```
 
@@ -42,7 +42,7 @@ Use this when the actual buffer layout has a different structure stride from the
 
 When specified, the UAV element count is calculated as:
 
-```ini
+```text
 UAV NumElements = Buffer ByteWidth / uav_byte_stride
 ```
 
