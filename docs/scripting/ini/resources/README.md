@@ -2,8 +2,13 @@
 
 **XXMI DLL** extends 3DMigoto resource handling with additional metadata access and support for working with buffer regions.
 
+## When to Use
+
+Use a Resource section to bind a replacement buffer or texture in place of one the game uses, or to create a buffer or texture the game does not have. The section declares the resource, and command lists bind it by name.
+
 ## Topics
 
+* [Resource Declaration](resource-declaration.md) - the keys of a `[Resource*]` section: type, format, filename, initial data, flags and sizes
 * [Resource Options](resource-options.md) — color space override
 * [Resource Metadata](resource-metadata.md) — resource identity and attributes such as size, stride, offset, region and spatial hashes
 * [Resource Regions](resource-regions.md) — existing buffer regions and explicit regions for `copy` and `ref` operations

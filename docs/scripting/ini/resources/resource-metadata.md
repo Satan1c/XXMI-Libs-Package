@@ -56,7 +56,7 @@ For constant buffers, index buffers, and vertex buffers, the offset is derived f
 
 ```ini
 $offset = vs-cb0->Offset
-$offset = ib0->Offset
+$offset = ib->Offset
 $offset = vb0->Offset
 ```
 
@@ -131,10 +131,13 @@ pool_size = 2
 type = Buffer
 format = R32_FLOAT
 
+[CommandListReadStride]
 PoolFoo[0] = copy ResourceBar
 
-$bar_stride = PoolFoo[0]->SourceStride ; 42
-$foo_stride = PoolFoo[0]->Stride       ; 4
+; Returns 42.
+local $bar_stride = PoolFoo[0]->SourceStride
+; Returns 4, the size of R32_FLOAT.
+local $foo_stride = PoolFoo[0]->Stride
 ```
 
 Pipeline slots, such as `vb0`, are not supported by `SourceStride`.
@@ -147,23 +150,25 @@ Returns a hash of the buffer contents in the specified region.
 * `$byte_size` — size of the region in bytes. A region past the end of the buffer is truncated.
 
 ```ini
-$object_id = vs-cb1->HashRegion(0, 64) ; Hash of the first 64 bytes visible to the shader.
+; Hash of the first 64 bytes visible to the shader.
+$object_id = vs-cb1->HashRegion(0, 64)
 ```
 
 The value is a CRC32C of the data encoded as a 30-bit float, so it fits an INI variable and can be compared or used as a [FIFO pool](../pools/indexing.md#fifo-indexing) key. It is derived from the data itself, unlike the [resource identity](#resource-identity-), so equal data in different buffers produces the same hash.
 
-Hashing requires a CPU-side copy of the buffer contents, so the buffer type has to be listed in `cache_resource_data` in the `[Rendering]` section. Hashing a buffer of a type that is not cached returns an [error value](#error-values).
+Hashing requires a CPU-side copy of the buffer contents, so the buffer type has to be listed in `cache_resource_data` in the `[Rendering]` section. Hashing a buffer of a type that is not cached returns an [error value](#error-values). A buffer of a cached type that has no CPU copy yet is read from the GPU, which stalls the GPU. A custom resource with no CPU copy returns the error value without a GPU read.
 
 ```ini
 [Rendering]
-cache_resource_data = constant_buffer ; Any of vertex_buffer, index_buffer, constant_buffer, shader_resource and unordered_access, or all, or none.
+; Any of vertex_buffer, index_buffer, constant_buffer, shader_resource and unordered_access, or all, or none.
+cache_resource_data = constant_buffer
 ```
 
 Cached data is captured when the game writes the buffer through a `Map` that discards or reads and writes, and a `CopySubresourceRegion` from a cached buffer carries its data over. `UpdateSubresource` and `CopyResource` drop the copy instead. The hash of a region is then computed once per data change. A pipeline buffer with no copy, such as one the GPU wrote, is read back when it is next hashed, which stalls the pipeline. [Resource Data Cache](../../../graphics/dx11/resource-data-cache.md#copy-updates) lists every case.
 
 A buffer is cached when any of its bind flags is listed. `shader_resource` and `unordered_access` cover structured, raw and typed buffers bound as SRVs or UAVs, and `all` covers every type above. Textures are never cached: hashing one returns an [error value](#error-values).
 
-The copy is dropped whenever the GPU may have written the buffer: a draw or dispatch with it bound as a UAV or stream output target, a render target view or UAV clear, `ClearView`, the INI `Clear` command, `CopyStructureCount`, or a copy into it that brings no cached data. The next hash reads it back again. This is decided when the call is recorded, as with `Map`, so writes made by a deferred context invalidate the copy when its command list is recorded, not when it is executed.
+The copy is dropped whenever the GPU may have written the buffer: a draw or dispatch with it bound as a UAV or stream output target, a render target view or UAV clear, `ClearView`, the INI `Clear` command, `CopyStructureCount`, or a copy into it that brings no cached data. The next hash reads it back again. This is decided when the call is recorded, as with `Map`, so writes made by a deferred context invalidate the copy when its command list is recorded, not when it is executed. A `Map` with `WRITE` or `WRITE_NO_OVERWRITE` does not update the copy.
 
 > `track_region_hashes = 1` adds the buffer types the loaded ini files hash or `Store` from to this list, so ini files that only set it keep working. A target that is not a `vb`, `ib`, `cb`, `t` or `u` slot (such as a custom resource) counts as every type, and vertex and index buffers are always included.
 
@@ -179,7 +184,8 @@ Returns a **spatial hash** of a world position stored in the buffer: the positio
 * `$cell_size` — size of a grid cell in world units.
 
 ```ini
-$hash = vs-cb1->SpatialHash(12, 13, 14, 0.5) ; Position at floats 12-14 of the visible region, 0.5 unit cells.
+; Position at floats 12-14 of the visible region, 0.5 unit cells.
+$hash = vs-cb1->SpatialHash(12, 13, 14, 0.5)
 ```
 
 Positions within the same cell produce the same hash, and positions in neighboring cells produce hashes that a [spatial pool](../pools/indexing.md#spatial-indexing) can resolve to the same element. The grid wraps around along each axis, so positions `4096` cells apart on X or Z (`256` on Y) collide.
@@ -193,10 +199,11 @@ The same data caching rules as for [`HashRegion`](#hashregionbyte_offset-byte_si
 Returns the [Hamming distance](../filters/texture-filtering-advanced.md#2-what-is-hamming-distance) between the dHash of the target texture and `match_dhash` of [FilterTexture](../filters/README.md).
 
 ```ini
-$hamming_distance = ps-t[$slot_id]->HammingDistance(FilterReferenceTexture)
-
 [FilterReferenceTexture]
 match_dhash = 56577a2d6a2759a8
+
+[CommandListMeasure]
+local $hamming_distance = ps-t0->HammingDistance(FilterReferenceTexture)
 ```
 
 - `0` means an exact dHash match.
