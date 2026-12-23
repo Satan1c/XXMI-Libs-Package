@@ -13,8 +13,7 @@ Some settings are read into a fixed buffer of 260 characters. A longer value is 
 The settings with this limit include:
 
 - `[Resource]`: `filename`, `format`, `bind_flags`, `misc_flags`.
-- `[TextureOverride]`: `Iteration` and the `match_` keys, except `match_priority`.
-- `[Filter]`: `match_format`.
+- `[TextureOverride]` and `[Filter]`: `Iteration` and the `match_` keys, except `match_priority`, `match_confidence` and a `match_dhash` with one value.
 - `[ShaderOverride]`: `model`.
 - `[CustomShader]`: shader paths, `flags`, `blend`, `alpha`, `stencil_front`, `stencil_back`, `topology`, `sampler`.
 - `[Key]` and `[Preset]`: `condition` and `Run`, except in a cycle, which has no limit.

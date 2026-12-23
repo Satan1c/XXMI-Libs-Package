@@ -9,14 +9,16 @@ Matches a texture or buffer and changes it: its format, its size, or the size of
 | `hash` | Hexadecimal hash | None | Texture hash to match. |
 | `match_priority` | Integer | 0 | Order of sections that match the same hash (see below). |
 | `match_first_vertex`, `match_first_index`, `match_first_instance`, `match_vertex_count`, `match_index_count`, `match_instance_count` | Numeric expression | None | Matches the draw call that uses the resource. |
-| `match_type`, `match_usage`, `match_bind_flags`, `match_cpu_access_flags`, `match_misc_flags`, `match_byte_width`, `match_stride`, `match_mips`, `match_format`, `match_width`, `match_height`, `match_depth`, `match_array`, `match_msaa`, `match_msaa_quality` | Value | None, except `match_usage` | Matches the resource description. See the rules below the table. |
+| `match_type`, `match_usage`, `match_bind_flags`, `match_cpu_access_flags`, `match_misc_flags`, `match_byte_width`, `match_stride`, `match_mips`, `match_format`, `match_width`, `match_height`, `match_depth`, `match_array`, `match_msaa`, `match_msaa_quality` | Value or list | None, except `match_usage` | Matches the resource description. See the rules below the table. |
 
 Numeric keys (`match_byte_width`, `match_stride`, `match_mips`, `match_width`, `match_height`, `match_depth`, `match_array`, `match_msaa`, `match_msaa_quality`) and the draw call keys take an operator and a value:
 
 - Operators: `<=`, `>=`, `<`, `>`, `=` and `!` (not equal). Without an operator, `=` is used.
 - Values: an integer. The resource keys also accept a field name (`width`, `height`, `depth`, `array`, `res_width` or `res_height`), which may be multiplied by a second field, and then by `* n` and `/ n`. An example is `match_byte_width = res_width * res_height * 4`.
 
-`match_type`, `match_usage` and `match_format` take one name. The names are listed in [Match Option Syntax](../filters/match-syntax.md#names).
+A numeric key also takes a list. `|` separates alternatives, `&` separates terms that must all match, and `low:high` is a range.
+
+`match_type`, `match_usage` and `match_format` take a name or a `|` list of names. A `!` in front of a name excludes it. The names are listed in [Match Option Syntax](../filters/match-syntax.md#names).
 
 In a section with match keys, `match_usage` defaults to `default`. Set it to match a resource with another usage.
 

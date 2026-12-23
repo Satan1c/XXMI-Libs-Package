@@ -25,7 +25,7 @@ The hashes, the first index and the index count are placeholders. Replace them w
 * `match_first_index` and `match_index_count` are checked against the draw call, in addition to the hash. The section runs only when all three match.
 * [`handling = skip`](../commands/handling.md) skips the draw call. The skip applies to this draw only.
 
-A plain number must match exactly. To match every value from a limit up, write a comparison such as `match_first_index = >= 300`. See [Match option syntax](../filters/match-syntax.md#numbers).
+A plain number must match exactly. To match a range, write `match_first_index = 300:900` or a comparison such as `match_first_index = >= 300`. See [Match option syntax](../filters/match-syntax.md#numbers).
 
 ## Adapting it
 
