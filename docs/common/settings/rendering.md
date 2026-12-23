@@ -41,7 +41,7 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 | `disassemble_undecipherable_custom_data` | bool | `false` | `1` | Controls disassembly of custom data the decoder cannot read. | Yes |
 | `patch_assembly_cb_offsets` | bool | `false` | `1` | Patches constant buffer offsets in assembly shaders. | Yes |
 
-The deprecated `disable_scissor` key is read from `[ShaderOverride]` sections, not from this key. It adds a built-in run command to that override.
+The [deprecated](../../scripting/ini/deprecated.md#old-forms-that-still-work) `disable_scissor` key is read from `[ShaderOverride]` sections, not from `[Rendering]`. It adds a built-in run command to that section and does not change `rasterizer_disable_scissor`.
 
 ## Shader export
 
