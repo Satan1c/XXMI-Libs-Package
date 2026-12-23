@@ -46,7 +46,8 @@ CommandListA = ref CommandListB
 After assignment above, when `CommandListA` is run, it executes `CommandListB` instead:
 
 ```ini
-Run = CommandListA ; Runs CommandListB
+; Runs CommandListB
+Run = CommandListA
 ```
 
 If `CommandListA` already contains its own commands, those commands will not be executed as long as the proxy reference is active.
@@ -64,7 +65,8 @@ CommandListA = null
 After the proxy reference is cleared, `CommandListA` behaves normally again:
 
 ```ini
-Run = CommandListA ; Runs CommandListA
+; Runs CommandListA
+Run = CommandListA
 ```
 
 If `CommandListA` contains its own commands, clearing the proxy reference makes those commands runnable again.
@@ -81,7 +83,8 @@ CommandListB = ref CommandListC
 Running `CommandListA` follows the chain and ultimately executes `CommandListC`:
 
 ```ini
-Run = CommandListA ; Runs CommandListC
+; Runs CommandListC
+Run = CommandListA
 ```
 
 This makes command-list indirection useful for building callback-based APIs, where a command list can serve as a stable entry point while its implementation is redirected or replaced elsewhere.
@@ -96,7 +99,8 @@ For example:
 
 ```ini
 CommandListA = ref CommandListB
-CommandListB = ref CommandListA ; Would create a circular reference
+; Would create a circular reference
+CommandListB = ref CommandListA
 ```
 
 The second assignment effectively short-circuits, so the assignment is ignored:
@@ -120,7 +124,8 @@ This also applies to longer chains. For example:
 ```ini
 CommandListA = ref CommandListB
 CommandListB = ref CommandListC
-CommandListC = ref CommandListA ; No-op
+; No-op
+CommandListC = ref CommandListA
 ```
 
 The circular reference creation is avoided, leaving the already-established chain intact.
