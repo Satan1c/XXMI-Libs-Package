@@ -1,3 +1,19 @@
 # Pending Binds
 
 Shader resource (`t`) and constant buffer (`cb`) binds made by INI commands are recorded and sent to Direct3D 11 together, before anything that could read them, so only the last bind of each slot is applied. Scripts need no change and no INI key controls this: draws, slot reads and `CheckTextureOverride` see the same bindings as before.
+
+## Effect on a command list
+
+Binding the same slot twice in one run sends only the second bind to Direct3D 11:
+
+```ini
+[CommandListBindTwice]
+ps-t0 = ref ResourceFirst
+ps-t0 = ref ResourceSecond
+```
+
+`ResourceFirst` is never bound to the device. A draw, a slot read or `CheckTextureOverride` after the run sees `ResourceSecond`.
+
+## Settings
+
+There is no INI key for pending binds, and no log line is written for them.
