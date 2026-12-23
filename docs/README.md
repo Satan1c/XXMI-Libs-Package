@@ -156,6 +156,7 @@ Settings and behavior that apply to every graphics API.
 - [ini-params-in-shaders.md](graphics/dx11/ini-params-in-shaders.md): reading `[Constants]` values in shaders.
 - [binding-slots.md](graphics/dx11/binding-slots.md): slot numbers for each shader stage.
 - [unordered-access-views.md](graphics/dx11/unordered-access-views.md): UAV resources and `u` slots.
+- [pending-binds.md](graphics/dx11/pending-binds.md): how slot binds are batched.
 - [frame-analysis.md](graphics/dx11/frame-analysis.md): DirectX 11 specifics of frame analysis.
 - [overlay.md](graphics/dx11/overlay.md): notices and the hunting display.
 - [creation-log.md](graphics/dx11/creation-log.md): log lines of shader and 3D texture creation.

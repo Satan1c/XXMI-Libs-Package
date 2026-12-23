@@ -11,6 +11,7 @@ These pages cover the parts of the DLL that work on Direct3D 11 calls: replaceme
 
 - [Binding slots](binding-slots.md): the slot types and the limits that Direct3D 11 sets.
 - [Unordered access views](unordered-access-views.md): UAV resources and the keys that control them.
+- [Pending binds](pending-binds.md): how INI binds are sent to Direct3D 11.
 - [Stream output](../../scripting/ini/resources/stream-output.md): capturing geometry, in the scripting reference.
 
 ## Loader

@@ -213,6 +213,7 @@ You do not need to work around these costs.
 | Removes `CheckTextureOverride` work before or after the draw when no `[TextureOverride*]` section has commands for that side. | [One `post` command](#post-commands-in-textureoverride). |
 | Finds the `[ShaderOverride*]` section when a shader is bound, not on each draw. | Nothing in an INI file. |
 | Remembers which `[TextureOverride*]` sections match each resource. | A change of the resource hash repeats the hash lookup. A reload repeats everything. |
+| Sends [`t` and `cb` binds](../graphics/dx11/pending-binds.md) together, so only the last bind of a slot is applied. | A command that could read the slot sends the binds at that point. |
 | Caches region hashes and dHashes. | Writes to the resource. A dHash is recalculated only with `dhash_allow_rehash = 1`, and draws or compute writes into a texture never change it. |
 | Reads a custom resource file when it is first needed, not at launch. | The first use pays for the read. |
 
