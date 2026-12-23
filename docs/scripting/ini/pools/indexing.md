@@ -12,6 +12,18 @@ Pool indexing strategy controls how pool elements are accessed and assigned.
 
 The same strategy is used for both [resources](resources.md) and [variables](variables.md) of a pool.
 
+## Eviction and Expiration
+
+| `pool_index_type` | When a new element is needed           | Expiration                                  |
+| ----------------- | -------------------------------------- | ------------------------------------------- |
+| `ring`            | No eviction: the index picks the element | Applies. With `pool_expiration_reset_elements = 1` (default) the element is reset |
+| `static`          | No eviction, as `ring`                 | Applies, as `ring`                          |
+| `fifo`            | The next slot in rotation is evicted   | Applies. The key is forgotten, and the element is reset with `pool_expiration_reset_elements = 1` (default) |
+| `spatial`         | Nearest key within the radius is reused, else an empty slot, else the next slot in rotation is evicted | Applies. The key is forgotten, and the element is reset with `pool_expiration_reset_elements = 1` (default) |
+| `filter`          | Not applicable: entries are keyed by filter | Not applicable, the expiration options do not apply |
+
+See [Element Expiration](declaration.md#element-expiration) for the timing rules.
+
 ## Ring indexing
 
 Ring indexing treats the pool as a circular array.
@@ -47,6 +59,10 @@ For a pool of size 4:
 
 This allows continuous cyclic access without manual modulo operations.
 
+### Example
+
+A ring pool with a realistic use is in [Pool-Based Tracker](../examples/pool-based-tracker.md). It keeps the `cs-u0` results of the last two frames in a `pool_size = 2` ring pool, indexed by a frame counter.
+
 ## Static indexing
 
 Static indexing resolves elements exactly like Ring indexing, but at parse time instead of at runtime.
@@ -63,6 +79,26 @@ PoolFooStatic[$i]  ; Syntax error
 Since the element is known when the line is parsed, it is accessed directly with no per-run index evaluation. Use a static pool when the indices are fixed and the pool is accessed in hot command lists.
 
 > [Full range operations](variables.md#full-range-operations) and [pool ranges](../resources/slot-indexing.md#pool-ranges) accept expressions on static pools, since they do not resolve a single element.
+
+### Example
+
+A fixed pair of texture layers, where each layer always holds the same resource:
+
+```ini
+[PoolLayers]
+pool_size = 2
+pool_index_type = static
+
+[CommandListSetupLayers]
+PoolLayers[0] = ref ResourceDiffuse ; Layer 0 always holds the diffuse texture.
+PoolLayers[1] = ref ResourceNormal  ; Layer 1 always holds the normal map.
+
+[CommandListBindLayers]
+ps-t0 = ref PoolLayers[0]
+ps-t1 = ref PoolLayers[1]
+```
+
+Both indices are literals, so each line resolves its element when the ini is parsed. `PoolLayers[$i]` would be a syntax error.
 
 ## FIFO indexing
 
@@ -92,8 +128,8 @@ A read of an unknown UID does not allocate an element unless `pool_allocate_slot
 When assignment happens for UID:
 
 1. If UID already exists, assignment re-uses previously assigned element slot.
-2. If UID is new, assignment uses the next non-assigned element slot.
-3. When the pool is full, the oldest assigned UID is evicted and insertion writes emptied element slot.
+2. If UID is new, assignment uses the next slot in rotation, which is the slot after the last one assigned, wrapping at `pool_size`. It is not the first free slot.
+3. The UID already in that slot is evicted and its element is overwritten.
 
 ### Recycling
 
@@ -140,7 +176,7 @@ Spatial indexing is a FIFO map keyed by world position. It is meant for tracking
 The value inside brackets must be a **spatial hash**: a world position quantized into a 4096×256×4096 grid of cells (X, Y, Z) and packed into a single value. Spatial hashes are produced by the [`->SpatialHash(...)`](../resources/resource-metadata.md#spatialhashx-y-z-cell_size) resource attribute:
 
 ```ini
-$hash = vs-cb1->SpatialHash($x, $y, $z, $cell_size)
+$hash = vs-cb1->SpatialHash(12, 13, 14, 0.5)
 PoolFooSpatial[$hash] = ref vs-cb1
 ```
 
@@ -149,8 +185,8 @@ PoolFooSpatial[$hash] = ref vs-cb1
 When a spatial hash is accessed:
 
 1. If an element is assigned to the exact same cell, it is returned.
-2. Otherwise, the assigned element closest to the requested cell is returned, if it is within `pool_spatial_radius` cells. The element is re-keyed to the requested cell, so it keeps following the object.
-3. Otherwise, the lookup misses. On assignment (or with `pool_allocate_slot_on_missing = 1`), the first unassigned element is allocated, and when there is none, the oldest element is evicted like in FIFO mode. On read, the default element value is returned.
+2. Otherwise, the assigned element closest to the requested cell is returned, if it is within `pool_spatial_radius` cells. On read and on assignment, the element is re-keyed to the requested cell, so it keeps following the object.
+3. Otherwise, the lookup misses. On assignment (or with `pool_allocate_slot_on_missing = 1`), the first unassigned element is allocated. When there is none, the next element in rotation is evicted, as in FIFO mode. On read, the default element value is returned.
 
 Distance between cells is the Chebyshev distance: the largest difference along any axis, so a diagonal neighbor is as close as an axis-aligned one.
 
@@ -166,3 +202,22 @@ Distance between cells is the Chebyshev distance: the largest difference along a
 | `30`  | `4` cells                 | `8` cells                 |
 
 Combine spatial indexing with [element expiration](declaration.md#element-expiration) to free up elements of objects that left the scene.
+
+### Example
+
+Track a moving object that has no stable ID. Its X, Y and Z are the floats at offsets 12, 13 and 14 of the per-object constant buffer `vs-cb1`:
+
+```ini
+[PoolObjects]
+pool_size = 32
+pool_index_type = spatial
+pool_spatial_radius = 2
+pool_expiration_timeout_frames = 60
+
+[TextureOverrideObject]
+hash = 12345678
+$hash = vs-cb1->SpatialHash(12, 13, 14, 0.5)
+PoolObjects[$hash] = ref vs-cb1
+```
+
+Each draw looks up the cell of the object's position. While the object stays within `pool_spatial_radius` cells of its element, the same element is reused and moves to the new cell. An element that is not updated for more than 60 frames expires and is reset, which frees it for reuse.

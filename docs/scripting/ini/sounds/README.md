@@ -17,13 +17,15 @@ overlap = true
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `filename` | - | The audio file to play, see [File Formats](#file-formats). Resolved beside the DLL, or inside the namespace of the INI that declared it, exactly as `[Resource*]` filenames are. |
+| `filename` | - | The audio file to play, see [File Formats](#file-formats). Resolved beside the DLL, or inside the namespace of the INI that declared it, exactly as `[Resource*]` filenames are. A section without it logs a warning and is not declared, so `Play`, `Stop` and the properties on it report an unknown sound. |
 | `volume` | `1.0` | A multiplier on the file's own level. |
 | `speed` | `1.0` | A multiplier on the file's own rate, from `0.5` to `2.0`. |
 | `loop` | `false` | Whether playback repeats until stopped. |
 | `overlap` | `false` | Whether each play starts a voice of its own. See [Overlap](#overlap). |
 
 The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level. In both cases the sound is silent and the mod keeps working.
+
+An out-of-range `volume` or `speed` is clamped to its range with a warning. A value that is not a number falls back to the default.
 
 `speed` resamples a single buffer on a single voice, so it shifts the pitch as much as it changes the tempo. XAudio2 creates its voices with a maximum frequency ratio of two, which is where the range comes from.
 

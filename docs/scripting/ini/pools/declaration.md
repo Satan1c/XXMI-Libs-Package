@@ -14,23 +14,23 @@ Every element of a pool can hold a [resource](resources.md), a [variable](variab
 
 All pool options start with the `pool_` prefix. Any other option in a `[Pool]` section is treated as a `[Resource]` option of the pool's [template resource](resources.md#template-resource).
 
-| Option                             | Default | Description                                                                                                            |
-| ---------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `pool_size`                        | `1`     | Number of elements in the pool. See [Pool Size](#pool-size).                                                           |
-| `pool_index_type`                  | `ring`  | Element lookup strategy: `ring`, `static`, `fifo`, `spatial` or `filter`. See [Pool Index Types](#pool-index-types).            |
-| `pool_lazy_initialization`         | `1`     | Initialize elements on first access instead of at parse time. See [Element Initialization](#element-initialization).  |
-| `pool_allocate_slot_on_missing`    | `0`     | `fifo` and `spatial` only: allocate a slot when an unknown key is **read**. See [Lookup Misses](#lookup-misses).      |
-| `pool_spatial_radius`              | `1`     | `spatial` only: reuse an existing slot within this many grid cells. See [Spatial](#spatial).                          |
-| `pool_expiration_timeout_frames`   | `-1`    | Expire elements that were not updated for more than N frames. See [Element Expiration](#element-expiration).          |
-| `pool_expiration_reset_elements`   | `1`     | Reset expired elements to their default values.                                                                        |
-| `pool_expiration_refresh_on_read`  | `0`     | Reading an element also postpones its expiration.                                                                      |
-| `pool_element_type_switch_reset`   | `1`     | Reset an element when it switches between resource and variable. See [Element Types](#element-types).                 |
-| `pool_variable_default_value`      | `0`     | Initial and reset value of pool variables. See [Variables](#variables).                                                |
-| `pool_persist_variables`           | `0`     | `ring` only: save pool variables to `d3dx_user.ini`. See [Variables](#variables).                                      |
+| Option | Values | Default | Limit | Description |
+| --- | --- | --- | --- | --- |
+| `pool_size` | Integer | `1` | `1` to `65536`. Below `1` the pool is not created. Above `65536` it is clamped with a warning. | Number of elements in the pool. See [Pool Size](#pool-size). |
+| `pool_index_type` | `ring`, `static`, `fifo`, `spatial` or `filter` | `ring` | `filter` forces `pool_size` to `1` and disables expiration. | Element lookup strategy. See [Pool Index Types](#pool-index-types). |
+| `pool_lazy_initialization` | `0` or `1` | `1` | None. | Initialize elements on first access instead of at parse time. See [Element Initialization](#element-initialization). |
+| `pool_allocate_slot_on_missing` | `0` or `1` | `0` | `fifo` and `spatial` only. | Allocate a slot when an unknown key is **read**. See [Lookup Misses](#lookup-misses). |
+| `pool_spatial_radius` | Integer | `1` | `spatial` only. Minimum `1`, smaller values are clamped to `1` with a warning. | Reuse an existing slot within this many grid cells. See [Spatial](#spatial). |
+| `pool_expiration_timeout_frames` | Integer | `-1` | A negative value disables expiration. Filter pools warn and ignore values of `0` or more. | Expire elements that were not updated for more than N frames. See [Element Expiration](#element-expiration). |
+| `pool_expiration_reset_elements` | `0` or `1` | `1` | No effect without expiration or on filter pools. | Reset expired elements to their default values. |
+| `pool_expiration_refresh_on_read` | `0` or `1` | `0` | No effect without expiration or on filter pools. | Reading an element also postpones its expiration. |
+| `pool_element_type_switch_reset` | `0` or `1` | `1` | None. | Reset an element when it switches between resource and variable. See [Element Types](#element-types). |
+| `pool_variable_default_value` | Float | `0` | None. | Initial and reset value of pool variables. See [Variables](#variables). |
+| `pool_persist_variables` | `0` or `1` | `0` | `ring` only. Other index types warn and disable it. | Save pool variables to `d3dx_user.ini`. See [Variables](#variables). |
 
 ## Pool Size
 
-Specifies the maximum number of elements that the pool can contain. The default maximum pool size is `1`.
+Specifies the number of elements that the pool can contain. The default is `1`. The largest accepted value is `65536`; a larger value is clamped to it with a warning.
 
 Use `pool_size = X`:
 ```ini
@@ -136,7 +136,7 @@ Keys are filters, and `PoolFoo->Match(x)` returns the stored resource whose filt
 pool_index_type = filter
 ```
 
-See [Filter Pools](filter-pools.md) for more details. `pool_size` and the expiration options do not apply.
+See [Filter Pools](filter-pools.md) for more details. `pool_size` is forced to `1`, and the expiration options do not apply.
 
 ## Lookup Misses
 
@@ -200,15 +200,15 @@ $index = PoolFoo[$id]->Index ; Read
 
 When an element expires:
 
-* For `fifo` and `spatial` pools, its key is forgotten and the element behaves like it was never assigned.
+* For `fifo` and `spatial` pools, its key is forgotten and the element behaves like it was never assigned. This happens whatever the reset setting.
 * With `pool_expiration_reset_elements = 1` (default), the element is reset: its resource becomes `null` and its variable is set to `pool_variable_default_value`.
-* With `pool_expiration_reset_elements = 0`, the element keeps its current resource and variable until it is reused.
+* With `pool_expiration_reset_elements = 0`, the element keeps its resource and variable until it is assigned again.
 
 > `pool_expiration_timeout_frames = 0` expires an element on the first frame it is not updated in.
 
 > A negative timeout, such as the default `-1`, disables expiration.
 
-> `static` pools resolve their elements at parse time, so expiration does not apply to them.
+> `static` pools expire elements the same way as `ring` pools. Only the element is resolved at parse time.
 
 ## Element Types
 

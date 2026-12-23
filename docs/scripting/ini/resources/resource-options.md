@@ -45,4 +45,4 @@ cs-u[0:3] = ref PoolAppendBuffers
 
 Being declared on the resource, the count applies to every bind, so it cannot be varied per draw call. A bind skipped by `unless_null` does not apply it.
 
-D3D11 only honours the counter for views created with `D3D11_BUFFER_UAV_FLAG_APPEND` or `D3D11_BUFFER_UAV_FLAG_COUNTER`, and ignores it for any other view. Views created for a custom resource never carry either flag, so the key reaches only a view the game created and this resource is holding, such as one captured with `ResourceFoo = ref cs-u0` and bound again elsewhere.
+D3D11 only honours the counter for views created with `D3D11_BUFFER_UAV_FLAG_APPEND` or `D3D11_BUFFER_UAV_FLAG_COUNTER`, and ignores it for any other view. The fork never creates such a view: the buffer views it creates carry the RAW flag or no flag. So the key reaches only a view the game created that this resource is holding, such as one captured with `ResourceFoo = ref cs-u0` and bound again elsewhere.

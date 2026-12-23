@@ -8,6 +8,12 @@ This texture-filtering implementation is an initial step, not the intended limit
 
 A `Filter` describes **what to match**; a [Resource section](../resources/README.md) describes **what to bind as a replacement**. Filters identify resources already used by the game, while Resources provide the replacements.
 
+## When to Use
+
+Use a Filter when a texture override must find a texture by its content rather than by its slot or resource hash. The dHash is computed from the texture's pixels, so the match follows what the texture looks like.
+
+A resource with a known hash needs no Filter.
+
 ## Topics
 
 - [Declaration](filter-declaration.md) — how to define a Filter and specify its matching criteria.

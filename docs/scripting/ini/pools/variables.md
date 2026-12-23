@@ -20,7 +20,7 @@ $PoolFoo[$index]
 $PoolFoo[$index + 1]
 ```
 
-The index is evaluated as an INI expression at runtime and resolved using the pool's [index type](indexing.md). For `fifo` and `spatial` pools, the bracket value is a key rather than an index:
+For `ring`, `fifo`, `spatial` and `filter` pools, the bracket value is an INI expression evaluated at runtime. For `static` pools it must be a numeric literal, resolved at parse time. See [Pool Index Types](indexing.md). For `fifo` and `spatial` pools the bracket value is a key rather than an index:
 
 ```ini
 $PoolFooFIFO[$object_id]
@@ -45,7 +45,6 @@ endif
 
 x = $PoolFoo[$index]
 
-$PoolFoo[$PoolBar[$id] + 1] = $PoolBar[$id] + 1 ; Nested pool variables are allowed.
 ```
 
 ### Reading an Unknown FIFO UID
@@ -68,10 +67,10 @@ See [Lookup Misses](declaration.md#lookup-misses) to change this behavior.
 
 ## Binding Pool Variables to a Shader
 
-Assign a whole variable pool to one fixed shader-resource slot:
+Assign a whole variable pool to one fixed shader-resource slot. The pool name is written in lowercase in this example:
 
 ```ini
-cs-t2 = $PoolFoo
+cs-t2 = $poolfoo
 ```
 
 The value must be the pool name without an index, and the target must be a shader-resource (`t`) slot with no slot expression. In HLSL, declare `Buffer<float> PoolValues : register(t2);`.
@@ -200,6 +199,24 @@ Only elements that have been initialized are saved. With the default `pool_lazy_
 
 ## Examples
 
+### Minimal Example
+
+Count presses of a key in element 0 of a pool:
+
+```ini
+[PoolCounter]
+pool_size = 2
+
+[KeyCount]
+key = F6
+Run = CommandListCount
+
+[CommandListCount]
+$PoolCounter[0] = $PoolCounter[0] + 1 ; Element 0 starts at pool_variable_default_value (0).
+```
+
+Each press runs the command list, which adds 1 to element 0. Element 1 is not used.
+
 ### Per-Object Counter
 
 Count how many times each object was drawn this frame, using a `fifo` pool keyed by the identity of the per-object constant buffer:
@@ -219,9 +236,11 @@ if $PoolDrawCount[$object_id] == 1
 endif
 ```
 
+Each object gets its own counter. An object that is not drawn in a frame expires on the next frame (`timeout = 0`), so its count starts again at `pool_variable_default_value`.
+
 ### Pairing Variables With Resources
 
-Store a resource and a related value in the same element, for example the frame a resource was captured in:
+Store a resource and a related value in the same element, for example the frame a resource was captured in. `$frame` is a global variable that your ini keeps up to date each frame; this example does not show how.
 
 ```ini
 [PoolHistory]
@@ -232,12 +251,12 @@ pool_element_type_switch_reset = 0 ; Keep both the resource and the variable.
 hash = 12345678
 handling = skip
 Draw = from_caller ; Run the game's dispatch, then capture its output.
-PoolHistory[FRAME_NUMBER] = copy cs-u0
-$PoolHistory[FRAME_NUMBER] = FRAME_NUMBER
+PoolHistory[$frame] = copy cs-u0
+$PoolHistory[$frame] = $frame
 
 [CommandListUseHistory]
-if $PoolHistory[FRAME_NUMBER - 1] == FRAME_NUMBER - 1
-    cs-t0 = ref PoolHistory[FRAME_NUMBER - 1] ; Previous frame result is available.
+if $PoolHistory[$frame - 1] == $frame - 1
+    cs-t0 = ref PoolHistory[$frame - 1] ; Previous frame result is available.
 endif
 ```
 
