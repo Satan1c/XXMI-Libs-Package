@@ -2,15 +2,17 @@
 
 ## Binary Literals
 
-Binary integer literals use the `0b` prefix.
+Binary literals use the `0b` prefix followed by `0` and `1` digits.
 
 ```ini
 global $var = 0b01010111
 ```
 
-The maximum binary literal length is **24 bits**.
+A binary literal can have at most **64** digits. Values are stored as `float32`, so integers above `2^24` (`16,777,216`) may lose precision. See [Integer Precision](operators.md#integer-precision).
 
-This limitation is due to the use of IEEE-754 `float32` values as the underlying container for INI variables. The supported 24-bit range allows binary integer values to be represented without losing integer precision.
+Decimal numbers and hexadecimal numbers with a `0x` prefix are also accepted.
+
+`inf` and `nan` are infinity and not-a-number, in any letter case. `-inf` is negative infinity.
 
 ## D3D11_BIND_FLAGS Enum Literals
 

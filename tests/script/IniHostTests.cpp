@@ -71,6 +71,21 @@ int main()
 	EXPECT_TRUE(found);
 	EXPECT_TRUE(eval_calls >= 3);
 
+	// A float literal that underflows is zero, one that overflows is infinity,
+	// and neither reaches the evaluator:
+	eval_calls = 0;
+	sections[L"s"].kv_map[L"f"] = L"1e-50";
+	EXPECT_TRUE(GetIniFloat(sections, L"s", L"f", 1.0f, &found) == 0.0f);
+	EXPECT_TRUE(found);
+
+	sections[L"s"].kv_map[L"f"] = L"-1e-9999";
+	const float negative_zero = GetIniFloat(sections, L"s", L"f", 1.0f, &found);
+	EXPECT_TRUE(negative_zero == 0.0f && std::signbit(negative_zero));
+
+	sections[L"s"].kv_map[L"f"] = L"1e50";
+	EXPECT_TRUE(std::isinf(GetIniFloat(sections, L"s", L"f", 1.0f, &found)));
+	EXPECT_EQ(eval_calls, 0);
+
 	// Bool keyword table: all 8 keywords
 	// (case-insensitive) resolve WITHOUT ever reaching the evaluator:
 	eval_calls = 0;

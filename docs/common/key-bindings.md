@@ -9,6 +9,9 @@ A `[Key*]` section names one or more keys and the values to apply.
 A section can set `x`, `y`, `z` or `w` (IniParam values) and `$name` variables.
 
 ```ini
+[Constants]
+global $my_named_variable = 0
+
 [KeyBasicExample]
 Key = z
 x = 0.98
@@ -53,12 +56,44 @@ For `cycle`, list the values for each parameter with commas, such as `$some_vari
 - `ctrl`, `alt` and `shift` are modifier names. `no_modifiers` means no modifier may be held.
 - Put several keys on one line, separated by spaces, to require all of them together.
 
+### Gamepad
+
+A gamepad name is `XB_` followed by a button or trigger. `XB_` reads any connected controller, and `XB1_` to `XB4_` read one of them. Letter case does not matter.
+
+| Input | Names |
+|-------|-------|
+| D-pad | `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT`, `DPAD_RIGHT` |
+| Buttons | `A`, `B`, `X`, `Y`, `START`, `BACK`, `GUIDE` |
+| Shoulders and sticks | `LEFT_SHOULDER`, `RIGHT_SHOULDER`, `LEFT_THUMB`, `RIGHT_THUMB` |
+| Triggers | `LEFT_TRIGGER`, `RIGHT_TRIGGER` |
+
+- `GUIDE` works only with `xinput1_3.dll` or `xinput1_4.dll`.
+- A trigger goes from 0 to 255 and counts as pressed above 30. Add `> threshold` to change that, as in `XB_LEFT_TRIGGER > 128`.
+- Do not start a line with a trigger when it has other keys: the keys after it are ignored. Put another key first, and write a threshold without spaces, as in `XB_A XB_LEFT_TRIGGER>128`.
+- `no_` works as it does for keys, as in `no_XB_B`. While the controller is not connected, no gamepad name matches, with or without `no_`.
+
+```ini
+[KeyGamepadToggle]
+key = XB_LEFT_SHOULDER XB_DPAD_UP
+type = toggle
+x = 1
+
+[KeySecondPlayer]
+; Only controller 2, with the trigger more than half pulled.
+key = XB2_RIGHT_TRIGGER > 128
+type = hold
+y = 1
+```
+
 ## Presets
 
 A `[Preset*]` section sets values the same way as a `[Key*]` section.
 It reads `transition` and `release_transition`.
 
 ```ini
+[Constants]
+global $some_variable = 0
+
 [PresetExample]
 $some_variable = 1
 transition = 100

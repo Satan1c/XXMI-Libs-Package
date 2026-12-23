@@ -4,6 +4,12 @@ Pools provide indexed storage for INI scripting entities.
 
 A pool manages a fixed number of elements that can be accessed using different indexing strategies. Every element can store a resource, an INI variable, or both.
 
+## When to Use
+
+Use a pool when a command list needs one resource or variable per object, element or texture, instead of a single global. The index type sets how an element is found: `ring` and `static` take an element number, and `fifo` and `spatial` take a key or position.
+
+A single resource or variable needs no pool.
+
 ## Topics
 
 - [Declaration](declaration.md) — all `pool_` options: size, index type, initialization, expiration, element types and variable defaults

@@ -2,6 +2,23 @@
 
 This page explains how Filter matching compares texture fingerprints and how `match_confidence` controls the allowed difference. It is an advanced companion to the [Texture Filtering](texture-filtering.md) usage guide.
 
+## Options
+
+| Option | Default | Description |
+| ------ | ------- | ----------- |
+| `match_dhash` | - | Reference 64-bit dHash, as 16 hex digits. |
+| `match_confidence` | `0.75` | Minimum similarity, from `0.0` to `1.0`. Converted to a maximum distance in [section 4](#4-how-match_confidence-becomes-a-distance-limit-and-how-to-tune-it). |
+
+## Minimal Example
+
+```ini
+[FilterTexture]
+match_dhash = 8cb4796369a42c84
+match_confidence = 0.90
+```
+
+This Filter accepts a candidate that differs from the reference in at most 6 bits.
+
 ## 1. What Is dHash?
 
 A **difference hash (dHash)** is a compact fingerprint of an image or texture. Rather than comparing every pixel, it records a pattern of local changes in sampled image values. The result is a 64-bit value that can be compared quickly with another dHash.
@@ -12,7 +29,7 @@ The DLL chooses the mip level used to create the fingerprint. By default, it **p
 
 ### Computation and Performance
 
-The dHash is computed on the GPU by a dedicated compute shader. The resulting 64-bit hash is then transferred back to the CPU through a synchronous readback and cached for the lifetime of the resource. Because the hash is cached, the readback is normally a one-time cost per resource rather than work repeated for every draw that uses it.
+The dHash is computed on the GPU by a dedicated compute shader. The resulting 64-bit hash is then transferred back to the CPU through a synchronous readback and cached for the resource. When the game writes to the texture later, the cached dHash stays in use, except that the first comparison after the write reads a dHash of 0. With `dhash_allow_rehash = 1`, the dHash is calculated again after a write. Because the hash is cached, the readback is normally a one-time cost per resource rather than work repeated for every draw that uses it.
 
 A typical end-to-end dHash operation takes around 0.5 ms, with most of that time spent transferring the result from the GPU to the CPU rather than running the shader itself. In common modding scenarios, this overhead is generally not noticeable. It could become more significant if hundreds of distinct modded textures need to be hashed in the same frame, since each new resource may require its own readback.
 
@@ -187,3 +204,35 @@ Restoring the initial snapshot also resets per-slot best-match tracking, allowin
 - a guarantee that two textures depict the same object or material.
 
 It controls the maximum Hamming distance between two 64-bit dHashes. The distance is the measurement; `match_confidence` determines how much difference is allowed.
+
+## Realistic Example
+
+Wet and dry versions of a ground texture can share a format and a similar pattern. A strict threshold keeps each Filter from matching the other state.
+
+```ini
+[FilterGroundWet]
+match_format = BC7_UNORM
+match_dhash = 8cb4796369a42c84
+match_confidence = 0.95
+
+[FilterGroundDry]
+match_format = BC7_UNORM
+match_dhash = 1363895a02495a04
+match_confidence = 0.95
+
+[ResourceGroundWet]
+filename = GroundWet.dds
+
+[ResourceGroundDry]
+filename = GroundDry.dds
+
+[CommandListGround]
+ps-t[FilterGroundWet] = ref ResourceGroundWet
+ps-t[FilterGroundDry] = ref ResourceGroundDry
+DrawIndexed = 600, 0, 0
+```
+
+- `match_format` removes candidates in another format before the comparison.
+- `match_confidence = 0.95` gives a limit of 3 differing bits, because `(1 - 0.95) * 64 = 3.2` is truncated to 3.
+- Each `ps-t[...]` line binds the replacement Resource to the slot whose texture matches its Filter.
+- `DrawIndexed = 600, 0, 0` draws 600 indices from the first index of the buffer.

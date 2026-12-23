@@ -1,0 +1,74 @@
+# Loader settings
+
+These keys are in the `[Loader]` section. The loader workflow is described in [loading.md](../loading.md).
+
+## Keys read by the DLL
+
+| Key | Values | Default | Sample | Effect | Reload |
+|-----|--------|---------|--------|--------|--------|
+| `loader` | executable name | none | `XXMI Launcher.exe` | Executable that may load the DLL. | Restart |
+| `target` | executable name or path | none | `Game.exe` | Executable that may load the DLL. | Restart |
+| `check_target_even_without_loader` | bool | `false` | not in sample | Checks `target` when the DLL is loaded without the loader. | Restart |
+
+The DLL reads these keys at startup. A reload does not apply changes to them.
+
+### Target check
+
+When the DLL attaches, it stays active only if one of these is true:
+
+1. The DLL is in the same folder as the executable.
+2. The executable name matches `loader`.
+3. The executable name matches `target`.
+
+Otherwise attach fails and the DLL does not load.
+
+Names are compared ignoring case.
+
+With `check_target_even_without_loader = 1`, the executable path must also end with `target`, ignoring case.
+A `target` that does not start with a backslash must begin at a folder boundary, so `Game.exe` matches `C:\Games\Game.exe` but not `C:\Games\MyGame.exe`.
+A `target` that starts with a backslash, such as `\Bin\Game.exe`, must match the end of the path from that backslash.
+If the check fails, the DLL passes D3D11 calls through to the real library and disables its core functionality.
+
+## Keys read by the injector
+
+The console injector reads these keys. The DLL does not read them.
+See [loading.md](../loading.md) for their meaning.
+
+| Key | Sample | Note |
+|-----|--------|------|
+| `module` | `d3d11.dll` | DLL to load. Nothing in the DLL reads it. |
+| `check_version` | not in sample | `true` (default) refuses a DLL older than 1.3.15. `false` skips the check, for a third-party DLL that uses the same hook method. |
+| `require_admin` | `true` | Relaunches the loader elevated. |
+| `entry_point` | not in sample | Exported function used as the hook procedure. Default `CBTProc`. |
+| `hook_proc` | not in sample | Windows hook type passed to `SetWindowsHookEx`. Default `WH_CBT`. |
+| `wait_for_target` | not in sample | `true` (default) waits until 3DMigoto is seen loaded in the target. `false` skips the wait. |
+| `launch` | commented out | Program to start before waiting. |
+| `delay` | commented out | Seconds the loader stays open after the target is seen. `-1` never closes it. |
+
+## Examples
+
+### Load into one game
+
+```ini
+[Loader]
+target = Game.exe
+loader = XXMI Launcher.exe
+```
+
+### Check the target when the DLL is loaded from the game folder
+
+```ini
+[Loader]
+target = Game.exe
+check_target_even_without_loader = 1
+```
+
+## Complete example
+
+```ini
+[Loader]
+target = Game.exe
+loader = XXMI Launcher.exe
+module = d3d11.dll
+require_admin = true
+```

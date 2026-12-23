@@ -6,6 +6,16 @@ This is useful when the same texture can appear in different `ps-t` slots, or wh
 
 For the **[Filter]** section syntax and available properties, see the [Filter overview](README.md).
 
+## Options
+
+| Option | Default | Description |
+| ------ | ------- | ----------- |
+| `match_dhash` | - | Reference dHash of the texture to find. |
+| `match_format` | - | Excludes candidates whose SRV format differs. |
+| `match_confidence` | `0.75` | Minimum dHash similarity, from `0.0` to `1.0`. See [Texture Similarity and Confidence](#texture-similarity-and-confidence). |
+
+`match_dhash` and `match_format` are described in [Filter Declaration](filter-declaration.md).
+
 ## Filter-Based Texture Slot Overriding
 
 Assign a replacement Resource to a filtered pixel-shader texture slots:
@@ -70,6 +80,7 @@ A modded draw often needs several textures replaced, such as diffuse, normal, an
 Assign a separate Filter to each replacement:
 
 ```ini
+[CommandListDrawBody]
 ps-t[FilterDiffuse] = ref ResourceDiffuse
 ps-t[FilterNormalMap] = ref ResourceNormalMap
 DrawIndexed = 1000, 0, 0
@@ -111,6 +122,8 @@ DrawIndexed = 1000, 1000, 0
 
 Each assignment matches against the original texture stored in the [initial texture snapshot](#capturing-the-initial-texture-snapshot), rather than against a texture installed by a previous assignment.
 
+The snapshot lasts for one draw call of the game, so this holds for every INI draw that runs during that call. The first Filter-based assignment in the next draw call of the game captures the current `ps-t` bindings again. If a replacement is still bound then, Filters match against the replacement and not the original texture. [Restore the snapshot](#restoring-the-initial-texture-snapshot) before the draw call ends to avoid this.
+
 To prevent weaker matches from overriding better ones, the implementation tracks the best match accepted for each slot during the current draw. A replacement is applied only when both conditions are met:
 
 1. Its similarity ties the Filter's best match across all eligible slots for the current assignment.
@@ -139,7 +152,7 @@ ps-t[FilterNormalMap] = ref ResourceNormalMap
 DrawIndexed = 1000, 0, 0
 ```
 
-A snapshot can be captured only once for a given draw call. Further `SnapshotInitialTextures` calls during that draw call are ignored.
+A snapshot can be captured only once for a given draw call of the game. Further `SnapshotInitialTextures` calls during that draw call are ignored.
 
 Some model importers and mod INI templates manage snapshot capture automatically. Check their command lists before adding an explicit snapshot:
 
@@ -148,26 +161,59 @@ Some model importers and mod INI templates manage snapshot capture automatically
 
 ### Restoring the Initial Texture Snapshot
 
-Use `Run = RestoreInitialTextures` to restore the `ps-t` bindings saved in the snapshot. This is useful when a game reuses texture bindings between draws, as in Wuthering Waves, or uses instanced draws, as in Arknights: Endfield, and you want replacements to affect only selected draws.
+Use `Run = RestoreInitialTextures` to restore the `ps-t` bindings saved in the snapshot. A restore works only in the draw call of the game that captured the snapshot, including its `post` commands. A restore in a later draw call clears the snapshot without restoring anything.
 
 ```ini
 Run = SnapshotInitialTextures
 
-ps-t[FilterDiffuse] = ref ResourceDiffuse
-ps-t[FilterNormalMap] = ref ResourceNormalMap
-
-; Draw using the replacement textures.
-DrawIndexed = 1000, 0, 0
+; Try a Filter assignment, then undo it before the draw.
+ps-t[FilterDiffuse] = ref ResourceDiffuseA
 
 Run = RestoreInitialTextures
 
-; Draw again using the snapshotted textures.
-DrawIndexed = 1000, 1000, 0
+; Assign the textures that the draw uses.
+ps-t[FilterDiffuse] = ref ResourceDiffuse
+ps-t[FilterNormalMap] = ref ResourceNormalMap
+DrawIndexed = 1000, 0, 0
 ```
 
-A captured snapshot can be restored multiple times. Restoring it also resets the per-slot best-match tracking, allowing subsequent Filter assignments to be evaluated against the restored bindings.
+A captured snapshot can be restored several times within the same draw call. Restoring it also resets the per-slot best-match tracking, allowing subsequent Filter assignments to be evaluated against the restored bindings.
 
 Some model importers and mod INI templates perform restoration automatically. Check their cleanup flow before adding an explicit restore:
 
 - **EFMI** restores the snapshot after calling `[CommandList\EFMIv1\Callback_Component_DrawCustom]` for each instance of an instanced draw.
 - **WWMI Tools**' latest `mod.ini` template restores the snapshot in `[CommandListCleanupSharedResources]`.
+
+## Realistic Example
+
+This example replaces the diffuse and normal map of an outfit in one draw. The dHash values are placeholders; use the values from your own `log.txt`.
+
+```ini
+[CommandListOutfit]
+Run = SnapshotInitialTextures
+ps-t[FilterOutfitDiffuse] = ref ResourceOutfitDiffuse
+ps-t[FilterOutfitNormal] = ref ResourceOutfitNormal
+DrawIndexed = 1500, 0, 0
+
+[FilterOutfitDiffuse]
+match_format = BC7_UNORM
+match_dhash = 8cb4796369a42c84
+match_confidence = 0.90
+
+[FilterOutfitNormal]
+match_format = BC5_UNORM
+match_dhash = 56577a2d6a2759a8
+
+[ResourceOutfitDiffuse]
+filename = Outfit_Diffuse.dds
+
+[ResourceOutfitNormal]
+filename = Outfit_Normal.dds
+```
+
+- `[CommandListOutfit]` runs when the draw is triggered. Its first line saves the bindings. The first Filter assignment would save them too, so this line is optional.
+- Each `ps-t[...]` line binds a replacement to the slot whose texture matches its Filter.
+- `match_format` removes candidates in another format before the dHash comparison.
+- `match_confidence = 0.90` allows up to 6 differing bits. The normal map uses the default of 0.75, which allows up to 16.
+- `DrawIndexed = 1500, 0, 0` draws 1500 indices from the first index of the buffer.
+- The `[Filter...]` and `[Resource...]` sections can appear before or after the command list.

@@ -49,11 +49,16 @@ Ranges are supported for `t` and `cb` slots of every shader stage, and for `ps-u
 A slot range is used in a resource copy with a pool, a custom resource or `null` on the other side:
 
 ```ini
-ps-t[0:9] = ref PoolFoo[0:9]  ; Bind pool elements 0–9 to ps-t0–ps-t9
-PoolFoo[0:9] = ref ps-t[0:9]  ; Fetch ps-t0–ps-t9 into pool elements 0–9
-PoolFoo[0:9] = copy ps-t[0:9] ; Copy ps-t0–ps-t9 into pool elements 0–9
-ps-t[0:3] = ref ResourceFoo   ; Bind the same resource to ps-t0–ps-t3
-ps-t[0:3] = null              ; Unbind ps-t0–ps-t3
+; Bind pool elements 0-9 to ps-t0 to ps-t9
+ps-t[0:9] = ref PoolFoo[0:9]
+; Fetch ps-t0 to ps-t9 into pool elements 0-9
+PoolFoo[0:9] = ref ps-t[0:9]
+; Copy ps-t0 to ps-t9 into pool elements 0-9
+PoolFoo[0:9] = copy ps-t[0:9]
+; Bind the same resource to ps-t0 to ps-t3
+ps-t[0:3] = ref ResourceFoo
+; Unbind ps-t0 to ps-t3
+ps-t[0:3] = null
 ```
 
 When the copy type is omitted, the usual 3DMigoto rules apply: binding a custom resource to a slot is a `ref`, fetching a slot into a custom resource is a `copy`.
@@ -73,9 +78,12 @@ A pool range is only valid on the other side of a slot range or of another pool 
 A pool range to pool range copy runs the equivalent single element line for each pair of elements, with the same copy types and options: both `copy` and `ref` are supported, and without a copy type it is a `copy`, like `PoolFoo[0] = PoolBar[0]`. `unless_null` leaves the destination elements whose source element is `null` untouched. Within one pool, overlapping ranges are copied in a safe order, a range copied onto itself does nothing, and a range that wraps onto itself so that no order is safe is skipped with a warning:
 
 ```ini
-PoolFoo[0:18] = copy PoolBar[0:18]             ; Full copy of each element
-PoolFoo[0:18] = ref PoolBar[0:18] unless_null  ; Reference copy, null elements skipped
-PoolFoo[1:4] = PoolFoo[0:3]                    ; Overlapping, copied in a safe order
+; Full copy of each element
+PoolFoo[0:18] = copy PoolBar[0:18]
+; Reference copy, null elements skipped
+PoolFoo[0:18] = ref PoolBar[0:18] unless_null
+; Overlapping, copied in a safe order
+PoolFoo[1:4] = PoolFoo[0:3]
 ```
 
 A `ref` range adds the bind flags of the destination pool's template to the source pool, as a single element `ref` does. If they cannot be combined, for example a constant buffer pool referenced into a texture pool, the line is rejected with a warning at load time; use `copy` instead.
@@ -84,8 +92,8 @@ A `ref` range adds the bind flags of the destination pool's template to the sour
 
 Slot ranges accept the same copy types and options as a single-slot copy, such as `copy`, `unless_null`, `no_view_cache`, `raw` or `resolve_msaa`.
 
-* `unless_null` — slots whose source is `null` keep their current binding, and pool elements whose source slot is empty are left untouched, including their [expiration](../pools/declaration.md#element-expiration): a skipped element does not count as updated.
-* `no_view_cache` — views created for the range are released after each run instead of being cached per slot.
+* `unless_null` - slots whose source is `null` keep their current binding, and pool elements whose source slot is empty are left untouched, including their [expiration](../pools/declaration.md#element-expiration): a skipped element does not count as updated.
+* `no_view_cache` - views created for the range are released after each run instead of being cached per slot.
 
 A plain `ref` (optionally with `unless_null` and `no_view_cache`) is the fast path: the range only resolves views and issues one bind or fetch call. When a pool element already holds a view of the slot's type, for example because it was fetched from a slot of the same type, that view is bound directly instead of creating a new one.
 
@@ -111,7 +119,8 @@ Dumping a pool element does not count as updating it, so it does not postpone [e
 `CheckTextureOverride` accepts a slot range or a pool range and checks each slot or element in turn, exactly as the equivalent single lines would. Inside the matched `[TextureOverride*]` sections, `this` refers to the slot or element being checked.
 
 ```ini
-CheckTextureOverride = ps-t[0:9]  ; Same as CheckTextureOverride = ps-t0 ... ps-t9
+; Same as CheckTextureOverride = ps-t0 ... ps-t9
+CheckTextureOverride = ps-t[0:9]
 CheckTextureOverride = PoolFoo[0:3]
 ```
 
