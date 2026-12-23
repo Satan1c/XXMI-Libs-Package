@@ -21,3 +21,4 @@ These pages cover the parts of the DLL that work on Direct3D 11 calls: replaceme
 
 - [Overlay](overlay.md)
 - [Frame analysis](frame-analysis.md)
+- [DXBC bounds checks](dxbc-bounds-checks.md)
