@@ -239,8 +239,9 @@ private:
 	std::mutex writer;
 };
 
-// Forgets the keys of a pool: the slot keys of the index and the filter keys of the table.
-inline void reset_pool_keys(PoolIndex &index, FilterPoolTable &filters)
+// Forgets the keys of a pool: the slot keys of the index and the filter keys of the table or its entries.
+template <typename FilterKeys>
+void reset_pool_keys(PoolIndex &index, FilterKeys &filters)
 {
 	index.ResetSlotMetadata();
 	filters.Clear();

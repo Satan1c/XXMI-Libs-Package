@@ -173,7 +173,18 @@ struct ParsedResourceTarget {
 	BackendObject *slot_filter = nullptr;
 	// The filter that keys PoolFoo[Filter.A] on a filter pool:
 	BackendObject *pool_filter = nullptr;
+	// The parser has warned about this target, so the line needs no other warning and gives no command:
+	bool rejected = false;
 };
+
+// $PoolFoo[...] or $PoolFoo->Match(x): the ways to name one variable of a pool.
+bool NamesPoolVariable(std::wstring_view target);
+
+// What a line tried to do with a filter pool, or with its variables, that needs another form.
+enum class FilterPoolUse { READ, ASSIGN_TO_RESOURCE, WRITE };
+
+// The warning for that line, with the form to write instead.
+std::wstring FilterPoolAdvice(const std::wstring &pool_name, FilterPoolUse use);
 
 // allow_range accepts ps-t[$a:$b], PoolFoo[$a:$b] and the bare forms, for commands that iterate the range.
 bool ParseResourceTarget(const wchar_t *target, bool is_source, const std::wstring *ini_namespace, VariableScope *scope,

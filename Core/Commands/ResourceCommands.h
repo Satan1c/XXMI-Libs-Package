@@ -212,15 +212,18 @@ class PoolVariableOperation : public ScriptCommand {
 public:
 	std::unique_ptr<Expression> expression;
 
-	// Resolved target kind: one variable, the whole pool, or nothing.
+	// Resolved target kind: one variable, an entry of a filter pool, the whole pool, or nothing.
 	// NONE is a target the parser accepts but that names no variable ($PoolFoo[$a:$b]):
 	// 1.4.6 evaluated the expression and set nothing.
-	enum class TargetKind { VARIABLE, POOL, NONE };
+	enum class TargetKind { VARIABLE, FILTER_ENTRY, POOL, NONE };
 	TargetKind target_kind = TargetKind::VARIABLE;
 
 	// For VARIABLE: the single variable to set,
 	// resolved on each run (dst.GetPoolVariable(state, true)):
 	std::function<ScriptVariable*(ExecutionContext &)> resolve_variable;
+
+	// For FILTER_ENTRY: FilterPoolEntries::StoreVariable, which takes the value instead of giving out a variable:
+	std::function<void(float)> store_entry;
 
 	// For POOL: iterate all slots. The size is read on each run;
 	// get_variable(slot) is CustomResourcePool::GetVariable with use_ring_index=true, is_assignment=true:
@@ -249,6 +252,11 @@ public:
 			SetVariableValue(context, resolve_variable(context), value, analyse);
 
 			return;
+		case TargetKind::FILTER_ENTRY:
+			store_entry(value);
+			LogAssignment(context, value, analyse);
+
+			return;
 		case TargetKind::POOL:
 			SetAllPoolVariables(context, value, get_pool_size(), analyse);
 
@@ -259,17 +267,21 @@ public:
 	}
 
 private:
+	void LogAssignment(ExecutionContext &context, const float value, const bool analyse) const
+	{
+		// The original logged "%S\n" (CommandList.cpp):
+		context.ScriptLog((ini_line + L"\n").c_str());
+
+		if (analyse)
+			context.ScriptLog((L"  = " + format_value(value) + L"\n").c_str());
+	}
+
 	void SetVariableValue(ExecutionContext &context, ScriptVariable *dst, const float value, const bool analyse) const
 	{
 		const float orig = dst->fval;
 
-		// The original logged "%S\n" (CommandList.cpp):
-		context.ScriptLog((ini_line + L"\n").c_str());
-
 		dst->fval = value;
-
-		if (analyse)
-			context.ScriptLog((L"  = " + format_value(dst->fval) + L"\n").c_str());
+		LogAssignment(context, value, analyse);
 
 		if (dst->flags & VariableFlags::PERSIST && dst->fval != orig && user_config_dirty)
 			*user_config_dirty = true;

@@ -787,6 +787,8 @@ bool StoreCommand::TryReadValueFromCache(ID3D11Resource* resource, UINT64 byte_o
 
 void StoreCommand::SetOutputValue(CommandListState* state, float value)
 {
-	CommandListVariable* dst_var = var ? var : pool_var.GetPoolVariable(state, true);
-	dst_var->fval = value;
+	if (var)
+		var->fval = value;
+	else
+		pool_var.WritePoolVariable(state, value);
 }

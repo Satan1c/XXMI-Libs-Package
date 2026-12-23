@@ -253,6 +253,8 @@ void ResourceCopyTarget::Adopt(xxmi::ParsedResourceTarget &&parsed)
 		static_pool_variable = parsed.pool_variable;
 	if (parsed.slot_filter)
 		slot_filter = static_cast<ResourceFilter *>(parsed.slot_filter);
+	if (parsed.pool_filter)
+		filter_entry = &custom_resource_pool->filter_entries.EntryOf(static_cast<ResourceFilter *>(parsed.pool_filter));
 
 	TakeExpression(pool_dynamic_index_expression, std::move(parsed.pool_dynamic_index));
 	TakeExpression(slot_expression, std::move(parsed.slot_expression));
@@ -293,6 +295,7 @@ xxmi::ParsedResourceTarget ResourceCopyTarget::Release()
 	parsed.custom_resource = static_custom_resource;
 	parsed.pool_variable = static_pool_variable;
 	parsed.slot_filter = slot_filter;
+	parsed.pool_filter = filter_entry ? static_cast<ResourceFilter *>(filter_entry->filter) : nullptr;
 	parsed.pool_dynamic_index = std::move(pool_dynamic_index_expression);
 	parsed.slot_expression = std::move(slot_expression);
 	parsed.range_start = std::move(range_start);

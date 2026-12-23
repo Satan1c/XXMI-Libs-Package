@@ -382,6 +382,9 @@
     <ClCompile Include="..\..\Core\FilterMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\FilterPoolEntries.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\SlotMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -728,6 +731,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\FilterMatch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\FilterPoolEntries.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\SlotMatch.h">

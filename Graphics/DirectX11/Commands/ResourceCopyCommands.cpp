@@ -572,7 +572,7 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 	// Matched once: the entry is what gets loaded, bound and referenced, as if it had been named on the right side.
 	CustomResource* matched = src.spec.pool_match ? src.GetCustomResource(state) : nullptr;
 	if (src.spec.pool_match && !matched) {
-		COMMAND_LIST_LOG(state, "  no entry matched, nothing assigned\n");
+		COMMAND_LIST_LOG(state, "  no resource matched, nothing assigned\n");
 		return;
 	}
 

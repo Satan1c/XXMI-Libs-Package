@@ -161,7 +161,8 @@ static void TestFilterKeyIsWriteOnly()
 	Fixture f;
 
 	EXPECT_FALSE(f.Copy(L"resourcea", L"poolf[filtera]"));
-	EXPECT_TRUE(f.Warned(L"can only be assigned to"));
+	EXPECT_TRUE(f.Warned(L"A resource under a filter key of pool PoolF can only be assigned to"));
+	EXPECT_TRUE(f.Warned(L"or a variable with $PoolF[Filter.Name]"));
 	EXPECT_TRUE(f.factory.copies.empty());
 }
 

@@ -107,12 +107,31 @@ void test_none_target_evaluates_and_sets_nothing()
 	assert(counter.evaluations == 1);
 	assert(ctx.logs == 0);
 }
+
+// An entry of a filter pool takes the value, and logs the line and the value like any other variable.
+void test_filter_entry_target_stores_the_value()
+{
+	CountingLogContext ctx;
+	float stored = 0.0f;
+
+	PoolVariableOperation op;
+	op.expression = std::make_unique<ConstExpr>(7.5f);
+	op.target_kind = PoolVariableOperation::TargetKind::FILTER_ENTRY;
+	op.store_entry = [&](const float value) { stored = value; };
+	op.analyse_frame = [] { return true; };
+	op.format_value = [](const float value) { return std::to_wstring(value); };
+	op.run(ctx);
+
+	assert(stored == 7.5f);
+	assert(ctx.logs == 2);
+}
 }
 
 int main()
 {
 	test_new_keys_on_both_sides_allocate_in_1_4_6_order();
 	test_none_target_evaluates_and_sets_nothing();
+	test_filter_entry_target_stores_the_value();
 
 	LogContext ctx;
 

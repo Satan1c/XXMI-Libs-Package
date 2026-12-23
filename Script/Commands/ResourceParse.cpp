@@ -1,4 +1,5 @@
 #include "Script/Commands/CommandParsers.h"
+#include "Core/State/CoreState.h"
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/TargetParse.h"
 #include "Script/Commands/ParseEnvironment.h"
@@ -254,6 +255,31 @@ bool WarnOnLine(const DirectiveLine &line, const std::initializer_list<std::wstr
 	return false;
 }
 
+// A filter pool gives a slot or resource only what a match picks, not the pool or a variable.
+bool CanTakeFromFilterPool(const DirectiveLine &line, const ParsedResourceTarget &dst, const ParsedResourceTarget &src)
+{
+	if (!src.pool || !line.environment.PoolIsFilterIndexed(*src.pool))
+		return true;
+
+	const bool takes_whole_pool = src.spec.type == ResourceCopyTargetType::POOL && dst.spec.type != ResourceCopyTargetType::POOL;
+
+	if (src.spec.type != ResourceCopyTargetType::VARIABLE && !takes_whole_pool)
+		return true;
+
+	return WarnOnLine(line, { FilterPoolAdvice(line.environment.PoolName(*src.pool), FilterPoolUse::ASSIGN_TO_RESOURCE) });
+}
+
+// "$PoolFoo = 1" names no entry of a filter pool. "null" resets the pool,
+// and a value left in the user config is reported as an unknown setting.
+bool CanAssignToPool(const DirectiveLine &line, const ParsedResourceTarget &dst)
+{
+	if (!line.environment.PoolIsFilterIndexed(*dst.pool) || line.value == L"null"
+			|| *line.ini_namespace == core_state().config.user_config)
+		return true;
+
+	return WarnOnLine(line, { FilterPoolAdvice(line.environment.PoolName(*dst.pool), FilterPoolUse::WRITE) });
+}
+
 // A matched resource is only known when the line runs, which a slot filter or a range cannot wait for.
 bool CanTakeMatchedSource(const DirectiveLine &line, const ParsedResourceTarget &dst, const ParsedResourceTarget &src)
 {
@@ -285,7 +311,7 @@ bool CanFillPool(const DirectiveLine &line, const ParsedResourceTarget &dst, con
 std::unique_ptr<ScriptCommand> ParseOperationBySource(const DirectiveLine &line, ParsedResourceTarget &&dst,
 		ParsedResourceTarget &&src, const ResourceCopyOptions options)
 {
-	if (!CanTakeMatchedSource(line, dst, src) || !CanFillPool(line, dst, src))
+	if (!CanTakeFromFilterPool(line, dst, src) || !CanTakeMatchedSource(line, dst, src) || !CanFillPool(line, dst, src))
 		return nullptr;
 
 	if (dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::SLOT_FILTER)
@@ -359,6 +385,11 @@ std::unique_ptr<ScriptCommand> ParseOperationByDestination(const DirectiveLine &
 
 	case ResourceCopyTargetEvaluationMode::POOL_FILTER_ENTRY:
 		return ParseFilterPoolDirective(line, std::move(dst));
+
+	case ResourceCopyTargetEvaluationMode::POOL_IDENTITY:
+		if (!CanAssignToPool(line, dst))
+			return nullptr;
+		return ParseCopyDirective(line, std::move(dst));
 
 	case ResourceCopyTargetEvaluationMode::VARIABLE:
 		return ParsePoolVariableDirective(line, std::move(dst));

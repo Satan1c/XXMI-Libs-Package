@@ -112,6 +112,10 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 		return nullptr;
 	}
 
+	// An operation on a rejected target would evaluate and store nothing.
+	if (dst.rejected)
+		return nullptr;
+
 	if (value.empty())
 		return nullptr;
 
@@ -319,11 +323,6 @@ namespace xxmi {
 
 namespace {
 
-bool IsPoolVariableToken(const wstring &token)
-{
-	return token.ends_with(L']') && token.starts_with(L"$pool");
-}
-
 bool ReadDestination(ArgumentReader &args, StoreSpec &spec)
 {
 	wstring token;
@@ -331,13 +330,16 @@ bool ReadDestination(ArgumentReader &args, StoreSpec &spec)
 	if (!args.PeekToken(&token, ArgumentReader::PeekMode::Argument))
 		return false;
 
-	if (!IsPoolVariableToken(token))
+	if (!NamesPoolVariable(token))
 		return args.GetVariable(spec.variable, false);
 
 	// A pool variable, e.g. `$PoolFoo[$index]`.
 	spec.pool_variable.emplace();
 
-	return args.GetParsedTarget(&*spec.pool_variable, true);
+	// A match cannot be written to: parsed as a destination, it is rejected with the form to use.
+	const bool is_match = !token.ends_with(L']');
+
+	return args.GetParsedTarget(&*spec.pool_variable, !is_match);
 }
 
 bool ReadArguments(ArgumentReader &args, ParseEnvironment &environment, StoreSpec &spec)

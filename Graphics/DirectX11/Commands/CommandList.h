@@ -25,6 +25,7 @@
 #include "Core/Commands/ScriptCommands.h"
 #include "Core/Commands/ResourceCommands.h"
 #include "Core/FilterMatch.h"
+#include "Core/FilterPoolEntries.h"
 #include "Core/Expressions/Expressions.h"
 #include "Core/Commands/ConditionalSlotCopy.h"
 #include "Core/Runtime/ScriptRuntime.h"
@@ -433,6 +434,10 @@ public:
 	// (backend fields stay the source of truth until the parse code moves to Core in Batch 4).
 	xxmi::core::PoolIndex index;
 
+	// Filter index type: resources (CustomResource) and variables, picked by the filter (ResourceFilter) that matches a resource.
+	// Storing a resource loads nothing; its file is loaded when the resource a match returns is bound.
+	xxmi::core::FilterPoolEntries filter_entries;
+
 	void Initialize(size_t pool_size);
 	bool PropagateFlags(D3D11_BIND_FLAG bind_flags, D3D11_RESOURCE_MISC_FLAG misc_flags);
 
@@ -442,12 +447,6 @@ public:
 	CommandListVariable* GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	size_t GetPoolSize();
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index);
-
-	// Filter index type: entries are links to custom resources, picked by the filter that matches a resource.
-	// Storing loads nothing; the file of the resource a match returns is loaded when it is bound.
-	void StoreFilterEntry(ResourceFilter* filter, CustomResource* resource);
-	void RemoveFilterEntry(ResourceFilter* filter);
-	CustomResource* MatchFilterEntry(CommandListState* state, ID3D11Resource* resource, ID3D11ShaderResourceView* view);
 
 	bool SetSourcePool(CustomResourcePool* source);
 	CustomResourcePool* ResolvePool();
@@ -469,12 +468,6 @@ private:
 	CustomResourcePool* source_pool = nullptr;
 
 	size_t pool_size = 0;
-
-	xxmi::core::FilterPoolTable filter_table;
-	// Ids are positions here, so the table holds plain integers; an id stays valid while the pool lives.
-	// Few distinct filters and resources are stored, so a linear find beats a map.
-	// Keys are ResourceFilter and values CustomResource, which never share an address: one list holds both.
-	xxmi::core::FilterObjectRegistry filter_objects;
 
 	std::vector<PoolElement> elements;
 };
@@ -707,6 +700,9 @@ public:
 
 	ResourceFilter* slot_filter = nullptr;
 
+	// The entry $PoolFoo[Filter.A] names on a filter pool.
+	xxmi::core::FilterPoolEntry* filter_entry = nullptr;
+
 	// allow_range: accept ps-t[$a:$b] / PoolFoo[$a:$b] / bare ps-t targets,
 	// only meaningful for commands that iterate the range.
 	bool ParseTarget(const wchar_t *target, bool is_source, const wstring *ini_namespace, CommandListScope* scope, bool allow_custom = true, bool allow_range = false);
@@ -733,9 +729,12 @@ public:
 	StaticT* GetPoolObject(StaticT* static_object, CommandListState* state, bool is_assignment, Getter getter);
 
 	CustomResource* GetCustomResource(CommandListState* state, bool is_assignment = false);
-	// What PoolFoo->Match(x) holds: the entry matching x right now, or null.
-	CustomResource* MatchPoolResource(CommandListState* state);
+	// The filter pool entry PoolFoo->Match(x) picks right now, or null.
+	xxmi::core::FilterPoolEntry* MatchPoolEntry(CommandListState* state);
+	// A variable of a filter pool has no CommandListVariable: go through the two functions below.
 	CommandListVariable* GetPoolVariable(CommandListState* state, bool is_assignment = false);
+	float ReadPoolVariable(CommandListState* state);
+	void WritePoolVariable(CommandListState* state, float value);
 	ResourceFilter* GetSlotFilter() const { return slot_filter ? slot_filter->ResolveFilter() : nullptr; };
 
 	// What the target holds right now, with the layout it is bound with filled into info.
@@ -790,6 +789,8 @@ private:
 	UINT BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info) const;
 
 	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
+
+	CustomResource* MatchPoolResource(CommandListState* state);
 
 	CustomResource* static_custom_resource = nullptr;  // Read access should go via GetCustomResource
 	CommandListVariable* static_pool_variable = nullptr;

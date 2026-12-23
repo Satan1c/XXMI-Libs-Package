@@ -193,7 +193,7 @@ namespace {
 class FilterPoolStoreCommand : public xxmi::ScriptCommand {
 public:
 	FilterPoolStoreCommand(CustomResourcePool* pool, ResourceFilter* filter, CustomResource* resource) :
-		pool(pool), filter(filter), resource(resource)
+		entries(pool->filter_entries), entry(entries.EntryOf(filter)), resource(resource)
 	{}
 
 	void run(xxmi::ExecutionContext& context) override
@@ -201,16 +201,16 @@ public:
 		context.ScriptLog((ini_line + L"\n").c_str());
 
 		if (resource)
-			pool->StoreFilterEntry(filter, resource);
+			entries.StoreResource(entry, resource);
 		else
-			pool->RemoveFilterEntry(filter);
+			entries.Remove(entry);
 
 		invalidate_resolved_resources(&dynamic_cast<CommandListState&>(context));
 	}
 
 private:
-	CustomResourcePool* pool;
-	ResourceFilter* filter;
+	xxmi::core::FilterPoolEntries& entries;
+	xxmi::core::FilterPoolEntry& entry;
 	CustomResource* resource;
 };
 
@@ -223,8 +223,8 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreateFil
 }
 
 // The variable-write shape is portable (Core ResourceCommands.h):
-// it resolves the target and the pool size on each run,
-// then evaluates the expression. The target kind is fixed by the parsed dst:
+// it evaluates the expression, then resolves the target variable or the pool size on each run.
+// The target kind is fixed by the parsed dst:
 static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target)
 {
 	portable.analyse_frame = []() { return G->analysis.analyse_frame; };
@@ -244,6 +244,14 @@ static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, 
 
 	if (target->dst.spec.type != ResourceCopyTargetType::VARIABLE) {
 		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::NONE;
+		return;
+	}
+
+	if (target->dst.filter_entry) {
+		portable.target_kind = xxmi::PoolVariableOperation::TargetKind::FILTER_ENTRY;
+		portable.store_entry = [target](const float value) {
+			target->dst.custom_resource_pool->filter_entries.StoreVariable(*target->dst.filter_entry, value);
+		};
 		return;
 	}
 

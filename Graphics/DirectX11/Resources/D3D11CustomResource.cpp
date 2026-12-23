@@ -984,6 +984,18 @@ static xxmi::core::PoolIndexEnv CurrentIndexEnv()
 	return env;
 }
 
+static xxmi::core::FilterRulesPtr filter_rules_of(void* key)
+{
+	const ResourceFilter* filter = static_cast<ResourceFilter*>(key)->ResolveFilter();
+	xxmi::core::FilterRulesPtr rules = filter->RulesSnapshot();
+
+	// A key whose filter lost its hashes since it was stored would match every resource.
+	if (filter->is_empty || (rules->hashes.empty() && rules->dhashes.empty()))
+		return nullptr;
+
+	return rules;
+}
+
 void CustomResourcePool::Initialize(size_t pool_size)
 {
 	if (source_pool)
@@ -1007,6 +1019,9 @@ void CustomResourcePool::Initialize(size_t pool_size)
 	index.spatial_radius = spatial_radius;
 	index.reset_element = [this](const size_t slot) { ResetElement(slot); };
 	index.Initialize(pool_size);
+
+	if (index_type == PoolIndexType::FILTER)
+		filter_entries.Configure({ filter_rules_of, FilterRulesRevision }, variable_template->fval, element_type_switch_reset);
 
 	if (!lazy_initialization)
 	{
@@ -1108,7 +1123,7 @@ size_t CustomResourcePool::GetPoolSize()
 {
 	const CustomResourcePool* pool = ResolvePool();
 
-	return pool->index_type == PoolIndexType::FILTER ? pool->filter_table.Size() : pool->pool_size;
+	return pool->index_type == PoolIndexType::FILTER ? pool->filter_entries.Size() : pool->pool_size;
 }
 
 bool CustomResourcePool::SetSourcePool(CustomResourcePool* src)
@@ -1186,7 +1201,7 @@ void CustomResourcePool::ResetPool(bool reset_elements)
 		return;
 	}
 
-	xxmi::core::reset_pool_keys(index, filter_table);
+	xxmi::core::reset_pool_keys(index, filter_entries);
 
 	// Reset elements to default state.
 	if (reset_elements)
@@ -1306,69 +1321,4 @@ void CustomResourcePool::ResetElement(size_t pool_index, PoolElement::ResetType 
 	case PoolElement::Type::None:
 		return;
 	}
-}
-
-namespace {
-
-// context is a registry snapshot, so a key beyond it was stored after the snapshot and is skipped.
-xxmi::core::FilterRulesPtr filter_rules_of(const void* context, const uint32_t key)
-{
-	const std::vector<void*>& objects = *static_cast<const std::vector<void*>*>(context);
-	if (key >= objects.size())
-		return nullptr;
-
-	const ResourceFilter* filter = static_cast<ResourceFilter*>(objects[key])->ResolveFilter();
-	xxmi::core::FilterRulesPtr rules = filter->RulesSnapshot();
-
-	// A key whose filter lost its hashes since it was stored would match every resource.
-	if (filter->is_empty || (rules->hashes.empty() && rules->dhashes.empty()))
-		return nullptr;
-
-	return rules;
-}
-
-xxmi::core::FilterPoolRules rules_for(const std::vector<void*>& objects)
-{
-	return { filter_rules_of, &objects };
-}
-
-}
-
-void CustomResourcePool::StoreFilterEntry(ResourceFilter* filter, CustomResource* resource)
-{
-	const uint32_t key = filter_objects.IdOf(filter);
-	const uint32_t value = filter_objects.IdOf(resource);
-
-	const auto objects = filter_objects.Snapshot();
-	filter_table.Store(rules_for(*objects), FilterRulesRevision(), key, value);
-}
-
-void CustomResourcePool::RemoveFilterEntry(ResourceFilter* filter)
-{
-	const uint32_t key = filter_objects.IdOf(filter);
-
-	const auto objects = filter_objects.Snapshot();
-	filter_table.Remove(rules_for(*objects), FilterRulesRevision(), key);
-}
-
-CustomResource* CustomResourcePool::MatchFilterEntry(CommandListState* state, ID3D11Resource* resource,
-		ID3D11ShaderResourceView* view)
-{
-	if (filter_table.Size() == 0)
-		return nullptr;
-
-	const auto objects = filter_objects.Snapshot();
-	const xxmi::core::FilterPoolRules rules = rules_for(*objects);
-	const uint64_t revision = FilterRulesRevision();
-	uint32_t value;
-
-	filter_table.Refresh(rules, revision);
-
-	if (!MatchFilterPoolEntry(state->mContext, filter_table, rules, revision, resource, view, state->call_info, value))
-		return nullptr;
-
-	if (value >= objects->size())
-		return nullptr;
-
-	return static_cast<CustomResource*>((*objects)[value]);
 }
