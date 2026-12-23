@@ -35,6 +35,8 @@ protected:
 	D3D11Device *mDevice;
 	D3D11Context *mContext;
 
+	void ReleaseGameBackBufferBindings();
+
 public:
 	D3D11SwapChain(IDXGIFactory *pFactory, IDXGISwapChain1 *pSwapChain, D3D11Device *pDevice, D3D11Context *pContext);
 	D3D11SwapChain(IDXGIFactory *pFactory, IDXGISwapChain *pSwapChain, D3D11Device *pDevice, D3D11Context *pContext);

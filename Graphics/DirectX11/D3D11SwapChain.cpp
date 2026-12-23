@@ -126,6 +126,8 @@ xxmi::d3d11::D3D11SwapChain::~D3D11SwapChain()
 	if (mOverlay)
 		delete mOverlay;
 
+	ReleaseGameBackBufferBindings();
+
 	if (mDevice) {
 		if (mDevice->GetSwapChain() == this) {
 			COM_LOG_DEBUG("[D3D11SwapChain][DETACH]: device=%p (this=%p@%p)", mDevice, this, _orig);
@@ -139,6 +141,28 @@ xxmi::d3d11::D3D11SwapChain::~D3D11SwapChain()
 
 	if (mFactory)
 		mFactory->Release();
+}
+
+// D3D11 unbinds a back buffer's view when the buffer becomes a render target, but the game bindings still hold it,
+// and one reference left on a back buffer makes ResizeBuffers fail.
+void xxmi::d3d11::D3D11SwapChain::ReleaseGameBackBufferBindings()
+{
+	if (!mContext || !G->resources.track_game_bindings)
+		return;
+
+	DXGI_SWAP_CHAIN_DESC desc;
+	if (FAILED(_orig->GetDesc(&desc)))
+		return;
+
+	for (UINT i = 0; i < desc.BufferCount; i++) {
+		com_ptr<ID3D11Resource> back_buffer;
+
+		// A swap chain that discards its buffers only gives out the first.
+		if (FAILED(_orig->GetBuffer(i, IID_PPV_ARGS(&back_buffer))))
+			return;
+
+		mContext->mGameBindings.ReleaseViewsOf(back_buffer.get());
+	}
 }
 
 bool xxmi::d3d11::D3D11SwapChain::check_and_upgrade_interface(REFIID riid)
@@ -662,6 +686,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers(const UINT 
 			G->runtime.mResolutionInfo.width, G->runtime.mResolutionInfo.height);
 	}
 
+	ReleaseGameBackBufferBindings();
+
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
 	const HRESULT hr = _orig->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
@@ -999,6 +1025,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers1(const UINT
 {
 	LogInfo("D3D11SwapChain3::ResizeBuffers1(%s@%p) called\n", type_name(this), this);
 	assert(_interface_version >= 3);
+
+	ReleaseGameBackBufferBindings();
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
