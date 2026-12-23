@@ -154,7 +154,7 @@ Settings and behavior that apply to every graphics API.
 
 ## Sounds
 
-- [README.md](scripting/ini/sounds/README.md): play WAV files from an INI.
+- [README.md](scripting/ini/sounds/README.md): play WAV, MP3 and AAC files from an INI.
 
 ## DirectX 11
 

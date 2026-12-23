@@ -9,7 +9,7 @@ A sound declared with `[SoundRain]`, a key that plays it, and a key that stops i
 ## What you need
 
 - The mod from [Getting Started](getting-started.md).
-- A WAV file. The guide uses `rain.wav`.
+- A WAV or MP3 file. The guide uses `rain.wav`.
 
 ## Steps
 
@@ -30,7 +30,7 @@ loop = true
 
 XXMI cannot change the volume while the sound plays. For a fade, put the fade into the audio file.
 
-See [sound sections](../scripting/ini/sounds/README.md) for the other keys and the accepted WAV data.
+See [sound sections](../scripting/ini/sounds/README.md) for the other keys and file types.
 
 ### 2. Add the Play and Stop keys
 
@@ -86,7 +86,7 @@ If the file is missing or cannot be read, the log shows a warning.
 
 ## Common mistakes
 
-- **No sound.** The path in `filename` is wrong, or the file is not a real WAV file.
+- **No sound.** The path in `filename` is wrong, or the contents of the file do not match its extension.
 - **The key does nothing.** `Play` or `Stop` is written directly in the key section. Use `Run` with a command list.
 - **The sound does not stop.** `Stop` names a different section, or the sound was started with `overlap = true`.
 
