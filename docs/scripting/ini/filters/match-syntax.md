@@ -46,6 +46,13 @@ Names take no ranges and no bounds. `match_type = !buffer` allows every type exc
 
 `match_bind_flags`, `match_cpu_access_flags` and `match_misc_flags` take a list joined by `|`. Each item keeps the old flag syntax, so one item can hold several flags.
 
+| Form | Meaning |
+| ---- | ------- |
+| `shader_resource render_target` | Exactly these flags and no others. |
+| `+shader_resource -render_target` | `shader_resource` is set and `render_target` is not. Other flags do not matter. |
+| `0x28` | Exactly this value. |
+| `0` | No flags. |
+
 ```ini
 match_bind_flags = shader_resource | shader_resource render_target
 match_bind_flags = +shader_resource | +render_target
@@ -91,6 +98,9 @@ A single value that cannot be parsed gives a warning, and the result depends on 
 - A divider of 0 is ignored.
 - An unknown `match_format` name is ignored in a `[TextureOverride]`. A `[Filter]` with it matches nothing.
 - An unknown `match_usage` name matches `default`.
-- An unknown `match_type` name or a bad flag is ignored.
+- An unknown `match_type` name is ignored.
+- An unknown or repeated flag makes the DLL ignore the whole flag option.
 - A bad `match_hash` makes the filter match nothing.
 - A bad single `match_dhash` is ignored. In a list joined by `|`, a bad item makes the filter match nothing.
+
+A section whose options exclude each other, such as `match_type = buffer` with `match_width`, logs `Section can never match any resources` and is skipped.
