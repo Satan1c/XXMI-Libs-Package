@@ -3,10 +3,12 @@ name: Build
 on:
   workflow_dispatch:
   push:
-    # Compile gate for the graphics/script refactor branch. The canonical
+    # Compile gate for the graphics/script refactor branches (master and dev).
+    # Feature branches build only when started by hand. The canonical
     # master flow is workflow_dispatch / tag driven and stays untouched.
     branches:
-      - 'refactor/**'
+      - 'refactor/master'
+      - 'refactor/dev'
 
 permissions:
   contents: read
