@@ -47,6 +47,8 @@ From tightest to loosest: not, `&`, `^`, `|`, as in C. Spaces are optional.
 
 `Match` works on every target that has `->` members and holds a resource: the `-t` and `-cb` slots of the `vs`, `hs`, `ds`, `gs`, `ps` and `cs` stages, `ps-u`, `cs-u`, `o`, `od`, `vb`, `ib`, `so`, `this`, the swap chain, `iniparams` and cursor targets, custom resources and pool elements. A slot in brackets such as `ps-t[$i]` works too.
 
+A `src-` slot such as `src-ps-t0` tests what the game bound, even after a mod replaced it. See [Game Bindings](../resources/game-bindings.md#matching), also for taking a texture by filter.
+
 An empty slot gives `0`, also with `~`: `ps-t0->Match(~FilterEyes)` does not hold when nothing is bound to `ps-t0`.
 
 `null->Match(...)` always gives `0` and warns when the ini loads.
