@@ -83,10 +83,21 @@ CustomResource* ResourceCopyTarget::MatchPoolResource(CommandListState* state)
 	return static_cast<CustomResource*>(xxmi::core::FilterPoolEntries::ResourceToRead(MatchPoolEntry(state)));
 }
 
+void ResourceCopyTarget::RecordStaticPoolAccess(const CommandListState* state, bool is_assignment, PoolElement::Type accessed_type) const
+{
+	// Without a state no command is running.
+	if (!state || static_pool_slot == SIZE_MAX)
+		return;
+
+	custom_resource_pool->RecordStaticAccess(static_pool_slot, is_assignment, accessed_type);
+}
+
 CustomResource* ResourceCopyTarget::GetCustomResource(CommandListState* state, bool is_assignment)
 {
 	if (spec.pool_match)
 		return state ? MatchPoolResource(state) : custom_resource_pool->GetResource(FLT_MAX, true, false, is_assignment);
+
+	RecordStaticPoolAccess(state, is_assignment, PoolElement::Type::Resource);
 
 	return GetPoolObject(
 		static_custom_resource,
@@ -101,6 +112,8 @@ CustomResource* ResourceCopyTarget::GetCustomResource(CommandListState* state, b
 
 CommandListVariable* ResourceCopyTarget::GetPoolVariable(CommandListState* state, bool is_assignment)
 {
+	RecordStaticPoolAccess(state, is_assignment, PoolElement::Type::Variable);
+
 	return GetPoolObject(
 		static_pool_variable,
 		state,
@@ -964,14 +977,18 @@ float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
 
 float ResourceCopyTarget::GetPoolElementLastFrame(CommandListState* state)
 {
-	if (!custom_resource_pool)
-		return 0.0f;
+	const CustomResource* element = GetCustomResource(state);
 
-	const float id = member_args[0].GetValue(state);
+	// The pool template (an unassigned key) and regular resources have a negative index.
+	if (!element || element->pool_index < 0)
+		return ResourcePropertyResult::UNKNOWN;
 
-	CustomResourcePool* pool = custom_resource_pool->ResolvePool();
+	const unsigned last_frame = element->pool->GetLastUpdateFrame(static_cast<float>(element->pool_index), true);
 
-	return static_cast<float>(pool->GetLastUpdateFrame(id, false));
+	if (last_frame == xxmi::core::NO_UPDATE_FRAME)
+		return ResourcePropertyResult::UNKNOWN;
+
+	return static_cast<float>(last_frame);
 }
 
 void CheckTextureOverrideCommand::run(xxmi::ExecutionContext &context)

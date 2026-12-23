@@ -486,6 +486,13 @@ public:
 	CustomResource* GetResource(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	CommandListVariable* GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	bool SnapshotVariableValues(std::vector<float>& values);
+
+	// Elements of a static pool are looked up once, while parsing, which is no update of the element.
+	// Each run then reports its access through RecordStaticAccess:
+	CustomResource* GetStaticResource(float id, bool is_assignment);
+	CommandListVariable* GetStaticVariable(float id, bool is_assignment);
+	void RecordStaticAccess(size_t pool_index, bool is_assignment, PoolElement::Type accessed_type);
+
 	size_t GetPoolSize();
 	bool MayHavePendingFile(int first, unsigned count);
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index);
@@ -507,6 +514,9 @@ private:
 	};
 
 	ElementLookup LookupElement(float id, bool use_ring_index, bool is_assignment, PoolElement::Type assigned_type);
+	ElementLookup LookupStaticElement(float id, bool is_assignment, PoolElement::Type assigned_type);
+	ElementLookup CopyElement(xxmi::core::PoolSlots<PoolElement>::Tables& tables, size_t pool_index,
+			bool is_assignment, PoolElement::Type assigned_type);
 	PoolElement ElementAt(size_t pool_index) const;
 	size_t TableSize() const;
 
@@ -518,6 +528,10 @@ private:
 	CustomResource* InitializeResource(size_t pool_index);
 	CommandListVariable* InitializeVariable(size_t pool_index);
 
+	CustomResource* ResolveResource(const ElementLookup& found);
+	CommandListVariable* ResolveVariable(const ElementLookup& found);
+
+	void AssignElementType(PoolElement& element, PoolElement::Type assigned_type);
 	void SwitchElementType(PoolElement& element, PoolElement::Type new_type);
 
 	void ResetResource(CustomResource* custom_resource);
@@ -853,11 +867,13 @@ private:
 	UINT BufferRegionOffset(CommandListState *state, const ResourceCopyInfo &info) const;
 
 	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
+	void RecordStaticPoolAccess(const CommandListState *state, bool is_assignment, PoolElement::Type accessed_type) const;
 
 	CustomResource* MatchPoolResource(CommandListState* state);
 
 	CustomResource* static_custom_resource = nullptr;  // Read access should go via GetCustomResource
 	CommandListVariable* static_pool_variable = nullptr;
+	size_t static_pool_slot = SIZE_MAX;  // Element of custom_resource_pool that either of them belongs to
 };
 
 // Buffer types that region hashes and store read from the data cache, collected while the command lists are parsed.

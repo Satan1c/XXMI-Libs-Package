@@ -207,6 +207,10 @@ xxmi_add_test(PoolIndexBoundaryTests
             ${CMAKE_SOURCE_DIR}/Core/PoolIndex.cpp
             ${CMAKE_SOURCE_DIR}/Core/Hash.cpp)
 
+xxmi_add_test(PoolStaticIndexTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolStaticIndexTests.cpp
+    LIBS xxmi_core)
+
 # Batch 4: Core seam-extraction binaries (gate link sets verbatim).
 xxmi_add_test(BindHazardBarrierTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BindHazardBarrierTests.cpp

@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include "Core/Expressions/Expressions.h"
 #include "Core/Variables/Variables.h"
@@ -187,6 +188,8 @@ struct ParsedResourceTarget {
 	BackendResource *custom_resource = nullptr;
 	BackendObject *pool = nullptr;
 	ScriptVariable *pool_variable = nullptr;
+	// The index custom_resource or pool_variable was found with, for a static pool:
+	std::optional<float> static_pool_index;
 	std::unique_ptr<Expression> pool_dynamic_index;
 
 	std::unique_ptr<Expression> slot_expression;

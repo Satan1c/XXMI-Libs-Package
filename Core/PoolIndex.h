@@ -51,10 +51,13 @@ inline size_t limit_pool_size(const int requested)
 	return std::min(static_cast<size_t>(requested), MAX_POOL_SIZE);
 }
 
+// The frame of an element that was never updated, or whose last update expired:
+inline constexpr unsigned NO_UPDATE_FRAME = UINT32_MAX;
+
 struct PoolSlot
 {
 	uint32_t key = UINT32_MAX;
-	unsigned last_update_frame = UINT32_MAX;
+	unsigned last_update_frame = NO_UPDATE_FRAME;
 };
 
 // Everything the index math needs from the outside world.
@@ -88,9 +91,13 @@ public:
 	[[nodiscard]] size_t RingIndex(float id) const;
 	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment,
 			const PoolIndexEnv &env);
+	// For an element whose index was resolved while parsing, called each time a command accesses it.
+	// Returns whether the access renewed the element:
+	bool RecordStaticAccess(size_t slot, bool is_assignment, const PoolIndexEnv &env);
 
 	// Pool size or SIZE_MAX when never initialized:
 	[[nodiscard]] size_t GetPoolSize() const { return initialized ? pool_size : SIZE_MAX; }
+	// NO_UPDATE_FRAME also for a key that no element is assigned to, and for a pool without expiration:
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index, const PoolIndexEnv &env);
 
 	void ResetSlotMetadata();

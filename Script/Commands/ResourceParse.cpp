@@ -103,6 +103,8 @@ void MergeParsedTarget(ParsedResourceTarget &into, ParsedResourceTarget &&from)
 		into.custom_resource = from.custom_resource;
 	if (from.pool_variable)
 		into.pool_variable = from.pool_variable;
+	if (from.static_pool_index)
+		into.static_pool_index = from.static_pool_index;
 	if (from.slot_filter)
 		into.slot_filter = from.slot_filter;
 

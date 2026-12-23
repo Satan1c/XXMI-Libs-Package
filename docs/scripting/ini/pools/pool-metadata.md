@@ -3,7 +3,7 @@
 Pool metadata can be accessed using two operators:
 
 * `@` returns the identity of a pool or resolved pool resource.
-* `->` returns attributes. Two of them are pool-specific: `->Index` of a pool element and `->Size` of a pool. All other [resource attributes](../resources/resource-metadata.md), such as `->Stride` or `->Format`, work on a pool element exactly as on a custom resource.
+* `->` returns attributes. Three of them are pool-specific: `->Index` and `->LastFrame` of a pool element and `->Size` of a pool. All other [resource attributes](../resources/resource-metadata.md), such as `->Stride` or `->Format`, work on a pool element exactly as on a custom resource.
 
 ## Evaluation Modes
 
@@ -14,6 +14,7 @@ These forms of a pool target are accepted in the destination or source of an ass
 | `@PoolFoo` | Identity of the pool | Not applicable | `$pool_id = @PoolFoo` |
 | `PoolFoo->Size` | Configured pool size | Not applicable | `$size = PoolFoo->Size` |
 | `PoolFoo[$index]->Index` | Element index. For `fifo` and `spatial`, the element the key is assigned to | `-1` for an unassigned `fifo` or `spatial` key, nothing is allocated | `$index = PoolFooFIFO[$uid]->Index` |
+| `PoolFoo[$index]->LastFrame` | Frame of the last update of the element, needs expiration | `-1`, nothing is allocated | `$frame = PoolFoo[$index]->LastFrame` |
 | `PoolFoo[$index]` | Resource of the element | `fifo` and `spatial`: the template resource, nothing is allocated | `vs-cb0 = ref PoolFoo[$index]` |
 | `$PoolFoo[$index]` | Variable of the element | `fifo` and `spatial`: `pool_variable_default_value`, nothing is allocated | `$x = $PoolFoo[$index]` |
 | `PoolFoo[*]` | Resources of all elements, assignment target only | Not applicable | `PoolFoo[*] = null` |
@@ -59,7 +60,7 @@ A pool that is a [proxy](pool-operations.md#pool-reference) of another pool retu
 
 ## Pool Attributes (`->`)
 
-`Index` applies to a pool element, `Size` applies to the pool itself. Any other `->` attribute on a pool element, e.g. `PoolFoo[$index]->Stride`, is the [resource attribute](../resources/resource-metadata.md) of the element's resource.
+`Index` and `LastFrame` apply to a pool element, `Size` applies to the pool itself. Any other `->` attribute on a pool element, e.g. `PoolFoo[$index]->Stride`, is the [resource attribute](../resources/resource-metadata.md) of the element's resource.
 
 ### `Index`
 
@@ -99,6 +100,43 @@ endif
 | `-3`       | Not a custom resource (`vs-t0->Index`)               |
 
 See [Pool Index Types → FIFO](indexing.md#fifo-indexing) for more details about FIFO indexing.
+
+### `LastFrame`
+
+> **Experimental:** `->LastFrame` is experimental and its behavior may change.
+
+Returns the frame of the last update of the pool element that the bracket value resolves to. The value compares with `FRAME_NUMBER`. See [Element Expiration](declaration.md#element-expiration) for what counts as an update.
+
+`LastFrame` needs `pool_expiration_timeout_frames` set to `0` or more, because a pool records frames only for expiration.
+
+It returns `-1` when there is no frame to return:
+
+* The element was never written, it expired, or `PoolFoo = null` cleared the pool.
+* The key of a `fifo` or `spatial` pool is not assigned to any element.
+* The pool has no expiration.
+* The target is not a pool element, e.g. `ResourceFoo->LastFrame`.
+
+This example saves the constant buffer of each object once per frame, however many draws the object has:
+
+```ini
+[PoolObjects]
+pool_size = 32
+pool_index_type = fifo
+; Record update frames, and forget an object that was not drawn for more than 1 frame.
+pool_expiration_timeout_frames = 1
+
+[ShaderOverrideObject]
+; Placeholder: the hash of the shader that draws the object.
+hash = 0123456789abcdef
+; Key of the object: the identity of its constant buffer.
+local $object_id = @vs-cb1
+
+if PoolObjects[$object_id]->LastFrame != FRAME_NUMBER
+    PoolObjects[$object_id] = copy vs-cb1
+endif
+```
+
+> With `pool_expiration_refresh_on_read = 1`, reading `LastFrame` is itself an update, so an element always returns the current frame.
 
 ### `Size`
 

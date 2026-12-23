@@ -229,7 +229,31 @@ When an element expires:
 
 > A negative timeout, such as the default `-1`, disables expiration.
 
-> `static` pools expire elements the same way as `ring` pools. Only the element is resolved at parse time.
+What renews an element depends on the index type. In each case the element expires more than `N` frames after its last update:
+
+| `pool_index_type` | Updated by an assignment to |
+| ----------------- | --------------------------- |
+| `ring`            | Any index that maps to the element, e.g. `PoolFoo[$i]` |
+| `static`          | Any literal index that maps to the element, e.g. `PoolFoo[0]` |
+| `fifo`            | The key of the element |
+| `spatial`         | The cell of the element, or a cell close enough to reuse it |
+
+An assignment is an update each time it runs. Loading the config updates nothing. An element without an update does not expire, unless `PoolFoo = null` [cleared the pool](pool-operations.md#pool-reset). Assigning an expired element makes it valid again, and its timeout starts over.
+
+```ini
+[PoolFoo]
+pool_size = 4
+pool_index_type = static
+pool_expiration_timeout_frames = 2
+
+[TextureOverrideFoo]
+; Placeholder: the hash of the texture to match.
+hash = 01234567
+; Element 0 stays valid while this runs at least once every 2 frames.
+PoolFoo[0] = ref this
+```
+
+> In a `static` pool, reading a single element, e.g. `ps-t0 = ref PoolFoo[0]`, does not process expired elements unless `pool_expiration_refresh_on_read = 1` is set. They are processed on the next assignment, `->LastFrame` read or range access. To check an element before reading it, use `PoolFoo[0]->LastFrame`.
 
 ## Element Types
 

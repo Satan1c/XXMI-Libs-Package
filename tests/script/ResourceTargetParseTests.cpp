@@ -141,10 +141,18 @@ static void TestPools()
 	EXPECT_TRUE(fixed.custom_resource == &env.static_resource);
 	EXPECT_EQ(env.static_resource_calls.size(), 1u);
 	EXPECT_TRUE(env.static_resource_calls[0].is_assignment);
+	EXPECT_EQ(fixed.static_pool_index.value(), 2.0f);
+
+	ParsedResourceTarget fixed_variable;
+	fixed_variable.spec.evaluation_mode = ResourceCopyTargetEvaluationMode::VARIABLE;
+	EXPECT_TRUE(Parse(env, L"poolstatic[-1]", false, &fixed_variable));
+	EXPECT_TRUE(fixed_variable.pool_variable == &env.static_variable);
+	EXPECT_EQ(fixed_variable.static_pool_index.value(), -1.0f);
 
 	ParsedResourceTarget dynamic;
 	EXPECT_TRUE(Parse(env, L"poolfoo[$i]", true, &dynamic));
 	EXPECT_TRUE(dynamic.pool_dynamic_index != nullptr);
+	EXPECT_TRUE(!dynamic.static_pool_index);
 
 	ParsedResourceTarget full_destination;
 	EXPECT_TRUE(Parse(env, L"poolfoo[*]", false, &full_destination));
@@ -156,6 +164,33 @@ static void TestPools()
 	EXPECT_TRUE(!Parse(env, L"poolmissing", true, &unknown));
 	ParsedResourceTarget bad_static_index;
 	EXPECT_TRUE(!Parse(env, L"poolstatic[$i]", true, &bad_static_index));
+}
+
+static void TestPoolLastFrame()
+{
+	RecordingParseEnvironment env;
+	env.pools[L"poolfoo"];
+	env.pools[L"poolstatic"];
+	env.static_pools.insert(L"poolstatic");
+
+	// The index travels as the pool index, never as a member argument:
+	ParsedResourceTarget variable_index;
+	EXPECT_TRUE(Parse(env, L"poolfoo[$i]->lastframe", true, &variable_index));
+	EXPECT_TRUE(variable_index.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_LAST_FRAME);
+	EXPECT_EQ(EvaluateParsed(*variable_index.pool_dynamic_index), 3.0f);
+	EXPECT_TRUE(!variable_index.member_args[0].expression);
+
+	ParsedResourceTarget literal_index;
+	EXPECT_TRUE(Parse(env, L"poolfoo[1]->lastframe", true, &literal_index));
+	EXPECT_EQ(EvaluateParsed(*literal_index.pool_dynamic_index), 1.0f);
+
+	ParsedResourceTarget static_index;
+	EXPECT_TRUE(Parse(env, L"poolstatic[2]->lastframe", true, &static_index));
+	EXPECT_TRUE(static_index.custom_resource == &env.static_resource);
+	EXPECT_EQ(env.static_resource_calls.at(0).index, 2.0f);
+
+	ParsedResourceTarget no_index;
+	EXPECT_TRUE(!Parse(env, L"poolfoo->lastframe", true, &no_index));
 }
 
 static void TestRanges()
@@ -278,6 +313,7 @@ int main()
 	TestCustomResourceLookupOrder();
 	TestResourceMembers();
 	TestPools();
+	TestPoolLastFrame();
 	TestRanges();
 	TestPoolVariableRanges();
 	TestSlotExpressionsAndFilters();

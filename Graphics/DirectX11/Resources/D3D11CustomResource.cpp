@@ -1344,22 +1344,38 @@ CustomResourcePool::ElementLookup CustomResourcePool::LookupElement(float id, bo
 	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
 
 	return slots.Locked([&](auto& tables) {
-		ElementLookup found;
-		found.pool_index = tables.index.GetElementIndex(id, use_ring_index, is_assignment, env);
+		const size_t pool_index = tables.index.GetElementIndex(id, use_ring_index, is_assignment, env);
 
-		if (found.pool_index == SIZE_MAX)
-			return found;
-
-		PoolElement& element = tables.elements[found.pool_index];
-
-		if (is_assignment)
-			SwitchElementType(element, assigned_type);
-
-		found.element = element;
-		found.lazy = lazy_initialization;
-
-		return found;
+		return CopyElement(tables, pool_index, is_assignment, assigned_type);
 	});
+}
+
+CustomResourcePool::ElementLookup CustomResourcePool::LookupStaticElement(float id, bool is_assignment, PoolElement::Type assigned_type)
+{
+	return slots.Locked([&](auto& tables) {
+		return CopyElement(tables, tables.index.RingIndex(id), is_assignment, assigned_type);
+	});
+}
+
+// Runs under the pool lock.
+CustomResourcePool::ElementLookup CustomResourcePool::CopyElement(xxmi::core::PoolSlots<PoolElement>::Tables& tables,
+		size_t pool_index, bool is_assignment, PoolElement::Type assigned_type)
+{
+	ElementLookup found;
+	found.pool_index = pool_index;
+
+	if (pool_index == SIZE_MAX)
+		return found;
+
+	PoolElement& element = tables.elements[pool_index];
+
+	if (is_assignment)
+		AssignElementType(element, assigned_type);
+
+	found.element = element;
+	found.lazy = lazy_initialization;
+
+	return found;
 }
 
 PoolElement CustomResourcePool::ElementAt(size_t pool_index) const
@@ -1382,16 +1398,12 @@ CustomResource* CustomResourcePool::GetResource(float id, bool template_lookup, 
 	if (template_lookup)
 		return resource_template;
 
-	const ElementLookup found = LookupElement(id, use_ring_index, is_assignment,
-			element_type_switch_reset ? PoolElement::Type::Resource : PoolElement::Type::Mixed);
+	const ElementLookup found = LookupElement(id, use_ring_index, is_assignment, PoolElement::Type::Resource);
 
 	if (found.pool_index == SIZE_MAX)
 		return resource_template;
 
-	if (found.lazy && !found.element.resource)
-		return InitializeResourceOnce(found.pool_index);
-
-	return found.element.resource;
+	return ResolveResource(found);
 }
 
 CommandListVariable* CustomResourcePool::GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment)
@@ -1404,23 +1416,41 @@ CommandListVariable* CustomResourcePool::GetVariable(float id, bool template_loo
 	if (template_lookup)
 		return variable_template.get();
 
-	const ElementLookup found = LookupElement(id, use_ring_index, is_assignment,
-			element_type_switch_reset ? PoolElement::Type::Variable : PoolElement::Type::Mixed);
+	const ElementLookup found = LookupElement(id, use_ring_index, is_assignment, PoolElement::Type::Variable);
 
 	if (found.pool_index == SIZE_MAX)
 		return variable_template.get();
 
-	if (found.lazy && !found.element.variable)
-		return InitializeVariableOnce(found.pool_index);
+	return ResolveVariable(found);
+}
 
-	return found.element.variable;
+CustomResource* CustomResourcePool::GetStaticResource(float id, bool is_assignment)
+{
+	return ResolveResource(LookupStaticElement(id, is_assignment, PoolElement::Type::Resource));
+}
+
+CommandListVariable* CustomResourcePool::GetStaticVariable(float id, bool is_assignment)
+{
+	return ResolveVariable(LookupStaticElement(id, is_assignment, PoolElement::Type::Variable));
+}
+
+void CustomResourcePool::RecordStaticAccess(size_t pool_index, bool is_assignment, PoolElement::Type accessed_type)
+{
+	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
+
+	// No forward to source_pool: the command holds an element of this pool.
+	slots.Locked([&](auto& tables) {
+		if (!tables.index.RecordStaticAccess(pool_index, is_assignment, env))
+			return;
+
+		// Expiry clears the type, and only an element with a type is reset when it expires again.
+		if (is_assignment)
+			AssignElementType(tables.elements[pool_index], accessed_type);
+	});
 }
 
 unsigned CustomResourcePool::GetLastUpdateFrame(float id, bool use_ring_index)
 {
-	if (CustomResourcePool* source = source_pool)
-		return source->GetLastUpdateFrame(id, use_ring_index);
-
 	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
 
 	return slots.Locked([&](auto& tables) { return tables.index.GetLastUpdateFrame(id, use_ring_index, env); });
@@ -1643,6 +1673,27 @@ CommandListVariable* CustomResourcePool::InitializeVariable(size_t pool_index)
 	}
 
 	return variable;
+}
+
+CustomResource* CustomResourcePool::ResolveResource(const ElementLookup& found)
+{
+	if (found.lazy && !found.element.resource)
+		return InitializeResourceOnce(found.pool_index);
+
+	return found.element.resource;
+}
+
+CommandListVariable* CustomResourcePool::ResolveVariable(const ElementLookup& found)
+{
+	if (found.lazy && !found.element.variable)
+		return InitializeVariableOnce(found.pool_index);
+
+	return found.element.variable;
+}
+
+void CustomResourcePool::AssignElementType(PoolElement& element, PoolElement::Type assigned_type)
+{
+	SwitchElementType(element, element_type_switch_reset ? assigned_type : PoolElement::Type::Mixed);
 }
 
 void CustomResourcePool::SwitchElementType(PoolElement& element, PoolElement::Type new_type)

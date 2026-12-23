@@ -7,6 +7,9 @@
 
 namespace xxmi::core {
 
+// The frame of an element cleared by a pool reset: it expires at the next check, whatever the timeout.
+static constexpr unsigned CLEARED_FRAME = NO_UPDATE_FRAME - 1;
+
 // UINT32_MAX marks an unused slot, so an id with that bit pattern (a NaN) shares the key below it.
 static uint32_t SlotKeyFromId(const float id)
 {
@@ -249,16 +252,38 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 	}
 }
 
+bool PoolIndex::RecordStaticAccess(const size_t slot, const bool is_assignment, const PoolIndexEnv &env)
+{
+	if (expiration_timeout_frames == UINT32_MAX)
+		return false;
+
+	// copy_desc can shrink the pool below an index resolved while parsing.
+	if (slot >= pool_size)
+		return false;
+
+	if (!is_assignment && !read_refreshes_expiration)
+		return false;
+
+	ExpireElements(env);
+	PostponeExpiration(index_table[slot], is_assignment, env);
+
+	return true;
+}
+
 unsigned PoolIndex::GetLastUpdateFrame(const float id, const bool use_ring_index, const PoolIndexEnv &env)
 {
+	// Frames are recorded only for expiration.
+	if (expiration_timeout_frames == UINT32_MAX)
+		return NO_UPDATE_FRAME;
+
 	const size_t pool_index = GetElementIndex(id, use_ring_index, false, env);
 
 	if (pool_index == SIZE_MAX)
-		return 0;
+		return NO_UPDATE_FRAME;
 
 	const PoolSlot& slot = index_table[pool_index];
 
-	return slot.last_update_frame;
+	return slot.last_update_frame == CLEARED_FRAME ? NO_UPDATE_FRAME : slot.last_update_frame;
 }
 
 void PoolIndex::ResetSlotMetadata()
@@ -268,7 +293,7 @@ void PoolIndex::ResetSlotMetadata()
 		for (auto &[key, last_update_frame] : index_table)
 		{
 			key = UINT32_MAX;
-			last_update_frame = 0;
+			last_update_frame = CLEARED_FRAME;
 		}
 	}
 
@@ -298,7 +323,8 @@ bool PoolIndex::WouldExpire(const size_t slot, const PoolIndexEnv &env) const
 	if (pool_slot.last_update_frame == UINT32_MAX)
 		return false;
 
-	return env.frame_no - pool_slot.last_update_frame > expiration_timeout_frames;
+	return pool_slot.last_update_frame == CLEARED_FRAME
+			|| env.frame_no - pool_slot.last_update_frame > expiration_timeout_frames;
 }
 
 void PoolIndex::ExpireElements(const PoolIndexEnv &env)
