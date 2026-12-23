@@ -97,9 +97,8 @@ On Linux, `make test` builds and runs the portable test suite with the `portable
 
 ## Dependencies
 
-The project uses two Git submodules:
+The project uses one Git submodule:
 
-- **DirectX-Headers** — Microsoft DirectX headers.
 - **utfcpp** — UTF-8 conversion and string handling.
 
 Native package dependencies are managed through the pinned vcpkg manifest:
