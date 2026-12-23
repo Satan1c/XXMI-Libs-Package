@@ -199,6 +199,8 @@ The defaults below are the DLL's; the shipped `d3dx.ini` does not change them.
 | `cache_resource_data` | `[Rendering]` | `none` | `Store` without a readback when a copy is held. Region and spatial hashes need it or `track_region_hashes`. | RAM, and every `Map` of a listed type goes through a CPU copy. | You use `Store` or the hashes. List only the types you read. |
 | `track_region_hashes` | `[Rendering]` | `0` | None. It matches meshes packed into one buffer. | Caches vertex, index and constant buffers and hashes buffer regions on draws. | A mod needs region matching. |
 | `cache_shaders` | `[Rendering]` | `0` | Later launches skip shader work, including `[ShaderRegex]` analysis. | Disk space. An edit to `[ShaderRegex]` rebuilds the regex cache. | You use `[ShaderRegex]` or HLSL replacements and are not editing them. |
+| `async_resource_load` | `[Rendering]` | `0` | Mod files are read in the background. | Sections that name a loading file are [skipped](../graphics/dx11/async-loading.md) until it is ready. | Stutter when a mod first appears. |
+| `async_frame_budget` | `[Rendering]` | `0` (no limit) | Spreads finished background results over frames. | Mods appear later. | Stutter remains with async loading on. |
 | `track_texture_updates` | `[Rendering]` | `0` | None. It updates a texture hash when the game replaces the first mip. Draws and compute writes are not tracked. | The CPU hashes tracked texture writes. | A texture hash does not follow an update. |
 | `track_implicit_index_buffers` | `[Rendering]` | `0` | None. It keeps `ib` known for draws that reuse it. | An extra index buffer bind on each indexed draw that reuses the previous one. | `CheckTextureOverride = ib` misses draws. |
 | `dhash_allow_rehash` | `[Rendering]` | `0` | None. Without it, a texture changed by a `Map`, `UpdateSubresource` or copy after it was hashed keeps the old dHash. | A new dHash and readback after a change. | A dHash filter must follow texture updates. |
@@ -213,6 +215,6 @@ You do not need to work around these costs.
 | Removes `CheckTextureOverride` work before or after the draw when no `[TextureOverride*]` section has commands for that side. | [One `post` command](#post-commands-in-textureoverride). |
 | Remembers which `[TextureOverride*]` sections match each resource. | A change of the resource hash repeats the hash lookup. A reload repeats everything. |
 | Caches region hashes and dHashes. | Writes to the resource. A dHash is recalculated only with `dhash_allow_rehash = 1`, and draws or compute writes into a texture never change it. |
-| Reads a custom resource file when it is first needed, not at launch. | The first use pays for the read. |
+| Reads a custom resource file when it is first needed, not at launch. | The first use pays for the read, unless `async_resource_load = 1`. |
 
 One cost has no setting: while any `[ShaderRegex*]` section is loaded, each draw and dispatch takes a lock and does a lookup for every bound shader.

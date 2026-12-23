@@ -159,6 +159,7 @@ Settings and behavior that apply to every graphics API.
 - [unordered-access-views.md](graphics/dx11/unordered-access-views.md): UAV resources and `u` slots.
 - [frame-analysis.md](graphics/dx11/frame-analysis.md): DirectX 11 specifics of frame analysis.
 - [overlay.md](graphics/dx11/overlay.md): notices and the hunting display.
+- [async-loading.md](graphics/dx11/async-loading.md): background file reads.
 - [loader-exports.md](graphics/dx11/loader-exports.md): DLL exports for launchers and injectors.
 
 ## Where new pages go

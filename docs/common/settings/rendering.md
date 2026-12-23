@@ -24,11 +24,13 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 | `override_directory` | path | `ShaderFixes` | `ShaderFixes` | Folder for shader fixes. A relative path is under the install directory. | Yes |
 | `cache_directory` | path | `ShaderCache` | `ShaderCache` | Folder for cached data. A relative path is under the install directory. | Yes |
 
-## Resource data
+## Resource data and async loading
 
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
 | `cache_resource_data` | `none` or a list of `vertex_buffer`, `index_buffer`, `constant_buffer`, `all` | `none` | commented out | Keeps a copy in RAM of the data that the game writes to buffers of the listed types. [`Store`](../../scripting/ini/commands/state.md#store) and [`HashRegion`](../../scripting/ini/resources/resource-metadata.md#hashregionbyte_offset-byte_size) read this copy. | Yes |
+| `async_resource_load` | bool | `false` | commented out | Loads resources in the background. See [async-loading.md](../../graphics/dx11/async-loading.md). | Yes |
+| `async_frame_budget` | integer | `0` | commented out | Maximum number of finished background results applied per frame. `0` is no limit. Negative values become `0`. | Yes |
 
 ## Rendering behavior
 
