@@ -22,3 +22,4 @@ These pages cover the parts of the DLL that work on Direct3D 11 calls: replaceme
 
 - [Overlay](overlay.md)
 - [Frame analysis](frame-analysis.md)
+- [PCRE2 JIT](pcre2-jit.md)

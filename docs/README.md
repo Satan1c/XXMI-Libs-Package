@@ -160,6 +160,7 @@ Settings and behavior that apply to every graphics API.
 - [frame-analysis.md](graphics/dx11/frame-analysis.md): DirectX 11 specifics of frame analysis.
 - [overlay.md](graphics/dx11/overlay.md): notices and the hunting display.
 - [shader-regex-cache.md](graphics/dx11/shader-regex-cache.md): stored `[ShaderRegex]` results.
+- [pcre2-jit.md](graphics/dx11/pcre2-jit.md): JIT compilation of `[ShaderRegex]` patterns.
 - [loader-exports.md](graphics/dx11/loader-exports.md): DLL exports for launchers and injectors.
 
 ## Where new pages go
