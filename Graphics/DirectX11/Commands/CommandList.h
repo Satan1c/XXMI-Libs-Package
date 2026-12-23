@@ -823,6 +823,8 @@ public:
 	ID3D11Resource *GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst=nullptr,
 			CustomResource *resolved_custom=nullptr);
 	void SetResource(CommandListState *state, const ResourceCopyInfo &binding);
+	// "this" in a section run for a src- slot, which SetResource() leaves as it is.
+	bool IsReadOnlyThis(const CommandListState *state) const;
 
 	void FindTextureOverrides(
 			CommandListState *state,
@@ -971,6 +973,10 @@ private:
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const;
+	void WarnReadOnlyThis() const;
+
+	// Several contexts can run this command at once.
+	mutable std::atomic<bool> warned_read_only_this = false;
 };
 
 // "<stage>-t[$a:$b] = ref PoolFoo[$c:$d]" / "= ref ResourceFoo" / "= null" and

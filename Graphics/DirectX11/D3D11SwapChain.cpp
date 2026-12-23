@@ -153,8 +153,11 @@ void xxmi::d3d11::D3D11SwapChain::ReleaseGameBackBufferBindings()
 		return;
 
 	DXGI_SWAP_CHAIN_DESC desc;
-	if (FAILED(_orig->GetDesc(&desc)))
+	const HRESULT hr = _orig->GetDesc(&desc);
+	if (FAILED(hr)) {
+		LogInfo("  Game bindings of the back buffers not released: GetDesc failed, result = %x\n", hr);
 		return;
+	}
 
 	for (UINT i = 0; i < desc.BufferCount; i++) {
 		com_ptr<ID3D11Resource> back_buffer;

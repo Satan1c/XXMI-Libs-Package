@@ -547,8 +547,19 @@ void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const Re
 	}
 }
 
+void ResourceCopyOperation::WarnReadOnlyThis() const
+{
+	if (warned_read_only_this.exchange(true))
+		return;
+
+	LogOverlayW(LOG_WARNING, L"\"this\" is a src- slot here, which is read-only, so the assignment does nothing\n - [%ls]\n", ini_line.c_str());
+}
+
 void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const
 {
+	if (dst_target.IsReadOnlyThis(state))
+		WarnReadOnlyThis();
+
 	if (!deferred) {
 		dst_target.SetResource(state, binding);
 		return;

@@ -5,7 +5,6 @@
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include <DDSTextureLoader.h>
 #include <algorithm>
-#include <cassert>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -108,23 +107,28 @@ static ID3D11Resource *share_resource(ID3D11Resource *res, ID3D11View *held_view
 	return res;
 }
 
-static Stage game_binding_stage(const ResourceTargetSpec &spec)
+static void LogUnknownShaderType(wchar_t shader_type);
+
+// The parser only takes the letters of the six stages, so any other is a bug:
+// it is reported, and the slots read as empty.
+static bool find_game_binding_stage(const ResourceTargetSpec &spec, Stage *stage)
 {
-	Stage stage = Stage::VS;
-	[[maybe_unused]] const bool known = StageFromShaderType(spec.shader_type, &stage);
+	if (StageFromShaderType(spec.shader_type, stage))
+		return true;
 
-	// The parser only takes the letters of the six stages.
-	assert(known);
-
-	return stage;
+	LogUnknownShaderType(spec.shader_type);
+	return false;
 }
 
 // What a range of t slots holds, or what the game last bound to it for a src- target.
+// The caller passes null views, which stay null when the stage does not exist.
 static void read_shader_resources(CommandListState *state, const ResourceTargetSpec &spec, unsigned first, unsigned count,
 		ID3D11ShaderResourceView **views)
 {
 	if (spec.game_binding) {
-		state->mContext->mGameBindings.GetShaderResources(game_binding_stage(spec), first, count, views);
+		Stage stage;
+		if (find_game_binding_stage(spec, &stage))
+			state->mContext->mGameBindings.GetShaderResources(stage, first, count, views);
 		return;
 	}
 
@@ -137,7 +141,9 @@ static void read_constant_buffers(CommandListState *state, const ResourceTargetS
 		ID3D11Buffer **buffers, UINT *offsets, UINT *sizes)
 {
 	if (spec.game_binding) {
-		state->mContext->mGameBindings.GetConstantBuffers(game_binding_stage(spec), first, count, buffers, offsets, sizes);
+		Stage stage;
+		if (find_game_binding_stage(spec, &stage))
+			state->mContext->mGameBindings.GetConstantBuffers(stage, first, count, buffers, offsets, sizes);
 	} else {
 		FlushD3D11ScriptSlots(state);
 		GetConstantBuffersBatch(state->mContext->mTracker, spec.shader_type, first, count, buffers, offsets, sizes);
@@ -448,6 +454,11 @@ void ResourceCopyTarget::StoreInCustomResource(CommandListState *state, const Re
 	}
 }
 
+bool ResourceCopyTarget::IsReadOnlyThis(const CommandListState *state) const
+{
+	return spec.type == ResourceCopyTargetType::THIS_RESOURCE && state->this_target && state->this_target->spec.game_binding;
+}
+
 void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopyInfo &binding)
 {
 	ID3D11DeviceContext1 *mOrigContext1 = state->mOrigContext1;
@@ -550,7 +561,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 		break;
 
 	case ResourceCopyTargetType::THIS_RESOURCE:
-		if (state->this_target && state->this_target->spec.game_binding) {
+		if (IsReadOnlyThis(state)) {
 			COMMAND_LIST_LOG(state, "  \"this\" is a src- slot, which is read-only\n");
 			return;
 		}
