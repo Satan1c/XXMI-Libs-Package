@@ -2,7 +2,24 @@
 
 ## Precedence
 
-For bitwise and bitshift operators, precedence is the same as in C++.
+Operators bind in this order, tightest first. Operators on the same row have the same precedence.
+
+| Operators | Meaning |
+| --- | --- |
+| `!`, `~`, unary `-`, unary `+`, functions | Unary. Functions are read only when followed by `(`. |
+| `**` | Power. Right-associative and looser than unary operators, so `4**-2` is valid. |
+| `*`, `/`, `//`, `%` | Multiplication, division, floor division and remainder. |
+| `+`, `-` | Addition and subtraction. |
+| `<<`, `>>` | Bit shifts. |
+| `<`, `<=`, `>`, `>=` | Relational. |
+| `==`, `!=`, `===`, `!==` | Equality. `===` and `!==` compare bit patterns, so `-0.0` and `0.0` differ. |
+| `&` | Bitwise AND. |
+| `^` | Bitwise XOR. |
+| `\|` | Bitwise OR. |
+| `&&` | Logical AND. |
+| `\|\|` | Logical OR. |
+
+Parentheses override the order. `++` and `--` are not operators.
 
 ## Limitations
 
@@ -25,7 +42,7 @@ Integer precision is limited by the underlying IEEE-754 single-precision (`float
 
 All integers up to `2^24` (`16,777,216`) are represented exactly. Above this value, not every integer can be represented exactly, so integer values may lose precision.
 
-Consequently, bitwise and bitshift operations should use values that fit within the reliably representable integer range. In particular, up to **24 binary flags** can be stored in a single INI variable, using bits `0` through `23`.
+Keep bitwise and bitshift operands within the exact range. Flags in bits `0` through `23` are always exact. Bit 24 alone is also exact, but a value that combines bit 24 with other bits can lose precision.
 
 See [Binary Flags](../examples/binary-flags.md) for a practical example.
 
