@@ -31,7 +31,7 @@ A config reload that changes the cached set drops every copy.
 * A `D3D11_MAP_WRITE` or `D3D11_MAP_WRITE_NO_OVERWRITE` map is not captured: the copy keeps its earlier content.
 * `CopySubresourceRegion` into a cached buffer writes the source's range into the destination's copy. When the source has no copy of that range, the destination's copy is dropped. A destination with no copy gets one only when the source's range covers the whole destination buffer.
 * `CopyResource`, `CopySubresourceRegion1`, `CopyStructureCount`, `UpdateSubresource`, `UpdateSubresource1` and `DiscardResource` drop the copy and capture nothing.
-* A GPU write drops the copy: a draw or dispatch with the buffer bound as a UAV, a draw with it bound as a stream output target, a render target view or UAV clear, `ClearView`, or the INI `Clear` command.
+* A GPU write drops the copy: a draw or dispatch with the buffer bound as a UAV, a draw with it bound as a stream output target, a render target view or UAV clear, `ClearView`, or the INI `clear` command.
 
 ## Readers
 
