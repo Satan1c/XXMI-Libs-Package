@@ -1,5 +1,7 @@
 #include "Graphics/DirectX11/Resources/GameBindings.h"
 
+#include "Core/BoundSlots.h"
+
 using xxmi::d3d11::Stage;
 
 #pragma region Recording
@@ -15,6 +17,14 @@ void GameBindings::SetShaderResources(const Stage stage, const UINT first, const
 void GameBindings::SetConstantBuffers(const Stage stage, const UINT first, const UINT count,
 		ID3D11Buffer *const *buffers, const UINT *cb_first, const UINT *cb_counts)
 {
+	if (!xxmi::RangeFits(first, count, D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT))
+		return;
+
+	// D3D11 drops a call with an invalid window, so the slots keep what they had.
+	if (cb_first && cb_counts
+		&& !xxmi::ValidConstantBufferWindows(count, cb_first, cb_counts, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT))
+		return;
+
 	stages[static_cast<unsigned>(stage)].constant_buffers.Set(first, count, [=](const unsigned i) {
 		if (!buffers || !buffers[i])
 			return ConstantBuffer{};
