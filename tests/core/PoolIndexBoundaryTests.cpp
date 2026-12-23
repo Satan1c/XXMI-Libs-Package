@@ -131,6 +131,33 @@ int main()
 		EXPECT_EQ(pool.GetLastUpdateFrame(BitCastToFloat(11), false, env), NO_UPDATE_FRAME);
 	}
 
+	// A reset forgets every frame at once, even in a frame that the timeout still covers.
+	// The next expiration check resets every element that was not written since:
+	{
+		PoolIndex pool;
+		pool.expiration_timeout_frames = 10;
+		pool.reset_expired_elements = true;
+		int resets = 0;
+		pool.reset_element = [&](size_t) { resets++; };
+		pool.Initialize(3);
+
+		PoolIndexEnv env;
+		env.frame_no = 5;
+		pool.GetElementIndex(0.0f, false, true, env);
+		pool.ResetSlotMetadata();
+		EXPECT_EQ(pool.GetLastUpdateFrame(0.0f, false, env), NO_UPDATE_FRAME);
+		EXPECT_EQ(pool.GetLastUpdateFrame(1.0f, false, env), NO_UPDATE_FRAME);
+
+		pool.GetElementIndex(1.0f, false, true, env);
+		EXPECT_EQ(pool.GetLastUpdateFrame(1.0f, false, env), 5u);
+		EXPECT_EQ(resets, 0);
+
+		env.frame_no = 6;
+		EXPECT_EQ(pool.GetLastUpdateFrame(0.0f, false, env), NO_UPDATE_FRAME);
+		EXPECT_EQ(pool.GetLastUpdateFrame(1.0f, false, env), 5u);
+		EXPECT_EQ(resets, 2);
+	}
+
 	// ResetSlotMetadata clears the map and slot metadata:
 	{
 		PoolIndex pool;

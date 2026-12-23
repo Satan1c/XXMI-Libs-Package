@@ -5,6 +5,9 @@
 
 namespace xxmi::core {
 
+// The frame of an element cleared by a pool reset: it expires at the next check, whatever the timeout.
+static constexpr unsigned CLEARED_FRAME = NO_UPDATE_FRAME - 1;
+
 void PoolIndex::Initialize(const size_t new_pool_size)
 {
 	if (new_pool_size == 0)
@@ -228,7 +231,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 
 unsigned PoolIndex::GetLastUpdateFrame(const float id, const bool use_ring_index, const PoolIndexEnv &env)
 {
-	// Frames are recorded only for expiration, but a reset still writes one.
+	// Frames are recorded only for expiration.
 	if (expiration_timeout_frames == UINT32_MAX)
 		return NO_UPDATE_FRAME;
 
@@ -239,7 +242,7 @@ unsigned PoolIndex::GetLastUpdateFrame(const float id, const bool use_ring_index
 
 	const PoolSlot& slot = index_table[pool_index];
 
-	return slot.last_update_frame;
+	return slot.last_update_frame == CLEARED_FRAME ? NO_UPDATE_FRAME : slot.last_update_frame;
 }
 
 void PoolIndex::ResetSlotMetadata()
@@ -249,7 +252,7 @@ void PoolIndex::ResetSlotMetadata()
 		for (auto &[key, last_update_frame] : index_table)
 		{
 			key = UINT32_MAX;
-			last_update_frame = 0;
+			last_update_frame = CLEARED_FRAME;
 		}
 	}
 
@@ -286,7 +289,7 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 		if (last_update_frame == UINT32_MAX)
 			continue;
 
-		if (env.frame_no - last_update_frame > expiration_timeout_frames)
+		if (last_update_frame == CLEARED_FRAME || env.frame_no - last_update_frame > expiration_timeout_frames)
 		{
 			last_update_frame = UINT32_MAX;
 
