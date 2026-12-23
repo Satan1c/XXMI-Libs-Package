@@ -3,9 +3,16 @@
 #include <cassert>
 #include <string_view>
 
+static constexpr std::wstring_view STAGE_LETTERS = L"vhdgpc";
+
+bool GameBindings::HasStage(const wchar_t shader_type)
+{
+	return STAGE_LETTERS.find(shader_type) != std::wstring_view::npos;
+}
+
 unsigned GameBindings::StageIndex(const wchar_t shader_type)
 {
-	const size_t index = std::wstring_view(L"vhdgpc").find(shader_type);
+	const size_t index = STAGE_LETTERS.find(shader_type);
 
 	// The parser and the hooks only name these six.
 	assert(index < STAGE_COUNT);

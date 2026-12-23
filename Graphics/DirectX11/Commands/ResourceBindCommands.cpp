@@ -106,12 +106,29 @@ static ID3D11Resource *share_resource(ID3D11Resource *res, ID3D11View *held_view
 	return res;
 }
 
+static void LogUnknownShaderType(wchar_t shader_type);
+
+// The parser only takes the letters of the six stages, so any other is a bug:
+// it is reported, and the slots read as empty.
+static bool has_game_binding_stage(const ResourceTargetSpec &spec)
+{
+	if (GameBindings::HasStage(spec.shader_type))
+		return true;
+
+	LogUnknownShaderType(spec.shader_type);
+	return false;
+}
+
 // What a range of t slots holds, or what the game last bound to it for a src- target.
+// The caller passes null views, which stay null when the stage does not exist.
 static void read_shader_resources(CommandListState *state, const ResourceTargetSpec &spec, unsigned first, unsigned count,
 		ID3D11ShaderResourceView **views)
 {
-	if (spec.game_binding)
-		return state->mContext->mGameBindings.GetShaderResources(spec.shader_type, first, count, views);
+	if (spec.game_binding) {
+		if (has_game_binding_stage(spec))
+			state->mContext->mGameBindings.GetShaderResources(spec.shader_type, first, count, views);
+		return;
+	}
 
 	state->slot_cache->GetShaderResources(state->mOrigContext1, spec.shader_type, first, count, views);
 }
@@ -120,10 +137,12 @@ static void read_shader_resources(CommandListState *state, const ResourceTargetS
 static void read_constant_buffers(CommandListState *state, const ResourceTargetSpec &spec, unsigned first, unsigned count,
 		ID3D11Buffer **buffers, UINT *offsets, UINT *sizes)
 {
-	if (spec.game_binding)
-		state->mContext->mGameBindings.GetConstantBuffers(spec.shader_type, first, count, buffers, offsets, sizes);
-	else
+	if (spec.game_binding) {
+		if (has_game_binding_stage(spec))
+			state->mContext->mGameBindings.GetConstantBuffers(spec.shader_type, first, count, buffers, offsets, sizes);
+	} else {
 		state->slot_cache->GetConstantBuffers(state->mOrigContext1, spec.shader_type, first, count, buffers, offsets, sizes);
+	}
 
 	// FirstConstant and NumConstants (bound via VSSetConstantBuffers1) count constants of 16 bytes (4 * 32-bit components).
 	for (unsigned i = 0; i < count; i++) {

@@ -17,6 +17,9 @@ public:
 	GameBindings(const GameBindings&) = delete;
 	GameBindings& operator=(const GameBindings&) = delete;
 
+	// Whether this is the letter of a stage: the functions below take no other.
+	static bool HasStage(wchar_t shader_type);
+
 	// These take what the D3D11 calls of the same names take: a null array empties its slots.
 	void SetShaderResources(wchar_t shader_type, UINT first, UINT count, ID3D11ShaderResourceView *const *views);
 	// Windows are given in constants of 16 bytes, and as null arrays when the buffers are bound whole.
