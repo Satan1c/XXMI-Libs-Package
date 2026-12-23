@@ -216,6 +216,8 @@ Returns `1` when the resource in the slot satisfies the expression and `0` other
 
 ```ini
 if ps-t0->Match((FilterEyes | cafe86c8) & ~FilterHidden)
+    ; ps-t0 matches.
+endif
 ```
 
 See [Slot Match](../filters/slot-match.md) for the operands, the operators and the slots it works on.

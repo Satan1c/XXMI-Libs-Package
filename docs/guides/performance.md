@@ -67,6 +67,8 @@ Before adding work to a `[ShaderOverride*]`, check the `count` of that section i
 | `CheckTextureOverride` | Takes a lock, finds the sections for the bound resource and runs them. | The matches for a resource are remembered until its hash changes or the config reloads. |
 | Sections with `match_*` options and no `hash` | Each new resource is tested against every one of them, one by one. | Match by `hash`. The result is remembered per resource. |
 | `if ps-t0 == 1` (filter index) | The same lookup as `CheckTextureOverride`. | The result can be reused within one run of a command list. |
+| `->Match(...)` with hashes and description filters | Compares on the CPU. | Put hashes first, see [order](#match-operand-order). |
+| `->Match(...)` with `match_dhash` | The first time for a texture, a compute shader hashes it and the CPU waits for the result. See [Computation and performance](../scripting/ini/filters/texture-filtering-advanced.md#computation-and-performance). | The hash is kept until the game writes the texture through `Map`, `UpdateSubresource` or a copy. |
 | `ref` | Binds the same resource. No data is copied. | The view is reused between runs, unless `no_view_cache` is set. |
 | `copy` | The GPU copies the data on every run. The destination is created when it first meets a source of a new description. | `ref` is enough, or `max_copies_per_frame` limits it. |
 | `Run = CustomShader*` | Saves the pipeline state, binds yours, runs the section and restores the state, on every run. | It runs fewer times. |
@@ -188,6 +190,26 @@ $helmet_draws = $helmet_draws + 1
 
 While no `[TextureOverride*]` section has a `post` command, XXMI removes the check after the draw from every `CheckTextureOverride` line written without `pre` or `post`.
 One `post` command in any loaded mod brings it back for all of them, so use `post` only for work that must follow the draw, such as restoring a slot.
+
+### Match Operand Order
+
+```ini
+[FilterFace]
+match_dhash = 56577a2d6a2759a8
+
+[ShaderOverrideFace]
+hash = 0123456789abcdef
+; Slow: if ps-t0->Match(FilterFace | cafe86c8)
+if ps-t0->Match(cafe86c8 | FilterFace)
+    ps-t0 = ResourceFace
+endif
+
+[ResourceFace]
+filename = Face.dds
+```
+
+`|` and `&` stop at the operand that decides the result, see [Operators](../scripting/ini/filters/slot-match.md#operators).
+With the hash first, the texture with that hash is never dHashed here.
 
 ## Settings
 

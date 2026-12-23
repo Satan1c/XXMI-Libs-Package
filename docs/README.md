@@ -146,6 +146,7 @@ Settings and behavior that apply to every graphics API.
 - [filter-metadata.md](scripting/ini/filters/filter-metadata.md): `@` and `->` on filters.
 - [filter-operations.md](scripting/ini/filters/filter-operations.md): filter references and operations on a filter.
 - [match-syntax.md](scripting/ini/filters/match-syntax.md): the value syntax of `match_` options.
+- [slot-match.md](scripting/ini/filters/slot-match.md): `->Match()` for a slot against filters and hashes.
 - [texture-filtering.md](scripting/ini/filters/texture-filtering.md): replace textures by visual similarity.
 - [texture-filtering-advanced.md](scripting/ini/filters/texture-filtering-advanced.md): how `match_confidence` compares fingerprints.
 

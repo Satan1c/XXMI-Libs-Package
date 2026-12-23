@@ -76,6 +76,18 @@ match_confidence = 0.90
 
 With a list, the smallest distance to any reference counts. Here the limit is 6 bits. See [Texture Filtering - Advanced](texture-filtering-advanced.md#4-how-match_confidence-becomes-a-distance-limit-and-how-to-tune-it) for the conversion and tuning.
 
+## Slot Matching
+
+`->Match(...)` tests a slot against Filter sections and texture hashes. Combine them with `|`, `&`, `^`, `~` and parentheses. It returns `1` or `0`.
+
+```ini
+if ps-t0->Match(FilterEyes | cafe86c8)
+    ps-t0 = ref ResourceEyesHighRes
+endif
+```
+
+The operators, operand rules and limits are in [Matching a Slot Against Filters and Hashes](slot-match.md).
+
 ## Errors
 
 A list is a value with `|`, `&` or `:`, or a name option with `!`. A list with an empty range such as `1024:256`, a range or bound on a name, an unknown name or any other bad syntax gives a warning when the ini loads. The option then matches nothing, and so does the section.
