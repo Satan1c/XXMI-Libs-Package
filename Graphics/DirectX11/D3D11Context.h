@@ -13,6 +13,7 @@
 #include "Graphics/DirectX11/Resources/D3D11InputLayout.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Resources/DHash64Gpu.h"
+#include "Graphics/DirectX11/Resources/GameBindings.h"
 #include "Graphics/DirectX11/Resources/SlotCache.h"
 
 // {A3046B1E-336B-4D90-9FD6-234BC09B8687}
@@ -209,7 +210,9 @@ private:
 			UINT StartSlot,
 			UINT NumViews,
 			ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-	void SetShaderResources(UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
+	void SetShaderResources(wchar_t shader_type, UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView *const *ppShaderResourceViews);
+	void RecordGameConstantBuffers(wchar_t shader_type, UINT StartSlot, UINT NumBuffers, ID3D11Buffer *const *ppConstantBuffers,
+			const UINT *pFirstConstant = nullptr, const UINT *pNumConstants = nullptr);
 
 protected:
 	// Allow FrameAnalysisContext access to these as an interim measure
@@ -258,6 +261,7 @@ public:
 
 	// Public to allow CommandList access:
 	SlotCache mSlotCache;
+	GameBindings mGameBindings;
 
 	HRESULT ComputeDHash(ID3D11Texture2D* texture, UINT mipLevel, DXGI_FORMAT srvFormat, uint64_t& outHash);
 

@@ -320,6 +320,7 @@ struct ResourceState
 	bool track_region_hashes = false;
 	DataCacheBindFlags cache_resource_data = static_cast<DataCacheBindFlags>(0);
 	bool track_implicit_index_buffers = false;
+	bool track_game_bindings = false;
 	bool allow_buffer_resize = true;
 	int texture_hash_version = 0;
 	int dhash_mip_size = 0;

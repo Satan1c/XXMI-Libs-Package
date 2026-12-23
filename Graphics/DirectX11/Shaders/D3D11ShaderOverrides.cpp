@@ -211,7 +211,7 @@ template <void (__stdcall ID3D11DeviceContext::*OrigSetShaderResources)(THIS_
 		UINT StartSlot,
 		UINT NumViews,
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)>
-void xxmi::d3d11::D3D11Context::SetShaderResources(UINT StartSlot, UINT NumViews,
+void xxmi::d3d11::D3D11Context::SetShaderResources(const wchar_t shader_type, UINT StartSlot, UINT NumViews,
 		ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
 	ID3D11ShaderResourceView **override_srvs = nullptr;
@@ -236,6 +236,9 @@ void xxmi::d3d11::D3D11Context::SetShaderResources(UINT StartSlot, UINT NumViews
 	} else {
 		(_orig->*OrigSetShaderResources)(StartSlot, NumViews, ppShaderResourceViews);
 	}
+
+	if (G->resources.track_game_bindings)
+		mGameBindings.SetShaderResources(shader_type, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShader(THIS_
@@ -261,7 +264,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::PSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::PSSetShaderResources>(L'p', StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetShader(THIS_
@@ -312,7 +315,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::GSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::GSSetShaderResources>(L'g', StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShaderResources(THIS_
@@ -323,7 +326,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::HSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::HSSetShaderResources>(L'h', StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetShader(THIS_
@@ -349,7 +352,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::DSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::DSSetShaderResources>(L'd', StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetShader(THIS_
@@ -375,7 +378,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews)  ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::CSSetShaderResources>(L'c', StartSlot, NumViews, ppShaderResourceViews);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShaderResources(THIS_
@@ -386,7 +389,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetShaderResources(THIS_
 	/* [annotation] */
 	__in_ecount(NumViews) ID3D11ShaderResourceView *const *ppShaderResourceViews)
 {
-	SetShaderResources<&ID3D11DeviceContext::VSSetShaderResources>(StartSlot, NumViews, ppShaderResourceViews);
+	SetShaderResources<&ID3D11DeviceContext::VSSetShaderResources>(L'v', StartSlot, NumViews, ppShaderResourceViews);
 }
 
 ID3D11VertexShader* xxmi::d3d11::D3D11Context::SwitchVSShader(ID3D11VertexShader *shader)

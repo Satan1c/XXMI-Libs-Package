@@ -133,6 +133,9 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 
 xxmi::d3d11::D3D11Context::~D3D11Context()
 {
+	// Released here and not with the members: a deferred context lets go of its device below.
+	mGameBindings.Clear();
+
 	mReadbackBuffers.for_each([](UINT, ID3D11Buffer* buffer)
 	{
 		if (buffer)
@@ -424,6 +427,13 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::SetPrivateDataInterface(THIS_
 
 // -----------------------------------------------------------------------------------------------
 
+void xxmi::d3d11::D3D11Context::RecordGameConstantBuffers(const wchar_t shader_type, const UINT StartSlot, const UINT NumBuffers,
+		ID3D11Buffer *const *ppConstantBuffers, const UINT *pFirstConstant, const UINT *pNumConstants)
+{
+	if (G->resources.track_game_bindings)
+		mGameBindings.SetConstantBuffers(shader_type, StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+}
+
 // ******************* ID3D11DeviceContext interface
 
 // These first routines all the boilerplate ones that just pass through to the original context.
@@ -439,6 +449,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
 	_orig->VSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	RecordGameConstantBuffers(L'v', StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetConstantBuffers(THIS_
@@ -450,6 +461,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::PSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->PSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 RecordGameConstantBuffers(L'p', StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetConstantBuffers(THIS_
@@ -461,6 +473,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers) ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->GSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 RecordGameConstantBuffers(L'g', StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetPrimitiveTopology(THIS_
@@ -636,6 +649,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ExecuteCommandList(THIS_
 		// need to rebind the 3DMigoto resources now. See also
 		// FinishCommandList's RestoreDeferredContextState:
 		Bind3DMigotoResources();
+		mGameBindings.Clear();
 	}
 }
 
@@ -659,6 +673,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::HSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->HSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 RecordGameConstantBuffers(L'h', StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetSamplers(THIS_
@@ -681,6 +696,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::DSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->DSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 RecordGameConstantBuffers(L'd', StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetUnorderedAccessViews(THIS_
@@ -726,6 +742,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CSSetConstantBuffers(THIS_
 	__in_ecount(NumBuffers)  ID3D11Buffer *const *ppConstantBuffers)
 {
 	 _orig->CSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
+	 RecordGameConstantBuffers(L'c', StartSlot, NumBuffers, ppConstantBuffers);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::VSGetConstantBuffers(THIS_
@@ -1137,6 +1154,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ClearState(THIS)
 	 // ClearState() will unbind StereoParams and IniParams, so we need to
 	 // rebind them now:
 	 Bind3DMigotoResources();
+	 mGameBindings.Clear();
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::Flush(THIS)
@@ -1167,6 +1185,10 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 		// ExecuteCommandList's RestoreContextState:
 		Bind3DMigotoResources();
 	}
+
+	// A reload that turns recording off cannot reach a context another thread records on, so it is emptied here.
+	if (!RestoreDeferredContextState || !G->resources.track_game_bindings)
+		mGameBindings.Clear();
 
 	return ret;
 }
@@ -1201,6 +1223,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::VSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->VSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	RecordGameConstantBuffers(L'v', StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1217,6 +1240,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::HSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->HSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	RecordGameConstantBuffers(L'h', StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1233,6 +1257,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::DSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->DSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	RecordGameConstantBuffers(L'd', StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1249,6 +1274,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::GSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->GSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	RecordGameConstantBuffers(L'g', StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1265,6 +1291,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::PSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->PSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	RecordGameConstantBuffers(L'p', StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1281,6 +1308,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::CSSetConstantBuffers1(
 	_In_reads_opt_(NumBuffers)  const UINT *pNumConstants)
 {
 	_orig->CSSetConstantBuffers1(StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
+	RecordGameConstantBuffers(L'c', StartSlot, NumBuffers, ppConstantBuffers, pFirstConstant, pNumConstants);
 }
 
 
@@ -1392,6 +1420,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::SwapDeviceContextState(
 	// have had a chance to bind the 3DMigoto resources when it was
 	// first created, so do so now:
 	Bind3DMigotoResources();
+	mGameBindings.Clear();
 }
 
 
