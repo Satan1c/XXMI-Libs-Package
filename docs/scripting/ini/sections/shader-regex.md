@@ -70,16 +70,18 @@ dcl_resource_texture2d (float,float,float,float) t125
 
 - **Match:** the group applies to the shader. Command lines run, and the replacement is applied if the group has one.
 - **No match:** the group does not apply to that shader.
-- **Error:** a PCRE2 error, such as a pattern that needs too much memory, is logged and counts as no match. With `cache_shaders = 1` that result is cached.
+- **Error:** a PCRE2 error stops the group for that shader. The error is logged, and the result is not cached.
 - **Assembly failure:** if the patched text does not assemble, the shader stays unpatched and is not cached.
 
 ## Cache
 
-With `cache_shaders = 1` in `[Rendering]`, the result for each shader is stored in the shader cache, including a result of no match. Later launches use the stored result and do not match the shader again.
+Results are stored in the shader cache when shader caching is on and `disable_shader_regex_cache` is off. The cache stores a hash of every `[ShaderRegex...]` section line and of the shader patch state. A change to any of them makes the stored results stale.
 
-The cache stores a hash of the `[ShaderRegex...]` sections and of the settings `assemble_signature_comments`, `disassemble_undecipherable_custom_data` and `patch_assembly_cb_offsets`. A change of the hash makes the stored results stale. The hash covers only the first half of each section name and of each line, so an edit in the second half of a line can leave an old result in use. Delete the `*_regex.*` files in `cache_directory` after such an edit.
+| Setting | Section | Default | Effect |
+| --- | --- | --- | --- |
+| `disable_shader_regex_cache` | `[Rendering]` | `false` | Cached regex results are not used, so each shader is matched again. |
 
-See [Rendering settings](../../../common/settings/rendering.md).
+See [ShaderRegex cache](../../../graphics/dx11/shader-regex-cache.md) and [Rendering settings](../../../common/settings/rendering.md).
 
 ## Examples
 

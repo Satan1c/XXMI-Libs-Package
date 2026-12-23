@@ -108,6 +108,7 @@ ret\n
 - **The group does nothing.** A subsection is invalid or its name is misspelled, which disables the whole group. Without a `.Pattern.Replace` section the pattern changes nothing.
 - **The pattern has several lines but no `\n`.** The lines are joined without line breaks, so the pattern matches nothing.
 - **The pattern does not match.** The spaces or the register names in the pattern differ from the marked assembly.
+- **An A/B test shows old results.** The cached result is used. Set `disable_shader_regex_cache = 1` in `[Rendering]` to skip the cache.
 
 ## Reference
 
