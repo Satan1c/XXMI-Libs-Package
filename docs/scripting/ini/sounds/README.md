@@ -17,21 +17,35 @@ overlap = true
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `filename` | - | The `.wav` to play. Resolved beside the DLL, or inside the namespace of the INI that declared it, exactly as `[Resource*]` filenames are. |
+| `filename` | - | The audio file to play, see [File Formats](#file-formats). Resolved beside the DLL, or inside the namespace of the INI that declared it, exactly as `[Resource*]` filenames are. |
 | `volume` | `1.0` | A multiplier on the file's own level. |
 | `speed` | `1.0` | A multiplier on the file's own rate, from `0.5` to `2.0`. |
 | `loop` | `false` | Whether playback repeats until stopped. |
 | `overlap` | `false` | Whether each play starts a voice of its own. See [Overlap](#overlap). |
 
-The file must be a real `.wav` holding PCM, IEEE float or MS ADPCM data, and the whole of it is read into RAM. An MP3 or Ogg renamed to `.wav` is the usual mistake and is rejected with a reason on the overlay; convert it first:
-
-```
-ffmpeg -i music.mp3 -c:a pcm_s16le music.wav
-```
-
-The audio device is opened and the files are read while the INI is read, so neither happens inside a frame. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level. In both cases the sound is silent and the mod keeps working.
+The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level. In both cases the sound is silent and the mod keeps working.
 
 `speed` resamples a single buffer on a single voice, so it shifts the pitch as much as it changes the tempo. XAudio2 creates its voices with a maximum frequency ratio of two, which is where the range comes from.
+
+## File Formats
+
+The extension of the file, in any case, chooses what reads it:
+
+| Extension | Read by | Needs |
+| --- | --- | --- |
+| `.wav` | DirectXTK | PCM, IEEE float or MS ADPCM data. |
+| `.mp3` | A decoder inside the DLL | Nothing. |
+| `.aac`, `.m4a`, `.wma` | Windows Media Foundation | A codec for the file in Windows. Windows N editions have none until the Media Feature Pack is installed. |
+
+Any other extension is read as a `.wav`. An MP3 or Ogg renamed to `.wav` is the usual mistake and is rejected with a reason on the overlay. Give an MP3 its own extension back, and convert an Ogg first:
+
+```
+ffmpeg -i music.ogg -c:a pcm_s16le music.wav
+```
+
+The whole file is held in RAM. All formats but `.wav` are held decoded, so one minute of 44.1 kHz 16-bit stereo takes about 10 MB however small the file is. A file that decodes to more than 2 GB is rejected.
+
+The overlay notice names the file and the reason: it cannot be read, it holds no audio of its format, its sample rate or channel count changes part way, Media Foundation is missing, or Windows has no codec for it. The sound is then silent until the next reload of the INI. An MP3 that is damaged or cut short part way still loads, and plays what could be decoded, unless the damage changes a frame's sample rate or channel count.
 
 ## Overlap
 
@@ -93,7 +107,7 @@ if SoundMap->Playing && SoundMap->Position > SoundMap->Length - 2000
 endif
 ```
 
-`Position` only answers for a sound that owns its voice, since an overlapping one may have several plays sounding at different points; it reports `0`. `Playing` answers for both, but for an overlapping sound it counts every play of that **file**, so two sections naming one `.wav` answer for each other.
+`Position` only answers for a sound that owns its voice, since an overlapping one may have several plays sounding at different points; it reports `0`. `Playing` answers for both, but for an overlapping sound it counts every play of that **file**, so two sections naming one file answer for each other.
 
 A looping sound's `Position` is not wrapped by its length: it keeps counting up through each pass, so it can exceed `Length`. Use a modulo to find the place within the current pass.
 
