@@ -31,7 +31,7 @@ A line with the wrong number of arguments is rejected.
 | `DrawIndexedInstancedIndirect` | buffer, offset | `DrawIndexedInstancedIndirect(buffer, offset)` |
 | `DispatchIndirect` | buffer, offset | `DispatchIndirect(buffer, offset)` |
 
-The buffer is the first comma-separated item and must be a resource target, such as `ResourceFoo`. A pool match such as `PoolFoo->match(...)` is rejected.
+The buffer is the first comma-separated item and must be a resource target, such as `ResourceFoo`. A pool match such as `PoolFoo->Match(...)` is rejected.
 
 ```ini
 DrawInstancedIndirect = ResourceArgs, 16
