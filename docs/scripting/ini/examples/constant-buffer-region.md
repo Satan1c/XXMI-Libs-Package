@@ -26,7 +26,7 @@ cs-cb0 = null
 [CustomShaderSkinning]
 cs = skinning.hlsl
 cs-u0 = ref ResourceSkinned
-dispatch = 1, 1, 1
+Dispatch = 1, 1, 1
 cs-u0 = null
 
 [ResourceSkinned]
@@ -35,7 +35,7 @@ format = R32G32B32A32_FLOAT
 array = 64
 ```
 
-The hashes, offsets and sizes are placeholders. Replace them with the values from your own frame analysis. `skinning.hlsl` stands for your own compute shader, and the `dispatch` line and `[ResourceSkinned]` have to fit it.
+The hashes, offsets and sizes are placeholders. Replace them with the values from your own frame analysis. `skinning.hlsl` stands for your own compute shader, and the `Dispatch` line and `[ResourceSkinned]` have to fit it.
 
 ## How it works
 
@@ -43,7 +43,7 @@ The hashes, offsets and sizes are placeholders. Replace them with the values fro
 * [`vs-cb1->Offset`](../resources/resource-metadata.md#offset) gives the byte offset of the window that the vertex shader sees. It comes from the `FirstConstant` value that the game passed.
 * `->Region($byte_offset, $byte_size)` takes an absolute byte offset into the whole buffer. The offset of the window is therefore added to the offset of the bone data inside it.
 * `ref` binds the same Direct3D 11 buffer with a new region. The shader sees the bone data as if it started at register `c0`.
-* `dispatch` is inside `[CustomShaderSkinning]`, because the shader is bound only while its section runs.
+* `Dispatch` is inside `[CustomShaderSkinning]`, because the shader is bound only while its section runs.
 * `cs-cb0 = null` removes the binding after the pass, so later dispatches do not see the region.
 
 Direct3D 11 requires constant buffer regions to start and end on 256-byte boundaries (multiples of 16 shader constants). `256` and `3072` satisfy this, and so does every window offset that the game binds.

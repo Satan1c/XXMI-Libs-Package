@@ -70,12 +70,12 @@ Add a `[ShaderOverride]` section that runs a texture check for `ps-t0`:
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
 ResourceOldDiffuse = ref ps-t0
-checktextureoverride = ps-t0
+CheckTextureOverride = ps-t0
 post ps-t0 = ref ResourceOldDiffuse
 ```
 
 - `hash` selects the pixel shader.
-- `checktextureoverride = ps-t0` checks the texture bound to slot `ps-t0` and runs the matching `[TextureOverride]` sections.
+- `CheckTextureOverride = ps-t0` checks the texture bound to slot `ps-t0` and runs the matching `[TextureOverride]` sections.
   The shader section does not replace anything by itself.
 - `ResourceOldDiffuse = ref ps-t0` remembers the game's texture. `ref` stores a reference and copies no data.
 - `post ps-t0 = ref ResourceOldDiffuse` binds the game's texture again after the draw.
@@ -93,7 +93,7 @@ this = ref ResourceNewDiffuse
 
 - `hash` selects the texture that the check in step 3 finds.
 - `this` is the slot that was checked, `ps-t0`. `this = ref ResourceNewDiffuse` binds the file to that slot.
-- The commands in this section run only from a `checktextureoverride`. Creating or binding the texture does not run them.
+- The commands in this section run only from a `CheckTextureOverride`. Creating or binding the texture does not run them.
 
 The complete `mod.ini` for this guide:
 
@@ -114,7 +114,7 @@ filename = textures\new_diffuse.dds
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
 ResourceOldDiffuse = ref ps-t0
-checktextureoverride = ps-t0
+CheckTextureOverride = ps-t0
 post ps-t0 = ref ResourceOldDiffuse
 
 [TextureOverrideDiffuse]
@@ -129,7 +129,7 @@ The object should show the new texture.
 
 ## Common mistakes
 
-- **Nothing changes.** `checktextureoverride` is missing from the shader section, so the texture section never runs.
+- **Nothing changes.** `CheckTextureOverride` is missing from the shader section, so the texture section never runs.
 - **The wrong object changes.** The shader hash or the texture hash is wrong. Both hashes must match the draw.
 - **The colours are wrong.** The file has another format than the game's texture, for example sRGB in place of linear.
 - **The shader reads nothing.** The shader expects another kind of texture in that slot, such as a cube map or an array.

@@ -78,10 +78,10 @@ clear = od depth stencil 1 0
 | `vb0`, `ib`, `so0` | Vertex buffer, index buffer and stream output slot. |
 | `bb`, `r_bb`, `f_bb` | Swap chain buffers. Source only. |
 | `null` | Empty target. Source only. |
-| `this` | The target that the running `checktextureoverride` is checking. See below. |
+| `this` | The target that the running `CheckTextureOverride` is checking. See below. |
 | `iniparams`, `cursor_mask`, `cursor_color` | Built-in data. Source only. |
 
-`this` is accepted in any section, but it has a value only in the command lists that `checktextureoverride` runs, such as a `[TextureOverride]` section. There it is the slot or pool element being checked, and in a range each element in turn. A bind to `this` outside those lists is skipped and logged.
+`this` is accepted in any section, but it has a value only in the command lists that `CheckTextureOverride` runs, such as a `[TextureOverride]` section. There it is the slot or pool element being checked, and in a range each element in turn. A bind to `this` outside those lists is skipped and logged.
 
 Targets are case-insensitive in command lists.
 

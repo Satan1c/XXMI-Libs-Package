@@ -52,7 +52,7 @@ cs-cb0 = null
 [CustomShaderMotionVectors]
 cs = motion_vectors.hlsl
 cs-u0 = ref ResourceMotionVectors
-dispatch = 1, 1, 1
+Dispatch = 1, 1, 1
 cs-u0 = null
 
 [ResourceMotionVectors]
@@ -71,7 +71,7 @@ PoolObjects[*] = null
 $PoolObjects[*] = null
 ```
 
-The hashes are placeholders. Replace them with the hashes from your own frame analysis. `motion_vectors.hlsl` stands for your own compute shader, and the `dispatch` line and `[ResourceMotionVectors]` have to fit it.
+The hashes are placeholders. Replace them with the hashes from your own frame analysis. `motion_vectors.hlsl` stands for your own compute shader, and the `Dispatch` line and `[ResourceMotionVectors]` have to fit it.
 
 ## How it works
 

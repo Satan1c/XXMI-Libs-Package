@@ -136,8 +136,8 @@ To see the buffers, add these lines to `[ShaderOverrideObject]`, after `endif`:
 [ShaderOverrideObject]
 hash = 5555eeee6666ffff
 ; the lines from step 2
-dump = dump_cb txt vs-cb1
-dump = dump_cb txt vs-cb13
+Dump = dump_cb txt vs-cb1
+Dump = dump_cb txt vs-cb13
 ```
 
 Set `hunting = 1` in `[Hunting]`, reload the config and press `analyse_frame` (F8) while the object moves.

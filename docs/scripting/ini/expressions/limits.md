@@ -55,7 +55,7 @@ The settings with this limit include:
 - `[TextureOverride]` and `[Filter]`: `Iteration` and the `match_` keys, except `match_priority`, `match_confidence` and a `match_dhash` with one value.
 - `[ShaderOverride]`: `model`.
 - `[CustomShader]`: shader paths, `flags`, `blend`, `alpha`, `stencil_front`, `stencil_back`, `topology`, `sampler`.
-- `[Key]` and `[Preset]`: `condition` and `run`, except in a cycle, which has no limit.
+- `[Key]` and `[Preset]`: `condition` and `Run`, except in a cycle, which has no limit.
 - `[Hunting]`: `marking_actions` and `analyse_options`.
 - Any setting that takes one name from a fixed list, except `transition_type` and `release_transition_type`, which have no limit.
 

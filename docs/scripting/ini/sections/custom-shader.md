@@ -1,6 +1,6 @@
 # CustomShader
 
-Replaces one or more shader stages with compiled shaders, and sets blend, depth, stencil, rasterizer, topology and sampler state. The section runs as a custom shader when another section calls it with `run = Name`.
+Replaces one or more shader stages with compiled shaders, and sets blend, depth, stencil, rasterizer, topology and sampler state. The section runs as a custom shader when another section calls it with `Run = Name`.
 
 ## Shader stages
 
@@ -162,7 +162,7 @@ cull = NONE
 - `alpha = ADD ONE ONE` does the same for alpha.
 - `depth_enable = false` and `cull = NONE` turn off depth testing and back-face culling, so the effect draws on top of the scene.
 
-The section runs when another section calls `run = CustomShaderSoftAdd`.
+The section runs when another section calls `Run = CustomShaderSoftAdd`.
 
 The HLSL file for that section:
 

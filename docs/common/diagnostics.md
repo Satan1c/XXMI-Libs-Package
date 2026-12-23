@@ -64,9 +64,9 @@ The keys are listed in [Hunting settings](settings/hunting.md).
 | summary | CPU time for each part of the frame, GPU cost counts per frame, and the Map and Unmap paths. |
 | top command lists | The command lists that use the most CPU time, with and without their sub-lists. |
 | top commands | The commands that use the most CPU time, split into pre and post commands. |
-| CTO warning | The commands that stop the implicit post checktextureoverride from being optimised out. |
+| CTO warning | The commands that stop the implicit post CheckTextureOverride from being optimised out. |
 
-The CTO warning step is skipped unless the config uses an implicit post checktextureoverride and a command prevents its optimisation.
+The CTO warning step is skipped unless the config uses an implicit post CheckTextureOverride and a command prevents its optimisation.
 
 The display refreshes every `[Hunting] monitor_performance_interval` seconds. The default is `1.0`. The sample sets `2.0`.
 The first line, `Performance Monitor <fps>fps`, is the frame rate over the last interval.

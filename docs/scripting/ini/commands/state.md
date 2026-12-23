@@ -3,7 +3,7 @@
 ## SnapshotInitialTextures
 
 ```ini
-run = snapshotinitialtextures
+Run = snapshotinitialtextures
 ```
 
 Captures the textures of the `ps-t` slots that the bound pixel shader declares. [Texture filtering](../filters/texture-filtering.md#capturing-the-initial-texture-snapshot) uses this snapshot as the reference state.
@@ -11,7 +11,7 @@ Captures the textures of the `ps-t` slots that the bound pixel shader declares. 
 ## RestoreInitialTextures
 
 ```ini
-run = restoreinitialtextures
+Run = restoreinitialtextures
 ```
 
 [Restores the textures](../filters/texture-filtering.md#restoring-the-initial-texture-snapshot) captured by `SnapshotInitialTextures`. Run the restore in the same draw call as the snapshot, after the draw that uses the replacements. In another draw call or frame, the restore clears the snapshot and does nothing.
@@ -21,10 +21,10 @@ Both values go to the pre list by default. Any key accepts them, because the val
 ## Store
 
 ```ini
-store = $out, ResourceFoo, $offset
+Store = $out, ResourceFoo, $offset
 ```
 
-`store` reads one 32-bit float from a buffer and writes it to a variable. It takes three arguments:
+`Store` reads one 32-bit float from a buffer and writes it to a variable. It takes three arguments:
 
 1. The destination: an INI variable, such as `$out`, or a pool variable, such as `$PoolFoo[$index]`.
 2. The source: a resource target.
@@ -32,9 +32,9 @@ store = $out, ResourceFoo, $offset
 
 Stores whose source is not a buffer write `0` to the destination and log a message. Structured buffers are read as a flat sequence of 4-byte values.
 
-If the source has a copy in the [resource data cache](../../../graphics/dx11/resource-data-cache.md), `store` reads the value from that copy. Otherwise it copies the value from the GPU into a staging buffer and waits for the GPU. That wait can stall the frame, so run `store` only when the value is needed, and guard it so it does not run on every draw. See [GPU readback](../examples/gpu-readback.md) for patterns.
+If the source has a copy in the [resource data cache](../../../graphics/dx11/resource-data-cache.md), `Store` reads the value from that copy. Otherwise it copies the value from the GPU into a staging buffer and waits for the GPU. That wait can stall the frame, so run `Store` only when the value is needed, and guard it so it does not run on every draw. See [GPU readback](../examples/gpu-readback.md) for patterns.
 
-`store` goes to the pre list by default.
+`Store` goes to the pre list by default.
 
 ## Example
 
@@ -43,9 +43,9 @@ This shader section checks `ps-t0` for a replacement and puts the game's texture
 ```ini
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
-run = SnapshotInitialTextures
-checktextureoverride = ps-t0
-post run = RestoreInitialTextures
+Run = SnapshotInitialTextures
+CheckTextureOverride = ps-t0
+post Run = RestoreInitialTextures
 ```
 
-`SnapshotInitialTextures` runs first and records the textures before `checktextureoverride` lets a matching `[TextureOverride]` section replace `ps-t0`. The `post` prefix moves the restore to the post list, which runs after the game's draw call. Both commands run in the same draw call, so the restore finds the snapshot.
+`SnapshotInitialTextures` runs first and records the textures before `CheckTextureOverride` lets a matching `[TextureOverride]` section replace `ps-t0`. The `post` prefix moves the restore to the post list, which runs after the game's draw call. Both commands run in the same draw call, so the restore finds the snapshot.

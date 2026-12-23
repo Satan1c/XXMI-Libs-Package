@@ -15,7 +15,7 @@ cs = ramp.hlsl
 max_executions_per_frame = 1
 ; Bind the buffer as an unordered access view for the compute shader.
 cs-u0 = ref ResourceRamp
-dispatch = 1, 1, 1
+Dispatch = 1, 1, 1
 cs-u0 = null
 
 [ShaderOverrideCharacter]
@@ -50,18 +50,18 @@ void main(uint3 id : SV_DispatchThreadID)
 ## How it works
 
 * `[CustomShaderRamp]` declares the compute shader with the `cs` key. `max_executions_per_frame = 1` skips every run after the first one in a frame.
-* `dispatch` is inside `[CustomShaderRamp]`. The shader is bound only while its section runs, so a `dispatch` after `Run = CustomShaderRamp` would use the game's compute shader.
+* `Dispatch` is inside `[CustomShaderRamp]`. The shader is bound only while its section runs, so a `Dispatch` after `Run = CustomShaderRamp` would use the game's compute shader.
 * `[ResourceRamp]` declares a buffer of 64 floats. `type = RWBuffer` with a `format` matches `RWBuffer<float>` in the shader.
 * `cs-u0 = ref ResourceRamp` binds the buffer to the unordered access slot `u0`. `cs-u0 = null` removes it before the draw reads the same buffer.
-* `dispatch = 1, 1, 1` runs one thread group. The group has 64 threads, and each thread writes one element.
+* `Dispatch = 1, 1, 1` runs one thread group. The group has 64 threads, and each thread writes one element.
 * `[ShaderOverrideCharacter]` checks the bound index buffer on each draw of its shader, and the check runs `[TextureOverrideCharacter]` when the hash matches. See [Running the texture sections](README.md#running-the-texture-sections).
 * `ps-t5 = ref ResourceRamp` binds the results for the draw. The pixel shader sees them only if it reads `t5`, for example after you replaced it with an edited version.
 
 ## Adapting it
 
-* Change `dispatch` to the number of thread groups that covers your data. Each group runs `numthreads` threads.
+* Change `Dispatch` to the number of thread groups that covers your data. Each group runs `numthreads` threads.
 * Change `array` to the number of elements the shader writes.
-* Bind input data inside `[CustomShaderRamp]`, for example `cs-t0 = ref ResourceInput`, and add `cs-t0 = null` after the `dispatch` line.
+* Bind input data inside `[CustomShaderRamp]`, for example `cs-t0 = ref ResourceInput`, and add `cs-t0 = null` after the `Dispatch` line.
 
 ## Related reference
 

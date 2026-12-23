@@ -124,7 +124,7 @@ array = 4
 [CustomShaderMeasure]
 cs = measure.hlsl
 cs-u0 = ref ResourceResult
-dispatch = 1, 1, 1
+Dispatch = 1, 1, 1
 cs-u0 = null
 
 [CommandListMeasure]
