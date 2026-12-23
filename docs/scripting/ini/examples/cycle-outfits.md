@@ -11,7 +11,21 @@ global persist $outfit = 0
 key = F6
 type = cycle
 $outfit = 0, 1, 2
+
+[ResourceSavedTexture]
+
+[ShaderOverrideCharacter]
+; Placeholder: the hash of the shader that draws the character.
+hash = 0123456789abcdef
+CheckTextureOverride = ib
+
+[TextureOverrideCharacter]
+; Placeholder: the hash of the character's index buffer.
+hash = 12345678
+ResourceSavedTexture = ref ps-t3
 Run = CommandListApplyOutfit
+; After the draw, bind the game's texture again.
+post ps-t3 = ref ResourceSavedTexture
 
 [CommandListApplyOutfit]
 if $outfit == 0
@@ -21,10 +35,6 @@ elif $outfit == 1
 else
     ps-t3 = ref ResourceOutfitC
 endif
-
-[TextureOverrideCharacter]
-hash = 12345678
-Run = CommandListApplyOutfit
 
 [ResourceOutfitA]
 filename = outfit_a.dds
@@ -36,19 +46,22 @@ filename = outfit_b.dds
 filename = outfit_c.dds
 ```
 
-The hash is a placeholder. Replace it with the hash of your character's texture.
+The hashes and the slot `ps-t3` are placeholders. Replace them with the values from your own frame analysis.
 
 ## How it works
 
 * `global persist $outfit = 0` declares the variable with the default `0`. The `persist` flag keeps the value between sessions.
 * `[KeyCycleOutfit]` with `type = cycle` steps through the values in `$outfit = 0, 1, 2` on each press. The `wrap` setting of the cycle is on by default, so the value returns to `0` after `2`.
-* `Run = CommandListApplyOutfit` runs the command list on each key press. The same command list runs in the texture override, so the selected texture is bound on every draw of the character.
+* The key only changes the variable. The texture is bound on each draw of the character, so the new value takes effect on the next draw.
+* `[ShaderOverrideCharacter]` checks the bound index buffer on each draw of its shader, and the check runs `[TextureOverrideCharacter]` when the hash matches. See [Running the texture sections](README.md#running-the-texture-sections).
 * The `if` and `elif` chain picks one of three resource references for `ps-t3`.
+* `ResourceSavedTexture = ref ps-t3` keeps a reference to the game's texture. The `post` line runs after the draw and binds it again, so later draws do not read the outfit texture.
 
 ## Adapting it
 
 * Add values to the cycle list and matching branches to the `if` chain to add more variants.
 * Change `key` to pick another key. Add `back` to step backwards with a second key.
+* To replace several slots, save and restore them together. See [Slot range capture](slot-range-capture.md).
 
 ## Related reference
 

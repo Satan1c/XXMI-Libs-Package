@@ -5,7 +5,6 @@ A toggle key turns a feature on and off. A short sound plays when the feature is
 ```ini
 [Constants]
 global $feature = 0
-global $feature_last = 0
 
 [SoundFeatureOn]
 filename = feature_on.wav
@@ -15,37 +14,31 @@ volume = 0.5
 key = F8
 type = toggle
 $feature = 1
+Run = CommandListFeatureSound
 
-[TextureOverrideCharacter]
-hash = 12345678
-Run = CommandListPlayOnChange
-
-[CommandListPlayOnChange]
-if $feature != $feature_last
-    if $feature == 1
-        play = SoundFeatureOn
-    endif
-    $feature_last = $feature
-endif
+[CommandListFeatureSound]
+pre play = SoundFeatureOn
 ```
-
-The hash is a placeholder. Replace it with the hash of your character's texture.
 
 ## How it works
 
 * `[SoundFeatureOn]` declares the sound from `feature_on.wav`, with the volume set to `0.5`. Sound sections use the `Sound` prefix.
-* `type = toggle` with `$feature = 1` sets `$feature` to `1` on the first press and back to its default on the second press.
-* `$feature_last` remembers the value that was seen last. The command list compares it with `$feature`, so it runs the sound only when the value changes.
-* `play = SoundFeatureOn` plays the sound. The check `$feature == 1` restricts the sound to the switch-on change.
+* `type = toggle` with `$feature = 1` sets `$feature` to `1` on the first press. The second press writes back the value it had before.
+* A key section reads only `run`, variables, IniParams and its own options. A `play` line there does nothing, so it goes in a command list that `Run` names.
+* The key runs the pre part of the command list when it switches on, and the post part when it switches off.
+* `play` without a prefix goes in both parts and would play on both presses. `pre play` limits it to the switch-on press.
 
-The sound plays on the next draw of the character after the key press, because the check runs in the texture override.
+Any command list can test `$feature`, for example with `if $feature`.
+
+The sample `d3dx.ini` binds `F8` to `analyse_frame` while hunting is on. Pick another key if you use both.
 
 ## Adapting it
 
-* Remove the `if $feature == 1` check to play the sound on both changes.
-* Add a second sound section for the switch-off change, and play it in the `else` branch.
+* Remove `pre` to play the same sound on both presses.
+* Declare a second sound and add `post play = SoundFeatureOff` to play it when the feature is switched off.
 
 ## Related reference
 
-* [Sound command](../commands/sound.md)
+* [Sound commands](../commands/sound.md)
+* [Sound sections](../sounds/README.md)
 * [Key and preset sections](../sections/key-and-preset.md)

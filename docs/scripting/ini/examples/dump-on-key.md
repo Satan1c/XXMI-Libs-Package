@@ -1,41 +1,56 @@
 # Dump on Key
 
-A key press saves a buffer of the character to the frame analysis folder. The buffer is copied on each draw, and the key saves the most recent copy.
+A key press saves the constant buffer of one character to disk. The key is `analyse_frame`, which records one frame. During that frame, a `dump` line writes the buffer to the frame analysis folder.
+
+Set the key in `d3dx.ini`. Hunting must be on:
+
+```ini
+[Hunting]
+hunting = 1
+analyse_frame = no_modifiers VK_F8
+; Write only the log and what the dump line asks for.
+analyse_options = log
+```
+
+Put the rest in the mod's INI file:
 
 ```ini
 [ResourceCharacterBuffer]
-type = Buffer
+
+[ShaderOverrideCharacter]
+; Placeholder: the hash of the shader that draws the character.
+hash = 0123456789abcdef
+CheckTextureOverride = ib
 
 [TextureOverrideCharacter]
+; Placeholder: the hash of the character's index buffer.
 hash = 12345678
-; Copy the constant buffer on each draw, so the key has a current copy to save.
-ResourceCharacterBuffer = copy vs-cb1
-
-[KeyDumpBuffer]
-key = F10
-Run = CommandListDumpBuffer
-
-[CommandListDumpBuffer]
-dump = ResourceCharacterBuffer
+if frame_analysis
+    ; The copy holds only the window of the buffer that is bound to this draw.
+    ResourceCharacterBuffer = copy vs-cb1
+    dump = ResourceCharacterBuffer
+endif
 ```
 
-The hash is a placeholder. Replace it with the hash of your character's texture.
+The hashes and the slot `vs-cb1` are placeholders. Replace them with the values from your own frame analysis.
 
 ## How it works
 
-* `[ResourceCharacterBuffer]` declares the buffer that holds the copy.
-* `ResourceCharacterBuffer = copy vs-cb1` copies the constant buffer on each draw of the character.
-* `[KeyDumpBuffer]` runs the command list on a key press.
-* `dump = ResourceCharacterBuffer` writes the copied buffer to the frame analysis folder.
+* Pressing `F8` starts a frame analysis at the end of the current frame. It covers the next frame, then stops.
+* `[ShaderOverrideCharacter]` checks the bound index buffer on each draw of its shader, and the check runs `[TextureOverrideCharacter]` when the hash matches. See [Running the texture sections](README.md#running-the-texture-sections).
+* `frame_analysis` is `1` while the analysis runs, so the copy costs nothing in other frames.
+* `dump = ResourceCharacterBuffer` writes the copy to the `FrameAnalysis-<date>` folder. The file name contains the section name and the target name.
+* Each matching draw in the frame writes its own file.
 
-The `dump` command does nothing while frame analysis is off. Start frame analysis before pressing the key. See [Frame analysis](../../../common/frame-analysis.md).
+`dump` does nothing while no analysis runs. Running it from a second `[Key]` section does not work with these settings: a key press is normally handled between frames, after the analysis has ended.
 
 ## Adapting it
 
-* Dump a render target or a shader resource instead by copying it into a resource first.
+* Dump a texture or a render target in the same way, for example `dump = dds ps-t0` or `post dump = dds o0`.
+* Set `analyse_options = dump_cb txt` instead of `log` to save the constant buffers of every draw in the frame.
 
 ## Related reference
 
 * [Frame analysis](../../../common/frame-analysis.md)
-* [Copy command](../commands/copy.md)
-* [Debug commands](../commands/debug.md)
+* [Frame analysis commands](../commands/debug.md)
+* [Operands](../expressions/operands.md)
