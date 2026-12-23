@@ -48,7 +48,7 @@ Key and Preset sections take these keys.
 
 ### Cycle steps
 
-In a `type = cycle` section, each override key takes a comma-separated list. The first press uses the first item, the second press the second item, and so on. With `smart` on, a press first looks for the step that matches the current values. If the first item already matches, the first press goes to the second item. An empty item uses the default for that step. In a cycle, `condition` and `Run` can hold only ASCII characters.
+In a `type = cycle` section, each override key takes a comma-separated list. The first press uses the first item, the second press the second item, and so on. With `smart` on, a press first looks for the step that matches the current values. If the first item already matches, the first press goes to the second item. An empty item uses the default for that step.
 
 When a list is shorter than the number of presses, the last item repeats.
 

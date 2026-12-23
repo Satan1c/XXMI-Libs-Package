@@ -76,6 +76,7 @@ Settings and behavior that apply to every graphics API.
 - [loading.md](common/loading.md): startup order, the proxy DLL and the loader.
 - [logging.md](common/logging.md): the log file and its levels.
 - [key-bindings.md](common/key-bindings.md): `[Key*]` and `[Preset*]` sections.
+- [troubleshooting/text-encoding.md](common/troubleshooting/text-encoding.md): non-ASCII text in INI files.
 
 ## INI language
 

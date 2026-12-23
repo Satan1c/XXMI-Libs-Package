@@ -29,7 +29,7 @@ Command lines in the main section run for each shader the group matches.
 
 The lines of `Pattern` are joined with no separator. Write `\n` where a line break must match. The lines are raw disassembly text, not `key = value` pairs.
 
-The pattern is a PCRE2 regular expression, compiled with the caseless and multiline options. Letter case is ignored, and `^` and `$` match at the start and end of each line. An invalid pattern disables the group. Use only ASCII characters in the pattern, the replacement and the declarations.
+The pattern is a PCRE2 regular expression, compiled with the caseless and multiline options. Letter case is ignored, and `^` and `$` match at the start and end of each line. An invalid pattern disables the group.
 
 A named group, `(?P<name>...)`, cannot use the same name as an entry in `temps`. The group is rejected if it does.
 
