@@ -229,6 +229,24 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 	}
 }
 
+bool PoolIndex::RecordStaticAccess(const size_t slot, const bool is_assignment, const PoolIndexEnv &env)
+{
+	if (expiration_timeout_frames == UINT32_MAX)
+		return false;
+
+	// copy_desc can shrink the pool below an index resolved while parsing.
+	if (slot >= pool_size)
+		return false;
+
+	if (!is_assignment && !read_refreshes_expiration)
+		return false;
+
+	ExpireElements(env);
+	PostponeExpiration(index_table[slot], is_assignment, env);
+
+	return true;
+}
+
 unsigned PoolIndex::GetLastUpdateFrame(const float id, const bool use_ring_index, const PoolIndexEnv &env)
 {
 	// Frames are recorded only for expiration.

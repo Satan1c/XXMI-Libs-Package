@@ -1058,15 +1058,7 @@ CustomResource* CustomResourcePool::GetResource(float id, bool template_lookup, 
 	if (pool_index == SIZE_MAX)
 		return resource_template;
 
-	PoolElement& element = elements[pool_index];
-
-	if (is_assignment)
-		SwitchElementType(element, element_type_switch_reset ? PoolElement::Type::Resource : PoolElement::Type::Mixed);
-
-	if (!element.resource && lazy_initialization)
-		InitializeResource(pool_index);
-
-	return element.resource;
+	return ResolveResource(pool_index, is_assignment);
 }
 
 CommandListVariable* CustomResourcePool::GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment)
@@ -1084,22 +1076,32 @@ CommandListVariable* CustomResourcePool::GetVariable(float id, bool template_loo
 	if (pool_index == SIZE_MAX)
 		return variable_template.get();
 
-	PoolElement& element = elements[pool_index];
+	return ResolveVariable(pool_index, is_assignment);
+}
 
+CustomResource* CustomResourcePool::GetStaticResource(float id, bool is_assignment)
+{
+	return ResolveResource(RingIndex(id), is_assignment);
+}
+
+CommandListVariable* CustomResourcePool::GetStaticVariable(float id, bool is_assignment)
+{
+	return ResolveVariable(RingIndex(id), is_assignment);
+}
+
+void CustomResourcePool::RecordStaticAccess(size_t pool_index, bool is_assignment, PoolElement::Type accessed_type)
+{
+	// No forward to source_pool: the command holds an element of this pool.
+	if (!index.RecordStaticAccess(pool_index, is_assignment, CurrentIndexEnv()))
+		return;
+
+	// Expiry clears the type, and only an element with a type is reset when it expires again.
 	if (is_assignment)
-		SwitchElementType(element, element_type_switch_reset ? PoolElement::Type::Variable : PoolElement::Type::Mixed);
-
-	if (!element.variable && lazy_initialization)
-		InitializeVariable(pool_index);
-
-	return element.variable;
+		AssignElementType(elements[pool_index], accessed_type);
 }
 
 unsigned CustomResourcePool::GetLastUpdateFrame(float id, bool use_ring_index)
 {
-	if (source_pool)
-		return source_pool->GetLastUpdateFrame(id, use_ring_index);
-
 	return index.GetLastUpdateFrame(id, use_ring_index, CurrentIndexEnv());
 }
 
@@ -1219,6 +1221,37 @@ void CustomResourcePool::InitializeVariable(size_t pool_index)
 		element.variable->fval = variable_template->fval;
 		element.variable->flags = variable_template->flags;
 	}
+}
+
+CustomResource* CustomResourcePool::ResolveResource(size_t pool_index, bool is_assignment)
+{
+	PoolElement& element = elements[pool_index];
+
+	if (is_assignment)
+		AssignElementType(element, PoolElement::Type::Resource);
+
+	if (!element.resource && lazy_initialization)
+		InitializeResource(pool_index);
+
+	return element.resource;
+}
+
+CommandListVariable* CustomResourcePool::ResolveVariable(size_t pool_index, bool is_assignment)
+{
+	PoolElement& element = elements[pool_index];
+
+	if (is_assignment)
+		AssignElementType(element, PoolElement::Type::Variable);
+
+	if (!element.variable && lazy_initialization)
+		InitializeVariable(pool_index);
+
+	return element.variable;
+}
+
+void CustomResourcePool::AssignElementType(PoolElement& element, PoolElement::Type assigned_type)
+{
+	SwitchElementType(element, element_type_switch_reset ? assigned_type : PoolElement::Type::Mixed);
 }
 
 void CustomResourcePool::SwitchElementType(PoolElement& element, PoolElement::Type new_type)

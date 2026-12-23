@@ -507,6 +507,8 @@ IniParserResult ResourceTargetParser::ParseStaticPoolIndex(const wstring &index_
 	if (!TryParseFloatLiteral(index_text, static_pool_index))
 		return IniParserResult::SYNTAX_ERROR;
 
+	m_out.static_pool_index = static_pool_index;
+
 	if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::VARIABLE)
 	{
 		m_out.pool_variable = m_environment.StaticPoolVariable(*m_out.pool, static_pool_index, !is_source);

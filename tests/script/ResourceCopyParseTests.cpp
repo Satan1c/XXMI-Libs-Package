@@ -45,6 +45,20 @@ bool ParseLine(RecordingParseEnvironment &env, RecordingCommandFactory &factory,
 
 }
 
+// The source is parsed token by token, and the index has to survive that:
+static void TestStaticPoolSource()
+{
+	RecordingParseEnvironment env;
+	env.pools[L"poolstatic"];
+	env.static_pools.insert(L"poolstatic");
+	ParsedResourceTarget src;
+	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
+
+	EXPECT_TRUE(ParseSource(env, L"copy poolstatic[2]", &src, &options));
+	EXPECT_TRUE(src.custom_resource == &env.static_resource);
+	EXPECT_EQ(src.static_pool_index.value(), 2.0f);
+}
+
 static void TestSourceWithOptions()
 {
 	RecordingParseEnvironment env;
@@ -196,6 +210,7 @@ static void TestMergeUsageFlags()
 
 int main()
 {
+	TestStaticPoolSource();
 	TestSourceWithOptions();
 	TestSourceRejected();
 	TestUnknownOptionWarningOrder();

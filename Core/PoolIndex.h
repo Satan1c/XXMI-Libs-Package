@@ -76,6 +76,9 @@ public:
 	[[nodiscard]] size_t RingIndex(float id) const;
 	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment,
 			const PoolIndexEnv &env);
+	// For an element whose index was resolved while parsing, called each time a command accesses it.
+	// Returns whether the access renewed the element:
+	bool RecordStaticAccess(size_t slot, bool is_assignment, const PoolIndexEnv &env);
 
 	// Pool size or SIZE_MAX when never initialized:
 	[[nodiscard]] size_t GetPoolSize() const { return initialized ? pool_size : SIZE_MAX; }

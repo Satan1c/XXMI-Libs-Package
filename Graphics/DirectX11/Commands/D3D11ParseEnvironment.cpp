@@ -120,7 +120,7 @@ bool D3D11ParseEnvironment::PoolHasStaticIndex(const BackendObject &pool) const
 
 BackendResource *D3D11ParseEnvironment::StaticPoolResource(BackendObject &pool, const float index, const bool is_assignment)
 {
-	return static_cast<CustomResourcePool &>(pool).GetResource(index, false, false, is_assignment);
+	return static_cast<CustomResourcePool &>(pool).GetStaticResource(index, is_assignment);
 }
 
 BackendResource *D3D11ParseEnvironment::PoolTemplateResource(BackendObject &pool)
@@ -130,7 +130,7 @@ BackendResource *D3D11ParseEnvironment::PoolTemplateResource(BackendObject &pool
 
 ScriptVariable *D3D11ParseEnvironment::StaticPoolVariable(BackendObject &pool, const float index, const bool is_assignment)
 {
-	return static_cast<CustomResourcePool &>(pool).GetVariable(index, false, false, is_assignment);
+	return static_cast<CustomResourcePool &>(pool).GetStaticVariable(index, is_assignment);
 }
 
 const std::wstring &D3D11ParseEnvironment::PoolName(const BackendObject &pool) const
@@ -239,6 +239,8 @@ void ResourceCopyTarget::Adopt(xxmi::ParsedResourceTarget &&parsed)
 		static_custom_resource = static_cast<CustomResource *>(parsed.custom_resource);
 	if (parsed.pool_variable)
 		static_pool_variable = parsed.pool_variable;
+	if (parsed.static_pool_index)
+		static_pool_slot = custom_resource_pool->RingIndex(*parsed.static_pool_index);
 	if (parsed.slot_filter)
 		slot_filter = static_cast<ResourceFilter *>(parsed.slot_filter);
 
@@ -279,6 +281,8 @@ xxmi::ParsedResourceTarget ResourceCopyTarget::Release()
 	parsed.pool = custom_resource_pool;
 	parsed.custom_resource = static_custom_resource;
 	parsed.pool_variable = static_pool_variable;
+	if (static_pool_slot != SIZE_MAX)
+		parsed.static_pool_index = static_cast<float>(static_pool_slot);
 	parsed.slot_filter = slot_filter;
 	parsed.pool_dynamic_index = std::move(pool_dynamic_index_expression);
 	parsed.slot_expression = std::move(slot_expression);

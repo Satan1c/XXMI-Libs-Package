@@ -138,10 +138,18 @@ static void TestPools()
 	EXPECT_TRUE(fixed.custom_resource == &env.static_resource);
 	EXPECT_EQ(env.static_resource_calls.size(), 1u);
 	EXPECT_TRUE(env.static_resource_calls[0].is_assignment);
+	EXPECT_EQ(fixed.static_pool_index.value(), 2.0f);
+
+	ParsedResourceTarget fixed_variable;
+	fixed_variable.spec.evaluation_mode = ResourceCopyTargetEvaluationMode::VARIABLE;
+	EXPECT_TRUE(Parse(env, L"poolstatic[-1]", false, &fixed_variable));
+	EXPECT_TRUE(fixed_variable.pool_variable == &env.static_variable);
+	EXPECT_EQ(fixed_variable.static_pool_index.value(), -1.0f);
 
 	ParsedResourceTarget dynamic;
 	EXPECT_TRUE(Parse(env, L"poolfoo[$i]", true, &dynamic));
 	EXPECT_TRUE(dynamic.pool_dynamic_index != nullptr);
+	EXPECT_TRUE(!dynamic.static_pool_index);
 
 	ParsedResourceTarget full_destination;
 	EXPECT_TRUE(Parse(env, L"poolfoo[*]", false, &full_destination));

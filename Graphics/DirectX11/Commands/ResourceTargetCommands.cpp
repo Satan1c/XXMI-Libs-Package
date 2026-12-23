@@ -51,8 +51,19 @@ StaticT* ResourceCopyTarget::GetPoolObject(StaticT* static_object, CommandListSt
 	return getter(id, state == nullptr, is_assignment);
 }
 
+void ResourceCopyTarget::RecordStaticPoolAccess(const CommandListState* state, bool is_assignment, PoolElement::Type accessed_type) const
+{
+	// Without a state no command is running.
+	if (!state || static_pool_slot == SIZE_MAX)
+		return;
+
+	custom_resource_pool->RecordStaticAccess(static_pool_slot, is_assignment, accessed_type);
+}
+
 CustomResource* ResourceCopyTarget::GetCustomResource(CommandListState* state, bool is_assignment)
 {
+	RecordStaticPoolAccess(state, is_assignment, PoolElement::Type::Resource);
+
 	return GetPoolObject(
 		static_custom_resource,
 		state,
@@ -66,6 +77,8 @@ CustomResource* ResourceCopyTarget::GetCustomResource(CommandListState* state, b
 
 CommandListVariable* ResourceCopyTarget::GetPoolVariable(CommandListState* state, bool is_assignment)
 {
+	RecordStaticPoolAccess(state, is_assignment, PoolElement::Type::Variable);
+
 	return GetPoolObject(
 		static_pool_variable,
 		state,
