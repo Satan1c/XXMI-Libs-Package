@@ -32,6 +32,7 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 |-----|--------|---------|--------|--------|--------|
 | `cache_resource_data` | `none` or a list of `vertex_buffer`, `index_buffer`, `constant_buffer`, `all` | `none` | commented out | Keeps a copy in RAM of the data that the game writes to buffers of the listed types. [`Store`](../../scripting/ini/commands/state.md#store) and [`HashRegion`](../../scripting/ini/resources/resource-metadata.md#hashregionbyte_offset-byte_size) read this copy. | Yes |
 | `async_resource_load` | bool | `false` | commented out | Loads resources in the background. See [async-loading.md](../../graphics/dx11/async-loading.md). | Yes |
+| `async_shader_regex` | bool | `false` | commented out | Runs ShaderRegex work in the background. See [async-loading.md](../../graphics/dx11/async-loading.md). | Yes |
 | `async_frame_budget` | integer | `0` | commented out | Maximum number of finished background results applied per frame. `0` is no limit. Negative values become `0`. | Yes |
 
 ## Rendering behavior

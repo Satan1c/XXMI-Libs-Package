@@ -80,8 +80,9 @@ Results are stored in the shader cache when shader caching is on and `disable_sh
 | Setting | Section | Default | Effect |
 | --- | --- | --- | --- |
 | `disable_shader_regex_cache` | `[Rendering]` | `false` | Cached regex results are not used, so each shader is matched again. |
+| `async_shader_regex` | `[Rendering]` | `false` | Matching runs on a background job. The game's shader is used until the patched one is ready. |
 
-See [ShaderRegex cache](../../../graphics/dx11/shader-regex-cache.md) and [Rendering settings](../../../common/settings/rendering.md).
+See [ShaderRegex cache](../../../graphics/dx11/shader-regex-cache.md), [Async loading](../../../graphics/dx11/async-loading.md) and [Rendering settings](../../../common/settings/rendering.md).
 
 ## Examples
 
