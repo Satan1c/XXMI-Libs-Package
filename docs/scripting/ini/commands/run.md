@@ -3,7 +3,7 @@
 ## Run a Custom Shader
 
 ```ini
-run = CustomShaderFoo
+Run = CustomShaderFoo
 ```
 
 The value names a `[CustomShaderFoo]` section. The line goes to the pre list by default. Values that start with `builtincustomshader` are routed the same way.
@@ -13,7 +13,7 @@ For what the shader run saves and restores, and the limits that apply to it, see
 ## Run a Command List
 
 ```ini
-run = CommandListFoo
+Run = CommandListFoo
 ```
 
 The value names a `[CommandListFoo]` section. The line goes to both lists by default. Values that start with `builtincommandlist` are routed the same way.
@@ -49,8 +49,8 @@ The value names a resource or a custom shader. A name that matches neither rejec
 ## Check Texture Override
 
 ```ini
-checktextureoverride = ps-t0
-checktextureoverride = PoolFoo[$index]
+CheckTextureOverride = ps-t0
+CheckTextureOverride = PoolFoo[$index]
 ```
 
 The value is a target that a copy source accepts, such as `ps-t0`, `vb0` or `PoolFoo[$index]`. Ranges are accepted, such as `ps-t[0:3]` or `PoolFoo[$a:$b]`. A whole pool is rejected with a warning; use a pool element or a pool range.
@@ -64,7 +64,7 @@ Example: this `[ShaderOverrideBody]` section checks the first four pixel shader 
 ```ini
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
-checktextureoverride = ps-t[0:3]
+CheckTextureOverride = ps-t[0:3]
 ```
 
 Because the line has no prefix, it runs before and after the draw. Each `[TextureOverride]` section that matches a slot runs its pre commands before the draw and its post commands after it. Its `this = ...` line binds the replacement to the slot that matched, as in [replacing a texture](../../../guides/replace-a-texture.md).

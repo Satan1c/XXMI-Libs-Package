@@ -44,12 +44,12 @@ Realistic: a fix that runs on every draw with this shader, and a second section 
 hash = 1a2b3c4d
 allow_duplicate_hash = true
 filter_index = 1
-run = CommandListHairFix
+Run = CommandListHairFix
 
 [ShaderOverrideHairExtra]
 hash = 1a2b3c4d
 allow_duplicate_hash = true
-run = CommandListHairExtra
+Run = CommandListHairExtra
 
 [CommandListHairFix]
 x = 1
@@ -58,4 +58,4 @@ x = 1
 y = 1
 ```
 
-Both sections set `allow_duplicate_hash = true`, so no warning is logged. Both `run` lines are added to the override, `CommandListHairFix` first, because `ShaderOverrideHair` sorts before `ShaderOverrideHairExtra`. The second section does not set `filter_index`, so `filter_index` is reset to not set.
+Both sections set `allow_duplicate_hash = true`, so no warning is logged. Both `Run` lines are added to the override, `CommandListHairFix` first, because `ShaderOverrideHair` sorts before `ShaderOverrideHairExtra`. The second section does not set `filter_index`, so `filter_index` is reset to not set.

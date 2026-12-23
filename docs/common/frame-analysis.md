@@ -86,7 +86,7 @@ Use this to dump one shader's draws instead of the whole frame:
 ```ini
 [ShaderOverride_Body]
 hash = 0123456789abcdef
-run = CommandListBodyDump
+Run = CommandListBodyDump
 
 [CommandListBodyDump]
 analyse_options = dump_tex dds
@@ -95,7 +95,7 @@ analyse_options = dump_tex dds
 The hash in this example is a placeholder.
 
 The dumps of a draw run after its `post` commands. They miss a resource that a command list binds only for the draw and unbinds in `post`.
-Use the [`dump`](../scripting/ini/commands/debug.md#dump) command in the command list to write such a resource.
+Use the [`Dump`](../scripting/ini/commands/debug.md#dump) command in the command list to write such a resource.
 
 ## Output
 
@@ -131,7 +131,7 @@ Example built from this pattern, with placeholder hashes:
 000123-ps-t0=0123456789abcdef-ps=fedcba9876543210.dds
 ```
 
-Dumps made on update or unmap, and dumps from the command list `dump` command, use this pattern:
+Dumps made on update or unmap, and dumps from the command list `Dump` command, use this pattern:
 
 ```text
 <draw>.<counter>-<type>=<hash>@<handle>.<ext>

@@ -17,16 +17,16 @@ $feature = 1
 Run = CommandListFeatureSound
 
 [CommandListFeatureSound]
-pre play = SoundFeatureOn
+pre Play = SoundFeatureOn
 ```
 
 ## How it works
 
 * `[SoundFeatureOn]` declares the sound from `feature_on.wav`, with the volume set to `0.5`. Sound sections use the `Sound` prefix.
 * `type = toggle` with `$feature = 1` sets `$feature` to `1` on the first press. The second press writes back the value it had before.
-* A key section reads only `run`, variables, IniParams and its own options. A `play` line there does nothing, so it goes in a command list that `Run` names.
+* A key section reads only `Run`, variables, IniParams and its own options. A `Play` line there does nothing, so it goes in a command list that `Run` names.
 * The key runs the pre part of the command list when it switches on, and the post part when it switches off.
-* `play` without a prefix goes in both parts and would play on both presses. `pre play` limits it to the switch-on press.
+* `Play` without a prefix goes in both parts and would play on both presses. `pre Play` limits it to the switch-on press.
 
 Any command list can test `$feature`, for example with `if $feature`.
 
@@ -35,7 +35,7 @@ The sample `d3dx.ini` binds `F8` to `analyse_frame` while hunting is on. Pick an
 ## Adapting it
 
 * Remove `pre` to play the same sound on both presses.
-* Declare a second sound and add `post play = SoundFeatureOff` to play it when the feature is switched off.
+* Declare a second sound and add `post Play = SoundFeatureOff` to play it when the feature is switched off.
 
 ## Related reference
 

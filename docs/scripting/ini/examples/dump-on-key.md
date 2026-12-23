@@ -1,6 +1,6 @@
 # Dump on Key
 
-A key press saves the constant buffer of one character to disk. The key is `analyse_frame`, which records one frame. During that frame, a `dump` line writes the buffer to the frame analysis folder.
+A key press saves the constant buffer of one character to disk. The key is `analyse_frame`, which records one frame. During that frame, a `Dump` line writes the buffer to the frame analysis folder.
 
 Set the key in `d3dx.ini`. Hunting must be on:
 
@@ -28,7 +28,7 @@ hash = 12345678
 if frame_analysis
     ; The copy holds only the window of the buffer that is bound to this draw.
     ResourceCharacterBuffer = copy vs-cb1
-    dump = ResourceCharacterBuffer
+    Dump = ResourceCharacterBuffer
 endif
 ```
 
@@ -39,14 +39,14 @@ The hashes and the slot `vs-cb1` are placeholders. Replace them with the values 
 * Pressing `F8` starts a frame analysis at the end of the current frame. It covers the next frame, then stops.
 * `[ShaderOverrideCharacter]` checks the bound index buffer on each draw of its shader, and the check runs `[TextureOverrideCharacter]` when the hash matches. See [Running the texture sections](README.md#running-the-texture-sections).
 * `frame_analysis` is `1` while the analysis runs, so the copy costs nothing in other frames.
-* `dump = ResourceCharacterBuffer` writes the copy to the `FrameAnalysis-<date>` folder. The file name contains the section name and the target name.
+* `Dump = ResourceCharacterBuffer` writes the copy to the `FrameAnalysis-<date>` folder. The file name contains the section name and the target name.
 * Each matching draw in the frame writes its own file.
 
-`dump` does nothing while no analysis runs. Running it from a second `[Key]` section does not work with these settings: a key press is normally handled between frames, after the analysis has ended.
+`Dump` does nothing while no analysis runs. Running it from a second `[Key]` section does not work with these settings: a key press is normally handled between frames, after the analysis has ended.
 
 ## Adapting it
 
-* Dump a texture or a render target in the same way, for example `dump = dds ps-t0` or `post dump = dds o0`.
+* Dump a texture or a render target in the same way, for example `Dump = dds ps-t0` or `post Dump = dds o0`.
 * Set `analyse_options = dump_cb txt` instead of `log` to save the constant buffers of every draw in the frame.
 
 ## Related reference

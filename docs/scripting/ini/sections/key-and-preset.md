@@ -27,7 +27,7 @@ A Key section with neither `key` nor `back` logs `Missing Key=` and is skipped.
 | `toggle` | Deactivates the override when it is active, otherwise activates it. | Nothing. |
 | `cycle` | Moves to the next step. `back` moves to the previous step. | Nothing. |
 
-The `run` list's main part runs on the press that activates the override. A `hold` key deactivates on release, and a `toggle` key deactivates on the press that turns it off. `activate` and `cycle` have no deactivation step, so the post part of their `run` list runs at the next Present.
+The `Run` list's main part runs on the press that activates the override. A `hold` key deactivates on release, and a `toggle` key deactivates on the press that turns it off. `activate` and `cycle` have no deactivation step, so the post part of their `Run` list runs at the next Present.
 
 Activation checks `condition` on every press. A false condition makes the press do nothing.
 
@@ -44,7 +44,7 @@ Key and Preset sections take these keys.
 | `release_transition` | Integer, milliseconds | 0 | Time to move back to the saved values on deactivation. |
 | `release_transition_type` | `linear`, `cosine` | `linear` | Curve of the release transition. |
 | `condition` | Expression | None | Activation does nothing while the expression is false. |
-| `run` | Command list name | None | Command list run on each activation. Its post part runs on deactivation, or at the next Present for `activate` and `cycle`. `pre` and `post` prefixes are not read in Key sections. |
+| `Run` | Command list name | None | Command list run on each activation. Its post part runs on deactivation, or at the next Present for `activate` and `cycle`. `pre` and `post` prefixes are not read in Key sections. |
 
 ### Cycle steps
 
@@ -77,7 +77,7 @@ type = toggle
 x = 1.0
 transition = 500
 transition_type = cosine
-run = CommandListDayNight
+Run = CommandListDayNight
 
 [CommandListDayNight]
 y = time

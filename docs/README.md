@@ -106,11 +106,11 @@ Settings and behavior that apply to every graphics API.
 - [README.md](scripting/ini/commands/README.md): the command syntax and the phases `pre` and `post`.
 - [draw.md](scripting/ini/commands/draw.md): draw and dispatch commands.
 - [run.md](scripting/ini/commands/run.md): run a command list, custom shader or preset, and the run limits.
-- [sound.md](scripting/ini/commands/sound.md): `play` and related sound commands.
+- [sound.md](scripting/ini/commands/sound.md): `Play` and related sound commands.
 - [state.md](scripting/ini/commands/state.md): snapshot and restore texture state and GPU reads.
 - [copy.md](scripting/ini/commands/copy.md): copy resources and clear them.
 - [flow.md](scripting/ini/commands/flow.md): `if`, `elif`, `else` and other flow control.
-- [debug.md](scripting/ini/commands/debug.md): `analyse_options` and `dump` for frame analysis.
+- [debug.md](scripting/ini/commands/debug.md): `analyse_options` and `Dump` for frame analysis.
 
 ## Expressions and variables
 

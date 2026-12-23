@@ -15,7 +15,7 @@ A declaration with an illegal name logs an `Illegal Global Variable Name` warnin
 [Constants]
 global $night_mode = 0
 global $fade_speed = 0.5
-run = CommandListSetup
+Run = CommandListSetup
 
 [CommandListSetup]
 x = $fade_speed
@@ -27,7 +27,7 @@ x = $fade_speed
 
 ```ini
 [Present]
-run = CommandListPerFrame
+Run = CommandListPerFrame
 
 [CommandListPerFrame]
 y = time
@@ -55,7 +55,7 @@ Minimal:
 
 ```ini
 [Present]
-run = CommandListPerFrame
+Run = CommandListPerFrame
 ```
 
 Realistic: a flag set by one key and read each frame.
@@ -70,7 +70,7 @@ type = toggle
 $hide_hud = 1
 
 [Present]
-run = CommandListHideHud
+Run = CommandListHideHud
 
 [CommandListHideHud]
 x = $hide_hud

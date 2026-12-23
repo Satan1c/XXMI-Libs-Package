@@ -32,9 +32,9 @@ XXMI cannot change the volume while the sound plays. For a fade, put the fade in
 
 See [sound sections](../scripting/ini/sounds/README.md) for the other keys and file types.
 
-### 2. Add the play and stop keys
+### 2. Add the Play and Stop keys
 
-A key section cannot hold `play` or `stop` directly, so it runs a command list:
+A key section cannot hold `Play` or `Stop` directly, so it runs a command list:
 
 ```ini
 [KeyPlayRain]
@@ -46,14 +46,14 @@ Key = o
 Run = CommandListStopRain
 
 [CommandListPlayRain]
-play = SoundRain
+Play = SoundRain
 
 [CommandListStopRain]
-stop = SoundRain
+Stop = SoundRain
 ```
 
-- `play = SoundRain` starts the sound.
-- `stop = SoundRain` stops it.
+- `Play = SoundRain` starts the sound.
+- `Stop = SoundRain` stops it.
 
 The complete INI for this guide:
 
@@ -72,10 +72,10 @@ Key = o
 Run = CommandListStopRain
 
 [CommandListPlayRain]
-play = SoundRain
+Play = SoundRain
 
 [CommandListStopRain]
-stop = SoundRain
+Stop = SoundRain
 ```
 
 ### 3. Check the result
@@ -87,8 +87,8 @@ If the file is missing or cannot be read, the log shows a warning.
 ## Common mistakes
 
 - **No sound.** The path in `filename` is wrong, or the contents of the file do not match its extension.
-- **The key does nothing.** `play` or `stop` is written directly in the key section. Use `Run` with a command list.
-- **The sound does not stop.** `stop` names a different section, or the sound was started with `overlap = true`.
+- **The key does nothing.** `Play` or `Stop` is written directly in the key section. Use `Run` with a command list.
+- **The sound does not stop.** `Stop` names a different section, or the sound was started with `overlap = true`.
 
 ## Reference
 

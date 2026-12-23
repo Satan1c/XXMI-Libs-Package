@@ -1,6 +1,6 @@
 # Frame Analysis Commands
 
-`analyse_options` and `dump` control frame analysis. See [frame analysis](../../../common/frame-analysis.md) for the option list and the output.
+`analyse_options` and `Dump` control frame analysis. See [frame analysis](../../../common/frame-analysis.md) for the option list and the output.
 
 ## Analyse Options
 
@@ -15,11 +15,11 @@ In a command list, `analyse_options` changes the options of the analysis in prog
 ## Dump
 
 ```ini
-dump = dump_rt dds PoolFoo[$index]
+Dump = dump_rt dds PoolFoo[$index]
 ```
 
-`dump` takes option words, then one resource target. The option words are the same as for `analyse_options`. The target can be any [resource target](copy.md#targets) that a copy source accepts: a slot such as `ps-t0`, a slot range, a custom resource, a pool element or a pool range. A whole pool is rejected.
+`Dump` takes option words, then one resource target. The option words are the same as for `analyse_options`. The target can be any [resource target](copy.md#targets) that a copy source accepts: a slot such as `ps-t0`, a slot range, a custom resource, a pool element or a pool range. A whole pool is rejected.
 
 The file name contains `[section]-target`, with the target as written. Characters that are reserved in file names (`<>:"/\|?*`) become `_`. A pool range adds `-` and the index to the name. The name also starts with the draw call number and a dump counter, and ends with the resource hash when the resource has one.
 
-`dump` goes to the pre list by default.
+`Dump` goes to the pre list by default.

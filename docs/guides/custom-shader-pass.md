@@ -39,7 +39,7 @@ blend = ADD ONE ONE
 alpha = ADD ONE ONE
 depth_enable = false
 cull = NONE
-draw = from_caller
+Draw = from_caller
 ```
 
 - `ps` compiles the file for the pixel stage. A compile failure makes the whole section do nothing.
@@ -47,7 +47,7 @@ draw = from_caller
 - `alpha` uses the same rule for the alpha channel.
 - `depth_enable = false` turns off the depth test, so the colour also shows where another object covers this one.
 - `cull = NONE` turns off back-face culling.
-- `draw = from_caller` repeats the game's draw with these settings. Without a draw command the section draws nothing.
+- `Draw = from_caller` repeats the game's draw with these settings. Without a draw command the section draws nothing.
 
 The section keeps the game's vertex shader, buffers and render targets, because it does not set them.
 After the section, XXMI restores the shaders, the blend, depth and rasterizer states, the viewports and the render targets.
@@ -60,10 +60,10 @@ See [custom shader](../scripting/ini/sections/custom-shader.md) for the other ke
 ```ini
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
-post run = CustomShaderGlow
+post Run = CustomShaderGlow
 ```
 
-`post run = CustomShaderGlow` runs the section after each draw with the shader.
+`post Run = CustomShaderGlow` runs the section after each draw with the shader.
 Without `post` it runs before the draw, and the game then draws over the glow.
 The complete INI for this guide:
 
@@ -74,11 +74,11 @@ blend = ADD ONE ONE
 alpha = ADD ONE ONE
 depth_enable = false
 cull = NONE
-draw = from_caller
+Draw = from_caller
 
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
-post run = CustomShaderGlow
+post Run = CustomShaderGlow
 ```
 
 ### 4. Check the result
@@ -89,7 +89,7 @@ If the pass does nothing, check the log for a compile error on `glow.hlsl`.
 
 ## Common mistakes
 
-- **Nothing changes.** The `post run` line or `draw = from_caller` is missing, or the hash does not match the draw.
+- **Nothing changes.** The `post Run` line or `Draw = from_caller` is missing, or the hash does not match the draw.
 - **The whole section does nothing.** `glow.hlsl` does not compile. The section is skipped on a compile error.
 - **The scene is too bright or flat.** `blend` adds too much. Use a smaller colour or a different factor.
 

@@ -61,7 +61,7 @@ The sections need no `bind_flags`. XXMI sets them from the `vb0 =` and `ib =` li
 ```ini
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
-checktextureoverride = ib
+CheckTextureOverride = ib
 ```
 
 ### 5. Draw the new mesh
@@ -80,7 +80,7 @@ ResourceOldVertices = ref vb0
 ResourceOldIndices = ref ib
 vb0 = ref ResourceBodyVertices
 ib = ref ResourceBodyIndices
-drawindexed = auto
+DrawIndexed = auto
 vb0 = ref ResourceOldVertices
 ib = ref ResourceOldIndices
 ```
@@ -88,7 +88,7 @@ ib = ref ResourceOldIndices
 - `handling = skip` stops the game's own draw.
 - The two `ResourceOld` lines remember the game's buffers. `ref` stores a reference and copies no data.
 - `vb0 = ref ...` and `ib = ref ...` bind the new buffers.
-- `drawindexed = auto` draws all indices of the bound index buffer.
+- `DrawIndexed = auto` draws all indices of the bound index buffer.
 - The last two lines bind the game's buffers again, so later draws do not use yours.
 
 The complete `mod.ini` for this guide:
@@ -106,7 +106,7 @@ filename = meshes\body.ib
 
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
-checktextureoverride = ib
+CheckTextureOverride = ib
 
 [ResourceOldVertices]
 
@@ -119,7 +119,7 @@ ResourceOldVertices = ref vb0
 ResourceOldIndices = ref ib
 vb0 = ref ResourceBodyVertices
 ib = ref ResourceBodyIndices
-drawindexed = auto
+DrawIndexed = auto
 vb0 = ref ResourceOldVertices
 ib = ref ResourceOldIndices
 ```
@@ -131,13 +131,13 @@ The object should use the new mesh.
 
 ## Common mistakes
 
-- **Nothing changes.** `checktextureoverride = ib` is missing, or one of the hashes does not match the draw.
+- **Nothing changes.** `CheckTextureOverride = ib` is missing, or one of the hashes does not match the draw.
 - **The object disappears.** The game's draw is skipped, but yours draws nothing. Check the `filename` and `format` of the index buffer.
 - **The mesh is stretched or torn.** The `stride` or the vertex layout differs from the game's, the index `format` is wrong, or the game also uses `vb1` or higher slots.
 - **The mesh is drawn several times.** The game draws parts of the mesh from one index buffer.
   Add `match_first_index` to the `[TextureOverride]` section to match one part, and skip the other parts with sections of their own.
-- **The shadow or the outline keeps the old shape.** The game draws them with other shaders. Add a `[ShaderOverride]` section with `checktextureoverride = ib` for each of them.
-- **Only one copy of the object is left.** The game draws several instances in one call. Use `drawindexedinstanced = auto`.
+- **The shadow or the outline keeps the old shape.** The game draws them with other shaders. Add a `[ShaderOverride]` section with `CheckTextureOverride = ib` for each of them.
+- **Only one copy of the object is left.** The game draws several instances in one call. Use `DrawIndexedInstanced = auto`.
 - **The file is not found.** A relative `filename` starts at the folder of the `.ini` file that declares the section.
 
 ## Reference

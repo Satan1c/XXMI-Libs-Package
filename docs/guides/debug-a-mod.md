@@ -40,17 +40,17 @@ The log is overwritten on each start. Copy it before you start the game again.
 Set `hunting = 1` in `[Hunting]`. Then press F8, the `analyse_frame` key in the sample `d3dx.ini`, to write a frame analysis.
 The output goes to a `FrameAnalysis-` folder in the DLL folder, with a `log.txt` file.
 
-To dump one resource from your mod, use `dump` in a section that runs for the draw:
+To dump one resource from your mod, use `Dump` in a section that runs for the draw:
 
 ```ini
 [ShaderOverrideBody]
 hash = 2222bbbb3333cccc
 analyse_options = dump_rt dds
-dump = dds ps-t0
+Dump = dds ps-t0
 ```
 
 - `analyse_options` sets what the frame analysis writes for this draw. Here it writes the render targets as DDS files.
-- `dump = dds ps-t0` writes the resource in slot `ps-t0`. The target can also be a `[Resource]` section or a pool element, but not a whole pool.
+- `Dump = dds ps-t0` writes the resource in slot `ps-t0`. The target can also be a `[Resource]` section or a pool element, but not a whole pool.
 
 Both lines act only while a frame analysis runs.
 See [frame analysis](../common/frame-analysis.md) and [frame analysis commands](../scripting/ini/commands/debug.md).
@@ -68,7 +68,7 @@ See [live reload](../common/live-reload.md).
 - **The section is missing from the log.** The file is outside the `Mods` folder, or the section name is misspelled.
 - **`reload_fixes` does nothing.** `hunting` is `0`, so the key is not registered.
 - **F8 does nothing.** `hunting` is `0`, so the key is not registered.
-- **`dump` is an unrecognised entry.** The target is a whole pool or an undeclared name. Name one element of the pool.
+- **`Dump` is an unrecognised entry.** The target is a whole pool or an undeclared name. Name one element of the pool.
 
 ## Reference
 
