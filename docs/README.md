@@ -109,6 +109,7 @@ Settings and behavior that apply to every graphics API.
 - [sound.md](scripting/ini/commands/sound.md): `Play` and related sound commands.
 - [state.md](scripting/ini/commands/state.md): snapshot and restore texture state and GPU reads.
 - [copy.md](scripting/ini/commands/copy.md): copy resources and clear them.
+- [handling.md](scripting/ini/commands/handling.md): skip the game's draw call or stop the command lists.
 - [flow.md](scripting/ini/commands/flow.md): `if`, `elif`, `else` and other flow control.
 - [debug.md](scripting/ini/commands/debug.md): `analyse_options` and `Dump` for frame analysis.
 

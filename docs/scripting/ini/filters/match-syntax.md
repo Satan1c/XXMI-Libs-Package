@@ -88,6 +88,7 @@ A list is a value with `|`, `&` or `:`, or a name option with `!`. A list with a
 A single value that cannot be parsed gives a warning, and the result depends on the option:
 
 - A number option uses the part read before the error. A value with no leading number or field compares with 0, using the written operator.
+- A divider of 0 is ignored.
 - An unknown `match_format` name is ignored in a `[TextureOverride]`. A `[Filter]` with it matches nothing.
 - An unknown `match_usage` name matches `default`.
 - An unknown `match_type` name or a bad flag is ignored.

@@ -85,7 +85,7 @@ vb0 = ref ResourceOldVertices
 ib = ref ResourceOldIndices
 ```
 
-- `handling = skip` stops the game's own draw.
+- `handling = skip` stops the game's own draw. See [Handling a draw call](../scripting/ini/commands/handling.md).
 - The two `ResourceOld` lines remember the game's buffers. `ref` stores a reference and copies no data.
 - `vb0 = ref ...` and `ib = ref ...` bind the new buffers.
 - `DrawIndexed = auto` draws all indices of the bound index buffer.
@@ -145,5 +145,6 @@ The object should use the new mesh.
 - [Resource declaration](../scripting/ini/resources/resource-declaration.md)
 - [TextureOverride](../scripting/ini/sections/texture-override.md)
 - [Draw commands](../scripting/ini/commands/draw.md)
+- [Handling a draw call](../scripting/ini/commands/handling.md)
 - [Copy and bind](../scripting/ini/commands/copy.md)
 - [Buffer resizing](../scripting/ini/resources/buffer-resizing.md)

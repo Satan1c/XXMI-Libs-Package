@@ -21,7 +21,7 @@ $PoolFoo[$index]
 $PoolFoo[$index + 1]
 ```
 
-For `ring`, `fifo`, `spatial` and `filter` pools, the bracket value is an INI expression evaluated at runtime. For `static` pools it must be a numeric literal, resolved at parse time. See [Pool Index Types](indexing.md). For `fifo` and `spatial` pools the bracket value is a key rather than an index:
+For `ring`, `fifo` and `spatial` pools, the bracket value is an INI expression evaluated at runtime. For `static` pools it must be a numeric literal, resolved at parse time. See [Pool Index Types](indexing.md). For `fifo` and `spatial` pools the bracket value is a key rather than an index:
 
 ```ini
 $PoolFooFIFO[$object_id]

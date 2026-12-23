@@ -23,7 +23,7 @@ The hashes, the first index and the index count are placeholders. Replace them w
 
 * `[ShaderOverrideCharacter]` checks the bound index buffer on each draw of its shader, and the check runs `[TextureOverrideHidePart]` when the section matches. See [Running the texture sections](README.md#running-the-texture-sections).
 * `match_first_index` and `match_index_count` are checked against the draw call, in addition to the hash. The section runs only when all three match.
-* `handling = skip` skips the draw call. The skip applies to this draw only.
+* [`handling = skip`](../commands/handling.md) skips the draw call. The skip applies to this draw only.
 
 A plain number must match exactly. To match a range, write `match_first_index = 300:900` or a comparison such as `match_first_index = >= 300`. See [Match option syntax](../filters/match-syntax.md#numbers).
 
@@ -36,4 +36,4 @@ A plain number must match exactly. To match a range, write `match_first_index = 
 ## Related reference
 
 * [Texture override sections](../sections/texture-override.md)
-* [Flow control](../commands/flow.md#handling-a-draw-call)
+* [Handling a draw call](../commands/handling.md)

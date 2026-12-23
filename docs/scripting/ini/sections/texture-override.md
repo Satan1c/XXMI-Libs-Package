@@ -1,6 +1,6 @@
 # TextureOverride
 
-Matches a texture or buffer and changes it: its format, its size, or the size of a buffer. It can also run command lists.
+Matches a texture or buffer and changes it: its format, its size, or the size of a buffer. It can also run command lists, which can [skip the game's draw call](../commands/handling.md).
 
 ## Matching
 

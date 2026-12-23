@@ -56,6 +56,7 @@ The settings with this limit include:
 - `[ShaderOverride]`: `model`.
 - `[CustomShader]`: shader paths, `flags`, `blend`, `alpha`, `stencil_front`, `stencil_back`, `topology`, `sampler`.
 - `[Key]` and `[Preset]`: `condition` and `Run`, except in a cycle, which has no limit.
+- `[Rendering]`: `override_directory`, `cache_directory`, `cache_resource_data` and the text values of the `fix_` keys.
 - `[Hunting]`: `marking_actions` and `analyse_options`.
 - Any setting that takes one name from a fixed list, except `transition_type` and `release_transition_type`, which have no limit.
 

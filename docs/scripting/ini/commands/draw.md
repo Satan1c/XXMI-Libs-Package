@@ -37,11 +37,9 @@ The buffer is the first comma-separated item and must be a resource target, such
 DrawInstancedIndirect = ResourceArgs, 16
 ```
 
-A custom resource that only has the constant buffer bind flag is rejected as an indirect buffer.
-
 ## Keyword Values
 
-These values are accepted only as the whole value of the key. The game's own draw call still runs after the pre list unless `handling = skip` is set, so use that line with `handling = skip` to replace it:
+These values are accepted only as the whole value of the key. The game's own draw call still runs after the pre list unless [`handling = skip`](handling.md) is set, so use that line with `handling = skip` to replace it:
 
 | Line | Behaviour |
 | --- | --- |

@@ -51,7 +51,7 @@ The game's index buffer stays bound, so each replacement file needs its vertices
 ## Adapting it
 
 * Add an `elif` for each further index count.
-* Add an `else` branch with `handling = skip` to hide the draws with any other index count.
+* Add an `else` branch with [`handling = skip`](../commands/handling.md) to hide the draws with any other index count.
 
 ## Related reference
 

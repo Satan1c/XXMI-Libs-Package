@@ -1,4 +1,4 @@
-# Flow Control and Handling
+# Flow Control
 
 ## If, Elif, Else
 
@@ -41,19 +41,7 @@ Each branch declares its own `$scale`. `$mode` is a global variable.
 
 ## Handling a Draw Call
 
-```ini
-handling = skip
-handling = abort
-```
-
-- `handling = skip` adds a skip command to the pre list. It skips the game's draw call for the current draw. The other pre commands and the post list still run. Outside a draw call, it logs that there is no draw call to skip.
-- `handling = abort` adds an abort command to the pre and post lists by default. It stops the command list that runs it and every list that called it. The draw call still runs.
-
-```ini
-[TextureOverrideHideShadow]
-hash = 0123456789abcdef
-handling = skip
-```
+`handling = skip` and `handling = abort` are described in [Handling a draw call](handling.md).
 
 ## Overlay
 

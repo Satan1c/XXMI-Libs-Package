@@ -26,7 +26,8 @@ Without a prefix, a command goes to its default list when it has one:
 | `Run`, `CommandListFoo = ...` | Run a custom shader or command list, copy a command list reference | [run.md](run.md) |
 | `preset`, `exclude_preset`, `reset_per_frame_limits`, `CheckTextureOverride` | Apply a preset, reset per-frame limits, check a texture override | [run.md](run.md) |
 | `if`, `elif`, `else`, `endif`, `local` | Conditional blocks and local variables | [flow.md](flow.md) |
-| `handling`, `special` | Skip or abort a draw call, draw the overlay | [flow.md](flow.md) |
+| `handling` | Skip the game's draw call or stop the command lists | [handling.md](handling.md) |
+| `special` | Draw the overlay | [flow.md](flow.md) |
 | `Store`, `SnapshotInitialTextures`, `RestoreInitialTextures` | Read a GPU value into a variable, save and restore texture state | [state.md](state.md) |
 | `Play`, `Stop` | Start or stop a sound | [sound.md](sound.md) |
 | `analyse_options`, `Dump` | Set frame analysis options and dump resources | [debug.md](debug.md) |
