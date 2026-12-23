@@ -844,6 +844,11 @@ bool ReadTarget(const wstring &token, const wstring *ini_namespace, VariableScop
 	const bool parsed = ParseResourceTarget(token.c_str(), true, ini_namespace, scope, true, false, environment, &attempt);
 	spec.target = std::move(attempt);
 
+	if (parsed && spec.target.spec.game_binding) {
+		WarnLine(environment, ini_namespace, { L"Cannot clear ", token, L": it is read-only" });
+		return false;
+	}
+
 	return parsed;
 }
 

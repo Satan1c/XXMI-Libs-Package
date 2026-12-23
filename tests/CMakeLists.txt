@@ -239,6 +239,10 @@ xxmi_add_test(FilterPoolParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FilterPoolParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
+xxmi_add_test(GameBindingParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/GameBindingParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
 xxmi_add_test(FilterPoolVariableParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FilterPoolVariableParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp

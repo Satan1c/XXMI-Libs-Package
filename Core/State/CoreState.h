@@ -37,6 +37,8 @@ struct ConfigState
 	int SCREEN_REFRESH = -1;
 	int SCREEN_FULLSCREEN = 0;
 	bool implicit_post_checktextureoverride_used = false;
+	// An ini being loaded reads src-ps-t0 or another slot as the game bound it.
+	bool game_bindings_used = false;
 	bool config_reloadable = false;
 	int iniParamsReserved = 0;
 	int IniParamsReg = 0;
