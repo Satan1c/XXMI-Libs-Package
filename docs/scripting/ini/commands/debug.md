@@ -1,0 +1,25 @@
+# Frame Analysis Commands
+
+`analyse_options` and `dump` control frame analysis. See [frame analysis](../../../common/frame-analysis.md) for the option list and the output.
+
+## Analyse Options
+
+```ini
+analyse_options = dump_rt jps
+```
+
+The value is a list of space-separated option words, and each word sets one option. The words are listed in [frame analysis options](../../../common/frame-analysis.md#options). An unknown word produces `WARNING: Unknown option: <word>`. The command goes to the pre list by default.
+
+In a command list, `analyse_options` changes the options of the analysis in progress. In `[Hunting]`, it sets the options for every analysis. Words that no longer work are listed in [deprecated](../deprecated.md).
+
+## Dump
+
+```ini
+dump = dump_rt dds PoolFoo[$index]
+```
+
+`dump` takes option words, then one resource target. The option words are the same as for `analyse_options`. The target must be a pool element or a pool range, such as `PoolFoo[$index]`. A whole pool is rejected. The target is parsed like other [resource targets](copy.md#targets).
+
+The file name contains `[section]-target`, with the target as written. Characters that are reserved in file names (`<>:"/\|?*`) become `_`. A pool range adds `-` and the index to the name. The name also starts with the draw call number and a dump counter, and ends with the resource hash when the resource has one.
+
+`dump` goes to the pre list by default.

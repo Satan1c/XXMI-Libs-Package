@@ -4,7 +4,7 @@ Variables store values that can be assigned and referenced by INI scripts.
 
 ## Variable Declaration
 
-Global variables can be initialized using expressions. Expressions are evaluated when the declaration is parsed.
+Only `[Constants]` declares global variables. Global variables can be initialized using expressions. Expressions are evaluated when the declaration is parsed.
 
 ```ini
 [Constants]
@@ -18,6 +18,22 @@ local $var = $bar + 1
 The value of `$foo` is evaluated at parse time, and the resulting value is assigned to `$bar`.
 
 Variables can also be used in most part of section options, since XXMI DLL introduce expressions support for them.
+
+## Scope
+
+- A `global` variable can be read and assigned from any command list.
+- A `local` variable exists only in the scope that declares it. Local variables are shared between pre and post command lists.
+- A `local` with the name of a global hides the global and logs a notice. Declaring the same local twice in one scope is an error.
+- Using a name that was never declared is an error: `Unknown variable: $x` inside a command list, or `Unknown global variable: $x` outside one.
+- In a namespaced INI file, `$name` reads the file's own global first, then the plain global with that name.
+
+## Reload and Persistence
+
+- Each config load declares the globals again and sets them from their initializers. Without an initializer, a global is `0`. A reload (`reload_config`, F10 in the default `d3dx.ini`) therefore resets every runtime change to a non-persistent global.
+- A `persist` global keeps its value across a reload. Its changed value is saved to `d3dx_user.ini` before the reload, and the saved value is applied again after it.
+- Changed persistent values are saved before each reload and every `settings_auto_save_interval` seconds. The interval is in `[System]` and is 60 seconds by default. A save writes only when a persistent value changed since the last save.
+
+See [persistent variables](../../../common/persistent-variables.md) for the saved file.
 
 ## Locked Variables
 
@@ -35,10 +51,10 @@ The variable can still be read as a value:
 $x = $var + 1
 ```
 
-but cannot be assigned a new value after its declaration, any attempt to do so will be ignored and trigger INI parser warning:
+but cannot be assigned a new value after its declaration. An assignment fails and logs `Unable to assign value to <locked> variable: <token>`:
 
 ```ini
-$var = 1 ; No-op
+$var = 1 ; Rejected with a warning
 ```
 
 A locked variable is useful when a value should be initialized once and then treated as read-only.
