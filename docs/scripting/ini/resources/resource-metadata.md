@@ -156,8 +156,7 @@ $object_id = vs-cb1->HashRegion(0, 64)
 
 The value is a CRC32C of the data encoded as a 30-bit float, so it fits an INI variable and can be compared or used as a [FIFO pool](../pools/indexing.md#fifo-indexing) key. It is derived from the data itself, unlike the [resource identity](#resource-identity-), so equal data in different buffers produces the same hash.
 
-Hashing requires a CPU-side copy of the buffer contents, so the buffer type has to be listed in `cache_resource_data` in the `[Rendering]` section. Hashing a buffer of a type that is not cached returns an [error value](#error-values). A buffer of a cached type that has no CPU copy yet is read from the GPU, which stalls the GPU. A custom resource with no CPU copy returns the error value without a GPU read.
-
+Hashing requires a CPU-side copy of the buffer contents, so the buffer type has to be listed in `cache_resource_data` in the `[Rendering]` section. Hashing a buffer of a type that is not cached returns an [error value](#error-values). A buffer of a cached type that has no CPU copy yet is read from the GPU, which stalls the GPU.
 ```ini
 [Rendering]
 ; Any of vertex_buffer, index_buffer and constant_buffer, or all, or none.
@@ -172,7 +171,7 @@ The copy holds what the CPU wrote. A draw or dispatch that writes the buffer on 
 
 > `track_region_hashes = 1` adds `vertex_buffer`, `index_buffer` and `constant_buffer` to this list, so ini files that only set it keep working.
 
-For custom resources, the hash additionally requires that the data was captured from a pipeline slot (`ref` or `copy`). Other custom resources return an [error value](#error-values).
+A custom resource can be hashed only after `ref` or `copy` assigned it from a buffer of a cached type. Other custom resources return an [error value](#error-values). If the source had no CPU copy at that time, the hash reads from the GPU.
 
 > **Experimental:** `->HashRegion(...)` is experimental and its behavior may change. **Only CB regions** are really tested.
 
