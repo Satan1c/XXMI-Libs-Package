@@ -37,7 +37,7 @@ A line that goes past either limit is rejected with one of these messages:
 
 ## IniParam Rows
 
-An IniParam can have at most **16384** rows. The highest row number of an IniParam in use sets the size of the IniParams texture. More than **256** rows log `NOTICE: <count> requested IniParams exceeds the recommended 256`, and the rows still work.
+IniParams can have at most **16384** rows. The highest row number of an IniParam in use sets the size of the IniParams texture. More than **256** rows log `NOTICE: <count> requested IniParams exceeds the recommended 256`, and the rows still work.
 
 ## Path Length
 
