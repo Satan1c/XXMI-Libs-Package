@@ -138,6 +138,7 @@ Settings and behavior that apply to every graphics API.
 - [resources.md](scripting/ini/pools/resources.md): the template resource and resource elements.
 - [pool-metadata.md](scripting/ini/pools/pool-metadata.md): `@` and `->` on pools.
 - [pool-operations.md](scripting/ini/pools/pool-operations.md): operations on a whole pool.
+- [filter-pools.md](scripting/ini/pools/filter-pools.md): pools keyed by filters.
 
 ## Filters
 

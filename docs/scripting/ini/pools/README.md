@@ -6,7 +6,7 @@ A pool manages a fixed number of elements that can be accessed using different i
 
 ## When to Use
 
-Use a pool when a command list needs one resource or variable per object, element or texture, instead of a single global. The index type sets how an element is found: `ring` and `static` take an element number, and `fifo` and `spatial` take a key or position.
+Use a pool when a command list needs one resource or variable per object, element or texture, instead of a single global. The index type sets how an element is found: `ring` and `static` take an element number, `fifo` and `spatial` take a key or position, and `filter` picks an entry by filter.
 
 A single resource or variable needs no pool.
 

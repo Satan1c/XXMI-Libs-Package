@@ -69,6 +69,7 @@ Before adding work to a `[ShaderOverride*]`, check the `count` of that section i
 | `if ps-t0 == 1` (filter index) | The same lookup as `CheckTextureOverride`. | The result can be reused within one run of a command list. |
 | `->Match(...)` with hashes and description filters | Compares on the CPU. | Put hashes first, see [order](#match-operand-order). |
 | `->Match(...)` with `match_dhash` | The first time for a texture, a compute shader hashes it and the CPU waits for the result. See [Computation and performance](../scripting/ini/filters/texture-filtering-advanced.md#computation-and-performance). | The hash is kept until the game writes the texture through `Map`, `UpdateSubresource` or a copy. |
+| Filter pool `Pool->Match(x)` | See [Cost](../scripting/ini/pools/filter-pools.md#cost). | Entries have `match_hash`. |
 | `ref` | Binds the same resource. No data is copied. | The view is reused between runs, unless `no_view_cache` is set. |
 | `copy` | The GPU copies the data on every run. The destination is created when it first meets a source of a new description. | `ref` is enough, or `max_copies_per_frame` limits it. |
 | `Run = CustomShader*` | Saves the pipeline state, binds yours, runs the section and restores the state, on every run. | It runs fewer times. |

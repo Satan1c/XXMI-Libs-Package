@@ -39,9 +39,12 @@ The rows apply from top to bottom. The first row that matches sets the type.
 | `set_viewport` | Sets the viewport from the destination resource. |
 | `no_view_cache` | Does not use the view cache for this copy. |
 | `raw` | Forces a raw view. |
-| `mono` | Accepted by the parser, but has no effect on resource copies. |
+| `mono` | Accepted by the parser, but has no effect on resource copies. Filter pool stores reject it. |
 
-The options also work when either side is a pool element or a pool range. An assignment between [whole pools](../pools/pool-operations.md) takes only `ref` or `copy_desc`.
+The options also work when either side is a pool element or a pool range. The exceptions are:
+
+- A store into a [filter pool](../pools/filter-pools.md#storing), such as `PoolIcons[Filter.Name] = ref ResourceFoo`, rejects `copy`, `copy_desc`, `unless_null`, `mono`, `set_viewport`, `no_view_cache` and `raw`.
+- An assignment between [whole pools](../pools/pool-operations.md) takes only `ref` or `copy_desc`.
 
 Unknown words are skipped and the line still applies. The parser warns about each unknown word except the first and the last, then logs `Resource copy source contains invalid options`.
 

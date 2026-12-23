@@ -20,6 +20,7 @@ The same strategy is used for both [resources](resources.md) and [variables](var
 | `static`          | No eviction, as `ring`                 | Applies, as `ring`                          |
 | `fifo`            | The next slot in rotation is evicted   | Applies. The key is forgotten, and the element is reset with `pool_expiration_reset_elements = 1` (default) |
 | `spatial`         | Nearest key within the radius is reused, else an empty slot, else the next slot in rotation is evicted | Applies. The key is forgotten, and the element is reset with `pool_expiration_reset_elements = 1` (default) |
+| `filter`          | Not applicable: entries are keyed by filter | Not applicable, the expiration options do not apply |
 
 See [Element Expiration](declaration.md#element-expiration) for the timing rules.
 

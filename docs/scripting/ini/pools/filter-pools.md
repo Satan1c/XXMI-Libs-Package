@@ -63,9 +63,28 @@ endif
 
 ## Declaring
 
-Set `pool_index_type = filter` in the `[Pool]` section. A filter pool has one entry per filter and no element count: a `pool_size` above 1 and a `pool_expiration_timeout_frames` of 0 or more are ignored with a warning, and `pool_expiration_reset_elements` and `pool_expiration_refresh_on_read` are ignored without one. A `pool_size` below 1 leaves the pool undeclared, and the section gives no warning.
+Set `pool_index_type = filter` in the `[Pool]` section. A filter pool has one entry per filter and no element count. Its `pool_size` is forced to 1 internally, so the size you set has no effect: a `pool_size` above 1 logs a warning and is ignored.
+
+The pool has no entry limit. Every filter that is stored keeps its own entry, and entries are never evicted.
+
+Filter pools do not expire entries: a `pool_expiration_timeout_frames` of 0 or more logs a warning and is ignored, and `pool_expiration_reset_elements` and `pool_expiration_refresh_on_read` have no effect. A `pool_size` below 1 leaves the pool undeclared, and the section gives no warning.
 
 `pool_variable_default_value` is what a variable reads when its entry is not set or when nothing matches. It is 0 if left out.
+
+A minimal filter pool stores one value and reads it back:
+
+```ini
+[Filter.Alice.Icon]
+match_hash = 11112222
+
+[PoolTags]
+pool_index_type = filter
+
+[CommandListTag]
+$PoolTags[Filter.Alice.Icon] = 1
+; 1 when ps-t0 matches Alice's filter, otherwise 0.
+local $tag = $PoolTags->Match(ps-t0)
+```
 
 ## Storing
 
@@ -79,7 +98,7 @@ Set `pool_index_type = filter` in the `[Pool]` section. A filter pool has one en
 
 Storing again under the same filter replaces the resource or the value and keeps the entry's position. Storing a resource loads nothing: the pool keeps a link to the custom resource, not a view of it.
 
-A key must be a filter with at least one `match_hash` or `match_dhash`, since a filter without them would match every resource. The filter can be declared later in the ini or in another file, with the same namespace rules as other filter references. The value of a resource entry must be a custom resource: `copy` and the other copy options are rejected, since there is nothing to copy at the time of storing.
+A key must be a filter with at least one `match_hash` or `match_dhash`, since a filter without them would match every resource. The filter can be declared later in the ini or in another file, with the same namespace rules as other filter references. The value of a resource entry must be a custom resource: `copy` and the other [copy options](../commands/copy.md#options) are rejected, since there is nothing to copy at the time of storing.
 
 ### Variables
 
@@ -108,7 +127,7 @@ ps-t0 = PoolIcons->Match(ps-t0)
 Resource.Copy = copy PoolIcons->Match(ps-t1)
 ```
 
-The matched resource behaves as if it stood on the right side of the assignment, so `ps-t0 = PoolIcons->Match(ps-t0)` acts like `ps-t0 = Resource.Alice.Icon` when Alice's filter matches. That covers when the file is loaded, whether it loads in the background, what is bound while it is pending, `copy` against `ref` and how long the resource lives.
+The matched resource behaves as if it stood on the right side of the assignment, so `ps-t0 = PoolIcons->Match(ps-t0)` acts like `ps-t0 = Resource.Alice.Icon` when Alice's filter matches. That covers when the file is loaded, `copy` against `ref` and how long the resource lives.
 
 When no entry matches, the matching entry holds no resource, or the operand is empty, the assignment does nothing and the target keeps its binding. This differs from assigning an empty resource, which unbinds the target.
 
@@ -140,7 +159,7 @@ These forms give a warning at load time and the line is skipped:
 * A filter key on a pool of another type. The warning says to add `pool_index_type = filter`.
 * A number key on a filter pool. The warning says to write `[Filter.Name]` as the key.
 * `Pool->Match(x)` as an indirect argument buffer.
-* `Pool[Filter.X] = copy ...` and any other copy option.
+* `Pool[Filter.X] = copy ...` and every other copy option except `ref`.
 * A key filter without `match_hash` or `match_dhash`.
 * `Pool->Match(x)` as a destination, or on a pool of another type.
 * `$Pool->Match(x)` as a destination, also of `Store`. The warning says to write `$Pool[Filter.Name] = value`.

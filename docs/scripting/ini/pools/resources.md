@@ -53,7 +53,7 @@ PoolFoo[$index] = copy ResourceText
 
 > `ref` performs a reference copy by pointing to the underlying D3D resource, while `copy` creates a full copy of the underlying resource.
 
-The other [copy options](../commands/copy.md#options), such as `unless_null`, also work on pool elements.
+The other [copy options](../commands/copy.md#options), such as `unless_null`, also work on pool elements. Only [filter pools](filter-pools.md#storing) reject them.
 
 > Assignment to a pool resource resets the variable of the same element unless `pool_element_type_switch_reset = 0` is set. See [Element Types](declaration.md#element-types).
 
