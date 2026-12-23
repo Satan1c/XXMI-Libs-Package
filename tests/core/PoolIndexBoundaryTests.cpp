@@ -73,6 +73,64 @@ int main()
 		EXPECT_EQ(pool.GetLastUpdateFrame(BitCastToFloat(11), false, env), 5u); // unchanged
 	}
 
+	// GetLastUpdateFrame reads the element its index picks, not the first one.
+	// An index out of range wraps, as for any other access:
+	{
+		PoolIndex pool;
+		pool.expiration_timeout_frames = 10;
+		pool.Initialize(3);
+
+		PoolIndexEnv env;
+		env.frame_no = 5;
+		pool.GetElementIndex(0.0f, false, true, env);
+		env.frame_no = 7;
+		pool.GetElementIndex(1.0f, false, true, env);
+
+		EXPECT_EQ(pool.GetLastUpdateFrame(0.0f, false, env), 5u);
+		EXPECT_EQ(pool.GetLastUpdateFrame(1.0f, false, env), 7u);
+		EXPECT_EQ(pool.GetLastUpdateFrame(4.0f, false, env), 7u);
+		EXPECT_EQ(pool.GetLastUpdateFrame(-1.0f, false, env), NO_UPDATE_FRAME); // never written
+
+		env.frame_no = 16; // 16 - 5 > 10: only element 0 expires
+		EXPECT_EQ(pool.GetLastUpdateFrame(0.0f, false, env), NO_UPDATE_FRAME);
+		EXPECT_EQ(pool.GetLastUpdateFrame(1.0f, false, env), 7u);
+	}
+
+	// GetLastUpdateFrame of a keyed pool: by key or by the element the key owns,
+	// and no frame for a key that owns none:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.expiration_timeout_frames = 10;
+		pool.Initialize(2);
+
+		PoolIndexEnv env;
+		env.frame_no = 5;
+		pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		env.frame_no = 7;
+		const size_t element = pool.GetElementIndex(BitCastToFloat(22), false, true, env);
+
+		EXPECT_EQ(pool.GetLastUpdateFrame(BitCastToFloat(22), false, env), 7u);
+		EXPECT_EQ(pool.GetLastUpdateFrame(static_cast<float>(element), true, env), 7u);
+		EXPECT_EQ(pool.GetLastUpdateFrame(BitCastToFloat(33), false, env), NO_UPDATE_FRAME);
+	}
+
+	// Without expiration no frame is recorded, and a reset does not make one up:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.Initialize(2);
+
+		PoolIndexEnv env;
+		env.frame_no = 5;
+		pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		EXPECT_EQ(pool.GetLastUpdateFrame(BitCastToFloat(11), false, env), NO_UPDATE_FRAME);
+
+		pool.ResetSlotMetadata();
+		pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		EXPECT_EQ(pool.GetLastUpdateFrame(BitCastToFloat(11), false, env), NO_UPDATE_FRAME);
+	}
+
 	// ResetSlotMetadata clears the map and slot metadata:
 	{
 		PoolIndex pool;

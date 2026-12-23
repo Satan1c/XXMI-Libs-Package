@@ -36,10 +36,13 @@ enum class PoolIndexType : uint8_t {
 };
 SENSIBLE_ENUM(PoolIndexType)
 
+// The frame of an element that was never updated, or whose last update expired:
+inline constexpr unsigned NO_UPDATE_FRAME = UINT32_MAX;
+
 struct PoolSlot
 {
 	uint32_t key = UINT32_MAX;
-	unsigned last_update_frame = UINT32_MAX;
+	unsigned last_update_frame = NO_UPDATE_FRAME;
 };
 
 // Everything the index math needs from the outside world.
@@ -76,6 +79,7 @@ public:
 
 	// Pool size or SIZE_MAX when never initialized:
 	[[nodiscard]] size_t GetPoolSize() const { return initialized ? pool_size : SIZE_MAX; }
+	// NO_UPDATE_FRAME also for a key that no element is assigned to, and for a pool without expiration:
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index, const PoolIndexEnv &env);
 
 	void ResetSlotMetadata();

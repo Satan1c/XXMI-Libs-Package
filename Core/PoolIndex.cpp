@@ -228,10 +228,14 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 
 unsigned PoolIndex::GetLastUpdateFrame(const float id, const bool use_ring_index, const PoolIndexEnv &env)
 {
+	// Frames are recorded only for expiration, but a reset still writes one.
+	if (expiration_timeout_frames == UINT32_MAX)
+		return NO_UPDATE_FRAME;
+
 	const size_t pool_index = GetElementIndex(id, use_ring_index, false, env);
 
 	if (pool_index == SIZE_MAX)
-		return 0;
+		return NO_UPDATE_FRAME;
 
 	const PoolSlot& slot = index_table[pool_index];
 
