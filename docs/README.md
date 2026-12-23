@@ -115,6 +115,7 @@ Settings and behavior that apply to every graphics API.
 - [operators.md](scripting/ini/expressions/operators.md): operators and their precedence.
 - [functions.md](scripting/ini/expressions/functions.md): HLSL-style functions.
 - [literals.md](scripting/ini/expressions/literals.md): binary and enumeration literals.
+- [ini-params.md](scripting/ini/expressions/ini-params.md): indexed IniParams.
 - [limits.md](scripting/ini/expressions/limits.md): length limit of INI values and the number of IniParams.
 - [variables/README.md](scripting/ini/variables/README.md): declaring and assigning INI variables.
 

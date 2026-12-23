@@ -44,7 +44,7 @@ The hashes and the slot `ps-t3` are placeholders. Replace them with the values f
 ## Adapting it
 
 * Use `type = toggle` to switch the preview on with one press and off with the next.
-* Add `transition = 300` and `release_transition = 300` to move `$preview` between `0` and `1` over 300 ms. The texture itself does not fade: the `if` block shows it at full strength while `$preview` is above `0`. For a real fade, pass `$preview` to a custom shader through an [IniParam](../../../graphics/dx11/ini-params-in-shaders.md) and blend the two textures there.
+* Add `transition = 300` and `release_transition = 300` to move `$preview` between `0` and `1` over 300 ms. The texture itself does not fade: the `if` block shows it at full strength while `$preview` is above `0`. For a real fade, pass `$preview` to a custom shader through an [IniParam](../expressions/ini-params.md) and blend the two textures there.
 
 ## Related reference
 

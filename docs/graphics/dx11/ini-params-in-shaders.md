@@ -41,7 +41,7 @@ float4 main(float4 pos : SV_Position) : SV_Target
 
 ## Setting values from INI
 
-The name of a value is the letter `x`, `y`, `z` or `w` and the row number: `x0`, `y0`, `x1`. `x` without a number is `x0`.
+Values are written with the indexed syntax described in [indexed IniParams](../../scripting/ini/expressions/ini-params.md).
 This sets the first float of row 0 to the value of a global:
 
 ```ini

@@ -21,7 +21,7 @@ endif
 local $x = 1
 ```
 
-`local` declares a variable in the current scope. A name can be declared again in separate branches, such as an `if` and its `else`. Declaring a name that an enclosing scope already has produces a warning, and so does an illegal name. See [variables](../variables/README.md) for global, persistent and locked variables.
+`local` declares a variable in the current scope. A name can be declared again in separate branches, such as an `if` and its `else`. Declaring a name that an enclosing scope already has produces a warning, and so does an illegal name. A `local` line cannot be a compound assignment. See [variables](../variables/README.md) for global, persistent and locked variables.
 
 ```ini
 [Constants]

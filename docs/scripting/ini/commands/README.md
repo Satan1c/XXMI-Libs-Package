@@ -31,6 +31,6 @@ Without a prefix, a command goes to its default list when it has one:
 | `Store`, `SnapshotInitialTextures`, `RestoreInitialTextures` | Read a GPU value into a variable, save and restore texture state | [state.md](state.md) |
 | `analyse_options`, `Dump` | Set frame analysis options and dump resources | [debug.md](debug.md) |
 
-Assignments such as `$x = 1` are described in [variables](../variables/README.md) and [expressions](../expressions/README.md).
+Assignments such as `$x = 1` and `$x += 2` are described in [variables](../variables/README.md) and [expressions](../expressions/README.md).
 
 Recursion, proxy command lists and execution limits are in [command lists](../command-lists/README.md).
