@@ -21,8 +21,7 @@ void GameBindings::SetConstantBuffers(const Stage stage, const UINT first, const
 		return;
 
 	// D3D11 drops a call with an invalid window, so the slots keep what they had.
-	if (cb_first && cb_counts
-		&& !xxmi::ValidConstantBufferWindows(count, cb_first, cb_counts, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT))
+	if (!xxmi::AppliesConstantBufferWindows(count, cb_first, cb_counts, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT))
 		return;
 
 	stages[static_cast<unsigned>(stage)].constant_buffers.Set(first, count, [=](const unsigned i) {

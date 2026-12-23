@@ -20,6 +20,27 @@ void Bind(Table &table, const unsigned first, const std::vector<Resource> &resou
 	table.Set(first, static_cast<unsigned>(resources.size()), [&](const unsigned i) { return resources[i]; });
 }
 
+constexpr unsigned kMaxConstants = 4096;
+
+// Binds one constant buffer to slot 0 as XXSetConstantBuffers1 does, unless D3D11 would drop the call.
+void BindWindow(Table &table, const Resource &buffer, const unsigned *first_constant, const unsigned *constant_count)
+{
+	if (AppliesConstantBufferWindows(1, first_constant, constant_count, kMaxConstants))
+		Bind(table, 0, { buffer });
+}
+
+// Whether a bind with this window replaces the buffer that slot 0 held.
+bool WindowReplaces(const unsigned *first_constant, const unsigned *constant_count)
+{
+	Table table;
+	const Resource next = std::make_shared<int>(2);
+
+	Bind(table, 0, { std::make_shared<int>(1) });
+	BindWindow(table, next, first_constant, constant_count);
+
+	return table.Get(0) == next;
+}
+
 }
 
 static void TestSlotsStartEmpty()
@@ -150,6 +171,52 @@ static void TestCallPastTheLastSlotIsIgnored()
 	EXPECT_TRUE(table.Get(kSlots) == nullptr);
 }
 
+static void TestNullBufferWithAZeroWindowEmptiesTheSlot()
+{
+	Table table;
+	const Resource a = std::make_shared<int>(1);
+	const unsigned zero = 0;
+
+	Bind(table, 0, { a });
+	BindWindow(table, nullptr, &zero, &zero);
+
+	EXPECT_TRUE(table.Get(0) == nullptr);
+	EXPECT_EQ(a.use_count(), 1);
+}
+
+static void TestInvalidWindowKeepsTheSlot()
+{
+	const unsigned zero = 0;
+	const unsigned unaligned = 8;
+	const unsigned aligned = 16;
+	const unsigned past_max = kMaxConstants + 16;
+
+	EXPECT_TRUE(WindowReplaces(&aligned, &aligned));
+	EXPECT_TRUE(WindowReplaces(&zero, &kMaxConstants));
+
+	EXPECT_FALSE(WindowReplaces(&unaligned, &aligned));
+	EXPECT_FALSE(WindowReplaces(&zero, &unaligned));
+	EXPECT_FALSE(WindowReplaces(&zero, &past_max));
+}
+
+static void TestOneNullWindowArrayKeepsTheSlot()
+{
+	const unsigned aligned = 16;
+
+	EXPECT_TRUE(WindowReplaces(nullptr, nullptr));
+	EXPECT_FALSE(WindowReplaces(&aligned, nullptr));
+	EXPECT_FALSE(WindowReplaces(nullptr, &aligned));
+}
+
+static void TestOneInvalidWindowDropsTheWholeCall()
+{
+	const unsigned first[] = { 0, 16, 8 };
+	const unsigned counts[] = { 16, 0, 16 };
+
+	EXPECT_TRUE(AppliesConstantBufferWindows(2, first, counts, kMaxConstants));
+	EXPECT_FALSE(AppliesConstantBufferWindows(3, first, counts, kMaxConstants));
+}
+
 static void TestClosestSlot()
 {
 	const std::vector<unsigned> distances = { 65, 9, 4, 65, 4, 0 };
@@ -175,6 +242,10 @@ int main()
 	TestClearIfReleasesOnlyWhatItNames();
 
 	TestCallPastTheLastSlotIsIgnored();
+	TestNullBufferWithAZeroWindowEmptiesTheSlot();
+	TestInvalidWindowKeepsTheSlot();
+	TestOneNullWindowArrayKeepsTheSlot();
+	TestOneInvalidWindowDropsTheWholeCall();
 	TestClosestSlot();
 	return 0;
 }
