@@ -331,6 +331,20 @@ static void test_short_tag_frame_is_not_played()
 	EXPECT_TRUE(read_to_end(*stream, 1000) == decode(tagged_mp3()));
 }
 
+static void test_junk_before_the_tag_changes_nothing()
+{
+	const Bytes whole = decode(tagged_mp3());
+
+	for (const size_t size : {1, 300, 5000}) {
+		Bytes mp3(size, 0x55);
+		append(mp3, tagged_mp3());
+
+		EXPECT_EQ(known_total(*open_mp3(mp3)), signal_frames);
+		EXPECT_TRUE(decode(mp3) == whole);
+		check_seeks(mp3);
+	}
+}
+
 static void test_truncated_file_ends_where_its_audio_does()
 {
 	const Bytes mp3 = tagged_mp3();
@@ -594,6 +608,7 @@ int main()
 	test_an_empty_encoder_name_keeps_the_delay();
 	test_trim_follows_the_tag_as_in_bass();
 	test_short_tag_frame_is_not_played();
+	test_junk_before_the_tag_changes_nothing();
 	test_truncated_file_ends_where_its_audio_does();
 	test_a_cut_last_mp3_frame_takes_up_its_time();
 	test_every_truncation_ends_cleanly();

@@ -3247,6 +3247,9 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
         DRMP3_COPY_MEMORY(pMP3->firstHeader, pMP3->decoder.header, sizeof(pMP3->firstHeader));
         pMP3->firstFreeFormatBytes = pMP3->decoder.free_format_bytes;
 
+        /* Local change: the stream starts at the first frame, not at the junk before it. */
+        pMP3->streamStartOffset = pMP3->streamCursor - pMP3->dataSize - (drmp3_uint32)firstFrameInfo.frame_bytes;
+
         /*
         It might be a header. If so, we need to clear out the cached PCM frames in order to trigger a reload of fresh
         data when decoding starts. We can assume all validation has already been performed to check if this is a valid

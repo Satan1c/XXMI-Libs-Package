@@ -10,5 +10,6 @@
 //   After damage, one header like the first one is enough to go on. Upstream drops such frames and wants several headers.
 // - An MP3 frame takes up its time if its data starts in lost frames, and only the channels that need them are silent.
 //   Upstream drops it.
+// - The stream starts at its first MP3 frame, whatever junk is before it. Upstream plays a tag frame after junk as audio.
 #define DR_MP3_IMPLEMENTATION
 #include "dr_mp3.h"
