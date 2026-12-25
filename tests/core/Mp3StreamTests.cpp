@@ -91,6 +91,17 @@ static void check_clicks(const Bytes &pcm, const size_t shift)
 		EXPECT_EQ(loudest_frame(pcm, begin, begin + click_interval), begin + first_click);
 }
 
+static bool starts_alike(const Bytes &pcm, const Bytes &whole, const size_t frames)
+{
+	const size_t bytes = frames * sizeof(int16_t);
+	return pcm.size() >= bytes && whole.size() >= bytes && std::equal(pcm.begin(), pcm.begin() + bytes, whole.begin());
+}
+
+static bool is_silent(const Bytes &pcm, const size_t begin)
+{
+	return std::all_of(pcm.begin() + begin * sizeof(int16_t), pcm.end(), [](const uint8_t byte) { return !byte; });
+}
+
 static void overwrite(Bytes &bytes, const size_t offset, const Bytes &replacement)
 {
 	std::copy(replacement.begin(), replacement.end(), bytes.begin() + offset);
@@ -319,17 +330,18 @@ static void test_truncated_file_ends_where_its_audio_does()
 	const Bytes mp3 = tagged_mp3();
 	const Bytes whole = decode(mp3);
 
-	// The cut is inside an MP3 frame, which is dropped.
+	// The cut is inside an MP3 frame, which still takes up its time.
 	constexpr size_t whole_mp3_frames = 20;
 	const Bytes cut(mp3.begin(), mp3.begin() + (whole_mp3_frames + 1) * mp3_frame_bytes + 50);
-	constexpr size_t real_frames = whole_mp3_frames * mp3_frame_samples - delay_frames;
+	constexpr size_t intact_frames = whole_mp3_frames * mp3_frame_samples - delay_frames;
+	constexpr size_t real_frames = intact_frames + mp3_frame_samples;
 
 	const auto stream = open_mp3(cut);
 	EXPECT_EQ(known_total(*stream), signal_frames);
 
 	const Bytes pcm = read_to_end(*stream, 1000);
 	EXPECT_EQ(frame_count(pcm), real_frames);
-	EXPECT_TRUE(std::equal(pcm.begin(), pcm.end(), whole.begin()));
+	EXPECT_TRUE(starts_alike(pcm, whole, intact_frames));
 	EXPECT_TRUE(read_frames(*stream, 1).empty());
 
 	EXPECT_FALSE(stream->SeekToFrame(signal_frames - 1));
@@ -338,6 +350,28 @@ static void test_truncated_file_ends_where_its_audio_does()
 
 	EXPECT_EQ(stream->CountTotalFrames(), real_frames);
 	EXPECT_EQ(known_total(*stream), real_frames);
+}
+
+static void test_a_cut_last_mp3_frame_takes_up_its_time()
+{
+	const Bytes mp3 = headerless_mp3();
+	const Bytes whole = decode(mp3);
+	const size_t last_offset = mp3.size() - mp3_frame_bytes;
+	const size_t frames_before = frame_count(whole) - mp3_frame_samples;
+
+	// A header is 4 bytes, and the side info after it 17.
+	for (const size_t kept : {1, 3, 4, 10, 20, 100}) {
+		const Bytes cut(mp3.begin(), mp3.begin() + last_offset + kept);
+		const Bytes pcm = decode(cut);
+
+		EXPECT_EQ(frame_count(pcm), frames_before + (kept < 4 ? 0 : mp3_frame_samples));
+		EXPECT_TRUE(starts_alike(pcm, whole, frames_before));
+
+		if (kept < 21)
+			EXPECT_TRUE(is_silent(pcm, frames_before));
+
+		check_seeks(cut);
+	}
 }
 
 static void test_every_truncation_ends_cleanly()
@@ -351,8 +385,10 @@ static void test_every_truncation_ends_cleanly()
 
 		if (failure.empty()) {
 			const Bytes pcm = decode(cut);
+			const size_t intact_samples = (size / mp3_frame_bytes - 1) * mp3_frame_samples;
+
 			EXPECT_FALSE(pcm.empty());
-			EXPECT_TRUE(std::equal(pcm.begin(), pcm.end(), whole.begin()));
+			EXPECT_TRUE(starts_alike(pcm, whole, intact_samples - std::min(intact_samples, delay_frames)));
 		} else {
 			EXPECT_TRUE(failure == "it holds no MP3 audio" || failure == "it holds no complete audio");
 		}
@@ -505,6 +541,7 @@ int main()
 	test_trim_follows_the_tag_as_in_bass();
 	test_short_tag_frame_is_not_played();
 	test_truncated_file_ends_where_its_audio_does();
+	test_a_cut_last_mp3_frame_takes_up_its_time();
 	test_every_truncation_ends_cleanly();
 	test_tag_frame_count_is_not_trusted();
 	test_files_without_audio_are_refused();
