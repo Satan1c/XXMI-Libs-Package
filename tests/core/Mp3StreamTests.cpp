@@ -345,6 +345,35 @@ static void test_junk_before_the_tag_changes_nothing()
 	}
 }
 
+// The footer's size field counts the footer too.
+static Bytes ape_tag(const Bytes &body)
+{
+	constexpr uint32_t footer_bytes = 32;
+	Bytes tag = body;
+
+	put_tag(tag, "APET");
+	put_tag(tag, "AGEX");
+	put32(tag, 2000);
+	put32(tag, static_cast<uint32_t>(body.size()) + footer_bytes);
+	put32(tag, 1);
+	tag.resize(body.size() + footer_bytes, 0);
+
+	return tag;
+}
+
+static void test_an_ape_tag_is_not_played()
+{
+	const Bytes mp3 = headerless_mp3();
+
+	// The body holds MP3 frames, which would play.
+	for (const size_t mp3_frames : {1, 3}) {
+		Bytes with_tag = mp3;
+		append(with_tag, ape_tag(Bytes(mp3.begin(), mp3.begin() + mp3_frames * mp3_frame_bytes)));
+
+		EXPECT_TRUE(decode(with_tag) == decode(mp3));
+	}
+}
+
 static void test_truncated_file_ends_where_its_audio_does()
 {
 	const Bytes mp3 = tagged_mp3();
@@ -609,6 +638,7 @@ int main()
 	test_trim_follows_the_tag_as_in_bass();
 	test_short_tag_frame_is_not_played();
 	test_junk_before_the_tag_changes_nothing();
+	test_an_ape_tag_is_not_played();
 	test_truncated_file_ends_where_its_audio_does();
 	test_a_cut_last_mp3_frame_takes_up_its_time();
 	test_every_truncation_ends_cleanly();

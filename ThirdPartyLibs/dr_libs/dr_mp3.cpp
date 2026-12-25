@@ -11,5 +11,6 @@
 // - An MP3 frame takes up its time if its data starts in lost frames, and only the channels that need them are silent.
 //   Upstream drops it.
 // - The stream starts at its first MP3 frame, whatever junk is before it. Upstream plays a tag frame after junk as audio.
+// - The size of an APE tag is read from where it is. Upstream reads a reserved field, so it takes the tag for audio.
 #define DR_MP3_IMPLEMENTATION
 #include "dr_mp3.h"
