@@ -143,6 +143,8 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundCommands.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundEngine.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundFile.cpp" />
+    <ClCompile Include="..\..\Platform\Windows\Sound\StreamThread.cpp" />
+    <ClCompile Include="..\..\Platform\Windows\Sound\StreamVoice.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\iid.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\util.cpp" />
@@ -320,6 +322,8 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundCommands.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundEngine.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundFile.h" />
+    <ClInclude Include="..\..\Platform\Windows\Sound\StreamThread.h" />
+    <ClInclude Include="..\..\Platform\Windows\Sound\StreamVoice.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h" />

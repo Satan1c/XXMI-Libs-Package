@@ -103,6 +103,12 @@
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundFile.cpp">
       <Filter>Platform\Windows\Sound</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Platform\Windows\Sound\StreamThread.cpp">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Platform\Windows\Sound\StreamVoice.cpp">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -515,6 +521,12 @@
       <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundFile.h">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Platform\Windows\Sound\StreamThread.h">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Platform\Windows\Sound\StreamVoice.h">
       <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">

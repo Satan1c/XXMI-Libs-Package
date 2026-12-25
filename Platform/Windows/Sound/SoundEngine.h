@@ -5,6 +5,7 @@
 #include <Audio.h>
 #include "Core/Sound/Sound.h"
 #include "Core/Sound/SoundStatus.h"
+#include "Core/Sound/StreamedSound.h"
 #include "Script/Commands/TargetSpecs.h"
 
 namespace SoundEngine {
@@ -30,8 +31,12 @@ namespace SoundEngine {
 // but a deferred context can run one from elsewhere,
 // so one lock covers the engine and everything it holds.
 // The free functions and SoundSection's methods take it,
-// bar SoundSection::Preload(), which Declare() calls with it held;
+// bar those marked as called with the lock held;
 // Sound and Track never take it themselves.
+//
+// A sound with `stream` set is read and released by a thread of its own, see StreamThread.h.
+// Its play keeps a reference to the XAudio2 it started on:
+// an engine reset drops only the engine's reference, so no voice is destroyed under that thread.
 namespace SoundEngine {
 
 	// How far either way a sound can be sped up or slowed down.
@@ -137,6 +142,13 @@ namespace SoundEngine {
 		// Called by Declare() with the lock held.
 		bool Preload();
 
+		// The same for a section that streams, whose file Declare() opened.
+		// nullptr if that failed, which makes the section silent.
+		void PreloadStream(std::unique_ptr<xxmi::core::StreamedSound> opened);
+
+		// Stops the play if it is streamed. Called with the lock held.
+		void StopStream();
+
 	private:
 		std::wstring name;
 		std::wstring path;
@@ -155,18 +167,21 @@ namespace SoundEngine {
 		bool load_failed = false;
 		bool start_failed = false; // Whether the last play did not start
 		Track track; // Unused while overlap is set
+		std::unique_ptr<xxmi::core::StreamedSound> streamed; // Takes the place of sound and track
 
 		// The file, read on the first ask.
 		// Preload() makes that the ini being read;
 		// a section whose file would not load plays silently.
 		Sound *Loaded();
+
+		bool StartStream(double start_ms);
 	};
 
 	// Called as the ini is read.
 	// The handle is what a play or stop command holds,
 	// so that running one is not a name lookup.
 	SoundSection *Declare(const std::wstring &name, const std::wstring &path,
-			float volume, float speed, bool loop, bool overlap);
+			float volume, float speed, bool loop, bool overlap, bool stream);
 	SoundSection *Find(const std::wstring &name);
 	// Drops every declaration on an ini reload. Sounds already playing stop,
 	// since the sections they belong to are about to be replaced.

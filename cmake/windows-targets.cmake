@@ -293,6 +293,8 @@ set(XXMI_D3D11_SOURCES
   "Graphics/DirectX11/Commands/SoundCommands.cpp"
   "Platform/Windows/Sound/SoundEngine.cpp"
   "Platform/Windows/Sound/SoundFile.cpp"
+  "Platform/Windows/Sound/StreamThread.cpp"
+  "Platform/Windows/Sound/StreamVoice.cpp"
   "Script/Commands/SoundParse.cpp"
 )
 
