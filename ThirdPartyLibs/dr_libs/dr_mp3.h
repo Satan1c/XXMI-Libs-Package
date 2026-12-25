@@ -3017,6 +3017,29 @@ static drmp3_uint32 drmp3_seek_next_frame(drmp3* pMP3)
 }
 #endif
 
+/* Local change: reads a field of an APE footer. */
+static drmp3_uint32 drmp3__read_le32(const drmp3_uint8* pBytes)
+{
+    return (drmp3_uint32)pBytes[0] | ((drmp3_uint32)pBytes[1] << 8) | ((drmp3_uint32)pBytes[2] << 16) | ((drmp3_uint32)pBytes[3] << 24);
+}
+
+/*
+Local change: the bytes an APE tag with this footer takes up, or 0 if BASS does not accept the footer.
+The size is at 12, not 24. It counts the footer but not the header, which only a flag announces.
+*/
+static drmp3_uint32 drmp3__ape_tag_size(const drmp3_uint8* pFooter)
+{
+    drmp3_uint32 version = drmp3__read_le32(pFooter + 8);
+    drmp3_uint32 size    = drmp3__read_le32(pFooter + 12);
+    drmp3_uint32 flags   = drmp3__read_le32(pFooter + 20);
+
+    if (version != 2000 || (flags & 0x1FFFFFF8) != 0) {
+        return 0;
+    }
+
+    return size + ((flags & 0x80000000) ? 32 : 0);
+}
+
 /* Local change: tells whether a tag's byte count is within 1% of the bytes from the tag frame to the end of the audio. 0 means it is not set. */
 static drmp3_bool32 drmp3__tag_size_matches(const drmp3* pMP3, drmp3_uint32 tagSize)
 {
@@ -3108,23 +3131,17 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                     if (onSeek(pUserData, streamEndOffset - 32, DRMP3_SEEK_END)) {
                         if (onRead(pUserData, ape, 32) == 32 && ape[0] == 'A' && ape[1] == 'P' && ape[2] == 'E' && ape[3] == 'T' && ape[4] == 'A' && ape[5] == 'G' && ape[6] == 'E' && ape[7] == 'X') {
                             /* We have an APE tag. */
-                            /* Local change: the size is at 12, not 24, and counts the footer. */
-                            drmp3_uint32 tagSize =
-                                ((drmp3_uint32)ape[12] << 0)  |
-                                ((drmp3_uint32)ape[13] << 8)  |
-                                ((drmp3_uint32)ape[14] << 16) |
-                                ((drmp3_uint32)ape[15] << 24);
-                            tagSize -= DRMP3_MIN(tagSize, 32);
+                            drmp3_uint32 tagSize = drmp3__ape_tag_size(ape);
 
-                            if (32 + tagSize < streamLen) {
-                                streamEndOffset -= 32 + tagSize;
-                                streamLen       -= 32 + tagSize;
+                            if (tagSize > 0 && tagSize < streamLen) {
+                                streamEndOffset -= tagSize;
+                                streamLen       -= tagSize;
                                 
                                 /* Fire a metadata callback for the APE data. Must include both the main content and footer. */
                                 if (onMeta != NULL) {
                                     /* We first need to seek to the start of the APE tag. */
                                     if (onSeek(pUserData, streamEndOffset, DRMP3_SEEK_END)) {
-                                        size_t apeTagSize = (size_t)tagSize + 32;
+                                        size_t apeTagSize = (size_t)tagSize;
                                         drmp3_uint8* pTagData = (drmp3_uint8*)drmp3_malloc(apeTagSize, pAllocationCallbacks);
                                         if (pTagData != NULL) {
                                             if (onRead(pUserData, pTagData, apeTagSize) == apeTagSize) {
@@ -3136,7 +3153,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                                     }
                                 }
                             } else {
-                                /* The tag size is larger than the stream. Invalid APE tag. */
+                                /* The tag size is 0 or larger than the stream. Invalid APE tag. */
                             }
                         }
                     }

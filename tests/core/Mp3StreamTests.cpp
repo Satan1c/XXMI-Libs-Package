@@ -361,17 +361,22 @@ static void test_junk_before_the_tag_changes_nothing()
 	}
 }
 
+static constexpr uint32_t ape_version = 2000;
+static constexpr uint32_t ape_has_header = 0x80000000;
+static constexpr size_t ape_header_bytes = 32;
+
 // The footer's size field counts the footer too.
-static Bytes ape_tag(const Bytes &body)
+static Bytes ape_tag(const Bytes &body, const uint32_t version = ape_version, const uint32_t flags = 0)
 {
 	constexpr uint32_t footer_bytes = 32;
 	Bytes tag = body;
 
 	put_tag(tag, "APET");
 	put_tag(tag, "AGEX");
-	put32(tag, 2000);
+	put32(tag, version);
 	put32(tag, static_cast<uint32_t>(body.size()) + footer_bytes);
 	put32(tag, 1);
+	put32(tag, flags);
 	tag.resize(body.size() + footer_bytes, 0);
 
 	return tag;
@@ -388,6 +393,38 @@ static void test_an_ape_tag_is_not_played()
 
 		EXPECT_TRUE(decode(with_tag) == decode(mp3));
 	}
+}
+
+// The tag's byte count may be 1% off, so the audio is `bytes` long if both limits for that length are accepted.
+static void check_audio_size(const Bytes &tail, const size_t bytes)
+{
+	for (const size_t count : {bytes - bytes / 100, bytes + bytes / 100}) {
+		Bytes mp3 = with_tag_byte_count(count);
+		append(mp3, tail);
+
+		EXPECT_TRUE(open_mp3(mp3)->TotalFrames().has_value());
+	}
+}
+
+static void test_an_ape_tag_is_cut_as_in_bass()
+{
+	const size_t audio = tagged_mp3().size();
+	const Bytes body(1000, 0x55);
+	const Bytes header(ape_header_bytes, 0x55);
+
+	Bytes unannounced = header;
+	append(unannounced, ape_tag(body));
+
+	Bytes announced = header;
+	append(announced, ape_tag(body, ape_version, ape_has_header));
+
+	check_audio_size(ape_tag(body), audio);
+	check_audio_size(announced, audio);
+	check_audio_size(unannounced, audio + ape_header_bytes);
+	check_audio_size(ape_tag(body, ape_version, ape_has_header), audio - ape_header_bytes);
+
+	for (const Bytes &refused : {ape_tag(body, 1000), ape_tag(body, ape_version, 1 << 3)})
+		check_audio_size(refused, audio + refused.size());
 }
 
 static void check_byte_count(const size_t count, const bool is_right)
@@ -724,6 +761,7 @@ int main()
 	test_short_tag_frame_is_not_played();
 	test_junk_before_the_tag_changes_nothing();
 	test_an_ape_tag_is_not_played();
+	test_an_ape_tag_is_cut_as_in_bass();
 	test_a_tag_with_a_wrong_byte_count_trims_nothing();
 	test_truncated_file_ends_where_its_audio_does();
 	test_a_cut_last_mp3_frame_takes_up_its_time();

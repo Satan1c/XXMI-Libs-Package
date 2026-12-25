@@ -11,7 +11,8 @@
 // - An MP3 frame takes up its time if its data starts in lost frames, and only the channels that need them are silent.
 //   Upstream drops it.
 // - The stream starts at its first MP3 frame, whatever junk is before it. Upstream plays a tag frame after junk as audio.
-// - The size of an APE tag is read from where it is. Upstream reads a reserved field, so it takes the tag for audio.
+// - An APE tag is cut by the size at footer byte 12, plus 32 bytes if its flags announce a header.
+//   As in BASS, only version 2000 counts. Upstream reads a reserved field, so it takes the tag for audio.
 // - A tag whose byte count is more than 1% off the size of the audio trims nothing and gives no length, as in BASS.
 //   Upstream ignores the byte count.
 // - The padding is trimmed from the real end of the audio, which reading finds by looking ahead.
