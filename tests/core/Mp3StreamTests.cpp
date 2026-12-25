@@ -111,6 +111,23 @@ static Bytes with_encoder_name(const Bytes &name)
 	return mp3;
 }
 
+static Bytes with_encoder_tag(const Bytes &name, const uint16_t delay, const uint16_t padding)
+{
+	constexpr size_t delay_offset = 21;
+
+	// Two 12-bit fields.
+	const Bytes delay_and_padding = {
+		static_cast<uint8_t>(delay >> 4),
+		static_cast<uint8_t>(delay << 4 | padding >> 8),
+		static_cast<uint8_t>(padding),
+	};
+
+	Bytes mp3 = with_encoder_name(name);
+	overwrite(mp3, find_text(tagged_mp3(), "LAME") + delay_offset, delay_and_padding);
+
+	return mp3;
+}
+
 static Bytes with_tag_frame_count(const Bytes &count)
 {
 	Bytes mp3 = tagged_mp3();
@@ -232,7 +249,7 @@ static void test_headerless_file_has_no_total_until_counted()
 	check_clicks(whole, delay_frames);
 }
 
-static void test_only_an_empty_encoder_name_keeps_the_delay()
+static void test_an_empty_encoder_name_keeps_the_delay()
 {
 	const Bytes empty = decode(with_encoder_name(Bytes(9, 0)));
 	EXPECT_EQ(frame_count(empty), (tagged_mp3().size() / mp3_frame_bytes - 1) * mp3_frame_samples);
@@ -241,6 +258,37 @@ static void test_only_an_empty_encoder_name_keeps_the_delay()
 	const Bytes unknown = decode(with_encoder_name({'G', 'O', 'G', 'O', '3', '.', '1', '3', ' '}));
 	EXPECT_EQ(frame_count(unknown), signal_frames);
 	check_clicks(unknown, 0);
+}
+
+static void check_trim(const Bytes &mp3, const size_t start, const size_t end)
+{
+	const Bytes untrimmed = decode(with_encoder_name(Bytes(9, 0)));
+	const Bytes expected(untrimmed.begin() + start * sizeof(int16_t), untrimmed.end() - end * sizeof(int16_t));
+	const auto stream = open_mp3(mp3);
+
+	EXPECT_EQ(known_total(*stream), frame_count(expected));
+	EXPECT_TRUE(read_to_end(*stream, 1000) == expected);
+	EXPECT_EQ(stream->CountTotalFrames(), frame_count(expected));
+	EXPECT_TRUE(seek_matches(*stream, expected, 50000, 2000));
+}
+
+static void test_trim_follows_the_tag_as_in_bass()
+{
+	const Bytes lame = {'L', 'A', 'M', 'E'};
+	const Bytes unknown = {'A', 'B', 'C', 'D'};
+	const Bytes first_byte_zero = {0, 'A', 'M', 'E'};
+
+	for (const Bytes &name : {lame, unknown}) {
+		check_trim(with_encoder_tag(name, 0, 0), 0, 0);
+		check_trim(with_encoder_tag(name, 0, 1), 529, 0);
+		check_trim(with_encoder_tag(name, 0, 1000), 529, 471);
+		check_trim(with_encoder_tag(name, 1, 0), 530, 0);
+		check_trim(with_encoder_tag(name, 576, 0), 1105, 0);
+		check_trim(with_encoder_tag(name, 576, 528), 1105, 0);
+		check_trim(with_encoder_tag(name, 576, 530), 1105, 1);
+	}
+
+	check_trim(with_encoder_tag(first_byte_zero, 576, 1000), 0, 0);
 }
 
 // The tag frame shortened to 56 kbps, which is 168 bytes.
@@ -453,7 +501,8 @@ int main()
 	test_seek_past_the_end_stops_at_the_end();
 	test_seek_to_the_start_reads_nothing();
 	test_headerless_file_has_no_total_until_counted();
-	test_only_an_empty_encoder_name_keeps_the_delay();
+	test_an_empty_encoder_name_keeps_the_delay();
+	test_trim_follows_the_tag_as_in_bass();
 	test_short_tag_frame_is_not_played();
 	test_truncated_file_ends_where_its_audio_does();
 	test_every_truncation_ends_cleanly();

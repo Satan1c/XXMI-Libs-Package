@@ -3296,6 +3296,9 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                         if (paddingInPCMFrames < 0) {
                             paddingInPCMFrames = 0; /* Padding cannot be negative. Probably a malformed file. Ignore. */
                         }
+                        if (pTagData[0] == 0 && pTagData[1] == 0 && pTagData[2] == 0) {
+                            delayInPCMFrames = 0;   /* The encoder recorded neither value, so nothing is trimmed. */
+                        }
                         
                         pMP3->delayInPCMFrames   = (drmp3_uint32)delayInPCMFrames;
                         pMP3->paddingInPCMFrames = (drmp3_uint32)paddingInPCMFrames;
