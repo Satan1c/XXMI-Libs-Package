@@ -107,8 +107,25 @@ loop = true
 
 A streamed song starts shortly after `Play`, because a worker thread opens the file first. For a streamed sound:
 
+- A negative start offset plays silence first, see [Starting Before the Sound](#starting-before-the-sound).
 - `Position` stays at the start offset until audio starts, pauses if the disk stalls, keeps rising across loops, holds its final value after the natural end, and is `0` after `Stop`.
 - `Length` comes from the file's header. An MP3 without a usable header length reads `0` until a background scan finishes. For a damaged MP3 the length can be off.
+
+### Starting Before the Sound
+
+A streamed sound can start at a negative offset. It then plays that much silence first, and the first sample of the file plays at `Position` `0`. A rhythm game can use this to show its notes before the music starts:
+
+```ini
+; Position runs from -1800 to 0 in silence, then the song starts
+Play = SoundTheme, -1800
+```
+
+- `Status` is `2` during the silence.
+- The file is opened while the silence plays, so a slow disk does not delay the clock. If the song is not ready when the silence ends, `Position` waits at `0` until it is.
+- If the file cannot be opened or read, the silence stops, `Status` reads `4` and `Position` keeps its last value.
+- The silence plays once. A loop does not repeat it.
+- The offset is in the sound's own time, as `Position` is. With `speed = 1.5`, an offset of `-1800` is 1200 ms of silence.
+- The silence is at most 30 seconds. A start further back logs a warning and starts at `-30000`.
 
 ## Playing and Stopping
 
@@ -132,7 +149,7 @@ Play = SoundMap, 500
 Play = SoundMap, $resume_at
 ```
 
-An offset is only meaningful for a sound that owns its voice; giving one to an overlapping sound is a warning and is ignored. One that is negative or past the end of the sound is logged and plays from the start.
+An offset is only meaningful for a sound that owns its voice; giving one to an overlapping sound is a warning and is ignored. One that is past the end of the sound is logged and plays from the start. So is a negative one, unless the sound is streamed: see [Starting Before the Sound](#starting-before-the-sound).
 
 With `loop`, an offset only applies to the first pass. The passes after it repeat the loop region of the file's `smpl` chunk, or the whole sound if the file has none or the offset is past it.
 
