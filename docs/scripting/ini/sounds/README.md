@@ -90,7 +90,7 @@ Each sounding voice costs a resample and a mix on the audio thread, so hundreds 
 
 `stream = true` plays the file from disk in pieces, instead of keeping it decoded in RAM. Use it for music. Short effects are better without it.
 
-Only `.wav` and `.mp3` files can stream. Any other file is an error: the overlay names the file and the reason, and the sound reads `Status` 4. This includes `.aac`, `.m4a` and `.wma`.
+Only `.wav` and `.mp3` files can stream. Any other file is an error: the overlay names the section and the reason, and the sound reads `Status` 4. This includes `.aac`, `.m4a` and `.wma`.
 
 `overlap` is ignored, with a warning, when `stream` is `true`, since a streamed sound has one voice.
 
