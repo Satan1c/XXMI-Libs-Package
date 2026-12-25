@@ -3308,11 +3308,11 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                 drmp3_bool32 isInfo = DRMP3_FALSE;
                 const drmp3_uint8* pTagData;
                 const drmp3_uint8* pTagDataBeg;
-                const void* pDataBufferEnd = NULL;
-                size_t frameBytes;
+                const drmp3_uint8* pDataBufferEnd = NULL;
+                drmp3_uint8 tagBytes[8 + 4 + 4 + 100 + 4 + 24]; /* Local change: the ID and flags, all fields, and the encoder tag up to its padding. */
 
                 pTagDataBeg = pFirstFrameData + DRMP3_HDR_SIZE + sideInfoSize;
-                pTagData    = pTagDataBeg;
+                pTagData    = tagBytes; /* Local change: the copy made below. */
 
                 /*
                 We need to determine how many bytes are actually available in pTagData. Unfortunately this is different depending on
@@ -3321,14 +3321,15 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                 if (pMP3->memory.pData != NULL && pMP3->memory.dataSize > 0) {
                     pDataBufferEnd = pMP3->memory.pData + pMP3->memory.dataSize;
                 } else {
-                    pDataBufferEnd = pMP3->pData + pMP3->dataCapacity;
+                    pDataBufferEnd = pMP3->pData + pMP3->dataConsumed + pMP3->dataSize; /* Local change: the end of the data, not of the buffer. */
                 }
 
-                frameBytes = DRMP3_MIN((size_t)firstFrameInfo.frame_bytes, (size_t)((drmp3_uint8*)pDataBufferEnd - pFirstFrameData));
-
-                if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 8) {
-                    goto done_xing_info;    /* Frame too small for a Xing/Info tag. */
-                }
+                /*
+                Local change: a tag may go on past the end of its frame, and what is past the end of the stream reads as 0, as in BASS.
+                tagBytes has room for every field, so upstream's checks for the end of the frame are gone.
+                */
+                DRMP3_ZERO_MEMORY(tagBytes, sizeof(tagBytes));
+                DRMP3_COPY_MEMORY(tagBytes, pTagDataBeg, DRMP3_MIN(sizeof(tagBytes), (size_t)(pDataBufferEnd - pTagDataBeg)));
 
                 /* Check for both "Xing" and "Info" identifiers. */
                 isXing = (pTagData[0] == 'X' && pTagData[1] == 'i' && pTagData[2] == 'n' && pTagData[3] == 'g');
@@ -3341,52 +3342,28 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                     pTagData += 8;  /* Skip past the ID and flags. */
 
                     if (flags & 0x01) { /* FRAMES flag. */
-                        if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 4) {
-                            goto done_xing_info;    /* Invalid Xing/Info tag. */
-                        }
-
                         detectedMP3FrameCount = (drmp3_uint32)pTagData[0] << 24 | (drmp3_uint32)pTagData[1] << 16 | (drmp3_uint32)pTagData[2] << 8 | (drmp3_uint32)pTagData[3];
                         pTagData += 4;
                     }
 
                     if (flags & 0x02) { /* BYTES flag. */
-                        if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 4) {
-                            goto done_xing_info;    /* Invalid Xing/Info tag. */
-                        }
-
                         bytes  = (drmp3_uint32)pTagData[0] << 24 | (drmp3_uint32)pTagData[1] << 16 | (drmp3_uint32)pTagData[2] << 8 | (drmp3_uint32)pTagData[3];
                         pTagData += 4;
                     }
 
                     if (flags & 0x04) { /* TOC flag. */
-                        if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 100) {
-                            goto done_xing_info;    /* Invalid Xing/Info tag. */
-                        }
-
                         /* TODO: Extract and bind seek points. */
                         pTagData += 100;
                     }
 
                     if (flags & 0x08) { /* SCALE flag. */
-                        if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 4) {
-                            goto done_xing_info;    /* Invalid Xing/Info tag. */
-                        }
-
                         pTagData += 4;
                     }
 
                     /* At this point we're done with the Xing/Info header. Now we can look at the LAME data. */
-                    if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 1) {
-                        goto done_xing_info;    /* Not enough data left to check for a LAME header. */
-                    }
-
                     if (pTagData[0]) {
                         int delayInPCMFrames;
                         int paddingInPCMFrames;
-
-                        if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 24) {
-                            goto done_xing_info;    /* Invalid Xing/Info tag. */
-                        }
 
                         pTagData += 21;
 
@@ -3445,8 +3422,6 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                     */
                     drmp3dec_restart(&pMP3->decoder, pMP3->firstHeader, pMP3->firstFreeFormatBytes);
                 }
-
-                done_xing_info:;
             } else {
                 /* The frame has no room for a side info. */
             }

@@ -1,9 +1,9 @@
 // dr_mp3 0.7.4, upstream revision aec2dd20667f54acfdb66031217df6d240f56c52.
 // https://github.com/mackron/dr_libs
 //
-// Local changes, marked in dr_mp3.h except for the first two, which are in drmp3_init_internal:
-// - It asks for the 24 bytes of the LAME tag it reads, not 36.
-//   Upstream plays a tag in a shorter frame as audio.
+// Local changes, marked in dr_mp3.h except for the second, which is in drmp3_init_internal:
+// - A Xing or Info tag may go on past the end of its frame, as in BASS.
+//   Upstream plays such a frame as audio, and wants 36 bytes for the LAME tag, of which it reads 24.
 // - It trims nothing if the tag's delay and padding are both 0, as BASS does.
 //   Upstream drops the first 529 frames.
 // - An MP3 frame that the end of the file cuts off, or whose data cannot be right, takes up its time in silence.

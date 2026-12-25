@@ -58,12 +58,12 @@ The rules below were measured against the output of BASS 2.4.18.3 with prescan o
 
 1. Find T, the byte offset of the first frame header. Skip an ID3v2 tag and any junk before it.
 2. Check the first frame for the tag. The 4 bytes at offset 36 (MPEG-1 stereo), 21 (MPEG-1 mono, MPEG-2 and MPEG-2.5 stereo) or 13 (MPEG-2 and MPEG-2.5 mono) from T are `Xing` or `Info`. The same offsets apply to frames with a CRC. If they are not, nothing is trimmed. Otherwise the frame is the tag frame, and it is never played.
-3. After the 4-byte ID comes the flags field, 4 bytes big endian, of which only the last byte is used. For each bit set, in this order, read the field it announces: frame count (4 bytes, not used for trimming) for 0x01, byte count (4 bytes) for 0x02, seek table (100 bytes) for 0x04, and quality (4 bytes) for 0x08. If a field runs past the end of the frame, nothing is trimmed.
+3. After the 4-byte ID comes the flags field, 4 bytes big endian, of which only the last byte is used. For each bit set, in this order, read the field it announces: frame count (4 bytes, not used for trimming) for 0x01, byte count (4 bytes) for 0x02, seek table (100 bytes) for 0x04, and quality (4 bytes) for 0x08. A field can run past the end of the frame, and is then read from the bytes that follow it.
 4. The encoder tag follows these fields. If its first byte is 0, there is no encoder tag, and nothing is trimmed. Otherwise read the 3 bytes at its offset 21 as b0, b1 and b2:
    - delay_raw = b0 × 16 + (b1 >> 4)
    - padding_raw = (b1 & 15) × 256 + b2
 
-   The frame must hold 24 bytes from the start of the encoder tag, or there is no encoder tag.
+   The encoder tag can run past the end of the frame too. Bytes past E (step 5) read as 0.
 5. Find E, the end of the audio. Start from the file size. If the 3 bytes at size - 128 are `TAG`, subtract 128. Then, if the 32 bytes that end at E hold an APE footer, subtract the APE tag size. The footer starts with `APETAGEX`, its version (bytes 8 to 11, little endian) is 2000, and flag bits 3 to 28 (flags in bytes 20 to 23) are clear. The tag size is the number in bytes 12 to 15, plus 32 if flag bit 31 is set. It is subtracted only if it is above 0 and less than the file size without the ID3v1 tag.
 6. R = E - T. R includes the tag frame.
 7. Size check: if the byte count is present and not 0, and it differs from R by more than floor(R / 100), nothing is trimmed.
