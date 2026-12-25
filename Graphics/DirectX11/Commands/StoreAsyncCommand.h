@@ -22,7 +22,7 @@ private:
 	};
 
 	bool ResolveTarget(CommandListState *state, float *index, unsigned *count);
-	CommandListVariable *TargetVariable(CommandListState *state, float index, unsigned element);
+	void WriteTarget(CommandListState *state, float index, unsigned element, float value);
 
 	void WriteFinishedCopy(CommandListState *state);
 	void RecordCopy(CommandListState *state);

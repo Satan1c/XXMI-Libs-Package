@@ -62,19 +62,23 @@ bool StoreAsyncCommand::ResolveTarget(CommandListState *state, float *index, uns
 	return true;
 }
 
-CommandListVariable *StoreAsyncCommand::TargetVariable(CommandListState *state, const float index, const unsigned element)
+void StoreAsyncCommand::WriteTarget(CommandListState *state, const float index, const unsigned element, const float value)
 {
-	if (var)
-		return var;
+	if (var) {
+		var->fval = value;
+		return;
+	}
 
-	if (WritesRange())
-		return RangeVariable(static_cast<int>(index), element);
+	if (WritesRange()) {
+		RangeVariable(static_cast<int>(index), element)->fval = value;
+		return;
+	}
 
 	if (!pool_var.pool_dynamic_index_expression)
-		return pool_var.GetPoolVariable(state, true);
+		return pool_var.WritePoolVariable(state, value);
 
 	// GetVariable(id, template_lookup, use_ring_index, is_assignment):
-	return pool_var.custom_resource_pool->GetVariable(index, false, false, true);
+	pool_var.custom_resource_pool->GetVariable(index, false, false, true)->fval = value;
 }
 
 void StoreAsyncCommand::WriteFinishedCopy(CommandListState *state)
@@ -90,7 +94,7 @@ void StoreAsyncCommand::WriteFinishedCopy(CommandListState *state)
 		return;
 
 	for (unsigned i = 0; i < finished.request.value_count; i++)
-		TargetVariable(state, finished.request.target_index, i)->fval = finished.values[i];
+		WriteTarget(state, finished.request.target_index, i, finished.values[i]);
 }
 
 ComPtr<ID3D11Buffer> StoreAsyncCommand::GetSourceBuffer(CommandListState *state)
