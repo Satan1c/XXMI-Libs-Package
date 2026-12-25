@@ -55,7 +55,7 @@ public:
 
 	[[nodiscard]] SoundStatus Status() const;
 
-	// Never decreases until the play is cancelled, which makes it 0.
+	// Never decreases until the play is cancelled, which makes it 0, and stands still once it has failed.
 	// The one exception is a start offset that turns out to lie outside the sound once the file is read.
 	[[nodiscard]] double PositionMs() const;
 
@@ -74,7 +74,7 @@ private:
 	size_t next_buffer = 0;
 	uint64_t submitted_buffers = 0; // Without those of the silence
 
-	// Guards the rest, for a few instructions or one call to the voice at a time.
+	// Guards the rest, for a few instructions and voice calls at a time.
 	// Only the worker changes the voice pointer and all_submitted, so it reads them without the lock.
 	mutable std::mutex mutex;
 	std::unique_ptr<SoundVoice> voice;

@@ -139,6 +139,7 @@ struct FakeHost {
 	std::vector<double> starts_outside = {};
 	std::vector<double> silences_cut = {};
 	std::function<void()> on_open = {}; // Runs in every open, as long as a slow disk would take
+	std::function<void()> on_failure = {}; // Runs in every failure report, as long as a slow log would take
 
 	[[nodiscard]] xxmi::core::StreamHost Host()
 	{
@@ -153,6 +154,9 @@ struct FakeHost {
 			},
 			.report_failure = [this](const std::wstring &name, const char *reason) {
 				failures.push_back(xxmi::narrow_low_bytes(name) + ": " + reason);
+
+				if (on_failure)
+					on_failure();
 			},
 			.report_start_outside = [this](const std::wstring &, const double start_ms) {
 				starts_outside.push_back(start_ms);

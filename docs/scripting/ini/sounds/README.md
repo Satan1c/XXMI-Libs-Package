@@ -121,7 +121,8 @@ Play = SoundTheme, -1800
 ```
 
 - `Status` is `2` during the silence.
-- The file is opened while the silence plays, so a slow disk does not delay the clock. If the song is not ready when the silence ends, `Position` waits at `0` until it is.
+- The file is opened while the silence plays, so opening it does not delay the clock. If the song is not ready when the silence ends, `Position` waits at `0` until it is.
+- One worker thread serves all streamed sounds. While it is busy opening or reading another file, or scanning an MP3 for its length, the silence starts late and `Position` stays at the start offset until then.
 - If the file cannot be opened or read, the silence stops, `Status` reads `4` and `Position` keeps its last value.
 - The silence plays once. A loop does not repeat it.
 - The offset is in the sound's own time, as `Position` is. With `speed = 1.5`, an offset of `-1800` is 1200 ms of silence.
