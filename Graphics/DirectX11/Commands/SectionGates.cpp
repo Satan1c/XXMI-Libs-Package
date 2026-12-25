@@ -156,7 +156,7 @@ void SectionResourceCollector::AddCommand(xxmi::ScriptCommand &command)
 	if (auto *draw = dynamic_cast<DrawCommand*>(&command))
 		return AddTargets({&draw->indirect_buffer});
 
-	if (auto *store = dynamic_cast<StoreCommand*>(&command))
+	if (auto *store = dynamic_cast<StoreCommandBase*>(&command))
 		return AddTargets({&store->src});
 
 	if (auto *clear = dynamic_cast<ClearViewCommand*>(&command))
