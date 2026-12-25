@@ -53,6 +53,8 @@ add_library(xxmi_core STATIC
   Core/Sound/PlayReader.cpp
   Core/Sound/Sound.cpp
   Core/Sound/SoundStream.cpp
+  Core/Sound/StreamSession.cpp
+  Core/Sound/StreamedSound.cpp
   Core/Sound/WavChunks.cpp
   Core/Sound/WavHeader.cpp
   Core/Sound/WavLoopRegion.cpp

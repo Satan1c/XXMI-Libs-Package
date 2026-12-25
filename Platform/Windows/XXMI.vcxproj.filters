@@ -409,6 +409,12 @@
     <ClCompile Include="..\..\Core\Sound\SoundStream.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\StreamSession.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\StreamedSound.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Sound\WavChunks.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -787,7 +793,19 @@
     <ClInclude Include="..\..\Core\Sound\Sound.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundStatus.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Sound\SoundStream.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundVoice.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\StreamSession.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\StreamedSound.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\WavChunks.h">

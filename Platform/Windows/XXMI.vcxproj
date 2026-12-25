@@ -228,6 +228,8 @@
     <ClCompile Include="..\..\Core\Sound\PlayReader.cpp" />
     <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
     <ClCompile Include="..\..\Core\Sound\SoundStream.cpp" />
+    <ClCompile Include="..\..\Core\Sound\StreamSession.cpp" />
+    <ClCompile Include="..\..\Core\Sound\StreamedSound.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavChunks.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavHeader.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavLoopRegion.cpp" />
@@ -365,7 +367,11 @@
     <ClInclude Include="..\..\Core\Sound\Mp3Stream.h" />
     <ClInclude Include="..\..\Core\Sound\PlayReader.h" />
     <ClInclude Include="..\..\Core\Sound\Sound.h" />
+    <ClInclude Include="..\..\Core\Sound\SoundStatus.h" />
     <ClInclude Include="..\..\Core\Sound\SoundStream.h" />
+    <ClInclude Include="..\..\Core\Sound\SoundVoice.h" />
+    <ClInclude Include="..\..\Core\Sound\StreamSession.h" />
+    <ClInclude Include="..\..\Core\Sound\StreamedSound.h" />
     <ClInclude Include="..\..\Core\Sound\WavChunks.h" />
     <ClInclude Include="..\..\Core\Sound\WavHeader.h" />
     <ClInclude Include="..\..\Core\Sound\WavLoopRegion.h" />
