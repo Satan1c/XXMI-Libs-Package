@@ -1812,7 +1812,7 @@ static void drmp3_L3_imdct_gr(float *grbuf, float *overlap, unsigned block_type,
 
 static void drmp3_L3_save_reservoir(drmp3dec *h, drmp3dec_scratch *s)
 {
-    int pos = DRMP3_MAX((s->bs.pos + 7)/8, s->missing_bits/8);
+    int pos = DRMP3_MAX((s->bs.pos + 7)/8, s->missing_bits/8);  /* Local change: the missing part is not saved. */
     int remains = s->bs.limit/8u - pos;
     if (remains > DRMP3_MAX_BITRESERVOIR_BYTES)
     {
@@ -1826,6 +1826,7 @@ static void drmp3_L3_save_reservoir(drmp3dec *h, drmp3dec_scratch *s)
     h->reserv = remains;
 }
 
+/* Local change: data of lost frames is set to 0 and noted in missing_bits, instead of failing the frame. */
 static void drmp3_L3_restore_reservoir(drmp3dec *h, drmp3_bs *bs, drmp3dec_scratch *s, int main_data_begin)
 {
     int frame_bytes = (bs->limit - bs->pos)/8;
@@ -2292,8 +2293,9 @@ A seek reads the data in other pieces than a linear read, so the result must not
 static int drmp3d_find_frame(const drmp3_uint8 *mp3, int mp3_bytes, const drmp3_uint8 *known_header, int *free_format_bytes, int *ptr_frame_bytes)
 {
     int i, k;
-    for (i = 0; i <= mp3_bytes - DRMP3_HDR_SIZE; i++, mp3++)
+    for (i = 0; i <= mp3_bytes - DRMP3_HDR_SIZE; i++, mp3++)  /* Local change: the last 4 bytes can be a header too. */
     {
+        /* Local change: a frame like the ones before is taken at once. */
         if (i > 0 && known_header[0] == 0xff && drmp3_hdr_compare(known_header, mp3))
         {
             *ptr_frame_bytes = 0;
@@ -2329,7 +2331,7 @@ static int drmp3d_find_frame(const drmp3_uint8 *mp3, int mp3_bytes, const drmp3_
         }
     }
     *ptr_frame_bytes = 0;
-    /* The last bytes can be the start of a header. */
+    /* Local change: the last bytes can be the start of a header. */
     return (mp3_bytes >= DRMP3_HDR_SIZE) ? mp3_bytes - (DRMP3_HDR_SIZE - 1) : mp3_bytes;
 }
 
@@ -2366,7 +2368,7 @@ static int drmp3dec_silence_frame(drmp3dec *dec, void *pcm, const drmp3dec_frame
 
 DRMP3_API int drmp3dec_decode_frame(drmp3dec *dec, const drmp3_uint8 *mp3, int mp3_bytes, void *pcm, drmp3dec_frame_info *info)
 {
-    int i = 0, igr, frame_size = 0;
+    int i = 0, igr, frame_size = 0; /* Local change: there is no success flag, as a frame without all its data still counts. */
     const drmp3_uint8 *hdr;
     drmp3_bs bs_frame[1];
 
@@ -2391,18 +2393,18 @@ DRMP3_API int drmp3dec_decode_frame(drmp3dec *dec, const drmp3_uint8 *mp3, int m
             info->frame_bytes = i;
             return 0;
         }
-        dec->free_format_bytes = free_format_bytes;
+        dec->free_format_bytes = free_format_bytes; /* Local change: replaces the old one only once a frame is found. */
     }
 
     hdr = mp3 + i;
     DRMP3_COPY_MEMORY(dec->header, hdr, DRMP3_HDR_SIZE);
-    info->frame_bytes = DRMP3_MIN(frame_size, mp3_bytes);
+    info->frame_bytes = DRMP3_MIN(frame_size, mp3_bytes);   /* Local change: the data can end inside the frame. */
     info->channels = DRMP3_HDR_IS_MONO(hdr) ? 1 : 2;
     info->sample_rate = drmp3_hdr_sample_rate_hz(hdr);
     info->layer = 4 - DRMP3_HDR_GET_LAYER(hdr);
     info->bitrate_kbps = drmp3_hdr_bitrate_kbps(hdr);
 
-    drmp3_bs_init(bs_frame, hdr + DRMP3_HDR_SIZE, info->frame_bytes - DRMP3_HDR_SIZE);
+    drmp3_bs_init(bs_frame, hdr + DRMP3_HDR_SIZE, info->frame_bytes - DRMP3_HDR_SIZE);  /* Local change: not past the end of the data. */
     if (DRMP3_HDR_IS_CRC(hdr))
     {
         drmp3_bs_get_bits(bs_frame, 16);
@@ -2421,6 +2423,7 @@ DRMP3_API int drmp3dec_decode_frame(drmp3dec *dec, const drmp3_uint8 *mp3, int m
             }
             return drmp3dec_silence_frame(dec, pcm, info);
         }
+        /* Local change: a frame without all its data is decoded too. */
         drmp3_L3_restore_reservoir(dec, bs_frame, &dec->scratch, main_data_begin);
         if (pcm != NULL)
         {
@@ -2440,6 +2443,7 @@ DRMP3_API int drmp3dec_decode_frame(drmp3dec *dec, const drmp3_uint8 *mp3, int m
         drmp3_L12_scale_info sci[1];
         void *frame_pcm = pcm;
 
+        /* Local change: a Layer I or II frame that the end of the data cuts off is silent. */
         if (frame_size > mp3_bytes) {
             return drmp3dec_silence_frame(dec, frame_pcm, info);
         }
@@ -2463,13 +2467,13 @@ DRMP3_API int drmp3dec_decode_frame(drmp3dec *dec, const drmp3_uint8 *mp3, int m
             }
             if (bs_frame->pos > bs_frame->limit)
             {
-                return drmp3dec_silence_frame(dec, frame_pcm, info);
+                return drmp3dec_silence_frame(dec, frame_pcm, info);    /* Local change: upstream drops the frame. */
             }
         }
 #endif
     }
 
-    return drmp3_hdr_frame_samples(dec->header);
+    return drmp3_hdr_frame_samples(dec->header);    /* Local change: whatever data was missing. */
 }
 
 DRMP3_API void drmp3dec_f32_to_s16(const float *in, drmp3_int16 *out, size_t num_samples)
@@ -3086,7 +3090,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
     pMP3->delayInPCMFrames   = 0;
     pMP3->paddingInPCMFrames = 0;
     pMP3->totalPCMFrameCount = DRMP3_UINT64_MAX;
-    pMP3->paddingStart       = DRMP3_UINT64_MAX;
+    pMP3->paddingStart       = DRMP3_UINT64_MAX;    /* Local change: not found yet. */
 
     /* We'll first check for any ID3v1 or APE tags. */
     #if 1
@@ -3131,7 +3135,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                     if (onSeek(pUserData, streamEndOffset - 32, DRMP3_SEEK_END)) {
                         if (onRead(pUserData, ape, 32) == 32 && ape[0] == 'A' && ape[1] == 'P' && ape[2] == 'E' && ape[3] == 'T' && ape[4] == 'A' && ape[5] == 'G' && ape[6] == 'E' && ape[7] == 'X') {
                             /* We have an APE tag. */
-                            drmp3_uint32 tagSize = drmp3__ape_tag_size(ape);
+                            drmp3_uint32 tagSize = drmp3__ape_tag_size(ape);  /* Local change: this counts the footer, and the header if there is one. */
 
                             if (tagSize > 0 && tagSize < streamLen) {
                                 streamEndOffset -= tagSize;
@@ -3141,7 +3145,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                                 if (onMeta != NULL) {
                                     /* We first need to seek to the start of the APE tag. */
                                     if (onSeek(pUserData, streamEndOffset, DRMP3_SEEK_END)) {
-                                        size_t apeTagSize = (size_t)tagSize;
+                                        size_t apeTagSize = (size_t)tagSize;    /* Local change: the footer is already counted. */
                                         drmp3_uint8* pTagData = (drmp3_uint8*)drmp3_malloc(apeTagSize, pAllocationCallbacks);
                                         if (pTagData != NULL) {
                                             if (onRead(pUserData, pTagData, apeTagSize) == apeTagSize) {
@@ -3153,7 +3157,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                                     }
                                 }
                             } else {
-                                /* The tag size is 0 or larger than the stream. Invalid APE tag. */
+                                /* Local change: the tag size is 0 or larger than the stream. Invalid APE tag. */
                             }
                         }
                     }
@@ -3281,6 +3285,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
     if (firstFramePCMFrameCount > 0) {
         DRMP3_ASSERT(pFirstFrameData != NULL);
 
+        /* Local change: drmp3dec_restart needs these to decode from the start again. */
         DRMP3_COPY_MEMORY(pMP3->firstHeader, pMP3->decoder.header, sizeof(pMP3->firstHeader));
         pMP3->firstFreeFormatBytes = pMP3->decoder.free_format_bytes;
 
@@ -3297,12 +3302,13 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
         #if 1
         DRMP3_ASSERT(firstFrameInfo.frame_bytes > 0);
         {
-            /* Local change: the tag is at the same offset with and without a CRC, and the side info need not be valid, as in BASS. */
+            /* Local change: the tag is at the same offset with and without a CRC, as in BASS. */
             size_t sideInfoSize = DRMP3_HDR_IS_MONO(pFirstFrameData) ? 17 : 32;
             if (!DRMP3_HDR_TEST_MPEG1(pFirstFrameData)) {
                 sideInfoSize = DRMP3_HDR_IS_MONO(pFirstFrameData) ? 9 : 17;
             }
 
+            /* Local change: the side info need not be valid, as in BASS. */
             if ((size_t)firstFrameInfo.frame_bytes >= DRMP3_HDR_SIZE + sideInfoSize) {
                 drmp3_bool32 isXing = DRMP3_FALSE;
                 drmp3_bool32 isInfo = DRMP3_FALSE;
@@ -3373,7 +3379,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                             paddingInPCMFrames = 0; /* Padding cannot be negative. Probably a malformed file. Ignore. */
                         }
                         if (pTagData[0] == 0 && pTagData[1] == 0 && pTagData[2] == 0) {
-                            delayInPCMFrames = 0;   /* The encoder recorded neither value, so nothing is trimmed. */
+                            delayInPCMFrames = 0;   /* Local change: the encoder recorded neither value, so nothing is trimmed, as in BASS. */
                         }
                         
                         pMP3->delayInPCMFrames   = (drmp3_uint32)delayInPCMFrames;
@@ -3420,10 +3426,10 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                     there to be inconsistencies in the number of samples read when reading to the end of the stream depending on
                     whether or not the caller seeks to the start of the stream.
                     */
-                    drmp3dec_restart(&pMP3->decoder, pMP3->firstHeader, pMP3->firstFreeFormatBytes);
+                    drmp3dec_restart(&pMP3->decoder, pMP3->firstHeader, pMP3->firstFreeFormatBytes); /* Local change: the header of the first frame stays known. */
                 }
             } else {
-                /* The frame has no room for a side info. */
+                /* Local change: the frame has no room for a side info. */
             }
         }
         #endif
@@ -4415,7 +4421,7 @@ static drmp3_uint64 drmp3_read_pcm_frames_raw(drmp3* pMP3, drmp3_uint64 framesTo
 
         framesToConsume = (drmp3_uint32)DRMP3_MIN(pMP3->pcmFramesRemainingInMP3Frame, framesToRead);
 
-        /* Clamp the number of frames to read to the padding. */
+        /* Clamp the number of frames to read to the padding. Local change: this and the check below go by paddingStart, not by the tag. */
         if (pMP3->paddingStart != DRMP3_UINT64_MAX) {
             if (pMP3->currentPCMFrame < pMP3->paddingStart) {
                 drmp3_uint64 framesRemainigToPadding = pMP3->paddingStart - pMP3->currentPCMFrame;
@@ -4456,7 +4462,7 @@ static drmp3_uint64 drmp3_read_pcm_frames_raw(drmp3* pMP3, drmp3_uint64 framesTo
             break;
         }
 
-        /* If the cursor is already at the padding we need to abort. */
+        /* If the cursor is already at the padding we need to abort. Local change: goes by paddingStart. */
         if (pMP3->currentPCMFrame >= pMP3->paddingStart) {
             break;
         }
@@ -4468,7 +4474,7 @@ static drmp3_uint64 drmp3_read_pcm_frames_raw(drmp3* pMP3, drmp3_uint64 framesTo
             break;
         }
 
-        drmp3__find_padding(pMP3);
+        drmp3__find_padding(pMP3);  /* Local change: the frame just decoded may be near the end. */
     }
 
     return totalFramesRead;
@@ -4556,10 +4562,10 @@ static void drmp3_reset(drmp3* pMP3)
     pMP3->pcmFramesConsumedInMP3Frame = 0;
     pMP3->pcmFramesRemainingInMP3Frame = 0;
     pMP3->currentPCMFrame = 0;
-    pMP3->paddingStart = DRMP3_UINT64_MAX;
+    pMP3->paddingStart = DRMP3_UINT64_MAX;  /* Local change: reading finds it again. */
     pMP3->dataSize = 0;
     pMP3->atEnd = DRMP3_FALSE;
-    drmp3dec_restart(&pMP3->decoder, pMP3->firstHeader, pMP3->firstFreeFormatBytes);
+    drmp3dec_restart(&pMP3->decoder, pMP3->firstHeader, pMP3->firstFreeFormatBytes); /* Local change: the header of the first frame stays known. */
 }
 
 static drmp3_bool32 drmp3_seek_to_start_of_stream(drmp3* pMP3)

@@ -1,7 +1,7 @@
 // dr_mp3 0.7.4, upstream revision aec2dd20667f54acfdb66031217df6d240f56c52.
 // https://github.com/mackron/dr_libs
 //
-// Local changes, marked in dr_mp3.h except for the second, which is in drmp3_init_internal:
+// Local changes, all marked "Local change" in dr_mp3.h, except where one only removes lines:
 // - A Xing or Info tag may go on past the end of its frame, as in BASS.
 //   Upstream plays such a frame as audio, and wants 36 bytes for the LAME tag, of which it reads 24.
 // - It trims nothing if the tag's delay and padding are both 0, as BASS does.
