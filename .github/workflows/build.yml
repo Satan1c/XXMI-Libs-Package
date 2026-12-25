@@ -108,6 +108,17 @@ jobs:
           retention-days: 7
           compression-level: 9
 
+      # portable-tests never compiles the _MSC_VER branch of locale_narrow.
+      # This runs last and on the leg without an artifact,
+      # so a failure cannot hold back the test package.
+      - name: Test locale narrowing with MSVC
+        if: matrix.preset == 'windows-release'
+        shell: bash
+        run: |
+          cmake --preset windows-release -B build/narrow -DXXMI_BUILD_TESTS=ON
+          cmake --build build/narrow --config Release --target NarrowTextTests
+          ctest --test-dir build/narrow -C Release -R NarrowTextTests
+
   portable-tests:
     runs-on: ubuntu-latest
 

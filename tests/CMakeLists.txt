@@ -8,7 +8,9 @@
 # Test compile parity with the doc gate: same warning set, sanitizers ride
 # the compile flags (already global above via add_compile_options).
 add_library(xxmi_test_setup INTERFACE)
-target_compile_options(xxmi_test_setup INTERFACE -Wall -Wextra -Werror -g)
+if(NOT MSVC)
+    target_compile_options(xxmi_test_setup INTERFACE -Wall -Wextra -Werror -g)
+endif()
 
 function(xxmi_add_test name)
     cmake_parse_arguments(TEST "" "" "SOURCES;LIBS" ${ARGN})
@@ -197,6 +199,12 @@ xxmi_add_test(IniInsensitiveCompareTests
     LIBS xxmi_script)
 xxmi_add_test(NarrowTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/NarrowTextTests.cpp)
+# The DLL targets set these, and they change which wcrtomb overload MSVC picks.
+if(MSVC)
+    target_compile_definitions(NarrowTextTests PRIVATE
+        _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES=1
+        _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES_COUNT=1)
+endif()
 xxmi_add_test(Crc32cTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/Crc32cTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Hash.cpp)

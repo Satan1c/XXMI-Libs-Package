@@ -35,7 +35,14 @@ inline std::string locale_narrow(const wchar_t *text)
 	char converted[MB_LEN_MAX];
 
 	for (; *text; ++text) {
-		const size_t length = std::wcrtomb(converted, *text, &state);
+		size_t length = static_cast<size_t>(-1);
+
+#ifdef _MSC_VER
+		// With the DLL's CRT defines, wcrtomb returns one less than the byte count here.
+		wcrtomb_s(&length, converted, *text, &state);
+#else
+		length = std::wcrtomb(converted, *text, &state);
+#endif
 
 		if (length == static_cast<size_t>(-1))
 			break;

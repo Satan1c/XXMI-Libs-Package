@@ -22,6 +22,15 @@ static void TestLocaleNarrowIsTerminatedWhenLong()
 	EXPECT_EQ(locale_narrow(L""), std::string());
 }
 
+static void TestLocaleNarrowKeepsAnAsciiPath()
+{
+	const std::wstring path = L"C:\\Mods\\probe.hlsl";
+	const std::string narrowed = locale_narrow(path.c_str());
+
+	EXPECT_EQ(narrowed.size(), path.size());
+	EXPECT_EQ(narrowed, std::string("C:\\Mods\\probe.hlsl"));
+}
+
 static void TestAsciiPassesThrough()
 {
 	EXPECT_EQ(narrow_low_bytes(L""), std::string());
@@ -49,6 +58,7 @@ int main()
 {
 	TestAsciiPassesThrough();
 	TestLocaleNarrowIsTerminatedWhenLong();
+	TestLocaleNarrowKeepsAnAsciiPath();
 	TestHighCharactersKeepTheLowByte();
 	TestEmbeddedNulIsKept();
 	return 0;
