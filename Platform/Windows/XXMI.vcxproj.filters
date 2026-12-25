@@ -409,6 +409,9 @@
     <ClCompile Include="..\..\Core\Sound\PlayReader.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\SilentStart.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Sound\Sound.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -803,6 +806,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\PlayReader.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SilentStart.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\Sound.h">

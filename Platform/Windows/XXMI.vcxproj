@@ -228,6 +228,7 @@
     <ClCompile Include="..\..\Core\Sound\ByteSource.cpp" />
     <ClCompile Include="..\..\Core\Sound\Mp3Stream.cpp" />
     <ClCompile Include="..\..\Core\Sound\PlayReader.cpp" />
+    <ClCompile Include="..\..\Core\Sound\SilentStart.cpp" />
     <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
     <ClCompile Include="..\..\Core\Sound\SoundStream.cpp" />
     <ClCompile Include="..\..\Core\Sound\StreamSession.cpp" />
@@ -371,6 +372,7 @@
     <ClInclude Include="..\..\Core\Sound\ByteSource.h" />
     <ClInclude Include="..\..\Core\Sound\Mp3Stream.h" />
     <ClInclude Include="..\..\Core\Sound\PlayReader.h" />
+    <ClInclude Include="..\..\Core\Sound\SilentStart.h" />
     <ClInclude Include="..\..\Core\Sound\Sound.h" />
     <ClInclude Include="..\..\Core\Sound\SoundStatus.h" />
     <ClInclude Include="..\..\Core\Sound\SoundStream.h" />
