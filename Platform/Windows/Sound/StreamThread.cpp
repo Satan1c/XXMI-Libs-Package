@@ -21,6 +21,12 @@ namespace SoundEngine {
 		LogInfo("Sound: start offset %g ms is outside [%S], playing from the start\n", start_ms, sound_name.c_str());
 	}
 
+	static void log_silence_cut(const std::wstring &sound_name, const double start_ms)
+	{
+		LogWarning("Sound: start offset %g ms of [%S] is below the limit, starting at %g ms\n",
+				start_ms, sound_name.c_str(), -xxmi::core::max_silence_ms);
+	}
+
 	// A FreeLibrary would otherwise unload the code the thread runs,
 	// and joining it from DllMain would wait forever under the loader lock.
 	static bool pin_module()
@@ -44,6 +50,7 @@ namespace SoundEngine {
 			.open = xxmi::core::OpenSoundStream,
 			.report_failure = log_stream_failure,
 			.report_start_outside = log_start_outside,
+			.report_silence_cut = log_silence_cut,
 		});
 
 		try {

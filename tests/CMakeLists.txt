@@ -335,6 +335,9 @@ xxmi_add_test(SoundStreamTests
 xxmi_add_test(PlayReaderTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PlayReaderTests.cpp
     LIBS xxmi_core)
+xxmi_add_test(SilentStartTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SilentStartTests.cpp
+    LIBS xxmi_core)
 xxmi_add_test(StreamSessionTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/StreamSessionTests.cpp
     LIBS xxmi_core)

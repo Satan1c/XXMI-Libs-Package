@@ -52,6 +52,7 @@ add_library(xxmi_core STATIC
   Core/Sound/ByteSource.cpp
   Core/Sound/Mp3Stream.cpp
   Core/Sound/PlayReader.cpp
+  Core/Sound/SilentStart.cpp
   Core/Sound/Sound.cpp
   Core/FilterMatch.cpp
   Core/FilterPoolEntries.cpp

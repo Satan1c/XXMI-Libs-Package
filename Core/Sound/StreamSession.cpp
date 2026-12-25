@@ -46,7 +46,13 @@ double StreamSession::PositionMs() const
 
 	UpdateSamplesPlayed();
 
-	return samples_played ? track_position_ms(begin_ms, samples_played, 0, sample_rate) : begin_ms;
+	if (!sample_rate)
+		return begin_ms;
+
+	if (begin_ms < 0.0)
+		return silent_start_position_ms(begin_ms, samples_played, silence_frames, sample_rate);
+
+	return track_position_ms(begin_ms, samples_played, 0, sample_rate);
 }
 
 bool StreamSession::Advance(const StreamHost &host)
@@ -91,6 +97,11 @@ void StreamSession::UpdateSamplesPlayed() const
 
 void StreamSession::Load(const StreamHost &host)
 {
+	if (play.start_ms < 0.0) {
+		LoadBehindSilence(host);
+		return;
+	}
+
 	std::unique_ptr<SoundStream> stream = host.open(play.path);
 
 	if (!Active())
@@ -107,16 +118,57 @@ void StreamSession::Load(const StreamHost &host)
 	// Before the buffers, because it refuses the sample rates that would make them huge.
 	std::unique_ptr<SoundVoice> loaded_voice = play.create_voice(reader->Format());
 
+	AllocateBuffers();
+	SubmitNextBuffer(*loaded_voice);
+	StartVoice(std::move(loaded_voice), reader->StartMs(), reader->Format().sample_rate);
+}
+
+// The voice plays while the file is opened, so a slow disk does not delay the clock.
+// If the silence runs out first, the voice waits for the first buffer at position 0.
+void StreamSession::LoadBehindSilence(const StreamHost &host)
+{
+	StartSilence(host);
+
+	if (!Active())
+		return;
+
+	std::unique_ptr<SoundStream> stream = host.open(play.path);
+
+	if (!Active())
+		return;
+
+	if (stream->Format() != play.format)
+		throw std::runtime_error("its sample rate, channels or sample format changed since the ini was loaded");
+
+	reader.emplace(std::move(stream), 0.0, play.loop);
+	AllocateBuffers();
+}
+
+void StreamSession::StartSilence(const StreamHost &host)
+{
+	const double start_ms = play.loading_position_ms;
+
+	if (start_ms != play.start_ms)
+		host.report_silence_cut(play.sound_name, play.start_ms);
+
+	// Before the silence, for the same reason as before the buffers in Load.
+	std::unique_ptr<SoundVoice> silent_voice = play.create_voice(play.format);
+
+	silence.emplace(start_ms, play.format);
+	silence->SubmitTo(*silent_voice);
+	StartVoice(std::move(silent_voice), start_ms, play.format.sample_rate);
+}
+
+void StreamSession::AllocateBuffers()
+{
 	buffer_frames = frames_per_buffer(reader->Format());
+
 	for (std::vector<uint8_t> &buffer : buffers)
 		buffer.resize(buffer_frames * reader->Format().BytesPerFrame());
-
-	SubmitNextBuffer(*loaded_voice);
-	StartVoice(std::move(loaded_voice));
 }
 
 // The lock orders this with Cancel: a voice cancelled before is not started, and one started before is silenced.
-void StreamSession::StartVoice(std::unique_ptr<SoundVoice> loaded_voice)
+void StreamSession::StartVoice(std::unique_ptr<SoundVoice> loaded_voice, const double start_ms, const uint32_t rate)
 {
 	const std::lock_guard held(mutex);
 
@@ -125,16 +177,24 @@ void StreamSession::StartVoice(std::unique_ptr<SoundVoice> loaded_voice)
 	if (status != SoundStatus::LOADING)
 		return;
 
-	begin_ms = reader->StartMs();
-	sample_rate = reader->Format().sample_rate;
+	begin_ms = start_ms;
 
 	voice->Start();
+
+	sample_rate = rate;
+	silence_frames = silence ? silence->Frames() : 0;
 	status = SoundStatus::PLAYING;
+}
+
+// The voice plays in order, so while it still counts silent buffers, every submitted one is queued too.
+bool StreamSession::WantsBuffer() const
+{
+	return std::min<uint64_t>(voice->QueuedBuffers(), submitted_buffers) < stream_buffer_count;
 }
 
 void StreamSession::Refill()
 {
-	while (Active() && !all_submitted && voice->QueuedBuffers() < stream_buffer_count)
+	while (Active() && !all_submitted && WantsBuffer())
 		SubmitNextBuffer(*voice);
 }
 
@@ -146,6 +206,7 @@ void StreamSession::SubmitNextBuffer(SoundVoice &target)
 	if (frames) {
 		target.Submit(buffer.data(), frames * reader->Format().BytesPerFrame());
 		next_buffer = (next_buffer + 1) % stream_buffer_count;
+		submitted_buffers++;
 	}
 
 	if (frames == buffer_frames)
@@ -182,6 +243,7 @@ void StreamSession::Release()
 
 	// Outside the lock, because it waits for the audio thread, and before the buffers that thread may be reading.
 	released_voice.reset();
+	silence.reset();
 	buffers = {};
 	reader.reset();
 
