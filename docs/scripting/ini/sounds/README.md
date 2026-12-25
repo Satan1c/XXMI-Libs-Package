@@ -21,9 +21,10 @@ overlap = true
 | `volume` | `1.0` | A multiplier on the file's own level. |
 | `speed` | `1.0` | A multiplier on the file's own rate, from `0.5` to `2.0`. |
 | `loop` | `false` | Whether playback repeats until stopped. |
-| `overlap` | `false` | Whether each play starts a voice of its own. See [Overlap](#overlap). |
+| `overlap` | `false` | Whether each play starts a voice of its own. See [Overlap](#overlap). Ignored, with a warning, when `stream` is `true`. |
+| `stream` | `false` | Whether the file is read from disk in pieces instead of kept decoded in RAM. WAV and MP3 only. See [Streaming](#streaming). |
 
-The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level. In both cases the sound is silent and the mod keeps working.
+The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A streamed file only has its header read then, and a worker thread reads its audio later. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level. In both cases the sound is silent and the mod keeps working.
 
 An out-of-range `volume` or `speed` is clamped to its range with a warning. A value that is not a number falls back to the default.
 
@@ -45,9 +46,35 @@ Any other extension is read as a `.wav`. An MP3 or Ogg renamed to `.wav` is the 
 ffmpeg -i music.ogg -c:a pcm_s16le music.wav
 ```
 
-The whole file is held in RAM. All formats but `.wav` are held decoded, so one minute of 44.1 kHz 16-bit stereo takes about 10 MB however small the file is. A file that decodes to more than 2 GB is rejected.
+A sound without `stream` holds the whole file in RAM. All formats but `.wav` are held decoded, so one minute of 44.1 kHz 16-bit stereo takes about 10 MB however small the file is. A file that decodes to more than 2 GB is rejected unless it streams. A sound with `stream = true` reads its file in pieces instead, see [Streaming](#streaming).
 
 The overlay notice names the file and the reason: it cannot be read, it holds no audio of its format, its sample rate or channel count changes part way, Media Foundation is missing, or Windows has no codec for it. The sound is then silent until the next reload of the INI. An MP3 that is damaged or cut short part way still loads, and plays what could be decoded, unless the damage changes a frame's sample rate or channel count.
+
+## MP3 Start and End Trimming
+
+An MP3 encoder adds delay at the start and padding at the end. The DLL removes both from every MP3 sound, streamed or not, when the checks below pass. Position 0 is then the first sample after the trim. A sample here is one time step, with one value per channel.
+
+The rules below were measured against the output of BASS 2.4.18.3 with prescan on, the audio library that osu!lazer ships. They were not taken from BASS's documentation.
+
+1. Find T, the byte offset of the first frame header. Skip an ID3v2 tag and any junk before it.
+2. Check the first frame for the tag. The 4 bytes at offset 36 (MPEG-1 stereo), 21 (MPEG-1 mono, MPEG-2 and MPEG-2.5 stereo) or 13 (MPEG-2 and MPEG-2.5 mono) from T are `Xing` or `Info`. The same offsets apply to frames with a CRC. If they are not, nothing is trimmed. Otherwise the frame is the tag frame, and it is never played.
+3. After the 4-byte ID comes the flags field, 4 bytes big endian, of which only the last byte is used. For each bit set, in this order, read the field it announces: frame count (4 bytes, not used for trimming) for 0x01, byte count (4 bytes) for 0x02, seek table (100 bytes) for 0x04, and quality (4 bytes) for 0x08. If a field runs past the end of the frame, nothing is trimmed.
+4. The encoder tag follows these fields. If its first byte is 0, there is no encoder tag, and nothing is trimmed. Otherwise read the 3 bytes at its offset 21 as b0, b1 and b2:
+   - delay_raw = b0 × 16 + (b1 >> 4)
+   - padding_raw = (b1 & 15) × 256 + b2
+
+   The frame must hold 24 bytes from the start of the encoder tag, or there is no encoder tag.
+5. Find E, the end of the audio. Start from the file size. If the 3 bytes at size - 128 are `TAG`, subtract 128. Then, if the 32 bytes that end at E hold an APE footer, subtract the APE tag size. The footer starts with `APETAGEX`, its version (bytes 8 to 11, little endian) is 2000, and flag bits 3 to 28 (flags in bytes 20 to 23) are clear. The tag size is the number in bytes 12 to 15, plus 32 if flag bit 31 is set. It is subtracted only if it is above 0 and less than the file size without the ID3v1 tag.
+6. R = E - T. R includes the tag frame.
+7. Size check: if the byte count is present and not 0, and it differs from R by more than floor(R / 100), nothing is trimmed.
+8. If delay_raw and padding_raw are both 0, nothing is trimmed.
+9. Otherwise, delay = delay_raw + 529 and padding = max(0, padding_raw - 529).
+   - Start: drop delay samples.
+   - End: drop padding samples from the real end of the audio. The frame count is not used. If the end is not within 1 MiB after the frame being decoded, the end is not trimmed.
+
+For example, with delay_raw 576 and padding_raw 1105, and a tag that passes the size check: delay is 1105 and padding is 576. The sound drops 1105 samples at the start and 576 at the end.
+
+ffmpeg's default trimming differs in two cases: it does not trim for encoder names other than LAME, Lavf and Lavc, and it trims when both values are 0.
 
 ## Overlap
 
@@ -58,6 +85,26 @@ A `[Sound*]` is played in one of two ways, and `overlap` chooses which:
 **`overlap = true`** - each `Play` takes a voice from the engine, which recycles it once the sound ends. Several plays sound at once, so hits in quick succession pile up rather than cutting each other off. Nothing holds those voices afterwards, so such a sound cannot be stopped, cannot be started part way in, and has no single position to report. `Playing` still answers, from the engine's count of the plays of that file still sounding. This is what a click or a hit wants.
 
 Each sounding voice costs a resample and a mix on the audio thread, so hundreds of overlapping plays are a CPU cost like any other. There is no count at which a play is refused.
+
+## Streaming
+
+`stream = true` plays the file from disk in pieces, instead of keeping it decoded in RAM. Use it for music. Short effects are better without it.
+
+Only `.wav` and `.mp3` files can stream. Any other file is an error: the overlay names the file and the reason, and the sound reads `Status` 4. This includes `.aac`, `.m4a` and `.wma`.
+
+`overlap` is ignored, with a warning, when `stream` is `true`, since a streamed sound has one voice.
+
+```ini
+[SoundTheme]
+filename = music\theme.mp3
+stream = true
+loop = true
+```
+
+A streamed song starts shortly after `Play`, because a worker thread opens the file first. For a streamed sound:
+
+- `Position` stays at the start offset until audio starts, pauses if the disk stalls, keeps rising across loops, holds its final value after the natural end, and is `0` after `Stop`.
+- `Length` comes from the file's header. An MP3 without a usable header length reads `0` until a background scan finishes. For a damaged MP3 the length can be off.
 
 ## Playing and Stopping
 
@@ -99,11 +146,24 @@ A declared sound answers for its own state through `->`, which makes it a clock 
 
 | Property | Meaning |
 | --- | --- |
-| `Position` | How far into the sound playback is, in milliseconds, counted from the samples XAudio2 has played rather than from frames. Includes the offset it was started at. |
-| `Length` | The length of the file, in milliseconds. |
-| `Playing` | `1` while the sound is playing, `0` otherwise. |
+| `Position` | How far into the sound playback is, in milliseconds, counted from the samples XAudio2 has played rather than from frames. Includes the offset it was started at. No device, platform or user offset is added. |
+| `Length` | The length of the file, in milliseconds. An MP3 has its encoder delay and padding removed, see [MP3 Start and End Trimming](#mp3-start-and-end-trimming). |
+| `Playing` | `1` from `Play` until the sound ends, is stopped or fails, including while a streamed sound loads. `0` otherwise. |
+| `Status` | The state of the sound, as a number. See the values below. |
 | `Speed` | The `speed` the section was declared with. |
 | `Volume` | The `volume` the section was declared with. |
+
+The values of `Status` are:
+
+| Value | Meaning |
+| --- | --- |
+| `0` | Stopped. |
+| `1` | Loading. Only a streamed sound reads this. |
+| `2` | Playing. |
+| `3` | Finished, after the sound reached its end. |
+| `4` | Failed: the file could not be loaded or read, or the sound could not start. |
+
+A sound that owns its voice reads `4` when its file could not be loaded, also after `Stop`. An overlapping sound reads `2` or `0`, and never `4`.
 
 ```ini
 [CommandListBeat]

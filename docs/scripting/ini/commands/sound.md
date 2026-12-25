@@ -14,4 +14,4 @@ Stop = SoundFoo
 
 `Play` and `Stop` go to both lists by default.
 
-Sound properties are read with `SoundFoo->` in expressions: `position`, `length`, `playing`, `speed` and `volume`. See [sounds](../sounds/README.md) for the sound sections.
+Sound properties are read with `SoundFoo->` in expressions: `Position`, `Length`, `Playing`, `Status`, `Speed` and `Volume`. See [sounds](../sounds/README.md) for the sound sections.
