@@ -197,6 +197,12 @@ xxmi_add_test(IniInsensitiveCompareTests
     LIBS xxmi_script)
 xxmi_add_test(NarrowTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/NarrowTextTests.cpp)
+# The DLL targets set these, and they change which wcrtomb overload MSVC picks.
+if(MSVC)
+    target_compile_definitions(NarrowTextTests PRIVATE
+        _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES=1
+        _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES_COUNT=1)
+endif()
 xxmi_add_test(Crc32cTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/Crc32cTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Hash.cpp)
