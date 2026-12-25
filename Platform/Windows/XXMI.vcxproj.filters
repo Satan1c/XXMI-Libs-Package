@@ -328,6 +328,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ResourceCreation.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.cpp">
+      <Filter>Resource Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11CustomShader.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
@@ -485,6 +488,9 @@
       <Filter>Composition Root</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h">
+      <Filter>Resource Handling</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.h">
       <Filter>Resource Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\shader.h">
