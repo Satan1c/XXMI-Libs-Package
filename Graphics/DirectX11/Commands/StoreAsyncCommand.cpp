@@ -134,7 +134,7 @@ void StoreAsyncCommand::RecordCopy(CommandListState *state)
 
 	const UINT64 byte_offset = static_cast<UINT64>(xxmi::uint_from_float(offset_expression->evaluate(state))) * sizeof(float);
 
-	if (byte_offset + static_cast<UINT64>(value_count) * sizeof(float) > desc.ByteWidth) {
+	if (xxmi::readable_value_count(desc.ByteWidth, byte_offset, value_count) < value_count) {
 		WarnOnce(Problem::PAST_THE_END, L"the read goes past the end of the source, so the targets keep their values");
 		return;
 	}

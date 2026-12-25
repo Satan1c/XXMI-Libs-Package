@@ -188,6 +188,8 @@ xxmi_add_test(PageVersionedCacheTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
 xxmi_add_test(CacheCopyRangeTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheCopyRangeTests.cpp)
+xxmi_add_test(ReadableValueCountTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadableValueCountTests.cpp)
 xxmi_add_test(ReadbackRingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadbackRingTests.cpp)
 xxmi_add_test(DxbcSectionBoundsTests
