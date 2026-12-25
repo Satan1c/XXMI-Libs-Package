@@ -3060,6 +3060,25 @@ static drmp3_bool32 drmp3__tag_size_matches(const drmp3* pMP3, drmp3_uint32 tagS
     return difference <= realSize / 100;
 }
 
+/*
+Local change: BASS accepts a byte count that is too large if the encoder tag is from LAME 3 before 3.98.
+It reads the minor version as atoi does and compares the sizes as signed 32-bit numbers. 9 digits always fit an int.
+*/
+static drmp3_bool32 drmp3__takes_larger_tag_size(const drmp3* pMP3, drmp3_uint32 tagSize, const drmp3_uint8* pEncoderTag)
+{
+    drmp3_uint64 realSize = pMP3->streamLength - pMP3->streamStartOffset;
+    char minorVersion[9 + 1];
+
+    if (memcmp(pEncoderTag, "LAME3", 5) != 0) {
+        return DRMP3_FALSE;
+    }
+
+    DRMP3_COPY_MEMORY(minorVersion, pEncoderTag + 6, 9);
+    minorVersion[9] = '\0';
+
+    return atoi(minorVersion) < 98 && tagSize > realSize && tagSize - realSize <= 0x7FFFFFFF;
+}
+
 static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drmp3_seek_proc onSeek, drmp3_tell_proc onTell, drmp3_meta_proc onMeta, void* pUserData, void* pUserDataMeta, const drmp3_allocation_callbacks* pAllocationCallbacks)
 {
     drmp3dec_frame_info firstFrameInfo;
@@ -3344,6 +3363,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                 if (isXing || isInfo) {
                     drmp3_uint32 bytes = 0;
                     drmp3_uint32 flags = pTagData[7];
+                    const drmp3_uint8* pEncoderTag; /* Local change: the check of the byte count needs it. */
 
                     pTagData += 8;  /* Skip past the ID and flags. */
 
@@ -3367,6 +3387,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                     }
 
                     /* At this point we're done with the Xing/Info header. Now we can look at the LAME data. */
+                    pEncoderTag = pTagData;
                     if (pTagData[0]) {
                         int delayInPCMFrames;
                         int paddingInPCMFrames;
@@ -3388,8 +3409,10 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
 
                     /* Local change: the tag was written for other audio, or for more or less of it, so only its frame is dropped. */
                     if (!drmp3__tag_size_matches(pMP3, bytes)) {
-                        pMP3->delayInPCMFrames   = 0;
-                        pMP3->paddingInPCMFrames = 0;
+                        if (!drmp3__takes_larger_tag_size(pMP3, bytes, pEncoderTag)) {
+                            pMP3->delayInPCMFrames   = 0;
+                            pMP3->paddingInPCMFrames = 0;
+                        }
                         detectedMP3FrameCount    = 0xFFFFFFFF;
                     }
 
