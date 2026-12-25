@@ -90,6 +90,15 @@ static void TestPoolRangeTarget()
 	EXPECT_EQ(EvaluateParsed(*computed.range_end), 13.0f);
 }
 
+// store_async never reads the RAM copy, so its source needs none:
+static void TestSourceIsNotNotedForCaching()
+{
+	Fixture test;
+
+	EXPECT_TRUE(test.StoreAsync(L"$result, resourcebuf, 0"));
+	EXPECT_TRUE(test.env.cache_read_notes.empty());
+}
+
 static void TestRejectedTargets()
 {
 	Fixture test;
@@ -126,6 +135,7 @@ int main()
 	TestVariableTarget();
 	TestPoolIndexTarget();
 	TestPoolRangeTarget();
+	TestSourceIsNotNotedForCaching();
 	TestRejectedTargets();
 	TestRejectedArguments();
 

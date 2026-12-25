@@ -74,6 +74,11 @@ struct Fixture {
 		return ParseStoreCommand(section, L"store", value, &ini_namespace, {nullptr, &list, &list, nullptr}, env, factory);
 	}
 
+	bool StoreAsync(const std::wstring &value)
+	{
+		return ParseStoreAsyncCommand(section, L"store_async", value, &ini_namespace, {nullptr, &list, &list, nullptr}, env, factory);
+	}
+
 	bool Warned(const wchar_t *part) const
 	{
 		for (const RecordedWarning &warning : env.warnings) {
@@ -262,6 +267,31 @@ static void TestStoreCommandReadsAMatch()
 	EXPECT_FALSE(f.Store(L"$poolf->match(ps-t0), resourcea, 0"));
 	EXPECT_TRUE(f.Warned(L"Cannot assign to $PoolF->Match(x): store with $PoolF[Filter.Name] = value"));
 	EXPECT_EQ(f.factory.stores.size(), 1u);
+}
+
+static void TestStoreAsyncTakesAnEntryButNoMatch()
+{
+	Fixture f;
+
+	EXPECT_TRUE(f.StoreAsync(L"$poolf[filter.alice.icon], resourcea, 0"));
+	EXPECT_EQ(f.factory.async_stores.size(), 1u);
+	EXPECT_TRUE(f.factory.async_stores[0].pool_variable->pool_filter == &f.env.filters[L"filter.alice.icon"]);
+	EXPECT_TRUE(f.env.warnings.empty());
+
+	EXPECT_FALSE(f.StoreAsync(L"$poolf->match(ps-t0), resourcea, 0"));
+	EXPECT_TRUE(f.Warned(L"Cannot assign to $PoolF->Match(x): store with $PoolF[Filter.Name] = value"));
+	EXPECT_EQ(f.factory.async_stores.size(), 1u);
+}
+
+static void TestStoreCommandsRejectAFilterPoolRange()
+{
+	Fixture f;
+
+	EXPECT_FALSE(f.Store(L"$poolf[0:2], resourcea, 0"));
+	EXPECT_FALSE(f.StoreAsync(L"$poolf[0:2], resourcea, 0"));
+	EXPECT_TRUE(f.Warned(L"no index range"));
+	EXPECT_TRUE(f.factory.stores.empty());
+	EXPECT_TRUE(f.factory.async_stores.empty());
 }
 
 static void TestRejectedWrites()
@@ -455,6 +485,8 @@ int main()
 	TestAssignOneEntryToAnother();
 	TestStoreCommandTakesAnEntry();
 	TestStoreCommandReadsAMatch();
+	TestStoreAsyncTakesAnEntryButNoMatch();
+	TestStoreCommandsRejectAFilterPoolRange();
 	TestRejectedWrites();
 	TestRejectedCompoundWrites();
 	TestRejectedRangeCopies();
