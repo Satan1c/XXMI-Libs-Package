@@ -13,7 +13,7 @@ post Run = CustomShaderFoo
 
 Without a prefix, a command goes to its default list when it has one:
 
-- Pre list: the draw and dispatch commands, `analyse_options`, `Dump`, `Store`, `clear`, `reset_per_frame_limits`, `preset`, `exclude_preset`, resource copies and binds (`Target = Source`), assignments to variables, IniParams and pools (`$x = 1`, `x0 = 1`), `local`, `Run = CustomShaderFoo`, `handling = skip`, and the `SnapshotInitialTextures`, `RestoreInitialTextures` and `special = draw_3dmigoto_overlay` values.
+- Pre list: the draw and dispatch commands, `analyse_options`, `Dump`, `Store`, `store_async`, `clear`, `reset_per_frame_limits`, `preset`, `exclude_preset`, resource copies and binds (`Target = Source`), assignments to variables, IniParams and pools (`$x = 1`, `x0 = 1`), `local`, `Run = CustomShaderFoo`, `handling = skip`, and the `SnapshotInitialTextures`, `RestoreInitialTextures` and `special = draw_3dmigoto_overlay` values.
 - Both lists: `if`, `elif`, `else` and `endif`, `CheckTextureOverride`, `Run = CommandListFoo`, `CommandListFoo = ...` and `handling = abort`. "Both" means the pre and post lists when the section has a post list, and the pre list otherwise.
 
 ## Commands
@@ -28,7 +28,7 @@ Without a prefix, a command goes to its default list when it has one:
 | `if`, `elif`, `else`, `endif`, `local` | Conditional blocks and local variables | [flow.md](flow.md) |
 | `handling` | Skip the game's draw call or stop the command lists | [handling.md](handling.md) |
 | `special` | Draw the overlay | [flow.md](flow.md) |
-| `Store`, `SnapshotInitialTextures`, `RestoreInitialTextures` | Read a GPU value into a variable, save and restore texture state | [state.md](state.md) |
+| `Store`, `store_async`, `SnapshotInitialTextures`, `RestoreInitialTextures` | Read a GPU value into a variable, save and restore texture state | [state.md](state.md) |
 | `analyse_options`, `Dump` | Set frame analysis options and dump resources | [debug.md](debug.md) |
 
 Assignments such as `$x = 1` are described in [variables](../variables/README.md) and [expressions](../expressions/README.md).

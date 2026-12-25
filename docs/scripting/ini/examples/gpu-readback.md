@@ -85,6 +85,8 @@ cache_resource_data = constant_buffer
 
 While a copy is held, `Store` does not stall, so the conditions above are not needed for that buffer. The cache does not help with buffers that the game updates with `UpdateSubresource`: each such write drops the copy, and `Store` reads from the GPU again. GPU writes do not update a held copy, so `Store` can return an old value for a buffer that both the CPU and the GPU write.
 
+If the value may be a few frames old, [`store_async`](../commands/state.md#store_async) reads any buffer from the GPU without a stall, and one line can read many values.
+
 ## Storing Into a Pool Variable
 
 The destination can be a pool variable, which keeps one value per object instead of a single global. The first draw of each object reads the value, and later draws reuse it:
@@ -133,7 +135,7 @@ Store = $height, ResourceResult, 0
 Store = $width, ResourceResult, 1
 ```
 
-`measure.hlsl` stands for your own compute shader. Each `Store` is a separate readback and a separate stall, also when both read the same buffer. Read only the values you need, and run `CommandListMeasure` rarely.
+`measure.hlsl` stands for your own compute shader. Each `Store` is a separate readback and a separate stall, also when both read the same buffer. Read only the values you need, and run `CommandListMeasure` rarely. To read such a result every frame, use [`store_async`](../commands/state.md#store_async).
 
 ## Alternatives
 
@@ -151,5 +153,6 @@ Before you use `Store`, check whether the decision can be made without a readbac
 ## Related reference
 
 * [Store](../commands/state.md#store)
+* [store_async](../commands/state.md#store_async)
 * [Pool variables](../pools/variables.md)
 * [Resource metadata](../resources/resource-metadata.md)
