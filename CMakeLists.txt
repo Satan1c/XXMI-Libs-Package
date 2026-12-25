@@ -50,6 +50,7 @@ add_library(xxmi_core STATIC
   Core/FuzzyMatch.cpp
   Core/Sound/ByteSource.cpp
   Core/Sound/Mp3Stream.cpp
+  Core/Sound/PlayReader.cpp
   Core/Sound/Sound.cpp
   Core/Sound/SoundStream.cpp
   Core/Sound/WavChunks.cpp

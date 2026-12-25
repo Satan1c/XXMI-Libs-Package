@@ -280,6 +280,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Hunting/HuntingActions.cpp"
   "Core/Sound/ByteSource.cpp"
   "Core/Sound/Mp3Stream.cpp"
+  "Core/Sound/PlayReader.cpp"
   "Core/Sound/Sound.cpp"
   "Core/Sound/SoundStream.cpp"
   "Core/Sound/WavChunks.cpp"
