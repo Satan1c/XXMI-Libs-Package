@@ -58,6 +58,8 @@ namespace SoundEngine {
 
 namespace SoundEngine {
 
+	using xxmi::core::SoundStatus;
+
 	// The lock over the engine, the sounds it loaded and the sections below.
 	// Which functions take it is laid out in the header;
 	// everything static here assumes it is already held.
@@ -339,7 +341,8 @@ namespace SoundEngine {
 			return;
 		}
 
-		if (!track.Start(loaded, loop, volume, speed, start_ms))
+		start_failed = !track.Start(loaded, loop, volume, speed, start_ms);
+		if (start_failed)
 			LogInfo("Sound: cannot play %S\n", name.c_str());
 	}
 
@@ -347,11 +350,19 @@ namespace SoundEngine {
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
+		start_failed = false;
+
 		if (!overlap)
 			track.Stop();
 	}
 
 	bool SoundSection::Playing()
+	{
+		const SoundStatus status = Status();
+		return status == SoundStatus::LOADING || status == SoundStatus::PLAYING;
+	}
+
+	SoundStatus SoundSection::Status()
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
@@ -360,9 +371,12 @@ namespace SoundEngine {
 		// That count belongs to the file rather than to this section,
 		// so two sections naming one file answer for each other.
 		if (overlap)
-			return sound && sound->InUse();
+			return sound && sound->InUse() ? SoundStatus::PLAYING : SoundStatus::STOPPED;
 
-		return track.Playing();
+		if (load_failed || start_failed)
+			return SoundStatus::FAILED;
+
+		return track.Status();
 	}
 
 	double SoundSection::PositionMs()
@@ -555,15 +569,15 @@ namespace SoundEngine {
 		started = false;
 	}
 
-	bool Track::Playing() const
+	SoundStatus Track::Status() const
 	{
 		XAUDIO2_VOICE_STATE voice_state;
 
 		if (!Live() || !started)
-			return false;
+			return SoundStatus::STOPPED;
 
 		voice->GetState(&voice_state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-		return voice_state.BuffersQueued > 0;
+		return voice_state.BuffersQueued > 0 ? SoundStatus::PLAYING : SoundStatus::FINISHED;
 	}
 
 	double Track::PositionMs() const

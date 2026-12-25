@@ -78,6 +78,7 @@ const EnumName_t<const wchar_t *, SoundProperty> SoundPropertyNames[] = {
 	{L"position", SoundProperty::POSITION},
 	{L"length", SoundProperty::LENGTH},
 	{L"playing", SoundProperty::PLAYING},
+	{L"status", SoundProperty::STATUS},
 	{L"speed", SoundProperty::SPEED},
 	{L"volume", SoundProperty::VOLUME},
 	{nullptr, SoundProperty::INVALID} // End of list marker

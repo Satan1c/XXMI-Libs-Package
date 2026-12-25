@@ -31,6 +31,8 @@ float read_sound_property(SoundEngine::SoundSection *sound, const SoundProperty 
 			return static_cast<float>(sound->LengthMs());
 		case SoundProperty::PLAYING:
 			return sound->Playing() ? 1.0f : 0.0f;
+		case SoundProperty::STATUS:
+			return static_cast<float>(sound->Status());
 		case SoundProperty::SPEED:
 			return sound->Speed();
 		case SoundProperty::VOLUME:

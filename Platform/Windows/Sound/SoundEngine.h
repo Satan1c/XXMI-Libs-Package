@@ -4,6 +4,7 @@
 #include <memory>
 #include <Audio.h>
 #include "Core/Sound/Sound.h"
+#include "Core/Sound/SoundStatus.h"
 #include "Script/Commands/TargetSpecs.h"
 
 namespace SoundEngine {
@@ -84,7 +85,9 @@ namespace SoundEngine {
 		// or the whole sound if it has none or the offset is past it.
 		bool Start(Sound *sound, bool loop, float volume, float speed, double start_ms);
 		void Stop();
-		bool Playing() const;
+
+		// Never LOADING, and never FAILED: only the section knows of a start that failed.
+		xxmi::core::SoundStatus Status() const;
 
 		// Where the track is in the sound,
 		// counted from the samples XAudio2 has played:
@@ -120,6 +123,7 @@ namespace SoundEngine {
 		void Stop();
 
 		bool Playing();
+		xxmi::core::SoundStatus Status();
 		double PositionMs();
 		double LengthMs();
 
@@ -149,6 +153,7 @@ namespace SoundEngine {
 
 		Sound *sound = nullptr;
 		bool load_failed = false;
+		bool start_failed = false; // Whether the last play did not start
 		Track track; // Unused while overlap is set
 
 		// The file, read on the first ask.

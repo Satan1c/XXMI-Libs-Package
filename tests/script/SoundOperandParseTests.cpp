@@ -30,6 +30,8 @@ static void TestEveryPropertyName()
 		{L"soundfoo->position", SoundProperty::POSITION},
 		{L"soundfoo->length", SoundProperty::LENGTH},
 		{L"soundfoo->playing", SoundProperty::PLAYING},
+		{L"soundfoo->status", SoundProperty::STATUS},
+		{L"soundfoo->Status", SoundProperty::STATUS},
 		{L"soundfoo->speed", SoundProperty::SPEED},
 		{L"soundfoo->volume", SoundProperty::VOLUME},
 	};
