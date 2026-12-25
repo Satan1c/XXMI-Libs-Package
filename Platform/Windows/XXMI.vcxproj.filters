@@ -397,6 +397,9 @@
     <ClCompile Include="..\..\Core\Sound\Sound.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\WavHeader.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Graphics\DirectX11\globals.h" />
@@ -752,6 +755,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\Sound.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\WavHeader.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\BoundSlots.h">

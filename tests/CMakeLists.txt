@@ -197,10 +197,12 @@ xxmi_add_test(SoundMathTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundMathTests.cpp)
 xxmi_add_test(WavDiagnosisTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavDiagnosisTests.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Sound/WavHeader.cpp)
 xxmi_add_test(SoundDecoderTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundDecoderTests.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Sound/WavHeader.cpp)
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)

@@ -224,6 +224,7 @@
     <ClCompile Include="..\..\Core\ResourceRegions.cpp" />
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />
     <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
+    <ClCompile Include="..\..\Core\Sound\WavHeader.cpp" />
     <ClCompile Include="..\..\Core\Input\InputActions.cpp" />
     <ClCompile Include="..\..\Core\Overrides\Overrides.cpp" />
     <ClCompile Include="..\..\Core\Hunting\HuntingActions.cpp" />
@@ -354,6 +355,7 @@
     <ClInclude Include="..\..\Core\PoolIndex.h" />
     <ClInclude Include="..\..\Core\FuzzyMatch.h" />
     <ClInclude Include="..\..\Core\Sound\Sound.h" />
+    <ClInclude Include="..\..\Core\Sound\WavHeader.h" />
     <ClInclude Include="..\..\Core\BoundSlots.h" />
     <ClInclude Include="..\..\Core\ResourceRegions.h" />
     <ClInclude Include="..\..\Core\SlotCacheState.h" />

@@ -279,6 +279,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Overrides/Overrides.cpp"
   "Core/Hunting/HuntingActions.cpp"
   "Core/Sound/Sound.cpp"
+  "Core/Sound/WavHeader.cpp"
   "Graphics/DirectX11/Commands/SoundCommands.cpp"
   "Platform/Windows/Sound/SoundEngine.cpp"
   "Platform/Windows/Sound/SoundFile.cpp"
