@@ -7,13 +7,8 @@
 
 // store_async = $var or $Pool[$a:$b], source, offset:
 // each run writes the newest finished copy to the target and records the next copy, without waiting for the GPU.
-class StoreAsyncCommand : public D3D11ScriptCommand {
+class StoreAsyncCommand : public StoreCommandBase {
 public:
-	ResourceCopyTarget src;
-	CommandListVariable *var = nullptr;
-	ResourceCopyTarget pool_var;
-	std::unique_ptr<CommandListExpression> offset_expression;
-
 	void run(xxmi::ExecutionContext &execution_context) override;
 	bool optimise(xxmi::d3d11::D3D11Device *device) override;
 
@@ -26,7 +21,6 @@ private:
 		D3D11_ERROR      = 1 << 4,
 	};
 
-	[[nodiscard]] bool WritesRange() const;
 	bool ResolveTarget(CommandListState *state, float *index, unsigned *count);
 	CommandListVariable *TargetVariable(CommandListState *state, float index, unsigned element);
 

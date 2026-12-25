@@ -41,11 +41,6 @@ bool StoreAsyncCommand::optimise(xxmi::d3d11::D3D11Device *device)
 	return optimise_range_bounds(pool_var) || ret;
 }
 
-bool StoreAsyncCommand::WritesRange() const
-{
-	return pool_var.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE;
-}
-
 bool StoreAsyncCommand::ResolveTarget(CommandListState *state, float *index, unsigned *count)
 {
 	*index = 0;
@@ -72,11 +67,14 @@ CommandListVariable *StoreAsyncCommand::TargetVariable(CommandListState *state, 
 	if (var)
 		return var;
 
-	if (!WritesRange() && !pool_var.pool_dynamic_index_expression)
+	if (WritesRange())
+		return RangeVariable(static_cast<int>(index), element);
+
+	if (!pool_var.pool_dynamic_index_expression)
 		return pool_var.GetPoolVariable(state, true);
 
 	// GetVariable(id, template_lookup, use_ring_index, is_assignment):
-	return pool_var.custom_resource_pool->GetVariable(index + static_cast<float>(element), false, WritesRange(), true);
+	return pool_var.custom_resource_pool->GetVariable(index, false, false, true);
 }
 
 void StoreAsyncCommand::WriteFinishedCopy(CommandListState *state)
@@ -132,7 +130,7 @@ void StoreAsyncCommand::RecordCopy(CommandListState *state)
 	D3D11_BUFFER_DESC desc = {};
 	buffer->GetDesc(&desc);
 
-	const UINT64 byte_offset = static_cast<UINT64>(xxmi::uint_from_float(offset_expression->evaluate(state))) * sizeof(float);
+	const UINT64 byte_offset = EvaluateByteOffset(state);
 
 	if (xxmi::readable_value_count(desc.ByteWidth, byte_offset, value_count) < value_count) {
 		WarnOnce(Problem::PAST_THE_END, L"the read goes past the end of the source, so the targets keep their values");

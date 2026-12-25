@@ -578,6 +578,24 @@ void LayoutElementOperation::run(xxmi::ExecutionContext &context)
 	const auto& added = state->input_layout_overrides.back();
 }
 
+bool StoreCommandBase::WritesRange() const
+{
+	return pool_var.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE;
+}
+
+CommandListVariable* StoreCommandBase::RangeVariable(const int first, const unsigned element) const
+{
+	// GetVariable(id, template_lookup, use_ring_index, is_assignment):
+	return pool_var.custom_resource_pool->GetVariable(static_cast<float>(first + static_cast<int>(element)), false, true, true);
+}
+
+// Both commands historically treat the source as a flat sequence of 4-byte values.
+// The requested offset is therefore a value index, regardless of whether the underlying buffer is structured.
+UINT64 StoreCommandBase::EvaluateByteOffset(CommandListState* state) const
+{
+	return static_cast<UINT64>(xxmi::uint_from_float(offset_expression->evaluate(state))) * sizeof(float);
+}
+
 void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 {
 	CommandListState *state = &dynamic_cast<CommandListState &>(execution_context);
@@ -610,12 +628,8 @@ void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 	D3D11_BUFFER_DESC src_desc = {};
 	static_cast<ID3D11Buffer*>(src_resource)->GetDesc(&src_desc);
 
-	const UINT value_index = xxmi::uint_from_float(offset_expression->evaluate(state));
 	const UINT value_size = sizeof(float);
-
-	// StoreCommand historically treats the source as a flat sequence of 4-byte values.
-	// The requested offset is therefore a value index, regardless of whether the underlying buffer is structured.
-	const UINT64 value_byte_offset = static_cast<UINT64>(value_index) * value_size;
+	const UINT64 value_byte_offset = EvaluateByteOffset(state);
 
 	float value;
 

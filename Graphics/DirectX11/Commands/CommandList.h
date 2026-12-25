@@ -1125,13 +1125,23 @@ public:
 	void run(xxmi::ExecutionContext &context) override;
 };
 
-class StoreCommand : public D3D11ScriptCommand {
+// The arguments that Store and store_async share: $var, $Pool[index] or $Pool[a:b], then the source and the offset.
+class StoreCommandBase : public D3D11ScriptCommand {
 public:
 	ResourceCopyTarget src;
 	CommandListVariable* var = nullptr;
 	ResourceCopyTarget pool_var;
 	unique_ptr<CommandListExpression> offset_expression;
 
+protected:
+	[[nodiscard]] bool WritesRange() const;
+	// first is what ResolveRange returned for pool_var:
+	CommandListVariable* RangeVariable(int first, unsigned element) const;
+	UINT64 EvaluateByteOffset(CommandListState* state) const;
+};
+
+class StoreCommand : public StoreCommandBase {
+public:
 	wstring ini_section;
 
 	void run(xxmi::ExecutionContext &execution_context) override;

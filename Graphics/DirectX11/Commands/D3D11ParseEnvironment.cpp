@@ -429,9 +429,7 @@ std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateDraw(DrawSpec &&spec)
 	return operation;
 }
 
-// Store and store_async take the same arguments.
-template <typename Command>
-static void AdoptStoreArguments(StoreSpec &&spec, Command *operation)
+static void AdoptStoreArguments(StoreSpec &&spec, StoreCommandBase *operation)
 {
 	operation->var = spec.variable;
 	operation->src.Adopt(std::move(spec.source));
