@@ -635,6 +635,26 @@ static void test_long_padding_is_trimmed_from_the_real_end()
 	check_seeks(cut);
 }
 
+static void test_the_count_is_what_reading_returns_before_long_junk()
+{
+	constexpr size_t lookahead_bytes = 1024 * 1024;
+	const Bytes mp3 = with_tag_byte_count(0, with_encoder_tag({'L', 'A', 'M', 'E'}, 576, 4095));
+
+	// The end comes into reach only after part of the padding has played, or never.
+	for (const size_t junk : {lookahead_bytes - 300, lookahead_bytes + 1}) {
+		Bytes with_junk = mp3;
+		with_junk.resize(mp3.size() + junk, 0);
+
+		const auto stream = open_mp3(with_junk);
+		const uint64_t counted = stream->CountTotalFrames();
+		const size_t played = frame_count(read_to_end(*stream, 1000));
+
+		EXPECT_EQ(counted, played);
+		EXPECT_EQ(played == signal_frames + padding_frames, junk > lookahead_bytes);
+		EXPECT_TRUE(played > frame_count(decode(mp3)));
+	}
+}
+
 // The same bytes on every run and with every compiler.
 static Bytes make_noise(const size_t size, uint32_t state)
 {
@@ -823,6 +843,7 @@ int main()
 	test_tag_frame_count_is_not_trusted();
 	test_a_tag_without_a_frame_count_still_trims_the_end();
 	test_long_padding_is_trimmed_from_the_real_end();
+	test_the_count_is_what_reading_returns_before_long_junk();
 	test_files_without_audio_are_refused();
 	test_damaged_files_do_no_harm();
 	test_damage_in_the_middle_does_not_end_the_sound();

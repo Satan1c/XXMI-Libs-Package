@@ -4802,7 +4802,16 @@ DRMP3_API drmp3_bool32 drmp3_get_mp3_and_pcm_frame_count(drmp3* pMP3, drmp3_uint
             break;
         }
 
-        totalPCMFrameCount += pcmFramesInCurrentMP3Frame;
+        /* Local change: PCM frames count only as far as reading goes, so the padding is left out if reading would find it. */
+        pMP3->currentPCMFrame = totalPCMFrameCount;
+        drmp3__find_padding(pMP3);
+
+        if (pMP3->paddingStart == DRMP3_UINT64_MAX) {
+            totalPCMFrameCount += pcmFramesInCurrentMP3Frame;
+        } else {
+            totalPCMFrameCount = DRMP3_MAX(totalPCMFrameCount, pMP3->paddingStart);
+        }
+
         totalMP3FrameCount += 1;
     }
 

@@ -17,7 +17,7 @@
 //   Upstream looks 2 bytes later if the frame has a CRC, and wants a valid side info.
 // - A tag whose byte count is more than 1% off the size of the audio trims nothing and gives no length, as in BASS.
 //   Upstream ignores the byte count.
-// - The padding is trimmed from the real end of the audio, which reading finds by looking ahead.
-//   Upstream trims at the tag's frame count, and nothing without one.
+// - The padding is trimmed from the real end of the audio, which reading and counting find by looking ahead.
+//   Upstream trims at the tag's frame count, and nothing without one. Its count includes the padding.
 #define DR_MP3_IMPLEMENTATION
 #include "dr_mp3.h"

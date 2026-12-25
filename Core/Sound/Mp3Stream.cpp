@@ -164,7 +164,7 @@ public:
 	{
 		const uint64_t position = without_delay(*decoder, decoder->currentPCMFrame);
 
-		total_frames = without_delay_and_padding(*decoder, CountDecodedFrames());
+		total_frames = without_delay(*decoder, CountDecodedFrames());
 
 		if (!SeekToFrame(position))
 			throw std::runtime_error("its position could not be restored");
@@ -217,7 +217,7 @@ private:
 			throw std::runtime_error("it holds no complete audio");
 	}
 
-	// Counts the delay and padding too, and leaves the stream at frame 0:
+	// Counts the delay too, but not the padding that reading leaves out, and leaves the stream at frame 0:
 	// dr_mp3 returns to where it was, which without a seek table means decoding everything before that.
 	uint64_t CountDecodedFrames()
 	{
