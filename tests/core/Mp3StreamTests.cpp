@@ -152,6 +152,19 @@ static Bytes with_tag_frame_count(const Bytes &count)
 	return mp3;
 }
 
+static Bytes with_tag_byte_count(const size_t count, Bytes mp3 = tagged_mp3())
+{
+	const Bytes big_endian = {
+		static_cast<uint8_t>(count >> 24),
+		static_cast<uint8_t>(count >> 16),
+		static_cast<uint8_t>(count >> 8),
+		static_cast<uint8_t>(count),
+	};
+
+	overwrite(mp3, find_text(mp3, "Info") + 12, big_endian);
+	return mp3;
+}
+
 // Long enough that dr_mp3's buffer holds only a small part of it.
 static Bytes long_mp3(Bytes mp3)
 {
@@ -374,9 +387,43 @@ static void test_an_ape_tag_is_not_played()
 	}
 }
 
+static void check_byte_count(const size_t count, const bool is_right)
+{
+	const Bytes id3v1_name = {'T', 'A', 'G'};
+	Bytes in_tags(50, 0x55);
+
+	append(in_tags, with_tag_byte_count(count));
+	append(in_tags, ape_tag(Bytes(1000, 0x55)));
+	append(in_tags, id3v1_name);
+	in_tags.resize(in_tags.size() + 125, 0);
+
+	const Bytes untrimmed = decode(with_encoder_name(Bytes(9, 0)));
+
+	for (const Bytes &mp3 : {with_tag_byte_count(count), in_tags}) {
+		const auto stream = open_mp3(mp3);
+
+		EXPECT_EQ(stream->TotalFrames().has_value(), is_right);
+		EXPECT_TRUE(read_to_end(*stream, 1000) == (is_right ? decode(tagged_mp3()) : untrimmed));
+		EXPECT_EQ(stream->CountTotalFrames(), is_right ? signal_frames : frame_count(untrimmed));
+	}
+}
+
+static void test_a_tag_with_a_wrong_byte_count_trims_nothing()
+{
+	const size_t size = tagged_mp3().size();
+	const size_t tolerance = size / 100;
+
+	for (const size_t count : {size_t{0}, size - tolerance, size, size + tolerance})
+		check_byte_count(count, true);
+
+	for (const size_t count : {size_t{1}, size - tolerance - 1, size + tolerance + 1, size_t{0xffffffff}})
+		check_byte_count(count, false);
+}
+
 static void test_truncated_file_ends_where_its_audio_does()
 {
-	const Bytes mp3 = tagged_mp3();
+	// Without its byte count, the tag still counts for the shorter file.
+	const Bytes mp3 = with_tag_byte_count(0);
 	const Bytes whole = decode(mp3);
 
 	// The cut is inside an MP3 frame, which still takes up its time.
@@ -425,7 +472,7 @@ static void test_a_cut_last_mp3_frame_takes_up_its_time()
 
 static void test_every_truncation_ends_cleanly()
 {
-	const Bytes mp3 = tagged_mp3();
+	const Bytes mp3 = with_tag_byte_count(0);
 	const Bytes whole = decode(mp3);
 
 	for (size_t size = 0; size < 6 * mp3_frame_bytes; size += 7) {
@@ -639,6 +686,7 @@ int main()
 	test_short_tag_frame_is_not_played();
 	test_junk_before_the_tag_changes_nothing();
 	test_an_ape_tag_is_not_played();
+	test_a_tag_with_a_wrong_byte_count_trims_nothing();
 	test_truncated_file_ends_where_its_audio_does();
 	test_a_cut_last_mp3_frame_takes_up_its_time();
 	test_every_truncation_ends_cleanly();

@@ -3016,6 +3016,22 @@ static drmp3_uint32 drmp3_seek_next_frame(drmp3* pMP3)
 }
 #endif
 
+/* Local change: tells whether a tag's byte count is within 1% of the bytes from the tag frame to the end of the audio. 0 means it is not set. */
+static drmp3_bool32 drmp3__tag_size_matches(const drmp3* pMP3, drmp3_uint32 tagSize)
+{
+    drmp3_uint64 realSize;
+    drmp3_uint64 difference;
+
+    if (tagSize == 0 || pMP3->streamLength == DRMP3_UINT64_MAX) {
+        return DRMP3_TRUE;
+    }
+
+    realSize   = pMP3->streamLength - pMP3->streamStartOffset;
+    difference = (tagSize > realSize) ? tagSize - realSize : realSize - tagSize;
+
+    return difference <= realSize / 100;
+}
+
 static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drmp3_seek_proc onSeek, drmp3_tell_proc onTell, drmp3_meta_proc onMeta, void* pUserData, void* pUserDataMeta, const drmp3_allocation_callbacks* pAllocationCallbacks)
 {
     drmp3dec_frame_info firstFrameInfo;
@@ -3323,7 +3339,6 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                         }
 
                         bytes  = (drmp3_uint32)pTagData[0] << 24 | (drmp3_uint32)pTagData[1] << 16 | (drmp3_uint32)pTagData[2] << 8 | (drmp3_uint32)pTagData[3];
-                        (void)bytes;    /* <-- Just to silence a warning about `bytes` being assigned but unused. Want to leave this here in case I want to make use of it later. */
                         pTagData += 4;
                     }
 
@@ -3370,6 +3385,13 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                         
                         pMP3->delayInPCMFrames   = (drmp3_uint32)delayInPCMFrames;
                         pMP3->paddingInPCMFrames = (drmp3_uint32)paddingInPCMFrames;
+                    }
+
+                    /* Local change: the tag was written for other audio, or for more or less of it, so only its frame is dropped. */
+                    if (!drmp3__tag_size_matches(pMP3, bytes)) {
+                        pMP3->delayInPCMFrames   = 0;
+                        pMP3->paddingInPCMFrames = 0;
+                        detectedMP3FrameCount    = 0xFFFFFFFF;
                     }
 
                     /*
