@@ -412,6 +412,9 @@
     <ClCompile Include="..\..\Core\Sound\StreamSession.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\StreamWorker.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Sound\StreamedSound.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -803,6 +806,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\StreamSession.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\StreamWorker.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\StreamedSound.h">

@@ -229,6 +229,7 @@
     <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
     <ClCompile Include="..\..\Core\Sound\SoundStream.cpp" />
     <ClCompile Include="..\..\Core\Sound\StreamSession.cpp" />
+    <ClCompile Include="..\..\Core\Sound\StreamWorker.cpp" />
     <ClCompile Include="..\..\Core\Sound\StreamedSound.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavChunks.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavHeader.cpp" />
@@ -371,6 +372,7 @@
     <ClInclude Include="..\..\Core\Sound\SoundStream.h" />
     <ClInclude Include="..\..\Core\Sound\SoundVoice.h" />
     <ClInclude Include="..\..\Core\Sound\StreamSession.h" />
+    <ClInclude Include="..\..\Core\Sound\StreamWorker.h" />
     <ClInclude Include="..\..\Core\Sound\StreamedSound.h" />
     <ClInclude Include="..\..\Core\Sound\WavChunks.h" />
     <ClInclude Include="..\..\Core\Sound\WavHeader.h" />

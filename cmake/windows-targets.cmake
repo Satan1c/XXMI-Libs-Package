@@ -284,6 +284,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Sound/Sound.cpp"
   "Core/Sound/SoundStream.cpp"
   "Core/Sound/StreamSession.cpp"
+  "Core/Sound/StreamWorker.cpp"
   "Core/Sound/StreamedSound.cpp"
   "Core/Sound/WavChunks.cpp"
   "Core/Sound/WavHeader.cpp"
