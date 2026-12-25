@@ -20,6 +20,9 @@ public:
 	STDMETHOD(Close)(LPCVOID pData);
 };
 
+// The source name to give D3DCompile and MigotoIncludeHandler for the shader at this path.
+std::string ShaderSourceName(const std::wstring &path);
+
 void TimeoutHuntingBuffers();
 void ParseHuntingSection();
 void DumpUsage(const wchar_t *dir);

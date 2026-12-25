@@ -283,7 +283,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	// so that #include will work with a relative path from the shader itself.
 	// Later we could add a custom include handler to track dependencies,
 	// so that we can make reloading work better when using includes:
-	apath = xxmi::locale_narrow(wpath.c_str());
+	apath = ShaderSourceName(wpath);
 	{
 		MigotoIncludeHandler include_handler(apath.c_str());
 		hr = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), macros,

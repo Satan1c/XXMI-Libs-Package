@@ -449,6 +449,16 @@ STDMETHODIMP MigotoIncludeHandler::Close(LPCVOID pData)
 	return S_OK;
 }
 
+std::string ShaderSourceName(const std::wstring &path)
+{
+	// The standard include handler opens files by itself, so its name stays in the locale encoding:
+	if (G->shaders.recursive_include == -1)
+		return xxmi::locale_narrow(path.c_str());
+
+	// MigotoIncludeHandler decodes the directory as UTF-8, whatever the current locale is:
+	return to_utf8(path);
+}
+
 // Compile a new shader from  HLSL text input, and report on errors if any.
 // Return the binary blob of pCode to be activated with CreateVertexShader or CreatePixelShader.
 // If the timeStamp has not changed from when it was loaded, skip the recompile, and return false as not an  error, but skipped.  On actual errors, return true so that we bail out.
@@ -513,7 +523,7 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 		// so that #include will work with a relative path from the shader itself.
 		// Later we could add a custom include handler to track dependencies,
 		// so that we can make reloading work better when using includes:
-		const string apath = xxmi::locale_narrow(fullName.c_str());
+		const string apath = ShaderSourceName(fullName);
 		MigotoIncludeHandler include_handler(apath.c_str());
 		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
