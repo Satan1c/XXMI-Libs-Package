@@ -279,6 +279,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Overrides/Overrides.cpp"
   "Core/Hunting/HuntingActions.cpp"
   "Core/Sound/ByteSource.cpp"
+  "Core/Sound/Mp3Stream.cpp"
   "Core/Sound/Sound.cpp"
   "Core/Sound/WavHeader.cpp"
   "Core/Sound/WavStream.cpp"

@@ -1,0 +1,469 @@
+// tests/core/Mp3StreamTests.cpp
+#include "Core/Sound/Mp3Stream.h"
+#include "tests/support/SoundBytes.h"
+#include "tests/test_support.h"
+
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+
+using namespace xxmi::core;
+
+// The signal and the encoder settings are in tests/assets/sound/make_clicks.sh.
+static constexpr size_t signal_frames = 72000;
+static constexpr size_t click_interval = 12000;
+static constexpr size_t first_click = 6000;
+
+static constexpr size_t mp3_frame_samples = 1152;
+static constexpr size_t mp3_frame_bytes = 192;
+
+// 576 frames of encoder delay and the 529 of the decoder itself.
+static constexpr size_t delay_frames = 1105;
+
+// dr_mp3 fills a buffer of this size at once.
+static constexpr size_t mp3_buffer_bytes = 65536;
+
+// The ID3v1 and APE tags at the end and the ID3v2 header at the start.
+static constexpr size_t mp3_tag_probe_bytes = 3 + 32 + 10;
+
+static Bytes read_asset(const std::string &name)
+{
+	std::ifstream asset(std::string(XXMI_SOUND_ASSETS) + "/" + name, std::ios::binary);
+	Bytes bytes{std::istreambuf_iterator<char>(asset), std::istreambuf_iterator<char>()};
+
+	EXPECT_FALSE(bytes.empty());
+	return bytes;
+}
+
+static Bytes tagged_mp3()
+{
+	return read_asset("clicks_tagged.mp3");
+}
+
+static Bytes headerless_mp3()
+{
+	return read_asset("clicks_headerless.mp3");
+}
+
+static std::unique_ptr<SoundStream> open_mp3(const Bytes &mp3, ReadLog *log = nullptr)
+{
+	return open_bytes(OpenMp3Stream, mp3, log);
+}
+
+static std::string mp3_failure(const Bytes &mp3)
+{
+	return open_failure(OpenMp3Stream, mp3);
+}
+
+static Bytes decode(const Bytes &mp3)
+{
+	return read_to_end(*open_mp3(mp3), 1000);
+}
+
+static int16_t sample_at(const Bytes &pcm, const size_t frame)
+{
+	int16_t sample;
+	std::memcpy(&sample, &pcm[frame * sizeof(sample)], sizeof(sample));
+	return sample;
+}
+
+static size_t frame_count(const Bytes &pcm)
+{
+	return pcm.size() / sizeof(int16_t);
+}
+
+static size_t loudest_frame(const Bytes &pcm, const size_t begin, const size_t end)
+{
+	size_t loudest = begin;
+
+	for (size_t frame = begin; frame < end; frame++) {
+		if (std::abs(sample_at(pcm, frame)) > std::abs(sample_at(pcm, loudest)))
+			loudest = frame;
+	}
+
+	return loudest;
+}
+
+// Every click peaks where the signal has it, `shift` frames later.
+static void check_clicks(const Bytes &pcm, const size_t shift)
+{
+	for (size_t begin = shift; begin + click_interval <= shift + signal_frames; begin += click_interval)
+		EXPECT_EQ(loudest_frame(pcm, begin, begin + click_interval), begin + first_click);
+}
+
+static void overwrite(Bytes &bytes, const size_t offset, const Bytes &replacement)
+{
+	std::copy(replacement.begin(), replacement.end(), bytes.begin() + offset);
+}
+
+static size_t find_text(const Bytes &bytes, const std::string &text)
+{
+	const auto found = std::search(bytes.begin(), bytes.end(), text.begin(), text.end());
+
+	EXPECT_TRUE(found != bytes.end());
+	return static_cast<size_t>(found - bytes.begin());
+}
+
+static Bytes with_encoder_name(const Bytes &name)
+{
+	Bytes mp3 = tagged_mp3();
+	overwrite(mp3, find_text(mp3, "LAME"), name);
+	return mp3;
+}
+
+static Bytes with_tag_frame_count(const Bytes &count)
+{
+	Bytes mp3 = tagged_mp3();
+	overwrite(mp3, find_text(mp3, "Info") + 8, count);
+	return mp3;
+}
+
+// Long enough that dr_mp3's buffer holds only a small part of it.
+static Bytes long_mp3(Bytes mp3)
+{
+	const Bytes audio = headerless_mp3();
+
+	for (size_t i = 0; i < 40; i++)
+		append(mp3, audio);
+
+	return mp3;
+}
+
+static void test_format()
+{
+	const auto stream = open_mp3(tagged_mp3());
+
+	EXPECT_EQ(stream->Format().sample_rate, 48000u);
+	EXPECT_EQ(stream->Format().channels, 1);
+	EXPECT_EQ(stream->Format().bits_per_sample, 16);
+	EXPECT_FALSE(stream->Format().is_float);
+	EXPECT_EQ(stream->Format().BytesPerFrame(), 2u);
+}
+
+static void test_tagged_file_starts_and_ends_with_the_signal()
+{
+	const auto stream = open_mp3(tagged_mp3());
+	EXPECT_EQ(known_total(*stream), signal_frames);
+
+	const Bytes pcm = read_to_end(*stream, 1000);
+	EXPECT_EQ(frame_count(pcm), signal_frames);
+	check_clicks(pcm, 0);
+
+	EXPECT_TRUE(read_frames(*stream, 1000).empty());
+	EXPECT_EQ(stream->CountTotalFrames(), signal_frames);
+}
+
+static void test_read_size_does_not_change_the_samples()
+{
+	const Bytes whole = decode(tagged_mp3());
+
+	for (const size_t frames : {1, 383, 384, 385, 1152, 5000, 100000})
+		EXPECT_TRUE(read_to_end(*open_mp3(tagged_mp3()), frames) == whole);
+}
+
+static void check_seeks(const Bytes &mp3)
+{
+	const Bytes whole = decode(mp3);
+	const size_t total = frame_count(whole);
+	const auto stream = open_mp3(mp3);
+
+	// The step shares no factor with the 1152 frames of an MP3 frame, and the order goes back and forth.
+	for (size_t i = 0; i < 100; i++)
+		EXPECT_TRUE(seek_matches(*stream, whole, i * 104729 % total, 2000));
+
+	for (const size_t frame : {total - 1, size_t{0}, size_t{1}, total - 1000})
+		EXPECT_TRUE(seek_matches(*stream, whole, frame, 2000));
+}
+
+static void test_seeks_match_a_read_from_the_start()
+{
+	check_seeks(tagged_mp3());
+	check_seeks(headerless_mp3());
+	check_seeks(long_mp3(headerless_mp3()));
+}
+
+static void test_seek_past_the_end_stops_at_the_end()
+{
+	const Bytes whole = decode(tagged_mp3());
+	const auto stream = open_mp3(tagged_mp3());
+
+	EXPECT_TRUE(stream->SeekToFrame(signal_frames));
+	EXPECT_TRUE(read_frames(*stream, 1).empty());
+
+	EXPECT_FALSE(stream->SeekToFrame(signal_frames + 1));
+	EXPECT_TRUE(read_frames(*stream, 1).empty());
+	EXPECT_FALSE(stream->SeekToFrame(std::numeric_limits<uint64_t>::max()));
+	EXPECT_TRUE(read_frames(*stream, 1).empty());
+
+	EXPECT_TRUE(seek_matches(*stream, whole, 100, 2000));
+}
+
+static void test_seek_to_the_start_reads_nothing()
+{
+	const Bytes mp3 = long_mp3(headerless_mp3());
+	const Bytes start = read_frames(*open_mp3(mp3), 1000);
+	ReadLog log;
+	const auto stream = open_mp3(mp3, &log);
+
+	read_frames(*stream, 100000);
+	const size_t bytes_before = log.bytes_read;
+
+	EXPECT_TRUE(stream->SeekToFrame(0));
+	EXPECT_EQ(log.bytes_read, bytes_before);
+	EXPECT_TRUE(read_frames(*stream, 1000) == start);
+}
+
+static void test_headerless_file_has_no_total_until_counted()
+{
+	const auto stream = open_mp3(headerless_mp3());
+	EXPECT_FALSE(stream->TotalFrames().has_value());
+
+	const Bytes start = read_frames(*stream, 30000);
+	const size_t total = headerless_mp3().size() / mp3_frame_bytes * mp3_frame_samples;
+	EXPECT_EQ(stream->CountTotalFrames(), total);
+	EXPECT_EQ(known_total(*stream), total);
+
+	Bytes whole = start;
+	append(whole, read_to_end(*stream, 1000));
+	EXPECT_EQ(frame_count(whole), total);
+	EXPECT_TRUE(whole == decode(headerless_mp3()));
+
+	// Without a tag there is no telling how long the delay is.
+	check_clicks(whole, delay_frames);
+}
+
+static void test_only_an_empty_encoder_name_keeps_the_delay()
+{
+	const Bytes empty = decode(with_encoder_name(Bytes(9, 0)));
+	EXPECT_EQ(frame_count(empty), (tagged_mp3().size() / mp3_frame_bytes - 1) * mp3_frame_samples);
+	check_clicks(empty, delay_frames);
+
+	const Bytes unknown = decode(with_encoder_name({'G', 'O', 'G', 'O', '3', '.', '1', '3', ' '}));
+	EXPECT_EQ(frame_count(unknown), signal_frames);
+	check_clicks(unknown, 0);
+}
+
+// The tag frame shortened to 56 kbps, which is 168 bytes.
+// That leaves 27 bytes from the encoder name to its end, of which the delay and padding need 24.
+static Bytes short_tag_frame_mp3()
+{
+	constexpr size_t short_frame_bytes = 168;
+	Bytes mp3 = tagged_mp3();
+
+	EXPECT_EQ(mp3[2] >> 4, 5); // 64 kbps
+	mp3[2] = static_cast<uint8_t>((mp3[2] & 0x0f) | 4 << 4);
+
+	EXPECT_EQ(short_frame_bytes - find_text(mp3, "LAME"), 27u);
+	mp3.erase(mp3.begin() + short_frame_bytes, mp3.begin() + mp3_frame_bytes);
+
+	return mp3;
+}
+
+static void test_short_tag_frame_is_not_played()
+{
+	const auto stream = open_mp3(short_tag_frame_mp3());
+	EXPECT_EQ(known_total(*stream), signal_frames);
+	EXPECT_TRUE(read_to_end(*stream, 1000) == decode(tagged_mp3()));
+}
+
+static void test_truncated_file_ends_where_its_audio_does()
+{
+	const Bytes mp3 = tagged_mp3();
+	const Bytes whole = decode(mp3);
+
+	// The cut is inside an MP3 frame, which is dropped.
+	constexpr size_t whole_mp3_frames = 20;
+	const Bytes cut(mp3.begin(), mp3.begin() + (whole_mp3_frames + 1) * mp3_frame_bytes + 50);
+	constexpr size_t real_frames = whole_mp3_frames * mp3_frame_samples - delay_frames;
+
+	const auto stream = open_mp3(cut);
+	EXPECT_EQ(known_total(*stream), signal_frames);
+
+	const Bytes pcm = read_to_end(*stream, 1000);
+	EXPECT_EQ(frame_count(pcm), real_frames);
+	EXPECT_TRUE(std::equal(pcm.begin(), pcm.end(), whole.begin()));
+	EXPECT_TRUE(read_frames(*stream, 1).empty());
+
+	EXPECT_FALSE(stream->SeekToFrame(signal_frames - 1));
+	EXPECT_TRUE(read_frames(*stream, 1).empty());
+	EXPECT_TRUE(seek_matches(*stream, pcm, 10000, 2000));
+
+	EXPECT_EQ(stream->CountTotalFrames(), real_frames);
+	EXPECT_EQ(known_total(*stream), real_frames);
+}
+
+static void test_every_truncation_ends_cleanly()
+{
+	const Bytes mp3 = tagged_mp3();
+	const Bytes whole = decode(mp3);
+
+	for (size_t size = 0; size < 6 * mp3_frame_bytes; size += 7) {
+		const Bytes cut(mp3.begin(), mp3.begin() + size);
+		const std::string failure = mp3_failure(cut);
+
+		if (failure.empty()) {
+			const Bytes pcm = decode(cut);
+			EXPECT_FALSE(pcm.empty());
+			EXPECT_TRUE(std::equal(pcm.begin(), pcm.end(), whole.begin()));
+		} else {
+			EXPECT_TRUE(failure == "it holds no MP3 audio" || failure == "it holds no complete audio");
+		}
+	}
+
+	EXPECT_EQ(mp3_failure(Bytes(mp3.begin(), mp3.begin() + mp3_frame_bytes)), "it holds no complete audio");
+}
+
+static void test_tag_frame_count_is_not_trusted()
+{
+	const Bytes whole = decode(tagged_mp3());
+
+	const auto bogus = open_mp3(with_tag_frame_count({0xff, 0xff, 0xff, 0xfe}));
+	EXPECT_TRUE(known_total(*bogus) > signal_frames);
+	EXPECT_TRUE(seek_matches(*bogus, whole, 50000, 2000));
+	EXPECT_TRUE(bogus->CountTotalFrames() < signal_frames + 2 * mp3_frame_samples);
+
+	const auto unknown = open_mp3(with_tag_frame_count({0, 0, 0, 0}));
+	EXPECT_FALSE(unknown->TotalFrames().has_value());
+	const uint64_t counted = unknown->CountTotalFrames();
+	EXPECT_EQ(counted, frame_count(read_to_end(*unknown, 1000)));
+}
+
+// The same bytes on every run and with every compiler.
+static Bytes make_noise(const size_t size, uint32_t state)
+{
+	Bytes noise(size);
+
+	for (uint8_t &byte : noise) {
+		state = state * 1664525 + 1013904223;
+		byte = static_cast<uint8_t>(state >> 24);
+	}
+
+	return noise;
+}
+
+static void test_files_without_audio_are_refused()
+{
+	EXPECT_EQ(mp3_failure({}), "it holds no MP3 audio");
+	EXPECT_EQ(mp3_failure(Bytes(5, 0xff)), "it holds no MP3 audio");
+	EXPECT_EQ(mp3_failure(Bytes(100000, 0)), "it holds no MP3 audio");
+
+	// An ID3v2 tag that claims 256 MB.
+	EXPECT_EQ(mp3_failure({'I', 'D', '3', 4, 0, 0, 0x7f, 0x7f, 0x7f, 0x7f, 0, 0, 0, 0}), "it holds no MP3 audio");
+
+	ReadLog log;
+	EXPECT_EQ(failure_of([&] { open_mp3(Bytes(8 * 1024 * 1024, 0), &log); }), "it holds no MP3 audio in its first megabyte");
+	EXPECT_TRUE(log.bytes_read < 1024 * 1024 + 2 * mp3_buffer_bytes);
+}
+
+// A failure is fine, and so is less audio.
+// The sanitizers and the end of the test are what is checked.
+static void play_damaged(const Bytes &mp3)
+{
+	const std::string failure = failure_of([&] {
+		const auto stream = open_mp3(mp3);
+
+		read_to_end(*stream, 1000);
+		const bool reached = stream->SeekToFrame(30000);
+		EXPECT_TRUE(reached || read_frames(*stream, 1).empty());
+		EXPECT_TRUE(stream->CountTotalFrames() < 10 * signal_frames);
+	});
+
+	EXPECT_TRUE(failure.empty() || failure.rfind("it", 0) == 0);
+}
+
+static void test_damaged_files_do_no_harm()
+{
+	for (uint32_t seed = 0; seed < 50; seed++) {
+		const Bytes noise = make_noise(4000, seed);
+		play_damaged(noise);
+
+		Bytes replaced = tagged_mp3();
+		overwrite(replaced, seed * 160, Bytes(noise.begin(), noise.begin() + 1000));
+		play_damaged(replaced);
+
+		Bytes scattered = tagged_mp3();
+		for (size_t i = 0; i + 1 < noise.size(); i += 40)
+			scattered[(noise[i] << 8 | noise[i + 1]) % scattered.size()] = noise[i + 2];
+		play_damaged(scattered);
+	}
+}
+
+static void test_damage_in_the_middle_does_not_end_the_sound()
+{
+	Bytes mp3 = tagged_mp3();
+	overwrite(mp3, 20 * mp3_frame_bytes + 30, Bytes(500, 0));
+
+	EXPECT_TRUE(frame_count(decode(mp3)) > signal_frames - 8 * mp3_frame_samples);
+}
+
+static void test_format_change_is_reported()
+{
+	Bytes mp3 = headerless_mp3();
+
+	// Silent stereo frames: the channel mode is in the last byte of the frame header.
+	for (size_t offset = 30 * mp3_frame_bytes; offset < mp3.size(); offset += mp3_frame_bytes) {
+		mp3[offset + 3] &= 0x3f;
+		overwrite(mp3, offset + 4, Bytes(mp3_frame_bytes - 4, 0));
+	}
+
+	EXPECT_EQ(failure_of([&] { decode(mp3); }), "its audio format changes part way");
+}
+
+static void test_opening_reads_only_the_front()
+{
+	Bytes art = {'I', 'D', '3', 4, 0, 0, 0, 0x10, 0, 0}; // 256 KB of tag
+	art.resize(10 + 0x10 * 128 * 128, 0xff);
+
+	for (const Bytes &front : {Bytes(), tagged_mp3(), art}) {
+		ReadLog log;
+		open_mp3(long_mp3(front), &log);
+
+		EXPECT_TRUE(log.bytes_read <= mp3_buffer_bytes + mp3_tag_probe_bytes);
+	}
+}
+
+static void test_a_failed_read_is_not_the_end()
+{
+	ReadLog log;
+	const Bytes mp3 = long_mp3(headerless_mp3());
+	const auto stream = open_mp3(mp3, &log);
+	read_frames(*stream, 1000);
+
+	log.fail = true;
+	EXPECT_EQ(failure_of([&] { read_to_end(*stream, 1000); }), "it could not be read");
+	EXPECT_EQ(failure_of([&] { open_mp3(mp3, &log); }), "it could not be read");
+
+	// dr_mp3 now takes the sound for ended, so the failure must be thrown again.
+	log.fail = false;
+	EXPECT_EQ(failure_of([&] { read_frames(*stream, 1000); }), "it could not be read");
+
+	log.fail = false;
+	const auto seeking = open_mp3(mp3, &log);
+	log.fail = true;
+	EXPECT_EQ(failure_of([&] { (void)seeking->SeekToFrame(1000); }), "it could not be read");
+	EXPECT_EQ(failure_of([&] { seeking->CountTotalFrames(); }), "it could not be read");
+}
+
+int main()
+{
+	test_format();
+	test_tagged_file_starts_and_ends_with_the_signal();
+	test_read_size_does_not_change_the_samples();
+	test_seeks_match_a_read_from_the_start();
+	test_seek_past_the_end_stops_at_the_end();
+	test_seek_to_the_start_reads_nothing();
+	test_headerless_file_has_no_total_until_counted();
+	test_only_an_empty_encoder_name_keeps_the_delay();
+	test_short_tag_frame_is_not_played();
+	test_truncated_file_ends_where_its_audio_does();
+	test_every_truncation_ends_cleanly();
+	test_tag_frame_count_is_not_trusted();
+	test_files_without_audio_are_refused();
+	test_damaged_files_do_no_harm();
+	test_damage_in_the_middle_does_not_end_the_sound();
+	test_format_change_is_reported();
+	test_opening_reads_only_the_front();
+	test_a_failed_read_is_not_the_end();
+
+	return 0;
+}

@@ -206,6 +206,10 @@ xxmi_add_test(SoundDecoderTests
 xxmi_add_test(WavStreamTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavStreamTests.cpp
     LIBS xxmi_core)
+xxmi_add_test(Mp3StreamTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/Mp3StreamTests.cpp
+    LIBS xxmi_core)
+target_compile_definitions(Mp3StreamTests PRIVATE XXMI_SOUND_ASSETS="${CMAKE_SOURCE_DIR}/tests/assets/sound")
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)

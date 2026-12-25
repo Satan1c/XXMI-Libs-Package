@@ -397,6 +397,9 @@
     <ClCompile Include="..\..\Core\Sound\ByteSource.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\Mp3Stream.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Sound\Sound.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -761,6 +764,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\ByteSource.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\Mp3Stream.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\Sound.h">
