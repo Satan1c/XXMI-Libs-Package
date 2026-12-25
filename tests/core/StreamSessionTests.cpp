@@ -202,6 +202,61 @@ static void test_a_failing_read_names_the_sound_and_holds_the_clock()
 	check_nothing_is_open();
 }
 
+static void check_nothing_moves_while_the_failure_is_logged(Player &player, const double failed_at_ms)
+{
+	player.host.on_failure = [&player, failed_at_ms] {
+		EXPECT_TRUE(player.sound.Status() == SoundStatus::FAILED);
+		EXPECT_EQ(player.sound.PositionMs(), failed_at_ms);
+
+		EXPECT_EQ(player.voice->Play(350), size_t{0});
+		EXPECT_EQ(player.sound.PositionMs(), failed_at_ms);
+
+		// XAudio2 may still count the pass it was in when the voice was stopped.
+		player.voice->heard.resize(player.voice->heard.size() + 10);
+		EXPECT_EQ(player.sound.PositionMs(), failed_at_ms);
+	};
+
+	EXPECT_FALSE(player.Advance());
+
+	EXPECT_EQ(player.host.failures.size(), size_t{1});
+	EXPECT_TRUE(player.sound.Status() == SoundStatus::FAILED);
+	EXPECT_EQ(player.sound.PositionMs(), failed_at_ms);
+	check_nothing_is_open();
+}
+
+static void test_a_failure_stops_the_clock_before_it_is_logged()
+{
+	Player missing({.frames = 3000});
+	missing.host.on_open = [&] {
+		missing.voice->Play(600);
+		EXPECT_EQ(missing.sound.PositionMs(), -1200.0);
+		throw std::runtime_error("the file is gone");
+	};
+
+	missing.Play(-1800.0);
+	check_nothing_moves_while_the_failure_is_logged(missing, -1200.0);
+
+	Player unreadable({.frames = 5000, .failing_frame = 1100});
+	unreadable.PlayLoaded();
+	unreadable.voice->Play(300);
+	EXPECT_EQ(unreadable.sound.PositionMs(), 300.0);
+	check_nothing_moves_while_the_failure_is_logged(unreadable, 300.0);
+}
+
+static void test_a_stop_while_the_failure_is_logged_wins()
+{
+	Player player({.frames = 5000, .failing_frame = 1100});
+	player.host.on_failure = [&] { player.sound.Stop(); };
+	player.PlayLoaded();
+	player.voice->Play(300);
+
+	EXPECT_FALSE(player.Advance());
+
+	EXPECT_TRUE(player.session->Status() == SoundStatus::STOPPED);
+	EXPECT_EQ(player.session->PositionMs(), 0.0);
+	check_nothing_is_open();
+}
+
 static void test_a_load_that_fails_never_plays()
 {
 	Player unreadable({.frames = 5000, .failing_frame = 0});
@@ -260,6 +315,8 @@ int main()
 	test_a_stop_while_loading_starts_no_voice();
 	test_playing_again_restarts();
 	test_a_failing_read_names_the_sound_and_holds_the_clock();
+	test_a_failure_stops_the_clock_before_it_is_logged();
+	test_a_stop_while_the_failure_is_logged_wins();
 	test_a_load_that_fails_never_plays();
 	test_an_empty_sound_finishes();
 	test_the_length_is_in_whole_milliseconds();

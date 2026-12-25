@@ -89,9 +89,10 @@ SoundStatus StreamSession::LockedStatus() const
 }
 
 // The voice is not trusted to only count up, since a mod's clock must never jump back.
+// Nor to stand still once stopped: XAudio2 may finish the pass it is in, so a failed play keeps the count Fail took.
 void StreamSession::UpdateSamplesPlayed() const
 {
-	if (voice)
+	if (voice && status != SoundStatus::FAILED)
 		samples_played = std::max(samples_played, voice->SamplesPlayed());
 }
 
@@ -218,6 +219,7 @@ void StreamSession::SubmitNextBuffer(SoundVoice &target)
 }
 
 // False if the play was cancelled, so that nobody waits for it any more.
+// Silences the voice here, because its release has to wait until the failure is logged.
 bool StreamSession::Fail()
 {
 	const std::lock_guard held(mutex);
@@ -225,6 +227,11 @@ bool StreamSession::Fail()
 	if (status == SoundStatus::STOPPED)
 		return false;
 
+	if (voice)
+		voice->Stop();
+
+	// Before the status, which ends the updates.
+	UpdateSamplesPlayed();
 	status = SoundStatus::FAILED;
 	return true;
 }
