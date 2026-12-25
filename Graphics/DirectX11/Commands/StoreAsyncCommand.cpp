@@ -10,7 +10,7 @@ using Microsoft::WRL::ComPtr;
 
 void StoreAsyncCommand::run(xxmi::ExecutionContext &execution_context)
 {
-	CommandListState *state = &dynamic_cast<CommandListState &>(execution_context);
+	CommandListState *state = EnterD3D11Command(execution_context, keeps_binds);
 
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
