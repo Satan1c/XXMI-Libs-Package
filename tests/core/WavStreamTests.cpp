@@ -272,6 +272,96 @@ static void test_a_failed_read_is_not_the_end()
 	EXPECT_EQ(failure_of([&] { open_wav(wav, &log); }), "it could not be read");
 }
 
+static Bytes wsmp_content(const std::vector<LoopRegion> &loops, const uint32_t type)
+{
+	Bytes bytes;
+
+	put32(bytes, 20); // Header size
+	put32(bytes, 0);  // Unity note and fine tune
+	put32(bytes, 0);  // Gain
+	put32(bytes, 0);  // Options
+	put32(bytes, static_cast<uint32_t>(loops.size()));
+
+	for (const LoopRegion &loop : loops) {
+		put32(bytes, 16);
+		put32(bytes, type);
+		put32(bytes, loop.begin);
+		put32(bytes, loop.length);
+	}
+
+	return bytes;
+}
+
+static Bytes smpl_content(const std::vector<LoopRegion> &loops, const uint32_t type)
+{
+	Bytes bytes(28, 0);
+
+	put32(bytes, static_cast<uint32_t>(loops.size()));
+	put32(bytes, 0);
+
+	for (const LoopRegion &loop : loops) {
+		put32(bytes, 0); // Cue point
+		put32(bytes, type);
+		put32(bytes, loop.begin);
+		put32(bytes, loop.begin + loop.length - 1);
+		put32(bytes, 0); // Fraction
+		put32(bytes, 0); // Play count
+	}
+
+	return bytes;
+}
+
+static void check_loop_region(const std::vector<Bytes> &extra_chunks, const LoopRegion expected)
+{
+	const Bytes fmt = chunk("fmt ", fmt_content(pcm, 1, 16));
+	const Bytes data = chunk("data", make_samples(400));
+	std::vector<Bytes> before = extra_chunks;
+	std::vector<Bytes> after = {fmt, data};
+
+	before.insert(before.end(), {fmt, data});
+	after.insert(after.end(), extra_chunks.begin(), extra_chunks.end());
+
+	for (const auto &chunks : {before, after}) {
+		const LoopRegion region = open_wav(riff(chunks))->FileLoopRegion();
+
+		EXPECT_EQ(region.begin, expected.begin);
+		EXPECT_EQ(region.length, expected.length);
+	}
+}
+
+static void test_loop_regions()
+{
+	const Bytes smpl = chunk("smpl", smpl_content({{10, 50}, {1, 2}}, 0));
+	const Bytes wsmp = chunk("wsmp", wsmp_content({{20, 30}}, 0));
+
+	check_loop_region({}, {0, 0});
+	check_loop_region({smpl}, {10, 50});
+	check_loop_region({wsmp}, {20, 30});
+	check_loop_region({smpl, wsmp}, {20, 30});
+
+	// A release loop counts in wsmp, and a backward one in neither.
+	check_loop_region({chunk("wsmp", wsmp_content({{20, 30}}, 1))}, {20, 30});
+	check_loop_region({chunk("wsmp", wsmp_content({{20, 30}}, 2)), smpl}, {10, 50});
+	check_loop_region({chunk("smpl", smpl_content({{10, 50}}, 2))}, {0, 0});
+}
+
+static void test_damaged_loop_chunks_name_no_region()
+{
+	const Bytes smpl = smpl_content({{10, 50}}, 0);
+	const Bytes wsmp = wsmp_content({{20, 30}}, 0);
+
+	for (const size_t cut : {size_t{0}, size_t{12}, size_t{20}}) {
+		check_loop_region({chunk("smpl", Bytes(smpl.begin(), smpl.begin() + cut))}, {0, 0});
+		check_loop_region({chunk("wsmp", Bytes(wsmp.begin(), wsmp.begin() + cut))}, {0, 0});
+	}
+
+	const Bytes fmt = chunk("fmt ", fmt_content(pcm, 1, 16));
+	const Bytes data = chunk("data", make_samples(400));
+	const Bytes past_the_file = chunk("smpl", smpl, static_cast<uint32_t>(smpl.size() + 2));
+
+	EXPECT_EQ(open_wav(riff({fmt, data, past_the_file}))->FileLoopRegion().length, 0u);
+}
+
 int main()
 {
 	test_formats_pass_through();
@@ -285,6 +375,8 @@ int main()
 	test_other_codecs_are_refused();
 	test_opening_reads_only_headers();
 	test_a_failed_read_is_not_the_end();
+	test_loop_regions();
+	test_damaged_loop_chunks_name_no_region();
 
 	return 0;
 }

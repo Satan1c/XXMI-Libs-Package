@@ -2,26 +2,20 @@
 #include <algorithm>
 #include <stdexcept>
 #include <vector>
+#include "Core/Sound/WavChunks.h"
 #include "Core/Sound/WavHeader.h"
+#include "Core/Sound/WavLoopRegion.h"
 #include "Core/Text.h"
 
 namespace xxmi::core {
 
 namespace {
 
-// A crafted file could hold millions of empty chunks before its audio, each one a read.
-constexpr size_t max_wav_chunks = 1000;
-
 constexpr const char *convert_hint = " - convert it to 16-bit PCM";
-
-struct WavData {
-	uint64_t offset;
-	uint64_t bytes; // No more than the file holds, whatever the header says
-};
 
 struct WavLayout {
 	std::optional<WavFormat> format;
-	std::optional<WavData> data;
+	std::optional<WavChunk> data;
 };
 
 void check_riff_header(ByteSource &bytes)
@@ -36,7 +30,7 @@ void check_riff_header(ByteSource &bytes)
 		throw std::runtime_error("it is not a RIFF WAVE file" + narrow_low_bytes(DescribeDisguise(head)));
 }
 
-WavFormat read_fmt_chunk(ByteSource &bytes, const WavData &chunk)
+WavFormat read_fmt_chunk(ByteSource &bytes, const WavChunk &chunk)
 {
 	uint8_t content[extensible_fmt_size];
 	const size_t wanted = static_cast<size_t>(std::min<uint64_t>(chunk.bytes, sizeof(content)));
@@ -57,30 +51,22 @@ WavFormat read_fmt_chunk(ByteSource &bytes, const WavData &chunk)
 WavLayout find_wav_chunks(ByteSource &bytes)
 {
 	WavLayout layout;
-	uint64_t offset = riff_header_size;
+	WavChunkReader reader(bytes);
 
 	for (size_t chunks = 0; !layout.format || !layout.data; chunks++) {
-		uint8_t header[wav_chunk_header_size];
+		const std::optional<WavChunk> chunk = reader.Next();
 
-		if (bytes.ReadAt(offset, header, sizeof(header)) < sizeof(header))
+		if (!chunk)
 			break;
 
 		if (chunks == max_wav_chunks)
 			throw std::runtime_error("it has too many chunks before its audio");
 
-		const uint32_t id = read32(header);
-		const uint32_t size = read32(header + 4);
+		if (chunk->id == fourcc('d', 'a', 't', 'a') && !layout.data)
+			layout.data = chunk;
 
-		offset += sizeof(header);
-		const WavData content = {.offset = offset, .bytes = std::min<uint64_t>(size, bytes.Size() - offset)};
-
-		if (id == fourcc('d', 'a', 't', 'a') && !layout.data)
-			layout.data = content;
-
-		if (id == fourcc('f', 'm', 't', ' ') && !layout.format)
-			layout.format = read_fmt_chunk(bytes, content);
-
-		offset += static_cast<uint64_t>(size) + (size & 1);
+		if (chunk->id == fourcc('f', 'm', 't', ' ') && !layout.format)
+			layout.format = read_fmt_chunk(bytes, *chunk);
 	}
 
 	return layout;
@@ -121,7 +107,7 @@ void check_wav_format(const WavFormat &format)
 
 class WavStream final : public SoundStream {
 public:
-	WavStream(std::unique_ptr<ByteSource> source, const WavFormat &wav_format, const WavData &data) :
+	WavStream(std::unique_ptr<ByteSource> source, const WavFormat &wav_format, const WavChunk &data) :
 		bytes(std::move(source)),
 		format{
 			.sample_rate = wav_format.rate,
@@ -163,6 +149,11 @@ public:
 	{
 		position = std::min(frame, total_frames);
 		return frame <= total_frames;
+	}
+
+	LoopRegion FileLoopRegion() override
+	{
+		return FindWavLoopRegion(*bytes);
 	}
 
 private:

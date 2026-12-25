@@ -227,7 +227,9 @@
     <ClCompile Include="..\..\Core\Sound\Mp3Stream.cpp" />
     <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
     <ClCompile Include="..\..\Core\Sound\SoundStream.cpp" />
+    <ClCompile Include="..\..\Core\Sound\WavChunks.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavHeader.cpp" />
+    <ClCompile Include="..\..\Core\Sound\WavLoopRegion.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavStream.cpp" />
     <ClCompile Include="..\..\Core\Input\InputActions.cpp" />
     <ClCompile Include="..\..\Core\Overrides\Overrides.cpp" />
@@ -362,7 +364,9 @@
     <ClInclude Include="..\..\Core\Sound\Mp3Stream.h" />
     <ClInclude Include="..\..\Core\Sound\Sound.h" />
     <ClInclude Include="..\..\Core\Sound\SoundStream.h" />
+    <ClInclude Include="..\..\Core\Sound\WavChunks.h" />
     <ClInclude Include="..\..\Core\Sound\WavHeader.h" />
+    <ClInclude Include="..\..\Core\Sound\WavLoopRegion.h" />
     <ClInclude Include="..\..\Core\Sound\WavStream.h" />
     <ClInclude Include="..\..\Core\BoundSlots.h" />
     <ClInclude Include="..\..\Core\ResourceRegions.h" />

@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include "Core/Sound/Sound.h"
 
 namespace xxmi::core {
 
@@ -46,6 +47,13 @@ public:
 	// The next Read starts at exactly this frame.
 	// False if the sound ends before it, which leaves the stream at the end.
 	[[nodiscard]] virtual bool SeekToFrame(uint64_t frame) = 0;
+
+	// The part the file asks a looping play to repeat, or a length of 0 if it names none.
+	// Only a wav can, and its chunk may lie behind the audio, so opening does not look for it.
+	virtual LoopRegion FileLoopRegion()
+	{
+		return {};
+	}
 };
 
 // Picks the reader by the extension, and reads no more than the front of the file and any tags at its end.

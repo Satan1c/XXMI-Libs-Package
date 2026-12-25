@@ -52,7 +52,9 @@ add_library(xxmi_core STATIC
   Core/Sound/Mp3Stream.cpp
   Core/Sound/Sound.cpp
   Core/Sound/SoundStream.cpp
+  Core/Sound/WavChunks.cpp
   Core/Sound/WavHeader.cpp
+  Core/Sound/WavLoopRegion.cpp
   Core/Sound/WavStream.cpp
   ThirdPartyLibs/dr_libs/dr_mp3.cpp
   Core/Input/InputActions.cpp
