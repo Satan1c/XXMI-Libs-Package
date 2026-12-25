@@ -20,6 +20,9 @@ static constexpr size_t mp3_frame_bytes = 192;
 // 576 frames of encoder delay and the 529 of the decoder itself.
 static constexpr size_t delay_frames = 1105;
 
+// What the 64 MP3 frames of audio hold after the signal.
+static constexpr size_t padding_frames = 64 * mp3_frame_samples - delay_frames - signal_frames;
+
 // dr_mp3 fills a buffer of this size at once.
 static constexpr size_t mp3_buffer_bytes = 65536;
 
@@ -91,6 +94,23 @@ static void check_clicks(const Bytes &pcm, const size_t shift)
 		EXPECT_EQ(loudest_frame(pcm, begin, begin + click_interval), begin + first_click);
 }
 
+static bool starts_alike(const Bytes &pcm, const Bytes &whole, const size_t frames)
+{
+	const size_t bytes = frames * sizeof(int16_t);
+	return pcm.size() >= bytes && whole.size() >= bytes && std::equal(pcm.begin(), pcm.begin() + bytes, whole.begin());
+}
+
+static bool ends_alike(const Bytes &pcm, const Bytes &whole, const size_t frames)
+{
+	const size_t bytes = frames * sizeof(int16_t);
+	return pcm.size() >= bytes && whole.size() >= bytes && std::equal(pcm.end() - bytes, pcm.end(), whole.end() - bytes);
+}
+
+static bool is_silent(const Bytes &pcm, const size_t begin)
+{
+	return std::all_of(pcm.begin() + begin * sizeof(int16_t), pcm.end(), [](const uint8_t byte) { return !byte; });
+}
+
 static void overwrite(Bytes &bytes, const size_t offset, const Bytes &replacement)
 {
 	std::copy(replacement.begin(), replacement.end(), bytes.begin() + offset);
@@ -111,10 +131,40 @@ static Bytes with_encoder_name(const Bytes &name)
 	return mp3;
 }
 
+static Bytes with_encoder_tag(const Bytes &name, const uint16_t delay, const uint16_t padding)
+{
+	constexpr size_t delay_offset = 21;
+
+	// Two 12-bit fields.
+	const Bytes delay_and_padding = {
+		static_cast<uint8_t>(delay >> 4),
+		static_cast<uint8_t>(delay << 4 | padding >> 8),
+		static_cast<uint8_t>(padding),
+	};
+
+	Bytes mp3 = with_encoder_name(name);
+	overwrite(mp3, find_text(tagged_mp3(), "LAME") + delay_offset, delay_and_padding);
+
+	return mp3;
+}
+
 static Bytes with_tag_frame_count(const Bytes &count)
 {
 	Bytes mp3 = tagged_mp3();
 	overwrite(mp3, find_text(mp3, "Info") + 8, count);
+	return mp3;
+}
+
+static Bytes with_tag_byte_count(const size_t count, Bytes mp3 = tagged_mp3())
+{
+	const Bytes big_endian = {
+		static_cast<uint8_t>(count >> 24),
+		static_cast<uint8_t>(count >> 16),
+		static_cast<uint8_t>(count >> 8),
+		static_cast<uint8_t>(count),
+	};
+
+	overwrite(mp3, find_text(mp3, "Info") + 12, big_endian);
 	return mp3;
 }
 
@@ -232,7 +282,7 @@ static void test_headerless_file_has_no_total_until_counted()
 	check_clicks(whole, delay_frames);
 }
 
-static void test_only_an_empty_encoder_name_keeps_the_delay()
+static void test_an_empty_encoder_name_keeps_the_delay()
 {
 	const Bytes empty = decode(with_encoder_name(Bytes(9, 0)));
 	EXPECT_EQ(frame_count(empty), (tagged_mp3().size() / mp3_frame_bytes - 1) * mp3_frame_samples);
@@ -241,6 +291,37 @@ static void test_only_an_empty_encoder_name_keeps_the_delay()
 	const Bytes unknown = decode(with_encoder_name({'G', 'O', 'G', 'O', '3', '.', '1', '3', ' '}));
 	EXPECT_EQ(frame_count(unknown), signal_frames);
 	check_clicks(unknown, 0);
+}
+
+static void check_trim(const Bytes &mp3, const size_t start, const size_t end)
+{
+	const Bytes untrimmed = decode(with_encoder_name(Bytes(9, 0)));
+	const Bytes expected(untrimmed.begin() + start * sizeof(int16_t), untrimmed.end() - end * sizeof(int16_t));
+	const auto stream = open_mp3(mp3);
+
+	EXPECT_EQ(known_total(*stream), frame_count(expected));
+	EXPECT_TRUE(read_to_end(*stream, 1000) == expected);
+	EXPECT_EQ(stream->CountTotalFrames(), frame_count(expected));
+	EXPECT_TRUE(seek_matches(*stream, expected, 50000, 2000));
+}
+
+static void test_trim_follows_the_tag_as_in_bass()
+{
+	const Bytes lame = {'L', 'A', 'M', 'E'};
+	const Bytes unknown = {'A', 'B', 'C', 'D'};
+	const Bytes first_byte_zero = {0, 'A', 'M', 'E'};
+
+	for (const Bytes &name : {lame, unknown}) {
+		check_trim(with_encoder_tag(name, 0, 0), 0, 0);
+		check_trim(with_encoder_tag(name, 0, 1), 529, 0);
+		check_trim(with_encoder_tag(name, 0, 1000), 529, 471);
+		check_trim(with_encoder_tag(name, 1, 0), 530, 0);
+		check_trim(with_encoder_tag(name, 576, 0), 1105, 0);
+		check_trim(with_encoder_tag(name, 576, 528), 1105, 0);
+		check_trim(with_encoder_tag(name, 576, 530), 1105, 1);
+	}
+
+	check_trim(with_encoder_tag(first_byte_zero, 576, 1000), 0, 0);
 }
 
 // The tag frame shortened to 56 kbps, which is 168 bytes.
@@ -266,22 +347,158 @@ static void test_short_tag_frame_is_not_played()
 	EXPECT_TRUE(read_to_end(*stream, 1000) == decode(tagged_mp3()));
 }
 
+static void test_junk_before_the_tag_changes_nothing()
+{
+	const Bytes whole = decode(tagged_mp3());
+
+	for (const size_t size : {1, 300, 5000}) {
+		Bytes mp3(size, 0x55);
+		append(mp3, tagged_mp3());
+
+		EXPECT_EQ(known_total(*open_mp3(mp3)), signal_frames);
+		EXPECT_TRUE(decode(mp3) == whole);
+		check_seeks(mp3);
+	}
+}
+
+// LAME writes the tag at the same offset with and without a CRC.
+static void test_a_crc_does_not_move_the_tag()
+{
+	const Bytes whole = decode(tagged_mp3());
+	const size_t tag = find_text(tagged_mp3(), "Info");
+
+	Bytes mp3 = tagged_mp3();
+	mp3[1] &= 0xfe; // the protection bit
+	overwrite(mp3, 4, Bytes(tag - 4, 0xff));
+
+	EXPECT_EQ(known_total(*open_mp3(mp3)), signal_frames);
+	EXPECT_TRUE(decode(mp3) == whole);
+
+	// Behind the CRC and a whole side info it is no tag, so its frame plays.
+	mp3.insert(mp3.begin() + tag, 2, 0);
+	mp3.erase(mp3.begin() + mp3_frame_bytes, mp3.begin() + mp3_frame_bytes + 2);
+
+	EXPECT_FALSE(open_mp3(mp3)->TotalFrames().has_value());
+	EXPECT_EQ(frame_count(decode(mp3)), tagged_mp3().size() / mp3_frame_bytes * mp3_frame_samples);
+}
+
+static constexpr uint32_t ape_version = 2000;
+static constexpr uint32_t ape_has_header = 0x80000000;
+static constexpr size_t ape_header_bytes = 32;
+
+// The footer's size field counts the footer too.
+static Bytes ape_tag(const Bytes &body, const uint32_t version = ape_version, const uint32_t flags = 0)
+{
+	constexpr uint32_t footer_bytes = 32;
+	Bytes tag = body;
+
+	put_tag(tag, "APET");
+	put_tag(tag, "AGEX");
+	put32(tag, version);
+	put32(tag, static_cast<uint32_t>(body.size()) + footer_bytes);
+	put32(tag, 1);
+	put32(tag, flags);
+	tag.resize(body.size() + footer_bytes, 0);
+
+	return tag;
+}
+
+static void test_an_ape_tag_is_not_played()
+{
+	const Bytes mp3 = headerless_mp3();
+
+	// The body holds MP3 frames, which would play.
+	for (const size_t mp3_frames : {1, 3}) {
+		Bytes with_tag = mp3;
+		append(with_tag, ape_tag(Bytes(mp3.begin(), mp3.begin() + mp3_frames * mp3_frame_bytes)));
+
+		EXPECT_TRUE(decode(with_tag) == decode(mp3));
+	}
+}
+
+// The tag's byte count may be 1% off, so the audio is `bytes` long if both limits for that length are accepted.
+static void check_audio_size(const Bytes &tail, const size_t bytes)
+{
+	for (const size_t count : {bytes - bytes / 100, bytes + bytes / 100}) {
+		Bytes mp3 = with_tag_byte_count(count);
+		append(mp3, tail);
+
+		EXPECT_TRUE(open_mp3(mp3)->TotalFrames().has_value());
+	}
+}
+
+static void test_an_ape_tag_is_cut_as_in_bass()
+{
+	const size_t audio = tagged_mp3().size();
+	const Bytes body(1000, 0x55);
+	const Bytes header(ape_header_bytes, 0x55);
+
+	Bytes unannounced = header;
+	append(unannounced, ape_tag(body));
+
+	Bytes announced = header;
+	append(announced, ape_tag(body, ape_version, ape_has_header));
+
+	check_audio_size(ape_tag(body), audio);
+	check_audio_size(announced, audio);
+	check_audio_size(unannounced, audio + ape_header_bytes);
+	check_audio_size(ape_tag(body, ape_version, ape_has_header), audio - ape_header_bytes);
+
+	for (const Bytes &refused : {ape_tag(body, 1000), ape_tag(body, ape_version, 1 << 3)})
+		check_audio_size(refused, audio + refused.size());
+}
+
+static void check_byte_count(const size_t count, const bool is_right)
+{
+	const Bytes id3v1_name = {'T', 'A', 'G'};
+	Bytes in_tags(50, 0x55);
+
+	append(in_tags, with_tag_byte_count(count));
+	append(in_tags, ape_tag(Bytes(1000, 0x55)));
+	append(in_tags, id3v1_name);
+	in_tags.resize(in_tags.size() + 125, 0);
+
+	const Bytes untrimmed = decode(with_encoder_name(Bytes(9, 0)));
+
+	for (const Bytes &mp3 : {with_tag_byte_count(count), in_tags}) {
+		const auto stream = open_mp3(mp3);
+
+		EXPECT_EQ(stream->TotalFrames().has_value(), is_right);
+		EXPECT_TRUE(read_to_end(*stream, 1000) == (is_right ? decode(tagged_mp3()) : untrimmed));
+		EXPECT_EQ(stream->CountTotalFrames(), is_right ? signal_frames : frame_count(untrimmed));
+	}
+}
+
+static void test_a_tag_with_a_wrong_byte_count_trims_nothing()
+{
+	const size_t size = tagged_mp3().size();
+	const size_t tolerance = size / 100;
+
+	for (const size_t count : {size_t{0}, size - tolerance, size, size + tolerance})
+		check_byte_count(count, true);
+
+	for (const size_t count : {size_t{1}, size - tolerance - 1, size + tolerance + 1, size_t{0xffffffff}})
+		check_byte_count(count, false);
+}
+
 static void test_truncated_file_ends_where_its_audio_does()
 {
-	const Bytes mp3 = tagged_mp3();
+	// Without its byte count, the tag still counts for the shorter file.
+	const Bytes mp3 = with_tag_byte_count(0);
 	const Bytes whole = decode(mp3);
 
-	// The cut is inside an MP3 frame, which is dropped.
+	// The cut is inside an MP3 frame, which still takes up its time.
 	constexpr size_t whole_mp3_frames = 20;
 	const Bytes cut(mp3.begin(), mp3.begin() + (whole_mp3_frames + 1) * mp3_frame_bytes + 50);
-	constexpr size_t real_frames = whole_mp3_frames * mp3_frame_samples - delay_frames;
+	constexpr size_t intact_frames = whole_mp3_frames * mp3_frame_samples - delay_frames;
+	constexpr size_t real_frames = intact_frames + mp3_frame_samples - padding_frames;
 
 	const auto stream = open_mp3(cut);
 	EXPECT_EQ(known_total(*stream), signal_frames);
 
 	const Bytes pcm = read_to_end(*stream, 1000);
 	EXPECT_EQ(frame_count(pcm), real_frames);
-	EXPECT_TRUE(std::equal(pcm.begin(), pcm.end(), whole.begin()));
+	EXPECT_TRUE(starts_alike(pcm, whole, intact_frames));
 	EXPECT_TRUE(read_frames(*stream, 1).empty());
 
 	EXPECT_FALSE(stream->SeekToFrame(signal_frames - 1));
@@ -292,9 +509,31 @@ static void test_truncated_file_ends_where_its_audio_does()
 	EXPECT_EQ(known_total(*stream), real_frames);
 }
 
+static void test_a_cut_last_mp3_frame_takes_up_its_time()
+{
+	const Bytes mp3 = headerless_mp3();
+	const Bytes whole = decode(mp3);
+	const size_t last_offset = mp3.size() - mp3_frame_bytes;
+	const size_t frames_before = frame_count(whole) - mp3_frame_samples;
+
+	// A header is 4 bytes, and the side info after it 17.
+	for (const size_t kept : {1, 3, 4, 10, 20, 100}) {
+		const Bytes cut(mp3.begin(), mp3.begin() + last_offset + kept);
+		const Bytes pcm = decode(cut);
+
+		EXPECT_EQ(frame_count(pcm), frames_before + (kept < 4 ? 0 : mp3_frame_samples));
+		EXPECT_TRUE(starts_alike(pcm, whole, frames_before));
+
+		if (kept < 21)
+			EXPECT_TRUE(is_silent(pcm, frames_before));
+
+		check_seeks(cut);
+	}
+}
+
 static void test_every_truncation_ends_cleanly()
 {
-	const Bytes mp3 = tagged_mp3();
+	const Bytes mp3 = with_tag_byte_count(0);
 	const Bytes whole = decode(mp3);
 
 	for (size_t size = 0; size < 6 * mp3_frame_bytes; size += 7) {
@@ -303,8 +542,10 @@ static void test_every_truncation_ends_cleanly()
 
 		if (failure.empty()) {
 			const Bytes pcm = decode(cut);
+			const size_t intact_samples = (size / mp3_frame_bytes - 1) * mp3_frame_samples;
+
 			EXPECT_FALSE(pcm.empty());
-			EXPECT_TRUE(std::equal(pcm.begin(), pcm.end(), whole.begin()));
+			EXPECT_TRUE(starts_alike(pcm, whole, std::min(frame_count(pcm), intact_samples - std::min(intact_samples, delay_frames))));
 		} else {
 			EXPECT_TRUE(failure == "it holds no MP3 audio" || failure == "it holds no complete audio");
 		}
@@ -317,15 +558,50 @@ static void test_tag_frame_count_is_not_trusted()
 {
 	const Bytes whole = decode(tagged_mp3());
 
-	const auto bogus = open_mp3(with_tag_frame_count({0xff, 0xff, 0xff, 0xfe}));
-	EXPECT_TRUE(known_total(*bogus) > signal_frames);
-	EXPECT_TRUE(seek_matches(*bogus, whole, 50000, 2000));
-	EXPECT_TRUE(bogus->CountTotalFrames() < signal_frames + 2 * mp3_frame_samples);
+	for (const Bytes &count : {Bytes{0xff, 0xff, 0xff, 0xfe}, Bytes{0, 0, 0, 10}, Bytes{0, 0, 0, 0}}) {
+		const Bytes mp3 = with_tag_frame_count(count);
+		const auto stream = open_mp3(mp3);
 
-	const auto unknown = open_mp3(with_tag_frame_count({0, 0, 0, 0}));
-	EXPECT_FALSE(unknown->TotalFrames().has_value());
-	const uint64_t counted = unknown->CountTotalFrames();
-	EXPECT_EQ(counted, frame_count(read_to_end(*unknown, 1000)));
+		EXPECT_EQ(stream->TotalFrames().has_value(), count.back() != 0);
+		EXPECT_TRUE(read_to_end(*stream, 1000) == whole);
+		EXPECT_EQ(stream->CountTotalFrames(), signal_frames);
+		check_seeks(mp3);
+	}
+}
+
+static void test_a_tag_without_a_frame_count_still_trims_the_end()
+{
+	Bytes mp3 = tagged_mp3();
+	const size_t tag = find_text(mp3, "Info");
+
+	// The fields after it move up, and the room it leaves goes to the end of the frame.
+	mp3[tag + 7] &= 0xfe;
+	mp3.erase(mp3.begin() + tag + 8, mp3.begin() + tag + 12);
+	mp3.insert(mp3.begin() + mp3_frame_bytes - 4, 4, 0);
+
+	const auto stream = open_mp3(mp3);
+	EXPECT_FALSE(stream->TotalFrames().has_value());
+	EXPECT_TRUE(read_to_end(*stream, 1000) == decode(tagged_mp3()));
+	EXPECT_EQ(stream->CountTotalFrames(), signal_frames);
+}
+
+// The most a tag can hold: 4095 of padding, less the 529 of the decoder, spans several MP3 frames.
+static void test_long_padding_is_trimmed_from_the_real_end()
+{
+	constexpr size_t lost_mp3_frames = 30;
+	constexpr size_t trimmed_frames = 4095 - 529;
+
+	const Bytes whole = decode(headerless_mp3());
+	const Bytes mp3 = with_tag_byte_count(0, with_encoder_tag({'L', 'A', 'M', 'E'}, 576, 4095));
+
+	const Bytes cut(mp3.begin(), mp3.end() - lost_mp3_frames * mp3_frame_bytes);
+	const Bytes expected(whole.begin() + delay_frames * sizeof(int16_t),
+		whole.end() - (lost_mp3_frames * mp3_frame_samples + trimmed_frames) * sizeof(int16_t));
+
+	const auto stream = open_mp3(cut);
+	EXPECT_TRUE(read_to_end(*stream, 1000) == expected);
+	EXPECT_EQ(stream->CountTotalFrames(), frame_count(expected));
+	check_seeks(cut);
 }
 
 // The same bytes on every run and with every compiler.
@@ -396,6 +672,54 @@ static void test_damage_in_the_middle_does_not_end_the_sound()
 	EXPECT_TRUE(frame_count(decode(mp3)) > signal_frames - 8 * mp3_frame_samples);
 }
 
+static void test_damage_costs_the_mp3_frames_whose_header_it_hits()
+{
+	const Bytes whole = decode(headerless_mp3());
+	Bytes mp3 = headerless_mp3();
+
+	// From inside frame 20 to inside frame 22.
+	overwrite(mp3, 20 * mp3_frame_bytes + 100, Bytes(2 * mp3_frame_bytes, 0));
+
+	const Bytes pcm = decode(mp3);
+	EXPECT_EQ(frame_count(pcm), frame_count(whole) - 2 * mp3_frame_samples);
+	EXPECT_TRUE(starts_alike(pcm, whole, 20 * mp3_frame_samples));
+
+	check_seeks(mp3);
+	check_seeks(long_mp3(mp3));
+}
+
+static void test_mp3_frames_without_their_data_take_up_their_time()
+{
+	const Bytes mp3 = headerless_mp3();
+	const Bytes whole = decode(mp3);
+
+	// Only some MP3 frames have data in the ones before them, so every cut is tried.
+	for (size_t first = 1; first < 40; first++) {
+		const Bytes cut(mp3.begin() + first * mp3_frame_bytes, mp3.end());
+		const Bytes pcm = decode(cut);
+		const size_t total = frame_count(whole) - first * mp3_frame_samples;
+
+		EXPECT_EQ(frame_count(pcm), total);
+		EXPECT_TRUE(ends_alike(pcm, whole, total - 6 * mp3_frame_samples));
+	}
+
+	check_seeks(Bytes(mp3.begin() + 7 * mp3_frame_bytes, mp3.end()));
+}
+
+static void test_a_bad_side_info_takes_up_its_time()
+{
+	const Bytes whole = decode(headerless_mp3());
+	Bytes mp3 = headerless_mp3();
+
+	overwrite(mp3, 20 * mp3_frame_bytes + 4, Bytes(17, 0xff));
+
+	const Bytes pcm = decode(mp3);
+	EXPECT_EQ(frame_count(pcm), frame_count(whole));
+	EXPECT_TRUE(starts_alike(pcm, whole, 20 * mp3_frame_samples));
+
+	check_seeks(mp3);
+}
+
 static void test_format_change_is_reported()
 {
 	Bytes mp3 = headerless_mp3();
@@ -453,14 +777,26 @@ int main()
 	test_seek_past_the_end_stops_at_the_end();
 	test_seek_to_the_start_reads_nothing();
 	test_headerless_file_has_no_total_until_counted();
-	test_only_an_empty_encoder_name_keeps_the_delay();
+	test_an_empty_encoder_name_keeps_the_delay();
+	test_trim_follows_the_tag_as_in_bass();
 	test_short_tag_frame_is_not_played();
+	test_junk_before_the_tag_changes_nothing();
+	test_a_crc_does_not_move_the_tag();
+	test_an_ape_tag_is_not_played();
+	test_an_ape_tag_is_cut_as_in_bass();
+	test_a_tag_with_a_wrong_byte_count_trims_nothing();
 	test_truncated_file_ends_where_its_audio_does();
+	test_a_cut_last_mp3_frame_takes_up_its_time();
 	test_every_truncation_ends_cleanly();
 	test_tag_frame_count_is_not_trusted();
+	test_a_tag_without_a_frame_count_still_trims_the_end();
+	test_long_padding_is_trimmed_from_the_real_end();
 	test_files_without_audio_are_refused();
 	test_damaged_files_do_no_harm();
 	test_damage_in_the_middle_does_not_end_the_sound();
+	test_damage_costs_the_mp3_frames_whose_header_it_hits();
+	test_mp3_frames_without_their_data_take_up_their_time();
+	test_a_bad_side_info_takes_up_its_time();
 	test_format_change_is_reported();
 	test_opening_reads_only_the_front();
 	test_a_failed_read_is_not_the_end();

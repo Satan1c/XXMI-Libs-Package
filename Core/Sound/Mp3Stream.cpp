@@ -110,19 +110,23 @@ void check_mp3_frame_format(const drmp3 &decoder)
 		throw std::runtime_error("its audio format changes part way");
 }
 
-// Where dr_mp3 stops for the encoder's padding, counted with the delay.
-// Empty if it plays all there is.
-std::optional<uint64_t> padding_start(const drmp3 &decoder)
+uint64_t without_delay(const drmp3 &decoder, const uint64_t frames)
+{
+	return frames - std::min<uint64_t>(frames, decoder.delayInPCMFrames);
+}
+
+uint64_t without_delay_and_padding(const drmp3 &decoder, const uint64_t frames)
+{
+	return without_delay(decoder, frames - std::min<uint64_t>(frames, decoder.paddingInPCMFrames));
+}
+
+// Empty if the file has no tag, or one that cannot be right.
+std::optional<uint64_t> total_from_tag(const drmp3 &decoder)
 {
 	if (decoder.totalPCMFrameCount == DRMP3_UINT64_MAX || decoder.totalPCMFrameCount <= decoder.paddingInPCMFrames)
 		return std::nullopt;
 
-	return decoder.totalPCMFrameCount - decoder.paddingInPCMFrames;
-}
-
-uint64_t without_delay(const drmp3 &decoder, const uint64_t frames)
-{
-	return frames - std::min<uint64_t>(frames, decoder.delayInPCMFrames);
+	return without_delay_and_padding(decoder, decoder.totalPCMFrameCount);
 }
 
 class Mp3Stream final : public SoundStream {
@@ -143,9 +147,7 @@ public:
 
 		CheckFirstFrame();
 		input.readable_bytes = no_read_limit;
-
-		if (const auto end = padding_start(*decoder))
-			total_frames = without_delay(*decoder, *end);
+		total_frames = total_from_tag(*decoder);
 	}
 
 	[[nodiscard]] const SoundStreamFormat &Format() const override
@@ -161,9 +163,8 @@ public:
 	uint64_t CountTotalFrames() override
 	{
 		const uint64_t position = without_delay(*decoder, decoder->currentPCMFrame);
-		const uint64_t decoded_frames = CountDecodedFrames();
 
-		total_frames = without_delay(*decoder, std::min(decoded_frames, padding_start(*decoder).value_or(decoded_frames)));
+		total_frames = without_delay_and_padding(*decoder, CountDecodedFrames());
 
 		if (!SeekToFrame(position))
 			throw std::runtime_error("its position could not be restored");
