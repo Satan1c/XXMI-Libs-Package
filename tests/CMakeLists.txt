@@ -8,7 +8,9 @@
 # Test compile parity with the doc gate: same warning set, sanitizers ride
 # the compile flags (already global above via add_compile_options).
 add_library(xxmi_test_setup INTERFACE)
-target_compile_options(xxmi_test_setup INTERFACE -Wall -Wextra -Werror -g)
+if(NOT MSVC)
+    target_compile_options(xxmi_test_setup INTERFACE -Wall -Wextra -Werror -g)
+endif()
 
 function(xxmi_add_test name)
     cmake_parse_arguments(TEST "" "" "SOURCES;LIBS" ${ARGN})
