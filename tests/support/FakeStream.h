@@ -43,6 +43,7 @@ struct FakeFile {
 	std::optional<uint32_t> failing_frame = {};
 	xxmi::core::LoopRegion loop_region = {};
 	std::function<void()> on_read = {}; // Runs in every read, to act in the middle of a load
+	xxmi::core::SoundStreamFormat format = {.sample_rate = fake_rate, .channels = 1, .bits_per_sample = 32, .is_float = false}; // 4 bytes per frame
 };
 
 class FakeStream final : public xxmi::core::SoundStream {
@@ -61,10 +62,7 @@ public:
 
 	[[nodiscard]] const xxmi::core::SoundStreamFormat &Format() const override
 	{
-		static constexpr xxmi::core::SoundStreamFormat format = {
-			.sample_rate = fake_rate, .channels = 1, .bits_per_sample = 32, .is_float = false};
-
-		return format;
+		return file.format;
 	}
 
 	[[nodiscard]] std::optional<uint64_t> TotalFrames() const override

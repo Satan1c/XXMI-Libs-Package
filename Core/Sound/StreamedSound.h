@@ -48,9 +48,11 @@ private:
 	std::wstring name;
 	std::wstring path;
 	bool loop;
-	uint32_t sample_rate;
+	SoundStreamFormat format;
 	std::shared_ptr<StreamLength> length;
 	std::shared_ptr<StreamSession> session;
+
+	[[nodiscard]] double LoadingPositionMs(double start_ms) const;
 };
 
 }

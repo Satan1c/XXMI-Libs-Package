@@ -20,6 +20,8 @@ struct SoundStreamFormat {
 	{
 		return static_cast<uint32_t>(channels) * bits_per_sample / 8;
 	}
+
+	bool operator==(const SoundStreamFormat &) const = default;
 };
 
 // A sound file read in pieces.

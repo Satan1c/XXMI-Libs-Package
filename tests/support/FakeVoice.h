@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -136,12 +137,18 @@ struct FakeHost {
 	std::atomic<int> opens = 0;
 	std::vector<std::string> failures = {};
 	std::vector<double> starts_outside = {};
+	std::vector<double> silences_cut = {};
+	std::function<void()> on_open = {}; // Runs in every open, as long as a slow disk would take
 
 	[[nodiscard]] xxmi::core::StreamHost Host()
 	{
 		return {
 			.open = [this](const std::wstring &) {
 				opens++;
+
+				if (on_open)
+					on_open();
+
 				return std::make_unique<FakeStream>(file);
 			},
 			.report_failure = [this](const std::wstring &name, const char *reason) {
@@ -149,6 +156,9 @@ struct FakeHost {
 			},
 			.report_start_outside = [this](const std::wstring &, const double start_ms) {
 				starts_outside.push_back(start_ms);
+			},
+			.report_silence_cut = [this](const std::wstring &, const double start_ms) {
+				silences_cut.push_back(start_ms);
 			},
 		};
 	}

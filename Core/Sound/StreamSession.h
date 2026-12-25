@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "Core/Sound/PlayReader.h"
+#include "Core/Sound/SilentStart.h"
 #include "Core/Sound/SoundStatus.h"
 #include "Core/Sound/SoundStream.h"
 #include "Core/Sound/SoundVoice.h"
@@ -28,18 +29,21 @@ struct StreamHost {
 	std::function<std::unique_ptr<SoundStream>(const std::wstring &path)> open;
 	std::function<void(const std::wstring &sound_name, const char *reason)> report_failure;
 	std::function<void(const std::wstring &sound_name, double start_ms)> report_start_outside;
+	std::function<void(const std::wstring &sound_name, double start_ms)> report_silence_cut;
 };
 
 struct StreamPlay {
 	std::wstring sound_name;
 	std::wstring path;
+	SoundStreamFormat format; // As the file had it when the section was loaded
 	double start_ms;
-	double loading_position_ms; // 0 if start_ms is already known to lie outside the sound
+	double loading_position_ms; // start_ms cut to -max_silence_ms, or 0 if it is known to lie outside the sound
 	bool loop;
 	CreateSoundVoice create_voice;
 };
 
 // One play of a streamed sound, which owns the file, the buffers and the voice.
+// A negative start plays that much silence first, which begins before the file is opened.
 // The worker opens, feeds and releases them.
 // The other threads only ask and cancel, which waits for neither the disk nor the audio thread.
 class StreamSession {
@@ -63,10 +67,12 @@ private:
 	StreamPlay play;
 
 	// Only the worker uses these.
+	std::optional<SilentStart> silence;
 	std::optional<PlayReader> reader;
 	std::array<std::vector<uint8_t>, stream_buffer_count> buffers;
 	size_t buffer_frames = 0;
 	size_t next_buffer = 0;
+	uint64_t submitted_buffers = 0; // Without those of the silence
 
 	// Guards the rest, for a few instructions or one call to the voice at a time.
 	// Only the worker changes the voice pointer and all_submitted, so it reads them without the lock.
@@ -75,7 +81,8 @@ private:
 	SoundStatus status = SoundStatus::LOADING;
 	bool all_submitted = false;
 	double begin_ms;
-	uint32_t sample_rate = 0;
+	uint32_t sample_rate = 0; // 0 until the voice starts
+	uint64_t silence_frames = 0;
 	mutable uint64_t samples_played = 0;
 
 	[[nodiscard]] bool Active() const;
@@ -83,7 +90,11 @@ private:
 	void UpdateSamplesPlayed() const;
 
 	void Load(const StreamHost &host);
-	void StartVoice(std::unique_ptr<SoundVoice> loaded_voice);
+	void LoadBehindSilence(const StreamHost &host);
+	void StartSilence(const StreamHost &host);
+	void AllocateBuffers();
+	void StartVoice(std::unique_ptr<SoundVoice> loaded_voice, double start_ms, uint32_t rate);
+	[[nodiscard]] bool WantsBuffer() const;
 	void Refill();
 	void SubmitNextBuffer(SoundVoice &target);
 	bool Fail();
