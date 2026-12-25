@@ -403,6 +403,9 @@
     <ClCompile Include="..\..\Core\Sound\Sound.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\SoundStream.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Sound\WavHeader.cpp">
       <Filter>Core</Filter>
     </ClCompile>

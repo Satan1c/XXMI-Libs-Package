@@ -48,4 +48,8 @@ public:
 	[[nodiscard]] virtual bool SeekToFrame(uint64_t frame) = 0;
 };
 
+// Picks the reader by the extension, and reads no more than the front of the file and any tags at its end.
+// Throws a std::exception whose text says why, in words a mod author can act on.
+std::unique_ptr<SoundStream> OpenSoundStream(const std::wstring &path);
+
 }

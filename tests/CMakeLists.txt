@@ -209,7 +209,12 @@ xxmi_add_test(WavStreamTests
 xxmi_add_test(Mp3StreamTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/Mp3StreamTests.cpp
     LIBS xxmi_core)
-target_compile_definitions(Mp3StreamTests PRIVATE XXMI_SOUND_ASSETS="${CMAKE_SOURCE_DIR}/tests/assets/sound")
+xxmi_add_test(SoundStreamTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundStreamTests.cpp
+    LIBS xxmi_core)
+foreach(name Mp3StreamTests SoundStreamTests)
+    target_compile_definitions(${name} PRIVATE XXMI_SOUND_ASSETS="${CMAKE_SOURCE_DIR}/tests/assets/sound")
+endforeach()
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)
