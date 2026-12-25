@@ -97,6 +97,12 @@ static bool starts_alike(const Bytes &pcm, const Bytes &whole, const size_t fram
 	return pcm.size() >= bytes && whole.size() >= bytes && std::equal(pcm.begin(), pcm.begin() + bytes, whole.begin());
 }
 
+static bool ends_alike(const Bytes &pcm, const Bytes &whole, const size_t frames)
+{
+	const size_t bytes = frames * sizeof(int16_t);
+	return pcm.size() >= bytes && whole.size() >= bytes && std::equal(pcm.end() - bytes, pcm.end(), whole.end() - bytes);
+}
+
 static bool is_silent(const Bytes &pcm, const size_t begin)
 {
 	return std::all_of(pcm.begin() + begin * sizeof(int16_t), pcm.end(), [](const uint8_t byte) { return !byte; });
@@ -480,6 +486,54 @@ static void test_damage_in_the_middle_does_not_end_the_sound()
 	EXPECT_TRUE(frame_count(decode(mp3)) > signal_frames - 8 * mp3_frame_samples);
 }
 
+static void test_damage_costs_the_mp3_frames_whose_header_it_hits()
+{
+	const Bytes whole = decode(headerless_mp3());
+	Bytes mp3 = headerless_mp3();
+
+	// From inside frame 20 to inside frame 22.
+	overwrite(mp3, 20 * mp3_frame_bytes + 100, Bytes(2 * mp3_frame_bytes, 0));
+
+	const Bytes pcm = decode(mp3);
+	EXPECT_EQ(frame_count(pcm), frame_count(whole) - 2 * mp3_frame_samples);
+	EXPECT_TRUE(starts_alike(pcm, whole, 20 * mp3_frame_samples));
+
+	check_seeks(mp3);
+	check_seeks(long_mp3(mp3));
+}
+
+static void test_mp3_frames_without_their_data_take_up_their_time()
+{
+	const Bytes mp3 = headerless_mp3();
+	const Bytes whole = decode(mp3);
+
+	// Only some MP3 frames have data in the ones before them, so every cut is tried.
+	for (size_t first = 1; first < 40; first++) {
+		const Bytes cut(mp3.begin() + first * mp3_frame_bytes, mp3.end());
+		const Bytes pcm = decode(cut);
+		const size_t total = frame_count(whole) - first * mp3_frame_samples;
+
+		EXPECT_EQ(frame_count(pcm), total);
+		EXPECT_TRUE(ends_alike(pcm, whole, total - 6 * mp3_frame_samples));
+	}
+
+	check_seeks(Bytes(mp3.begin() + 7 * mp3_frame_bytes, mp3.end()));
+}
+
+static void test_a_bad_side_info_takes_up_its_time()
+{
+	const Bytes whole = decode(headerless_mp3());
+	Bytes mp3 = headerless_mp3();
+
+	overwrite(mp3, 20 * mp3_frame_bytes + 4, Bytes(17, 0xff));
+
+	const Bytes pcm = decode(mp3);
+	EXPECT_EQ(frame_count(pcm), frame_count(whole));
+	EXPECT_TRUE(starts_alike(pcm, whole, 20 * mp3_frame_samples));
+
+	check_seeks(mp3);
+}
+
 static void test_format_change_is_reported()
 {
 	Bytes mp3 = headerless_mp3();
@@ -547,6 +601,9 @@ int main()
 	test_files_without_audio_are_refused();
 	test_damaged_files_do_no_harm();
 	test_damage_in_the_middle_does_not_end_the_sound();
+	test_damage_costs_the_mp3_frames_whose_header_it_hits();
+	test_mp3_frames_without_their_data_take_up_their_time();
+	test_a_bad_side_info_takes_up_its_time();
 	test_format_change_is_reported();
 	test_opening_reads_only_the_front();
 	test_a_failed_read_is_not_the_end();

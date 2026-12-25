@@ -8,5 +8,7 @@
 //   Upstream drops the first 529 frames.
 // - An MP3 frame that the end of the file cuts off, or whose data cannot be right, takes up its time in silence.
 //   After damage, one header like the first one is enough to go on. Upstream drops such frames and wants several headers.
+// - An MP3 frame takes up its time if its data starts in lost frames, and only the channels that need them are silent.
+//   Upstream drops it.
 #define DR_MP3_IMPLEMENTATION
 #include "dr_mp3.h"

@@ -292,6 +292,7 @@ typedef struct
     drmp3_L3_gr_info gr_info[4];
     float grbuf[2][576], scf[40], syn[18 + 15][2*32];
     drmp3_uint8 ist_pos[2][39];
+    int missing_bits;   /* Local change: how much of the front of maindata is not there, as the frames holding it are lost. */
 } drmp3dec_scratch;
 
 typedef struct
@@ -1810,7 +1811,7 @@ static void drmp3_L3_imdct_gr(float *grbuf, float *overlap, unsigned block_type,
 
 static void drmp3_L3_save_reservoir(drmp3dec *h, drmp3dec_scratch *s)
 {
-    int pos = (s->bs.pos + 7)/8u;
+    int pos = DRMP3_MAX((s->bs.pos + 7)/8, s->missing_bits/8);
     int remains = s->bs.limit/8u - pos;
     if (remains > DRMP3_MAX_BITRESERVOIR_BYTES)
     {
@@ -1824,14 +1825,16 @@ static void drmp3_L3_save_reservoir(drmp3dec *h, drmp3dec_scratch *s)
     h->reserv = remains;
 }
 
-static int drmp3_L3_restore_reservoir(drmp3dec *h, drmp3_bs *bs, drmp3dec_scratch *s, int main_data_begin)
+static void drmp3_L3_restore_reservoir(drmp3dec *h, drmp3_bs *bs, drmp3dec_scratch *s, int main_data_begin)
 {
     int frame_bytes = (bs->limit - bs->pos)/8;
     int bytes_have = DRMP3_MIN(h->reserv, main_data_begin);
-    DRMP3_COPY_MEMORY(s->maindata, h->reserv_buf + DRMP3_MAX(0, h->reserv - main_data_begin), DRMP3_MIN(h->reserv, main_data_begin));
-    DRMP3_COPY_MEMORY(s->maindata + bytes_have, bs->buf + bs->pos/8, frame_bytes);
-    drmp3_bs_init(&s->bs, s->maindata, bytes_have + frame_bytes);
-    return h->reserv >= main_data_begin;
+    int bytes_missing = main_data_begin - bytes_have;
+    DRMP3_ZERO_MEMORY(s->maindata, bytes_missing);
+    DRMP3_COPY_MEMORY(s->maindata + bytes_missing, h->reserv_buf + DRMP3_MAX(0, h->reserv - main_data_begin), bytes_have);
+    DRMP3_COPY_MEMORY(s->maindata + main_data_begin, bs->buf + bs->pos/8, frame_bytes);
+    drmp3_bs_init(&s->bs, s->maindata, main_data_begin + frame_bytes);
+    s->missing_bits = bytes_missing*8;
 }
 
 static void drmp3_L3_decode(drmp3dec *h, drmp3dec_scratch *s, drmp3_L3_gr_info *gr_info, int nch)
@@ -1841,6 +1844,13 @@ static void drmp3_L3_decode(drmp3dec *h, drmp3dec_scratch *s, drmp3_L3_gr_info *
     for (ch = 0; ch < nch; ch++)
     {
         int layer3gr_limit = s->bs.pos + gr_info[ch].part_23_length;
+        /* Local change: a channel whose data starts in the missing part stays silent for this granule, as in BASS. */
+        if (s->bs.pos < s->missing_bits)
+        {
+            DRMP3_ZERO_MEMORY(s->ist_pos[ch], sizeof(s->ist_pos[ch]));
+            s->bs.pos = layer3gr_limit;
+            continue;
+        }
         drmp3_L3_decode_scalefactors(h->header, s->ist_pos[ch], &s->bs, gr_info + ch, s->scf, ch);
         drmp3_L3_huffman(s->grbuf[ch], &s->bs, gr_info + ch, s->scf, layer3gr_limit);
     }
@@ -2355,7 +2365,7 @@ static int drmp3dec_silence_frame(drmp3dec *dec, void *pcm, const drmp3dec_frame
 
 DRMP3_API int drmp3dec_decode_frame(drmp3dec *dec, const drmp3_uint8 *mp3, int mp3_bytes, void *pcm, drmp3dec_frame_info *info)
 {
-    int i = 0, igr, frame_size = 0, success = 1;
+    int i = 0, igr, frame_size = 0;
     const drmp3_uint8 *hdr;
     drmp3_bs bs_frame[1];
 
@@ -2410,8 +2420,8 @@ DRMP3_API int drmp3dec_decode_frame(drmp3dec *dec, const drmp3_uint8 *mp3, int m
             }
             return drmp3dec_silence_frame(dec, pcm, info);
         }
-        success = drmp3_L3_restore_reservoir(dec, bs_frame, &dec->scratch, main_data_begin);
-        if (success && pcm != NULL)
+        drmp3_L3_restore_reservoir(dec, bs_frame, &dec->scratch, main_data_begin);
+        if (pcm != NULL)
         {
             for (igr = 0; igr < (DRMP3_HDR_TEST_MPEG1(hdr) ? 2 : 1); igr++, pcm = DRMP3_OFFSET_PTR(pcm, sizeof(drmp3d_sample_t)*576*info->channels))
             {
@@ -2458,7 +2468,7 @@ DRMP3_API int drmp3dec_decode_frame(drmp3dec *dec, const drmp3_uint8 *mp3, int m
 #endif
     }
 
-    return success*drmp3_hdr_frame_samples(dec->header);
+    return drmp3_hdr_frame_samples(dec->header);
 }
 
 DRMP3_API void drmp3dec_f32_to_s16(const float *in, drmp3_int16 *out, size_t num_samples)
@@ -4594,7 +4604,9 @@ static drmp3_bool32 drmp3_seek_to_pcm_frame__seek_table(drmp3* pMP3, drmp3_uint6
 
         iMP3Frame += 1 + pMP3->mp3FramesSkipped;
 
-        if (pMP3->mp3FramesSkipped == 0) {
+        if (pMP3->decoder.scratch.missing_bits != 0) {
+            mp3FramesDecoded = 0;   /* Local change: a linear read can have the data that is missing here. */
+        } else if (pMP3->mp3FramesSkipped == 0) {
             mp3FramesDecoded += 1;
         } else {
             mp3FramesDecoded = 1;
