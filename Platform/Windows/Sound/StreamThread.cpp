@@ -1,0 +1,73 @@
+#include "Platform/Windows/Sound/StreamThread.h"
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <system_error>
+#include <thread>
+#include "Core/Logging/log.h"
+
+namespace SoundEngine {
+
+	static xxmi::core::StreamWorker *worker = nullptr;
+
+	void log_stream_failure(const std::wstring &sound_name, const char *reason)
+	{
+		LogOverlayW(LOG_NOTICE, L"Sound: cannot stream [%ls]: %hs\n", sound_name.c_str(), reason);
+	}
+
+	static void log_start_outside(const std::wstring &, const double start_ms)
+	{
+		LogInfo("Sound: start offset %g ms is outside the sound, playing from the start\n", start_ms);
+	}
+
+	// A FreeLibrary would otherwise unload the code the thread runs,
+	// and joining it from DllMain would wait forever under the loader lock.
+	static bool pin_module()
+	{
+		HMODULE pinned_module = nullptr;
+
+		if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+				reinterpret_cast<LPCWSTR>(&pin_module), &pinned_module))
+			return true;
+
+		LogInfo("Sound: cannot pin the module for streaming: %u\n", GetLastError());
+		return false;
+	}
+
+	static xxmi::core::StreamWorker *start_worker()
+	{
+		if (!pin_module())
+			return nullptr;
+
+		auto starting = std::make_unique<xxmi::core::StreamWorker>(xxmi::core::StreamHost{
+			.open = xxmi::core::OpenSoundStream,
+			.report_failure = log_stream_failure,
+			.report_start_outside = log_start_outside,
+		});
+
+		try {
+			std::thread([running = starting.get()] { running->Run(std::stop_token{}); }).detach();
+		} catch (const std::system_error &e) {
+			LogInfo("Sound: cannot start the streaming thread: %s\n", e.what());
+			return nullptr;
+		}
+
+		// Leaked on purpose: the process ends by killing the thread wherever it is,
+		// so its mutexes may be held forever, and its state must not be destroyed or locked after that.
+		return starting.release();
+	}
+
+	xxmi::core::StreamWorker *stream_worker()
+	{
+		if (!worker)
+			worker = start_worker();
+
+		return worker;
+	}
+
+	bool stream_worker_started()
+	{
+		return worker != nullptr;
+	}
+}

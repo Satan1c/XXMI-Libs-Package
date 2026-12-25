@@ -311,16 +311,39 @@ xxmi_add_test(SoundMathTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundMathTests.cpp)
 xxmi_add_test(WavDiagnosisTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavDiagnosisTests.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Sound/WavHeader.cpp)
 xxmi_add_test(SoundDecoderTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundDecoderTests.cpp
-            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp)
+            ${CMAKE_SOURCE_DIR}/Core/Sound/Sound.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Sound/WavHeader.cpp)
 xxmi_add_test(PoolVariableSnapshotTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableSnapshotTests.cpp)
 xxmi_add_test(UavCounterTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/UavCounterTests.cpp)
 xxmi_add_test(GameBindingTableTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GameBindingTableTests.cpp)
+xxmi_add_test(WavStreamTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavStreamTests.cpp
+    LIBS xxmi_core)
+xxmi_add_test(Mp3StreamTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/Mp3StreamTests.cpp
+    LIBS xxmi_core)
+xxmi_add_test(SoundStreamTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundStreamTests.cpp
+    LIBS xxmi_core)
+xxmi_add_test(PlayReaderTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PlayReaderTests.cpp
+    LIBS xxmi_core)
+xxmi_add_test(StreamSessionTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/StreamSessionTests.cpp
+    LIBS xxmi_core)
+xxmi_add_test(StreamWorkerTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/StreamWorkerTests.cpp
+    LIBS xxmi_core)
+foreach(name Mp3StreamTests SoundStreamTests)
+    target_compile_definitions(${name} PRIVATE XXMI_SOUND_ASSETS="${CMAKE_SOURCE_DIR}/tests/assets/sound")
+endforeach()
 xxmi_add_test(ParseInfraTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ParseInfraTests.cpp
     LIBS xxmi_script)

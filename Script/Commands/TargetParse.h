@@ -38,6 +38,7 @@ enum class SoundProperty {
 	POSITION,
 	LENGTH,
 	PLAYING,
+	STATUS, // A core::SoundStatus
 	SPEED,
 	VOLUME,
 };

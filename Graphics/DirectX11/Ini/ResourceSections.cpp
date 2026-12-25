@@ -198,10 +198,9 @@ static void ParseSoundSection(const wchar_t *section_name)
 	const float volume = GetClampedIniFloat(section_name, L"volume", 1.0f, 0.0f, SoundEngine::max_volume);
 	const float speed = GetClampedIniFloat(section_name, L"speed", 1.0f,
 			SoundEngine::min_speed, SoundEngine::max_speed);
-	const bool loop = GetIniBool(section_name, L"loop", false, nullptr);
-	const bool overlap = GetIniBool(section_name, L"overlap", false, nullptr);
+	const xxmi::SoundPlayOptions options = xxmi::ParseSoundPlayOptions(section_name, WarnIniParser);
 
-	SoundEngine::Declare(section_name, path, volume, speed, loop, overlap);
+	SoundEngine::Declare(section_name, path, volume, speed, options.loop, options.overlap, options.stream);
 }
 
 void ParseSoundSections()

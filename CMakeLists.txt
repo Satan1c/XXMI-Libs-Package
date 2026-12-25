@@ -49,10 +49,22 @@ add_library(xxmi_core STATIC
   Core/BoundSlots.cpp
   Core/ResourceRegions.cpp
   Core/FuzzyMatch.cpp
+  Core/Sound/ByteSource.cpp
+  Core/Sound/Mp3Stream.cpp
+  Core/Sound/PlayReader.cpp
   Core/Sound/Sound.cpp
   Core/FilterMatch.cpp
   Core/FilterPoolEntries.cpp
   Core/SlotMatch.cpp
+  Core/Sound/SoundStream.cpp
+  Core/Sound/StreamSession.cpp
+  Core/Sound/StreamWorker.cpp
+  Core/Sound/StreamedSound.cpp
+  Core/Sound/WavChunks.cpp
+  Core/Sound/WavHeader.cpp
+  Core/Sound/WavLoopRegion.cpp
+  Core/Sound/WavStream.cpp
+  ThirdPartyLibs/dr_libs/dr_mp3.cpp
   Core/Input/InputActions.cpp
   Core/Overrides/Overrides.cpp
   Core/Hunting/HuntingActions.cpp

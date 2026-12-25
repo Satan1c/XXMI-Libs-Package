@@ -112,6 +112,12 @@
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundFile.cpp">
       <Filter>Platform\Windows\Sound</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Platform\Windows\Sound\StreamThread.cpp">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Platform\Windows\Sound\StreamVoice.cpp">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -358,7 +364,6 @@
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Core\Sound\Sound.cpp" />
     <ClCompile Include="..\..\Core\FilterMatch.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -366,6 +371,42 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\SlotMatch.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\ByteSource.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\Mp3Stream.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\PlayReader.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\Sound.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\SoundStream.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\StreamSession.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\StreamWorker.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\StreamedSound.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\WavChunks.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\WavHeader.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\WavLoopRegion.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\WavStream.cpp">
       <Filter>Core</Filter>
     </ClCompile>
   </ItemGroup>
@@ -462,6 +503,12 @@
       <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundFile.h">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Platform\Windows\Sound\StreamThread.h">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Platform\Windows\Sound\StreamVoice.h">
       <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.h">
@@ -698,6 +745,15 @@
     <ClInclude Include="..\..\Core\FuzzyMatch.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\ByteSource.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\Mp3Stream.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\PlayReader.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Sound\Sound.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -708,6 +764,36 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\SlotMatch.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundStatus.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundStream.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundVoice.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\StreamSession.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\StreamWorker.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\StreamedSound.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\WavChunks.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\WavHeader.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\WavLoopRegion.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\WavStream.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\BoundSlots.h">

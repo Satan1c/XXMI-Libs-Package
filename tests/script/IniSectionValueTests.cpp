@@ -222,10 +222,45 @@ static void TestFilters()
 	EXPECT_TRUE(HasEvent(L"  match_format=R8G8B8A8_UNORM\n"));
 }
 
+static void TestSoundPlayOptions()
+{
+	Reset();
+	sections[L"SoundPlain"];
+	Add(L"SoundStream", L"stream", L"true");
+	Add(L"SoundStream", L"loop", L"1");
+	Add(L"SoundOverlap", L"overlap", L"true");
+	Add(L"SoundOverlap", L"stream", L"0");
+	Add(L"SoundBoth", L"stream", L"true");
+	Add(L"SoundBoth", L"overlap", L"true");
+
+	const SoundPlayOptions plain = ParseSoundPlayOptions(L"SoundPlain", Record);
+	EXPECT_FALSE(plain.loop);
+	EXPECT_FALSE(plain.overlap);
+	EXPECT_FALSE(plain.stream);
+
+	const SoundPlayOptions stream = ParseSoundPlayOptions(L"SoundStream", Record);
+	EXPECT_TRUE(stream.loop);
+	EXPECT_FALSE(stream.overlap);
+	EXPECT_TRUE(stream.stream);
+
+	const SoundPlayOptions overlap = ParseSoundPlayOptions(L"SoundOverlap", Record);
+	EXPECT_TRUE(overlap.overlap);
+	EXPECT_FALSE(overlap.stream);
+
+	const std::wstring warning = L"A streamed sound has one voice, so overlap is ignored\n - [SoundBoth]\n";
+	EXPECT_FALSE(HasEvent(warning));
+
+	const SoundPlayOptions both = ParseSoundPlayOptions(L"SoundBoth", Record);
+	EXPECT_FALSE(both.overlap);
+	EXPECT_TRUE(both.stream);
+	EXPECT_TRUE(HasEvent(warning));
+}
+
 int main()
 {
 	TestConstants();
 	TestShaderOverrides();
 	TestFilters();
+	TestSoundPlayOptions();
 	return 0;
 }

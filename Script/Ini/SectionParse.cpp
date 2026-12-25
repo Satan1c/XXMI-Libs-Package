@@ -477,6 +477,22 @@ void ParseShaderOverrideSections(IniSections &ini_sections, ShaderOverrideMap &o
 
 namespace xxmi {
 
+SoundPlayOptions ParseSoundPlayOptions(const wchar_t *section_name, void (*warn)(const std::wstring &message))
+{
+	SoundPlayOptions options = {
+		.loop = GetIniBool(section_name, L"loop", false, nullptr),
+		.overlap = GetIniBool(section_name, L"overlap", false, nullptr),
+		.stream = GetIniBool(section_name, L"stream", false, nullptr),
+	};
+
+	if (options.stream && options.overlap) {
+		warn(L"A streamed sound has one voice, so overlap is ignored\n - [" + std::wstring(section_name) + L"]\n");
+		options.overlap = false;
+	}
+
+	return options;
+}
+
 using std::wstring;
 
 namespace {

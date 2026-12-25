@@ -1,5 +1,7 @@
 #include "Platform/Windows/Sound/SoundEngine.h"
 #include "Platform/Windows/Sound/SoundFile.h"
+#include "Platform/Windows/Sound/StreamThread.h"
+#include "Platform/Windows/Sound/StreamVoice.h"
 #include "Core/Sound/Sound.h"
 #include <windows.h>
 #include <cstdint>
@@ -58,6 +60,8 @@ namespace SoundEngine {
 
 namespace SoundEngine {
 
+	using xxmi::core::SoundStatus;
+
 	// The lock over the engine, the sounds it loaded and the sections below.
 	// Which functions take it is laid out in the header;
 	// everything static here assumes it is already held.
@@ -73,6 +77,26 @@ namespace SoundEngine {
 	static std::unique_ptr<DirectX::AudioEngine> engine;
 	static std::unordered_map<std::wstring, std::unique_ptr<Sound>> sounds;
 	static std::unordered_map<std::wstring, std::unique_ptr<SoundSection>> sections;
+
+	// Destroyed before the three above, whose destructors must not run once the streaming thread has started:
+	// that thread pins the module, so this is the end of the process,
+	// which may have killed it while it held a lock they would wait for.
+	static struct LeakWithStreamingThread {
+		~LeakWithStreamingThread()
+		{
+			if (!stream_worker_started())
+				return;
+
+			for (auto &section : sections)
+				static_cast<void>(section.second.release());
+
+			for (auto &sound : sounds)
+				static_cast<void>(sound.second.release());
+
+			static_cast<void>(engine.release());
+		}
+	} leak_with_streaming_thread;
+
 	// Set once the engine has been asked for, whether or not it came up:
 	// a machine with no audio device must not be asked again every frame.
 	static bool attempted = false;
@@ -197,6 +221,7 @@ namespace SoundEngine {
 
 	// Counted before the reset, which destroys the old XAudio2 and its voices:
 	// a Track that sees the new count drops its voice without touching it.
+	// A streamed play is stopped instead, so that the worker lets the old XAudio2 go.
 	// The failure is logged once per outage, as the update retries until a reset succeeds.
 	static void reset_engine()
 	{
@@ -205,6 +230,9 @@ namespace SoundEngine {
 
 		engine_generation++;
 		QueryPerformanceCounter(&last_reset);
+
+		for (const auto &section : sections)
+			section.second->StopStream();
 
 		try {
 			if (engine->Reset()) {
@@ -261,9 +289,22 @@ namespace SoundEngine {
 			reset_engine();
 	}
 
-	SoundSection *Declare(const std::wstring &name, const std::wstring &path,
-			const float volume, const float speed, const bool loop, const bool overlap)
+	// Reads the front of the file only, and closes it again.
+	static std::unique_ptr<xxmi::core::StreamedSound> open_streamed(const std::wstring &name, const std::wstring &path, const bool loop)
 	{
+		try {
+			return std::make_unique<xxmi::core::StreamedSound>(name, path, loop, *xxmi::core::OpenSoundStream(path));
+		} catch (const std::exception &e) {
+			log_stream_failure(name, e.what());
+			return nullptr;
+		}
+	}
+
+	SoundSection *Declare(const std::wstring &name, const std::wstring &path,
+			const float volume, const float speed, const bool loop, const bool overlap, const bool stream)
+	{
+		std::unique_ptr<xxmi::core::StreamedSound> streamed = stream ? open_streamed(name, path, loop) : nullptr;
+
 		const std::lock_guard<std::mutex> held(lock());
 
 		const auto added = sections.emplace(key_of(name), std::make_unique<SoundSection>(name, path, volume, speed, loop, overlap));
@@ -272,7 +313,10 @@ namespace SoundEngine {
 		// The engine and the file are wanted now, while the ini is being read:
 		// a device opening and a file being read are a few ms either way,
 		// and the first play is inside a frame, where that is a hitch.
-		section->Preload();
+		if (stream)
+			section->PreloadStream(std::move(streamed));
+		else
+			section->Preload();
 
 		return section;
 	}
@@ -314,6 +358,23 @@ namespace SoundEngine {
 		return !!Loaded();
 	}
 
+	void SoundSection::PreloadStream(std::unique_ptr<xxmi::core::StreamedSound> opened)
+	{
+		streamed = std::move(opened);
+		load_failed = !streamed;
+
+		if (!streamed)
+			return;
+
+		get_engine();
+
+		if (streamed->LengthKnown())
+			return;
+
+		if (xxmi::core::StreamWorker *worker = stream_worker())
+			worker->CountFrames(streamed->CountRequest());
+	}
+
 	Sound *SoundSection::Loaded()
 	{
 		if (sound || load_failed)
@@ -328,6 +389,11 @@ namespace SoundEngine {
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
+		if (streamed) {
+			start_failed = !StartStream(start_ms);
+			return;
+		}
+
 		Sound *loaded = Loaded();
 		if (!loaded)
 			return;
@@ -339,19 +405,55 @@ namespace SoundEngine {
 			return;
 		}
 
-		if (!track.Start(loaded, loop, volume, speed, start_ms))
+		start_failed = !track.Start(loaded, loop, volume, speed, start_ms);
+		if (start_failed)
 			LogInfo("Sound: cannot play %S\n", name.c_str());
+	}
+
+	// False if there is no audio device or no worker to play it.
+	bool SoundSection::StartStream(const double start_ms)
+	{
+		const Microsoft::WRL::ComPtr<IXAudio2> audio = engine ? engine->GetInterface() : nullptr;
+		xxmi::core::StreamWorker *worker = audio ? stream_worker() : nullptr;
+
+		if (!worker) {
+			StopStream();
+			LogInfo("Sound: cannot play %S\n", name.c_str());
+			return false;
+		}
+
+		worker->Play(streamed->Play(start_ms,
+				[audio, volume = volume, speed = speed](const xxmi::core::SoundStreamFormat &format) {
+					return create_stream_voice(audio, format, volume, speed);
+				}));
+
+		return true;
+	}
+
+	void SoundSection::StopStream()
+	{
+		if (streamed)
+			streamed->Stop();
 	}
 
 	void SoundSection::Stop()
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
+		start_failed = false;
+		StopStream();
+
 		if (!overlap)
 			track.Stop();
 	}
 
 	bool SoundSection::Playing()
+	{
+		const SoundStatus status = Status();
+		return status == SoundStatus::LOADING || status == SoundStatus::PLAYING;
+	}
+
+	SoundStatus SoundSection::Status()
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
@@ -360,14 +462,20 @@ namespace SoundEngine {
 		// That count belongs to the file rather than to this section,
 		// so two sections naming one file answer for each other.
 		if (overlap)
-			return sound && sound->InUse();
+			return sound && sound->InUse() ? SoundStatus::PLAYING : SoundStatus::STOPPED;
 
-		return track.Playing();
+		if (load_failed || start_failed)
+			return SoundStatus::FAILED;
+
+		return streamed ? streamed->Status() : track.Status();
 	}
 
 	double SoundSection::PositionMs()
 	{
 		const std::lock_guard<std::mutex> held(lock());
+
+		if (streamed)
+			return streamed->PositionMs();
 
 		return overlap ? 0.0 : track.PositionMs();
 	}
@@ -375,6 +483,9 @@ namespace SoundEngine {
 	double SoundSection::LengthMs()
 	{
 		const std::lock_guard<std::mutex> held(lock());
+
+		if (streamed)
+			return streamed->LengthMs();
 
 		const Sound *loaded = Loaded();
 		return loaded ? static_cast<double>(loaded->Milliseconds()) : 0.0;
@@ -555,15 +666,15 @@ namespace SoundEngine {
 		started = false;
 	}
 
-	bool Track::Playing() const
+	SoundStatus Track::Status() const
 	{
 		XAUDIO2_VOICE_STATE voice_state;
 
 		if (!Live() || !started)
-			return false;
+			return SoundStatus::STOPPED;
 
 		voice->GetState(&voice_state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-		return voice_state.BuffersQueued > 0;
+		return voice_state.BuffersQueued > 0 ? SoundStatus::PLAYING : SoundStatus::FINISHED;
 	}
 
 	double Track::PositionMs() const
