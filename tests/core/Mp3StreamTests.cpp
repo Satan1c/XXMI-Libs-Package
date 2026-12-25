@@ -512,6 +512,39 @@ static void test_a_tag_with_a_wrong_byte_count_trims_nothing()
 		check_byte_count(count, false);
 }
 
+static void check_wrong_byte_counts(const std::string &encoder, const std::vector<size_t> &counts, const bool trims)
+{
+	const Bytes named = with_encoder_name(Bytes(encoder.begin(), encoder.end()));
+	const Bytes expected = decode(trims ? tagged_mp3() : with_encoder_name(Bytes(9, 0)));
+
+	for (const size_t count : counts) {
+		const auto stream = open_mp3(with_tag_byte_count(count, named));
+
+		EXPECT_FALSE(stream->TotalFrames().has_value());
+		EXPECT_TRUE(read_to_end(*stream, 1000) == expected);
+		EXPECT_EQ(stream->CountTotalFrames(), frame_count(expected));
+	}
+}
+
+// BASS compares the two sizes as signed 32-bit numbers, so far too large counts as too small.
+static void test_old_lame_versions_may_have_a_larger_byte_count()
+{
+	const size_t size = tagged_mp3().size();
+	const size_t tolerance = size / 100;
+	const std::vector<size_t> too_large = {size + tolerance + 1, size * 2, size + 0x7fffffff};
+	const std::vector<size_t> too_small = {1, size - tolerance - 1, size + 0x80000000, 0xffffffff};
+
+	for (const std::string encoder : {"LAME3.90.", "LAME3.92 ", "LAME3.97b", "LAME3.9", "LAME3.", "LAME3x 97"}) {
+		check_wrong_byte_counts(encoder, too_large, true);
+		check_wrong_byte_counts(encoder, too_small, false);
+	}
+
+	for (const std::string encoder : {"LAME3.98 ", "LAME3.98r", "LAME3.100", "LAME3. 98", "LAME4.0 ", "LAME2.97 ", "GOGO3.13 "}) {
+		check_wrong_byte_counts(encoder, too_large, false);
+		check_wrong_byte_counts(encoder, too_small, false);
+	}
+}
+
 static void test_truncated_file_ends_where_its_audio_does()
 {
 	// Without its byte count, the tag still counts for the shorter file.
@@ -837,6 +870,7 @@ int main()
 	test_an_ape_tag_is_not_played();
 	test_an_ape_tag_is_cut_as_in_bass();
 	test_a_tag_with_a_wrong_byte_count_trims_nothing();
+	test_old_lame_versions_may_have_a_larger_byte_count();
 	test_truncated_file_ends_where_its_audio_does();
 	test_a_cut_last_mp3_frame_takes_up_its_time();
 	test_every_truncation_ends_cleanly();

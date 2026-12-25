@@ -66,7 +66,11 @@ The rules below were measured against the output of BASS 2.4.18.3 with prescan o
    The encoder tag can run past the end of the frame too. Bytes past E (step 5) read as 0.
 5. Find E, the end of the audio. Start from the file size. If the 3 bytes at size - 128 are `TAG`, subtract 128. Then, if the 32 bytes that end at E hold an APE footer, subtract the APE tag size. The footer starts with `APETAGEX`, its version (bytes 8 to 11, little endian) is 2000, and flag bits 3 to 28 (flags in bytes 20 to 23) are clear. The tag size is the number in bytes 12 to 15, plus 32 if flag bit 31 is set. It is subtracted only if it is above 0 and less than the file size without the ID3v1 tag.
 6. R = E - T. R includes the tag frame.
-7. Size check: if the byte count is present and not 0, and it differs from R by more than floor(R / 100), nothing is trimmed.
+7. Size check: if the byte count is present and not 0, and it differs from R by more than floor(R / 100), nothing is trimmed. The exception is LAME 3 before 3.98, where a byte count from R + 1 to R + 2147483647 passes. An encoder tag is from such a version if both are true:
+   - Its first 5 bytes are `LAME3`. The byte at offset 5 can be anything.
+   - The number in the 9 bytes from offset 6 is below 98. Read it as C's `atoi` does: skip whitespace, take an optional sign, then the decimal digits up to the first other byte. Without digits it is 0.
+
+   So `LAME3.9`, `LAME3.92 ` and `LAME3.97b` are such versions, and `LAME3.98r`, `LAME3.100` and `LAME4.0` are not.
 8. If delay_raw and padding_raw are both 0, nothing is trimmed.
 9. Otherwise, delay = delay_raw + 529 and padding = max(0, padding_raw - 529).
    - Start: drop delay samples.
