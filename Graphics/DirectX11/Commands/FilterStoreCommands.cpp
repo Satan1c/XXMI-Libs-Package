@@ -3,8 +3,8 @@
 #include "Platform/Windows/Os/lock.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Core/Expressions/Expressions.h"
-#include "Core/Hash.h"
 #include "Core/ResourceRegions.h"
+#include "Core/Hash.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
 #include <DDSTextureLoader.h>
