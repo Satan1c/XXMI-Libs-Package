@@ -26,15 +26,15 @@ struct SoundStreamFormat {
 // A frame is one sample of every channel, and frame 0 is the first one after any encoder delay.
 // Every call that reads the file throws a std::exception if that fails, or if the audio format changes part way.
 // The text says why, and the stream is of no use afterwards.
-// Damaged MP3 frames are skipped, not reported.
+// Damaged or incomplete MP3 frames mostly play as silence and keep their time, and are not reported.
 class SoundStream {
 public:
 	virtual ~SoundStream() = default;
 
 	[[nodiscard]] virtual const SoundStreamFormat &Format() const = 0;
 
-	// Empty if the header does not give it.
-	// A truncated file ends before the number in its header.
+	// Empty if the header gives no number or the number does not fit the file.
+	// The header's own number can be too large or too small; CountTotalFrames gives the real one.
 	[[nodiscard]] virtual std::optional<uint64_t> TotalFrames() const = 0;
 
 	// Scans an MP3 to its real end, whatever its header says, and keeps the position.
