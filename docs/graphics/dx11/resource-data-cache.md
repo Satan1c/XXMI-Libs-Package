@@ -47,7 +47,7 @@ A custom resource is hashed from the copy its source held when it was assigned w
 
 ### Store
 
-Caching is optional for [`Store`](../../scripting/ini/commands/state.md#store). With a copy held, it reads the value from RAM with no stall. Without one, it reads through a staging buffer and stalls. `Store` does not create a copy.
+Caching is optional for [`Store`](../../scripting/ini/commands/state.md#store). With a copy held, it reads the value from RAM with no stall. Without one, it reads through a staging buffer and stalls. `Store` does not create a copy. [`store_async`](../../scripting/ini/commands/state.md#store_async) always reads from the GPU.
 
 A custom resource assigned with `ref` is the game's buffer itself, so `Store` uses that buffer's copy. A `copy` custom resource is a separate buffer, and `Store` always reads it from the GPU.
 

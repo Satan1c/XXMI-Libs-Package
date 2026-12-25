@@ -164,7 +164,7 @@ These forms give a warning at load time and the line is skipped:
 * `Pool[Filter.X] = copy ...` and every other copy option except `ref`.
 * A key filter without `match_hash` or `match_dhash`.
 * `Pool->Match(x)` as a destination, or on a pool of another type.
-* `$Pool->Match(x)` as a destination, also of `Store` or a compound assignment. The warning says to write `$Pool[Filter.Name] = value`.
+* `$Pool->Match(x)` as a destination, also of `Store`, `store_async` or a compound assignment. The warning says to write `$Pool[Filter.Name] = value`.
 * `$Pool` on its own, as a value or in `$Pool = 40`: it names no entry. `$Pool = null` removes every entry, like `Pool = null`.
 * `Pool`, `$Pool[Filter.X]` or `$Pool->Match(x)` assigned to a slot or resource. A resource is assigned with `Pool->Match(x)`.
 * `Pool[Filter.Name]->Match(x)` and `Pool[0]->Match(x)`: an entry is picked for a resource with `Pool->Match(x)`.
