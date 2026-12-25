@@ -82,6 +82,14 @@ void ParseResourceInitialData(CustomResourceDesc &resource, const wchar_t *secti
 
 namespace xxmi {
 
+struct SoundPlayOptions {
+	bool loop;
+	bool overlap;
+	bool stream; // Never with overlap
+};
+
+SoundPlayOptions ParseSoundPlayOptions(const wchar_t *section_name, void (*warn)(const std::wstring &message));
+
 using SectionFilenameResolver = std::wstring (*)(const wchar_t *section_name, const wchar_t *filename);
 
 std::wstring ResourceSectionId(const wchar_t *section_name, const wchar_t *suffix = nullptr);
