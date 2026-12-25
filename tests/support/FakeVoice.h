@@ -4,6 +4,7 @@
 
 #include "Core/Sound/SoundVoice.h"
 #include "Core/Sound/StreamSession.h"
+#include "Core/Text.h"
 #include "tests/support/FakeStream.h"
 
 #include <algorithm>
@@ -144,7 +145,7 @@ struct FakeHost {
 				return std::make_unique<FakeStream>(file);
 			},
 			.report_failure = [this](const std::wstring &name, const char *reason) {
-				failures.push_back(std::string(name.begin(), name.end()) + ": " + reason);
+				failures.push_back(xxmi::narrow_low_bytes(name) + ": " + reason);
 			},
 			.report_start_outside = [this](const std::wstring &, const double start_ms) {
 				starts_outside.push_back(start_ms);

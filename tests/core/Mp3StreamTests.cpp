@@ -347,6 +347,37 @@ static void test_short_tag_frame_is_not_played()
 	EXPECT_TRUE(read_to_end(*stream, 1000) == decode(tagged_mp3()));
 }
 
+// The tag starts in a frame of this size and goes on in the next one, whose header hides 4 of its bytes.
+static Bytes split_tag_mp3(const uint8_t bitrate_index, const size_t tag_frame_bytes)
+{
+	Bytes mp3 = with_tag_byte_count(0);
+	const Bytes header(mp3.begin(), mp3.begin() + 4);
+
+	mp3[2] = static_cast<uint8_t>((mp3[2] & 0x0f) | bitrate_index << 4);
+	overwrite(mp3, tag_frame_bytes, header);
+	mp3.insert(mp3.begin() + mp3_frame_bytes, tag_frame_bytes, 0);
+
+	return mp3;
+}
+
+static void check_split_tag(const Bytes &mp3)
+{
+	const Bytes whole = decode(tagged_mp3());
+	const auto stream = open_mp3(mp3);
+	const Bytes pcm = read_to_end(*stream, 1000);
+
+	// The second MP3 frame holds no audio of its own, so it plays as silence.
+	EXPECT_EQ(frame_count(pcm), signal_frames + mp3_frame_samples);
+	EXPECT_TRUE(ends_alike(pcm, whole, signal_frames));
+	EXPECT_EQ(stream->CountTotalFrames(), frame_count(pcm));
+}
+
+static void test_a_tag_may_go_on_past_its_frame()
+{
+	check_split_tag(split_tag_mp3(1, 96));  // ends in the seek table
+	check_split_tag(split_tag_mp3(3, 144)); // ends in the encoder tag
+}
+
 static void test_junk_before_the_tag_changes_nothing()
 {
 	const Bytes whole = decode(tagged_mp3());
@@ -604,6 +635,26 @@ static void test_long_padding_is_trimmed_from_the_real_end()
 	check_seeks(cut);
 }
 
+static void test_the_count_is_what_reading_returns_before_long_junk()
+{
+	constexpr size_t lookahead_bytes = 1024 * 1024;
+	const Bytes mp3 = with_tag_byte_count(0, with_encoder_tag({'L', 'A', 'M', 'E'}, 576, 4095));
+
+	// The end comes into reach only after part of the padding has played, or never.
+	for (const size_t junk : {lookahead_bytes - 300, lookahead_bytes + 1}) {
+		Bytes with_junk = mp3;
+		with_junk.resize(mp3.size() + junk, 0);
+
+		const auto stream = open_mp3(with_junk);
+		const uint64_t counted = stream->CountTotalFrames();
+		const size_t played = frame_count(read_to_end(*stream, 1000));
+
+		EXPECT_EQ(counted, played);
+		EXPECT_EQ(played == signal_frames + padding_frames, junk > lookahead_bytes);
+		EXPECT_TRUE(played > frame_count(decode(mp3)));
+	}
+}
+
 // The same bytes on every run and with every compiler.
 static Bytes make_noise(const size_t size, uint32_t state)
 {
@@ -780,6 +831,7 @@ int main()
 	test_an_empty_encoder_name_keeps_the_delay();
 	test_trim_follows_the_tag_as_in_bass();
 	test_short_tag_frame_is_not_played();
+	test_a_tag_may_go_on_past_its_frame();
 	test_junk_before_the_tag_changes_nothing();
 	test_a_crc_does_not_move_the_tag();
 	test_an_ape_tag_is_not_played();
@@ -791,6 +843,7 @@ int main()
 	test_tag_frame_count_is_not_trusted();
 	test_a_tag_without_a_frame_count_still_trims_the_end();
 	test_long_padding_is_trimmed_from_the_real_end();
+	test_the_count_is_what_reading_returns_before_long_junk();
 	test_files_without_audio_are_refused();
 	test_damaged_files_do_no_harm();
 	test_damage_in_the_middle_does_not_end_the_sound();
