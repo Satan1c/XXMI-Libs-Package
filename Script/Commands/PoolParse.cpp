@@ -282,7 +282,7 @@ bool IsPoolVariableToken(const wstring &token)
 	return token.ends_with(L']') && token.starts_with(L"$pool");
 }
 
-bool ReadDestination(ArgumentReader &args, const bool allow_range, StoreSpec &spec)
+bool ReadDestination(ArgumentReader &args, StoreSpec &spec)
 {
 	wstring token;
 
@@ -292,15 +292,15 @@ bool ReadDestination(ArgumentReader &args, const bool allow_range, StoreSpec &sp
 	if (!IsPoolVariableToken(token))
 		return args.GetVariable(spec.variable, false);
 
-	// A pool variable, e.g. `$PoolFoo[$index]`.
+	// A pool variable, e.g. `$PoolFoo[$index]`, or a range of them, e.g. `$PoolFoo[$first:$last]`.
 	spec.pool_variable.emplace();
 
-	return args.GetParsedTarget(&*spec.pool_variable, true, ArgumentReader::PeekMode::Token, true, allow_range);
+	return args.GetParsedTarget(&*spec.pool_variable, true, ArgumentReader::PeekMode::Token, true, true);
 }
 
-bool ReadArguments(ArgumentReader &args, const bool allow_range, StoreSpec &spec)
+bool ReadArguments(ArgumentReader &args, StoreSpec &spec)
 {
-	if (!ReadDestination(args, allow_range, spec) || !args.ConsumeSeparator(SeparatorMode::Comma))
+	if (!ReadDestination(args, spec) || !args.ConsumeSeparator(SeparatorMode::Comma))
 		return false;
 
 	if (!args.GetParsedTarget(&spec.source, true))
@@ -310,9 +310,9 @@ bool ReadArguments(ArgumentReader &args, const bool allow_range, StoreSpec &spec
 }
 
 // False when a part does not parse, with the error already reported.
-bool ReadStoreSpec(ArgumentReader &args, const wchar_t *section, const bool allow_range, StoreSpec &spec)
+bool ReadStoreSpec(ArgumentReader &args, const wchar_t *section, StoreSpec &spec)
 {
-	if (!ReadArguments(args, allow_range, spec))
+	if (!ReadArguments(args, spec))
 		return args.Fail();
 
 	if (!args.GetParsedExpression(&spec.offset))
@@ -340,7 +340,7 @@ bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring
 	ArgumentReader args(L"store", value, section, ini_namespace, lists.pre_list->scope, environment);
 	StoreSpec spec;
 
-	if (!ReadStoreSpec(args, section, false, spec))
+	if (!ReadStoreSpec(args, section, spec))
 		return false;
 
 	return AddCommandToList(environment, factory.CreateStore(std::move(spec)), PreListDefault(lists), section, key, &value);
@@ -352,7 +352,7 @@ bool ParseStoreAsyncCommand(const wchar_t *section, const wchar_t *key, const ws
 	ArgumentReader args(L"store_async", value, section, ini_namespace, lists.pre_list->scope, environment);
 	StoreSpec spec;
 
-	if (!ReadStoreSpec(args, section, true, spec))
+	if (!ReadStoreSpec(args, section, spec))
 		return false;
 
 	if (spec.pool_variable && IsWholePool(*spec.pool_variable)) {

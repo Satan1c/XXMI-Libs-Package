@@ -33,11 +33,6 @@ struct Fixture {
 	{
 		return ParseStoreAsyncCommand(section, L"store_async", value, &ini_namespace, {nullptr, nullptr, &pre, &post}, env, factory);
 	}
-
-	bool Store(const std::wstring &value)
-	{
-		return ParseStoreCommand(section, L"store", value, &ini_namespace, {nullptr, nullptr, &pre, &post}, env, factory);
-	}
 };
 
 }
@@ -126,15 +121,6 @@ static void TestRejectedArguments()
 	EXPECT_TRUE(test.factory.async_stores.empty());
 }
 
-static void TestStoreStillRejectsRanges()
-{
-	Fixture test;
-
-	EXPECT_FALSE(test.Store(L"$poolfoo[0:3], resourcebuf, 0"));
-	EXPECT_EQ(test.env.warnings.size(), 1u);
-	EXPECT_TRUE(test.factory.stores.empty());
-}
-
 int main()
 {
 	TestVariableTarget();
@@ -142,7 +128,6 @@ int main()
 	TestPoolRangeTarget();
 	TestRejectedTargets();
 	TestRejectedArguments();
-	TestStoreStillRejectsRanges();
 
 	return 0;
 }

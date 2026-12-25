@@ -269,8 +269,8 @@ struct RunCustomShaderSpec {
 
 namespace xxmi {
 
-// "store = $var, ResourceBuffer, offset": reads one value out of a buffer into a variable or a pool variable.
-// "store_async" takes the same arguments, and a pool variable range for as many consecutive values.
+// "store = $var, ResourceBuffer, offset": reads one value out of a buffer into a variable or a pool variable,
+// or as many consecutive values as a pool variable range holds. "store_async" takes the same arguments.
 struct StoreSpec {
 	std::wstring section;
 

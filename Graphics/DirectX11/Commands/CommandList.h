@@ -3,6 +3,7 @@
 #include "Graphics/DirectX11/D3D11Objects.h"
 #include <memory>
 #include <array>
+#include <span>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -1146,22 +1147,11 @@ public:
 
 	void run(xxmi::ExecutionContext &execution_context) override;
 
-	bool CalculateCopyRegion(
-		const D3D11_BUFFER_DESC& desc,
-		const UINT value_size,
-		UINT64 value_byte_offset,
-		UINT64* copy_offset,
-		UINT64* copy_size,
-		UINT* value_offset);
-	bool ReadValueFromGPU(
-		xxmi::d3d11::D3D11Context* context,
-		ID3D11DeviceContext* orig_context,
-		ID3D11Resource* src_resource,
-		UINT64 copy_offset,
-		UINT64 copy_size,
-		UINT value_offset,
-		float& value);
-	bool TryReadValueFromCache(ID3D11Resource* resource, UINT64 byte_offset, float& value);
+	void StoreRange(CommandListState* state, ID3D11Resource* src_resource);
+	void ReadValues(CommandListState* state, ID3D11Resource* src_resource, std::span<float> values);
+	void ReadValuesFromGPU(CommandListState* state, ID3D11Buffer* src_buffer, const D3D11_BUFFER_DESC& src_desc,
+		size_t byte_offset, std::span<float> values);
+	bool TryReadValuesFromCache(ID3D11Resource* resource, size_t byte_offset, std::span<float> values);
 	void SetOutputValue(CommandListState* state, float value);
 };
 

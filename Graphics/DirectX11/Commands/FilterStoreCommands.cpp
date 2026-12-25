@@ -4,6 +4,7 @@
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Core/Expressions/Expressions.h"
 #include "Core/Hash.h"
+#include "Core/ResourceRegions.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
 #include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
 #include <DDSTextureLoader.h>
@@ -13,6 +14,7 @@
 #include <cstdio>
 #include <memory>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -600,9 +602,6 @@ void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 {
 	CommandListState *state = &dynamic_cast<CommandListState &>(execution_context);
 
-	xxmi::d3d11::D3D11Context* context = state->mContext;
-	ID3D11DeviceContext* orig_context = state->mOrigContext1;
-
 	ResourceCopyInfo src_info;
 	ID3D11Resource* src_resource = src.GetResource(state, &src_info);
 	if (src_info.view)
@@ -614,177 +613,117 @@ void StoreCommand::run(xxmi::ExecutionContext &execution_context)
 		return;
 	}
 
+	if (WritesRange())
+	{
+		StoreRange(state, src_resource);
+	}
+	else
+	{
+		float value = 0.0f;
+		ReadValues(state, src_resource, { &value, 1 });
+		SetOutputValue(state, value);
+	}
+
+	src_resource->Release();
+}
+
+void StoreCommand::StoreRange(CommandListState* state, ID3D11Resource* src_resource)
+{
+	int first = 0;
+	unsigned value_count = 0;
+
+	if (!pool_var.ResolveRange(state, &first, &value_count))
+		return;
+
+	std::vector<float> values(value_count, 0.0f);
+	ReadValues(state, src_resource, values);
+
+	for (unsigned i = 0; i < value_count; i++)
+		RangeVariable(first, i)->fval = values[i];
+}
+
+// Values that cannot be read keep the 0 that the caller put there.
+void StoreCommand::ReadValues(CommandListState* state, ID3D11Resource* src_resource, std::span<float> values)
+{
 	// The store parser accepts a general resource target, but readback here needs the buffer descriptor API.
 	// A texture or non-buffer view resolved through GetResource must not be cast and queried as a buffer.
 	D3D11_RESOURCE_DIMENSION src_dim = D3D11_RESOURCE_DIMENSION_UNKNOWN;
 	src_resource->GetType(&src_dim);
 	if (src_dim != D3D11_RESOURCE_DIMENSION_BUFFER) {
 		LogInfo("StoreCommand: source resource is not a buffer (dimension %u)\n", static_cast<UINT>(src_dim));
-		SetOutputValue(state, 0.0f);
-		src_resource->Release();
 		return;
 	}
 
+	ID3D11Buffer* src_buffer = static_cast<ID3D11Buffer*>(src_resource);
 	D3D11_BUFFER_DESC src_desc = {};
-	static_cast<ID3D11Buffer*>(src_resource)->GetDesc(&src_desc);
+	src_buffer->GetDesc(&src_desc);
 
-	const UINT value_size = sizeof(float);
-	const UINT64 value_byte_offset = EvaluateByteOffset(state);
+	const UINT64 byte_offset = EvaluateByteOffset(state);
 
-	float value;
-
-	// Prefer reading requested value from the CPU-side cache whenever it is available.
-	if (TryReadValueFromCache(src_resource, value_byte_offset, value))
-	{
-		SetOutputValue(state, value);
-		src_resource->Release();
+	const std::span<float> readable = values.first(xxmi::readable_value_count(src_desc.ByteWidth, byte_offset, values.size()));
+	if (readable.empty())
 		return;
-	}
 
-	UINT64 copy_offset = 0;
-	UINT64 copy_size = 0;
-	UINT value_offset = 0;
-
-	// Calculate the GPU copy region required to retrieve the value.
-	if (!CalculateCopyRegion(src_desc, value_size, value_byte_offset, &copy_offset, &copy_size, &value_offset))
-	{
-		SetOutputValue(state, 0.0f);
-		src_resource->Release();
+	// Prefer reading requested values from the CPU-side cache whenever all of them are available.
+	if (TryReadValuesFromCache(src_resource, static_cast<size_t>(byte_offset), readable))
 		return;
-	}
 
-	// Make sure the complete source copy region is inside the buffer.
-	if (copy_offset > src_desc.ByteWidth || copy_size > src_desc.ByteWidth - copy_offset)
-	{
-		SetOutputValue(state, 0.0f);
-		src_resource->Release();
-		return;
-	}
-
-	// Fall back to GPU readback when the value is not available in the cache.
-	if (ReadValueFromGPU(context, orig_context, src_resource, copy_offset, copy_size, value_offset, value))
-	{
-		SetOutputValue(state, value);
-	}
-	else
-	{
-		SetOutputValue(state, 0.0f);
-	}
-
-	src_resource->Release();
+	ReadValuesFromGPU(state, src_buffer, src_desc, static_cast<size_t>(byte_offset), readable);
 }
 
-// Calculate the source copy region needed to retrieve a value from the buffer.
-bool StoreCommand::CalculateCopyRegion(
-	const D3D11_BUFFER_DESC& src_desc,
-	const UINT value_size,
-	UINT64 value_byte_offset,
-	UINT64* copy_offset,
-	UINT64* copy_size,
-	UINT* value_offset)
+// Read values from the source buffer through the CPU-readable staging buffer.
+void StoreCommand::ReadValuesFromGPU(CommandListState* state, ID3D11Buffer* src_buffer, const D3D11_BUFFER_DESC& src_desc,
+		const size_t byte_offset, std::span<float> values)
 {
-	const bool is_structured = (src_desc.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED) != 0;
-
-	if (!is_structured)
-	{
-		// Non-structured buffers have no structure-alignment restriction,
-		// so only the requested 4-byte value needs to be copied.
-		*copy_offset = value_byte_offset;
-		*copy_size = value_size;
-		*value_offset = 0;
-		return true;
-	}
-
-	const UINT stride = src_desc.StructureByteStride;
-
-	if (stride == 0)
-		return false;
-
-	// CopySubresourceRegion requires a structured-buffer copy region to contain complete structure elements.
-	// Find the first structure touched by the requested value.
-	const UINT64 first_struct_offset = (value_byte_offset / stride) * stride;
-
-	// The requested value occupies [value_byte_offset, value_end_offset).
-	const UINT64 value_end_offset = value_byte_offset + value_size;
-
-	// Round the end of the requested value up to a structure boundary.
-	// This allows the requested 4-byte value to span multiple structures when StructureByteStride is smaller than value_size.
-	const UINT64 copy_end_offset = ((value_end_offset + stride - 1) / stride) * stride;
-
-	// Copy whole structures, potentially more than one,
-	// while retaining the requested value's byte offset within the copied staging data.
-	*copy_offset = first_struct_offset;
-	*copy_size = copy_end_offset - first_struct_offset;
-	*value_offset = static_cast<UINT>(value_byte_offset - first_struct_offset);
-
-	return true;
-}
-
-// Read a value from the source buffer through the CPU-readable staging buffer.
-bool StoreCommand::ReadValueFromGPU(
-	xxmi::d3d11::D3D11Context* context,
-	ID3D11DeviceContext* orig_context,
-	ID3D11Resource* src_resource,
-	UINT64 copy_offset,
-	UINT64 copy_size,
-	UINT value_offset,
-	float& value)
-{
-	D3D11_BOX box = {};
-	box.left = static_cast<UINT>(copy_offset);
-	box.right = static_cast<UINT>(copy_offset + copy_size);
-	box.top = 0;
-	box.bottom = 1;
-	box.front = 0;
-	box.back = 1;
+	// A single value from a constant buffer has always been copied with a box; a range takes the whole buffer,
+	// because before feature level 11.1 a constant buffer cannot have one.
+	const bool whole_buffer = WritesRange() && (src_desc.BindFlags & D3D11_BIND_CONSTANT_BUFFER) != 0;
+	const UINT stride = src_desc.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED ? src_desc.StructureByteStride : 0;
+	const xxmi::CacheCopyRange copy = xxmi::widen_readback_range({ byte_offset, values.size_bytes() }, src_desc.ByteWidth, stride, whole_buffer);
 
 	// Acquire a cached staging buffer.
 	// Buffers are pooled by size and reused across calls to avoid repeated CreateBuffer() overhead.
 	//
 	// The staging buffer is always a linear CPU-readable buffer.
 	// It does not need to be structured even when the source buffer is structured.
-	//
-	// Its size is the complete copy region,
-	// which may contain multiple structures when the requested value crosses a structure boundary.
-	ID3D11Buffer* staging = context->GetReadbackBuffer(static_cast<UINT>(copy_size));
+	ID3D11Buffer* staging = state->mContext->GetReadbackBuffer(static_cast<UINT>(copy.size));
 
 	if (!staging)
 	{
 		LogInfo("StoreCommand: Failed to acquire readback buffer\n");
-		return false;
+		return;
 	}
 
 	// Copy the required source region into the CPU-readable staging buffer.
-	orig_context->CopySubresourceRegion(staging, 0, 0, 0, 0, src_resource, 0, &box);
+	const D3D11_BOX box = { static_cast<UINT>(copy.offset), 0, 0, static_cast<UINT>(copy.offset + copy.size), 1, 1 };
+	state->mOrigContext1->CopySubresourceRegion(staging, 0, 0, 0, 0, src_buffer, 0, whole_buffer ? nullptr : &box);
 
-	// Map the staging buffer so the requested value can be read by the CPU.
+	// Map the staging buffer so the requested values can be read by the CPU.
 	D3D11_MAPPED_SUBRESOURCE map = {};
 
-	const HRESULT hr = orig_context->Map(staging, 0, D3D11_MAP_READ, 0, &map);
+	const HRESULT hr = state->mOrigContext1->Map(staging, 0, D3D11_MAP_READ, 0, &map);
 
 	if (FAILED(hr))
 	{
 		LogInfo("StoreCommand: Map(D3D11_MAP_READ) failed (hr=0x%08X)\n", hr);
-		return false;
+		return;
 	}
 
-	// The staging buffer starts at copy_offset in the source resource.
-	// value_offset points from the beginning of the staging buffer to the requested 4-byte value.
-	const uint8_t* data = static_cast<const uint8_t*>(map.pData);
+	// The staging buffer starts at copy.offset in the source resource.
+	const uint8_t* data = static_cast<const uint8_t*>(map.pData) + (byte_offset - copy.offset);
 
-	// Read the value before Unmap(),
+	// Read the values before Unmap(),
 	// since the mapped pointer becomes invalid after the staging resource is unmapped.
-	memcpy(&value, data + value_offset, sizeof(float));
+	memcpy(values.data(), data, values.size_bytes());
 
-	orig_context->Unmap(staging, 0);
-
-	return true;
+	state->mOrigContext1->Unmap(staging, 0);
 }
 
-// Try to read the requested value directly from the CPU-side resource cache.
+// Try to read the requested values directly from the CPU-side resource cache.
 // Returns false when the resource has no cached snapshot or the requested range is not fully covered by it.
-bool StoreCommand::TryReadValueFromCache(ID3D11Resource* resource, UINT64 byte_offset, float& value)
+bool StoreCommand::TryReadValuesFromCache(ID3D11Resource* resource, const size_t byte_offset, std::span<float> values)
 {
+	// One lock for all values, so that they come from the same snapshot:
 	CriticalSectionGuard(&G->locks.mCriticalSection);
 
 	ResourceHandleInfo* handle_info = GetResourceHandleInfo(resource);
@@ -792,13 +731,13 @@ bool StoreCommand::TryReadValueFromCache(ID3D11Resource* resource, UINT64 byte_o
 	if (!handle_info ||
 		!handle_info->cached_data ||
 		byte_offset > handle_info->cached_data_size ||
-		sizeof(float) > handle_info->cached_data_size - byte_offset)
+		values.size_bytes() > handle_info->cached_data_size - byte_offset)
 	{
 		return false;
 	}
 
 	const uint8_t* cached_data = handle_info->GetCachedData();
-	memcpy(&value, cached_data + byte_offset, sizeof(float));
+	memcpy(values.data(), cached_data + byte_offset, values.size_bytes());
 
 	return true;
 }
