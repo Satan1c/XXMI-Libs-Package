@@ -3,11 +3,23 @@
 #include "Common/Utf8.h"
 #include "tests/test_support.h"
 
+#include <filesystem>
+
 using namespace xxmi;
 
 namespace {
 
 constexpr bool WIDE_IS_UTF16 = sizeof(wchar_t) == 2;
+
+std::wstring FourByteCharacter()
+{
+	return WIDE_IS_UTF16 ? std::wstring{static_cast<wchar_t>(0xD83D), static_cast<wchar_t>(0xDE00)} : std::wstring{static_cast<wchar_t>(0x1F600)};
+}
+
+std::wstring DecodeUtf8(const std::string &text)
+{
+	return std::filesystem::path(std::u8string(text.begin(), text.end())).wstring();
+}
 
 void TestAscii()
 {
@@ -25,14 +37,14 @@ void TestMultiByteCharacters()
 
 void TestFourByteCharacter()
 {
-	const std::wstring pair = WIDE_IS_UTF16 ? std::wstring{static_cast<wchar_t>(0xD83D), static_cast<wchar_t>(0xDE00)} : std::wstring{static_cast<wchar_t>(0x1F600)};
+	const std::wstring pair = FourByteCharacter();
 
 	EXPECT_TRUE(wide_to_utf8(pair) == "\xf0\x9f\x98\x80");
 }
 
 void TestDecodeAdvancesPastSurrogatePair()
 {
-	const std::wstring pair = WIDE_IS_UTF16 ? std::wstring{static_cast<wchar_t>(0xD83D), static_cast<wchar_t>(0xDE00)} : std::wstring{static_cast<wchar_t>(0x1F600)};
+	const std::wstring pair = FourByteCharacter();
 	std::size_t index = 0;
 
 	EXPECT_TRUE(utf8_detail::decode_code_point(pair, index) == 0x1F600);
@@ -56,6 +68,22 @@ void TestOutOfRangeCodePoint()
 		EXPECT_TRUE(wide_to_utf8(std::wstring{wchar_t(0x110000)}) == "\xef\xbf\xbd");
 }
 
+// MigotoIncludeHandler cuts the directory out of the encoded path and decodes it.
+void TestPathDirectoryRoundTrips()
+{
+	const std::wstring chinese = L"\x4E2D\x6587";
+	const std::wstring japanese = L"\x65E5\x672C\x8A9E";
+	const std::wstring accented = L"\x00E9t\x00E9";
+
+	for (const std::wstring &folder : { chinese, japanese, accented, FourByteCharacter() }) {
+		const std::wstring directory = L"C:\\Mods\\" + folder + L"\\";
+		const std::string name = wide_to_utf8(directory + L"main.hlsl");
+		const std::string encoded_directory = name.substr(0, name.find_last_of("\\/") + 1);
+
+		EXPECT_TRUE(DecodeUtf8(encoded_directory) == directory);
+	}
+}
+
 }
 
 int main()
@@ -66,6 +94,7 @@ int main()
 	TestDecodeAdvancesPastSurrogatePair();
 	TestLoneSurrogates();
 	TestOutOfRangeCodePoint();
+	TestPathDirectoryRoundTrips();
 
 	return 0;
 }
