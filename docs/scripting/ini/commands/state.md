@@ -89,6 +89,7 @@ The rules that differ from `Store`:
 - The value always comes from the GPU, also when `cache_resource_data` keeps a copy in RAM.
 - On a deferred context the command does nothing and logs a warning once per line, because such a context cannot read from the GPU.
 - Each line is one stream with room for 6 unfinished copies. A line that runs several times per frame fills them, and then skips copies until one finishes. Run it once per frame, and use a pool range instead of one line per value.
+- A line that two devices run in turn delivers nothing, because each switch drops the unfinished copies.
 
 To see which frame a result belongs to, let the shader write a frame number as one of the values. This continues the example above with an array of 17 values, where `measure.hlsl` copies `IniParams[0].x` into the last one:
 
