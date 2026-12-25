@@ -71,6 +71,7 @@ public:
 	std::unique_ptr<ScriptCommand> CreateLayoutElement(LayoutElementSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateDraw(DrawSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateStore(StoreSpec &&spec) override;
+	std::unique_ptr<ScriptCommand> CreateStoreAsync(StoreSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateClearView(ClearViewSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateRunCustomShader(RunCustomShaderSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateCheckTextureOverride(CheckTextureOverrideSpec &&spec) override;

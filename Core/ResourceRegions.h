@@ -111,6 +111,18 @@ inline CacheCopyRange widen_readback_range(const CacheCopyRange &range, const si
 	return { first, (end < byte_width ? end : byte_width) - first };
 }
 
+// How many of value_count consecutive floats at byte_offset are inside a buffer of byte_width bytes.
+// The offset is a scripted index times 4, so it can be above 32 bits.
+inline size_t readable_value_count(const size_t byte_width, const uint64_t byte_offset, const size_t value_count)
+{
+	if (byte_offset >= byte_width)
+		return 0;
+
+	const size_t rest = (byte_width - static_cast<size_t>(byte_offset)) / sizeof(float);
+
+	return rest < value_count ? rest : value_count;
+}
+
 }
 
 namespace xxmi {

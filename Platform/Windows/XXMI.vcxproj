@@ -92,6 +92,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceBindCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PoolCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SectionGates.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\StoreAsyncCommand.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceTargetCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundCommands.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundEngine.cpp" />
@@ -163,6 +164,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ContextResources.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11CustomResource.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ResourceCreation.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11CustomShader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderOverrides.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderReplacement.cpp" />
@@ -273,7 +275,9 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\profiling.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\GameBindings.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11ParseEnvironment.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\StoreAsyncCommand.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.h" />
     <ClInclude Include="..\..\Core\DecompilerSettings.h" />
@@ -308,6 +312,7 @@
     <ClInclude Include="..\..\Core\Containers.h" />
     <ClInclude Include="..\..\Common\EnumName.h" />
     <ClInclude Include="..\..\Core\ResourceRegions.h" />
+    <ClInclude Include="..\..\Core\ReadbackRing.h" />
     <ClInclude Include="..\..\Core\ShaderText.h" />
     <ClInclude Include="..\..\Core\Text.h" />
     <ClInclude Include="..\..\Core\ShaderCacheFormat.h" />

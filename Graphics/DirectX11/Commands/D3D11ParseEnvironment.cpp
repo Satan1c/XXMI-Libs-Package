@@ -4,6 +4,7 @@
 #include "Graphics/DirectX11/IniHandler.h"
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
+#include "Graphics/DirectX11/Commands/StoreAsyncCommand.h"
 #include "Core/Overrides/Overrides.h"
 #include "Graphics/DirectX11/Commands/SoundCommands.h"
 #include "Core/Logging/log.h"
@@ -465,11 +466,8 @@ std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateDraw(DrawSpec &&spec)
 	return operation;
 }
 
-std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateStore(StoreSpec &&spec)
+static void AdoptStoreArguments(StoreSpec &&spec, StoreCommandBase *operation)
 {
-	auto operation = std::make_unique<StoreCommand>();
-
-	operation->ini_section = std::move(spec.section);
 	operation->var = spec.variable;
 	operation->src.Adopt(std::move(spec.source));
 
@@ -478,6 +476,23 @@ std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateStore(StoreSpec &&spec
 
 	// Only CommandListExpressions come out of the D3D11 environment.
 	operation->offset_expression.reset(static_cast<CommandListExpression *>(spec.offset.release()));
+}
+
+std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateStore(StoreSpec &&spec)
+{
+	auto operation = std::make_unique<StoreCommand>();
+
+	operation->ini_section = std::move(spec.section);
+	AdoptStoreArguments(std::move(spec), operation.get());
+
+	return operation;
+}
+
+std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateStoreAsync(StoreSpec &&spec)
+{
+	auto operation = std::make_unique<StoreAsyncCommand>();
+
+	AdoptStoreArguments(std::move(spec), operation.get());
 
 	return operation;
 }

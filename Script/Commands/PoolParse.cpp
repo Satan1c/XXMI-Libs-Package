@@ -426,38 +426,27 @@ bool ReadDestination(ArgumentReader &args, StoreSpec &spec)
 	if (!NamesPoolVariable(token))
 		return args.GetVariable(spec.variable, false);
 
-	// A pool variable, e.g. `$PoolFoo[$index]`.
+	// A pool variable, e.g. `$PoolFoo[$index]`, or a range of them, e.g. `$PoolFoo[$first:$last]`.
 	spec.pool_variable.emplace();
 
 	// A match cannot be written to: parsed as a destination, it is rejected with the form to use.
 	const bool is_match = !token.ends_with(L']');
 
-	return args.GetParsedTarget(&*spec.pool_variable, !is_match);
+	return args.GetParsedTarget(&*spec.pool_variable, !is_match, ArgumentReader::PeekMode::Token, true, true);
 }
 
-bool ReadArguments(ArgumentReader &args, ParseEnvironment &environment, StoreSpec &spec)
+bool ReadArguments(ArgumentReader &args, StoreSpec &spec)
 {
 	if (!ReadDestination(args, spec) || !args.ConsumeSeparator(SeparatorMode::Comma))
 		return false;
 
-	if (!args.GetParsedTarget(&spec.source, true))
-		return false;
-
-	// Without a cached copy of its source, store falls back to a GPU readback.
-	environment.NoteCacheReadTarget(spec.source.spec);
-
-	return args.ConsumeSeparator(SeparatorMode::Comma);
+	return args.GetParsedTarget(&spec.source, true) && args.ConsumeSeparator(SeparatorMode::Comma);
 }
 
-}
-
-bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
-		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory)
+// False when a part does not parse, with the error already reported.
+bool ReadStoreSpec(ArgumentReader &args, const wchar_t *section, StoreSpec &spec)
 {
-	ArgumentReader args(L"store", value, section, ini_namespace, lists.pre_list->scope, environment);
-	StoreSpec spec;
-
-	if (!ReadArguments(args, environment, spec))
+	if (!ReadArguments(args, spec))
 		return args.Fail();
 
 	if (!args.GetParsedExpression(&spec.offset))
@@ -468,7 +457,47 @@ bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring
 
 	spec.section = section;
 
+	return true;
+}
+
+// `$PoolFoo[]` names every variable of the pool, but not how many values to read.
+bool IsWholePool(const ParsedResourceTarget &target)
+{
+	return target.spec.type == ResourceCopyTargetType::POOL && !IsRangeDestination(target);
+}
+
+}
+
+bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
+		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory)
+{
+	ArgumentReader args(L"store", value, section, ini_namespace, lists.pre_list->scope, environment);
+	StoreSpec spec;
+
+	if (!ReadStoreSpec(args, section, spec))
+		return false;
+
+	// Without a cached copy of its source, store falls back to a GPU readback.
+	environment.NoteCacheReadTarget(spec.source.spec);
+
 	return AddCommandToList(environment, factory.CreateStore(std::move(spec)), PreListDefault(lists), section, key, &value);
+}
+
+bool ParseStoreAsyncCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
+		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory)
+{
+	ArgumentReader args(L"store_async", value, section, ini_namespace, lists.pre_list->scope, environment);
+	StoreSpec spec;
+
+	if (!ReadStoreSpec(args, section, spec))
+		return false;
+
+	if (spec.pool_variable && IsWholePool(*spec.pool_variable)) {
+		WarnAtSection(environment, L"store_async needs one variable or a range of them: " + value, section, ini_namespace);
+		return false;
+	}
+
+	return AddCommandToList(environment, factory.CreateStoreAsync(std::move(spec)), PreListDefault(lists), section, key, &value);
 }
 
 }

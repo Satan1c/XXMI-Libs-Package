@@ -298,7 +298,8 @@ struct StopSoundSpec {
 
 namespace xxmi {
 
-// "store = $var, ResourceBuffer, offset": reads one value out of a buffer into a variable or a pool variable.
+// "store = $var, ResourceBuffer, offset": reads one value out of a buffer into a variable or a pool variable,
+// or as many consecutive values as a pool variable range holds. "store_async" takes the same arguments.
 struct StoreSpec {
 	std::wstring section;
 
@@ -332,6 +333,7 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreateLayoutElement(LayoutElementSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateDraw(DrawSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateStore(StoreSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreateStoreAsync(StoreSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateClearView(ClearViewSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateRunCustomShader(RunCustomShaderSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateCheckTextureOverride(CheckTextureOverrideSpec &&spec) = 0;

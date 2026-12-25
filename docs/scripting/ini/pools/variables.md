@@ -109,6 +109,8 @@ The [`Store`](../commands/state.md#store) command writes its result to a pool va
 Store = $PoolFoo[$object_id], vs-cb1, 4
 ```
 
+`Store` and [`store_async`](../commands/state.md#store_async) also take a [range](#variable-ranges) and fill it with consecutive values.
+
 > Assignment to a pool variable resets the resource of the same element unless `pool_element_type_switch_reset = 0` is set. See [Element Types](declaration.md#element-types).
 
 ## Full Range Operations
@@ -136,7 +138,7 @@ Resets every pool variable to `pool_variable_default_value`. Resources of the po
 
 ## Variable Ranges
 
-`$PoolFoo[$first:$last]` addresses the variables of the elements from `$first` to `$last`, both included. Both bounds are required and can be expressions. Apart from the right-hand side of a range copy, it is only valid as an assignment target.
+`$PoolFoo[$first:$last]` addresses the variables of the elements from `$first` to `$last`, both included. Both bounds are required and can be expressions. Apart from the right-hand side of a range copy and the destination of [`Store`](../commands/state.md#store) and [`store_async`](../commands/state.md#store_async), it is only valid as an assignment target.
 
 ### Set a Range
 

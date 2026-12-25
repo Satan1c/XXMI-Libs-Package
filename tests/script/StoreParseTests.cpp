@@ -87,6 +87,69 @@ static void TestSourceIsNotedForCaching()
 	EXPECT_TRUE(env.cache_read_notes[0].type == ResourceCopyTargetType::CUSTOM_RESOURCE);
 }
 
+static void TestPoolRangeDestination()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	env.pools[L"poolfoo"].name = L"PoolFoo";
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+
+	EXPECT_TRUE(Store(env, factory, lists, L"$poolfoo[0:15], resourcebuf, 5"));
+	EXPECT_TRUE(Store(env, factory, lists, L"$poolfoo[$offset:$offset], resourcebuf, 5"));
+	EXPECT_EQ(factory.stores.size(), 2u);
+	EXPECT_TRUE(factory.async_stores.empty());
+
+	const ParsedResourceTarget &literal = *factory.stores[0].pool_variable;
+	EXPECT_TRUE(literal.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+	EXPECT_TRUE(literal.pool == &env.pools[L"poolfoo"]);
+	EXPECT_EQ(EvaluateParsed(*literal.range_start), 0.0f);
+	EXPECT_EQ(EvaluateParsed(*literal.range_end), 15.0f);
+
+	const ParsedResourceTarget &one_element = *factory.stores[1].pool_variable;
+	EXPECT_TRUE(one_element.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+	EXPECT_EQ(EvaluateParsed(*one_element.range_start), 10.0f);
+	EXPECT_EQ(EvaluateParsed(*one_element.range_end), 10.0f);
+}
+
+// Store took this before it took ranges, unlike store_async:
+static void TestWholePoolDestination()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	env.pools[L"poolfoo"].name = L"PoolFoo";
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+
+	EXPECT_TRUE(Store(env, factory, lists, L"$poolfoo[], resourcebuf, 0"));
+	EXPECT_EQ(factory.stores.size(), 1u);
+
+	const ParsedResourceTarget &whole_pool = *factory.stores[0].pool_variable;
+	EXPECT_TRUE(whole_pool.spec.type == ResourceCopyTargetType::POOL);
+	EXPECT_TRUE(whole_pool.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+}
+
+static void TestRejectedRanges()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	env.pools[L"poolfoo"].name = L"PoolFoo";
+	env.resources[L"resourcebuf"].name = L"ResourceBuf";
+	size_t warnings = 0;
+
+	for (const wchar_t *value : {L"$poolfoo[*], resourcebuf, 0", L"$poolfoo[0:], resourcebuf, 0", L"$poolfoo[:3], resourcebuf, 0",
+			L"$poolfoo[:], resourcebuf, 0", L"$poolmissing[0:3], resourcebuf, 0", L"poolfoo[0:3], resourcebuf, 0",
+			L"ps-t[0:3], resourcebuf, 0", L"$poolfoo[0:3], poolfoo[0:3], 0", L"$poolfoo[0:3], resourcebuf"}) {
+		EXPECT_FALSE(Store(env, factory, lists, value));
+		EXPECT_TRUE(env.warnings.size() > warnings);
+		warnings = env.warnings.size();
+	}
+
+	EXPECT_TRUE(factory.stores.empty());
+	EXPECT_TRUE(lists.pre.commands.empty());
+}
+
 static void TestRejectedLines()
 {
 	RecordingParseEnvironment env;
@@ -148,6 +211,9 @@ int main()
 	TestVariableDestination();
 	TestPoolVariableDestination();
 	TestSourceIsNotedForCaching();
+	TestPoolRangeDestination();
+	TestWholePoolDestination();
+	TestRejectedRanges();
 	TestRejectedLines();
 	TestBadOffsetReportsTheSyntaxError();
 	TestUnterminatedTargetBracketIsRejected();

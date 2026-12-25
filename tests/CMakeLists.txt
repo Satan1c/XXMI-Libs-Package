@@ -241,6 +241,10 @@ xxmi_add_test(PageVersionedCacheTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
 xxmi_add_test(CacheCopyRangeTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheCopyRangeTests.cpp)
+xxmi_add_test(ReadableValueCountTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadableValueCountTests.cpp)
+xxmi_add_test(ReadbackRingTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadbackRingTests.cpp)
 xxmi_add_test(DxbcSectionBoundsTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/DxbcSectionBoundsTests.cpp)
 xxmi_add_test(BufferPaddingTests
@@ -404,6 +408,10 @@ xxmi_add_test(DrawParseTests
     LIBS xxmi_script)
 xxmi_add_test(StoreParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/StoreParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
+xxmi_add_test(StoreAsyncParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/StoreAsyncParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
 xxmi_add_test(ClearViewParseTests
