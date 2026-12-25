@@ -1,0 +1,290 @@
+// tests/core/WavStreamTests.cpp
+#include "Core/Sound/WavStream.h"
+#include "tests/support/SoundBytes.h"
+#include "tests/test_support.h"
+
+using namespace xxmi::core;
+
+static constexpr uint16_t pcm = 1;
+static constexpr uint16_t ms_adpcm = 2;
+static constexpr uint16_t ieee_float = 3;
+static constexpr uint32_t rate = 48000;
+
+static Bytes chunk(const char *tag, const Bytes &content, const uint32_t claimed_size)
+{
+	Bytes bytes;
+
+	put_tag(bytes, tag);
+	put32(bytes, claimed_size);
+	append(bytes, content);
+
+	if (content.size() & 1)
+		bytes.push_back(0);
+
+	return bytes;
+}
+
+static Bytes chunk(const char *tag, const Bytes &content)
+{
+	return chunk(tag, content, static_cast<uint32_t>(content.size()));
+}
+
+static Bytes fmt_content(const uint16_t format, const uint16_t channels, const uint16_t bits)
+{
+	Bytes bytes;
+	const uint32_t block_align = channels * bits / 8;
+
+	put16(bytes, format);
+	put16(bytes, channels);
+	put32(bytes, rate);
+	put32(bytes, rate * block_align);
+	put16(bytes, block_align);
+	put16(bytes, bits);
+
+	return bytes;
+}
+
+static Bytes extensible_fmt_content(const uint16_t format, const uint16_t channels, const uint16_t bits)
+{
+	Bytes bytes = fmt_content(0xfffe, channels, bits);
+
+	put16(bytes, 22);   // Extension size
+	put16(bytes, bits); // Valid bits
+	put32(bytes, 0);    // Channel mask
+	put16(bytes, format);
+	append(bytes, {0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71});
+
+	return bytes;
+}
+
+static Bytes riff(const std::vector<Bytes> &chunks)
+{
+	Bytes bytes;
+
+	put_tag(bytes, "RIFF");
+	put32(bytes, 0);
+	put_tag(bytes, "WAVE");
+
+	for (const Bytes &content : chunks)
+		append(bytes, content);
+
+	return bytes;
+}
+
+// Every byte differs from its neighbours, so a read at the wrong place shows.
+static Bytes make_samples(const size_t size)
+{
+	Bytes samples(size);
+
+	for (size_t i = 0; i < size; i++)
+		samples[i] = static_cast<uint8_t>(i * 7 + i / 251);
+
+	return samples;
+}
+
+static std::unique_ptr<SoundStream> open_wav(const Bytes &wav, ReadLog *log = nullptr)
+{
+	return open_bytes(OpenWavStream, wav, log);
+}
+
+static std::string wav_failure(const Bytes &wav)
+{
+	return open_failure(OpenWavStream, wav);
+}
+
+static void check_format(const Bytes &fmt, const uint16_t channels, const uint16_t bits, const bool is_float)
+{
+	constexpr size_t frames = 1000;
+	const Bytes samples = make_samples(frames * channels * bits / 8);
+	const auto stream = open_wav(riff({chunk("fmt ", fmt), chunk("data", samples)}));
+
+	EXPECT_EQ(stream->Format().sample_rate, rate);
+	EXPECT_EQ(stream->Format().channels, channels);
+	EXPECT_EQ(stream->Format().bits_per_sample, bits);
+	EXPECT_EQ(stream->Format().is_float, is_float);
+	EXPECT_EQ(stream->Format().BytesPerFrame(), channels * bits / 8u);
+	EXPECT_EQ(known_total(*stream), frames);
+
+	EXPECT_TRUE(read_to_end(*stream, 77) == samples);
+	EXPECT_TRUE(read_frames(*stream, 77).empty());
+}
+
+static void test_formats_pass_through()
+{
+	for (const uint16_t channels : {1, 2, 6}) {
+		for (const uint16_t bits : {8, 16, 24, 32}) {
+			check_format(fmt_content(pcm, channels, bits), channels, bits, false);
+			check_format(extensible_fmt_content(pcm, channels, bits), channels, bits, false);
+		}
+
+		check_format(fmt_content(ieee_float, channels, 32), channels, 32, true);
+		check_format(extensible_fmt_content(ieee_float, channels, 32), channels, 32, true);
+	}
+}
+
+static void test_seek_is_exact()
+{
+	constexpr uint64_t frames = 1000;
+	const Bytes samples = make_samples(frames * 4);
+	const auto stream = open_wav(riff({chunk("fmt ", fmt_content(pcm, 2, 16)), chunk("data", samples)}));
+
+	for (const uint64_t frame : {500, 0, 999, 1, 998, 0})
+		EXPECT_TRUE(seek_matches(*stream, samples, frame, 64));
+
+	EXPECT_TRUE(stream->SeekToFrame(frames));
+	EXPECT_TRUE(read_frames(*stream, 1).empty());
+
+	EXPECT_FALSE(stream->SeekToFrame(frames + 1));
+	EXPECT_TRUE(read_frames(*stream, 1).empty());
+	EXPECT_FALSE(stream->SeekToFrame(std::numeric_limits<uint64_t>::max()));
+	EXPECT_TRUE(read_frames(*stream, 1).empty());
+
+	EXPECT_TRUE(seek_matches(*stream, samples, 10, 64));
+}
+
+static void test_counting_keeps_the_position()
+{
+	const Bytes samples = make_samples(1000 * 2);
+	const auto stream = open_wav(riff({chunk("fmt ", fmt_content(pcm, 1, 16)), chunk("data", samples)}));
+
+	read_frames(*stream, 100);
+	EXPECT_EQ(stream->CountTotalFrames(), 1000u);
+	EXPECT_TRUE(read_frames(*stream, 1000) == Bytes(samples.begin() + 200, samples.end()));
+}
+
+static void test_chunk_order_does_not_matter()
+{
+	const Bytes samples = make_samples(400);
+	const Bytes fmt = chunk("fmt ", fmt_content(pcm, 2, 16));
+	const Bytes data = chunk("data", samples);
+	const Bytes odd_junk = chunk("LIST", make_samples(33));
+
+	for (const Bytes &wav : {riff({data, fmt}), riff({odd_junk, fmt, odd_junk, data, odd_junk}), riff({odd_junk, data, odd_junk, fmt})})
+		EXPECT_TRUE(read_to_end(*open_wav(wav), 7) == samples);
+}
+
+static void test_data_ends_with_the_file()
+{
+	const Bytes samples = make_samples(402);
+	const Bytes fmt = chunk("fmt ", fmt_content(pcm, 2, 16));
+
+	// 402 bytes hold 100 whole frames, and the half frame after them is dropped.
+	const Bytes whole_frames(samples.begin(), samples.begin() + 400);
+
+	for (const uint32_t claimed_size : {402u, 4000u, 0x7fffffffu, 0xfffffffeu, 0xffffffffu}) {
+		const auto stream = open_wav(riff({fmt, chunk("data", samples, claimed_size)}));
+
+		EXPECT_EQ(known_total(*stream), 100u);
+		EXPECT_TRUE(read_to_end(*stream, 64) == whole_frames);
+	}
+}
+
+static void test_every_truncation_ends_cleanly()
+{
+	const Bytes wav = riff({chunk("LIST", make_samples(9)), chunk("fmt ", extensible_fmt_content(pcm, 2, 16)), chunk("data", make_samples(40))});
+
+	for (size_t size = 0; size < wav.size(); size++) {
+		const Bytes cut(wav.begin(), wav.begin() + size);
+		const bool holds_a_frame = size >= wav.size() - 36;
+
+		EXPECT_EQ(wav_failure(cut).empty(), holds_a_frame);
+
+		if (holds_a_frame)
+			EXPECT_EQ(read_to_end(*open_wav(cut), 3).size(), (size - (wav.size() - 40)) / 4 * 4);
+	}
+}
+
+static void test_damaged_headers_are_refused()
+{
+	const Bytes fmt = chunk("fmt ", fmt_content(pcm, 2, 16));
+	const Bytes data = chunk("data", make_samples(400));
+
+	EXPECT_EQ(wav_failure({}), "it is too short to hold a wav header");
+	EXPECT_EQ(wav_failure(Bytes(64, 0)), "it is not a RIFF WAVE file");
+	EXPECT_EQ(wav_failure({'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0, 0, 0}), "it is not a RIFF WAVE file, it looks like an MP3");
+	EXPECT_EQ(wav_failure(riff({})), "it has no fmt chunk");
+	EXPECT_EQ(wav_failure(riff({data})), "it has no fmt chunk");
+	EXPECT_EQ(wav_failure(riff({fmt})), "it has no data chunk");
+	EXPECT_EQ(wav_failure(riff({fmt, chunk("data", {})})), "it holds no complete audio");
+	EXPECT_EQ(wav_failure(riff({fmt, chunk("data", {1, 2, 3})})), "it holds no complete audio");
+	EXPECT_EQ(wav_failure(riff({chunk("junk", {}, 0xffffffffu), fmt, data})), "it has no fmt chunk");
+	EXPECT_EQ(wav_failure(riff({chunk("fmt ", make_samples(14)), data})), "its fmt chunk is cut short");
+	EXPECT_EQ(wav_failure(riff({chunk("fmt ", fmt_content(0xfffe, 2, 16)), data})),
+		"its extensible fmt chunk is cut short or names no format");
+	EXPECT_EQ(wav_failure(riff({chunk("fmt ", fmt_content(pcm, 0, 16)), data})),
+		"its wav header has a bad channel count or sample rate");
+
+	Bytes wrong_block_align = fmt_content(pcm, 2, 16);
+	wrong_block_align[12] = 3;
+	EXPECT_EQ(wav_failure(riff({chunk("fmt ", wrong_block_align), data})),
+		"its wav header has a block size that does not match its channels and bits");
+}
+
+static void test_a_file_of_empty_chunks_is_refused()
+{
+	EXPECT_EQ(wav_failure(riff(std::vector<Bytes>(5000, chunk("junk", {})))), "it has too many chunks before its audio");
+}
+
+static void test_other_codecs_are_refused()
+{
+	const Bytes data = chunk("data", make_samples(400));
+	const auto failure = [&](const Bytes &fmt) { return wav_failure(riff({chunk("fmt ", fmt), data})); };
+
+	EXPECT_EQ(failure(fmt_content(ms_adpcm, 2, 4)), "it holds MS ADPCM data, which cannot be streamed - convert it to 16-bit PCM");
+	EXPECT_EQ(failure(extensible_fmt_content(0x55, 2, 16)), "it holds MP3 data, which cannot be streamed - convert it to 16-bit PCM");
+	EXPECT_EQ(failure(fmt_content(0x1234, 2, 16)), "its format tag is 4660, which cannot be streamed - convert it to 16-bit PCM");
+	EXPECT_EQ(failure(fmt_content(pcm, 2, 12)), "it holds PCM data of 12 bits, which cannot be streamed - convert it to 16-bit PCM");
+	EXPECT_EQ(failure(fmt_content(ieee_float, 2, 64)),
+		"it holds IEEE float data of 64 bits, which cannot be streamed - convert it to 16-bit PCM");
+}
+
+static void test_opening_reads_only_headers()
+{
+	const Bytes fmt = chunk("fmt ", extensible_fmt_content(pcm, 2, 16));
+	const Bytes list = chunk("LIST", make_samples(100000));
+	const Bytes data = chunk("data", make_samples(400000));
+
+	// The RIFF header, the headers of 3 chunks and the 28 bytes needed of the fmt chunk.
+	constexpr size_t header_bytes = 12 + 3 * 8 + 28;
+
+	for (const Bytes &wav : {riff({list, fmt, data}), riff({data, list, fmt})}) {
+		ReadLog log;
+		const auto stream = open_wav(wav, &log);
+
+		EXPECT_EQ(log.bytes_read, header_bytes);
+
+		EXPECT_TRUE(stream->SeekToFrame(50000));
+		EXPECT_EQ(log.bytes_read, header_bytes);
+
+		read_frames(*stream, 10);
+		EXPECT_EQ(log.bytes_read, header_bytes + 40);
+	}
+}
+
+static void test_a_failed_read_is_not_the_end()
+{
+	ReadLog log;
+	const Bytes wav = riff({chunk("fmt ", fmt_content(pcm, 2, 16)), chunk("data", make_samples(400))});
+	const auto stream = open_wav(wav, &log);
+
+	log.fail = true;
+	EXPECT_EQ(failure_of([&] { read_frames(*stream, 10); }), "it could not be read");
+	EXPECT_EQ(failure_of([&] { open_wav(wav, &log); }), "it could not be read");
+}
+
+int main()
+{
+	test_formats_pass_through();
+	test_seek_is_exact();
+	test_counting_keeps_the_position();
+	test_chunk_order_does_not_matter();
+	test_data_ends_with_the_file();
+	test_every_truncation_ends_cleanly();
+	test_damaged_headers_are_refused();
+	test_a_file_of_empty_chunks_is_refused();
+	test_other_codecs_are_refused();
+	test_opening_reads_only_headers();
+	test_a_failed_read_is_not_the_end();
+
+	return 0;
+}
