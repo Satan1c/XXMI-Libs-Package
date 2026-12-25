@@ -4,6 +4,8 @@
 #include "Graphics/DirectX11/Resources/D3D11ReadbackRing.h"
 
 #include <atomic>
+#include <mutex>
+#include <optional>
 
 // store_async = $var or $Pool[$a:$b], source, offset:
 // each run writes the newest finished copy to the target and records the next copy, without waiting for the GPU.
@@ -21,18 +23,26 @@ private:
 		D3D11_ERROR      = 1 << 4,
 	};
 
+	struct Warning {
+		Problem problem;
+		const wchar_t *text;
+		HRESULT hr = S_OK;
+	};
+
 	bool ResolveTarget(CommandListState *state, float *index, unsigned *count);
 	CommandListVariable *TargetVariable(CommandListState *state, float index, unsigned element);
 
-	void WriteFinishedCopy(CommandListState *state);
-	void RecordCopy(CommandListState *state);
-	Microsoft::WRL::ComPtr<ID3D11Buffer> GetSourceBuffer(CommandListState *state);
+	// These run under ring_mutex, so they return their warning instead of logging it.
+	std::optional<Warning> WriteFinishedCopy(CommandListState *state);
+	std::optional<Warning> RecordCopy(CommandListState *state);
+	std::optional<Warning> GetSourceBuffer(CommandListState *state, Microsoft::WRL::ComPtr<ID3D11Buffer> *buffer);
+	Warning DropRing(HRESULT hr);
 
-	void DropRing(HRESULT hr);
-	void WarnOnce(Problem problem, const wchar_t *text);
+	void WarnOnce(const Warning &warning);
 
-	// The ring and finished have no lock: run() leaves them alone on a deferred context,
-	// and D3D11 makes the game serialise its calls on the immediate context.
+	// Guards ring and finished: a game has to serialise its calls on one immediate context,
+	// but two devices can run this line on two threads at once. run() only tries to lock, so it never waits.
+	std::mutex ring_mutex;
 	D3D11ReadbackRing ring;
 	Readback finished; // Kept between runs, so that a run does not allocate
 
