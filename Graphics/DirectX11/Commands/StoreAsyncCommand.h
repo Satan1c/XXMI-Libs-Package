@@ -31,6 +31,8 @@ private:
 	void DropRing(HRESULT hr);
 	void WarnOnce(Problem problem, const wchar_t *text);
 
+	// The ring and finished have no lock: run() leaves them alone on a deferred context,
+	// and D3D11 makes the game serialise its calls on the immediate context.
 	D3D11ReadbackRing ring;
 	Readback finished; // Kept between runs, so that a run does not allocate
 
