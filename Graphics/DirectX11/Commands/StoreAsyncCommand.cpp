@@ -15,20 +15,29 @@ void StoreAsyncCommand::run(xxmi::ExecutionContext &execution_context)
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
 	if (state->mOrigContext1->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED) {
-		WarnOnce(Problem::DEFERRED_CONTEXT, L"a deferred context cannot read from the GPU, so nothing is read there");
+		WarnOnce({ Problem::DEFERRED_CONTEXT, L"a deferred context cannot read from the GPU, so nothing is read there" });
 		return;
 	}
+
+	std::unique_lock lock(ring_mutex, std::try_to_lock);
+	if (!lock)
+		return;
 
 	ring.UseContext(state->mOrigDevice1, state->mOrigContext1);
 
-	WriteFinishedCopy(state);
+	std::optional<Warning> warning = WriteFinishedCopy(state);
+	const bool is_full = ring.IsFull();
 
-	if (ring.IsFull()) {
+	if (!warning && !is_full)
+		warning = RecordCopy(state);
+
+	lock.unlock();
+
+	if (is_full)
 		COMMAND_LIST_LOG(state, "  every copy is still pending, skipping this one\n");
-		return;
-	}
 
-	RecordCopy(state);
+	if (warning)
+		WarnOnce(*warning);
 }
 
 bool StoreAsyncCommand::optimise(xxmi::d3d11::D3D11Device *device)
@@ -81,23 +90,23 @@ void StoreAsyncCommand::WriteTarget(CommandListState *state, const float index, 
 	pool_var.custom_resource_pool->GetVariable(index, false, false, true)->fval = value;
 }
 
-void StoreAsyncCommand::WriteFinishedCopy(CommandListState *state)
+std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::WriteFinishedCopy(CommandListState *state)
 {
 	const HRESULT hr = ring.Poll(&finished);
 
-	if (FAILED(hr)) {
-		DropRing(hr);
-		return;
-	}
+	if (FAILED(hr))
+		return DropRing(hr);
 
 	if (hr == S_FALSE)
-		return;
+		return std::nullopt;
 
 	for (unsigned i = 0; i < finished.request.value_count; i++)
 		WriteTarget(state, finished.request.target_index, i, finished.values[i]);
+
+	return std::nullopt;
 }
 
-ComPtr<ID3D11Buffer> StoreAsyncCommand::GetSourceBuffer(CommandListState *state)
+std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::GetSourceBuffer(CommandListState *state, ComPtr<ID3D11Buffer> *buffer)
 {
 	ResourceCopyInfo info;
 	ComPtr<ID3D11Resource> resource;
@@ -106,60 +115,60 @@ ComPtr<ID3D11Buffer> StoreAsyncCommand::GetSourceBuffer(CommandListState *state)
 	if (info.view)
 		info.view->Release();
 
-	if (!resource) {
-		WarnOnce(Problem::NO_SOURCE, L"the source is empty, so the targets keep their values");
-		return nullptr;
-	}
+	if (!resource)
+		return Warning{ Problem::NO_SOURCE, L"the source is empty, so the targets keep their values" };
 
-	ComPtr<ID3D11Buffer> buffer;
+	if (FAILED(resource.As(buffer)))
+		return Warning{ Problem::NOT_A_BUFFER, L"the source is not a buffer, so the targets keep their values" };
 
-	if (FAILED(resource.As(&buffer)))
-		WarnOnce(Problem::NOT_A_BUFFER, L"the source is not a buffer, so the targets keep their values");
-
-	return buffer;
+	return std::nullopt;
 }
 
-void StoreAsyncCommand::RecordCopy(CommandListState *state)
+std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::RecordCopy(CommandListState *state)
 {
-	const ComPtr<ID3D11Buffer> buffer = GetSourceBuffer(state);
-	if (!buffer)
-		return;
+	ComPtr<ID3D11Buffer> buffer;
+
+	if (const std::optional<Warning> warning = GetSourceBuffer(state, &buffer))
+		return warning;
 
 	float target_index;
 	unsigned value_count;
 
 	if (!ResolveTarget(state, &target_index, &value_count))
-		return;
+		return std::nullopt;
 
 	D3D11_BUFFER_DESC desc = {};
 	buffer->GetDesc(&desc);
 
 	const UINT64 byte_offset = EvaluateByteOffset(state);
 
-	if (xxmi::readable_value_count(desc.ByteWidth, byte_offset, value_count) < value_count) {
-		WarnOnce(Problem::PAST_THE_END, L"the read goes past the end of the source, so the targets keep their values");
-		return;
-	}
+	if (xxmi::readable_value_count(desc.ByteWidth, byte_offset, value_count) < value_count)
+		return Warning{ Problem::PAST_THE_END, L"the read goes past the end of the source, so the targets keep their values" };
 
 	const HRESULT hr = ring.Copy(buffer.Get(), static_cast<UINT>(byte_offset), value_count, target_index);
 
 	if (FAILED(hr))
-		DropRing(hr);
+		return DropRing(hr);
+
+	return std::nullopt;
 }
 
-void StoreAsyncCommand::DropRing(const HRESULT hr)
+StoreAsyncCommand::Warning StoreAsyncCommand::DropRing(const HRESULT hr)
 {
 	ring.Drop();
 
-	wchar_t text[96];
-	_snwprintf_s(text, _TRUNCATE, L"reading back failed (hr=0x%08lX), so the targets keep their values", static_cast<unsigned long>(hr));
-	WarnOnce(Problem::D3D11_ERROR, text);
+	return { Problem::D3D11_ERROR, L"reading back failed", hr };
 }
 
-void StoreAsyncCommand::WarnOnce(const Problem problem, const wchar_t *text)
+void StoreAsyncCommand::WarnOnce(const Warning &warning)
 {
-	const auto bit = static_cast<unsigned>(problem);
+	const auto bit = static_cast<unsigned>(warning.problem);
 
-	if (!(warned_problems.fetch_or(bit) & bit))
-		LogWarningW(L"%ls: %ls\n", ini_line.c_str(), text);
+	if (warned_problems.fetch_or(bit) & bit)
+		return;
+
+	if (FAILED(warning.hr))
+		LogWarningW(L"%ls: %ls (hr=0x%08lX), so the targets keep their values\n", ini_line.c_str(), warning.text, static_cast<unsigned long>(warning.hr));
+	else
+		LogWarningW(L"%ls: %ls\n", ini_line.c_str(), warning.text);
 }
