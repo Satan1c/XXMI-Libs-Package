@@ -249,6 +249,10 @@ xxmi_add_test(StoreParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/StoreParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
+xxmi_add_test(StoreAsyncParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/StoreAsyncParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
 xxmi_add_test(ClearViewParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/ClearViewParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp

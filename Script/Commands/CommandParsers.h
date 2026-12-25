@@ -262,4 +262,9 @@ namespace xxmi {
 bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const std::wstring &value, const std::wstring *ini_namespace,
 		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory);
 
+// "store_async = $var, source, offset", or "store_async = $PoolFoo[$a:$b], source, offset" for consecutive values;
+// false when the arguments do not parse or name a whole pool, with the error already reported.
+bool ParseStoreAsyncCommand(const wchar_t *section, const wchar_t *key, const std::wstring &value, const std::wstring *ini_namespace,
+		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory);
+
 }

@@ -282,7 +282,7 @@ bool IsPoolVariableToken(const wstring &token)
 	return token.ends_with(L']') && token.starts_with(L"$pool");
 }
 
-bool ReadDestination(ArgumentReader &args, StoreSpec &spec)
+bool ReadDestination(ArgumentReader &args, const bool allow_range, StoreSpec &spec)
 {
 	wstring token;
 
@@ -295,12 +295,12 @@ bool ReadDestination(ArgumentReader &args, StoreSpec &spec)
 	// A pool variable, e.g. `$PoolFoo[$index]`.
 	spec.pool_variable.emplace();
 
-	return args.GetParsedTarget(&*spec.pool_variable, true);
+	return args.GetParsedTarget(&*spec.pool_variable, true, ArgumentReader::PeekMode::Token, true, allow_range);
 }
 
-bool ReadArguments(ArgumentReader &args, ParseEnvironment &environment, StoreSpec &spec)
+bool ReadArguments(ArgumentReader &args, const bool allow_range, StoreSpec &spec)
 {
-	if (!ReadDestination(args, spec) || !args.ConsumeSeparator(SeparatorMode::Comma))
+	if (!ReadDestination(args, allow_range, spec) || !args.ConsumeSeparator(SeparatorMode::Comma))
 		return false;
 
 	if (!args.GetParsedTarget(&spec.source, true))
@@ -309,15 +309,10 @@ bool ReadArguments(ArgumentReader &args, ParseEnvironment &environment, StoreSpe
 	return args.ConsumeSeparator(SeparatorMode::Comma);
 }
 
-}
-
-bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
-		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory)
+// False when a part does not parse, with the error already reported.
+bool ReadStoreSpec(ArgumentReader &args, const wchar_t *section, const bool allow_range, StoreSpec &spec)
 {
-	ArgumentReader args(L"store", value, section, ini_namespace, lists.pre_list->scope, environment);
-	StoreSpec spec;
-
-	if (!ReadArguments(args, environment, spec))
+	if (!ReadArguments(args, allow_range, spec))
 		return args.Fail();
 
 	if (!args.GetParsedExpression(&spec.offset))
@@ -328,7 +323,44 @@ bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring
 
 	spec.section = section;
 
+	return true;
+}
+
+// `$PoolFoo[]` names every variable of the pool, but not how many values to read.
+bool IsWholePool(const ParsedResourceTarget &target)
+{
+	return target.spec.type == ResourceCopyTargetType::POOL && !IsRangeDestination(target);
+}
+
+}
+
+bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
+		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory)
+{
+	ArgumentReader args(L"store", value, section, ini_namespace, lists.pre_list->scope, environment);
+	StoreSpec spec;
+
+	if (!ReadStoreSpec(args, section, false, spec))
+		return false;
+
 	return AddCommandToList(environment, factory.CreateStore(std::move(spec)), PreListDefault(lists), section, key, &value);
+}
+
+bool ParseStoreAsyncCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
+		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory)
+{
+	ArgumentReader args(L"store_async", value, section, ini_namespace, lists.pre_list->scope, environment);
+	StoreSpec spec;
+
+	if (!ReadStoreSpec(args, section, true, spec))
+		return false;
+
+	if (spec.pool_variable && IsWholePool(*spec.pool_variable)) {
+		WarnAtSection(environment, L"store_async needs one variable or a range of them: " + value, section, ini_namespace);
+		return false;
+	}
+
+	return AddCommandToList(environment, factory.CreateStoreAsync(std::move(spec)), PreListDefault(lists), section, key, &value);
 }
 
 }

@@ -88,6 +88,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\PoolCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\StoreAsyncCommand.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceTargetCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -473,6 +476,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\D3D11ParseEnvironment.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\StoreAsyncCommand.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Diagnostics\FrameAnalysis.h">

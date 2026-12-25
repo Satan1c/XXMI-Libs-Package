@@ -83,6 +83,10 @@ bool ParseCommandListGeneralCommands(const wchar_t *section,
 		return xxmi::ParseStoreCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
 				xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());
 
+	if (!wcscmp(key, L"store_async"))
+		return xxmi::ParseStoreAsyncCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
+				xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());
+
 	if (!wcsncmp(key, L"commandlist", 11))
 		return xxmi::ParseCopyCommandListCommand(section, key, *val, ini_namespace, {explicit_command_list, nullptr, pre_command_list, post_command_list},
 				xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());

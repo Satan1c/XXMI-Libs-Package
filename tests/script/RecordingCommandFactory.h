@@ -32,6 +32,8 @@ public:
 
 	std::vector<xxmi::StoreSpec> stores;
 
+	std::vector<xxmi::StoreSpec> async_stores;
+
 	std::vector<xxmi::ClearViewSpec> clears;
 
 	std::vector<xxmi::RunCustomShaderSpec> shader_runs;
@@ -105,6 +107,12 @@ public:
 	std::unique_ptr<xxmi::ScriptCommand> CreateStore(xxmi::StoreSpec &&spec) override
 	{
 		stores.push_back(std::move(spec));
+		return std::make_unique<NoopCommand>();
+	}
+
+	std::unique_ptr<xxmi::ScriptCommand> CreateStoreAsync(xxmi::StoreSpec &&spec) override
+	{
+		async_stores.push_back(std::move(spec));
 		return std::make_unique<NoopCommand>();
 	}
 
