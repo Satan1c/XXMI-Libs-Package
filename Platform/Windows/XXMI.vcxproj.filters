@@ -709,6 +709,9 @@
     <ClInclude Include="..\..\Core\ResourceRegions.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\ReadbackRing.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\ShaderText.h">
       <Filter>Core</Filter>
     </ClInclude>
