@@ -361,6 +361,27 @@ static void test_junk_before_the_tag_changes_nothing()
 	}
 }
 
+// LAME writes the tag at the same offset with and without a CRC.
+static void test_a_crc_does_not_move_the_tag()
+{
+	const Bytes whole = decode(tagged_mp3());
+	const size_t tag = find_text(tagged_mp3(), "Info");
+
+	Bytes mp3 = tagged_mp3();
+	mp3[1] &= 0xfe; // the protection bit
+	overwrite(mp3, 4, Bytes(tag - 4, 0xff));
+
+	EXPECT_EQ(known_total(*open_mp3(mp3)), signal_frames);
+	EXPECT_TRUE(decode(mp3) == whole);
+
+	// Behind the CRC and a whole side info it is no tag, so its frame plays.
+	mp3.insert(mp3.begin() + tag, 2, 0);
+	mp3.erase(mp3.begin() + mp3_frame_bytes, mp3.begin() + mp3_frame_bytes + 2);
+
+	EXPECT_FALSE(open_mp3(mp3)->TotalFrames().has_value());
+	EXPECT_EQ(frame_count(decode(mp3)), tagged_mp3().size() / mp3_frame_bytes * mp3_frame_samples);
+}
+
 static constexpr uint32_t ape_version = 2000;
 static constexpr uint32_t ape_has_header = 0x80000000;
 static constexpr size_t ape_header_bytes = 32;
@@ -760,6 +781,7 @@ int main()
 	test_trim_follows_the_tag_as_in_bass();
 	test_short_tag_frame_is_not_played();
 	test_junk_before_the_tag_changes_nothing();
+	test_a_crc_does_not_move_the_tag();
 	test_an_ape_tag_is_not_played();
 	test_an_ape_tag_is_cut_as_in_bass();
 	test_a_tag_with_a_wrong_byte_count_trims_nothing();

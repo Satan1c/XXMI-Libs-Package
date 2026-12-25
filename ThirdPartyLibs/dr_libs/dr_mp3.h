@@ -3297,16 +3297,13 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
         #if 1
         DRMP3_ASSERT(firstFrameInfo.frame_bytes > 0);
         {
-            drmp3_bs bs;
-            drmp3_L3_gr_info grInfo[4];
-
-            drmp3_bs_init(&bs, pFirstFrameData + DRMP3_HDR_SIZE, firstFrameInfo.frame_bytes - DRMP3_HDR_SIZE);
-
-            if (DRMP3_HDR_IS_CRC(pFirstFrameData)) {
-                drmp3_bs_get_bits(&bs, 16); /* CRC. */
+            /* Local change: the tag is at the same offset with and without a CRC, and the side info need not be valid, as in BASS. */
+            size_t sideInfoSize = DRMP3_HDR_IS_MONO(pFirstFrameData) ? 17 : 32;
+            if (!DRMP3_HDR_TEST_MPEG1(pFirstFrameData)) {
+                sideInfoSize = DRMP3_HDR_IS_MONO(pFirstFrameData) ? 9 : 17;
             }
 
-            if (drmp3_L3_read_side_info(&bs, grInfo, pFirstFrameData) >= 0) {
+            if ((size_t)firstFrameInfo.frame_bytes >= DRMP3_HDR_SIZE + sideInfoSize) {
                 drmp3_bool32 isXing = DRMP3_FALSE;
                 drmp3_bool32 isInfo = DRMP3_FALSE;
                 const drmp3_uint8* pTagData;
@@ -3314,7 +3311,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                 const void* pDataBufferEnd = NULL;
                 size_t frameBytes;
 
-                pTagDataBeg = pFirstFrameData + DRMP3_HDR_SIZE + (bs.pos/8);
+                pTagDataBeg = pFirstFrameData + DRMP3_HDR_SIZE + sideInfoSize;
                 pTagData    = pTagDataBeg;
 
                 /*
@@ -3451,7 +3448,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
 
                 done_xing_info:;
             } else {
-                /* Failed to read the side info. */
+                /* The frame has no room for a side info. */
             }
         }
         #endif
