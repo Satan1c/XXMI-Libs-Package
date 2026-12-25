@@ -14,5 +14,7 @@
 // - The size of an APE tag is read from where it is. Upstream reads a reserved field, so it takes the tag for audio.
 // - A tag whose byte count is more than 1% off the size of the audio trims nothing and gives no length, as in BASS.
 //   Upstream ignores the byte count.
+// - The padding is trimmed from the real end of the audio, which reading finds by looking ahead.
+//   Upstream trims at the tag's frame count, and nothing without one.
 #define DR_MP3_IMPLEMENTATION
 #include "dr_mp3.h"

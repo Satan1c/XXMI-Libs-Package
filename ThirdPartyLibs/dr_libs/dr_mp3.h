@@ -428,6 +428,7 @@ typedef struct
     drmp3_uint8 firstHeader[4];         /* Local change: these two describe the first MP3 frame, for decoding from the start again. Internal use only. */
     int firstFreeFormatBytes;
     drmp3_uint64 totalPCMFrameCount;    /* Set to DRMP3_UINT64_MAX if the length is unknown. Includes delay and padding. */
+    drmp3_uint64 paddingStart;          /* Local change: where the padding starts, or DRMP3_UINT64_MAX until reading gets near it. Includes delay. */
     drmp3_bool32 isVBR;
     drmp3_bool32 isCBR;
     size_t dataSize;
@@ -3062,6 +3063,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
     pMP3->delayInPCMFrames   = 0;
     pMP3->paddingInPCMFrames = 0;
     pMP3->totalPCMFrameCount = DRMP3_UINT64_MAX;
+    pMP3->paddingStart       = DRMP3_UINT64_MAX;
 
     /* We'll first check for any ID3v1 or APE tags. */
     #if 1
@@ -4314,6 +4316,95 @@ static void drmp3_s16_to_f32(float* dst, const drmp3_int16* src, drmp3_uint64 sa
 #endif
 
 
+/* Local change: how far ahead to look for the end of the audio. Longer junk than this at the end keeps the padding. */
+#define DRMP3_MAX_LOOKAHEAD_BYTES   (1024*1024)
+
+/* Local change: reads until this much data is in hand, or all there is. Fails only without memory. */
+static drmp3_bool32 drmp3__fill_buffer(drmp3* pMP3, size_t bytesWanted)
+{
+    if (pMP3->dataSize >= bytesWanted) {
+        return DRMP3_TRUE;
+    }
+
+    DRMP3_MOVE_MEMORY(pMP3->pData, pMP3->pData + pMP3->dataConsumed, pMP3->dataSize);
+    pMP3->dataConsumed = 0;
+
+    if (pMP3->dataCapacity < bytesWanted) {
+        size_t newDataCap = bytesWanted + DRMP3_DATA_CHUNK_SIZE;
+        drmp3_uint8* pNewData = (drmp3_uint8*)drmp3__realloc_from_callbacks(pMP3->pData, newDataCap, pMP3->dataCapacity, &pMP3->allocationCallbacks);
+        if (pNewData == NULL) {
+            return DRMP3_FALSE;
+        }
+
+        pMP3->pData = pNewData;
+        pMP3->dataCapacity = newDataCap;
+    }
+
+    while (pMP3->dataSize < bytesWanted) {
+        size_t bytesRead = drmp3__on_read_clamped(pMP3, pMP3->pData + pMP3->dataSize, pMP3->dataCapacity - pMP3->dataSize);
+        if (bytesRead == 0) {
+            break;
+        }
+
+        pMP3->dataSize += bytesRead;
+    }
+
+    return DRMP3_TRUE;
+}
+
+/* Local change: the data after the current MP3 frame, at least bytesWanted of it unless the stream ends before. NULL without memory. */
+static const drmp3_uint8* drmp3__look_ahead(drmp3* pMP3, size_t bytesWanted, size_t* pBytesAhead)
+{
+    if (pMP3->memory.pData != NULL && pMP3->memory.dataSize > 0) {
+        *pBytesAhead = pMP3->memory.dataSize - pMP3->memory.currentReadPos;
+        return pMP3->memory.pData + pMP3->memory.currentReadPos;
+    }
+
+    if (!drmp3__fill_buffer(pMP3, bytesWanted)) {
+        return NULL;
+    }
+
+    *pBytesAhead = pMP3->dataSize;
+    return pMP3->pData + pMP3->dataConsumed;
+}
+
+/*
+Local change: sets paddingStart once fewer frames than the padding follow the current MP3 frame.
+The padding counts from the real end, wherever the tag's frame count puts it.
+*/
+static void drmp3__find_padding(drmp3* pMP3)
+{
+    drmp3dec counter;
+    drmp3_uint64 framesAhead = 0;
+    size_t offset = 0;
+
+    if (pMP3->paddingInPCMFrames == 0 || pMP3->paddingStart != DRMP3_UINT64_MAX) {
+        return;
+    }
+
+    drmp3dec_restart(&counter, pMP3->decoder.header, pMP3->decoder.free_format_bytes);
+
+    while (framesAhead < pMP3->paddingInPCMFrames && offset < DRMP3_MAX_LOOKAHEAD_BYTES) {
+        drmp3dec_frame_info info;
+        size_t bytesAhead;
+        const drmp3_uint8* pAhead = drmp3__look_ahead(pMP3, offset + DRMP3_MIN_DATA_CHUNK_SIZE, &bytesAhead);
+
+        if (pAhead == NULL) {
+            return;
+        }
+
+        if (offset == bytesAhead) {
+            drmp3_uint64 end = pMP3->currentPCMFrame + pMP3->pcmFramesRemainingInMP3Frame + framesAhead;
+            pMP3->paddingStart = end - DRMP3_MIN(end, pMP3->paddingInPCMFrames);
+            return;
+        }
+
+        bytesAhead   = DRMP3_MIN(bytesAhead, DRMP3_MAX_LOOKAHEAD_BYTES);
+        framesAhead += drmp3dec_decode_frame(&counter, pAhead + offset, (int)(bytesAhead - offset), NULL, &info);
+        offset      += (size_t)info.frame_bytes;
+    }
+}
+
 static drmp3_uint64 drmp3_read_pcm_frames_raw(drmp3* pMP3, drmp3_uint64 framesToRead, void* pBufferOut)
 {
     drmp3_uint64 totalFramesRead = 0;
@@ -4336,9 +4427,9 @@ static drmp3_uint64 drmp3_read_pcm_frames_raw(drmp3* pMP3, drmp3_uint64 framesTo
         framesToConsume = (drmp3_uint32)DRMP3_MIN(pMP3->pcmFramesRemainingInMP3Frame, framesToRead);
 
         /* Clamp the number of frames to read to the padding. */
-        if (pMP3->totalPCMFrameCount != DRMP3_UINT64_MAX && pMP3->totalPCMFrameCount > pMP3->paddingInPCMFrames) {
-            if (pMP3->currentPCMFrame < (pMP3->totalPCMFrameCount - pMP3->paddingInPCMFrames)) {
-                drmp3_uint64 framesRemainigToPadding = (pMP3->totalPCMFrameCount - pMP3->paddingInPCMFrames) - pMP3->currentPCMFrame;
+        if (pMP3->paddingStart != DRMP3_UINT64_MAX) {
+            if (pMP3->currentPCMFrame < pMP3->paddingStart) {
+                drmp3_uint64 framesRemainigToPadding = pMP3->paddingStart - pMP3->currentPCMFrame;
                 if (framesToConsume >               framesRemainigToPadding) {
                     framesToConsume = (drmp3_uint32)framesRemainigToPadding;
                 }
@@ -4377,7 +4468,7 @@ static drmp3_uint64 drmp3_read_pcm_frames_raw(drmp3* pMP3, drmp3_uint64 framesTo
         }
 
         /* If the cursor is already at the padding we need to abort. */
-        if (pMP3->totalPCMFrameCount != DRMP3_UINT64_MAX && pMP3->totalPCMFrameCount > pMP3->paddingInPCMFrames && pMP3->currentPCMFrame >= (pMP3->totalPCMFrameCount - pMP3->paddingInPCMFrames)) {
+        if (pMP3->currentPCMFrame >= pMP3->paddingStart) {
             break;
         }
 
@@ -4387,6 +4478,8 @@ static drmp3_uint64 drmp3_read_pcm_frames_raw(drmp3* pMP3, drmp3_uint64 framesTo
         if (drmp3_decode_next_frame(pMP3) == 0) {
             break;
         }
+
+        drmp3__find_padding(pMP3);
     }
 
     return totalFramesRead;
@@ -4474,6 +4567,7 @@ static void drmp3_reset(drmp3* pMP3)
     pMP3->pcmFramesConsumedInMP3Frame = 0;
     pMP3->pcmFramesRemainingInMP3Frame = 0;
     pMP3->currentPCMFrame = 0;
+    pMP3->paddingStart = DRMP3_UINT64_MAX;
     pMP3->dataSize = 0;
     pMP3->atEnd = DRMP3_FALSE;
     drmp3dec_restart(&pMP3->decoder, pMP3->firstHeader, pMP3->firstFreeFormatBytes);

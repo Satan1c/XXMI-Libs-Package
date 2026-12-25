@@ -20,6 +20,9 @@ static constexpr size_t mp3_frame_bytes = 192;
 // 576 frames of encoder delay and the 529 of the decoder itself.
 static constexpr size_t delay_frames = 1105;
 
+// What the 64 MP3 frames of audio hold after the signal.
+static constexpr size_t padding_frames = 64 * mp3_frame_samples - delay_frames - signal_frames;
+
 // dr_mp3 fills a buffer of this size at once.
 static constexpr size_t mp3_buffer_bytes = 65536;
 
@@ -430,7 +433,7 @@ static void test_truncated_file_ends_where_its_audio_does()
 	constexpr size_t whole_mp3_frames = 20;
 	const Bytes cut(mp3.begin(), mp3.begin() + (whole_mp3_frames + 1) * mp3_frame_bytes + 50);
 	constexpr size_t intact_frames = whole_mp3_frames * mp3_frame_samples - delay_frames;
-	constexpr size_t real_frames = intact_frames + mp3_frame_samples;
+	constexpr size_t real_frames = intact_frames + mp3_frame_samples - padding_frames;
 
 	const auto stream = open_mp3(cut);
 	EXPECT_EQ(known_total(*stream), signal_frames);
@@ -484,7 +487,7 @@ static void test_every_truncation_ends_cleanly()
 			const size_t intact_samples = (size / mp3_frame_bytes - 1) * mp3_frame_samples;
 
 			EXPECT_FALSE(pcm.empty());
-			EXPECT_TRUE(starts_alike(pcm, whole, intact_samples - std::min(intact_samples, delay_frames)));
+			EXPECT_TRUE(starts_alike(pcm, whole, std::min(frame_count(pcm), intact_samples - std::min(intact_samples, delay_frames))));
 		} else {
 			EXPECT_TRUE(failure == "it holds no MP3 audio" || failure == "it holds no complete audio");
 		}
@@ -497,15 +500,50 @@ static void test_tag_frame_count_is_not_trusted()
 {
 	const Bytes whole = decode(tagged_mp3());
 
-	const auto bogus = open_mp3(with_tag_frame_count({0xff, 0xff, 0xff, 0xfe}));
-	EXPECT_TRUE(known_total(*bogus) > signal_frames);
-	EXPECT_TRUE(seek_matches(*bogus, whole, 50000, 2000));
-	EXPECT_TRUE(bogus->CountTotalFrames() < signal_frames + 2 * mp3_frame_samples);
+	for (const Bytes &count : {Bytes{0xff, 0xff, 0xff, 0xfe}, Bytes{0, 0, 0, 10}, Bytes{0, 0, 0, 0}}) {
+		const Bytes mp3 = with_tag_frame_count(count);
+		const auto stream = open_mp3(mp3);
 
-	const auto unknown = open_mp3(with_tag_frame_count({0, 0, 0, 0}));
-	EXPECT_FALSE(unknown->TotalFrames().has_value());
-	const uint64_t counted = unknown->CountTotalFrames();
-	EXPECT_EQ(counted, frame_count(read_to_end(*unknown, 1000)));
+		EXPECT_EQ(stream->TotalFrames().has_value(), count.back() != 0);
+		EXPECT_TRUE(read_to_end(*stream, 1000) == whole);
+		EXPECT_EQ(stream->CountTotalFrames(), signal_frames);
+		check_seeks(mp3);
+	}
+}
+
+static void test_a_tag_without_a_frame_count_still_trims_the_end()
+{
+	Bytes mp3 = tagged_mp3();
+	const size_t tag = find_text(mp3, "Info");
+
+	// The fields after it move up, and the room it leaves goes to the end of the frame.
+	mp3[tag + 7] &= 0xfe;
+	mp3.erase(mp3.begin() + tag + 8, mp3.begin() + tag + 12);
+	mp3.insert(mp3.begin() + mp3_frame_bytes - 4, 4, 0);
+
+	const auto stream = open_mp3(mp3);
+	EXPECT_FALSE(stream->TotalFrames().has_value());
+	EXPECT_TRUE(read_to_end(*stream, 1000) == decode(tagged_mp3()));
+	EXPECT_EQ(stream->CountTotalFrames(), signal_frames);
+}
+
+// The most a tag can hold: 4095 of padding, less the 529 of the decoder, spans several MP3 frames.
+static void test_long_padding_is_trimmed_from_the_real_end()
+{
+	constexpr size_t lost_mp3_frames = 30;
+	constexpr size_t trimmed_frames = 4095 - 529;
+
+	const Bytes whole = decode(headerless_mp3());
+	const Bytes mp3 = with_tag_byte_count(0, with_encoder_tag({'L', 'A', 'M', 'E'}, 576, 4095));
+
+	const Bytes cut(mp3.begin(), mp3.end() - lost_mp3_frames * mp3_frame_bytes);
+	const Bytes expected(whole.begin() + delay_frames * sizeof(int16_t),
+		whole.end() - (lost_mp3_frames * mp3_frame_samples + trimmed_frames) * sizeof(int16_t));
+
+	const auto stream = open_mp3(cut);
+	EXPECT_TRUE(read_to_end(*stream, 1000) == expected);
+	EXPECT_EQ(stream->CountTotalFrames(), frame_count(expected));
+	check_seeks(cut);
 }
 
 // The same bytes on every run and with every compiler.
@@ -691,6 +729,8 @@ int main()
 	test_a_cut_last_mp3_frame_takes_up_its_time();
 	test_every_truncation_ends_cleanly();
 	test_tag_frame_count_is_not_trusted();
+	test_a_tag_without_a_frame_count_still_trims_the_end();
+	test_long_padding_is_trimmed_from_the_real_end();
 	test_files_without_audio_are_refused();
 	test_damaged_files_do_no_harm();
 	test_damage_in_the_middle_does_not_end_the_sound();
