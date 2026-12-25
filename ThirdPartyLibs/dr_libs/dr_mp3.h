@@ -3387,7 +3387,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                     }
 
                     /* At this point we're done with the Xing/Info header. Now we can look at the LAME data. */
-                    pEncoderTag = pTagData;
+                    pEncoderTag = pTagData; /* Local change: the byte count check reads the LAME tag from here. */
                     if (pTagData[0]) {
                         int delayInPCMFrames;
                         int paddingInPCMFrames;

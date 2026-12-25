@@ -4,7 +4,7 @@
 // Local changes, all marked "Local change" in dr_mp3.h, except where one only removes lines:
 // - A Xing or Info tag may go on past the end of its frame, as in BASS.
 //   Upstream plays such a frame as audio, and wants 36 bytes for the LAME tag, of which it reads 24.
-// - It trims nothing if the tag's delay and padding are both 0, as BASS does.
+// - A tag trims nothing if its delay and padding are both 0, as in BASS.
 //   Upstream drops the first 529 frames.
 // - An MP3 frame that the end of the file cuts off, or whose data cannot be right, takes up its time in silence.
 //   After damage, one header like the first one is enough to go on. Upstream drops such frames and wants several headers.
