@@ -16,9 +16,9 @@ namespace SoundEngine {
 		LogOverlayW(LOG_NOTICE, L"Sound: cannot stream [%ls]: %hs\n", sound_name.c_str(), reason);
 	}
 
-	static void log_start_outside(const std::wstring &, const double start_ms)
+	static void log_start_outside(const std::wstring &sound_name, const double start_ms)
 	{
-		LogInfo("Sound: start offset %g ms is outside the sound, playing from the start\n", start_ms);
+		LogInfo("Sound: start offset %g ms is outside [%S], playing from the start\n", start_ms, sound_name.c_str());
 	}
 
 	// A FreeLibrary would otherwise unload the code the thread runs,
