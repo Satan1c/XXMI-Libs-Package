@@ -3285,7 +3285,7 @@ static drmp3_bool32 drmp3_init_internal(drmp3* pMP3, drmp3_read_proc onRead, drm
                         int delayInPCMFrames;
                         int paddingInPCMFrames;
 
-                        if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 36) {
+                        if (frameBytes < (size_t)(pTagData - pFirstFrameData) + 24) {
                             goto done_xing_info;    /* Invalid Xing/Info tag. */
                         }
 
