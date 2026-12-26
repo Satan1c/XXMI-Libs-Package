@@ -122,9 +122,6 @@ xxmi::d3d11::D3D11SwapChain::D3D11SwapChain(IDXGIFactory* factory, IDXGISwapChai
 
 xxmi::d3d11::D3D11SwapChain::~D3D11SwapChain()
 {
-	if (last_fullscreen_swap_chain == _orig)
-		last_fullscreen_swap_chain = nullptr;
-
 	if (mOverlay)
 		delete mOverlay;
 
@@ -646,9 +643,6 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetFullscreenState(BOOL F
 	//	hr = _orig->SetFullscreenState(Fullscreen, pTarget->m_pOutput);
 	//else
 	//	hr = _orig->SetFullscreenState(Fullscreen, 0);
-
-	if (Fullscreen)
-		last_fullscreen_swap_chain = _orig;
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;

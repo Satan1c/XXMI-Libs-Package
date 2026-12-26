@@ -1254,6 +1254,9 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 
 	AttachRecordedWrites(SUCCEEDED(ret) && ppCommandList ? *ppCommandList : nullptr);
 
+	if (SUCCEEDED(ret))
+		ResetCallCounters();
+
 	if (!RestoreDeferredContextState)
 		mTracker.Reset();
 

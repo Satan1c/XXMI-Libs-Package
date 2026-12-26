@@ -541,40 +541,8 @@ void restore_om_state(xxmi::d3d11::D3D11StateTracker &tracker, struct OMState *s
 	release_om_state(state);
 }
 
-IDXGISwapChain *last_fullscreen_swap_chain;
 static CRITICAL_SECTION crash_handler_lock;
 static int crash_handler_level;
-
-static DWORD WINAPI crash_handler_switch_to_window(_In_ LPVOID lpParameter)
-{
-	// Debugging is a pain in exclusive full screen, especially without a
-	// second monitor attached (and even with one if you don't know about
-	// the win+arrow or alt+space shortcuts you may be stuck - alt+tab to
-	// the debugger, either win+down or alt+space and choose "Restore",
-	// either win+left/right several times to move it to the other monitor
-	// or alt+space again and choose "Move", press any arrow key to start
-	// moving and *then* you can use the mouse to move the window to the
-	// other monitor)... Try to switch to windowed mode to make our lives a
-	// lot easier, but depending on the crash this might just hang (DirectX
-	// might get stuck waiting on a lock or the window message queue might
-	// not be pumping), so we do this in a new thread to allow the main
-	// crash handler to continue responding to other keys:
-	//
-	// TODO: See if we can find a way to make this more reliable
-	//
-	if (last_fullscreen_swap_chain) {
-		LogInfo("Attempting emergency switch to windowed mode on swap chain %p\n",
-				last_fullscreen_swap_chain);
-
-		last_fullscreen_swap_chain->SetFullscreenState(FALSE, nullptr);
-		//last_fullscreen_swap_chain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
-	}
-
-	if (LogFile)
-		fflush(LogFile);
-
-	return 0;
-}
 
 static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *ExceptionInfo)
 {
@@ -663,7 +631,6 @@ static LONG WINAPI migoto_exception_filter(_In_ struct _EXCEPTION_POINTERS *Exce
 			LogInfo(" Ctrl+Alt+K: Kill process\n");
 			LogInfo(" Ctrl+Alt+C: Continue execution\n");
 			LogInfo(" Ctrl+Alt+B: Break into the debugger (make sure one is attached)\n");
-			LogInfo(" Ctrl+Alt+W: Attempt to switch to Windowed mode\n");
 			LogInfo("\n");
 			fflush(LogFile);
 		}

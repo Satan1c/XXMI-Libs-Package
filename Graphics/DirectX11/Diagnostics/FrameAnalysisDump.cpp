@@ -1448,6 +1448,18 @@ HRESULT FrameAnalysisContext::FrameAnalysisFilenameResource(wchar_t *filename, s
 	return hr;
 }
 
+bool FrameAnalysisContext::deduped_texture_filename(wchar_t *dedupe_filename, const size_t size,
+		const uint32_t hash, const DXGI_FORMAT format)
+{
+	wchar_t dedupe_dir[MAX_PATH];
+	wchar_t leaf[PATH_CAPACITY];
+
+	get_deduped_dir(dedupe_dir, MAX_PATH);
+	_snwprintf_s(leaf, _TRUNCATE, L"%08x-%S.XXX", hash, TexFormatStr(format));
+
+	return join_deduped_path(dedupe_filename, size, dedupe_dir, leaf);
+}
+
 const wchar_t* FrameAnalysisContext::dedupe_tex2d_filename(ID3D11Texture2D *resource,
 		D3D11_TEXTURE2D_DESC *orig_desc, wchar_t *dedupe_filename,
 		size_t size, const wchar_t *traditional_filename, DXGI_FORMAT format)
@@ -1455,7 +1467,6 @@ const wchar_t* FrameAnalysisContext::dedupe_tex2d_filename(ID3D11Texture2D *reso
 	D3D11_MAPPED_SUBRESOURCE map;
 	HRESULT hr;
 	uint32_t hash;
-	wchar_t dedupe_dir[MAX_PATH];
 
 	// Many of the files dumped with frame analysis are identical,
 	// and this can take a very long time and waste a lot of disk space to dump them all.
@@ -1493,10 +1504,7 @@ const wchar_t* FrameAnalysisContext::dedupe_tex2d_filename(ID3D11Texture2D *reso
 	if (format == DXGI_FORMAT_UNKNOWN)
 		format = orig_desc->Format;
 
-	get_deduped_dir(dedupe_dir, MAX_PATH);
-	wchar_t leaf[PATH_CAPACITY];
-	_snwprintf_s(leaf, _TRUNCATE, L"%08x-%S.XXX", hash, TexFormatStr(format));
-	if (!join_deduped_path(dedupe_filename, size, dedupe_dir, leaf))
+	if (!deduped_texture_filename(dedupe_filename, size, hash, format))
 		goto err;
 
 	return dedupe_filename;
@@ -1635,7 +1643,7 @@ void FrameAnalysisContext::link_deduplicated_files(const wchar_t *filename, cons
 		}
 
 		// May fail if developer mode is not enabled on Windows 10:
-		FALogErr(L"Symlinking %ls -> %ls failed (0x%u), trying hard link\n",
+		FALogErr(L"Symlinking %ls -> %ls failed (0x%lx), trying hard link\n",
 				filename, relative_path, GetLastError());
 	}
 
@@ -1649,7 +1657,7 @@ void FrameAnalysisContext::link_deduplicated_files(const wchar_t *filename, cons
 	}
 
 	// Hard links may fail e.g. if running the game off a FAT32 partition:
-	LogDebug("Hard linking %S -> %S failed (0x%u), trying windows shortcut\n",
+	LogDebug("Hard linking %S -> %S failed (0x%lx), trying windows shortcut\n",
 			filename, dedupe_filename, GetLastError());
 
 	if (create_shortcut(filename, dedupe_filename))
@@ -2264,6 +2272,113 @@ void FrameAnalysisContext::DumpBuffer(ID3D11Buffer *buffer, wchar_t *filename,
 	staging->Release();
 }
 
+static HRESULT capture_texture(ID3D11Device *device, ID3D11DeviceContext *context,
+		ID3D11Resource *resource, const DXGI_FORMAT view_format, DirectX::ScratchImage &image)
+{
+	LockResourceCreationMode();
+	const HRESULT hr = DirectX::CaptureTexture(device, context, resource, image);
+	UnlockResourceCreationMode();
+
+	if (FAILED(hr))
+		return hr;
+
+	// Many programs cannot read a typeless dds file, so prefer the format of the view, which is always typed.
+	if (view_format != DXGI_FORMAT_UNKNOWN && !image.OverrideFormat(view_format))
+		return E_INVALIDARG;
+
+	return S_OK;
+}
+
+static HRESULT save_texture_dds(const DirectX::ScratchImage &image, const wchar_t *filename)
+{
+	DirectX::TexMetadata metadata = image.GetMetadata();
+	size_t image_count = image.GetImageCount();
+
+	// The images start with the depth slices of the top mip of the first array slice.
+	if (!G->resources.dump_mips) {
+		metadata.mipLevels = 1;
+		metadata.arraySize = 1;
+		image_count = metadata.depth;
+	}
+
+	return DirectX::SaveToDDSFile(image.GetImages(), image_count, metadata, DirectX::DDS_FLAGS_NONE, filename);
+}
+
+static wstring replace_extension(const wstring &filename, const wchar_t *extension)
+{
+	return filename.substr(0, filename.find_last_of(L'.')) + extension;
+}
+
+void FrameAnalysisContext::DumpCapturedTexture(const DirectX::ScratchImage &image, const wstring &filename,
+		const wstring &save_filename)
+{
+	const wstring dds_filename = replace_extension(filename, L".dds");
+	const wstring save_dds_filename = replace_extension(save_filename, L".dds");
+	HRESULT hr = S_OK;
+
+	FALogInfo(L"Dumping texture %ls -> %ls\n", dds_filename.c_str(), save_dds_filename.c_str());
+
+	if (GetFileAttributes(save_dds_filename.c_str()) == INVALID_FILE_ATTRIBUTES)
+		hr = save_texture_dds(image, save_dds_filename.c_str());
+
+	if (FAILED(hr)) {
+		FALogErr(L"Failed to dump texture %ls -> %ls: 0x%x\n", dds_filename.c_str(), save_dds_filename.c_str(), hr);
+		return;
+	}
+
+	link_deduplicated_files(dds_filename.c_str(), save_dds_filename.c_str());
+}
+
+template <typename DescType>
+void FrameAnalysisContext::DumpTextureDesc(DescType *desc, const wstring &filename, const wstring &save_filename)
+{
+	const wstring dsc_filename = replace_extension(filename, L".dsc");
+	const wstring save_dsc_filename = replace_extension(save_filename, L".dsc");
+
+	FALogInfo(L"Dumping texture description %ls -> %ls\n", dsc_filename.c_str(), save_dsc_filename.c_str());
+
+	if (GetFileAttributes(save_dsc_filename.c_str()) == INVALID_FILE_ATTRIBUTES)
+		DumpDesc(desc, save_dsc_filename.c_str());
+
+	link_deduplicated_files(dsc_filename.c_str(), save_dsc_filename.c_str());
+}
+
+template <typename DescType, typename TextureType>
+void FrameAnalysisContext::DumpTexture1DOr3D(TextureType *resource, const wchar_t *filename, const DXGI_FORMAT format)
+{
+	// Only buffers and 2D textures can be kept until the command list of a deferred context has executed.
+	if (GetDumpingContext()->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE) {
+		FALogInfo(L"Skipped dumping 1D or 3D texture on a deferred context: %ls\n", filename);
+		return;
+	}
+
+	DirectX::ScratchImage image;
+	const HRESULT hr = capture_texture(GetD3D11Device()->GetPassThroughOrigDevice1(), GetDumpingContext(), resource, format, image);
+	if (FAILED(hr)) {
+		FALogErr(L"Failed to capture texture %ls: 0x%x\n", filename, hr);
+		return;
+	}
+
+	DescType desc;
+	resource->GetDesc(&desc);
+
+	uint32_t hash = crc32c_hw(0, image.GetPixels(), image.GetPixelsSize());
+	hash = crc32c_hw(hash, &desc, sizeof(desc));
+
+	wchar_t dedupe_filename[MAX_PATH];
+	const bool is_deduped = deduped_texture_filename(dedupe_filename, MAX_PATH, hash, image.GetMetadata().format);
+	const wchar_t *save_filename = is_deduped ? dedupe_filename : filename;
+
+	// A jpg cannot hold these textures, so every image format selects dds.
+	if ((analyse_options & FrameAnalysisOptions::FMT_2D_JPS) ||
+	    (analyse_options & FrameAnalysisOptions::FMT_2D_AUTO) ||
+	    (analyse_options & FrameAnalysisOptions::FMT_2D_DDS))
+		DumpCapturedTexture(image, filename, save_filename);
+
+	if (analyse_options & FrameAnalysisOptions::FMT_DESC)
+		DumpTextureDesc(&desc, filename, save_filename);
+}
+
 void FrameAnalysisContext::DumpResource(ID3D11Resource *resource, wchar_t *filename,
 		FrameAnalysisOptions buf_type_mask, int idx, DXGI_FORMAT format,
 		UINT stride, UINT offset)
@@ -2286,7 +2401,7 @@ void FrameAnalysisContext::DumpResource(ID3D11Resource *resource, wchar_t *filen
 				FALogInfo(L"Skipped dumping Buffer (No buffer formats enabled): %ls\n", filename);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-			FALogInfo(L"Skipped dumping Texture1D: %ls\n", filename);
+			DumpTexture1DOr3D<D3D11_TEXTURE1D_DESC>(static_cast<ID3D11Texture1D*>(resource), filename, format);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
 			if (analyse_options & FrameAnalysisOptions::FMT_2D_MASK) {
@@ -2296,7 +2411,7 @@ void FrameAnalysisContext::DumpResource(ID3D11Resource *resource, wchar_t *filen
 				FALogInfo(L"Skipped dumping Texture2D (No Texture2D formats enabled): %ls\n", filename);
 			break;
 		case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
-			FALogInfo(L"Skipped dumping Texture3D: %ls\n", filename);
+			DumpTexture1DOr3D<D3D11_TEXTURE3D_DESC>(static_cast<ID3D11Texture3D*>(resource), filename, format);
 			break;
 		default:
 			FALogInfo(L"Skipped dumping resource of unknown type %i: %ls\n", dim, filename);

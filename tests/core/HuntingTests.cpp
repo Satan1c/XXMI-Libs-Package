@@ -24,7 +24,7 @@ static HuntingState &FreshHuntingState()
 	return state.hunting;
 }
 
-static void TestNextMarkingModeCyclesInEnumOrder()
+static void TestNextMarkingModeSkipsMono()
 {
 	HuntingState &state = FreshHuntingState();
 	state.hunting = HUNTING_MODE_ENABLED;
@@ -35,7 +35,9 @@ static void TestNextMarkingModeCyclesInEnumOrder()
 	hunting::NextMarkingMode(nullptr);
 	CHECK(state.marking_mode == MarkingMode::PINK);
 	hunting::NextMarkingMode(nullptr);
-	CHECK(state.marking_mode == MarkingMode::MONO);
+	CHECK(state.marking_mode == MarkingMode::SKIP);
+
+	state.marking_mode = MarkingMode::MONO;
 	hunting::NextMarkingMode(nullptr);
 	CHECK(state.marking_mode == MarkingMode::SKIP);
 }
@@ -375,7 +377,7 @@ static void TestSelectCyclesPointerItems()
 
 int main()
 {
-	TestNextMarkingModeCyclesInEnumOrder();
+	TestNextMarkingModeSkipsMono();
 	TestNextMarkingModeFromUnsetStartsAtSkip();
 	TestNextMarkingModeNeedsEnabledHunting();
 	TestToggleHuntingCyclesBetweenEnabledStates();

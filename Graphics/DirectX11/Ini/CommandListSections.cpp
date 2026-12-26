@@ -577,7 +577,7 @@ void ToggleFullScreen(void *private_data)
 {
 	// SCREEN_FULLSCREEN has several options now,
 	// so to preserve the current setting when toggled off we negate it:
-	G->config.SCREEN_FULLSCREEN = -G->config.SCREEN_FULLSCREEN;
+	G->config.SCREEN_FULLSCREEN = G->config.SCREEN_FULLSCREEN ? -G->config.SCREEN_FULLSCREEN : 1;
 	LogInfo("> full screen forcing toggled to %d (will not take effect until next mode switch)\n", G->config.SCREEN_FULLSCREEN);
 }
 

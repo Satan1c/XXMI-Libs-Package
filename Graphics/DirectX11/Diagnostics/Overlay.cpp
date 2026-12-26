@@ -751,9 +751,17 @@ void ClearNotices()
 	LeaveCriticalSection(&notices.lock);
 }
 
+// show_warnings = 0 hides the warnings only, errors stay visible.
+static bool IsLevelShown(const LogLevel level)
+{
+	const bool is_warning = level == LOG_WARNING || level == LOG_WARNING_MONOSPACE;
+
+	return !is_warning || G->config.gShowWarnings;
+}
+
 void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 {
-	const bool show_overlay_message = (level == LOG_INFO) || G->config.gShowWarnings;
+	const bool show_overlay_message = IsLevelShown(level);
 
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;
@@ -798,7 +806,7 @@ void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 // format string correctly and convert the result to a wide string.
 void LogOverlay(LogLevel level, const char *fmt, ...)
 {
-	const bool show_overlay_message = (level == LOG_INFO) || G->config.gShowWarnings;
+	const bool show_overlay_message = IsLevelShown(level);
 
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;
