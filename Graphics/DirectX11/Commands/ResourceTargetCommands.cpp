@@ -986,9 +986,8 @@ float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
 
 		UINT region_offset = BufferRegionOffset(state, resolved.info);
 		// The cell coordinates below are in floats, not bytes,
-		// so a constant buffer's byte offset has to come down to the same unit:
-		if (spec.type == ResourceCopyTargetType::CONSTANT_BUFFER)
-			region_offset /= 4;
+		// so the byte offset has to come down to the same unit:
+		region_offset /= 4;
 
 		UINT offset_x = region_offset + xxmi::uint_from_float(member_args[0].GetValue(state));
 		UINT offset_y = region_offset + xxmi::uint_from_float(member_args[1].GetValue(state));
