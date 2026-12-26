@@ -779,7 +779,13 @@ bool ReloadShader(const UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxm
 	// We include ShaderCache because that allows moving files into ShaderFixes as they are identified.
 	// This needs to use the value to find the key, so a linear search.
 	// It's notable that the map can contain multiple copies of the same hash, used for different visual items, but with same original code.  We need to update all copies.
-	for (ID3D11DeviceChild *const shader : ShadersWithHash(hash))
+	const vector<ID3D11DeviceChild *> shaders = ShadersWithHash(hash);
+
+	// The first error ends the loop below, and RevertMissingShaders reverts every shader that is not marked as found.
+	for (ID3D11DeviceChild *const shader : shaders)
+		G->shaders_d3d11.mReloadedShaders[shader].found = true;
+
+	for (ID3D11DeviceChild *const shader : shaders)
 	{
 		const ShaderReloadMap::iterator iter = lookup_reloaded_shader(shader);
 		if (iter != G->shaders_d3d11.mReloadedShaders.end())
@@ -797,8 +803,6 @@ bool ReloadShader(const UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxm
 				LogInfo("> failed to find original shader in mReloadedShaders: %ls\n", fileName);
 				continue;
 			}
-
-			iter->second.found = true;
 
 			// Check if the user has overridden the shader model:
 			const ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
