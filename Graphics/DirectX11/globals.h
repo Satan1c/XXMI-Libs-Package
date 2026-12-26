@@ -35,6 +35,15 @@ static constexpr EnumName_t<const wchar_t*, LogVerbosity> LogVerbosityNames[] = 
 	{nullptr,        LogVerbosity::INVALID} // End of list marker
 };
 
+// The ShaderFixes file a replacement shader was made from.
+struct ShaderSource
+{
+	FILETIME timeStamp = {};
+
+	// An HLSL and an ASM file can have the same write time, so the time alone does not tell which one is live:
+	bool hlsl = false;
+};
+
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every
 //	pixelshader and vertexshader that are compiled from hlsl text from the ShaderFixes
 //	folder.  This keeps track of the original shader information using the ID3D11VertexShader*
@@ -48,7 +57,7 @@ static constexpr EnumName_t<const wchar_t*, LogVerbosity> LogVerbosityNames[] = 
 //	shaderModel is only filled in when a shader is replaced.  (type string for old D3 API use)
 //	linkage is passed as a parameter, seems to be rarely if ever used.
 //	byteCode is the original shader byte code passed in by game, or recompiled by override.
-//	timeStamp allows reloading/recompiling only modified shaders
+//	source allows reloading/recompiling only modified shaders.
 //	replacement is either ID3D11VertexShader or ID3D11PixelShader
 //  found is used to revert shaders that are deleted from ShaderFixes
 //  infoText is shown in the OSD when the shader is actively selected.
@@ -59,7 +68,7 @@ struct OriginalShaderInfo
 	std::string shaderModel;
 	ID3D11ClassLinkage* linkage;
 	ID3DBlob* byteCode;
-	FILETIME timeStamp;
+	ShaderSource source;
 	ID3D11DeviceChild* replacement;
 	bool found;
 	bool deferred_replacement_candidate;

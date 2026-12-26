@@ -12,6 +12,7 @@
 DEFINE_GUID(IID_D3D11Device,
 0x83ffd841, 0xa5c9, 0x46f4, 0x81, 0x9, 0xbc, 0x25, 0x95, 0x58, 0xfe, 0xf4);
 
+struct ShaderSource;
 
 namespace xxmi::d3d11 {
 
@@ -42,7 +43,7 @@ private:
 
 	// Utility routines
 	char *_ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t *shaderType, const void *pShaderBytecode,
-		SIZE_T BytecodeLength, SIZE_T &pCodeSize, string &foundShaderModel, FILETIME &timeStamp,
+		SIZE_T BytecodeLength, SIZE_T &pCodeSize, string &foundShaderModel, ShaderSource &source,
 		wstring &headerLine, const char *overrideShaderModel);
 
 	template <class ID3D11Shader,
