@@ -194,6 +194,8 @@ private:
 	void RecordComputeShaderStats();
 	void RecordPeerShaders(std::set<UINT64> *PeerShaders, UINT64 this_shader_hash) const;
 	void RecordRenderTargetInfo(ID3D11RenderTargetView *target, UINT view_num);
+	void RecordOutputMergerTargets(UINT num_targets,
+			ID3D11RenderTargetView *const *targets, ID3D11DepthStencilView *depth_target);
 	ID3D11Resource* RecordResourceViewStats(ID3D11View *view, std::set<uint32_t> *resource_info);
 
 	// Templates to reduce duplicated code:
