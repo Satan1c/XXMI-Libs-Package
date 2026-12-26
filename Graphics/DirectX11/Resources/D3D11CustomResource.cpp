@@ -1508,9 +1508,10 @@ bool CustomResourcePool::MayHavePendingFile(const int first, const unsigned coun
 	return pool->slots.Locked([first, count, &env](auto& tables) {
 		for (unsigned i = 0; i < count; i++) {
 			const size_t pool_index = tables.index.RingIndex(static_cast<float>(first + static_cast<int>(i)));
-			const CustomResource* resource = tables.elements[pool_index].resource;
+			const PoolElement& element = tables.elements[pool_index];
+			const bool file_done = element.resource ? element.resource->substantiated : element.template_data_dropped;
 
-			if (!resource || !resource->substantiated || tables.index.WouldExpire(pool_index, env))
+			if (!file_done || tables.index.WouldExpire(pool_index, env))
 				return true;
 		}
 
@@ -1664,7 +1665,8 @@ CustomResource* CustomResourcePool::InitializeResource(size_t pool_index)
 {
 	CriticalSectionGuard(&G->locks.mCriticalSection);
 
-	CustomResource* resource = ElementAt(pool_index).resource;
+	const PoolElement element = ElementAt(pool_index);
+	CustomResource* resource = element.resource;
 
 	if (!resource) {
 		const wstring resource_id = wstring(name) + L"_" + std::to_wstring(pool_index);
@@ -1677,6 +1679,9 @@ CustomResource* CustomResourcePool::InitializeResource(size_t pool_index)
 
 		// Not part of CopyMetadataFrom, which also runs on a resource that is in use:
 		resource->format = resource_template->format;
+
+		if (element.template_data_dropped)
+			DropResourceData(resource);
 	}
 
 	resource->CopyMetadataFrom(*resource_template);
@@ -1757,6 +1762,26 @@ void CustomResourcePool::ResetResource(CustomResource* custom_resource)
 	custom_resource->is_null = true;
 }
 
+// Unlike a reset resource, one that was never read does not load the template's data later either.
+void CustomResourcePool::DropResourceData(CustomResource* custom_resource)
+{
+	if (!custom_resource)
+		return;
+
+	ResetResource(custom_resource);
+	custom_resource->substantiated = true;
+}
+
+// Whatever the element's type is: one that was never assigned has none, but its resource can hold the template's data.
+void CustomResourcePool::DropElementResource(PoolElement& element)
+{
+	DropResourceData(element.resource);
+	element.template_data_dropped = true;
+
+	if (element.type == PoolElement::Type::Resource)
+		element.type = PoolElement::Type::None;
+}
+
 void CustomResourcePool::ResetVariable(CommandListVariable* variable) const
 {
 	if (!variable || variable->fval == variable_template->fval)
@@ -1770,10 +1795,13 @@ void CustomResourcePool::ResetVariable(CommandListVariable* variable) const
 
 void CustomResourcePool::ResetElement(PoolElement& element, PoolElement::ResetType reset_type)
 {
+	if (reset_type == PoolElement::ResetType::Resource)
+		return DropElementResource(element);
+
 	switch (element.type)
 	{
 	case PoolElement::Type::Resource:
-		if (reset_type == PoolElement::ResetType::All || reset_type == PoolElement::ResetType::Resource)
+		if (reset_type == PoolElement::ResetType::All)
 		{
 			ResetResource(element.resource);
 			element.type = PoolElement::Type::None;
@@ -1795,10 +1823,6 @@ void CustomResourcePool::ResetElement(PoolElement& element, PoolElement::ResetTy
 		case PoolElement::ResetType::All:
 			ResetResource(element.resource);
 			ResetVariable(element.variable);
-			return;
-
-		case PoolElement::ResetType::Resource:
-			ResetResource(element.resource);
 			return;
 
 		case PoolElement::ResetType::Variable:
