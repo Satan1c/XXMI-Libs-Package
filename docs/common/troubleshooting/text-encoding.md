@@ -1,13 +1,13 @@
 # Non-ASCII Text
 
-INI files are read as UTF-8. Earlier versions damaged non-ASCII characters in the places below, so these now work:
+INI files are read as UTF-8. Non-ASCII characters work in these places:
 
 - `condition` and `Run` in key and preset overrides.
 - `[Include]` `user_config` paths.
 - `[Include]` `exclude_recursive` patterns.
 - Shader regex patterns, declarations and replacements.
 
-The warnings `Unmatched value "..."`, `Invalid condition="..."` and `Invalid run="..."` also show non-ASCII characters correctly. If one of them shows garbled characters, save the INI file as UTF-8.
+The warnings `Unmatched value "..."`, `Invalid condition = "...", so it never runs` and `Invalid run="..."` also show non-ASCII characters correctly. If one of them shows garbled characters, save the INI file as UTF-8.
 
 | Symptom | Cause and fix |
 | ------- | ------------- |

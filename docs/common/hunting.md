@@ -12,7 +12,7 @@ Set `hunting` in the `[Hunting]` section:
 |-------|---------|
 | `0` | Off. Only `reload_config`, `wipe_user_config`, `monitor_performance` and `freeze_performance_monitor` are registered, so `toggle_hunting` does nothing. |
 | `1` | On. |
-| `2` | Soft disabled. The keys are registered and `toggle_hunting` turns hunting on. Until then the keys do nothing. |
+| `2` | Soft disabled. The keys are registered and `toggle_hunting` turns hunting on. Until then the keys that select, mark or start a frame analysis do nothing. `reload_fixes`, `reload_config`, `wipe_user_config` and the performance monitor keys still work. |
 
 [Frame analysis](frame-analysis.md) works only while hunting is on.
 
@@ -36,9 +36,9 @@ Other keys:
 |-----|--------|
 | `toggle_hunting` | Switches between on and soft disabled. Works only when `hunting` is `1` or `2`. |
 | `next_marking_mode` | Moves `marking_mode` to the next value. |
-| `show_original` | While held, replaced shaders run their original code. |
+| `show_original` | While held, replaced shaders run their original code, and `[ShaderOverride*]` command lists do not run. `[Present]` still runs. Works only while hunting is on. |
 | `done_hunting` | Clears the selection, so skipped shaders are drawn again, and empties the lists of visited shaders and buffers. |
-| `kill_deferred` | While held, deferred command lists are not run. Released, they run again. |
+| `kill_deferred` | While held, deferred command lists are not run. Released, they run again. Works only while hunting is on. |
 | `reload_fixes` | Reloads the shader fixes. See [Live reload](live-reload.md). |
 | `reload_config` | Reloads the config. See [Live reload](live-reload.md). |
 | `wipe_user_config` | Deletes `d3dx_user.ini` and reloads the config. See [Persistent variables](persistent-variables.md). |
@@ -46,18 +46,20 @@ Other keys:
 | `monitor_performance` | Cycles the performance monitor mode. See [Diagnostics](diagnostics.md). |
 | `freeze_performance_monitor` | Freezes or unfreezes the performance monitor display. |
 
+The lists of visited shaders and buffers are also emptied after 60 seconds without a key press.
+
 ## Marking
 
-`marking_mode` sets what the selected shader or render target does:
+`marking_mode` sets what happens to the draws of the selected shader, buffer or render target:
 
 | Value | Effect |
 |-------|--------|
-| `skip` | Draws that use it are not rendered. |
-| `original` | Its replaced shader is not used, so the original code runs. |
-| `pink` | Its draws are rendered in hot pink. |
+| `skip` | Draws that use it are not rendered. Dispatches of a selected compute shader are not run. |
+| `original` | Its replaced shader is not used, so the original code runs. Works only for shaders. |
+| `pink` | Its draws are rendered in hot pink. A compute shader has no colour, so its dispatches are skipped. A draw that cannot be made pink, for example because its pixel shader uses class instances, is skipped. |
 | `mono` | No effect. Nothing is highlighted. |
 
-`next_marking_mode` cycles through them in this order: `skip`, `original`, `pink`, `mono`, then back to `skip`.
+`next_marking_mode` cycles through them in this order: `skip`, `original`, `pink`, then back to `skip`. It leaves out `mono`, which has no effect.
 The code has no default for `marking_mode`. Set it in the file, as the sample does with `marking_mode = skip`.
 
 `marking_actions` takes a space-separated list of these values:
@@ -66,7 +68,7 @@ The code has no default for `marking_mode`. Set it in the file, as the sample do
 |-------|-------------------------------------------------|
 | `clipboard` | Copies the hash to the clipboard. |
 | `hlsl` | Decompiles the shader and writes it to `ShaderFixes`. |
-| `asm`, `assembly` | Writes the disassembly to `ShaderFixes`. With `hlsl`, it is used when decompiling fails. |
+| `asm`, `assembly` | Writes the disassembly to `ShaderFixes`. With `hlsl`, it is used when decompiling fails or the decompiled code does not compile. |
 | `regex`, `ShaderRegex` | Writes the ShaderRegex-patched shader when one applies. Otherwise `hlsl` and `asm` run as usual. |
 | `mono_snapshot` | Saves a screenshot of the back buffer as a `.jpg` in `ShaderFixes`. |
 | `snapshot_if_pink` | Limits `mono_snapshot` to when `marking_mode` is `pink`. |
@@ -91,11 +93,11 @@ For a vertex or index buffer, use `next_vertexbuffer` and `mark_vertexbuffer` (o
 
 ## Overlay
 
-The top line lists the number of visited shaders and buffers for each stage, such as `VS:<pos>/<total>`, `VB` or `VB<slot>`, `IB` and `RT`.
-`<pos>` is the 1-based position of the selected item.
+The top line lists each shader stage that has visited shaders, as `VS:<pos>/<total>`. `VB` or `VB<slot>`, `IB` and `RT` are added once a buffer, a buffer slot or a render target is selected.
+`<pos>` is the 1-based position of the selected item, or `0` when nothing is selected.
 
-- A selected line such as `PS:` shows the first line of its file in `ShaderFixes`, when one exists and `verbose_overlay` is off.
-- With `verbose_overlay = 1`, it shows `<type> <hash>:` instead. Vertex and index buffer lines appear only in this mode.
+- A selected line such as `PS:` shows the first line of its file in `ShaderFixes`, when one exists.
+- With `verbose_overlay = 1`, the line starts with `<type> <hash>:` and is shown even without a file. Lines for the selected vertex buffer, index buffer and render target appear only in this mode. Buffer lines also show the vertex or index count and the first vertex or index of each draw.
 - The bottom line shows `Shader Hunting Mode (marking: <mode>)`.
 
 The sample sets `verbose_overlay = 1`. Its comment recommends the file route over copying hashes from the screen.
@@ -111,9 +113,9 @@ Each marked shader gets one shader file: `regex` is tried first, then `hlsl`, th
 | `<hash>-<type>_replace.txt` | `hlsl` | The decompiled HLSL, with the disassembly in a comment block. Reloaded by [Live reload](live-reload.md). |
 | `<hash>-<type>.jpg` | `mono_snapshot` | The back buffer screenshot. |
 
-`<type>` is `ps`, `vs`, `cs`, `gs`, `ds` or `hs`. A render target snapshot uses `rt`.
+`<type>` is `ps`, `vs`, `cs`, `gs`, `ds` or `hs`. Snapshots of buffers and render targets use `vb`, `ib` or `rt`, with an 8-digit hash.
 
-If the file already exists, marking keeps it and logs `marked shader file already exists`. Rename or delete the old file to write it again.
+If the file already exists, marking keeps it, updates its timestamp, and logs `marked shader file already exists`. Rename or delete the old file to write it again. A `.bin` cache file without its `.txt` file also stops the write. Delete the `.bin` file.
 
 Example after marking one pixel shader with the default actions:
 

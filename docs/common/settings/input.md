@@ -20,7 +20,8 @@ input = 0
 ```
 
 The value of `input` is read only at the first load.
-Change it and restart the game to take effect.
+With the default `[System]` delay settings, `input` in an included file is ignored and a warning is logged.
+Change it in `d3dx.ini` and restart the game.
 
 ### Disable every binding while input is off
 

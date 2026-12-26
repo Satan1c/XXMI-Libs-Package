@@ -6,7 +6,7 @@ They live in `[Key*]` sections, and presets live in `[Preset*]` sections.
 ## Key sections
 
 A `[Key*]` section names one or more keys and the values to apply.
-A section can set `x`, `y`, `z` or `w` (IniParam values) and `$name` variables.
+A section can set IniParams (`x`, `y`, `z`, `w`, or numbered ones such as `x1`, up to the count in `[Rendering] ini_params`) and `$name` variables, but not pool variables.
 
 ```ini
 [Constants]
@@ -23,7 +23,7 @@ $my_named_variable = 2
 | Key | Meaning |
 |-----|---------|
 | `Key` | Key that triggers the section. Repeat the key to bind more keys to one section. |
-| `Back` | Key that moves a `cycle` back one step. |
+| `Back` | Key that moves a `cycle` back one step. Other types ignore it, with a warning. |
 
 ### Types
 
@@ -34,9 +34,12 @@ $my_named_variable = 2
 | `toggle` | Applies the values on the first press and restores the previous values on the next press |
 | `cycle` | Steps through comma-separated values on each press |
 
-For `cycle`, list the values for each parameter with commas, such as `$some_variable = 0, 1`.
+For `cycle`, list the values for each parameter with commas, such as `$some_variable = 0, 1`. Commas inside `( )` or `[ ]` do not split the list.
 `wrap` (default `true`) returns to the first value after the last one.
 `smart` (default `true`) resynchronises to a matching preset before stepping.
+A step whose `condition` is false is skipped.
+
+A section can also have a `condition` and a `Run` command list. With `wrap = false`, a cycle stops at the first and last value. [Key and Preset](../scripting/ini/sections/key-and-preset.md) describes every key and how `cycle` lists work.
 
 ### Transitions
 
@@ -46,15 +49,17 @@ For `cycle`, list the values for each parameter with commas, such as `$some_vari
 | `release_delay` | `0` | Milliseconds the key must stay released before the release takes effect. Applies to every type. |
 | `transition` | `0` | Milliseconds to ease to the new values on activation |
 | `transition_type` | `linear` | `linear` or `cosine` |
-| `release_transition` | `0` | Milliseconds to ease back when the override deactivates |
+| `release_transition` | `0` | Milliseconds to ease back when the override deactivates. Only for `hold` and `toggle` keys and presets |
 | `release_transition_type` | `linear` | `linear` or `cosine` |
 
 ## Key syntax
 
-- Keyboard keys use their name, such as `z`, `RBUTTON` or `VK_F8`. The `VK_` names are virtual-key codes.
+- Keyboard keys use their name, such as `z`, `RBUTTON` or `VK_F8`. The `VK_` prefix is optional, so `VK_A` is the same key as `A`. A key can also be a hex code that starts with `0x`.
 - `no_` before a key means the key must not be held. `NO_VK_DECIMAL` is an example.
-- `ctrl`, `alt` and `shift` are modifier names. `no_modifiers` means no modifier may be held.
+- `ctrl`, `alt` and `shift` are modifier names. `no_modifiers` means none of them and no Windows key may be held.
 - Put several keys on one line, separated by spaces, to require all of them together.
+- A key that cannot be read is ignored, and the overlay shows `WARNING: UNABLE TO PARSE KEY BINDING <key>=<value>`.
+- With `[System] check_foreground_window = 1`, as in the sample, keys work only while the game window is in front. See [System settings](settings/system.md).
 
 ### Gamepad
 
@@ -74,21 +79,22 @@ A gamepad name is `XB_` followed by a button or trigger. `XB_` reads any connect
 
 ```ini
 [KeyGamepadToggle]
-key = XB_LEFT_SHOULDER XB_DPAD_UP
+Key = XB_LEFT_SHOULDER XB_DPAD_UP
 type = toggle
 x = 1
 
 [KeySecondPlayer]
 ; Only controller 2, with the trigger more than half pulled.
-key = XB2_RIGHT_TRIGGER > 128
+Key = XB2_RIGHT_TRIGGER > 128
 type = hold
 y = 1
 ```
 
 ## Presets
 
-A `[Preset*]` section sets values the same way as a `[Key*]` section.
-It reads `transition` and `release_transition`.
+A `[Preset*]` section takes the same values, `condition`, `Run` and transition keys as a `[Key*]` section, plus `unique_triggers_required`.
+A command list starts it with `Preset = Example`. It stays active while it is triggered every frame.
+See [Key and Preset](../scripting/ini/sections/key-and-preset.md#preset).
 
 ```ini
 [Constants]
@@ -101,6 +107,8 @@ transition_type = linear
 ```
 
 ## Disabling keys
+
+`toggle_input` in the `[Input]` section turns input off and on. The overlay shows `Disabled mods key bindings` or `Enabled mods key bindings`. `input = 0` starts with input off. See [Input settings](settings/input.md).
 
 `input_disable_mode` in the `[Input]` section takes `mods` or `all`. The default is `mods`.
 

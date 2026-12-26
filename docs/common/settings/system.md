@@ -6,22 +6,24 @@ These keys are in the `[System]` section.
 
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
-| `screen_width` | integer, 640 to 15360 | `1920` | | Fallback width for the `window_width` operand. Used when the window, resolution and render target sizes are all unknown. Values outside the range use `1920`. | Yes |
-| `screen_height` | integer, 480 to 8640 | `1080` | | Fallback height for the `window_height` operand. Used when the window, resolution and render target sizes are all unknown. Values outside the range use `1080`. | Yes |
+| `screen_width` | integer, 640 to 15360 | `1920` | `1920` | Fallback width for the `window_width` operand. Used when the window, resolution and render target sizes are all unknown. Values outside the range use `1920`. | Yes |
+| `screen_height` | integer, 480 to 8640 | `1080` | `1080` | Fallback height for the `window_height` operand. Used when the window, resolution and render target sizes are all unknown. Values outside the range use `1080`. | Yes |
 | `dll_initialization_delay` | integer, milliseconds | `0` | `0` | Pauses DLL initialization after the target check. | Restart |
-| `config_initialization_delay` | integer, seconds | `0` | `0` | Time after launch before the config is first loaded. A negative value skips the wait. | Restart |
-| `skip_early_includes_load` | bool | `true` | `1` | When true, `[Include]` files wait for the config delay. When false, they are read with the first config load. | Restart |
-| `settings_auto_save_interval` | integer, seconds | `60` | `60` | How often changed persistent variables are saved. A negative value turns saving off. | Yes |
-| `clear_unknown_settings` | bool | `true` | `0` | Removes saved persistent variables whose source mods are no longer found. | Yes |
+| `config_initialization_delay` | integer, seconds | `0` | `0` | Time after launch before the config is reloaded once by itself. That reload loads the `[Include]` files when `skip_early_includes_load` is on. `0` reloads at the first frame. A negative value turns this reload off. | Restart |
+| `skip_early_includes_load` | bool | `true` | `1` | When true, `[Include]` files load with the reload that `config_initialization_delay` sets off. When false, or when that delay is negative, they load with the first config load. | Restart |
+| `settings_auto_save_interval` | integer, seconds | `60` | `60` | How often changed persistent variables are saved. A negative value stops the timed save. A config reload still saves. | Yes |
+| `clear_unknown_settings` | bool | `true` | `0` | Removes saved persistent variables that stay unknown across two reloads in a row. `0` keeps them. | Yes |
 | `check_foreground_window` | bool | `false` | `1` | Passes input only while the game's window is in the foreground. | Yes |
-| `additional_foreground_window` | window title | empty | | Window title that also counts as foreground when `check_foreground_window` is on. | Yes |
+| `additional_foreground_window` | window title | empty | not in sample | Window title that also counts as foreground when `check_foreground_window` is on. | Yes |
 | `force_detect_color_space` | bool | `false` | `0` | Checks PNG custom resources for an sRGB chunk to choose the color space. | Yes |
+
+`dll_initialization_delay`, `config_initialization_delay` and `skip_early_includes_load` work only in `d3dx.ini`. In an included file they give a warning.
 
 ## Examples
 
 ### Startup timing
 
-The first config load can be delayed by a number of seconds after launch.
+`d3dx.ini` is read when the DLL starts. The included files can be loaded a number of seconds after launch instead.
 
 ```ini
 [System]
@@ -49,7 +51,7 @@ additional_foreground_window = Game Launcher
 ```
 
 The title is compared with the whole window title.
-Removing `additional_foreground_window` keeps the old title until the game restarts.
+Removing `additional_foreground_window` clears the title at the next config reload.
 
 ## Complete example
 
