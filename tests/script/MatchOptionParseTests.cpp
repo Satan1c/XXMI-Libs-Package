@@ -238,6 +238,14 @@ static void TestMultipliersAndDivisors()
 	FuzzyMatch resolution_half = ParseNumeric(L"res_width / 2");
 	EXPECT_TRUE(resolution_half.matches(960, desc, resolution));
 
+	// The spaces around the operators are optional.
+	EXPECT_EQ(ParseNumeric(L"width/4").denominator, 4u);
+	EXPECT_EQ(ParseNumeric(L"width*2").numerator, 2u);
+	FuzzyMatch packed = ParseNumeric(L"res_width*res_height*3/2");
+	EXPECT_TRUE(packed.rhs_type2 == FuzzyMatchOperandType::RES_HEIGHT);
+	EXPECT_EQ(packed.numerator, 3u);
+	EXPECT_EQ(packed.denominator, 2u);
+
 	// Integer division truncates after the multiplication.
 	FuzzyMatch truncated = ParseNumeric(L"width * 1 / 3");
 	EXPECT_TRUE(truncated.matches(341, desc, resolution));
@@ -262,7 +270,7 @@ static void TestRejectedNumericInput()
 	Reset();
 
 	const wchar_t *const rejected[] = {
-		L"abc", L"width * abc", L"width*2", L"width / abc", L"width / 2 extra", L"256 extra", L"256 256",
+		L"abc", L"width * abc", L"widths", L"*2", L"/2", L"width / abc", L"width / 2 extra", L"256 extra", L"256 256",
 		L"width width", L"res_width * res_height * res_width", L"<> 5", L"== 5", L"width /",
 	};
 	for (const wchar_t *text : rejected) {

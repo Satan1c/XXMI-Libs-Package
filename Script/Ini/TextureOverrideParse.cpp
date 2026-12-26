@@ -97,6 +97,8 @@ static bool parse_fuzzy_field_name(const wchar_t **ptr, FuzzyMatchOperandType *f
 	// whitespace
 	for (; **ptr == L' '; ++*ptr);
 
+	const wchar_t *const name = *ptr;
+
 	if (!wcsncmp(*ptr, L"width", 5)) {
 		*field_type = FuzzyMatchOperandType::WIDTH;
 		*ptr += 5;
@@ -117,8 +119,8 @@ static bool parse_fuzzy_field_name(const wchar_t **ptr, FuzzyMatchOperandType *f
 		*ptr += 10;
 	}
 
-	// Check field name terminated by whitespace
-	ret = (**ptr == L'\0' || **ptr == L' ');
+	// Check field name terminated by whitespace or the next operator
+	ret = (**ptr == L'\0' || **ptr == L' ' || (*ptr != name && (**ptr == L'*' || **ptr == L'/')));
 
 	// whitespace
 	for (; **ptr == L' '; ++*ptr);
