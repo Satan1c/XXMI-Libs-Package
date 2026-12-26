@@ -30,7 +30,7 @@ static HRESULT create_unordered_access_view(ID3D11Resource *pResource, const Des
 			if (num_elements != pDesc->Buffer.NumElements) {
 				DescType pNewDesc = *pDesc;
 				pNewDesc.Buffer.NumElements = num_elements;
-				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, num_elements);
+				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, override_num_elements);
 				return create(&pNewDesc);
 			}
 		}
