@@ -40,6 +40,7 @@ public:
 
 	const std::wstring &PoolName(const BackendObject &pool) const override;
 	bool PoolPersistsVariables(const BackendObject &pool) const override;
+	size_t PoolSize(BackendObject &pool) const override;
 	void PropagatePoolFlags(BackendObject &src, BackendObject &dst) override;
 	bool PropagatePoolUsage(BackendObject &pool, const ResourceUsageFlags &needed) override;
 

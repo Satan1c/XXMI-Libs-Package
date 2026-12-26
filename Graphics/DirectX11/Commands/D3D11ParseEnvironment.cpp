@@ -167,6 +167,11 @@ bool D3D11ParseEnvironment::PoolPersistsVariables(const BackendObject &pool) con
 	return static_cast<const CustomResourcePool &>(pool).variable_template->flags & VariableFlags::PERSIST;
 }
 
+size_t D3D11ParseEnvironment::PoolSize(BackendObject &pool) const
+{
+	return static_cast<CustomResourcePool &>(pool).GetPoolSize();
+}
+
 void D3D11ParseEnvironment::PropagatePoolFlags(BackendObject &src, BackendObject &dst)
 {
 	const CustomResource *destination = static_cast<CustomResourcePool &>(dst).resource_template;

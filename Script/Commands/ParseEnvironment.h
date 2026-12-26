@@ -109,6 +109,7 @@ public:
 
 	virtual const std::wstring &PoolName(const BackendObject &pool) const = 0;
 	virtual bool PoolPersistsVariables(const BackendObject &pool) const = 0;
+	virtual size_t PoolSize(BackendObject &pool) const = 0;
 	// The source pool takes on the flags the template resource of the destination pool has:
 	virtual void PropagatePoolFlags(BackendObject &src, BackendObject &dst) = 0;
 	// The pool and the resources of its elements take on the flags; false when any of them refuses.

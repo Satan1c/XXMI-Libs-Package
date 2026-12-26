@@ -8,6 +8,7 @@
 #include "Script/Commands/TargetParse.h"
 #include "Script/Commands/ArgumentReader.h"
 #include "Core/Commands/ScriptCommands.h"
+#include <cwchar>
 
 using std::wstring;
 
@@ -54,15 +55,30 @@ bool LinkSourcePool(const wchar_t *section, const wstring *ini_namespace, const 
 	return true;
 }
 
+// Past the end of a pool that shrank since the previous load, a saved index would wrap onto a lower element.
+bool IsSavedIndexInPool(const wchar_t *key, BackendObject &pool, const ParseEnvironment &environment)
+{
+	const wchar_t *bracket = wcsrchr(key, L'[');
+	float index;
+	size_t length;
+
+	if (!bracket || !ParseFloatToken(bracket + 1, index, length))
+		return true;
+
+	return index < static_cast<float>(environment.PoolSize(pool));
+}
+
 // Persistent user config may only assign pool variables if the pool still has persistent variables enabled.
 // A variable of a pool that lost "pool_persist_variables" since the previous load counts as unknown,
 // so its stale value reaches HandleUnknownPersistentSettings().
-bool IsKnownPoolVariable(const ParsedResourceTarget &dst, const bool loading_user_config, const ParseEnvironment &environment)
+bool IsKnownPoolVariable(const ParsedResourceTarget &dst, const wchar_t *key, const bool loading_user_config,
+		const ParseEnvironment &environment)
 {
 	if (!dst.pool)
 		return false;
 
-	return !loading_user_config || environment.PoolPersistsVariables(*dst.pool);
+	return !loading_user_config
+			|| (environment.PoolPersistsVariables(*dst.pool) && IsSavedIndexInPool(key, *dst.pool, environment));
 }
 
 void RememberUnknownPoolVariable(const wchar_t *key, const wstring &value)
@@ -137,7 +153,7 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 {
 	const bool loading_user_config = *ini_namespace == core_state().config.user_config;
 
-	if (!IsKnownPoolVariable(dst, loading_user_config, environment)) {
+	if (!IsKnownPoolVariable(dst, key, loading_user_config, environment)) {
 		if (loading_user_config)
 			RememberUnknownPoolVariable(key, value);
 		if (compound)
