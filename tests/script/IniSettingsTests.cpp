@@ -107,6 +107,10 @@ void Setup()
 	Add(L"ratio", L"0.5");
 	Add(L"hash", L"deadbeef");
 	Add(L"badhash", L"zz");
+	Add(L"prefixedhash", L"0x0123456789abcdef");
+	Add(L"longhash", L"0x0123456789abcdef0");
+	Add(L"twoprefixes", L"0x0x1");
+	Add(L"onlyprefix", L"0x");
 	Add(L"hex", L"ff");
 	Add(L"badhex", L"12xy");
 	Add(L"mode", L"pear");
@@ -219,6 +223,13 @@ static void TestHashAndHex()
 	EXPECT_TRUE(GetIniHash(L"Sec", L"badhash", 9, &found) == 9);
 	EXPECT_FALSE(found);
 	EXPECT_TRUE(warnings.back() == L"Hash parse error: badhash=zz\n - [Sec] @ [mod.ini]\n");
+
+	EXPECT_TRUE(GetIniHash(L"Sec", L"prefixedhash", 9, &found) == 0x0123456789abcdefULL);
+	EXPECT_TRUE(found);
+	for (const wchar_t *key : { L"longhash", L"twoprefixes", L"onlyprefix" }) {
+		EXPECT_TRUE(GetIniHash(L"Sec", key, 9, &found) == 9);
+		EXPECT_FALSE(found);
+	}
 
 	EXPECT_EQ(GetIniHexString(L"Sec", L"hex", 1, &found), 0xff);
 	EXPECT_TRUE(found);
