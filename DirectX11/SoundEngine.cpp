@@ -33,8 +33,12 @@ namespace SoundEngine {
 	// Counts the engine resets, since a reset takes every voice down with it.
 	static uint32_t engine_generation = 0;
 	// True from a logged reset failure until the next successful reset,
-	// so the per-frame retry does not log the same outage again.
+	// so the retries do not log the same outage again.
 	static bool reset_failure_logged = false;
+	// When the last reset was tried, to space out the retries:
+	static LARGE_INTEGER last_reset = {};
+	// A reset builds a new XAudio2, which is too much for every frame.
+	static constexpr double device_retry_ms = 1000.0;
 
 	// Both maps below are keyed in lower case:
 	// an ini may name a sound in whatever case it likes, as it may a resource,
@@ -82,8 +86,7 @@ namespace SoundEngine {
 		}
 
 		// No audio device is not an error:
-		// DirectXTK runs silent and picks one up later if the user plugs one in,
-		// which Update() notices.
+		// DirectXTK runs silent, and sound_engine_update() asks for a device again.
 		LogInfo("Sound: audio engine started in %.1fms%s\n", elapsed_ms(before),
 				engine->IsAudioDevicePresent() ? "" : " (no audio device, silent)");
 		return engine.get();
@@ -135,13 +138,14 @@ namespace SoundEngine {
 
 	// Counted before the reset, which destroys the old XAudio2 and its voices:
 	// a Track that sees the new count drops its voice without touching it.
-	// The failure is logged once per outage, as the update retries every frame.
+	// The failure is logged once per outage, as the update retries until a reset succeeds.
 	static void reset_engine()
 	{
 		const char *failure = "no audio device";
 		std::string what;
 
 		engine_generation++;
+		QueryPerformanceCounter(&last_reset);
 
 		try {
 			if (engine->Reset()) {
@@ -168,14 +172,17 @@ namespace SoundEngine {
 		if (engine->Update())
 			return;
 
-		// Update() only fails for a lost audio device.
-		// Reset() takes whatever device is there now,
-		// and gives up quietly if there still is none:
+		// Update() returns false when the device is lost, and for as long as there is none.
+		// Reset() takes whatever device is there now:
 		// the sounds themselves stay loaded either way.
 		if (engine->IsCriticalError()) {
 			LogInfo("Sound: audio device lost, resetting\n");
 			reset_engine();
+			return;
 		}
+
+		if (!engine->IsAudioDevicePresent() && elapsed_ms(last_reset) >= device_retry_ms)
+			reset_engine();
 	}
 
 	SoundSection *Declare(const std::wstring &name, const std::wstring &path,
