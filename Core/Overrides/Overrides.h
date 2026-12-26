@@ -166,10 +166,12 @@ public:
 		 bool is_conditional, ExpressionNodePtr condition,
 		 ScriptProgram activate_command_list, ScriptProgram deactivate_command_list);
 
-	void Activate(bool override_has_deactivate_condition);
+	// Returns false when the condition blocks the activation.
+	bool Activate(bool override_has_deactivate_condition);
 	void Deactivate();
 	void Toggle();
 	bool MatchesCurrent();
+	[[nodiscard]] bool SetsValues() const { return !mOverrideParams.empty() || !mOverrideVars.empty(); }
 
 protected:
 	bool active;
@@ -229,6 +231,9 @@ public:
 	void UpdateCurrent();
 
 private:
+	// Moves to the nearest value in the direction (1 or -1) whose condition is true, if there is one.
+	void Step(int direction);
+
 	std::vector<KeyOverride> presets;
 	int current = -1;
 };

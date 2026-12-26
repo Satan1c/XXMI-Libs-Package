@@ -36,6 +36,12 @@ public:
 	virtual float evaluate(ExecutionContext *context) = 0;
 	virtual bool static_evaluate(float *ret, bool evaluate_variables) = 0;
 	virtual bool optimise(std::shared_ptr<ExpressionNode> *replacement) = 0;
+
+	// Whether each evaluation gives a new value, so that none may be kept.
+	[[nodiscard]] virtual bool is_random() const { return false; }
+
+	// The value of an expression that never changes.
+	bool constant_value(float *ret) { return !is_random() && static_evaluate(ret, false); }
 };
 
 using ExpressionNodePtr = std::shared_ptr<ExpressionNode>;
@@ -104,13 +110,14 @@ public:
 	ExpressionNodePtr lhs;
 	ExpressionNodePtr rhs;
 
-	OperatorNode(const OperatorFunction apply, ExpressionNodePtr lhs, ExpressionNodePtr rhs) :
-		lhs(std::move(lhs)), rhs(std::move(rhs)), apply(apply)
+	OperatorNode(const OperatorFunction apply, const bool random, ExpressionNodePtr lhs, ExpressionNodePtr rhs) :
+		lhs(std::move(lhs)), rhs(std::move(rhs)), apply(apply), random(random)
 	{}
 
 	float evaluate(ExecutionContext *context) override;
 	bool static_evaluate(float *ret, bool evaluate_variables) override;
 	bool optimise(ExpressionNodePtr *replacement) override;
+	[[nodiscard]] bool is_random() const override;
 
 	// Applies the operator to values the caller already has:
 	// a compound assignment over a range evaluates its right hand side once.
@@ -118,6 +125,7 @@ public:
 
 private:
 	OperatorFunction apply;
+	bool random;
 };
 
 // Takes the operator apart from its right hand side:
@@ -129,6 +137,7 @@ struct OperatorDefinition {
 	const wchar_t *pattern;
 	OperatorLevel level;
 	OperatorFunction apply;
+	bool random;
 };
 
 // Within one level the first matching pattern wins.
@@ -146,6 +155,7 @@ public:
 	float evaluate(ExecutionContext &context) override;
 	float evaluate(ExecutionContext *context);
 	bool static_evaluate(float *ret, bool evaluate_variables = false);
+	bool constant_value(float *ret);
 	// The tree must be set: a parse that failed never produces an expression.
 	bool optimise();
 };

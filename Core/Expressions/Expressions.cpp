@@ -94,11 +94,16 @@ bool OperatorNode::optimise(ExpressionNodePtr *replacement)
 	if (rhs_replacement)
 		rhs = rhs_replacement;
 
-	if (!static_evaluate(&static_value, false))
+	if (!constant_value(&static_value))
 		return making_progress;
 
 	*replacement = std::make_shared<ConstantNode>(static_value);
 	return true;
+}
+
+bool OperatorNode::is_random() const
+{
+	return random || (lhs && lhs->is_random()) || rhs->is_random();
 }
 
 }
@@ -118,6 +123,11 @@ float CommandListExpression::evaluate(ExecutionContext *context)
 bool CommandListExpression::static_evaluate(float *ret, const bool evaluate_variables)
 {
 	return evaluatable->static_evaluate(ret, evaluate_variables);
+}
+
+bool CommandListExpression::constant_value(float *ret)
+{
+	return evaluatable->constant_value(ret);
 }
 
 bool CommandListExpression::optimise()

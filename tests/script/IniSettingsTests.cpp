@@ -377,6 +377,17 @@ static void TestNarrowDiagnosticsPreserveBytes()
 		EXPECT_TRUE(warning.value == expected);
 }
 
+static void TestLoggedNarrowValueHasNoLengthLimit()
+{
+	const std::wstring condition = std::wstring(INI_SETTINGS_BUFFER, L'(') + L"1" + std::wstring(INI_SETTINGS_BUFFER, L')');
+	std::string value;
+
+	Add(L"condition", condition.c_str());
+	EXPECT_TRUE(GetIniStringAndLog(L"Sec", L"condition", nullptr, &value));
+	EXPECT_EQ(value.size(), condition.size());
+	EXPECT_TRUE(warnings.empty());
+}
+
 static void TestSectionNamespace()
 {
 	std::wstring ini_namespace;
@@ -419,6 +430,9 @@ int main()
 
 	Setup();
 	TestNarrowDiagnosticsPreserveBytes();
+
+	Setup();
+	TestLoggedNarrowValueHasNoLengthLimit();
 
 	Setup();
 	TestSectionNamespace();

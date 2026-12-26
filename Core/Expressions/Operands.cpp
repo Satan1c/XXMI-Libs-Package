@@ -147,7 +147,6 @@ public:
 	[[nodiscard]] bool allowed_outside_command_list() const override
 	{
 		switch (kind) {
-		case CoreValue::FrameTime:
 		case CoreValue::Fps:
 		case CoreValue::FrameAnalysis:
 			return false;
@@ -397,7 +396,7 @@ static uint32_t bits_of(const float value)
 
 XXMI_OPERATORS(XXMI_DEFINE_OPERATOR)
 
-#define XXMI_OPERATOR_ENTRY(name, level, pattern, fn) {pattern, OperatorLevel::level, apply_##name},
+#define XXMI_OPERATOR_ENTRY(name, level, pattern, fn) {pattern, OperatorLevel::level, apply_##name, apply_##name == apply_random},
 
 static constexpr OperatorDefinition definitions[] = {
 	XXMI_OPERATORS(XXMI_OPERATOR_ENTRY)
