@@ -4,6 +4,7 @@
 #include <limits>
 #include <stdexcept>
 #include <vector>
+#include "Core/Sound/Mp3SeekTable.h"
 #include "Core/Sound/WavHeader.h"
 #include "Core/Text.h"
 #include "ThirdPartyLibs/dr_libs/dr_mp3.h"
@@ -120,7 +121,12 @@ Mp3Decoder open_mp3_decoder(Mp3Input &input)
 void check_mp3_frame_format(const drmp3 &decoder)
 {
 	if (decoder.mp3FrameChannels != decoder.channels || decoder.mp3FrameSampleRate != decoder.sampleRate)
-		throw std::runtime_error("its MP3 format changes part way, which cannot be streamed - convert it to one sample rate and channel count");
+		throw std::runtime_error(mp3_format_change);
+}
+
+uint64_t with_delay(const drmp3 &decoder, const uint64_t frames)
+{
+	return frames + std::min<uint64_t>(decoder.delayInPCMFrames, std::numeric_limits<uint64_t>::max() - frames);
 }
 
 uint64_t without_delay(const drmp3 &decoder, const uint64_t frames)
@@ -146,7 +152,8 @@ class Mp3Stream final : public SoundStream {
 public:
 	explicit Mp3Stream(std::unique_ptr<ByteSource> bytes) :
 		input{.bytes = std::move(bytes)},
-		decoder(open_mp3_decoder(input))
+		decoder(open_mp3_decoder(input)),
+		seek_table(std::make_shared<Mp3SeekTable>(*decoder, input.bytes->Size()))
 	{
 		if (!decoder->channels || decoder->channels > mp3_max_channels || !decoder->sampleRate)
 			throw std::runtime_error("its MP3 header has a bad channel count or sample rate");
@@ -203,20 +210,37 @@ public:
 			done += count;
 		}
 
+		ScanWhatPlayed();
+
 		return done;
+	}
+
+	[[nodiscard]] bool PrepareSeek(const uint64_t frame) override
+	{
+		return !frame || ScanTowards(with_delay(*decoder, frame));
 	}
 
 	[[nodiscard]] bool SeekToFrame(const uint64_t frame) override
 	{
-		if (frame && seek_points.empty())
-			BuildSeekTable();
+		while (!PrepareSeek(frame)) {}
 
-		const bool reached = drmp3_seek_to_pcm_frame(decoder.get(), frame);
+		const bool reached = seek_table->Seek(*decoder, frame);
 
 		input.ThrowFailure();
 		check_mp3_frame_format(*decoder);
 
 		return reached;
+	}
+
+	[[nodiscard]] std::shared_ptr<Mp3SeekTable> SeekTable() const override
+	{
+		return seek_table;
+	}
+
+	void ShareSeekTable(std::shared_ptr<Mp3SeekTable> shared) override
+	{
+		if (shared && shared->Fits(*decoder, input.bytes->Size()))
+			seek_table = std::move(shared);
 	}
 
 private:
@@ -246,30 +270,29 @@ private:
 		return pcm_frames;
 	}
 
-	// One point per second.
-	// The count comes from a scan because a damaged tag can claim any length.
-	void BuildSeekTable()
+	// A second at a time, which also keeps opening from reading more than the front.
+	void ScanWhatPlayed()
 	{
-		const uint64_t seconds = CountDecodedFrames() / decoder->sampleRate;
-		auto point_count = static_cast<drmp3_uint32>(std::max<uint64_t>(seconds, 1));
-		std::vector<drmp3_seek_point> points(point_count);
-		const bool built = drmp3_calculate_seek_points(decoder.get(), &point_count, points.data());
+		if (decoder->currentPCMFrame >= seek_table->ScannedFrames() + decoder->sampleRate)
+			(void)ScanTowards(decoder->currentPCMFrame);
+	}
 
-		input.ThrowFailure();
-
-		if (!built)
-			throw std::runtime_error("its seek table could not be built");
-
-		points.resize(point_count);
-		seek_points = std::move(points);
-		drmp3_bind_seek_table(decoder.get(), point_count, seek_points.data());
+	bool ScanTowards(const uint64_t pcm_frame)
+	{
+		try {
+			return seek_table->ScanTowards(*input.bytes, pcm_frame);
+		} catch (...) {
+			// Every later call has to fail too.
+			input.failure = std::current_exception();
+			throw;
+		}
 	}
 
 	Mp3Input input;
 	Mp3Decoder decoder;
 	SoundStreamFormat format = {};
 	std::optional<uint64_t> total_frames;
-	std::vector<drmp3_seek_point> seek_points;
+	std::shared_ptr<Mp3SeekTable> seek_table;
 };
 
 }

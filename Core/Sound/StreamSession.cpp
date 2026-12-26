@@ -123,12 +123,13 @@ void StreamSession::Load(const StreamHost &host)
 		return;
 	}
 
-	std::unique_ptr<SoundStream> stream = host.open(play.path);
+	if (!opened)
+		opened = OpenFile(host);
 
-	if (!Active())
+	if (!Active() || !PlayReader::PrepareStart(*opened, play.start_ms))
 		return;
 
-	reader.emplace(std::move(stream), play.start_ms, play.loop);
+	reader.emplace(std::move(opened), play.start_ms, play.loop);
 
 	if (reader->StartMs() != play.start_ms)
 		host.report_start_outside(play.sound_name, play.start_ms);
@@ -144,6 +145,14 @@ void StreamSession::Load(const StreamHost &host)
 	StartVoice(std::move(loaded_voice), reader->StartMs(), reader->Format().sample_rate);
 }
 
+std::unique_ptr<SoundStream> StreamSession::OpenFile(const StreamHost &host) const
+{
+	std::unique_ptr<SoundStream> stream = host.open(play.path);
+	stream->ShareSeekTable(play.seek_table);
+
+	return stream;
+}
+
 // The voice plays while the file is opened, so a slow disk does not delay the clock.
 // If the silence runs out first, the voice waits for the first buffer at position 0.
 void StreamSession::LoadBehindSilence(const StreamHost &host)
@@ -153,7 +162,7 @@ void StreamSession::LoadBehindSilence(const StreamHost &host)
 	if (!Active())
 		return;
 
-	std::unique_ptr<SoundStream> stream = host.open(play.path);
+	std::unique_ptr<SoundStream> stream = OpenFile(host);
 
 	if (!Active())
 		return;
@@ -217,7 +226,7 @@ bool StreamSession::WantsBuffer() const
 
 void StreamSession::Refill()
 {
-	while (Active() && !all_submitted && WantsBuffer())
+	while (voice && Active() && !all_submitted && WantsBuffer())
 		SubmitNextBuffer(*voice);
 }
 
@@ -275,6 +284,7 @@ void StreamSession::Release()
 	silence.reset();
 	buffers = {};
 	reader.reset();
+	opened.reset();
 
 	// It may hold the audio device open, whose release waits for the audio thread as well.
 	play.create_voice = nullptr;

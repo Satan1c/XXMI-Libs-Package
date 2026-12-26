@@ -11,7 +11,8 @@ StreamedSound::StreamedSound(std::wstring name, std::wstring path, const bool lo
 	path(std::move(path)),
 	loop(loop),
 	format(opened.Format()),
-	length(std::make_shared<StreamLength>(opened.TotalFrames().value_or(0)))
+	length(std::make_shared<StreamLength>(opened.TotalFrames().value_or(0))),
+	seek_table(opened.SeekTable())
 {}
 
 StreamedSound::~StreamedSound()
@@ -31,6 +32,7 @@ std::shared_ptr<StreamSession> StreamedSound::Play(const double start_ms, Create
 		.loading_position_ms = LoadingPositionMs(start_ms),
 		.loop = loop,
 		.create_voice = std::move(create_voice),
+		.seek_table = seek_table,
 	});
 
 	return session;

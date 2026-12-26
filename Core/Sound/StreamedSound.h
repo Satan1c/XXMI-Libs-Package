@@ -54,6 +54,7 @@ private:
 	bool loop;
 	SoundStreamFormat format;
 	std::shared_ptr<StreamLength> length;
+	std::shared_ptr<Mp3SeekTable> seek_table; // Only the worker uses it
 	std::shared_ptr<StreamSession> session;
 
 	[[nodiscard]] double LoadingPositionMs(double start_ms) const;

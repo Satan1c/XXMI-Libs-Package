@@ -40,6 +40,7 @@ struct StreamPlay {
 	double loading_position_ms; // start_ms cut to -max_silence_ms, or 0 if it is known to lie outside the sound
 	bool loop;
 	CreateSoundVoice create_voice;
+	std::shared_ptr<Mp3SeekTable> seek_table; // Shared by all plays of the sound
 };
 
 // One play of a streamed sound, which owns the file, the buffers and the voice.
@@ -64,6 +65,7 @@ public:
 	[[nodiscard]] double PositionMs() const;
 
 	// Worker only. Opens the file on the first call, and refills the voice on every one.
+	// A start far into an MP3 may take several calls, and the play is LOADING until the last of them.
 	// False once the play is over and all it owned is released.
 	bool Advance(const StreamHost &host);
 
@@ -72,6 +74,7 @@ private:
 
 	// Only the worker uses these.
 	std::optional<SilentStart> silence;
+	std::unique_ptr<SoundStream> opened; // Until the reader takes it
 	std::optional<PlayReader> reader;
 	std::array<std::vector<uint8_t>, stream_buffer_count> buffers;
 	size_t buffer_frames = 0;
@@ -96,6 +99,7 @@ private:
 	void UpdateSamplesPlayed() const;
 
 	void Load(const StreamHost &host);
+	[[nodiscard]] std::unique_ptr<SoundStream> OpenFile(const StreamHost &host) const;
 	void LoadBehindSilence(const StreamHost &host);
 	void StartSilence(const StreamHost &host);
 	void AllocateBuffers();

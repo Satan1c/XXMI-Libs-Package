@@ -30,7 +30,7 @@ public:
 	// The body of the worker thread, which returns only once `stop` asks for it.
 	void Run(const std::stop_token &stop);
 
-	// One round of Run: feeds every play, and then counts one length unless a new play is waiting.
+	// One round of Run: feeds every play, and then counts one length unless a play is waiting or still loading.
 	// False if nothing is playing, so that there is nothing to do before the next request.
 	bool Step();
 
@@ -44,6 +44,7 @@ private:
 	std::vector<std::shared_ptr<StreamSession>> new_sessions;
 	std::deque<StreamCount> counts;
 
+	[[nodiscard]] bool AnyLoading() const;
 	void TakeNewSessions();
 	std::optional<StreamCount> TakeCount();
 	void CountLength(const StreamCount &count) const;

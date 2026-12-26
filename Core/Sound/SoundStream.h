@@ -9,6 +9,8 @@
 
 namespace xxmi::core {
 
+class Mp3SeekTable;
+
 // The interleaved samples a stream returns, of which 8-bit ones are unsigned.
 struct SoundStreamFormat {
 	uint32_t sample_rate;
@@ -49,6 +51,23 @@ public:
 	// The next Read starts at exactly this frame.
 	// False if the sound ends before it, which leaves the stream at the end.
 	[[nodiscard]] virtual bool SeekToFrame(uint64_t frame) = 0;
+
+	// Does a short piece of the reading a seek to this frame needs, and returns false while some is left.
+	// SeekToFrame does all that is left at once.
+	[[nodiscard]] virtual bool PrepareSeek(uint64_t)
+	{
+		return true;
+	}
+
+	// What an MP3 has learned about where its frames are, or nullptr for a file that needs no table.
+	[[nodiscard]] virtual std::shared_ptr<Mp3SeekTable> SeekTable() const
+	{
+		return nullptr;
+	}
+
+	// Goes on with the table of another stream of the same file, on the same thread.
+	// Ignores nullptr and the table of another file.
+	virtual void ShareSeekTable(std::shared_ptr<Mp3SeekTable>) {}
 
 	// The part the file asks a looping play to repeat, or a length of 0 if it names none.
 	// Only a wav can, and its chunk may lie behind the audio, so opening does not look for it.
