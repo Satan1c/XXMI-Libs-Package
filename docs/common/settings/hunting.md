@@ -57,7 +57,7 @@ Each shader or buffer type has three keys: `previous_`, `next_` and `mark_` foll
 | `rendertarget` | Render targets, with `previous_`, `next_` and `mark_` |
 
 The sample file binds the render target keys, but they are commented out.
-The render target keys work without `dump_usage`; only writing the ShaderUsage file needs it.
+They need `[Rendering] dump_usage = 1`; without it no render target is recorded.
 
 ## Marking mode on reload
 
