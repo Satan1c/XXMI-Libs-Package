@@ -40,6 +40,9 @@
     <ClCompile Include="..\..\HLSLDecompiler\DecompileHLSL.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\HLSLDecompiler\RegisterTypes.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\ThirdPartyLibs\CRC32C\crc32c.cpp">
       <Filter>Third-Party Dependencies\CRC32C</Filter>
     </ClCompile>
@@ -470,6 +473,9 @@
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\HLSLDecompiler\DecompileHLSL.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\HLSLDecompiler\RegisterTypes.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\ThirdPartyLibs\CRC32C\crc32c.h">

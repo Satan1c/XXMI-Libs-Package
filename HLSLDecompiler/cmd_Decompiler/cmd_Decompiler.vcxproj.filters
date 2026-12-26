@@ -27,6 +27,9 @@
     <ClInclude Include="..\DecompileHLSL.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\RegisterTypes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\util.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -42,6 +45,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\DecompileHLSL.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\RegisterTypes.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\D3D_Shaders\Assembler.cpp">

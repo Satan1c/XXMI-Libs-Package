@@ -26,6 +26,7 @@
     <ClCompile Include="..\..\D3D_Shaders\Assembler.cpp" />
     <ClCompile Include="..\..\D3D_Shaders\SignatureParser.cpp" />
     <ClCompile Include="..\..\HLSLDecompiler\DecompileHLSL.cpp" />
+    <ClCompile Include="..\..\HLSLDecompiler\RegisterTypes.cpp" />
     <ClCompile Include="..\..\ThirdPartyLibs\CRC32C\crc32c.cpp">
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
@@ -212,6 +213,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\HLSLDecompiler\DecompileHLSL.h" />
+    <ClInclude Include="..\..\HLSLDecompiler\RegisterTypes.h" />
     <ClInclude Include="..\..\Core\Logging\log.h" />
     <ClInclude Include="..\..\Core\shader.h" />
     <ClInclude Include="..\..\ThirdPartyLibs\CRC32C\crc32c.h" />
