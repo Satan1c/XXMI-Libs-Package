@@ -142,6 +142,13 @@ static void TestLockedVariableFailsWithItsError()
 	EXPECT_TRUE(!env.warnings.empty());
 }
 
+static void RunLastCommand(Lists &lists)
+{
+	QuietContext context;
+
+	lists.pre.commands.back()->run(context);
+}
+
 static void TestLocalDeclarationOnly()
 {
 	RecordingParseEnvironment env;
@@ -149,10 +156,25 @@ static void TestLocalDeclarationOnly()
 	const std::wstring raw = L"local $tmp";
 
 	EXPECT_TRUE(ParseVariable(env, lists, L"", L"", &raw));
-	EXPECT_TRUE(lists.pre.commands.empty());
 	EXPECT_EQ(lists.pre.static_vars.front().name == L"$tmp", true);
 	EXPECT_TRUE(lists.scope.front().contains(L"$tmp"));
 	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestLocalDeclarationStartsAtZeroOnEveryRun()
+{
+	RecordingParseEnvironment env;
+	Lists lists;
+	const std::wstring raw = L"local $tmp";
+
+	EXPECT_TRUE(ParseVariable(env, lists, L"", L"", &raw));
+	EXPECT_EQ(lists.pre.commands.size(), 1u);
+
+	ScriptVariable &tmp = lists.pre.static_vars.front();
+	tmp.fval = 5.0f;
+	RunLastCommand(lists);
+	EXPECT_EQ(tmp.fval, 0.0f);
+	EXPECT_TRUE(lists.pre.commands[0]->ini_line == L"[CommandListTest] local $tmp = 0");
 }
 
 static void TestLocalDeclarationWithValue()
@@ -283,13 +305,6 @@ static void TestCompoundErrorsAreInvalidAndReported()
 static void RegisterIniParams(RecordingParseEnvironment &env)
 {
 	env.operands.add_resolver(OperandStage::IniParam, ResolveIniParam);
-}
-
-static void RunLastCommand(Lists &lists)
-{
-	QuietContext context;
-
-	lists.pre.commands.back()->run(context);
 }
 
 static void TestCompoundIniParamAppliesEveryOperator()
@@ -519,6 +534,7 @@ int main()
 	TestUnparsableValueAddsNothing();
 	TestLockedVariableFailsWithItsError();
 	TestLocalDeclarationOnly();
+	TestLocalDeclarationStartsAtZeroOnEveryRun();
 	TestLocalDeclarationWithValue();
 	TestIllegalLocalNamesWarn();
 	TestLocalMaskingAGlobalIsOnlyANotice();
