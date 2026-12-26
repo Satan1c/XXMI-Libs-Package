@@ -13,12 +13,12 @@ Step-by-step tasks. Read them in the order of the [guide list](guides/README.md)
 
 - [getting-started.md](guides/getting-started.md): build a small mod and check that XXMI loads it.
 - [replace-a-texture.md](guides/replace-a-texture.md): replace a texture that a pixel shader reads.
-- [replace-a-mesh.md](guides/replace-a-mesh.md): replace the vertex buffer of one draw call.
+- [replace-a-mesh.md](guides/replace-a-mesh.md): replace the vertex and index buffers of a mesh and draw it.
 - [toggles-and-variants.md](guides/toggles-and-variants.md): cycle a value with a key and read it in a shader.
 - [edit-a-shader.md](guides/edit-a-shader.md): edit a marked game shader and reload it without a restart.
 - [custom-shader-pass.md](guides/custom-shader-pass.md): run a custom pixel shader declared in INI.
 - [shader-regex-patch.md](guides/shader-regex-patch.md): patch shader assembly with a regular expression.
-- [track-objects-with-pools.md](guides/track-objects-with-pools.md): store one value per object and read it on a later frame.
+- [track-objects-with-pools.md](guides/track-objects-with-pools.md): store one buffer per object and read it on the next frame.
 - [play-sounds.md](guides/play-sounds.md): play and stop a sound from keys.
 - [debug-a-mod.md](guides/debug-a-mod.md): find out why a mod does not work.
 - [performance.md](guides/performance.md): find expensive INI lines and tune the frame rate.
@@ -36,7 +36,7 @@ Complete INI scripts that combine several features. The [examples index](scripti
 - [binary-flags.md](scripting/ini/examples/binary-flags.md): store up to 24 on/off flags in one variable.
 - [buffer-from-data.md](scripting/ini/examples/buffer-from-data.md): define a lookup buffer inside the INI file.
 - [copy-render-target.md](scripting/ini/examples/copy-render-target.md): copy render target `o0` and bind the copy in a later draw.
-- [compute-pass.md](scripting/ini/examples/compute-pass.md): run a compute shader over a buffer for each draw.
+- [compute-pass.md](scripting/ini/examples/compute-pass.md): run a compute shader once per frame and read its buffer in a draw.
 - [constant-buffer-region.md](scripting/ini/examples/constant-buffer-region.md): bind a window of a large constant buffer.
 - [slot-range-capture.md](scripting/ini/examples/slot-range-capture.md): capture a range of texture slots for one draw.
 - [slot-scan.md](scripting/ini/examples/slot-scan.md): find the slot that holds a texture of a given format.
@@ -48,7 +48,7 @@ Complete INI scripts that combine several features. The [examples index](scripti
 
 ## Settings
 
-The keys that XXMI reads from `d3dx.ini`, one page per section.
+The keys that XXMI reads from `d3dx.ini`, one page per section. The `[Include]` keys are in [configuration.md](common/configuration.md).
 
 - [README.md](common/settings/README.md): the settings index.
 - [device.md](common/settings/device.md): `[Device]` keys for display modes.
@@ -86,7 +86,7 @@ Settings and behavior that apply to every graphics API.
 
 - [README.md](scripting/ini/README.md): overview of the extended INI language.
 - [deprecated.md](scripting/ini/deprecated.md): old, ignored and removed INI lines.
-- [command-lists/README.md](scripting/ini/command-lists/README.md): recursion limit and proxy command lists.
+- [command-lists/README.md](scripting/ini/command-lists/README.md): recursion limit, execution limit and proxy command lists.
 - [parameters/README.md](scripting/ini/parameters/README.md): runtime parameters such as `FRAME_NUMBER`.
 - [input-layouts/README.md](scripting/ini/input-layouts/README.md): overrides for vertex input-layout elements.
 
@@ -162,7 +162,7 @@ Settings and behavior that apply to every graphics API.
 
 ## Sounds
 
-- [README.md](scripting/ini/sounds/README.md): play WAV, MP3 and AAC files from an INI.
+- [README.md](scripting/ini/sounds/README.md): play WAV, MP3, AAC, M4A and WMA files from an INI.
 
 ## DirectX 11
 
