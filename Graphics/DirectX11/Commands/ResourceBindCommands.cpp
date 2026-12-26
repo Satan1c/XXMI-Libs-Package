@@ -480,11 +480,29 @@ bool ResourceCopyTarget::IsReadOnlyThis(const CommandListState *state) const
 	return state->view != nullptr;
 }
 
+static bool is_output(const ResourceCopyTargetType type)
+{
+	switch (type) {
+	case ResourceCopyTargetType::STREAM_OUTPUT:
+	case ResourceCopyTargetType::RENDER_TARGET:
+	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
+	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+		return true;
+	default:
+		return false;
+	}
+}
+
 // Every script write to a slot of the pipeline passes here first.
 static void save_compute_slots(CommandListState *state, const ResourceTargetSpec &spec, const unsigned first, const unsigned count)
 {
-	if (state->saved_compute_slots && spec.shader_type == L'c')
+	if (!state->saved_compute_slots)
+		return;
+
+	if (spec.shader_type == L'c')
 		state->saved_compute_slots->Save(spec.type, first, count);
+	else if (is_output(spec.type))
+		state->saved_compute_slots->SaveBeforeOutputBind(spec.type);
 }
 
 void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopyInfo &binding)

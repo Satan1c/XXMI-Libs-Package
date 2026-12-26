@@ -589,7 +589,7 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	saved.num_viewports = tracker.Viewports(saved.num_viewports, saved.viewports);
 	// Likewise, save off all RTVs, UAVs and DSVs unconditionally:
 	save_om_state(tracker, &saved.om_state);
-	SavedComputeSlots saved_compute_slots(state);
+	SavedComputeSlots saved_compute_slots(state, custom_shader->writes_compute_slots);
 
 	// Run the command lists.
 	// This should generally include a draw or dispatch call, or call out to another command list which does.

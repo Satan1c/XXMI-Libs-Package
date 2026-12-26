@@ -23,6 +23,7 @@ CustomShader::CustomShader() :
 	stencil_ref(0), stencil_ref_mask(~0),
 	rs_override(0), rs_state(nullptr),
 	topology(D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED),
+	writes_compute_slots(false),
 	substantiated(false),
 	max_executions_per_frame(0),
 	frame_no(0),
