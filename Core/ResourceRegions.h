@@ -94,6 +94,23 @@ inline bool clamp_cache_view(const size_t source_size, const size_t offset, cons
 	return true;
 }
 
+// The source bytes of a region copy that lands at the start of the destination; false when there is nothing to copy.
+// stride is the element size when either side is a structured buffer, which D3D11 copies only by whole elements.
+inline bool clamp_region_copy(const size_t source_size, const size_t destination_size, const size_t stride,
+		const size_t offset, const size_t requested_size, CacheCopyRange *range)
+{
+	if (!clamp_cache_view(source_size, offset, requested_size, range))
+		return false;
+
+	if (range->size > destination_size)
+		range->size = destination_size;
+
+	if (stride)
+		range->size -= range->size % stride;
+
+	return range->size != 0;
+}
+
 // The bytes to copy so that a range of a buffer can be read back: D3D11 copies a constant buffer only whole,
 // and a structured buffer only by whole elements. A stride of 0 takes the range as it is.
 inline CacheCopyRange widen_readback_range(const CacheCopyRange &range, const size_t byte_width,

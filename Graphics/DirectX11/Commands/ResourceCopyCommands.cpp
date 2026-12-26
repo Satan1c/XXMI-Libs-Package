@@ -5,6 +5,7 @@
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Core/Values.h"
 #include "Core/Expressions/Expressions.h"
+#include "Core/ResourceRegions.h"
 #include <DDSTextureLoader.h>
 #include <algorithm>
 #include <cfloat>
@@ -104,29 +105,50 @@ static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resour
 	}
 }
 
-static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource *src_resource,
-		const CommandListState *state, UINT src_stride, UINT *src_offset,
-		UINT buf_src_size, UINT buf_dst_size)
+// All zero for a texture, which has no bytes that a region could select.
+static D3D11_BUFFER_DESC GetBufferDesc(ID3D11Resource *resource)
+{
+	D3D11_RESOURCE_DIMENSION dimension;
+	D3D11_BUFFER_DESC desc = {};
+
+	resource->GetType(&dimension);
+	if (dimension == D3D11_RESOURCE_DIMENSION_BUFFER)
+		static_cast<ID3D11Buffer*>(resource)->GetDesc(&desc);
+
+	return desc;
+}
+
+static UINT GetStructureStride(const D3D11_BUFFER_DESC &desc)
+{
+	return desc.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED ? desc.StructureByteStride : 0;
+}
+
+// False when the region has no data in the source, so nothing was copied.
+static bool SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource *src_resource,
+		const CommandListState *state, UINT *src_offset, UINT size)
 {
 	// Copy a byte range from the source buffer into the destination, starting at destination offset 0.
 	// This also handles buffer conversions that require a region copy,
 	// including constant-buffer size and alignment constraints.
 	D3D11_BOX src_box;
 
-	// D3D11_BOX::right is an exclusive end offset, whereas buf_dst_size is a byte count.
-	// Calculate the requested end and clamp it to the source buffer's total size,
-	// so the copy does not extend beyond the source.
-	const UINT available_size = buf_src_size - *src_offset;
-	const UINT copy_size = std::min(buf_dst_size, available_size);
-	src_box.left = *src_offset;
-	src_box.right = *src_offset + copy_size;
+	const D3D11_BUFFER_DESC src_desc = GetBufferDesc(src_resource);
+	const D3D11_BUFFER_DESC dst_desc = GetBufferDesc(dst_resource);
+	const UINT dst_stride = GetStructureStride(dst_desc);
+	const UINT stride = dst_stride ? dst_stride : GetStructureStride(src_desc);
 
-	if (src_stride) {
-		// The copied byte range must contain whole elements when copying into a structured buffer.
-		// Round the end down to the nearest stride boundary.
-		src_box.right = (src_box.right - src_box.left) / src_stride * src_stride + src_box.left;
-	}
+	xxmi::CacheCopyRange range;
+	const bool has_data = xxmi::clamp_region_copy(src_desc.ByteWidth, dst_desc.ByteWidth, stride, *src_offset, size, &range);
 
+	// We have effectively removed the offset during the region copy,
+	// so set it to 0 to make sure nothing will try to use it again elsewhere:
+	*src_offset = 0;
+
+	if (!has_data)
+		return false;
+
+	src_box.left = static_cast<UINT>(range.offset);
+	src_box.right = static_cast<UINT>(range.offset + range.size);
 	src_box.top = 0;
 	src_box.bottom = 1;
 	src_box.front = 0;
@@ -134,9 +156,7 @@ static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource 
 
 	state->mOrigContext1->CopySubresourceRegion(dst_resource, 0, 0, 0, 0, src_resource, 0, &src_box);
 
-	// We have effectively removed the offset during the region copy,
-	// so set it to 0 to make sure nothing will try to use it again elsewhere:
-	*src_offset = 0;
+	return true;
 }
 
 ResourceCopyOperation::ResourceCopyOperation() :
@@ -441,14 +461,19 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 		COMMAND_LIST_LOG(state, "  performing region copy (src_stride=%d src_offset=%d src_size=%d dst_size=%d)\n",
 			src_info->stride, src_info->offset, src_info->size, dst_info->size);
 		Profiling::buffer_region_copies++;
+
+		// A reference to a region keeps the size of that region, and an explicit region replaces it:
+		UINT copy_size = dst_info->size;
+		if (src.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE_REGION)
+			copy_size = std::min(copy_size, src_info->size);
+
 		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size, 0);
+			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, copy_size, 0);
 		// Clears src_info's offset:
 		// the region lands at the start of the destination,
 		// so nothing downstream may apply it a second time.
-		SpecialCopyBufferRegion(dst_info->resource, src_info->resource,
-				state, src_info->stride, &src_info->offset,
-				src_info->size, dst_info->size);
+		if (!SpecialCopyBufferRegion(dst_info->resource, src_info->resource, state, &src_info->offset, copy_size))
+			WarnNothingToCopy(state);
 	} else {
 		COMMAND_LIST_LOG(state, "  performing full copy (src_stride=%d src_offset=%d src_size=%d)\n",
 			src_info->stride, src_info->offset, src_info->size);
@@ -545,6 +570,17 @@ void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const Re
 		element_target.SetCustomResource(custom_resource_pool->GetResource(static_cast<float>(slot_index), false, true, true));
 		CopyResourceToTarget(state, element_target, src_info);
 	}
+}
+
+void ResourceCopyOperation::WarnNothingToCopy(CommandListState* state)
+{
+	COMMAND_LIST_LOG(state, "  the region has no data in the source buffer, nothing copied\n");
+
+	if (warned_nothing_to_copy.exchange(true))
+		return;
+
+	const wstring &line = log_line ? *log_line : ini_line;
+	LogOverlayW(LOG_WARNING, L"The region to copy has no data in the source buffer, so nothing is copied\n - [%ls]\n", line.c_str());
 }
 
 void ResourceCopyOperation::WarnReadOnlyThis() const

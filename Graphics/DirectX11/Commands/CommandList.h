@@ -973,9 +973,11 @@ private:
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const;
+	void WarnNothingToCopy(CommandListState* state);
 	void WarnReadOnlyThis() const;
 
 	// Several contexts can run this command at once.
+	std::atomic<bool> warned_nothing_to_copy = false;
 	mutable std::atomic<bool> warned_read_only_this = false;
 };
 
