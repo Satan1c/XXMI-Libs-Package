@@ -303,6 +303,33 @@ static float random_scaled(float max)
 	return normalized * max * sign;
 }
 
+// A plain cast is undefined for NaN and for values the integer type cannot hold.
+static int64_t to_integer(const float value, const int64_t lowest, const int64_t highest)
+{
+	if (std::isnan(value))
+		return 0;
+
+	return static_cast<int64_t>(std::clamp(static_cast<double>(value),
+			static_cast<double>(lowest), static_cast<double>(highest)));
+}
+
+static int32_t to_int32(const float value)
+{
+	return static_cast<int32_t>(to_integer(value, INT32_MIN, INT32_MAX));
+}
+
+// Covers the signed and the unsigned range: a negative value keeps its two's complement bits.
+static uint32_t to_uint32(const float value)
+{
+	return static_cast<uint32_t>(to_integer(value, INT32_MIN, UINT32_MAX));
+}
+
+// Only the low five bits count, as in the shift instructions of x86.
+static int shift_count(const float value)
+{
+	return to_int32(value) & 31;
+}
+
 // Compares the bit patterns, which tells -0.0 from +0.0.
 static uint32_t bits_of(const float value)
 {
@@ -314,10 +341,10 @@ static uint32_t bits_of(const float value)
 #define XXMI_OPERATORS(X) \
 	/* Highest precedence, so that negative numbers work. */ \
 	X(unary_not,          Unary, L"!",  (!rhs)) \
-	X(bitwise_not,        Unary, L"~",  (~static_cast<int32_t>(rhs))) \
+	X(bitwise_not,        Unary, L"~",  (~to_int32(rhs))) \
 	X(unary_negate,       Unary, L"-",  (-rhs)) \
 	X(unary_plus,         Unary, L"+",  (+rhs)) \
-	X(countbits,          Unary, L"countbits", popcount(static_cast<uint32_t>(rhs))) \
+	X(countbits,          Unary, L"countbits", popcount(to_uint32(rhs))) \
 	X(sin,                Unary, L"sin",   std::sin(rhs)) \
 	X(cos,                Unary, L"cos",   std::cos(rhs)) \
 	X(tan,                Unary, L"tan",   std::tan(rhs)) \
@@ -347,8 +374,8 @@ static uint32_t bits_of(const float value)
 	X(modulus,            Multiplication, L"%",  std::fmod(lhs, rhs)) \
 	X(addition,           AddSubtract, L"+", (lhs + rhs)) \
 	X(subtraction,        AddSubtract, L"-", (lhs - rhs)) \
-	X(left_shift,         Shift, L"<<", (static_cast<int32_t>(lhs) << static_cast<int32_t>(rhs))) \
-	X(right_shift,        Shift, L">>", (static_cast<int32_t>(lhs) >> static_cast<int32_t>(rhs))) \
+	X(left_shift,         Shift, L"<<", (to_int32(lhs) << shift_count(rhs))) \
+	X(right_shift,        Shift, L">>", (to_int32(lhs) >> shift_count(rhs))) \
 	X(less,               Relational, L"<",  (lhs < rhs)) \
 	X(less_equal,         Relational, L"<=", (lhs <= rhs)) \
 	X(greater,            Relational, L">",  (lhs > rhs)) \
@@ -359,9 +386,9 @@ static uint32_t bits_of(const float value)
 	X(inequality,         Equality, L"!=",  (lhs != rhs)) \
 	X(identical,          Equality, L"===", (bits_of(lhs) == bits_of(rhs))) \
 	X(not_identical,      Equality, L"!==", (bits_of(lhs) != bits_of(rhs))) \
-	X(bitwise_and,        BitwiseAnd, L"&", (static_cast<int32_t>(lhs) & static_cast<int32_t>(rhs))) \
-	X(bitwise_xor,        BitwiseXor, L"^", (static_cast<int32_t>(lhs) ^ static_cast<int32_t>(rhs))) \
-	X(bitwise_or,         BitwiseOr,  L"|", (static_cast<int32_t>(lhs) | static_cast<int32_t>(rhs))) \
+	X(bitwise_and,        BitwiseAnd, L"&", (to_int32(lhs) & to_int32(rhs))) \
+	X(bitwise_xor,        BitwiseXor, L"^", (to_int32(lhs) ^ to_int32(rhs))) \
+	X(bitwise_or,         BitwiseOr,  L"|", (to_int32(lhs) | to_int32(rhs))) \
 	X(logical_and,        And, L"&&", (lhs && rhs)) \
 	X(logical_or,         Or,  L"||", (lhs || rhs))
 

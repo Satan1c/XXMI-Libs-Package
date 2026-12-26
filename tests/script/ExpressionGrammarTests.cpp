@@ -124,6 +124,34 @@ static void test_division_and_comparison_edges()
 	EXPECT_TRUE(same_bits(value_of(L"-0"), -0.0f));
 }
 
+static void test_integer_conversion_edges()
+{
+	// Values that fit are truncated towards zero:
+	EXPECT_TRUE(value_of(L"7.9 & 6") == 6.0f);
+	EXPECT_TRUE(value_of(L"-1.5 & 255") == 255.0f);
+	EXPECT_TRUE(value_of(L"-8 >> 1") == -4.0f);
+	EXPECT_TRUE(value_of(L"1 << 31") == -2147483648.0f);
+
+	// Values that do not fit saturate:
+	EXPECT_TRUE(value_of(L"5000000000 & 1") == 1.0f);
+	EXPECT_TRUE(value_of(L"-5000000000 & 1") == 0.0f);
+	EXPECT_TRUE(value_of(L"1 / 0 & 255") == 255.0f);
+	EXPECT_TRUE(value_of(L"~5000000000") == -2147483648.0f);
+
+	EXPECT_TRUE(value_of(L"(0 / 0) | 0") == 0.0f);
+	EXPECT_TRUE(value_of(L"countbits(0 / 0)") == 0.0f);
+
+	// countbits covers the signed and the unsigned range:
+	EXPECT_TRUE(value_of(L"countbits(-1)") == 32.0f);
+	EXPECT_TRUE(value_of(L"countbits(2147483648)") == 1.0f);
+	EXPECT_TRUE(value_of(L"countbits(5000000000)") == 32.0f);
+
+	// Only the low five bits of a shift count are used:
+	EXPECT_TRUE(value_of(L"1 << 40") == 256.0f);
+	EXPECT_TRUE(value_of(L"256 >> 40") == 1.0f);
+	EXPECT_TRUE(value_of(L"1 << -1") == -2147483648.0f);
+}
+
 static void test_operands_and_context()
 {
 	state.timing.gTime = 5;
@@ -421,6 +449,7 @@ int main()
 	test_precedence_and_associativity();
 	test_functions();
 	test_division_and_comparison_edges();
+	test_integer_conversion_edges();
 	test_operands_and_context();
 	test_duplicate_keywords();
 	test_keyword_whole_token();
