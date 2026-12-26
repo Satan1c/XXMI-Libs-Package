@@ -283,7 +283,8 @@ namespace SoundEngine {
 			return;
 		}
 
-		if (!track.Start(loaded, loop, volume, speed, start_ms))
+		start_failed = !track.Start(loaded, loop, volume, speed, start_ms);
+		if (start_failed)
 			LogInfo("Sound: cannot play %S\n", name.c_str());
 	}
 
@@ -321,11 +322,18 @@ namespace SoundEngine {
 	{
 		std::lock_guard<std::mutex> held(lock());
 
+		start_failed = false;
+
 		if (!overlap)
 			track.Stop();
 	}
 
 	bool SoundSection::Playing()
+	{
+		return Status() == SoundStatus::PLAYING;
+	}
+
+	SoundStatus SoundSection::Status()
 	{
 		std::lock_guard<std::mutex> held(lock());
 
@@ -334,9 +342,12 @@ namespace SoundEngine {
 		// That count belongs to the wav rather than to this section,
 		// so two sections naming one file answer for each other.
 		if (overlap)
-			return sound && sound->InUse();
+			return sound && sound->InUse() ? SoundStatus::PLAYING : SoundStatus::STOPPED;
 
-		return track.Playing();
+		if (load_failed || start_failed)
+			return SoundStatus::FAILED;
+
+		return track.Status();
 	}
 
 	double SoundSection::PositionMs()
@@ -522,15 +533,15 @@ namespace SoundEngine {
 			voice->SetFrequencyRatio(speed);
 	}
 
-	bool Track::Playing() const
+	SoundStatus Track::Status() const
 	{
 		XAUDIO2_VOICE_STATE voice_state;
 
 		if (!Live() || !started)
-			return false;
+			return SoundStatus::STOPPED;
 
 		voice->GetState(&voice_state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-		return voice_state.BuffersQueued > 0;
+		return voice_state.BuffersQueued > 0 ? SoundStatus::PLAYING : SoundStatus::FINISHED;
 	}
 
 	double Track::PositionMs() const

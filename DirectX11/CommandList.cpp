@@ -4000,6 +4000,8 @@ static float sound_property_value(SoundEngine::SoundSection *sound, SoundPropert
 			return (float)sound->LengthMs();
 		case SoundProperty::PLAYING:
 			return sound->Playing() ? 1.0f : 0.0f;
+		case SoundProperty::STATUS:
+			return (float)sound->Status();
 		case SoundProperty::SPEED:
 			return sound->Speed();
 		case SoundProperty::VOLUME:

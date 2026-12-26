@@ -33,6 +33,15 @@ namespace SoundEngine {
 	// Volume is a multiplier, and this is as loud as XAudio2 will take:
 	const float max_volume = XAUDIO2_MAX_VOLUME_LEVEL;
 
+	// What `SoundFoo->Status` reads as, so the numbers are part of the ini language.
+	enum class SoundStatus {
+		STOPPED = 0,
+		// 1 is not used.
+		PLAYING = 2,
+		FINISHED = 3,
+		FAILED = 4,
+	};
+
 	// A decoded wav, held once per path however many ini sections name it.
 	class Sound {
 	public:
@@ -74,7 +83,8 @@ namespace SoundEngine {
 		// or the whole sound if it has none or the offset is past it.
 		bool Start(Sound *sound, bool loop, float volume, float speed, double start_ms);
 		void Stop();
-		bool Playing() const;
+		// Never FAILED: a failed Start() returns false instead.
+		SoundStatus Status() const;
 
 		// Of what is playing now. Start() sets both again.
 		void SetVolume(float volume);
@@ -114,6 +124,7 @@ namespace SoundEngine {
 		void Stop();
 
 		bool Playing();
+		SoundStatus Status();
 		double PositionMs();
 		double LengthMs();
 
@@ -148,6 +159,8 @@ namespace SoundEngine {
 
 		Sound *sound = nullptr;
 		bool load_failed = false;
+		// Whether the last play did not start. A stop clears it.
+		bool start_failed = false;
 		Track track; // Unused while overlap is set
 
 		// The wav, read on the first ask.

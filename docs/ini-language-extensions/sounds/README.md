@@ -29,7 +29,7 @@ The file must be a real `.wav` holding PCM, IEEE float or MS ADPCM data, and the
 ffmpeg -i music.mp3 -c:a pcm_s16le music.wav
 ```
 
-The audio device is first opened, and the files are read, while the INI is read, so `Play` waits for neither. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged, and the DLL looks for one again once a second. If the audio engine itself cannot start, it is tried again only at a config reload. In all these cases the sound is silent and the mod keeps working.
+The audio device is first opened, and the files are read, while the INI is read, so `Play` waits for neither. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged, and the DLL looks for one again once a second. If the audio engine itself cannot start, it is tried again only at a config reload. Without a device, `Play` on a sound that owns its voice sets `Status` to `4`. In all these cases the sound is silent and the mod keeps working.
 
 When the audio device is lost, all sounds stop. The DLL opens a device again at once, or looks for one once a second while there is none, and the files stay loaded. A sound does not resume by itself: use `Play` again.
 
@@ -83,7 +83,7 @@ Both commands run once, before the draw call in a section such as `[TextureOverr
 
 Both commands work wherever a command list runs. `[Key]` and `[Preset]` sections do not take them: run a command list that holds them with `Run = CommandList...`. In that list, `post Play` plays the sound when a `type = hold` key is released or a `type = toggle` key goes off.
 
-A reload of the INI stops every sound.
+A reload of the INI stops every sound and resets `Status`.
 
 ## Properties
 
@@ -94,6 +94,7 @@ A declared sound answers for its own state through `->`, which makes it a clock 
 | `Position` | How far into the sound playback is, in milliseconds, counted from the samples XAudio2 has played rather than from frames. Includes the offset it was started at. |
 | `Length` | The length of the file, in milliseconds. |
 | `Playing` | `1` while the sound is playing, `0` otherwise. |
+| `Status` | The state of the sound, as a number. See the values below. |
 | `Speed` | The current speed. It starts as the `speed` of the section and can be set, from `0.5` to `2`. |
 | `Volume` | The current volume. It starts as the `volume` of the section and can be set, from `0` to `16777216`. |
 
@@ -110,6 +111,17 @@ endif
 A looping sound's `Position` is not wrapped by its length: it keeps counting up through each pass, so it can exceed `Length`. When the whole sound loops, `SoundMap->Position % SoundMap->Length` is the place within the current pass. When the file has a loop region, passes after the first repeat only that region, and the modulo does not give the place.
 
 The position is in the sound's own time, so `speed` does not change what `Position` and `Length` mean.
+
+The values of `Status` are:
+
+| Value | Meaning |
+| --- | --- |
+| `0` | Stopped. |
+| `2` | Playing. |
+| `3` | Finished, after the sound reached its end. |
+| `4` | Failed: the file could not be loaded, or the sound could not start. |
+
+A sound that owns its voice reads `4` when its file could not be loaded, also after `Stop`. An overlapping sound reads `2` or `0`, and never `4`.
 
 `Speed` and `Volume` are set in a command list:
 
