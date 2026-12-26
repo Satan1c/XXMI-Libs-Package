@@ -777,7 +777,6 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, const
 {
 	ShaderRegexGroups::iterator i;
 	vector<uint32_t> match_ids;
-	vector<ShaderRegexGroup*> match_groups;
 	uint32_t j;
 
 	for (i = shader_regex_groups.begin(), j = 0; i != shader_regex_groups.end(); i++, j++) {
@@ -796,17 +795,18 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, const
 		}
 
 		match_ids.push_back(j);
-		match_groups.push_back(group);
 
 		LogDebug("ShaderRegex (no pattern): %S %016I64x matches [%S]\n", shader_type, hash, group->ini_section.c_str());
+
+		// Enable CommandList sections execution for this group.
+		// One that sorts after a group with patterns waits for `apply_shader_regex_groups`:
+		// the order of the links is the order the command lists run in, and it must match a later cache hit.
+		if (decompilation_required && !*decompilation_required)
+			group->link_command_lists_and_filter_index(hash);
 	}
 
-	// If no ShaderRegEx requires decompilation, link CommandLists and update shader cache here instead of `apply_shader_regex_groups`. 
+	// If no ShaderRegEx requires decompilation, update shader cache here instead of `apply_shader_regex_groups`.
 	if (decompilation_required && !*decompilation_required) {
-		// Enable CommandList sections execution for this group.
-		for (ShaderRegexGroup* group : match_groups) {
-			group->link_command_lists_and_filter_index(hash);
-		}
 		// We save the cache metadata even if we didn't match anything. That
 		// way we can skip checking for a match next time when we know there
 		// won't be any. This only saves the metadata - the caller will use
