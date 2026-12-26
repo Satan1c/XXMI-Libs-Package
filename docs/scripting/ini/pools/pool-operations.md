@@ -44,7 +44,7 @@ local $size = PoolFoo->Size
 
 `ref` is the default copy type, so `PoolFoo = PoolBar` is equivalent.
 
-The proxy always resolves to the root of the chain: if `PoolBar` is itself a proxy of `PoolBaz`, `PoolFoo` is redirected to `PoolBaz` directly. If `PoolBar` is a proxy when the line runs, a later change of `PoolBar` does not change `PoolFoo`. If `PoolBar` was not a proxy at that moment and becomes one later, `PoolFoo` follows it. A reference that would form a cycle (`PoolBar = ref PoolFoo` while `PoolFoo` is a proxy of `PoolBar`) is ignored with a warning.
+The proxy always resolves to the root of the chain: if `PoolBar` is itself a proxy of `PoolBaz`, `PoolFoo` is redirected to `PoolBaz` directly. If `PoolBar` is a proxy when the line runs, a later change of `PoolBar` does not change `PoolFoo`. If `PoolBar` was not a proxy at that moment and becomes one later, `PoolFoo` follows it. A reference that would form a cycle (`PoolBar = ref PoolFoo` while `PoolFoo` is a proxy of `PoolBar`) is ignored, with the notice `Ignoring cyclic pool reference`.
 
 The proxy is a runtime state and can be changed at any time. This allows a command list to be written against one pool name and switched between several backing pools:
 
