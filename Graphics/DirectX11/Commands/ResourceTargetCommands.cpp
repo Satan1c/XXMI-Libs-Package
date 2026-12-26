@@ -892,6 +892,18 @@ float ResourceCopyTarget::GetResourceMatch(CommandListState* state)
 	return matched ? 1.0f : 0.0f;
 }
 
+// The flags of the resource once there is one, else those it will be created with.
+static D3D11_BIND_FLAG custom_resource_bind_flags(const CustomResource &custom_resource)
+{
+	if (custom_resource.resource)
+		return static_cast<D3D11_BIND_FLAG>(describe_resource(custom_resource.resource).bind_flags);
+
+	if (custom_resource.ini_desc.override_bind_flags != CustomResourceBindFlags::INVALID)
+		return static_cast<D3D11_BIND_FLAG>(custom_resource.ini_desc.override_bind_flags);
+
+	return custom_resource.bind_flags;
+}
+
 // Returns the D3D11_BIND_FLAGs of a resource.
 D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state)
 {
@@ -900,7 +912,7 @@ D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state
 		return static_cast<D3D11_BIND_FLAG>(0);
 
 	if (custom_resource)
-		return custom_resource->bind_flags;
+		return custom_resource_bind_flags(*custom_resource);
 
 	// Not through ResourceProperty(): bind flags are not a float,
 	// and a target with nothing bound has none, which 0 already says.
@@ -934,6 +946,16 @@ float ResourceCopyTarget::GetResourceSize(CommandListState* state)
 	}, custom_resource);
 }
 
+// Where a buffer view starts, in bytes.
+// Only a structured buffer's view has no format, and its elements are as long as the stride.
+static UINT view_byte_offset(ResourceCopyTargetType type, ResolvedResource &resolved)
+{
+	const ViewInfo view = GetViewInfo(type, resolved.info.view);
+	const UINT element_size = view.format == DXGI_FORMAT_UNKNOWN ? resolved.Description().stride : dxgi_format_size(view.format);
+
+	return view.first_element * element_size;
+}
+
 float ResourceCopyTarget::GetResourceOffset(CommandListState* state)
 {
 	return ResourceProperty(state, [&](ResolvedResource &resolved) {
@@ -945,9 +967,13 @@ float ResourceCopyTarget::GetResourceOffset(CommandListState* state)
 			case ResourceCopyTargetType::INDEX_BUFFER:
 			case ResourceCopyTargetType::CONSTANT_BUFFER:
 				return static_cast<float>(BufferRegionOffset(state, resolved.info));
+			case ResourceCopyTargetType::CUSTOM_RESOURCE:
+				return static_cast<float>(resolved.info.offset);
+			case ResourceCopyTargetType::SHADER_RESOURCE:
+			case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+				return static_cast<float>(view_byte_offset(spec.type, resolved));
 		}
 
-		// Every other buffer slot is bound whole:
 		return ResourcePropertyResult::UNKNOWN;
 	});
 }
@@ -986,9 +1012,8 @@ float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
 
 		UINT region_offset = BufferRegionOffset(state, resolved.info);
 		// The cell coordinates below are in floats, not bytes,
-		// so a constant buffer's byte offset has to come down to the same unit:
-		if (spec.type == ResourceCopyTargetType::CONSTANT_BUFFER)
-			region_offset /= 4;
+		// so the byte offset has to come down to the same unit:
+		region_offset /= 4;
 
 		UINT offset_x = region_offset + xxmi::uint_from_float(member_args[0].GetValue(state));
 		UINT offset_y = region_offset + xxmi::uint_from_float(member_args[1].GetValue(state));

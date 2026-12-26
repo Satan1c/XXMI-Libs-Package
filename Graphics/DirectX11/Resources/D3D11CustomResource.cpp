@@ -680,6 +680,7 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 	desc.Usage = D3D11_USAGE_DEFAULT;
 	desc.BindFlags = bind_flags;
 	desc.MiscFlags = misc_flags;
+	desc.ArraySize = 1;
 	OverrideTexDesc(&desc);
 
 	hr = mOrigDevice1->CreateTexture1D(&desc, nullptr, &tex1d);
@@ -707,6 +708,8 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 	desc.Usage = D3D11_USAGE_DEFAULT;
 	desc.BindFlags = bind_flags;
 	desc.MiscFlags = misc_flags;
+	desc.ArraySize = ini_desc.override_type == CustomResourceType::CUBE ? 6 : 1;
+	desc.SampleDesc.Count = 1;
 	OverrideTexDesc(&desc);
 
 	hr = mOrigDevice1->CreateTexture2D(&desc, nullptr, &tex2d);
@@ -753,15 +756,6 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 
 void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const
 {
-	switch (ini_desc.override_type) {
-		case CustomResourceType::STRUCTURED_BUFFER:
-			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
-			break;
-		case CustomResourceType::RAW_BUFFER:
-			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-			break;
-	}
-
 	if (ini_desc.override_stride != -1)
 		desc->StructureByteStride = ini_desc.override_stride;
 	else if (OverrideFormat() != static_cast<DXGI_FORMAT>(-1) && OverrideFormat() != DXGI_FORMAT_UNKNOWN)
@@ -776,6 +770,16 @@ void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const
 		desc->BindFlags = static_cast<D3D11_BIND_FLAG>(ini_desc.override_bind_flags);
 	if (ini_desc.override_misc_flags != ResourceMiscFlags::INVALID)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
+
+	// The type needs its flag whatever misc_flags says:
+	switch (ini_desc.override_type) {
+		case CustomResourceType::STRUCTURED_BUFFER:
+			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+			break;
+		case CustomResourceType::RAW_BUFFER:
+			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+			break;
+	}
 }
 
 void CustomResource::OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc) const
@@ -814,11 +818,8 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc) const
 	if (ini_desc.override_msaa_quality != -1)
 		desc->SampleDesc.Quality = ini_desc.override_msaa_quality;
 
-	if (ini_desc.override_type == CustomResourceType::CUBE) {
-		desc->MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;
-		if (ini_desc.override_array != -1)
-			desc->ArraySize = ini_desc.override_array * 6;
-	}
+	if (ini_desc.override_type == CustomResourceType::CUBE && ini_desc.override_array != -1)
+		desc->ArraySize = ini_desc.override_array * 6;
 
 	desc->Width = static_cast<UINT>(desc->Width * ini_desc.width_multiply);
 	desc->Height = static_cast<UINT>(desc->Height * ini_desc.height_multiply);
@@ -827,6 +828,9 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc) const
 		desc->BindFlags = static_cast<D3D11_BIND_FLAG>(ini_desc.override_bind_flags);
 	if (ini_desc.override_misc_flags != ResourceMiscFlags::INVALID)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
+
+	if (ini_desc.override_type == CustomResourceType::CUBE)
+		desc->MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;
 }
 
 void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc) const
@@ -1538,6 +1542,15 @@ CustomResourcePool* CustomResourcePool::ResolvePool()
 	return source ? source->ResolvePool() : this;
 }
 
+// Runs under the pool lock. An element without a type holds nothing that could time out.
+static void RestartElementExpiration(xxmi::core::PoolSlots<PoolElement>::Tables& tables, const xxmi::core::PoolIndexEnv& env)
+{
+	for (size_t i = 0; i < tables.elements.size(); ++i) {
+		if (tables.elements[i].type != PoolElement::Type::None)
+			tables.index.RestartExpiration(i, env);
+	}
+}
+
 void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 {
 	// Disable pool proxy mode.
@@ -1545,24 +1558,31 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 
 	// The two pool locks are taken one after the other, never nested:
 	const size_t src_size = src.TableSize();
+	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
 
 	// Import pool resource template settings.
-	if (resource_template && src.resource_template)
+	if (resource_template && src.resource_template) {
 		resource_template->CopyMetadataFrom(*src.resource_template);
+		resource_template->format = src.resource_template->format;
+	}
 
 	// Copy variable template.
 	if (variable_template && src.variable_template)
 		variable_template->CopyStateFrom(*src.variable_template);
 
-	// Reset index metadata, keep resources in slots untouched, and resize to the source's size.
-	slots.Rebuild(src_size, [this, &src](auto& tables) {
+	// Reset index metadata, keep resources in slots until they time out, and resize to the source's size.
+	slots.Rebuild(src_size, [this, &src, &env](auto& tables) {
 		xxmi::core::reset_pool_keys(tables.index, filter_entries);
+		RestartElementExpiration(tables, env);
 
 		index_type = src.index_type;
 		lazy_initialization = src.lazy_initialization;
 		spatial_radius = src.spatial_radius;
 		expiration_timeout_frames = src.expiration_timeout_frames;
 		reset_expired_elements = src.reset_expired_elements;
+		element_type_switch_reset = src.element_type_switch_reset;
+		allocate_slot_on_missing = src.allocate_slot_on_missing;
+		read_refreshes_expiration = src.read_refreshes_expiration;
 
 		MirrorSettings(tables);
 	});
@@ -1647,6 +1667,9 @@ CustomResource* CustomResourcePool::InitializeResource(size_t pool_index)
 		resource->name = resource_id;
 		resource->pool = this;
 		resource->pool_index = static_cast<int>(pool_index);
+
+		// Not part of CopyMetadataFrom, which also runs on a resource that is in use:
+		resource->format = resource_template->format;
 	}
 
 	resource->CopyMetadataFrom(*resource_template);
@@ -1729,10 +1752,13 @@ void CustomResourcePool::ResetResource(CustomResource* custom_resource)
 
 void CustomResourcePool::ResetVariable(CommandListVariable* variable) const
 {
-	if (!variable)
+	if (!variable || variable->fval == variable_template->fval)
 		return;
 
 	variable->fval = variable_template->fval;
+
+	if (variable->flags & VariableFlags::PERSIST)
+		G->config.user_config_dirty = true;
 }
 
 void CustomResourcePool::ResetElement(PoolElement& element, PoolElement::ResetType reset_type)

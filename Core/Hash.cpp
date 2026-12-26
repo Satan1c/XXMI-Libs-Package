@@ -141,15 +141,47 @@ static uint32_t WrapCellCoord(const int32_t c, const uint32_t mask)
 	return static_cast<uint32_t>(c) & mask;
 }
 
-uint32_t PackCellCoords(const float x, const float y, const float z, const float cell_size)
+constexpr uint32_t SIGN_BIT = 0x80000000;
+// Clearing it in an id whose bits are a NaN gives the id of the cell 1024 away along x.
+constexpr uint32_t NAN_ESCAPE_BIT = 0x40000000;
+
+static bool IsNanBits(const uint32_t bits)
 {
-	return (WrapCellCoord(WorldToCell(x, cell_size), X_MASK) << X_SHIFT) |
-		(WrapCellCoord(WorldToCell(y, cell_size), Y_MASK) << Y_SHIFT) |
-		WrapCellCoord(WorldToCell(z, cell_size), Z_MASK);
+	return std::isnan(BitCastToFloat(bits));
 }
 
-GridPos UnpackCellCoords(const uint32_t packed)
+// Ini scripts hold a packed cell as a float, where a NaN never compares equal,
+// -1 means an unknown hash, and 0 is what a failed read returns.
+static uint32_t EscapeReservedIds(const uint32_t packed)
 {
+	const uint32_t id = IsNanBits(packed) ? packed ^ NAN_ESCAPE_BIT : packed;
+
+	if (id == 0 || id == BitCastToUint(-1.0f))
+		return id + 1;
+
+	return id;
+}
+
+// An escaped id has two cells, and the one nearer to the origin is the likely one:
+// with the sign bit that is x = -8 to -1, the escaped cell, and without it the plain cell.
+static uint32_t RestoreNanBits(const uint32_t id)
+{
+	const uint32_t escaped = id | NAN_ESCAPE_BIT;
+
+	return (id & SIGN_BIT) && IsNanBits(escaped) ? escaped : id;
+}
+
+uint32_t PackCellCoords(const float x, const float y, const float z, const float cell_size)
+{
+	return EscapeReservedIds((WrapCellCoord(WorldToCell(x, cell_size), X_MASK) << X_SHIFT) |
+		(WrapCellCoord(WorldToCell(y, cell_size), Y_MASK) << Y_SHIFT) |
+		WrapCellCoord(WorldToCell(z, cell_size), Z_MASK));
+}
+
+GridPos UnpackCellCoords(const uint32_t id)
+{
+	const uint32_t packed = RestoreNanBits(id);
+
 	return {
 		.x = (packed >> (Y_BITS + Z_BITS)) & X_MASK,
 		.y = (packed >> Z_BITS) & Y_MASK,

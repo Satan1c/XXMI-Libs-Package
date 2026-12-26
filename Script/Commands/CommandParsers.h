@@ -247,10 +247,10 @@ namespace xxmi {
 struct ExplicitCommandListSection;
 
 // The explicit command list a name refers to, spelled in the ini namespace or outside it;
-// null when there is none.
+// null when there is none; matched_key, when given, receives the section name that found it.
 // The name is lowered here because key and preset lines reach the parser as written.
 ExplicitCommandListSection *FindExplicitCommandList(ParseEnvironment &environment, const std::wstring &name,
-		const std::wstring *ini_namespace);
+		const std::wstring *ini_namespace, std::wstring *matched_key = nullptr);
 
 // "run = CommandListFoo" or "run = BuiltInCommandListFoo"; false when no such command list exists.
 bool ParseRunCommandListCommand(const wchar_t *section, const wchar_t *key, const std::wstring &value,

@@ -73,7 +73,7 @@ struct PoolIndexEnv
 class PoolIndex
 {
 public:
-	// Called when a slot expires and reset_expired_elements is set.
+	// Called when a slot expires and reset_expired_elements is set, and when a read allocates a slot for a new key.
 	// The backend resets the element's resource and/or variable there.
 	std::function<void(size_t)> reset_element;
 
@@ -101,6 +101,8 @@ public:
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index, const PoolIndexEnv &env);
 
 	void ResetSlotMetadata();
+	// For an element that keeps its content through ResetSlotMetadata, which would expire it at the next check:
+	void RestartExpiration(size_t slot, const PoolIndexEnv &env);
 
 	// Whether ExpireElements run now would expire the slot, without expiring it:
 	[[nodiscard]] bool WouldExpire(size_t slot, const PoolIndexEnv &env) const;
@@ -117,6 +119,8 @@ private:
 	unsigned last_expiration_run = UINT32_MAX;
 
 	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env) const;
+	// Gives the slot to a key that is new to the pool:
+	void AllocateSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
 	void AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
 };
 

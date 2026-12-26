@@ -127,7 +127,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 		pool_index = (last_replacement_index + 1) % pool_size;
 		last_replacement_index = pool_index;
 
-		AssignSlot(pool_index, key, is_assignment, env);
+		AllocateSlot(pool_index, key, is_assignment, env);
 
 		return pool_index;
 	}
@@ -241,7 +241,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 		}
 
 		// Associate the selected slot with the new spatial cell.
-		AssignSlot(pool_index, spatial_hash, is_assignment, env);
+		AllocateSlot(pool_index, spatial_hash, is_assignment, env);
 
 		return pool_index;
 	}
@@ -305,6 +305,12 @@ void PoolIndex::ResetSlotMetadata()
 	}
 }
 
+void PoolIndex::RestartExpiration(const size_t slot, const PoolIndexEnv &env)
+{
+	if (slot < index_table.size())
+		index_table[slot].last_update_frame = env.frame_no;
+}
+
 void PoolIndex::PostponeExpiration(PoolSlot& pool_slot, const bool is_assignment, const PoolIndexEnv &env) const
 {
 	if (!is_assignment && !read_refreshes_expiration)
@@ -357,6 +363,15 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 				reset_element(i);
 		}
 	}
+}
+
+void PoolIndex::AllocateSlot(const size_t slot, const uint32_t key, const bool is_assignment, const PoolIndexEnv &env)
+{
+	AssignSlot(slot, key, is_assignment, env);
+
+	// An assignment replaces the element, but a read would return what the previous key left in it.
+	if (!is_assignment && reset_element)
+		reset_element(slot);
 }
 
 void PoolIndex::AssignSlot(const size_t slot, const uint32_t key, const bool is_assignment, const PoolIndexEnv &env)

@@ -119,6 +119,7 @@ public:
 	bool pool_has_template = true;
 	std::vector<DeferredFlagsCall> deferred_flags;
 	std::set<std::wstring> persistent_pools;
+	size_t pool_size = 1024;
 	std::vector<std::wstring> propagated_pools;
 	std::vector<xxmi::ResourceUsageFlags> pool_usage_requests;
 	bool pool_accepts_usage = true;
@@ -234,6 +235,7 @@ public:
 	{
 		return persistent_pools.count(PoolName(pool)) != 0;
 	}
+	size_t PoolSize(xxmi::BackendObject &) const override { return pool_size; }
 	void PropagatePoolFlags(xxmi::BackendObject &src, xxmi::BackendObject &) override
 	{
 		propagated_pools.push_back(PoolName(src));

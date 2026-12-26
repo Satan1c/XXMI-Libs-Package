@@ -199,6 +199,29 @@ static void TestUnknownPoolVariableInUserConfig()
 	state.config.user_config.clear();
 }
 
+static void TestSavedIndexPastTheEndIsUnknown()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	env.persistent_pools.insert(L"PoolFoo");
+	env.pool_size = 4;
+	state.config.user_config = ini_namespace;
+	unknown_variables.clear();
+
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[3]", L"2.5"));
+	EXPECT_TRUE(unknown_variables.empty());
+
+	EXPECT_TRUE(!ParseVariableLine(env, factory, L"$poolfoo[4]", L"2.5"));
+	EXPECT_EQ(unknown_variables.size(), 1u);
+	EXPECT_EQ(unknown_variables.at(L"$poolfoo[4]"), 2.5f);
+
+	// Only the values a config saved are dropped: a mod may rely on the wrap.
+	state.config.user_config.clear();
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[4]", L"2.5"));
+	EXPECT_EQ(factory.pool_variable_operations.size(), 2u);
+}
+
 static void TestCompoundPoolVariable()
 {
 	RecordingParseEnvironment env;
@@ -279,6 +302,7 @@ int main()
 	TestPoolVariableOperation();
 	TestPoolVariableRange();
 	TestUnknownPoolVariableInUserConfig();
+	TestSavedIndexPastTheEndIsUnknown();
 	TestCompoundPoolVariable();
 	TestCompoundPoolVariableRejected();
 	TestPoolBinding();

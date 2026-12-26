@@ -113,7 +113,7 @@ static void TestResetLimitsResolvesCounters()
 	EXPECT_TRUE(lists.post.commands.empty());
 }
 
-static void TestResetLimitsRejectsUnknownNamesOnly()
+static void TestResetLimitsRejectsOtherTargets()
 {
 	RecordingParseEnvironment env;
 	Lists lists;
@@ -122,11 +122,9 @@ static void TestResetLimitsRejectsUnknownNamesOnly()
 			lists.Targets(), env));
 	EXPECT_TRUE(!ParseResetPerFrameLimitsCommand(section, L"reset_per_frame_limits", L"builtincustomshadermissing",
 			&ini_namespace, lists.Targets(), env));
-	EXPECT_TRUE(lists.pre.commands.empty());
-
-	EXPECT_TRUE(ParseResetPerFrameLimitsCommand(section, L"reset_per_frame_limits", L"anything", &ini_namespace,
+	EXPECT_TRUE(!ParseResetPerFrameLimitsCommand(section, L"reset_per_frame_limits", L"commandlistfoo", &ini_namespace,
 			lists.Targets(), env));
-	EXPECT_EQ(lists.pre.commands.size(), 1u);
+	EXPECT_TRUE(lists.pre.commands.empty());
 }
 
 int main()
@@ -136,6 +134,6 @@ int main()
 	TestWholePoolIsRejected();
 	TestPresetSpellings();
 	TestResetLimitsResolvesCounters();
-	TestResetLimitsRejectsUnknownNamesOnly();
+	TestResetLimitsRejectsOtherTargets();
 	return 0;
 }

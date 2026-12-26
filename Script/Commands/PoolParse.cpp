@@ -8,6 +8,7 @@
 #include "Script/Commands/TargetParse.h"
 #include "Script/Commands/ArgumentReader.h"
 #include "Core/Commands/ScriptCommands.h"
+#include <cwchar>
 
 using std::wstring;
 
@@ -54,15 +55,30 @@ bool LinkSourcePool(const wchar_t *section, const wstring *ini_namespace, const 
 	return true;
 }
 
+// Past the end of a pool that shrank since the previous load, a saved index would wrap onto a lower element.
+bool IsSavedIndexInPool(const wchar_t *key, BackendObject &pool, const ParseEnvironment &environment)
+{
+	const wchar_t *bracket = wcsrchr(key, L'[');
+	float index;
+	size_t length;
+
+	if (!bracket || !ParseFloatToken(bracket + 1, index, length))
+		return true;
+
+	return index < static_cast<float>(environment.PoolSize(pool));
+}
+
 // Persistent user config may only assign pool variables if the pool still has persistent variables enabled.
 // A variable of a pool that lost "pool_persist_variables" since the previous load counts as unknown,
 // so its stale value reaches HandleUnknownPersistentSettings().
-bool IsKnownPoolVariable(const ParsedResourceTarget &dst, const bool loading_user_config, const ParseEnvironment &environment)
+bool IsKnownPoolVariable(const ParsedResourceTarget &dst, const wchar_t *key, const bool loading_user_config,
+		const ParseEnvironment &environment)
 {
 	if (!dst.pool)
 		return false;
 
-	return !loading_user_config || environment.PoolPersistsVariables(*dst.pool);
+	return !loading_user_config
+			|| (environment.PoolPersistsVariables(*dst.pool) && IsSavedIndexInPool(key, *dst.pool, environment));
 }
 
 void RememberUnknownPoolVariable(const wchar_t *key, const wstring &value)
@@ -137,7 +153,7 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 {
 	const bool loading_user_config = *ini_namespace == core_state().config.user_config;
 
-	if (!IsKnownPoolVariable(dst, loading_user_config, environment)) {
+	if (!IsKnownPoolVariable(dst, key, loading_user_config, environment)) {
 		if (loading_user_config)
 			RememberUnknownPoolVariable(key, value);
 		if (compound)
@@ -240,8 +256,8 @@ wstring FilterNameOf(const ParsedFilterTarget &target, const ParseEnvironment &e
 void WarnFilterCopyUnsupported(const wchar_t *section, const wstring *ini_namespace, const wchar_t *option,
 		const ParsedFilterTarget &dst, const ParsedFilterTarget &src, ParseEnvironment &environment)
 {
-	environment.Warn(L"WIP: Filter `" + wstring(option) + L"` is not supported (`" + FilterNameOf(src, environment) + L" = "
-			+ option + L" " + FilterNameOf(dst, environment) + L"`)\n - [" + section + L"] @[" + *ini_namespace + L"]\n", false);
+	environment.Warn(L"WIP: Filter `" + wstring(option) + L"` is not supported (`" + FilterNameOf(dst, environment) + L" = "
+			+ option + L" " + FilterNameOf(src, environment) + L"`)\n - [" + section + L"] @[" + *ini_namespace + L"]\n", false);
 }
 
 }
@@ -253,7 +269,7 @@ bool ParseFilterCopySource(const wchar_t *section, const wchar_t *key, const wst
 	wstring token;
 	ResourceCopyOptions option;
 	bool src_found = false;
-	size_t unknown_token_count = 0;
+	std::vector<wstring> unknown_words;
 
 	ArgumentReader args(L"filter_copy", value, section, ini_namespace, scope, environment);
 
@@ -279,14 +295,11 @@ bool ParseFilterCopySource(const wchar_t *section, const wchar_t *key, const wst
 				return args.Fail();
 		}
 
-		unknown_token_count++;
-
-		if (unknown_token_count > 1 && !args.Finished())
-		{
-			environment.Warn(L"WARNING: Unknown option: " + token + L"\n", false);
-			*options |= ResourceCopyOptions::UNKNOWN;
-		}
+		unknown_words.push_back(token);
 	}
+
+	if (WarnUnknownCopyWords(environment, unknown_words, src_found))
+		*options |= ResourceCopyOptions::UNKNOWN;
 
 	if (*options & ResourceCopyOptions::UNKNOWN) {
 		environment.Warn(L"Filter copy source contains invalid options: \"" + wstring(key) + L" = " + value
@@ -466,6 +479,17 @@ bool IsWholePool(const ParsedResourceTarget &target)
 	return target.spec.type == ResourceCopyTargetType::POOL && !IsRangeDestination(target);
 }
 
+bool RejectWholePool(const StoreSpec &spec, const wchar_t *command, const wchar_t *section, const wstring &value,
+		const wstring *ini_namespace, ParseEnvironment &environment)
+{
+	if (!spec.pool_variable || !IsWholePool(*spec.pool_variable))
+		return false;
+
+	WarnAtSection(environment, command + (L" needs one variable or a range of them: " + value), section, ini_namespace);
+
+	return true;
+}
+
 }
 
 bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
@@ -475,6 +499,9 @@ bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring
 	StoreSpec spec;
 
 	if (!ReadStoreSpec(args, section, spec))
+		return false;
+
+	if (RejectWholePool(spec, L"store", section, value, ini_namespace, environment))
 		return false;
 
 	// Without a cached copy of its source, store falls back to a GPU readback.
@@ -492,10 +519,8 @@ bool ParseStoreAsyncCommand(const wchar_t *section, const wchar_t *key, const ws
 	if (!ReadStoreSpec(args, section, spec))
 		return false;
 
-	if (spec.pool_variable && IsWholePool(*spec.pool_variable)) {
-		WarnAtSection(environment, L"store_async needs one variable or a range of them: " + value, section, ini_namespace);
+	if (RejectWholePool(spec, L"store_async", section, value, ini_namespace, environment))
 		return false;
-	}
 
 	return AddCommandToList(environment, factory.CreateStoreAsync(std::move(spec)), PreListDefault(lists), section, key, &value);
 }
@@ -544,12 +569,15 @@ bool ParseResetPerFrameLimitsCommand(const wchar_t *section, const wchar_t *key,
 {
 	auto command = std::make_unique<ResetPerFrameLimitsCommand>();
 
-	if (StartsWith(value, L"resource") && !ResolveResourceCounter(value, ini_namespace, environment, *command))
+	if (StartsWith(value, L"resource")) {
+		if (!ResolveResourceCounter(value, ini_namespace, environment, *command))
+			return false;
+	} else if (StartsWith(value, L"customshader") || StartsWith(value, L"builtincustomshader")) {
+		if (!ResolveShaderCounter(value, ini_namespace, environment, *command))
+			return false;
+	} else {
 		return false;
-
-	if ((StartsWith(value, L"customshader") || StartsWith(value, L"builtincustomshader"))
-			&& !ResolveShaderCounter(value, ini_namespace, environment, *command))
-		return false;
+	}
 
 	return AddCommandToList(environment, std::move(command), PreListDefault(lists), section, key, &value);
 }

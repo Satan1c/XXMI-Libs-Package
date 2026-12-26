@@ -65,6 +65,17 @@ void WarnLine(ParseEnvironment &environment, const std::wstring *ini_namespace,
 	environment.Warn(JoinText(parts) + environment.LineSuffix(ini_namespace), false);
 }
 
+bool WarnUnknownCopyWords(ParseEnvironment &environment, const std::vector<std::wstring> &words, const bool src_found)
+{
+	if (words.empty() || (!src_found && words.size() == 1))
+		return false;
+
+	for (const std::wstring &word : words)
+		environment.Warn(L"WARNING: Unknown option: " + word + L"\n", false);
+
+	return true;
+}
+
 }
 
 namespace xxmi {

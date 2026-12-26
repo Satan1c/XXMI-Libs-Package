@@ -374,6 +374,13 @@ static void construct_initial_data_for_format(CustomResourceDesc &resource, std:
 
 }
 
+// A structured or raw buffer has no format of its own, and a stride asks for a buffer without one.
+static bool IsTypedBufferWithoutFormat(const CustomResourceDesc &resource)
+{
+	return resource.override_type == CustomResourceType::BUFFER && resource.override_format == kFormatCodeUnset
+			&& resource.override_stride == -1;
+}
+
 void ParseResourceInitialData(CustomResourceDesc &resource, const wchar_t *section, DxgiFormatCode &runtime_format, const ResourceDataWarning warn_narrow)
 {
 	std::string setting, token;
@@ -420,6 +427,9 @@ void ParseResourceInitialData(CustomResourceDesc &resource, const wchar_t *secti
 	if (format == ResourceDataFormat::UNSET) {
 		format = static_cast<ResourceDataFormat>(resource.override_format);
 		tokens.seekg(0);
+	}
+	else if (IsTypedBufferWithoutFormat(resource)) {
+		runtime_format = static_cast<DxgiFormatCode>(format);
 	}
 
 	construct_initial_data_for_format(resource, &tokens, format, token, section, warn_narrow);

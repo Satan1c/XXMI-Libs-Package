@@ -112,7 +112,6 @@ static void TestPoolRangeDestination()
 	EXPECT_EQ(EvaluateParsed(*one_element.range_end), 10.0f);
 }
 
-// Store took this before it took ranges, unlike store_async:
 static void TestWholePoolDestination()
 {
 	RecordingParseEnvironment env;
@@ -121,12 +120,10 @@ static void TestWholePoolDestination()
 	env.pools[L"poolfoo"].name = L"PoolFoo";
 	env.resources[L"resourcebuf"].name = L"ResourceBuf";
 
-	EXPECT_TRUE(Store(env, factory, lists, L"$poolfoo[], resourcebuf, 0"));
-	EXPECT_EQ(factory.stores.size(), 1u);
-
-	const ParsedResourceTarget &whole_pool = *factory.stores[0].pool_variable;
-	EXPECT_TRUE(whole_pool.spec.type == ResourceCopyTargetType::POOL);
-	EXPECT_TRUE(whole_pool.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);
+	EXPECT_TRUE(!Store(env, factory, lists, L"$poolfoo[], resourcebuf, 0"));
+	EXPECT_TRUE(factory.stores.empty());
+	EXPECT_EQ(env.warnings.size(), 1u);
+	EXPECT_TRUE(env.warnings[0].message.find(L"store needs one variable or a range of them") == 0);
 }
 
 static void TestRejectedRanges()
