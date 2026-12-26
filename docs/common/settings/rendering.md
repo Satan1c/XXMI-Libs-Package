@@ -75,7 +75,7 @@ They have an effect only when `export_hlsl` is `1` or more or `recompile_all_vs`
 | `recompile_all_vs` | bool | Recompiles all vertex shaders. Default `false`. The sample has it commented out. |
 
 The `fix_ObjectPosition`, `fix_MatrixOperand`, `fix_InvTransform` and `fix_sv_position` keys are removed.
-The DLL logs a notice when one of them has a value, for `fix_sv_position` only when it is not `0`. See [deprecated.md](../../scripting/ini/deprecated.md).
+Lines with them are accepted and ignored. See [deprecated.md](../../scripting/ini/deprecated.md).
 
 A text key missing from the file is empty. Removing a key clears it on the next reload.
 

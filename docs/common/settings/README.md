@@ -42,7 +42,7 @@ The Sample column on each page shows the value in the sample `d3dx.ini`.
 
 ## No effect or deprecated
 
-`[Stereo]`, `[Profile]` and `[ConvergenceMap]` are not used. The DLL logs an unknown section type for them.
-Removed and deprecated keys are listed in [deprecated.md](../../scripting/ini/deprecated.md).
+`[Stereo]`, `[Profile]` and `[ConvergenceMap]` are accepted and ignored.
+Ignored and deprecated keys are listed in [deprecated.md](../../scripting/ini/deprecated.md).
 Each page notes the sample keys that nothing in this repo reads.
 

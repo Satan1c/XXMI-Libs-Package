@@ -46,7 +46,6 @@ See [Limits](../../scripting/ini/expressions/limits.md) for the exact values.
 | `release_transition only works with type = hold or toggle` | The key ignores it. Remove the line, or change the type. |
 | `Invalid condition = "...", so it never runs` | The `condition` of a key or preset is not a valid expression. Correct it. |
 | `Pool variables are not supported here: $...` | A key or preset sets a pool variable. Set it in a command list, and use `Run`. |
-| `NOTICE: [Rendering] <key> is no longer supported, ignoring it` | The key was removed. Delete the line. |
 | `Option ini_params=<n> out of range` | The slot does not exist, so the IniParams texture is not bound. Use a slot from 0 to 127. |
 | `NOTICE: <n> requested IniParams exceeds the recommended 256` | A mod uses an IniParams number above the recommended count. Use lower numbers or named variables. |
 | `Invalid flag <flag>`, `Duplicate flag <flag>` | A flag name in `match_bind_flags`, `match_cpu_access_flags` or `match_misc_flags` is unknown or repeated. |
