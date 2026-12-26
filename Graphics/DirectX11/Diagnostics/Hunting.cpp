@@ -1109,7 +1109,10 @@ void xxmi::d3d11::D3D11Context::RecordRenderTargetInfo(ID3D11RenderTargetView *t
 
 		mCurrentRenderTargets.push_back(resource);
 		G->hunting_d3d11.mVisitedRenderTargets.insert(resource);
-		G->resources.mRenderTargetInfo.insert(orig_hash);
+
+		// These stats are kept until the usage file is written, so skip them when it is off.
+		if (G->shaders.DumpUsage)
+			G->resources.mRenderTargetInfo.insert(orig_hash);
 
 out_unlock:
 	LeaveCriticalSection(&G->locks.mCriticalSection);
@@ -1141,6 +1144,28 @@ void xxmi::d3d11::D3D11Context::RecordDepthStencil(ID3D11DepthStencilView *targe
 		G->resources.mDepthTargetInfo.insert(orig_hash);
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
+}
+
+void xxmi::d3d11::D3D11Context::RecordOutputMergerTargets(const UINT num_targets,
+		ID3D11RenderTargetView *const *targets, ID3D11DepthStencilView *depth_target)
+{
+	Profiling::State profiling_state;
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::start(&profiling_state);
+
+	if (targets) {
+		for (UINT i = 0; i < num_targets; ++i) {
+			if (targets[i])
+				RecordRenderTargetInfo(targets[i], i);
+		}
+	}
+
+	if (G->shaders.DumpUsage)
+		RecordDepthStencil(depth_target);
+
+	if (Profiling::mode == Profiling::Mode::SUMMARY)
+		Profiling::end(&profiling_state, &Profiling::stat_overhead);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::IASetVertexBuffers(THIS_
@@ -1242,23 +1267,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargets(THIS_
 			mCurrentPSNumUAVs = 0;
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 
-		if (G->shaders.DumpUsage) {
-			if (Profiling::mode == Profiling::Mode::SUMMARY)
-				Profiling::start(&profiling_state);
-
-			if (ppRenderTargetViews) {
-				for (UINT i = 0; i < NumViews; ++i) {
-					if (!ppRenderTargetViews[i])
-						continue;
-					RecordRenderTargetInfo(ppRenderTargetViews[i], i);
-				}
-			}
-
-			RecordDepthStencil(pDepthStencilView);
-
-			if (Profiling::mode == Profiling::Mode::SUMMARY)
-				Profiling::end(&profiling_state, &Profiling::stat_overhead);
-		}
+		RecordOutputMergerTargets(NumViews, ppRenderTargetViews, pDepthStencilView);
 	}
 
 	_orig->OMSetRenderTargets(NumViews, ppRenderTargetViews, pDepthStencilView);
@@ -1281,29 +1290,13 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargetsAndUnorderedAcc
 	/* [annotation] */
 	__in_ecount_opt(NumUAVs)  const UINT *pUAVInitialCounts)
 {
-	Profiling::State profiling_state;
-
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
 		if (NumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL) {
 			mCurrentRenderTargets.clear();
 			mCurrentDepthTarget = nullptr;
-			if (G->shaders.DumpUsage) {
-				if (Profiling::mode == Profiling::Mode::SUMMARY)
-					Profiling::start(&profiling_state);
-
-				if (ppRenderTargetViews) {
-					for (UINT i = 0; i < NumRTVs; ++i) {
-						if (ppRenderTargetViews[i])
-							RecordRenderTargetInfo(ppRenderTargetViews[i], i);
-					}
-				}
-				RecordDepthStencil(pDepthStencilView);
-
-				if (Profiling::mode == Profiling::Mode::SUMMARY)
-					Profiling::end(&profiling_state, &Profiling::stat_overhead);
-			}
+			RecordOutputMergerTargets(NumRTVs, ppRenderTargetViews, pDepthStencilView);
 		}
 
 		if (NumUAVs != D3D11_KEEP_UNORDERED_ACCESS_VIEWS) {
