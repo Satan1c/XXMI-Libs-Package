@@ -248,7 +248,6 @@ void ParseKeyOverrideCycleSection(KeyOverrideCycle &cycle, const LPCWSTR section
 	OverrideVars vars;
 	bool is_conditional;
 	xxmi::ExpressionNodePtr condition_expression;
-	CommandList activate_command_list, deactivate_command_list;
 	IniSectionVector *section_vec = nullptr;
 	IniSectionVector::iterator entry;
 	CommandListVariable *var = nullptr;
@@ -323,6 +322,9 @@ void ParseKeyOverrideCycleSection(KeyOverrideCycle &cycle, const LPCWSTR section
 		}
 
 		is_conditional = condition.as_expression(section, &condition_expression);
+
+		// New for each value, or a value would also run the lists of the values before it:
+		CommandList activate_command_list, deactivate_command_list;
 		run.as_run_command(section, &activate_command_list, &deactivate_command_list);
 
 		transition.log(L"transition");
