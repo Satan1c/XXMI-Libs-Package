@@ -72,6 +72,7 @@ The DLL compiles with `D3DCompiler_47.dll`, which Windows finds by its normal DL
 If compilation fails when the game creates the shader, the compiler errors go to the log file only, and the next step runs.
 An assembler error is shown as an overlay warning, and the next step runs. A line the assembler cannot parse is shown as an overlay notice; the shader is still used but not cached.
 On `reload_fixes`, compile and assembler errors are shown as overlay notices, and the next step runs. If no step produces a shader, the replacement in use stays (see [overlay](overlay.md)).
+It also stays when a file compiles but Direct3D cannot create the shader. The assembly file is not tried then.
 
 ## Caching
 
@@ -80,7 +81,7 @@ The `.bin` file gets the last write time of its source file.
 On the next load, a `.bin` file is used only when its time matches the source file and no include file has changed. With `recursive_include = -1`, the include files are not checked.
 If the source was changed, the `.bin` file is skipped and the source is compiled again.
 
-A `.bin` file without a source file is still loaded, and the DLL logs a warning.
+A `.bin` file without a source file is still loaded, and the log shows `WARNING: Unable to validate timestamp of <file>` at level `info`.
 
 ## Reloading
 

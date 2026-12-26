@@ -52,7 +52,7 @@ The [deprecated](../../scripting/ini/deprecated.md#old-forms-that-still-work) `d
 
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
-| `export_hlsl` | `0` to `3` | `0` | `0` | `0` is off. `1` writes the decompiled HLSL to `cache_directory` as `<hash>-<type>_replace.txt`. `2` also adds the original ASM to that file as comments. `3` also adds the recompiled ASM. Shaders that ShaderFixes already replaces, that are already exported, or that have a `<hash>-<type>_bad.txt` in `override_directory` are skipped. | New shaders only |
+| `export_hlsl` | `0` to `3` | `0` | `0` | `0` is off. `1` writes the decompiled HLSL to `cache_directory` as `<hash>-<type>_replace.txt`. `2` also adds the original ASM to that file as comments. `3` also adds the recompiled ASM. With a log file open, compile errors are also written to the file as comments. Shaders that ShaderFixes already replaces, that are already exported, or that have a `<hash>-<type>_bad.txt` in `override_directory` are skipped. | New shaders only |
 | `export_fixed` | bool | `false` | `0` | Writes shaders patched by ShaderRegex to `cache_directory` as assembly, `<hash>-<type>_regex.txt`. With `export_hlsl = 0` and `recompile_all_vs` on, shaders fixed by the decompiler are written to `override_directory` as HLSL, `<hash>-<type>_replace.txt`. | New shaders only |
 | `export_shaders` | bool | `false` | `0` | Writes each shader's disassembly to `cache_directory` as `<hash>-<type>.txt` when the shader is created. Not limited to replaced shaders. | New shaders only |
 | `export_binary` | bool | `false` | not in sample | Writes each shader's original bytecode to `cache_directory` as `<hash>-<type>.bin`. If the content differs from an existing file, the name gets an `_N` suffix. | New shaders only |
@@ -75,7 +75,7 @@ They have an effect only when `export_hlsl` is `1` or more or `recompile_all_vs`
 | `recompile_all_vs` | bool | Recompiles all vertex shaders. Default `false`. The sample has it commented out. |
 
 The `fix_ObjectPosition`, `fix_MatrixOperand`, `fix_InvTransform` and `fix_sv_position` keys are removed.
-The DLL logs a notice when one of them is set. See [deprecated.md](../../scripting/ini/deprecated.md).
+The DLL logs a notice when one of them has a value, for `fix_sv_position` only when it is not `0`. See [deprecated.md](../../scripting/ini/deprecated.md).
 
 A text key missing from the file is empty. Removing a key clears it on the next reload.
 

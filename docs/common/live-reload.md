@@ -33,7 +33,7 @@ Some settings take effect only after a restart. The comments in the sample `d3dx
 Pressing `reload_fixes` does these steps:
 
 1. Looks in `ShaderFixes` for the files of each shader. It tries `<hash>-<type>_replace.bin`, `<hash>-<type>_replace.txt`, `<hash>-<type>.bin` and `<hash>-<type>.txt` in this order, as [shader creation](../graphics/dx11/shader-fixes.md#load-order) does. A file with extra text in the name, such as `0123456789abcdef-vs_bad.txt`, is not loaded. A file is skipped when neither it nor a file it includes changed since the last load.
-2. Replaces the shader with the first file that loads. When a `_replace.txt` file does not compile, the assembly file is used. Without one, the replacement in use stays. A shader that the game has not created yet gets its file when it is created.
+2. Replaces the shader with the first file that loads. When a `_replace.txt` file does not compile, the assembly file is used. Without one, the replacement in use stays. It also stays when Direct3D cannot create the compiled shader; the assembly file is not tried then. A shader that the game has not created yet gets its file when it is created.
 3. Reverts every replaced shader without a file in `ShaderFixes` to its original code. The log shows `Reverting <hash> not found in ShaderFixes`. This also removes `[ShaderRegex]` patches. They come back at the next config reload, or when the game creates the shader again. The sample binds both reload keys to F10, so one press does both.
 
 When the reload finishes, the overlay shows `successfully reloaded shaders from ShaderFixes` or `FAILED to reload shaders from ShaderFixes`. One file that does not compile or assemble is enough for `FAILED`, even when the assembly file is used instead.

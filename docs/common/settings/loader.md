@@ -24,7 +24,7 @@ Otherwise, or when `d3dx.ini` cannot be read, attach fails and the DLL does not 
 
 Names are compared ignoring case.
 
-With `check_target_even_without_loader = 1`, the executable path must also end with `target`, ignoring case.
+With `check_target_even_without_loader = 1`, the executable path must also end with `target`, ignoring case. Without a `target`, this check passes.
 A `target` that does not start with a backslash must begin at a folder boundary, so `Game.exe` matches `C:\Games\Game.exe` but not `C:\Games\MyGame.exe`.
 A `target` that starts with a backslash, such as `\Bin\Game.exe`, must match the end of the path from that backslash.
 The folder boundary rules apply to both checks.

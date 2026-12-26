@@ -38,7 +38,7 @@ A config reload that changes the cached set drops every copy.
 
 ### HashRegion and SpatialHash
 
-[`->HashRegion()`](../../scripting/ini/resources/resource-metadata.md#hashregionbyte_offset-byte_size) and [`->SpatialHash()`](../../scripting/ini/resources/resource-metadata.md#spatialhashx-y-z-cell_size) require the buffer type to be cached, through `cache_resource_data` or [`track_region_hashes`](#track-region-hashes). For an uncached buffer, the value is `-1.0` (`UNKNOWN`).
+[`->HashRegion()`](../../scripting/ini/resources/resource-metadata.md#hashregionbyte_offset-byte_size) and [`->SpatialHash()`](../../scripting/ini/resources/resource-metadata.md#spatialhashx-y-z-cell_size) require the buffer type to be cached, through `cache_resource_data` or [`track_region_hashes`](#track-region-hashes). For an uncached buffer, or when the hash is `0`, the value is `-1.0` (`UNKNOWN`).
 
 For a cached pipeline buffer with no copy held, the first hash reads the whole buffer from the GPU, which stalls the pipeline, and keeps the copy.
 

@@ -9,7 +9,7 @@ The trigger is in [Hunting settings](settings/hunting.md). The `dump_usage` key 
 The `analyse_frame` key starts an analysis. The sample binds it to `no_modifiers VK_F8`.
 
 - Press the key to start. The analysis covers every draw until the next `Present`, then the overlay shows `Frame analysis saved to <folder>`.
-- Press the key again during an analysis to stop it. The log shows `Frame analysis aborted`, and the overlay shows `Frame analysis saved to <folder>`.
+- Press the key again during an analysis to stop it. The overlay shows `Frame analysis aborted` and `Frame analysis saved to <folder>`.
 - With `hold` in `analyse_options`, the analysis runs while the key is held and stops when it is released. The overlay then shows `Frame analysis hold mode ended after <n> complete frames`.
 - With hunting off or soft disabled, the key does nothing.
 
@@ -32,11 +32,11 @@ analyse_options = dump_rt dump_tex jps txt
 
 | Value | Dumps |
 |-------|-------|
-| `dump_rt` | Render targets and UAVs bound to the draw. For a dispatch, the UAVs. |
+| `dump_rt` | Render targets and UAVs bound to the draw. For a dispatch, the UAVs. Only the first 8 UAV slots are dumped. |
 | `dump_depth` | The depth buffer bound to the draw. Not used for dispatches. |
-| `dump_tex` | Textures and buffers bound as shader resource views. Skips pixel shader slots that the shader does not declare. |
+| `dump_tex` | Textures and buffers bound as shader resource views. Skips the IniParams slot, and pixel shader slots that the shader does not declare. |
 | `dump_cb` | Constant buffers bound to the draw. |
-| `dump_vb` | Vertex buffers that the input layout uses. With `txt`, an indexed draw also dumps its index buffer. |
+| `dump_vb` | Vertex buffers that the input layout uses. With text output, which is also the default, an indexed draw also dumps its index buffer. |
 | `dump_ib` | The index buffer bound to the draw. |
 
 ### Formats
@@ -66,7 +66,7 @@ Update, unmap and command list dumps write both binary and text buffers when no 
 | `hold` | Runs the analysis while the trigger key is held. Works only in `[Hunting] analyse_options`. |
 | `dump_on_unmap` | Dumps a resource after each `Unmap`. |
 | `dump_on_update` | Dumps a resource after each `UpdateSubresource` or `UpdateSubresource1` call. |
-| `deferred_ctx_immediate` | Reads the resource through the immediate context for dumps from deferred contexts. The code comment says this may not be thread safe. |
+| `deferred_ctx_immediate` | Reads the resource through the immediate context for dumps from deferred contexts. This may not be thread safe. |
 | `deferred_ctx_accurate` | Queues texture and buffer dumps from deferred contexts and writes them later. |
 | `share_dupes` | Keeps the deduplicated files in `FrameAnalysisDeduped`, beside the DLL, so analyses share them. See [Output](#output). |
 | `symlink` | Uses symbolic links instead of hard links for the deduplicated files. If Windows refuses to create the symbolic link, a hard link is used. |
@@ -76,7 +76,7 @@ Update, unmap and command list dumps write both binary and text buffers when no 
 On a deferred context, draw and update dumps are skipped unless `deferred_ctx_immediate` or `deferred_ctx_accurate` is set. The log warns about `dump_on_unmap` and `dump_on_update` in that case. The `Dump` command sets `deferred_ctx_accurate` by itself on a deferred context.
 
 The combined legacy values `dump_rt_jps`, `dump_rt_dds`, `dump_depth_dds`, `dump_tex_jps`, `dump_tex_dds`, `dump_cb_txt`, `dump_vb_txt` and `dump_ib_txt` still parse.
-`dump_depth_jps` parses too, but the code marks it as not working yet.
+`dump_depth_jps` is accepted too, but it does not work.
 [Deprecated and removed features](../scripting/ini/deprecated.md) lists the older forms.
 
 ### Per-draw options
@@ -109,7 +109,7 @@ Each analysis writes a folder named `FrameAnalysis-YYYY-MM-DD-HHMMSS` in the DLL
 
 Each dump is saved once in `deduped`. The file in the analysis folder is a hard link to that copy, so identical resources take no extra space.
 If a hard link fails, for example on a FAT32 partition, the analysis folder gets a Windows shortcut named `<file>.lnk` instead. If that also fails, the file itself is moved there.
-A deduplicated file that reaches the hard link limit of 1023 is rotated to a new copy, and the log says `Max hard links exceeded, rotating deduped file`.
+A deduplicated file with 1023 hard links, one below the NTFS limit, is rotated to a new copy, and the log says `Max hard links exceeded, rotating deduped file`.
 
 With `[Rendering] dump_usage = 1`, the analysis folder also gets `ShaderUsage.txt` when the analysis ends. The file lists each shader hash with the render targets, depth targets, UAVs and registers it uses. With `dump_usage`, marking a shader, buffer or render target also writes `ShaderUsage.txt` to the DLL folder.
 

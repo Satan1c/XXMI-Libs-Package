@@ -9,7 +9,7 @@ The first lines are a banner:
 
 - `D3D11 DLL starting init` with the DLL version and the start time, in the C `asctime` format.
 - `Game path` and `3DMigoto path`.
-- The `d3dx.ini` settings, starting with `[Logging]`.
+- The `d3dx.ini` settings, starting with `[Logging]`, at `log_level = info` or `debug`.
 
 ## Levels
 
@@ -76,7 +76,7 @@ Messages about limits, names and config syntax are in [Limit errors and warnings
 | `Reverting <hash> not found in ShaderFixes` | ShaderFixes has no file for this shader any more, `.bin` files included, so the original code runs again. | None needed. Restore the file and press `reload_fixes` to use it again. |
 | `Cleared <n> unknown user settings from d3dx_user.ini` | The settings are not declared by any loaded mod, and `clear_unknown_settings` is on. | Declare the variables with `persist`, or set `clear_unknown_settings = 0` in `[System]` to keep them. |
 | `Unable to save settings in <file>` | The user config file cannot be written. | Check the write permission of the file and its folder. |
-| `Recursive include path "<path>" not found` | An `include_recursive` folder does not exist. The path in the message ends in `\*`. | Correct the path in `[Include]`. |
+| `Recursive include path "<path>" not found` | An `include_recursive` folder does not exist. | Correct the path in `[Include]`. |
 | `NOTICE: Detected <n> unknown user settings in d3dx_user.ini` | The user config has settings that no loaded mod declares. | See [Unknown settings](persistent-variables.md#unknown-settings). |
 | `WARNING: UNABLE TO PARSE KEY BINDING <key>=<value>` | The key name is not known, a key code has extra text, as in `0x41zz`, or the line ends with a comment. The binding is ignored. | See [Key syntax](key-bindings.md#key-syntax). |
 | `HLSL decompilation failed. Falling back to assembly` | The marked shader could not be decompiled or its HLSL did not compile. | None needed. The disassembly is written. |

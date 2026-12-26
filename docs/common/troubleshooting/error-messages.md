@@ -17,7 +17,7 @@ The error texts are:
 | file is in use by another program, access denied | Close the other program, or check the permissions. |
 | file ended unexpectedly, file content is invalid or corrupt, image data is corrupt, image header is invalid | The file is damaged. Export it again. |
 | unknown or unsupported image format, unsupported pixel format, no decoder found for this file type | Save the image in another format, such as DDS. |
-| file is too large, size calculation overflowed (dimensions too large), out of memory | Use a smaller resource. |
+| file is too large, size calculation overflowed, the dimensions are too large, out of memory | Use a smaller resource. |
 | invalid argument, not supported, not supported by the graphics device, not implemented | The combination of keys is not allowed. Check format, type and bind flags. |
 | the graphics device was removed, stopped responding, was reset | The driver restarted. Restart the game. |
 | invalid call to the graphics API, unspecified failure | Report it with the log. |

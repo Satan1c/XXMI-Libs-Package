@@ -47,7 +47,7 @@ See [uav_counter](../../scripting/ini/resources/resource-options.md#uav_counter)
 
 ## Byte stride
 
-`uav_byte_stride` in a `[TextureOverride]` section sets the element count of the UAV that the game makes for an overridden buffer. The DLL only raises the count: a view that already has more elements keeps its count.
+`uav_byte_stride` in a `[TextureOverride]` section sets the element count of the UAV that the game makes for an overridden buffer. The DLL raises the count only when the override made the buffer larger, and never lowers it.
 The element count is `override_vertex_count * override_byte_stride` divided by the stride, less the first element of the view. See [uav_byte_stride](../../scripting/ini/resources/buffer-resizing.md#uav_byte_stride).
 
 ```ini

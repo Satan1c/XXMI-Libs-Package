@@ -35,9 +35,9 @@ Other keys:
 | Key | Action |
 |-----|--------|
 | `toggle_hunting` | Switches between on and soft disabled. Works only when `hunting` is `1` or `2`. |
-| `next_marking_mode` | Moves `marking_mode` to the next value. |
+| `next_marking_mode` | Moves `marking_mode` to the next value. Works only while hunting is on. |
 | `show_original` | While held, replaced shaders run their original code, and `[ShaderOverride*]` command lists do not run. `[Present]` still runs. Works only while hunting is on. |
-| `done_hunting` | Clears the selection, so skipped shaders are drawn again, and empties the lists of visited shaders and buffers. |
+| `done_hunting` | Clears the selection, so skipped shaders are drawn again, and empties the lists of visited shaders and buffers. Works only while hunting is on. |
 | `kill_deferred` | While held, deferred command lists are not run. Released, they run again. Works only while hunting is on. |
 | `reload_fixes` | Reloads the shader fixes. See [Live reload](live-reload.md). |
 | `reload_config` | Reloads the config. See [Live reload](live-reload.md). |
@@ -60,7 +60,7 @@ The lists of visited shaders and buffers are also emptied after 60 seconds witho
 | `mono` | No effect. Nothing is highlighted. |
 
 `next_marking_mode` cycles through them in this order: `skip`, `original`, `pink`, then back to `skip`. It leaves out `mono`, which has no effect.
-The code has no default for `marking_mode`. Set it in the file, as the sample does with `marking_mode = skip`.
+`marking_mode` has no default. Set it in the file, as the sample does with `marking_mode = skip`.
 
 `marking_actions` takes a space-separated list of these values:
 
@@ -97,7 +97,7 @@ The top line lists each shader stage that has visited shaders, as `VS:<pos>/<tot
 `<pos>` is the 1-based position of the selected item, or `0` when nothing is selected.
 
 - A selected line such as `PS:` shows the first line of its file in `ShaderFixes`, when one exists.
-- With `verbose_overlay = 1`, the line starts with `<type> <hash>:` and is shown even without a file. Lines for the selected vertex buffer, index buffer and render target appear only in this mode. Buffer lines also show the vertex or index count and the first vertex or index of each draw.
+- With `verbose_overlay = 1`, the line starts with `<type> <hash>:` and is shown even without a file. Lines for the selected vertex buffer, index buffer and render target appear only in this mode. Buffer lines also show the vertex or index count and the first vertex or index of the last draw that used the buffer.
 - The bottom line shows `Shader Hunting Mode (marking: <mode>)`.
 
 The sample sets `verbose_overlay = 1`. Its comment recommends the file route over copying hashes from the screen.

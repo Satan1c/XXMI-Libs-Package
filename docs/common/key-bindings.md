@@ -6,7 +6,7 @@ They live in `[Key*]` sections, and presets live in `[Preset*]` sections.
 ## Key sections
 
 A `[Key*]` section names one or more keys and the values to apply.
-A section can set IniParams (`x`, `y`, `z`, `w`, or numbered ones such as `x1`, up to the count in `[Rendering] ini_params`) and `$name` variables, but not pool variables.
+A section can set IniParams (`x`, `y`, `z`, `w`, or numbered ones such as `x1`) and `$name` variables, but not pool variables.
 
 ```ini
 [Constants]
@@ -54,7 +54,7 @@ A section can also have a `condition` and a `Run` command list. With `wrap = fal
 
 ## Key syntax
 
-- Keyboard keys use their name, such as `z`, `RBUTTON` or `VK_F8`. The `VK_` prefix is optional, so `VK_A` is the same key as `A`. A key can also be a hex code that starts with `0x`, such as `0x41`.
+- Keyboard keys use their name, such as `z`, `RBUTTON` or `VK_F8`. The `VK_` prefix is optional, so `VK_A` is the same key as `A`. A key can also be a hex code that starts with a lowercase `0x`, such as `0x41`.
 - `no_` before a key means the key must not be held. `NO_VK_DECIMAL` is an example.
 - `ctrl`, `alt` and `shift` are modifier names. `no_modifiers` means none of them and no Windows key may be held.
 - Put several keys on one line, separated by spaces, to require all of them together.

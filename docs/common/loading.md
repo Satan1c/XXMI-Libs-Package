@@ -39,7 +39,7 @@ It reads these `[Loader]` keys:
 |-----|---------|---------|
 | `target` | required | Executable name to wait for |
 | `module` | required | DLL to load, such as `d3d11.dll` |
-| `check_version` | `true` | Check that the DLL is 3DMigoto 1.3.15 or later |
+| `check_version` | `true` | Check that the DLL is 3DMigoto or XXMI. The original 3DMigoto must be 1.3.15 or later |
 | `require_admin` | `false` | Relaunch the loader elevated |
 | `entry_point` | `CBTProc` | Exported hook procedure in the DLL |
 | `hook_proc` | `WH_CBT` | Windows hook type, as a `WH_*` name or a number |
