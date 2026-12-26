@@ -28,6 +28,8 @@ struct VoiceControl {
 	uint32_t frames_per_query = 0; // Lets a threaded test play without a clock of its own
 	bool refuse_start = false;
 	bool running = false;
+	float volume = 1.0f;
+	float speed = 1.0f;
 
 	struct Queued {
 		const uint8_t *samples;
@@ -104,6 +106,18 @@ public:
 	{
 		const std::lock_guard held(control->mutex);
 		control->running = false;
+	}
+
+	void SetVolume(const float volume) override
+	{
+		const std::lock_guard held(control->mutex);
+		control->volume = volume;
+	}
+
+	void SetSpeed(const float speed) override
+	{
+		const std::lock_guard held(control->mutex);
+		control->speed = speed;
 	}
 
 	[[nodiscard]] uint32_t QueuedBuffers() const override

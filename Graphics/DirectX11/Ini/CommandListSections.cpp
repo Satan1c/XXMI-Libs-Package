@@ -48,6 +48,10 @@ bool ParseCommandListLine(const wchar_t *ini_section,
 					line.destination, line.pre, line.name_space, *line.environment);
 		},
 		[](const IniCommandLine &line) {
+			return xxmi::ParseSoundPropertyAssignment(line.section, line.key, line.value, line.destination,
+					line.name_space, *line.environment, *line.factory);
+		},
+		[](const IniCommandLine &line) {
 			return line.raw && !line.explicit_destination &&
 				xxmi::ParseFlowControlCommand(line.section, *line.raw, line.name_space, {nullptr, nullptr, line.pre, line.post},
 						xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());

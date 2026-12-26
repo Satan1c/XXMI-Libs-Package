@@ -113,4 +113,15 @@ bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token,
 	return true;
 }
 
+std::optional<core::SoundRange> SettableSoundRange(const SoundProperty property)
+{
+	if (property == SoundProperty::SPEED)
+		return core::sound_speed_range;
+
+	if (property == SoundProperty::VOLUME)
+		return core::sound_volume_range;
+
+	return std::nullopt;
+}
+
 }

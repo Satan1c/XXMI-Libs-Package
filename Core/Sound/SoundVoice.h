@@ -23,6 +23,10 @@ public:
 	// Silences the voice and keeps its buffers.
 	virtual void Stop() = 0;
 
+	// Multipliers on the sound's own level and rate, which a started voice takes up at once.
+	virtual void SetVolume(float volume) = 0;
+	virtual void SetSpeed(float speed) = 0;
+
 	// Counts the buffer being played.
 	[[nodiscard]] virtual uint32_t QueuedBuffers() const = 0;
 

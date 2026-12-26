@@ -294,6 +294,13 @@ struct StopSoundSpec {
 	BackendObject *sound = nullptr;
 };
 
+// "SoundFoo->volume = <expression>", for a property that SettableSoundRange gives a range.
+struct SetSoundPropertySpec {
+	BackendObject *sound = nullptr;
+	SoundProperty property = SoundProperty::INVALID;
+	std::unique_ptr<Expression> value;
+};
+
 }
 
 namespace xxmi {
@@ -343,6 +350,7 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreateCopyCommandList(CopyCommandListSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreatePlaySound(PlaySoundSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateStopSound(StopSoundSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreateSetSoundProperty(SetSoundPropertySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateOverlayDraw(const wchar_t *section) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSnapshotInitialTextures() = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateRestoreInitialTextures() = 0;

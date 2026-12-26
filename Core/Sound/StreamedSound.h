@@ -35,6 +35,10 @@ public:
 	std::shared_ptr<StreamSession> Play(double start_ms, CreateSoundVoice create_voice);
 	void Stop();
 
+	// Of the last play. The next one starts with both at 1.
+	void SetVolume(float volume);
+	void SetSpeed(float speed);
+
 	[[nodiscard]] SoundStatus Status() const;
 	[[nodiscard]] double PositionMs() const;
 

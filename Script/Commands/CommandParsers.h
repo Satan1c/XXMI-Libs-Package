@@ -51,6 +51,12 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 		ScriptProgram *command_list, ScriptProgram *pre_command_list, const std::wstring *ini_namespace,
 		ParseEnvironment &environment, const CompoundAssignment *compound = nullptr);
 
+// SoundFoo->volume = <expression>, with the names an expression reads the properties by.
+// False when the key names no sound property, or, with a warning, one that can only be read.
+bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,
+		const CompoundAssignment *compound = nullptr);
+
 // $x += 1, x0 *= 2, $PoolFoo[$i] |= 4 and every other binary operator.
 CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val,
 		const std::wstring *raw_line, ScriptProgram *command_list, ScriptProgram *pre_command_list,

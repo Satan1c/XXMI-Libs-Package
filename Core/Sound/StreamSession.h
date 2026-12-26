@@ -53,6 +53,10 @@ public:
 	// Silences the play at once, and leaves the release to the worker.
 	void Cancel();
 
+	// From the start, if the voice has not started yet.
+	void SetVolume(float volume);
+	void SetSpeed(float speed);
+
 	[[nodiscard]] SoundStatus Status() const;
 
 	// Never decreases until the play is cancelled, which makes it 0, and stands still once it has failed.
@@ -78,6 +82,8 @@ private:
 	// Only the worker changes the voice pointer and all_submitted, so it reads them without the lock.
 	mutable std::mutex mutex;
 	std::unique_ptr<SoundVoice> voice;
+	float volume = 1.0f;
+	float speed = 1.0f;
 	SoundStatus status = SoundStatus::LOADING;
 	bool all_submitted = false;
 	double begin_ms;

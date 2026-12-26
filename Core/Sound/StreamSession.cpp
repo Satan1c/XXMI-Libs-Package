@@ -31,6 +31,26 @@ void StreamSession::Cancel()
 		voice->Stop();
 }
 
+void StreamSession::SetVolume(const float volume)
+{
+	const std::lock_guard held(mutex);
+
+	this->volume = volume;
+
+	if (voice)
+		voice->SetVolume(volume);
+}
+
+void StreamSession::SetSpeed(const float speed)
+{
+	const std::lock_guard held(mutex);
+
+	this->speed = speed;
+
+	if (voice)
+		voice->SetSpeed(speed);
+}
+
 SoundStatus StreamSession::Status() const
 {
 	const std::lock_guard held(mutex);
@@ -180,6 +200,8 @@ void StreamSession::StartVoice(std::unique_ptr<SoundVoice> loaded_voice, const d
 
 	begin_ms = start_ms;
 
+	voice->SetVolume(volume);
+	voice->SetSpeed(speed);
 	voice->Start();
 
 	sample_rate = rate;

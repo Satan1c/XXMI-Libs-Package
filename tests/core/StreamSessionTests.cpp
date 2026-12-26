@@ -301,6 +301,32 @@ static void test_the_length_is_in_whole_milliseconds()
 	EXPECT_EQ(unknown.LengthMs(), 0.0);
 }
 
+static void test_volume_and_speed_reach_the_voice_at_any_time()
+{
+	Player player({.frames = 600});
+
+	// Before the first play there is nothing to set.
+	player.sound.SetVolume(0.5f);
+
+	player.Play();
+	player.sound.SetVolume(0.25f);
+	player.sound.SetSpeed(1.5f);
+	player.Advance();
+	EXPECT_EQ(player.voice->volume, 0.25f);
+	EXPECT_EQ(player.voice->speed, 1.5f);
+
+	player.sound.SetVolume(2.0f);
+	player.sound.SetSpeed(0.5f);
+	EXPECT_EQ(player.voice->volume, 2.0f);
+	EXPECT_EQ(player.voice->speed, 0.5f);
+
+	player.sound.Stop();
+	player.Advance();
+	player.sound.SetVolume(3.0f);
+	EXPECT_EQ(player.voice->volume, 2.0f);
+	check_nothing_is_open();
+}
+
 int main()
 {
 	test_a_play_goes_through_loading_playing_and_finished();
@@ -320,6 +346,7 @@ int main()
 	test_a_load_that_fails_never_plays();
 	test_an_empty_sound_finishes();
 	test_the_length_is_in_whole_milliseconds();
+	test_volume_and_speed_reach_the_voice_at_any_time();
 
 	return 0;
 }

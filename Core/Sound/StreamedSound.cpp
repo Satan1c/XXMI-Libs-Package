@@ -44,6 +44,18 @@ void StreamedSound::Stop()
 	session.reset();
 }
 
+void StreamedSound::SetVolume(const float volume)
+{
+	if (session)
+		session->SetVolume(volume);
+}
+
+void StreamedSound::SetSpeed(const float speed)
+{
+	if (session)
+		session->SetSpeed(speed);
+}
+
 SoundStatus StreamedSound::Status() const
 {
 	return session ? session->Status() : SoundStatus::STOPPED;

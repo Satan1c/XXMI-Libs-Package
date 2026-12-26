@@ -11,5 +11,5 @@ namespace SoundEngine {
 	// A voice for one streamed play, which keeps the XAudio2 it was made by.
 	// Throws a std::runtime_error if XAudio2 refuses the format.
 	std::unique_ptr<xxmi::core::SoundVoice> create_stream_voice(const Microsoft::WRL::ComPtr<IXAudio2> &audio,
-			const xxmi::core::SoundStreamFormat &format, float volume, float speed);
+			const xxmi::core::SoundStreamFormat &format);
 }

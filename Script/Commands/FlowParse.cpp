@@ -11,7 +11,10 @@
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/ParseEnvironment.h"
 #include <cwctype>
+#include <iterator>
+#include <optional>
 #include "Script/Commands/CommandSpecs.h"
+#include "Script/Commands/TargetParse.h"
 #include "Script/Ini/IniDocument.h"
 #include "Script/Ini/IniSettings.h"
 
@@ -21,7 +24,7 @@ namespace {
 
 // The parsed expression a collapsed Core command owns and evaluates,
 // or nullptr once the parser has reported the error:
-std::unique_ptr<Expression> ParseAssignmentExpression(ParseEnvironment &environment, const std::wstring *val,
+std::unique_ptr<CommandListExpression> ParseAssignmentExpression(ParseEnvironment &environment, const std::wstring *val,
 		const std::wstring *ini_namespace, VariableScope *scope, const CompoundAssignment *compound)
 {
 	if (compound)
@@ -308,6 +311,54 @@ bool ParseCompoundPoolVariableTarget(const wchar_t *section, const CompoundAssig
 	return AddCommandToList(environment, std::move(operation), {nullptr, command_list, nullptr, nullptr}, nullptr, nullptr, nullptr);
 }
 
+// An expression that reads a variable is only checked when it runs.
+void WarnConstantOutsideRange(CommandListExpression &expression, const core::SoundRange range, const std::wstring &target,
+		const wchar_t *section, const std::wstring *ini_namespace, ParseEnvironment &environment)
+{
+	float value;
+
+	if (!expression.static_evaluate(&value))
+		return;
+
+	const core::SoundClamp clamp = core::clamp_sound_value(value, value, range.low, range.high).clamp;
+
+	if (clamp == core::SoundClamp::NOT_A_NUMBER) {
+		WarnAtSection(environment, target + L" is set to something that is not a number, so it keeps its value", section, ini_namespace);
+	} else if (clamp == core::SoundClamp::CLAMPED) {
+		wchar_t limits[64];
+		swprintf(limits, std::size(limits), L"%g and %g", range.low, range.high);
+		WarnAtSection(environment, target + L" must be between " + limits, section, ini_namespace);
+	}
+}
+
+}
+
+bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,
+		const CompoundAssignment *compound)
+{
+	ParsedSoundOperand target;
+
+	if (!ParseSoundOperand(environment, key, ini_namespace, &target))
+		return false;
+
+	const std::optional<core::SoundRange> range = SettableSoundRange(target.property);
+	if (!range) {
+		WarnAtSection(environment, std::wstring(key) + L" can only be read", section, ini_namespace);
+		return false;
+	}
+
+	std::unique_ptr<CommandListExpression> value = ParseAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound);
+	if (!value)
+		return false;
+
+	WarnConstantOutsideRange(*value, *range, key, section, ini_namespace, environment);
+
+	std::unique_ptr<ScriptCommand> command = factory.CreateSetSoundProperty(
+			{.sound = target.sound, .property = target.property, .value = std::move(value)});
+	command->ini_line = FormatIniLine(section, std::wstring(key) + L" = " + *val, compound);
+
+	return AddCommandToList(environment, std::move(command), {nullptr, command_list, nullptr, nullptr}, nullptr, nullptr, nullptr);
 }
 
 // The target's own assignment parser builds the command,
@@ -339,6 +390,8 @@ CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const w
 		parsed = ParseVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, ini_namespace, environment, &compound);
 	} else if (IndexedIniParamPrefixLength(target) || IsIniParamTarget(target)) {
 		parsed = ParseIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, environment, &compound);
+	} else if (ParsedSoundOperand sound; ParseSoundOperand(environment, target, ini_namespace, &sound)) {
+		parsed = ParseSoundPropertyAssignment(section, target.c_str(), &rhs, command_list, ini_namespace, environment, factory, &compound);
 	} else {
 		// Not an assignable target: leave the line to "Unrecognised entry".
 		return CompoundAssignmentResult::NOT_COMPOUND;
