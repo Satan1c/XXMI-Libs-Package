@@ -6,31 +6,29 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/Resources/ResourceHash.h"
 
+static int get_resized_num_elements(ID3D11Resource *resource)
+{
+	EnterCriticalSectionPretty(&G->locks.mResourcesLock);
+		const ResourceHandleInfo *handle_info = GetResourceHandleInfo(resource);
+		const int num_elements = handle_info ? handle_info->resized_num_elements : -1;
+	LeaveCriticalSection(&G->locks.mResourcesLock);
+
+	return num_elements;
+}
+
 template <typename DescType, typename Create>
 static HRESULT create_unordered_access_view(ID3D11Resource *pResource, const DescType *pDesc, const Create &create)
 {
 	if (pDesc) {
-		TextureOverrideMatches matches;
+		const int resized_num_elements = get_resized_num_elements(pResource);
 
-		find_texture_overrides_for_resource(pResource, &matches, nullptr);
-
-		if (!matches.empty()) {
-			const TextureOverride* textureOverride = nullptr;
-			int override_num_elements = -1;
-
-			for (unsigned i = 0; i < matches.size(); i++) {
-				textureOverride = matches[i];
-				if (textureOverride->override_num_elements > override_num_elements) {
-					override_num_elements = textureOverride->override_num_elements;
-				}
-			}
-
-			const UINT num_elements = xxmi::resized_view_elements(override_num_elements, pDesc->Buffer.FirstElement, pDesc->Buffer.NumElements);
+		if (resized_num_elements != -1) {
+			const UINT num_elements = xxmi::resized_view_elements(resized_num_elements, pDesc->Buffer.FirstElement, pDesc->Buffer.NumElements);
 
 			if (num_elements != pDesc->Buffer.NumElements) {
 				DescType pNewDesc = *pDesc;
 				pNewDesc.Buffer.NumElements = num_elements;
-				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, override_num_elements);
+				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, resized_num_elements);
 				return create(&pNewDesc);
 			}
 		}
@@ -129,7 +127,8 @@ static void override_resource_desc(D3D11_TEXTURE3D_DESC *desc, TextureOverride *
 template <typename DescType>
 static const DescType* process_texture_override(uint32_t hash,
 		const DescType *origDesc,
-		DescType *newDesc)
+		DescType *newDesc,
+		int *applied_num_elements = nullptr)
 {
 	TextureOverrideMatches matches;
 	TextureOverride *textureOverride = nullptr;
@@ -161,6 +160,9 @@ static const DescType* process_texture_override(uint32_t hash,
 			if (!check_texture_override_iteration(textureOverride))
 				continue;
 			override_resource_desc(newDesc, textureOverride);
+
+			if (applied_num_elements)
+				*applied_num_elements = (std::max)(*applied_num_elements, textureOverride->override_num_elements);
 		}
 	}
 
@@ -185,7 +187,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 		hash = crc32c_hw(hash, pDesc, sizeof(D3D11_BUFFER_DESC));
 
 	// Override custom settings?
-	pNewDesc = process_texture_override(hash, pDesc, &newDesc);
+	int num_elements = -1;
+	pNewDesc = process_texture_override(hash, pDesc, &newDesc, &num_elements);
 
 	LockResourceCreationMode();
 	const HRESULT hr = _orig->CreateBuffer(pNewDesc, pInitialData, ppBuffer);
@@ -200,6 +203,8 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateBuffer(const D3D11_BUF
 			handle_info->hash = hash;
 			handle_info->orig_hash = hash;
 			handle_info->data_hash = data_hash;
+			if (pDesc && pNewDesc->ByteWidth != pDesc->ByteWidth)
+				handle_info->resized_num_elements = num_elements;
 
 			// The data hash is only used for hash tracking below
 		LeaveCriticalSection(&G->locks.mResourcesLock);
