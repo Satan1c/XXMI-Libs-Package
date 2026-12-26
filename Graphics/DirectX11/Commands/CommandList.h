@@ -1233,6 +1233,12 @@ public:
 	void clear_unknown_view(ID3D11View*, CommandListState *state) const;
 
 	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	void WarnNotClearable() const;
+
+	// Several contexts can run this command at once.
+	mutable std::atomic<bool> warned_not_clearable = false;
 };
 
 class FrameAnalysisChangeOptionsCommand : public D3D11ScriptCommand {

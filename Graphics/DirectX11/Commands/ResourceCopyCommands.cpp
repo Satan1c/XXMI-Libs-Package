@@ -1829,6 +1829,14 @@ ID3D11View* ClearViewCommand::create_best_view(ID3D11Resource *resource, Command
 	return nullptr;
 }
 
+void ClearViewCommand::WarnNotClearable() const
+{
+	if (warned_not_clearable.exchange(true))
+		return;
+
+	LogOverlayW(LOG_WARNING, L"Nothing is cleared: the target has no render target, depth stencil or unordered access view\n - [%ls]\n", ini_line.c_str());
+}
+
 void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *state) const
 {
 	ID3D11RenderTargetView *rtv = nullptr;
@@ -1876,6 +1884,10 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 		state->mContext->InvalidateViewWrites(uav);
 		Profiling::views_cleared++;
 	}
+	if (!rtv && !dsv && !uav) {
+		COMMAND_LIST_LOG(state, "  view is not an RTV, DSV or UAV, nothing cleared\n");
+		WarnNotClearable();
+	}
 
 	if (rtv)
 		rtv->Release();
@@ -1905,10 +1917,12 @@ void ClearViewCommand::run(xxmi::ExecutionContext &context)
 	if (!view)
 		view = create_best_view(resource, state, info);
 
-	if (view)
+	if (view) {
 		clear_unknown_view(view, state);
-	else
+	} else {
 		COMMAND_LIST_LOG(state, "  No view and unable to create view to clear resource\n");
+		WarnNotClearable();
+	}
 
 	if (resource)
 		resource->Release();
