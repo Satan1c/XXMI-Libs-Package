@@ -750,7 +750,7 @@ std::optional<uint32_t> RegisterTypes::MemoryOffset(const Instruction &instr, in
 		return offset;
 
 	const int element = is_load ? SourceComponent(instr.asOperands[memory], component) : component;
-	return *offset + element * sizeof(uint32_t);
+	return *offset + element * static_cast<uint32_t>(sizeof(uint32_t));
 }
 
 // Nothing without reflection data.
