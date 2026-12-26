@@ -710,6 +710,9 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers(const UINT 
 	const HRESULT hr = _orig->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
 
+	// Also after a failure, which leaves the swap chain at its old size.
+	FillZeroResolution(_orig);
+
 	LogInfo("  returns result = %x\n", hr);
 	return hr;
 }
