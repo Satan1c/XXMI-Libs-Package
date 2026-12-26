@@ -189,6 +189,9 @@ bool shader_already_dumped(const UINT64 hash, const char *type)
 	wchar_t path[MAX_PATH];
 	int ret = 0;
 
+	if (!G->shaders.SHADER_PATH[0])
+		return false;
+
 	swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S_replace.txt", G->shaders.SHADER_PATH, hash, type);
 	ret += check_shader_file_already_exists(path, false);
 	swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S.txt", G->shaders.SHADER_PATH, hash, type);
@@ -299,6 +302,12 @@ static bool copy_shader_to_fixes(const UINT64 hash, const OriginalShaderInfo &in
 
 void CopyToFixes(const UINT64 hash)
 {
+	if (!G->shaders.SHADER_PATH[0]) {
+		LogOverlay(LOG_WARNING, "> override_directory is not set in [Rendering], so the marked shader is not saved\n");
+		BeepFailure();
+		return;
+	}
+
 	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
 
 	if (!device)

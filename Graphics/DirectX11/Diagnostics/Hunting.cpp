@@ -598,6 +598,11 @@ static void SimpleScreenShot(xxmi::d3d11::D3D11Device *pDevice, const HashType h
 	xxmi::d3d11::D3D11SwapChain *swapchain = pDevice->GetSwapChain();
 	const int hash_len = sizeof(HashType) * 2;
 
+	if (!G->shaders.SHADER_PATH[0]) {
+		LogOverlay(LOG_WARNING, "> override_directory is not set in [Rendering], so the screenshot is not saved\n");
+		return;
+	}
+
 	if (!swapchain) {
 		LogOverlay(LOG_DIRE, "marking_actions=mono_snapshot: Unable to get back buffer\n");
 		return;
