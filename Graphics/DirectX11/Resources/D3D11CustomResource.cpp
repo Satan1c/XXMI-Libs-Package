@@ -1748,10 +1748,13 @@ void CustomResourcePool::ResetResource(CustomResource* custom_resource)
 
 void CustomResourcePool::ResetVariable(CommandListVariable* variable) const
 {
-	if (!variable)
+	if (!variable || variable->fval == variable_template->fval)
 		return;
 
 	variable->fval = variable_template->fval;
+
+	if (variable->flags & VariableFlags::PERSIST)
+		G->config.user_config_dirty = true;
 }
 
 void CustomResourcePool::ResetElement(PoolElement& element, PoolElement::ResetType reset_type)
