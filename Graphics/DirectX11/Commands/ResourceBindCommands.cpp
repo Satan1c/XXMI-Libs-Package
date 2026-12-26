@@ -371,6 +371,21 @@ static void set_stream_output_slot(D3D11StateTracker &tracker, const unsigned sl
 	release_slots(so_bufs, D3D11_SO_STREAM_COUNT, slot);
 }
 
+// Keeps the pixel shader UAVs, which share the slots of the render targets:
+// each target slot counted here unbinds the UAV in it, so the empty slots at the end are left out.
+static void set_output_targets(D3D11StateTracker &tracker,
+		ID3D11RenderTargetView *const (&render_view)[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT], ID3D11DepthStencilView *depth_view)
+{
+	UINT num_rtvs = D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT;
+	while (num_rtvs && !render_view[num_rtvs - 1])
+		num_rtvs--;
+
+	tracker.Context()->OMSetRenderTargetsAndUnorderedAccessViews(num_rtvs, render_view, depth_view,
+			num_rtvs, D3D11_KEEP_UNORDERED_ACCESS_VIEWS, nullptr, nullptr);
+	tracker.RecordRenderTargetsAndUavs(num_rtvs, render_view, depth_view,
+			num_rtvs, D3D11_KEEP_UNORDERED_ACCESS_VIEWS, nullptr);
+}
+
 // Binds one render target slot.
 // D3D11 sets the whole array and the depth target in one call,
 // so the rest is read back to be put straight back.
@@ -388,8 +403,7 @@ static void set_render_target_slot(D3D11StateTracker &tracker, const unsigned sl
 		render_view[slot]->Release();
 	render_view[slot] = rtv;
 
-	tracker.Context()->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, depth_view);
-	tracker.RecordRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, depth_view);
+	set_output_targets(tracker, render_view, depth_view);
 
 	release_slots(render_view, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, slot);
 	if (depth_view)
@@ -405,8 +419,7 @@ static void set_depth_target(D3D11StateTracker &tracker, ID3D11DepthStencilView 
 	tracker.RenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view);
 	add_ref_slots(render_view, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
 
-	tracker.Context()->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, dsv);
-	tracker.RecordRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, dsv);
+	set_output_targets(tracker, render_view, dsv);
 
 	// Only the depth view was replaced, and it is the caller's,
 	// so no slot of this array is kept:

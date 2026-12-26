@@ -575,7 +575,12 @@ void D3D11StateTracker::RecordRenderTargetsAndUavs(const UINT num_rtvs, ID3D11Re
 	// The render targets and the UAVs share the output slots.
 	// New targets can take over UAV slots below them; UAVs bound over kept targets unbind the ones from their start slot up:
 	if (num_rtvs != xxmi::kKeepBinding) {
-		output_uavs.MarkUnknown(0, num_rtvs);
+		// D3D11 also unbinds a kept UAV, in any slot, when its resource becomes a target:
+		if (num_uavs == xxmi::kKeepBinding)
+			output_uavs.MarkAllUnknown();
+		else
+			output_uavs.MarkUnknown(0, num_rtvs);
+
 		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
 			mGpuWriteTargets.SetRange(xxmi::GpuWriteCategory::OUTPUT_MERGER, 0, num_rtvs, nullptr);
 	} else if (num_uavs != xxmi::kKeepBinding)
