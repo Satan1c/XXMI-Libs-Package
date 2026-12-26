@@ -756,15 +756,6 @@ void CustomResource::SubstantiateTexture3D(ID3D11Device *mOrigDevice1)
 
 void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const
 {
-	switch (ini_desc.override_type) {
-		case CustomResourceType::STRUCTURED_BUFFER:
-			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
-			break;
-		case CustomResourceType::RAW_BUFFER:
-			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-			break;
-	}
-
 	if (ini_desc.override_stride != -1)
 		desc->StructureByteStride = ini_desc.override_stride;
 	else if (OverrideFormat() != static_cast<DXGI_FORMAT>(-1) && OverrideFormat() != DXGI_FORMAT_UNKNOWN)
@@ -779,6 +770,16 @@ void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const
 		desc->BindFlags = static_cast<D3D11_BIND_FLAG>(ini_desc.override_bind_flags);
 	if (ini_desc.override_misc_flags != ResourceMiscFlags::INVALID)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
+
+	// The type needs its flag whatever misc_flags says:
+	switch (ini_desc.override_type) {
+		case CustomResourceType::STRUCTURED_BUFFER:
+			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+			break;
+		case CustomResourceType::RAW_BUFFER:
+			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+			break;
+	}
 }
 
 void CustomResource::OverrideTexDesc(D3D11_TEXTURE1D_DESC *desc) const
@@ -817,11 +818,8 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc) const
 	if (ini_desc.override_msaa_quality != -1)
 		desc->SampleDesc.Quality = ini_desc.override_msaa_quality;
 
-	if (ini_desc.override_type == CustomResourceType::CUBE) {
-		desc->MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;
-		if (ini_desc.override_array != -1)
-			desc->ArraySize = ini_desc.override_array * 6;
-	}
+	if (ini_desc.override_type == CustomResourceType::CUBE && ini_desc.override_array != -1)
+		desc->ArraySize = ini_desc.override_array * 6;
 
 	desc->Width = static_cast<UINT>(desc->Width * ini_desc.width_multiply);
 	desc->Height = static_cast<UINT>(desc->Height * ini_desc.height_multiply);
@@ -830,6 +828,9 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc) const
 		desc->BindFlags = static_cast<D3D11_BIND_FLAG>(ini_desc.override_bind_flags);
 	if (ini_desc.override_misc_flags != ResourceMiscFlags::INVALID)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
+
+	if (ini_desc.override_type == CustomResourceType::CUBE)
+		desc->MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;
 }
 
 void CustomResource::OverrideTexDesc(D3D11_TEXTURE3D_DESC *desc) const
