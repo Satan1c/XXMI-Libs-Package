@@ -38,6 +38,13 @@ bool ShaderFixesMayContain(const wchar_t *path);
 // Record a file that this DLL just wrote into G->shaders.SHADER_PATH.
 void ShaderFixesIndexAdd(const wchar_t *path);
 
+struct ShaderSource;
+
+// Loads the shader's cached binary from G->shaders.SHADER_PATH, unless it is older or newer than its text.
+// The caller frees pCode with delete[].
+bool LoadBinaryShader(UINT64 hash, const wchar_t *pShaderType, bool hlsl,
+	char* &pCode, SIZE_T &pCodeSize, std::string &pShaderModel, ShaderSource &pSource);
+
 // Shared on-disk storage machinery for opaque payloads and caller-defined metadata, used by the packed ShaderRegex cache.
 // BlobStore appends aligned blocks and reads bounded ranges without interpreting their contents.
 // Callers own identities, schema validation, invalidation, recovery and publication order;

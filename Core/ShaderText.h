@@ -129,6 +129,20 @@ inline bool is_shader_model(const std::string_view model)
 
 namespace xxmi::core {
 
+// Tries the files that can replace a shader until one loads:
+// HLSL comes before assembly, and the cached binary of each before its text.
+// Both functions take whether to load HLSL, and return whether they did.
+template <typename LoadBinary, typename LoadText>
+bool LoadFirstShaderFix(LoadBinary load_binary, LoadText load_text)
+{
+	for (const bool hlsl : {true, false}) {
+		if (load_binary(hlsl) || load_text(hlsl))
+			return true;
+	}
+
+	return false;
+}
+
 // Every member takes `lock_`, a leaf lock: nothing else is acquired while it is held,
 // so callers may hold any other lock.
 class ShaderFixesIndex {
