@@ -104,10 +104,14 @@ private:
 
 	FILE *frame_analysis_log;
 	unsigned draw_call;
+	unsigned draw_call_frame_no;
 	unsigned non_draw_call_dump_counter;
 
 	FrameAnalysisDeferredBuffersPtr deferred_buffers;
 	FrameAnalysisDeferredTex2DPtr deferred_tex2d;
+
+	FrameAnalysisOptions GetPendingAnalyseOptions() const;
+	void RestartDrawCallsOnNewFrame();
 
 	ID3D11DeviceContext* GetDumpingContext();
 

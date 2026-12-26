@@ -1251,6 +1251,9 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 {
 	const BOOL ret = _orig->FinishCommandList(RestoreDeferredContextState, ppCommandList);
 
+	if (SUCCEEDED(ret))
+		ResetCallCounters();
+
 	if (!RestoreDeferredContextState)
 		mTracker.Reset();
 
