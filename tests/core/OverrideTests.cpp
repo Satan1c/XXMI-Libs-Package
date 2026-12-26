@@ -349,6 +349,33 @@ void a_smart_cycle_steps_through_a_value_that_sets_nothing()
 	assert(param() == 3);
 }
 
+void a_blocked_cycle_stays_at_its_value()
+{
+	reset_world();
+	const auto cycle = std::make_shared<KeyOverrideCycle>();
+	KeyOverrideCycleBack back(cycle);
+	const auto condition = std::make_shared<ConditionNode>(0);
+	// Not smart, so that no resync hides a wrong step:
+	cycle->smart = false;
+	for (const float value : {1.0f, 2.0f, 3.0f})
+		cycle->AddPreset(make_key(KeyOverrideType::CYCLE, value, 0, 0, TransitionType::LINEAR, condition));
+
+	const auto press = [&](InputListener &key, const float allowed) {
+		condition->value = allowed;
+		key.DownEvent();
+		present();
+		return param();
+	};
+
+	assert(press(*cycle, 0) == 0);
+	assert(press(*cycle, 1) == 1);
+	assert(press(*cycle, 0) == 1);
+	assert(press(back, 0) == 1);
+	assert(press(*cycle, 1) == 2);
+	assert(press(back, 0) == 2);
+	assert(press(back, 1) == 1);
+}
+
 void a_preset_activates_once_while_triggered_and_deactivates_when_not()
 {
 	reset_world();
@@ -644,6 +671,7 @@ int main()
 	a_smart_cycle_resyncs_to_the_preset_matching_reality();
 	a_run_only_cycle_starts_at_its_first_value();
 	a_smart_cycle_steps_through_a_value_that_sets_nothing();
+	a_blocked_cycle_stays_at_its_value();
 	a_preset_activates_once_while_triggered_and_deactivates_when_not();
 	a_preset_waits_for_its_unique_triggers_each_frame();
 	an_exclusion_wins_over_a_trigger_for_that_frame();

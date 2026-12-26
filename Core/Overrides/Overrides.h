@@ -166,7 +166,8 @@ public:
 		 bool is_conditional, ExpressionNodePtr condition,
 		 ScriptProgram activate_command_list, ScriptProgram deactivate_command_list);
 
-	void Activate(bool override_has_deactivate_condition);
+	// Returns false when the condition blocks the activation.
+	bool Activate(bool override_has_deactivate_condition);
 	void Deactivate();
 	void Toggle();
 	bool MatchesCurrent();
@@ -230,6 +231,8 @@ public:
 	void UpdateCurrent();
 
 private:
+	void MoveTo(int next);
+
 	std::vector<KeyOverride> presets;
 	int current = -1;
 };

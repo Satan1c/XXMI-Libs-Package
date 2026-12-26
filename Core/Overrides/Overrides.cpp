@@ -68,11 +68,11 @@ bool Override::MatchesCurrent()
 	return true;
 }
 
-void Override::Activate(const bool override_has_deactivate_condition)
+bool Override::Activate(const bool override_has_deactivate_condition)
 {
 	if (ConditionBlocks()) {
 		LogInfoMessage("Skipping override activation: condition not met\n");
-		return;
+		return false;
 	}
 
 	LogInfoMessage("User key activation -->\n");
@@ -97,6 +97,8 @@ void Override::Activate(const bool override_has_deactivate_condition)
 		// so that they can see the newly set values
 		pending_post_command_lists.push_back({&deactivate_command_list, &pre_skips});
 	}
+
+	return true;
 }
 
 void Override::Deactivate()
@@ -129,7 +131,7 @@ void Override::Toggle()
 
 	if (active)
 		return Deactivate();
-	return Activate(true);
+	Activate(true);
 }
 
 }
@@ -408,10 +410,7 @@ void KeyOverride::DownEvent()
 	if (type == KeyOverrideType::TOGGLE)
 		return Toggle();
 
-	if (type == KeyOverrideType::HOLD && !active)
-		return Activate(true);
-
-	return Activate(false);
+	Activate(type == KeyOverrideType::HOLD && !active);
 }
 
 void KeyOverride::UpEvent()
@@ -444,6 +443,12 @@ void KeyOverrideCycle::UpdateCurrent()
 	}
 }
 
+void KeyOverrideCycle::MoveTo(const int next)
+{
+	if (presets[next].Activate(false))
+		current = next;
+}
+
 void KeyOverrideCycle::DownEvent()
 {
 	if (presets.empty())
@@ -453,15 +458,11 @@ void KeyOverrideCycle::DownEvent()
 		UpdateCurrent();
 
 	if (current == -1)
-		current = 0;
+		MoveTo(0);
 	else if (wrap)
-		current = static_cast<int>((current + 1) % presets.size());
+		MoveTo(static_cast<int>((current + 1) % presets.size()));
 	else if (static_cast<unsigned>(current) < presets.size() - 1)
-		current++;
-	else
-		return;
-
-	presets[current].Activate(false);
+		MoveTo(current + 1);
 }
 
 void KeyOverrideCycle::BackEvent()
@@ -473,15 +474,11 @@ void KeyOverrideCycle::BackEvent()
 		UpdateCurrent();
 
 	if (current == -1)
-		current = static_cast<int>(presets.size()) - 1;
+		MoveTo(static_cast<int>(presets.size()) - 1);
 	else if (wrap)
-		current = static_cast<int>(current ? current : presets.size()) - 1;
+		MoveTo(static_cast<int>(current ? current : presets.size()) - 1);
 	else if (current > 0)
-		current--;
-	else
-		return;
-
-	presets[current].Activate(false);
+		MoveTo(current - 1);
 }
 
 void KeyOverrideCycleBack::DownEvent()
