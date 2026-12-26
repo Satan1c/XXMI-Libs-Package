@@ -165,7 +165,7 @@ static void optimise_pool_variable_operation(const PoolVariableOperation &operat
 	optimise_range_bounds(operation.target->dst);
 	optimise_range_bounds(operation.target->src);
 
-	// A range copy has no expression:
+	// A range copy and "= null" have no expression:
 	if (operation.expression)
 		optimise_command_list_expression(as_command_list_expression(*operation.expression));
 }

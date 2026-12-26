@@ -305,6 +305,9 @@ class PoolVariableOperation : public ScriptCommand {
 public:
 	std::unique_ptr<Expression> expression;
 
+	// The pool's declared default, stored by "$PoolFoo[$i] = null", which has no expression:
+	std::function<float()> default_value;
+
 	// Resolved target kind: one variable, an entry of a filter pool, the whole pool, a range of it, or nothing.
 	// RANGE_COPY copies src_range to dst_range and has no expression.
 	// NONE is a target the parser accepts but that names no variable:
@@ -356,7 +359,7 @@ public:
 
 		// The expression runs before the target is resolved, as in 1.4.6:
 		// both sides may allocate pool slots for new keys, so the order decides which key evicts which.
-		const float value = expression->evaluate(context);
+		const float value = expression ? expression->evaluate(context) : default_value();
 
 		switch (target_kind)
 		{

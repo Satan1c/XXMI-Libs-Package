@@ -239,6 +239,7 @@ struct FilterPoolStoreSpec {
 
 // $Pool[0] = expression, or every variable of the pool for $Pool[*], or a range for $Pool[$a:$b].
 // $PoolFoo[$a:$b] = $PoolBar[$c:$d] has a source and no expression.
+// $PoolFoo[0] = null has neither and stores the pool's declared default.
 struct PoolVariableSpec {
 	ParsedResourceTarget dst;
 	ParsedResourceTarget src;
