@@ -150,7 +150,7 @@ bool ParseResourceCopySource(const wchar_t *section, const wchar_t *key, const w
 	wstring token;
 	ResourceCopyOptions option;
 	bool src_found = false;
-	size_t unknown_token_count = 0;
+	std::vector<wstring> unknown_words;
 
 	ArgumentReader args(L"resource_copy", value, section, ini_namespace, scope, environment);
 
@@ -176,14 +176,11 @@ bool ParseResourceCopySource(const wchar_t *section, const wchar_t *key, const w
 				return args.Fail();
 		}
 
-		unknown_token_count++;
-
-		if (unknown_token_count > 1 && !args.Finished())
-		{
-			environment.Warn(L"WARNING: Unknown option: " + token + L"\n", false);
-			*options |= ResourceCopyOptions::UNKNOWN;
-		}
+		unknown_words.push_back(token);
 	}
+
+	if (WarnUnknownCopyWords(environment, unknown_words, src_found))
+		*options |= ResourceCopyOptions::UNKNOWN;
 
 	if (*options & ResourceCopyOptions::UNKNOWN) {
 		environment.Warn(L"Resource copy source contains invalid options: \"" + wstring(key) + L" = " + value
