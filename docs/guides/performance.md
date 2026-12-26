@@ -191,7 +191,7 @@ $helmet_draws = $helmet_draws + 1
 
 While no `[TextureOverride*]` section has a `post` command, XXMI removes the check after the draw from every `CheckTextureOverride` line written without `pre` or `post`.
 One `post` command in any loaded mod brings it back for all of them, so use `post` only for work that must follow the draw, such as restoring a slot.
-A command that goes in both parts by default counts as a `post` command too: a nested `CheckTextureOverride`, `Handling = abort` or `CommandListFoo = ...`.
+A command that goes in both parts by default counts as a `post` command too: a nested `CheckTextureOverride`, `handling = abort` or `CommandListFoo = ...`.
 
 ### Match Operand Order
 
@@ -227,7 +227,7 @@ The defaults below are the DLL's; the shipped `d3dx.ini` does not change them.
 | `async_shader_regex` | `[Rendering]` | `0` | Regex analysis leaves the render thread. | The original shader is drawn until the result is ready. | Stutter when new shaders appear. |
 | `async_resource_load` | `[Rendering]` | `0` | Mod files are read in the background. | Sections that name a loading file are [skipped](../graphics/dx11/async-loading.md) until it is ready. | Stutter when a mod first appears. |
 | `async_frame_budget` | `[Rendering]` | `0` (no limit) | Spreads finished background results over frames. | Mods appear later. | Stutter remains with async loading on. |
-| `track_texture_updates` | `[Rendering]` | `0` | None. It updates a texture hash when the game replaces the first mip. Draws and compute writes are not tracked. | The CPU hashes tracked texture writes. | A texture hash does not follow an update. |
+| `track_texture_updates` | `[Rendering]` | `0` | `1`: none. It updates a texture hash when the game replaces the first mip. Draws and compute writes are not tracked. `2`: with `hunting` set to `1` or `2`, no hash contamination tracking. | `1`: the CPU hashes tracked texture writes. | `1`: a texture hash does not follow an update. |
 | `track_implicit_index_buffers` | `[Rendering]` | `0` | None. It keeps `ib` known for draws that reuse it. | An extra index buffer bind on each indexed draw that reuses the previous one. | `CheckTextureOverride = ib` misses draws. |
 | `dhash_allow_rehash` | `[Rendering]` | `0` | None. Without it, a texture changed by a `Map`, `UpdateSubresource`, `GenerateMips`, `ResolveSubresource` or copy after it was hashed has no dHash. | A new dHash and readback after a change. | A dHash filter must follow texture updates. |
 

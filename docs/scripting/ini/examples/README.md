@@ -38,6 +38,6 @@ CheckTextureOverride = ib
 hash = 12345678
 ```
 
-* The check runs twice for each draw: once before it, and once after it for the `post` lines.
+* The check runs before each draw. It runs again after the draw when a loaded `[TextureOverride]` section has a `post` line.
 * Each run looks at what is bound at that moment. Check a slot that the section does not replace, such as `ib`. If the section replaced the checked slot, the hash would not match after the draw, and the `post` lines would not run.
 * Leave out the `[ShaderOverride]` section when another INI file already checks `ib` for the same shader. With two checks the sections run twice, and the second run would save the mod's own textures as the game's.
