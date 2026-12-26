@@ -2346,6 +2346,11 @@ static void ParseSoundSection(const wchar_t *section_name)
 	bool loop = GetIniBool(section_name, L"loop", false, NULL);
 	bool overlap = GetIniBool(section_name, L"overlap", false, NULL);
 
+	if (loop && overlap) {
+		IniWarningW(L"An overlapping sound plays once, so loop is ignored\n - [%ls]\n", section_name);
+		loop = false;
+	}
+
 	SoundEngine::Declare(section_name, path, volume, speed, loop, overlap);
 }
 
