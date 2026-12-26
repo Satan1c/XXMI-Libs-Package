@@ -340,6 +340,7 @@ namespace SoundEngine {
 		// the reload runs under the lock on the Present thread, and destroying a command does not touch its section.
 		sections.clear();
 		sounds.clear();
+		forget_reported_failures();
 
 		// A failed start is tried again, once per reload:
 		attempted = !!engine;

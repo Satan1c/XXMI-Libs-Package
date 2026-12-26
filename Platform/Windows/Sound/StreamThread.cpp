@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <system_error>
@@ -19,12 +20,28 @@ namespace SoundEngine {
 		LogOverlayW(LOG_WARNING, L"Sound: cannot stream %ls for [%ls]: %hs\n", path.c_str(), sound_name.c_str(), reason);
 	}
 
+	// Its own lock: the worker never takes the one of the engine.
+	static std::mutex reported_mutex;
+	static std::set<std::pair<std::wstring, std::string>> reported;
+
+	void forget_reported_failures()
+	{
+		const std::lock_guard<std::mutex> held(reported_mutex);
+
+		reported.clear();
+	}
+
+	static bool is_first_report(const std::wstring &sound_name, const char *reason)
+	{
+		const std::lock_guard<std::mutex> held(reported_mutex);
+
+		return reported.emplace(sound_name, reason).second;
+	}
+
 	// Worker only. A sound that fails does so on every play, and one warning on the overlay is enough.
 	static void report_failure_once(const std::wstring &sound_name, const std::wstring &path, const char *reason)
 	{
-		static std::set<std::pair<std::wstring, std::string>> reported;
-
-		if (reported.emplace(sound_name, reason).second)
+		if (is_first_report(sound_name, reason))
 			log_stream_failure(sound_name, path, reason);
 		else
 			LogInfo("Sound: cannot stream [%S] again: %s\n", sound_name.c_str(), reason);
