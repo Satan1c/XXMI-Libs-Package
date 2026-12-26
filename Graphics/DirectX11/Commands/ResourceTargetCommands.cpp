@@ -471,6 +471,19 @@ static ResourceDescInfo describe_resource(ID3D11Resource *resource)
 	return info;
 }
 
+UINT stride_of_source(const ResourceCopyTargetType type, const ResourceCopyInfo &info)
+{
+	if (info.stride)
+		return info.stride;
+
+	// A shader resource or UAV slot hands over only a view:
+	const ResourceDescInfo desc = describe_resource(info.resource);
+	if (!desc.is_buffer() || desc.stride)
+		return desc.stride;
+
+	return dxgi_format_size(info.format != DXGI_FORMAT_UNKNOWN ? info.format : GetViewInfo(type, info.view).format);
+}
+
 // Read on the first ask, and handed to every later property of the same resolve.
 const ResourceDescInfo &ResolvedResource::Description()
 {

@@ -254,12 +254,12 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 
 bool PoolIndex::RecordStaticAccess(const size_t slot, const bool is_assignment, const PoolIndexEnv &env)
 {
-	if (expiration_timeout_frames == UINT32_MAX)
-		return false;
-
 	// copy_desc can shrink the pool below an index resolved while parsing.
 	if (slot >= pool_size)
 		return false;
+
+	if (expiration_timeout_frames == UINT32_MAX)
+		return is_assignment;
 
 	if (!is_assignment && !read_refreshes_expiration)
 		return false;

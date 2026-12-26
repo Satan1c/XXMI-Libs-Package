@@ -67,6 +67,9 @@ public:
 	std::shared_ptr<InputListener> listener;
 	InputDisableScope disable_scope = InputDisableScope::INVALID;
 
+	// Set while DispatchInputActions() runs this action.
+	bool dispatching = false;
+
 	InputAction(InputButton *button, std::shared_ptr<InputListener> listener);
 	virtual ~InputAction();
 

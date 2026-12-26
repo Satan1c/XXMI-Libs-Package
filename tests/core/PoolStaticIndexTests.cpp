@@ -106,8 +106,10 @@ static void TestWithoutExpiration()
 {
 	StaticPool pool(UINT32_MAX);
 
-	EXPECT_FALSE(pool.Write(0, 5));
-	EXPECT_FALSE(pool.Write(1, 5000));
+	// An assignment can still switch the element between resource and variable:
+	EXPECT_TRUE(pool.Write(0, 5));
+	EXPECT_TRUE(pool.Write(1, 5000));
+	EXPECT_FALSE(pool.Read(0, 5000));
 
 	EXPECT_EQ(pool.LastFrame(0, 5000), NO_UPDATE_FRAME);
 	EXPECT_TRUE(pool.reset_elements.empty());
@@ -121,6 +123,11 @@ static void TestElementOutsidePool()
 
 	EXPECT_FALSE(pool.Write(3, 5));
 	EXPECT_EQ(pool.LastFrame(1, 5), NO_UPDATE_FRAME);
+
+	StaticPool lasting(UINT32_MAX);
+	lasting.index.Initialize(2);
+
+	EXPECT_FALSE(lasting.Write(3, 5));
 }
 
 static void TestDynamicWrites(const PoolIndexType index_type)

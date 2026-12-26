@@ -364,6 +364,8 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	cache->pool = &custom_resource->resource_pool;
 	cache->view = &custom_resource->view;
 
+	const UINT source_stride = stride_of_source(src.spec.type, *src_info);
+
 	if (!PrepareCustomDestination(state, custom_resource, src_info))
 		return false;
 
@@ -373,9 +375,9 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	// so that a chain of copies still reports the stride it started out with:
 	if (src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE) {
 		const CustomResource* src_custom_resource = src.spec.pool_match ? src_info->custom_source : src.GetCustomResource(state);
-		custom_resource->source_stride = src_custom_resource->source_stride > 0 ? src_custom_resource->source_stride : src_info->stride;
+		custom_resource->source_stride = src_custom_resource->source_stride > 0 ? src_custom_resource->source_stride : source_stride;
 	} else {
-		custom_resource->source_stride = src_info->stride;
+		custom_resource->source_stride = source_stride;
 	}
 
 	return true;

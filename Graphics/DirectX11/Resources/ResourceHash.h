@@ -103,6 +103,9 @@ struct ResourceHandleInfo
 	uint32_t texture_override_hash = 0;
 	TextureOverrideCandidates texture_override_candidates;
 
+	// Element count for the UAVs of a buffer that a texture override enlarged, -1 for any other resource:
+	int resized_num_elements = -1;
+
 	// CPU-side copy of the resource data captured via hooks or staging buffer.
 	// Used to compute hashes for arbitrary regions without re-mapping
 	// the GPU resource multiple times.

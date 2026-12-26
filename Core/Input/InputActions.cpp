@@ -122,6 +122,20 @@ void ClearInputActions()
 	actions.clear();
 }
 
+// A listener can dispatch input again: a long dump does, so that a key can abort it.
+// The key that started it is left out until its listener returns, or it would run itself without end.
+static bool DispatchOutsideItself(InputAction *action)
+{
+	if (action->dispatching)
+		return false;
+
+	action->dispatching = true;
+	const bool fired = action->Dispatch();
+	action->dispatching = false;
+
+	return fired;
+}
+
 bool DispatchInputActions(const bool disable_input, const InputDisableScope disable_scope)
 {
 	bool input_processed = false;
@@ -132,7 +146,7 @@ bool DispatchInputActions(const bool disable_input, const InputDisableScope disa
 			&& disable_scope >= action->disable_scope)
 			continue;
 
-		input_processed |= action->Dispatch();
+		input_processed |= DispatchOutsideItself(action);
 	}
 
 	return input_processed;

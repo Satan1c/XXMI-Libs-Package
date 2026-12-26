@@ -81,6 +81,10 @@ struct ViewInfo {
 ViewInfo GetViewInfo(ResourceCopyTargetType type, ID3D11View* view);
 void FillInMissingInfo(ResourceCopyTargetType type, ID3D11Resource *resource, ResourceCopyInfo *info);
 
+// The stride a source is read with, or 0 without one.
+// Asked before the destination's own keys replace the source's.
+UINT stride_of_source(ResourceCopyTargetType type, const ResourceCopyInfo &info);
+
 // The window a source shows of its constant buffer, or all of it for any other resource.
 // Asked before FillInMissingInfo, which replaces a size of 0.
 xxmi::ConstantBufferWindow constant_buffer_window(const ResourceCopyInfo &info);

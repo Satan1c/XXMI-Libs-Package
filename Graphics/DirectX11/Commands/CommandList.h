@@ -461,6 +461,7 @@ struct PoolElement
 	Type type = Type::None;
 	CustomResource* resource = nullptr;      // Lifetime managed by global resource registry `customResources`.
 	CommandListVariable* variable = nullptr; // Lifetime managed by global variable registry `command_list_globals`.
+	bool template_data_dropped = false;      // Set by `PoolFoo[*] = null`, for a resource that is created after it.
 };
 
 class CustomResourcePool : public xxmi::BackendObject
@@ -540,6 +541,8 @@ private:
 	void SwitchElementType(PoolElement& element, PoolElement::Type new_type);
 
 	void ResetResource(CustomResource* custom_resource);
+	void DropResourceData(CustomResource* custom_resource);
+	void DropElementResource(PoolElement& element);
 	void ResetVariable(CommandListVariable* variable) const;
 	void ResetElement(PoolElement& element, PoolElement::ResetType reset_type = PoolElement::ResetType::All);
 
