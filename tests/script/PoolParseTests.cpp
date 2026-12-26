@@ -150,6 +150,28 @@ static void TestPoolVariableOperation()
 	EXPECT_TRUE(env.warnings[0].monospace);
 }
 
+// "null" on a pool variable stores the pool's default, so it reaches the factory without an expression.
+static void TestPoolVariableNull()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	state.config.user_config = L"user";
+
+	for (const wchar_t *target : { L"$poolfoo[$i]", L"$poolfoo[$a:$b]" }) {
+		factory.pool_variable_operations.clear();
+		EXPECT_TRUE(ParseVariableLine(env, factory, target, L"null"));
+		EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
+
+		const PoolVariableSpec &reset = factory.pool_variable_operations[0];
+		EXPECT_TRUE(reset.dst.pool == &env.pools[L"poolfoo"]);
+		EXPECT_TRUE(reset.expression == nullptr);
+		EXPECT_TRUE(reset.src.pool == nullptr);
+	}
+
+	EXPECT_TRUE(env.warnings.empty());
+}
+
 // A range on a pool variable is a fill of the range, or a copy of another range.
 static void TestPoolVariableRange()
 {
@@ -300,6 +322,7 @@ int main()
 	TestDeepPoolCopyWarns();
 	TestPoolCopyRejected();
 	TestPoolVariableOperation();
+	TestPoolVariableNull();
 	TestPoolVariableRange();
 	TestUnknownPoolVariableInUserConfig();
 	TestSavedIndexPastTheEndIsUnknown();

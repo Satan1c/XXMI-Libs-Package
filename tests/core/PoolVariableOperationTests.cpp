@@ -391,6 +391,32 @@ void test_filter_entry_target_stores_the_value()
 	assert(stored == 7.5f);
 	assert(ctx.logs == 2);
 }
+
+// "= null" has no expression and stores the pool's declared default, read on each run.
+void test_null_stores_the_default()
+{
+	LogContext ctx;
+	ScriptVariable var(L"PoolVar", 1.0f, VariableFlags::NONE);
+	float pool_default = 7.5f;
+
+	PoolVariableOperation op;
+	op.default_value = [&] { return pool_default; };
+	op.target_kind = PoolVariableOperation::TargetKind::VARIABLE;
+	op.resolve_variable = [&](ExecutionContext &) { return &var; };
+	op.analyse_frame = [] { return false; };
+	op.run(ctx);
+	assert(var.fval == 7.5f);
+
+	pool_default = 2.0f;
+	op.run(ctx);
+	assert(var.fval == 2.0f);
+
+	RingPool pool({0, 0, 0, 0});
+	op.target_kind = PoolVariableOperation::TargetKind::RANGE;
+	op.dst_range = pool.range(1, 2, true);
+	op.run(ctx);
+	assert(pool.values() == (Values{0, 2, 2, 0}));
+}
 }
 
 int main()
@@ -409,6 +435,7 @@ int main()
 	test_range_copy_wraps_negative_and_past_the_end_indices();
 	test_range_copy_leaves_keys_alone();
 	test_filter_entry_target_stores_the_value();
+	test_null_stores_the_default();
 
 	LogContext ctx;
 	int enter = 0;

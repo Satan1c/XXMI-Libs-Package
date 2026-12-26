@@ -507,7 +507,7 @@ static bool parse_masked_flags_field(const wstring &setting, unsigned *val, unsi
 	// Try parsing the field as a hex string with an optional mask:
 	ret = ScanNumbers(setting.c_str(), L"0x%x%n / 0x%x%n", val, &len1, mask, &len2);
 	if (ret != 0 && ret != EOF && (len1 == setting.length() || len2 == setting.length())) {
-		if (ret == 2)
+		if (ret == 1)
 			*mask = 0xffffffff;
 		log_flags(*val, *mask, policy);
 		return true;

@@ -243,8 +243,10 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 	if (!ReadAssignmentTarget(args, declare_local, section, val, pre_command_list, ini_namespace, environment, name, declared_only))
 		return false;
 
+	// The variable keeps its value between runs, so a bare declaration assigns 0 each time.
+	const std::wstring zero = L"0";
 	if (declared_only)
-		return true;
+		val = &zero;
 
 	// Skip variable pool (e.g. `$PoolFoo[0]`).
 	if (name.back() == L']')

@@ -193,6 +193,22 @@ namespace xxmi {
 static constexpr size_t kTextureHashDigits = 8;
 static constexpr size_t kDhashDigits = 16;
 
+static void warn_bad_hash(const wchar_t *section_name, const wchar_t *key, const std::wstring_view text,
+		const std::wstring &error, void (*warn)(const std::wstring &))
+{
+	std::wstring message = L"Unable to parse ";
+
+	message += key;
+	message += L" \"";
+	message += text;
+	message += L"\", it never matches: ";
+	message += error;
+	message += L"\n - [";
+	message += section_name;
+	message += L"]\n";
+	warn(message);
+}
+
 static void parse_hash_list(const wchar_t *section_name, const wchar_t *key, const size_t max_digits,
 		std::vector<uint64_t> &out, core::FilterRules &rules, void (*warn)(const std::wstring &))
 {
@@ -208,35 +224,32 @@ static void parse_hash_list(const wchar_t *section_name, const wchar_t *key, con
 
 	out.clear();
 	rules.never_matches = true;
-
-	std::wstring message = L"Unable to parse ";
-
-	message += key;
-	message += L" \"";
-	message += setting;
-	message += L"\": ";
-	message += error;
-	message += L"\n - [";
-	message += section_name;
-	message += L"]\n";
-	warn(message);
+	warn_bad_hash(section_name, key, setting, error, warn);
 }
 
-// A single match_dhash keeps its old parsing; only a list goes through the list parser.
+// A bad entry is left out, so the valid ones still match. Without a valid entry the filter never matches.
 static void parse_dhash(const wchar_t *section_name, FilterDesc &filter, void (*warn)(const std::wstring &))
 {
 	wchar_t setting[INI_SETTINGS_BUFFER];
-	if (GetIniString(section_name, L"match_dhash", nullptr, setting, INI_SETTINGS_BUFFER) && std::wcschr(setting, L'|')) {
-		parse_hash_list(section_name, L"match_dhash", kDhashDigits, filter.rules.dhashes, filter.rules, warn);
-		if (!filter.rules.dhashes.empty())
-			filter.match_dhash = filter.rules.dhashes.front();
+	if (!GetIniStringAndLog(section_name, L"match_dhash", 0, setting, INI_SETTINGS_BUFFER))
 		return;
+
+	std::vector<uint64_t> &dhashes = filter.rules.dhashes;
+
+	for (const std::wstring_view entry : core::SplitTrimmed(setting, L'|')) {
+		std::vector<uint64_t> parsed;
+		std::wstring error;
+
+		if (core::ParseHashList(entry, kDhashDigits, parsed, error))
+			dhashes.push_back(parsed.front());
+		else
+			warn_bad_hash(section_name, L"match_dhash", entry, error, warn);
 	}
 
-	bool found = false;
-	filter.match_dhash = GetIniHash(section_name, L"match_dhash", 0, &found);
-	if (found)
-		filter.rules.dhashes.push_back(filter.match_dhash);
+	if (dhashes.empty())
+		filter.rules.never_matches = true;
+	else
+		filter.match_dhash = dhashes.front();
 }
 
 // A filter with no match option, or with nothing but match_confidence, compares the dhash against 0, as it always did.

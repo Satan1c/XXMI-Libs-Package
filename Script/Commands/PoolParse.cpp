@@ -172,7 +172,7 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 	if (IsRangeDestination(dst) && IsPoolIndexRange(value)) {
 		if (!ParseRangeCopySource(section, key, value, ini_namespace, scope, environment, &spec.src))
 			return nullptr;
-	} else {
+	} else if (compound || value != L"null") {
 		spec.expression = ParseValue(value, ini_namespace, scope, compound, environment);
 		if (!spec.expression)
 			return nullptr;

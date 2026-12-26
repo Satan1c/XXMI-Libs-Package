@@ -119,6 +119,15 @@ private:
 	size_t last_replacement_index = 0;
 	unsigned last_expiration_run = UINT32_MAX;
 
+	// FIFO: every slot, in the order new keys take them from next_fifo_position on, wrapping at the end.
+	// Free slots come first, then the oldest assignment. A slot just taken is the last in that order.
+	std::vector<size_t> fifo_order;
+	size_t next_fifo_position = 0;
+
+	void RestartFifoOrder();
+	void MoveFreeSlotsFirst();
+	size_t TakeNextFifoSlot();
+
 	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env) const;
 	// Gives the slot to a key that is new to the pool:
 	void AllocateSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);

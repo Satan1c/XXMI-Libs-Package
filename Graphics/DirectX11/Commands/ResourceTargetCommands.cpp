@@ -33,6 +33,9 @@ void ResourceCopyTarget::SetCustomResource(CustomResource* resource)
 template<typename StaticT, typename Getter>
 StaticT* ResourceCopyTarget::GetPoolObject(StaticT* static_object, CommandListState* state, bool is_assignment, Getter getter)
 {
+	if (FollowsPoolReference())
+		return getter(static_pool_index, state == nullptr, is_assignment);
+
 	// Default hot path for non-pool object or for pool object with static indexing (e.g. PoolFoo[0]).
 	if (static_object)
 		return static_object;
@@ -83,10 +86,20 @@ CustomResource* ResourceCopyTarget::MatchPoolResource(CommandListState* state)
 	return static_cast<CustomResource*>(xxmi::core::FilterPoolEntries::ResourceToRead(MatchPoolEntry(state)));
 }
 
+// After "PoolFoo = ref PoolBar" the element found while parsing PoolFoo[0] is not the one to use.
+bool ResourceCopyTarget::FollowsPoolReference() const
+{
+	return static_pool_slot != SIZE_MAX && custom_resource_pool->ResolvePool() != custom_resource_pool;
+}
+
 void ResourceCopyTarget::RecordStaticPoolAccess(const CommandListState* state, bool is_assignment, PoolElement::Type accessed_type) const
 {
 	// Without a state no command is running.
 	if (!state || static_pool_slot == SIZE_MAX)
+		return;
+
+	// The lookup in the referenced pool records the access there.
+	if (FollowsPoolReference())
 		return;
 
 	custom_resource_pool->RecordStaticAccess(static_pool_slot, is_assignment, accessed_type);

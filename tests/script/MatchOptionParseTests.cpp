@@ -464,8 +464,9 @@ static void TestFlagsAndMasks()
 	ExpectFlags(L"match_bind_flags", L"-render_target", FuzzyMatchOp::EQUAL, 0, 0x20);
 
 	ExpectFlags(L"match_bind_flags", L"0x28", FuzzyMatchOp::EQUAL, 0x28, 0xffffffff);
-	// The parser resets the mask to all ones when a hex mask is given, so the mask part has no effect.
-	ExpectFlags(L"match_bind_flags", L"0x8 / 0xc", FuzzyMatchOp::EQUAL, 0x8, 0xffffffff);
+	ExpectFlags(L"match_bind_flags", L"0x8 / 0xc", FuzzyMatchOp::EQUAL, 0x8, 0xc);
+	ExpectFlags(L"match_cpu_access_flags", L"0x0 / 0x10000", FuzzyMatchOp::EQUAL, 0, 0x10000);
+	ExpectFlags(L"match_misc_flags", L"0x4 / 0x4", FuzzyMatchOp::EQUAL, 0x4, 0x4);
 	ExpectFlags(L"match_bind_flags", L"0", FuzzyMatchOp::EQUAL, 0, 0xffffffff);
 
 	ExpectFlags(L"match_cpu_access_flags", L"write", FuzzyMatchOp::EQUAL, 0x10000, 0xffffffff);
@@ -607,6 +608,9 @@ static void TestFilterOptions()
 	parsed = ParseFilter(L"match_dhash", L"not a hash");
 	EXPECT_EQ(parsed.match_dhash, uint64_t(0));
 	EXPECT_TRUE(parsed.is_empty);
+	EXPECT_TRUE(parsed.rules.never_matches);
+	EXPECT_EQ(warnings.size(), size_t(1));
+	EXPECT_TRUE(warnings[0].find(L"never matches") != std::wstring::npos);
 
 	parsed = ParseFilter(L"match_format", L"BC7_UNORM");
 	EXPECT_EQ(parsed.match_format, 98);
@@ -737,6 +741,12 @@ static void TestFlagLists()
 	EXPECT_TRUE(Matches(masked, 0x8));
 	EXPECT_TRUE(Matches(masked, 0x20));
 	EXPECT_FALSE(Matches(masked, 0x10));
+
+	const FuzzyMatch hex_masked = ParseKey(L"match_bind_flags", L"0x8 / 0xc | 0x20");
+	EXPECT_TRUE(Matches(hex_masked, 0x18));
+	EXPECT_FALSE(Matches(hex_masked, 0xc));
+	EXPECT_TRUE(Matches(hex_masked, 0x20));
+	EXPECT_FALSE(Matches(hex_masked, 0x30));
 
 	EXPECT_TRUE(ParseKey(L"match_bind_flags", L"shader_resource | bogus", true).op == FuzzyMatchOp::NEVER);
 	EXPECT_TRUE(ParseKey(L"match_bind_flags", L"shader_resource & render_target", true).op == FuzzyMatchOp::NEVER);
@@ -877,9 +887,18 @@ static void TestFilterDhashList()
 	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0xf0f1).matched);
 	EXPECT_EQ(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0xf0f1).dhash_distance, 1u);
 
-	parsed = ParseFilter(L"match_dhash", L"ff | xyz");
-	EXPECT_TRUE(parsed.rules.never_matches);
-	EXPECT_FALSE(warnings.empty());
+	// A bad entry never matches, the valid ones of the same list still do.
+	parsed = ParseFilter(L"match_dhash", L"xyz | ff | 12345678901234567");
+	EXPECT_EQ(warnings.size(), size_t(2));
+	EXPECT_EQ(parsed.match_dhash, uint64_t(0xff));
+	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0xff).matched);
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, ~uint64_t(0xff)).matched);
+
+	parsed = ParseFilter(L"match_dhash", L"xyz | not a hash");
+	EXPECT_EQ(warnings.size(), size_t(2));
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0).matched);
+	parsed = ParseFilter(L"match_dhash", L"xyz");
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0).matched);
 
 	// With no option, or only match_confidence, the dhash is compared against 0 as before.
 	parsed = ParseFilter(L"match_confidence", L"0.5");
