@@ -892,6 +892,18 @@ float ResourceCopyTarget::GetResourceMatch(CommandListState* state)
 	return matched ? 1.0f : 0.0f;
 }
 
+// The flags of the resource once there is one, else those it will be created with.
+static D3D11_BIND_FLAG custom_resource_bind_flags(const CustomResource &custom_resource)
+{
+	if (custom_resource.resource)
+		return static_cast<D3D11_BIND_FLAG>(describe_resource(custom_resource.resource).bind_flags);
+
+	if (custom_resource.ini_desc.override_bind_flags != CustomResourceBindFlags::INVALID)
+		return static_cast<D3D11_BIND_FLAG>(custom_resource.ini_desc.override_bind_flags);
+
+	return custom_resource.bind_flags;
+}
+
 // Returns the D3D11_BIND_FLAGs of a resource.
 D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state)
 {
@@ -900,7 +912,7 @@ D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state
 		return static_cast<D3D11_BIND_FLAG>(0);
 
 	if (custom_resource)
-		return custom_resource->bind_flags;
+		return custom_resource_bind_flags(*custom_resource);
 
 	// Not through ResourceProperty(): bind flags are not a float,
 	// and a target with nothing bound has none, which 0 already says.
