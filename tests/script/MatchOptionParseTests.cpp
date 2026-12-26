@@ -608,6 +608,9 @@ static void TestFilterOptions()
 	parsed = ParseFilter(L"match_dhash", L"not a hash");
 	EXPECT_EQ(parsed.match_dhash, uint64_t(0));
 	EXPECT_TRUE(parsed.is_empty);
+	EXPECT_TRUE(parsed.rules.never_matches);
+	EXPECT_EQ(warnings.size(), size_t(1));
+	EXPECT_TRUE(warnings[0].find(L"never matches") != std::wstring::npos);
 
 	parsed = ParseFilter(L"match_format", L"BC7_UNORM");
 	EXPECT_EQ(parsed.match_format, 98);
@@ -884,9 +887,18 @@ static void TestFilterDhashList()
 	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0xf0f1).matched);
 	EXPECT_EQ(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0xf0f1).dhash_distance, 1u);
 
-	parsed = ParseFilter(L"match_dhash", L"ff | xyz");
-	EXPECT_TRUE(parsed.rules.never_matches);
-	EXPECT_FALSE(warnings.empty());
+	// A bad entry never matches, the valid ones of the same list still do.
+	parsed = ParseFilter(L"match_dhash", L"xyz | ff | 12345678901234567");
+	EXPECT_EQ(warnings.size(), size_t(2));
+	EXPECT_EQ(parsed.match_dhash, uint64_t(0xff));
+	EXPECT_TRUE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0xff).matched);
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, ~uint64_t(0xff)).matched);
+
+	parsed = ParseFilter(L"match_dhash", L"xyz | not a hash");
+	EXPECT_EQ(warnings.size(), size_t(2));
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0).matched);
+	parsed = ParseFilter(L"match_dhash", L"xyz");
+	EXPECT_FALSE(EvaluateParsed(parsed, Texture2D(1, 64), nullptr, 0).matched);
 
 	// With no option, or only match_confidence, the dhash is compared against 0 as before.
 	parsed = ParseFilter(L"match_confidence", L"0.5");
