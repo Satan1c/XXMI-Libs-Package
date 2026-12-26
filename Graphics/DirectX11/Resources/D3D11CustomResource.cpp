@@ -1453,7 +1453,8 @@ void CustomResourcePool::RecordStaticAccess(size_t pool_index, bool is_assignmen
 		if (!tables.index.RecordStaticAccess(pool_index, is_assignment, env))
 			return;
 
-		// Expiry clears the type, and only an element with a type is reset when it expires again.
+		// The index was resolved while parsing, so no lookup switches the type.
+		// Expiry clears the type too, and only an element with a type is reset when it expires again.
 		if (is_assignment)
 			AssignElementType(tables.elements[pool_index], accessed_type);
 	});
