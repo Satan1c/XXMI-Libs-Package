@@ -85,8 +85,6 @@ A relative path in `override_directory` or `cache_directory` is under the instal
 An empty value gives a warning, and the folder is not set. Removing the key on a reload also unsets the folder.
 A path that is too long is rejected.
 
-`storage_directory` is in the sample file, but nothing in this repo reads it.
-
 ## Examples
 
 ### Cache shaders and the regex results
