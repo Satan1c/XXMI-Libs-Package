@@ -18,7 +18,6 @@ A reload applies the keys on this page only when `hunting` is `1` or `2`. With `
 | `marking_actions` | space-separated list | `clipboard hlsl` | `clipboard hlsl asm regex` | Actions taken when a shader, buffer or render target is marked. `mono_snapshot` saves the back buffer as a `.jpg` in `override_directory`; `snapshot_if_pink` limits it to `marking_mode = pink`. All values are listed in [hunting.md](../hunting.md#marking). |
 | `analyse_options` | frame analysis option names | none | commented out | Options for frame analysis. See [frame-analysis.md](../frame-analysis.md). |
 | `overlay_buffer_hash_lifetime` | integer, frames | `-1` | `-1` | How many frames a buffer hash can go unseen before hunting drops it from the visited vertex and index buffer sets. Any negative value turns this tracking off, except when `track_region_hashes` is on, where it is read as `0`. |
-| `take_screenshot` | key binding | none | `no_modifiers VK_SNAPSHOT` | Nothing in this repo reads this key. |
 
 ### Key bindings
 
@@ -89,7 +88,6 @@ marking_actions = clipboard hlsl
 ## No effect or deprecated
 
 - `marking_mode = mono` has no effect.
-- `take_screenshot` is not read by this repo.
 - `mark_snapshot` is replaced by the `mono_snapshot` value of `marking_actions`.
 - Other removed keys are listed in [deprecated.md](../../scripting/ini/deprecated.md).
 
