@@ -116,6 +116,8 @@ public:
 	ID3D11ShaderResourceView *mZBufferResourceView;
 	ID3D11Texture1D *mIniTexture;
 	ID3D11ShaderResourceView *mIniResourceView;
+	// Special pixel shader to mark a selection with hot pink, null when it could not be created:
+	ID3D11PixelShader *mPinkingShader;
 
 	// Returns an AddRef'd D3D11Device.
 	// Creates and initializes one when the incoming object is not already associated with a live D3D11Device.

@@ -174,7 +174,6 @@ struct Globals : RuntimeGlobals
 	{
 		DrawCallInfo gSelectedIndexBufferDrawInfo{};
 		DrawCallInfo gSelectedVertexBufferDrawInfo{};
-		ID3D11PixelShader* mPinkingShader = nullptr;						// Special pixels shader to mark a selection with hot pink.
 		std::set<ID3D11Resource *> mVisitedRenderTargets;						// std::set is sorted for consistent order while hunting
 		ID3D11Resource *mSelectedRenderTarget = reinterpret_cast<ID3D11Resource *>(-1);
 		// Snapshot of all targets for selection.

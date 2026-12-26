@@ -41,6 +41,8 @@ struct DrawContext
 {
 	ID3D11PixelShader *oldPixelShader;
 	ID3D11VertexShader *oldVertexShader;
+	// Set while the pink shader is bound, oldPixelShader may be null then:
+	bool marked_pink;
 	CommandList *post_commands[5];
 	DrawCallInfo call_info;
 
@@ -50,6 +52,7 @@ struct DrawContext
 			ID3D11Buffer **indirect_buffer, UINT args_offset) :
 		oldVertexShader(nullptr),
 		oldPixelShader(nullptr),
+		marked_pink(false),
 		call_info(type, VertexCount, IndexCount, InstanceCount, FirstVertex, FirstIndex, FirstInstance,
 				indirect_buffer, args_offset)
 	{
@@ -158,6 +161,7 @@ private:
 	void HuntBeforeDraw(DrawContext &data);
 	void RegisterHuntedBuffers(DrawContext &data);
 	bool IsSelectedDraw(DrawContext &data);
+	bool CanMarkPink();
 	void SnapshotSelectedDraw(DrawContext &data);
 	void RunShaderOverrides(DrawContext &data);
 	bool BeforeDispatch(DispatchContext *context);
