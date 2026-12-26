@@ -1,4 +1,5 @@
 #include "Core/Input/InputActions.h"
+#include "tests/support/FakeButton.h"
 #include "tests/support/RuntimeBackendStubs.h"
 
 #include <cassert>
@@ -7,17 +8,9 @@
 #include <vector>
 
 using namespace xxmi;
+using test::FakeButton;
 
 namespace {
-
-class FakeButton : public InputButton {
-public:
-	bool *state;
-
-	explicit FakeButton(bool *state) : state(state) {}
-
-	bool CheckState() override { return *state; }
-};
 
 class CountingListener : public InputListener {
 public:
@@ -157,15 +150,18 @@ public:
 	}
 
 private:
+	bool nesting = false;
+
 	void Nest()
 	{
-		// Stops the test instead of overflowing the stack:
-		assert(downs + ups < 10);
+		assert(!nesting);
+		nesting = true;
 
 		if (before_nested)
 			before_nested();
 
 		DispatchInputActions(false, InputDisableScope::NONE);
+		nesting = false;
 	}
 };
 
@@ -190,6 +186,24 @@ void a_plain_action_does_not_run_inside_its_own_listener()
 	key = false;
 	assert(DispatchInputActions(false, InputDisableScope::NONE));
 	assert(listener->downs == 1 && listener->ups == 1);
+
+	ClearInputActions();
+}
+
+void two_keys_of_one_listener_do_not_run_inside_each_other()
+{
+	bool first_key = true;
+	bool second_key = false;
+	const auto listener = std::make_shared<NestingListener>();
+
+	AddInputAction(new InputAction(new FakeButton(&first_key), listener));
+	AddInputAction(new InputAction(new FakeButton(&second_key), listener));
+
+	listener->before_nested = [&] { second_key = true; };
+	assert(DispatchInputActions(false, InputDisableScope::NONE));
+
+	// The second key still fires, after the listener has returned:
+	assert(listener->downs == 2);
 
 	ClearInputActions();
 }
@@ -296,6 +310,7 @@ int main()
 	a_delayed_action_fires_after_the_key_has_been_stable_long_enough();
 	a_bounce_shorter_than_the_delay_never_fires();
 	a_plain_action_does_not_run_inside_its_own_listener();
+	two_keys_of_one_listener_do_not_run_inside_each_other();
 	a_release_during_the_listener_fires_after_it();
 	a_repeating_action_does_not_repeat_inside_a_listener_longer_than_its_interval();
 	a_delayed_action_does_not_run_inside_its_own_listener();

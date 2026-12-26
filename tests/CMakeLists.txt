@@ -66,6 +66,11 @@ xxmi_add_test(OverrideTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/OverrideTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Overrides/Overrides.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
+xxmi_add_test(NestedKeyTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/NestedKeyTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Input/InputActions.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Overrides/Overrides.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(HuntingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/HuntingTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Hunting/HuntingActions.cpp

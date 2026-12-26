@@ -245,6 +245,7 @@ public:
 	{}
 
 	void DownEvent() override;
+	InputListener &CommandOwner() override { return *cycle; }
 
 private:
 	std::shared_ptr<KeyOverrideCycle> cycle;

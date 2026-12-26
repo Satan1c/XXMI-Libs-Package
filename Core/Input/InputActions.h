@@ -52,6 +52,12 @@ public:
 
 	virtual void DownEvent() = 0;
 	virtual void UpEvent() {}
+
+	// The listener whose commands the events run: Key and Back of a cycle share those of the cycle.
+	virtual InputListener &CommandOwner() { return *this; }
+
+	// Set on a command owner while DispatchInputActions() runs an event for it.
+	bool dispatching = false;
 };
 
 }
@@ -66,9 +72,6 @@ public:
 	InputButton *button;
 	std::shared_ptr<InputListener> listener;
 	InputDisableScope disable_scope = InputDisableScope::INVALID;
-
-	// Set while DispatchInputActions() runs this action.
-	bool dispatching = false;
 
 	InputAction(InputButton *button, std::shared_ptr<InputListener> listener);
 	virtual ~InputAction();

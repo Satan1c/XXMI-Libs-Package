@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,9 @@ struct OverrideProgramRun {
 
 // Every RunOverrideProgram call since the last ResetOverrideStubs, in order.
 const std::vector<OverrideProgramRun> &OverrideProgramRuns();
+
+// Called by every RunOverrideProgram until the next ResetOverrideStubs: stands in for the commands of the list.
+void SetOverrideProgramHook(std::function<void(const OverrideProgramRun &)> hook);
 
 // How many times UploadIniParams was called since the last reset.
 unsigned IniParamUploads();

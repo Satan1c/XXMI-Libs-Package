@@ -123,15 +123,16 @@ void ClearInputActions()
 }
 
 // A listener can dispatch input again: a long dump does, so that a key can abort it.
-// The key that started it is left out until its listener returns, or it would run itself without end.
+// Every key with the commands that did so is left out until they return, or they would run themselves without end.
 static bool DispatchOutsideItself(InputAction *action)
 {
-	if (action->dispatching)
+	InputListener &owner = action->listener->CommandOwner();
+	if (owner.dispatching)
 		return false;
 
-	action->dispatching = true;
+	owner.dispatching = true;
 	const bool fired = action->Dispatch();
-	action->dispatching = false;
+	owner.dispatching = false;
 
 	return fired;
 }
