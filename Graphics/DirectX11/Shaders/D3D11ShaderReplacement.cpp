@@ -590,9 +590,12 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		LogInfo("\n---------------------------------------------- END ----------------------------------------------\n");
 
 		// And write the errors to the HLSL file as comments too, as a more convenient spot to see them.
-		fprintf_s(fw, "\n\n/*~~~~~~~~~~~~~~~~~~~~~~~~~~~~ HLSL errors ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-		fwrite(errMsg, 1, errSize - 1, fw);
-		fprintf_s(fw, "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*/\n");
+		if (fw)
+		{
+			fprintf_s(fw, "\n\n/*~~~~~~~~~~~~~~~~~~~~~~~~~~~~ HLSL errors ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+			fwrite(errMsg, 1, errSize - 1, fw);
+			fprintf_s(fw, "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*/\n");
+		}
 	}
 	if (pErrorMsgs)
 		pErrorMsgs->Release();
@@ -630,13 +633,13 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	if (fw)
 	{
-		// Any HLSL compiled shaders are reloading candidates, if moved to ShaderFixes
-		FILETIME ftWrite;
-		GetFileTime(fw, nullptr, nullptr, &ftWrite);
-		foundShaderModel = shaderModel;
-		timeStamp = ftWrite;
-
+		// The buffered text reaches the file on close, which moves its write time:
 		fclose(fw);
+
+		// Any HLSL compiled shaders are reloading candidates, if moved to ShaderFixes
+		foundShaderModel = shaderModel;
+		if (!GetFileLastWriteTime(val, &timeStamp))
+			LogInfo("    unable to read the write time of %S, it will be reloaded on the next reload_fixes\n", val);
 	}
 
 	return !!pCode;
