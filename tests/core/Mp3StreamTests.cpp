@@ -1,5 +1,7 @@
 // tests/core/Mp3StreamTests.cpp
 #include "Core/Sound/Mp3Stream.h"
+#include "Core/Sound/StreamedSound.h"
+#include "tests/support/FakeVoice.h"
 #include "tests/support/SoundBytes.h"
 #include "tests/test_support.h"
 
@@ -26,8 +28,18 @@ static constexpr size_t padding_frames = 64 * mp3_frame_samples - delay_frames -
 // dr_mp3 fills a buffer of this size at once.
 static constexpr size_t mp3_buffer_bytes = 65536;
 
+// A megabyte, and what the last read brings in beyond it.
+static constexpr size_t max_step_bytes = 1024 * 1024 + mp3_buffer_bytes;
+
+// What a seek and a short read after it take once the target is scanned.
+static constexpr size_t max_seek_bytes = 4 * mp3_buffer_bytes;
+
 // The ID3v1 and APE tags at the end and the ID3v2 header at the start.
 static constexpr size_t mp3_tag_probe_bytes = 3 + 32 + 10;
+
+static const std::string no_mp3_audio = "it holds no MP3 audio - convert it to MP3 or WAV";
+static const std::string format_change =
+	"its MP3 format changes part way, which cannot be streamed - convert it to one sample rate and channel count";
 
 static Bytes read_asset(const std::string &name)
 {
@@ -179,6 +191,18 @@ static Bytes long_mp3(Bytes mp3)
 	return mp3;
 }
 
+// Several steps of a scan long.
+static Bytes several_megabytes_of_mp3()
+{
+	const Bytes part = long_mp3(headerless_mp3());
+	Bytes mp3;
+
+	while (mp3.size() < 4 * max_step_bytes)
+		append(mp3, part);
+
+	return mp3;
+}
+
 static void test_format()
 {
 	const auto stream = open_mp3(tagged_mp3());
@@ -246,6 +270,120 @@ static void test_seek_past_the_end_stops_at_the_end()
 	EXPECT_TRUE(read_frames(*stream, 1).empty());
 
 	EXPECT_TRUE(seek_matches(*stream, whole, 100, 2000));
+}
+
+static void test_a_far_seek_is_scanned_for_in_short_steps()
+{
+	const Bytes mp3 = several_megabytes_of_mp3();
+	const Bytes whole = decode(mp3);
+	const uint64_t target = frame_count(whole) - 5000;
+	ReadLog log;
+	const auto stream = open_mp3(mp3, &log);
+	size_t steps = 0;
+
+	for (bool ready = false; !ready; steps++) {
+		const size_t bytes_before = log.bytes_read;
+		ready = stream->PrepareSeek(target);
+		EXPECT_TRUE(log.bytes_read - bytes_before <= max_step_bytes);
+	}
+
+	EXPECT_TRUE(steps >= 4);
+
+	const size_t bytes_scanned = log.bytes_read;
+	EXPECT_TRUE(seek_matches(*stream, whole, target, 2000));
+	EXPECT_TRUE(log.bytes_read - bytes_scanned <= max_seek_bytes);
+
+	// Everything before the target is scanned too.
+	EXPECT_TRUE(stream->PrepareSeek(target / 2));
+	EXPECT_TRUE(stream->PrepareSeek(0));
+}
+
+static void test_a_seek_behind_the_played_part_scans_nothing()
+{
+	const Bytes mp3 = several_megabytes_of_mp3();
+	const Bytes whole = decode(mp3);
+	constexpr size_t played_frames = 40 * 48000;
+	ReadLog log;
+
+	const auto playing = open_mp3(mp3, &log);
+	read_frames(*playing, played_frames);
+	EXPECT_TRUE(log.bytes_read < max_step_bytes);
+
+	const auto next = open_mp3(mp3, &log);
+	next->ShareSeekTable(playing->SeekTable());
+
+	const size_t bytes_before = log.bytes_read;
+	EXPECT_TRUE(next->PrepareSeek(played_frames - 2 * 48000));
+	EXPECT_EQ(log.bytes_read, bytes_before);
+
+	EXPECT_TRUE(seek_matches(*next, whole, played_frames - 2 * 48000, 2000));
+	EXPECT_TRUE(log.bytes_read - bytes_before <= max_seek_bytes);
+}
+
+static void test_the_table_of_another_file_is_not_used()
+{
+	const Bytes tagged = tagged_mp3();
+	const auto other = open_mp3(long_mp3(headerless_mp3()));
+	EXPECT_TRUE(other->SeekToFrame(200000));
+
+	const auto stream = open_mp3(tagged);
+	stream->ShareSeekTable(other->SeekTable());
+	stream->ShareSeekTable(nullptr);
+
+	EXPECT_TRUE(seek_matches(*stream, decode(tagged), 60000, 2000));
+}
+
+// Padding of several MP3 frames has a point of the seek table in it.
+static void test_a_seek_into_the_padding_is_past_the_end()
+{
+	const Bytes audio = headerless_mp3();
+	Bytes mp3 = with_tag_byte_count(0, with_encoder_tag({'L', 'A', 'M', 'E'}, 576, 4095));
+	append(mp3, Bytes(audio.begin(), audio.begin() + 22 * mp3_frame_bytes));
+
+	const Bytes whole = decode(mp3);
+	const size_t total = frame_count(whole);
+	const size_t second_point = 84 * mp3_frame_samples - delay_frames;
+	EXPECT_TRUE(total < second_point && second_point < total + 3000);
+
+	const auto stream = open_mp3(mp3);
+
+	for (const size_t frame : {second_point - 1, second_point, second_point + 1, total + 1}) {
+		EXPECT_FALSE(stream->SeekToFrame(frame));
+		EXPECT_TRUE(read_frames(*stream, 1).empty());
+	}
+
+	EXPECT_TRUE(stream->SeekToFrame(total));
+	EXPECT_TRUE(seek_matches(*stream, whole, total - 100, 2000));
+}
+
+// The second play starts in one step, where the first had to scan.
+static void test_plays_of_a_sound_share_the_scan()
+{
+	const Bytes mp3 = several_megabytes_of_mp3();
+	const double start_ms = frame_count(decode(mp3)) / 48.0 - 1000.0;
+	const auto opened = open_mp3(mp3);
+	StreamedSound sound(L"SoundTest", L"song.mp3", false, *opened);
+
+	const StreamHost host = {
+		.open = [&mp3](const std::wstring &) { return open_mp3(mp3); },
+		.report_failure = [](const std::wstring &, const std::wstring &, const char *) { EXPECT_TRUE(false); },
+		.report_start_outside = [](const std::wstring &, double) { EXPECT_TRUE(false); },
+		.report_silence_cut = [](const std::wstring &, double) {},
+	};
+
+	const auto steps_to_start = [&] {
+		const auto session = sound.Play(start_ms, make_fake_voice(std::make_shared<VoiceControl>()));
+		size_t steps = 0;
+
+		for (; session->Status() == SoundStatus::LOADING; steps++)
+			EXPECT_TRUE(session->Advance(host));
+
+		EXPECT_EQ(sound.PositionMs(), start_ms);
+		return steps;
+	};
+
+	EXPECT_TRUE(steps_to_start() >= 4);
+	EXPECT_EQ(steps_to_start(), size_t{1});
 }
 
 static void test_seek_to_the_start_reads_nothing()
@@ -611,7 +749,7 @@ static void test_every_truncation_ends_cleanly()
 			EXPECT_FALSE(pcm.empty());
 			EXPECT_TRUE(starts_alike(pcm, whole, std::min(frame_count(pcm), intact_samples - std::min(intact_samples, delay_frames))));
 		} else {
-			EXPECT_TRUE(failure == "it holds no MP3 audio" || failure == "it holds no complete audio");
+			EXPECT_TRUE(failure == no_mp3_audio || failure == "it holds no complete audio");
 		}
 	}
 
@@ -703,15 +841,16 @@ static Bytes make_noise(const size_t size, uint32_t state)
 
 static void test_files_without_audio_are_refused()
 {
-	EXPECT_EQ(mp3_failure({}), "it holds no MP3 audio");
-	EXPECT_EQ(mp3_failure(Bytes(5, 0xff)), "it holds no MP3 audio");
-	EXPECT_EQ(mp3_failure(Bytes(100000, 0)), "it holds no MP3 audio");
+	EXPECT_EQ(mp3_failure({}), no_mp3_audio);
+	EXPECT_EQ(mp3_failure(Bytes(5, 0xff)), no_mp3_audio);
+	EXPECT_EQ(mp3_failure(Bytes(100000, 0)), no_mp3_audio);
+	EXPECT_EQ(mp3_failure({'O', 'g', 'g', 'S', 0, 0, 0, 0}), "it holds no MP3 audio, it looks like an Ogg - convert it to MP3 or WAV");
 
 	// An ID3v2 tag that claims 256 MB.
-	EXPECT_EQ(mp3_failure({'I', 'D', '3', 4, 0, 0, 0x7f, 0x7f, 0x7f, 0x7f, 0, 0, 0, 0}), "it holds no MP3 audio");
+	EXPECT_EQ(mp3_failure({'I', 'D', '3', 4, 0, 0, 0x7f, 0x7f, 0x7f, 0x7f, 0, 0, 0, 0}), no_mp3_audio);
 
 	ReadLog log;
-	EXPECT_EQ(failure_of([&] { open_mp3(Bytes(8 * 1024 * 1024, 0), &log); }), "it holds no MP3 audio in its first megabyte");
+	EXPECT_EQ(failure_of([&] { open_mp3(Bytes(8 * 1024 * 1024, 0), &log); }), "it holds no MP3 audio in its first megabyte - convert it to MP3 or WAV");
 	EXPECT_TRUE(log.bytes_read < 1024 * 1024 + 2 * mp3_buffer_bytes);
 }
 
@@ -814,7 +953,12 @@ static void test_format_change_is_reported()
 		overwrite(mp3, offset + 4, Bytes(mp3_frame_bytes - 4, 0));
 	}
 
-	EXPECT_EQ(failure_of([&] { decode(mp3); }), "its audio format changes part way");
+	EXPECT_EQ(failure_of([&] { decode(mp3); }), format_change);
+
+	const auto stream = open_mp3(mp3);
+	EXPECT_TRUE(stream->SeekToFrame(20 * mp3_frame_samples));
+	EXPECT_EQ(failure_of([&] { (void)stream->SeekToFrame(40 * mp3_frame_samples); }), format_change);
+	EXPECT_EQ(failure_of([&] { read_frames(*stream, 1); }), format_change);
 }
 
 static void test_opening_reads_only_the_front()
@@ -859,6 +1003,11 @@ int main()
 	test_read_size_does_not_change_the_samples();
 	test_seeks_match_a_read_from_the_start();
 	test_seek_past_the_end_stops_at_the_end();
+	test_a_far_seek_is_scanned_for_in_short_steps();
+	test_a_seek_behind_the_played_part_scans_nothing();
+	test_the_table_of_another_file_is_not_used();
+	test_a_seek_into_the_padding_is_past_the_end();
+	test_plays_of_a_sound_share_the_scan();
 	test_seek_to_the_start_reads_nothing();
 	test_headerless_file_has_no_total_until_counted();
 	test_an_empty_encoder_name_keeps_the_delay();

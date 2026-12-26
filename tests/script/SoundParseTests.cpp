@@ -49,7 +49,7 @@ static void TestPlayFindsSoundByName()
 	EXPECT_TRUE(factory.sound_plays[0].sound == &env.sounds[L"soundfoo"]);
 	EXPECT_TRUE(!factory.sound_plays[0].start_ms);
 	EXPECT_EQ(lists.pre.commands.size(), 1u);
-	EXPECT_EQ(lists.post.commands.size(), 1u);
+	EXPECT_TRUE(lists.post.commands.empty());
 	EXPECT_TRUE(env.warnings.empty());
 }
 
@@ -161,8 +161,10 @@ static void TestExplicitListTakesTheCommandAlone()
 	AddSound(env, L"soundfoo");
 
 	EXPECT_TRUE(ParsePlaySoundCommand(section, L"play", L"soundfoo", &ini_namespace, lists.Targets(true), env, factory));
-	EXPECT_EQ(lists.explicit_list.commands.size(), 1u);
+	EXPECT_TRUE(ParseStopSoundCommand(section, L"stop", L"soundfoo", &ini_namespace, lists.Targets(true), env, factory));
+	EXPECT_EQ(lists.explicit_list.commands.size(), 2u);
 	EXPECT_TRUE(lists.pre.commands.empty());
+	EXPECT_TRUE(lists.post.commands.empty());
 }
 
 static void TestStopFindsSoundOnTheWholeValue()
@@ -176,6 +178,7 @@ static void TestStopFindsSoundOnTheWholeValue()
 	EXPECT_EQ(factory.sound_stops.size(), 1u);
 	EXPECT_TRUE(factory.sound_stops[0].sound == &env.sounds[L"soundfoo"]);
 	EXPECT_EQ(lists.pre.commands.size(), 1u);
+	EXPECT_TRUE(lists.post.commands.empty());
 }
 
 static void TestStopUnknownSoundWarns()

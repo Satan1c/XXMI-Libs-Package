@@ -167,15 +167,15 @@ static wstring file_group_key(const wchar_t* section_name, const CustomResource*
 // An ini value the audio engine would reject is clamped with a warning,
 // not quietly: a sound at a speed nobody asked for is hard to explain.
 static float GetClampedIniFloat(const wchar_t *section, const wchar_t *key,
-		const float def, const float low, const float high)
+		const float def, const xxmi::core::SoundRange range)
 {
 	const xxmi::core::ClampedSoundValue result = xxmi::core::clamp_sound_value(
-			GetIniFloat(section, key, def, nullptr), def, low, high);
+			GetIniFloat(section, key, def, nullptr), def, range.low, range.high);
 
 	if (result.clamp == xxmi::core::SoundClamp::NOT_A_NUMBER)
 		IniWarningW(L"  %ls is not a number, using %g\n", key, def);
 	else if (result.clamp == xxmi::core::SoundClamp::CLAMPED)
-		IniWarningW(L"  %ls must be between %g and %g\n", key, low, high);
+		IniWarningW(L"  %ls must be between %g and %g\n", key, range.low, range.high);
 
 	return result.value;
 }
@@ -198,9 +198,8 @@ static void ParseSoundSection(const wchar_t *section_name)
 	// so it is a pitch shift as well;
 	// overlap decides whether a play starts a voice of its own,
 	// or restarts the one the section owns:
-	const float volume = GetClampedIniFloat(section_name, L"volume", 1.0f, 0.0f, SoundEngine::max_volume);
-	const float speed = GetClampedIniFloat(section_name, L"speed", 1.0f,
-			SoundEngine::min_speed, SoundEngine::max_speed);
+	const float volume = GetClampedIniFloat(section_name, L"volume", 1.0f, xxmi::core::sound_volume_range);
+	const float speed = GetClampedIniFloat(section_name, L"speed", 1.0f, xxmi::core::sound_speed_range);
 	const xxmi::SoundPlayOptions options = xxmi::ParseSoundPlayOptions(section_name, WarnIniParser);
 
 	SoundEngine::Declare(section_name, path, volume, speed, options.loop, options.overlap, options.stream);

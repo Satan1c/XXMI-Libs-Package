@@ -53,7 +53,8 @@ bool ParsePlaySoundCommand(const wchar_t *section, const wchar_t *key, const wst
 	if (!args.Finished())
 		return args.Fail();
 
-	return AddCommandToList(environment, factory.CreatePlaySound(std::move(spec)), lists, section, key, &value);
+	// In both phases the sound would play twice:
+	return AddCommandToList(environment, factory.CreatePlaySound(std::move(spec)), PreListDefault(lists), section, key, &value);
 }
 
 bool ParseStopSoundCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
@@ -65,7 +66,7 @@ bool ParseStopSoundCommand(const wchar_t *section, const wchar_t *key, const wst
 	if (!spec.sound)
 		return false;
 
-	return AddCommandToList(environment, factory.CreateStopSound(std::move(spec)), lists, section, key, &value);
+	return AddCommandToList(environment, factory.CreateStopSound(std::move(spec)), PreListDefault(lists), section, key, &value);
 }
 
 }
@@ -110,6 +111,17 @@ bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token,
 	out->property = property;
 
 	return true;
+}
+
+std::optional<core::SoundRange> SettableSoundRange(const SoundProperty property)
+{
+	if (property == SoundProperty::SPEED)
+		return core::sound_speed_range;
+
+	if (property == SoundProperty::VOLUME)
+		return core::sound_volume_range;
+
+	return std::nullopt;
 }
 
 }

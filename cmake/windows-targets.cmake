@@ -276,6 +276,7 @@ set(XXMI_D3D11_SOURCES
   "Core/Threading/Threading.cpp"
   "Graphics/DirectX11/Commands/SectionGates.cpp"
   "Core/Sound/ByteSource.cpp"
+  "Core/Sound/Mp3SeekTable.cpp"
   "Core/Sound/Mp3Stream.cpp"
   "Core/Sound/PlayReader.cpp"
   "Core/Sound/SilentStart.cpp"

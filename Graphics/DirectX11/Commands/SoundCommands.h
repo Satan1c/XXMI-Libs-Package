@@ -27,3 +27,6 @@ std::unique_ptr<xxmi::ScriptCommand> MakePlaySoundCommand(xxmi::PlaySoundSpec &&
 
 
 std::unique_ptr<xxmi::ScriptCommand> MakeStopSoundCommand(xxmi::StopSoundSpec &&spec);
+
+// SoundFoo->Volume = <expression>, and Speed the same way.
+std::unique_ptr<xxmi::ScriptCommand> MakeSetSoundPropertyCommand(xxmi::SetSoundPropertySpec &&spec);

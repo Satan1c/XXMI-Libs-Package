@@ -82,6 +82,7 @@ public:
 	std::unique_ptr<ScriptCommand> CreateCopyCommandList(CopyCommandListSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreatePlaySound(PlaySoundSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateStopSound(StopSoundSpec &&spec) override;
+	std::unique_ptr<ScriptCommand> CreateSetSoundProperty(SetSoundPropertySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateOverlayDraw(const wchar_t *section) override;
 	std::unique_ptr<ScriptCommand> CreateSnapshotInitialTextures() override;
 	std::unique_ptr<ScriptCommand> CreateRestoreInitialTextures() override;

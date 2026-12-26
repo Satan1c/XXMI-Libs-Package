@@ -589,6 +589,11 @@ std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateStopSound(StopSoundSpe
 	return MakeStopSoundCommand(std::move(spec));
 }
 
+std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateSetSoundProperty(SetSoundPropertySpec &&spec)
+{
+	return MakeSetSoundPropertyCommand(std::move(spec));
+}
+
 std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateOverlayDraw(const wchar_t *section)
 {
 	return std::make_unique<Draw3DMigotoOverlayCommand>(section);

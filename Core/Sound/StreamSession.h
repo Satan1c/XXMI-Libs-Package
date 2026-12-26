@@ -27,7 +27,7 @@ using CreateSoundVoice = std::function<std::unique_ptr<SoundVoice>(const SoundSt
 struct StreamHost {
 	// Throws a std::exception whose text says why, as OpenSoundStream does.
 	std::function<std::unique_ptr<SoundStream>(const std::wstring &path)> open;
-	std::function<void(const std::wstring &sound_name, const char *reason)> report_failure;
+	std::function<void(const std::wstring &sound_name, const std::wstring &path, const char *reason)> report_failure;
 	std::function<void(const std::wstring &sound_name, double start_ms)> report_start_outside;
 	std::function<void(const std::wstring &sound_name, double start_ms)> report_silence_cut;
 };
@@ -40,6 +40,7 @@ struct StreamPlay {
 	double loading_position_ms; // start_ms cut to -max_silence_ms, or 0 if it is known to lie outside the sound
 	bool loop;
 	CreateSoundVoice create_voice;
+	std::shared_ptr<Mp3SeekTable> seek_table; // Shared by all plays of the sound
 };
 
 // One play of a streamed sound, which owns the file, the buffers and the voice.
@@ -53,6 +54,10 @@ public:
 	// Silences the play at once, and leaves the release to the worker.
 	void Cancel();
 
+	// From the start, if the voice has not started yet.
+	void SetVolume(float volume);
+	void SetSpeed(float speed);
+
 	[[nodiscard]] SoundStatus Status() const;
 
 	// Never decreases until the play is cancelled, which makes it 0, and stands still once it has failed.
@@ -60,6 +65,7 @@ public:
 	[[nodiscard]] double PositionMs() const;
 
 	// Worker only. Opens the file on the first call, and refills the voice on every one.
+	// A start far into an MP3 may take several calls, and the play is LOADING until the last of them.
 	// False once the play is over and all it owned is released.
 	bool Advance(const StreamHost &host);
 
@@ -68,6 +74,7 @@ private:
 
 	// Only the worker uses these.
 	std::optional<SilentStart> silence;
+	std::unique_ptr<SoundStream> opened; // Until the reader takes it
 	std::optional<PlayReader> reader;
 	std::array<std::vector<uint8_t>, stream_buffer_count> buffers;
 	size_t buffer_frames = 0;
@@ -78,6 +85,8 @@ private:
 	// Only the worker changes the voice pointer and all_submitted, so it reads them without the lock.
 	mutable std::mutex mutex;
 	std::unique_ptr<SoundVoice> voice;
+	float volume = 1.0f;
+	float speed = 1.0f;
 	SoundStatus status = SoundStatus::LOADING;
 	bool all_submitted = false;
 	double begin_ms;
@@ -90,6 +99,7 @@ private:
 	void UpdateSamplesPlayed() const;
 
 	void Load(const StreamHost &host);
+	[[nodiscard]] std::unique_ptr<SoundStream> OpenFile(const StreamHost &host) const;
 	void LoadBehindSilence(const StreamHost &host);
 	void StartSilence(const StreamHost &host);
 	void AllocateBuffers();

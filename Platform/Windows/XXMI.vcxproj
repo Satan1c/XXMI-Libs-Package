@@ -187,6 +187,7 @@
     <ClCompile Include="..\..\Core\ResourceRegions.cpp" />
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />
     <ClCompile Include="..\..\Core\Sound\ByteSource.cpp" />
+    <ClCompile Include="..\..\Core\Sound\Mp3SeekTable.cpp" />
     <ClCompile Include="..\..\Core\Sound\Mp3Stream.cpp" />
     <ClCompile Include="..\..\Core\Sound\PlayReader.cpp" />
     <ClCompile Include="..\..\Core\Sound\SilentStart.cpp" />
@@ -331,6 +332,7 @@
     <ClInclude Include="..\..\Core\Threading\BackgroundJobLog.h" />
     <ClInclude Include="..\..\Core\FuzzyMatch.h" />
     <ClInclude Include="..\..\Core\Sound\ByteSource.h" />
+    <ClInclude Include="..\..\Core\Sound\Mp3SeekTable.h" />
     <ClInclude Include="..\..\Core\Sound\Mp3Stream.h" />
     <ClInclude Include="..\..\Core\Sound\PlayReader.h" />
     <ClInclude Include="..\..\Core\Sound\SilentStart.h" />

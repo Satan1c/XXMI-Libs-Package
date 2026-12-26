@@ -295,7 +295,7 @@ namespace SoundEngine {
 		try {
 			return std::make_unique<xxmi::core::StreamedSound>(name, path, loop, *xxmi::core::OpenSoundStream(path));
 		} catch (const std::exception &e) {
-			log_stream_failure(name, e.what());
+			log_stream_failure(name, path, e.what());
 			return nullptr;
 		}
 	}
@@ -340,6 +340,9 @@ namespace SoundEngine {
 		// the reload runs under the lock on the Present thread, and destroying a command does not touch its section.
 		sections.clear();
 		sounds.clear();
+
+		// A failed start is tried again, once per reload:
+		attempted = !!engine;
 	}
 
 	SoundSection::SoundSection(const std::wstring &name, const std::wstring &path,
@@ -422,12 +425,48 @@ namespace SoundEngine {
 			return false;
 		}
 
-		worker->Play(streamed->Play(start_ms,
-				[audio, volume = volume, speed = speed](const xxmi::core::SoundStreamFormat &format) {
-					return create_stream_voice(audio, format, volume, speed);
-				}));
+		std::shared_ptr<xxmi::core::StreamSession> play = streamed->Play(start_ms,
+				[audio](const xxmi::core::SoundStreamFormat &format) { return create_stream_voice(audio, format); });
+
+		streamed->SetVolume(volume);
+		streamed->SetSpeed(speed);
+		worker->Play(std::move(play));
 
 		return true;
+	}
+
+	float SoundSection::Speed() const
+	{
+		const std::lock_guard<std::mutex> held(lock());
+		return speed;
+	}
+
+	float SoundSection::Volume() const
+	{
+		const std::lock_guard<std::mutex> held(lock());
+		return volume;
+	}
+
+	void SoundSection::SetSpeed(const float speed)
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		this->speed = speed;
+		track.SetSpeed(speed);
+
+		if (streamed)
+			streamed->SetSpeed(speed);
+	}
+
+	void SoundSection::SetVolume(const float volume)
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		this->volume = volume;
+		track.SetVolume(volume);
+
+		if (streamed)
+			streamed->SetVolume(volume);
 	}
 
 	void SoundSection::StopStream()
@@ -664,6 +703,18 @@ namespace SoundEngine {
 		voice->Stop(0);
 		voice->FlushSourceBuffers();
 		started = false;
+	}
+
+	void Track::SetVolume(const float volume)
+	{
+		if (Live())
+			voice->SetVolume(volume);
+	}
+
+	void Track::SetSpeed(const float speed)
+	{
+		if (Live())
+			voice->SetFrequencyRatio(speed);
 	}
 
 	SoundStatus Track::Status() const
