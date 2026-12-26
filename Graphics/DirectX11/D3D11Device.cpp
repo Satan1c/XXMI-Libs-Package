@@ -2,6 +2,7 @@
 
 #include "Graphics/DirectX11/D3D11Device.h"
 
+#include <cassert>
 #include <d3d11_4.h>
 
 #include "com_ptr.hpp"
@@ -51,10 +52,10 @@ bool xxmi::d3d11::D3D11Device::check_and_upgrade_interface(REFIID riid)
 	static constexpr IID iid_lookup[] = {
 		__uuidof(ID3D11Device),  // {DB6F6DDB-AC77-4E88-8253-819DF9BBF140}
 		__uuidof(ID3D11Device1), // {A04BFB29-08EF-43D6-A49C-A9BDBDCBE686}
-		//__uuidof(ID3D11Device2), // {9D06DFFA-D1E5-4D07-83A8-1BB123F2F841}
-		//__uuidof(ID3D11Device3), // {A05C8C37-D2C6-4732-B3A0-9CE0B0DC9AE6}
-		//__uuidof(ID3D11Device4), // {8992AB71-02E6-4B8D-BA48-B056DCDA42C4}
-		//__uuidof(ID3D11Device5), // {8FFDE202-A0E7-45DF-9E01-E837801B5EA0}
+		__uuidof(ID3D11Device2), // {9D06DFFA-D1E5-4D07-83A8-1BB123F2F841}
+		__uuidof(ID3D11Device3), // {A05C8C37-D2C6-4732-B3A0-9CE0B0DC9AE6}
+		__uuidof(ID3D11Device4), // {8992AB71-02E6-4B8D-BA48-B056DCDA42C4}
+		__uuidof(ID3D11Device5), // {8FFDE202-A0E7-45DF-9E01-E837801B5EA0}
 	};
 
 	for (unsigned short version = 0; version < std::size(iid_lookup); ++version)
@@ -64,6 +65,12 @@ bool xxmi::d3d11::D3D11Device::check_and_upgrade_interface(REFIID riid)
 
 		if (version > _interface_version)
 		{
+			CriticalSectionGuard(&G->locks.mCriticalSection);
+
+			// Another thread may have upgraded while this one waited:
+			if (version <= _interface_version)
+				return true;
+
 			IUnknown* new_interface = nullptr;
 			if (FAILED(_orig->QueryInterface(riid, reinterpret_cast<void**>(&new_interface))))
 				return false;
@@ -490,10 +497,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::QueryInterface(REFIID riid, 
 		else
 		{
 			AddRef();
-			if (riid == __uuidof(ID3D11Device1))
-				*ppvObj = static_cast<ID3D11Device1*>(this);
-			else
-				*ppvObj = static_cast<ID3D11Device*>(this);
+			*ppvObj = static_cast<ID3D11Device5*>(this);
 			LogDebug("[D3D11Device]: QueryInterface(%s) -> %p (hr=0x%08X via=wrapper this=%p@%p)\n",
 				NameFromIID(riid).c_str(), *ppvObj, static_cast<unsigned int>(S_OK), this, _orig);
 		}
@@ -521,12 +525,13 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::QueryInterface(REFIID riid, 
 		return S_OK;
 	}
 
+	// The upgrade above failed, so the original does not support these either:
 	if (riid == __uuidof(ID3D11Device2) ||
 		riid == __uuidof(ID3D11Device3) ||
 		riid == __uuidof(ID3D11Device4) ||
 		riid == __uuidof(ID3D11Device5))
 	{
-		LogDebug("[D3D11Device]: QueryInterface(%s) -> NOT_IMPLEMENTED (hr=0x%08X via=blocked this=%p@%p)\n",
+		LogDebug("[D3D11Device]: QueryInterface(%s) -> NOT_SUPPORTED (hr=0x%08X via=blocked this=%p@%p)\n",
 			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_NOINTERFACE), this, _orig);
 		return E_NOINTERFACE;
 	}
@@ -890,3 +895,166 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::OpenSharedResourceByName(con
 }
 
 #pragma endregion ID3D11Device1
+
+#pragma region ID3D11Device2
+
+template <typename Context>
+void xxmi::d3d11::D3D11Device::GetImmediateContextAs(Context **ppImmediateContext)
+{
+	if (ppImmediateContext == nullptr)
+	{
+		LogInfo("  *** no return possible, nullptr input.\n");
+		return;
+	}
+
+	*ppImmediateContext = nullptr;
+
+	if (FAILED(EnsureImmediateContext()))
+	{
+		LogInfo("*** D3D11Context missing at D3D11Device::GetImmediateContextAs\n");
+		return;
+	}
+
+	// QueryInterface upgrades the wrapper, which GetImmediateContext1 does not need:
+	const HRESULT hr = mContext->QueryInterface(IID_PPV_ARGS(ppImmediateContext));
+
+	LogDebug("  returns result = %x, handle = %p\n", hr, *ppImmediateContext);
+}
+
+template <typename Context>
+HRESULT xxmi::d3d11::D3D11Device::CreateDeferredContextAs(const UINT ContextFlags, Context **ppDeferredContext)
+{
+	// Only validates the flags:
+	if (ppDeferredContext == nullptr)
+		return _orig->CreateDeferredContext1(ContextFlags, nullptr);
+
+	*ppDeferredContext = nullptr;
+
+	ID3D11DeviceContext1* context1 = nullptr;
+	HRESULT hr = CreateDeferredContext1(ContextFlags, &context1);
+	if (FAILED(hr))
+		return hr;
+
+	hr = context1->QueryInterface(IID_PPV_ARGS(ppDeferredContext));
+	context1->Release();
+
+	return hr;
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetImmediateContext2(ID3D11DeviceContext2 **ppImmediateContext)
+{
+	LogDebug("D3D11Device::GetImmediateContext2(%s@%p) called with:%p\n",
+		type_name(this), this, ppImmediateContext);
+	assert(_interface_version >= 2);
+
+	GetImmediateContextAs(ppImmediateContext);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDeferredContext2(const UINT ContextFlags, ID3D11DeviceContext2 **ppDeferredContext)
+{
+	assert(_interface_version >= 2);
+	return CreateDeferredContextAs(ContextFlags, ppDeferredContext);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetResourceTiling(ID3D11Resource *pTiledResource, UINT *pNumTilesForEntireResource, D3D11_PACKED_MIP_DESC *pPackedMipDesc, D3D11_TILE_SHAPE *pStandardTileShapeForNonPackedMips, UINT *pNumSubresourceTilings, const UINT FirstSubresourceTilingToGet, D3D11_SUBRESOURCE_TILING *pSubresourceTilingsForNonPackedMips)
+{
+	assert(_interface_version >= 2);
+	static_cast<ID3D11Device2*>(_orig)->GetResourceTiling(pTiledResource, pNumTilesForEntireResource, pPackedMipDesc,
+		pStandardTileShapeForNonPackedMips, pNumSubresourceTilings, FirstSubresourceTilingToGet, pSubresourceTilingsForNonPackedMips);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CheckMultisampleQualityLevels1(const DXGI_FORMAT Format, const UINT SampleCount, const UINT Flags, UINT *pNumQualityLevels)
+{
+	assert(_interface_version >= 2);
+	return static_cast<ID3D11Device2*>(_orig)->CheckMultisampleQualityLevels1(Format, SampleCount, Flags, pNumQualityLevels);
+}
+
+#pragma endregion ID3D11Device2
+
+#pragma region ID3D11Device3
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateRasterizerState2(const D3D11_RASTERIZER_DESC2 *pRasterizerDesc, ID3D11RasterizerState2 **ppRasterizerState)
+{
+	assert(_interface_version >= 3);
+	ID3D11Device3* const device3 = static_cast<ID3D11Device3*>(_orig);
+
+	if (!G->runtime.SCISSOR_DISABLE || !pRasterizerDesc || !pRasterizerDesc->ScissorEnable)
+		return device3->CreateRasterizerState2(pRasterizerDesc, ppRasterizerState);
+
+	LogDebug("  disabling scissor mode.\n");
+	D3D11_RASTERIZER_DESC2 newDesc = *pRasterizerDesc;
+	newDesc.ScissorEnable = FALSE;
+
+	return device3->CreateRasterizerState2(&newDesc, ppRasterizerState);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateRenderTargetView1(ID3D11Resource *pResource, const D3D11_RENDER_TARGET_VIEW_DESC1 *pDesc1, ID3D11RenderTargetView1 **ppRTView1)
+{
+	LogDebug("D3D11Device::CreateRenderTargetView1(%s@%p)\n", type_name(this), this);
+	assert(_interface_version >= 3);
+	return static_cast<ID3D11Device3*>(_orig)->CreateRenderTargetView1(pResource, pDesc1, ppRTView1);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateQuery1(const D3D11_QUERY_DESC1 *pQueryDesc1, ID3D11Query1 **ppQuery1)
+{
+	assert(_interface_version >= 3);
+	const HRESULT hr = static_cast<ID3D11Device3*>(_orig)->CreateQuery1(pQueryDesc1, ppQuery1);
+	if (G->hunting.hunting && SUCCEEDED(hr) && ppQuery1 && *ppQuery1)
+		G->resources_d3d11.mQueryTypes[*ppQuery1] = AsyncQueryType::QUERY;
+	return hr;
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::GetImmediateContext3(ID3D11DeviceContext3 **ppImmediateContext)
+{
+	LogDebug("D3D11Device::GetImmediateContext3(%s@%p) called with:%p\n",
+		type_name(this), this, ppImmediateContext);
+	assert(_interface_version >= 3);
+
+	GetImmediateContextAs(ppImmediateContext);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateDeferredContext3(const UINT ContextFlags, ID3D11DeviceContext3 **ppDeferredContext)
+{
+	assert(_interface_version >= 3);
+	return CreateDeferredContextAs(ContextFlags, ppDeferredContext);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::ReadFromSubresource(void *pDstData, const UINT DstRowPitch, const UINT DstDepthPitch, ID3D11Resource *pSrcResource, const UINT SrcSubresource, const D3D11_BOX *pSrcBox)
+{
+	assert(_interface_version >= 3);
+	static_cast<ID3D11Device3*>(_orig)->ReadFromSubresource(pDstData, DstRowPitch, DstDepthPitch, pSrcResource, SrcSubresource, pSrcBox);
+}
+
+#pragma endregion ID3D11Device3
+
+#pragma region ID3D11Device4
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::RegisterDeviceRemovedEvent(const HANDLE hEvent, DWORD *pdwCookie)
+{
+	assert(_interface_version >= 4);
+	return static_cast<ID3D11Device4*>(_orig)->RegisterDeviceRemovedEvent(hEvent, pdwCookie);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::UnregisterDeviceRemoved(const DWORD dwCookie)
+{
+	assert(_interface_version >= 4);
+	static_cast<ID3D11Device4*>(_orig)->UnregisterDeviceRemoved(dwCookie);
+}
+
+#pragma endregion ID3D11Device4
+
+#pragma region ID3D11Device5
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::OpenSharedFence(const HANDLE hFence, REFIID ReturnedInterface, void **ppFence)
+{
+	assert(_interface_version >= 5);
+	return static_cast<ID3D11Device5*>(_orig)->OpenSharedFence(hFence, ReturnedInterface, ppFence);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateFence(const UINT64 InitialValue, const D3D11_FENCE_FLAG Flags, REFIID ReturnedInterface, void **ppFence)
+{
+	assert(_interface_version >= 5);
+	return static_cast<ID3D11Device5*>(_orig)->CreateFence(InitialValue, Flags, ReturnedInterface, ppFence);
+}
+
+#pragma endregion ID3D11Device5

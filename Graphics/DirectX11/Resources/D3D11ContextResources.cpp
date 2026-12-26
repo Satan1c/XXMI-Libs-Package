@@ -1,4 +1,5 @@
-#include <d3d11_3.h>
+#include <cassert>
+#include <d3d11_4.h>
 
 #include <bit>
 #include <numeric>
@@ -712,6 +713,32 @@ static bool IsEmptyDstBox(const D3D11_BOX* box)
 	return box && (box->left >= box->right || box->top >= box->bottom || box->front >= box->back);
 }
 
+template <typename Write>
+static void write_tracked_subresource(ID3D11Resource *pDstResource, const UINT DstSubresource, const D3D11_BOX *pDstBox,
+		const void *pSrcData, const UINT SrcRowPitch, const UINT SrcDepthPitch, const Write &write)
+{
+	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
+		MarkResourceHashContaminated(pDstResource, DstSubresource, nullptr, 0, 'U', 0, 0, 0, nullptr);
+	}
+
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
+		ClearResourceRegionHashCache(pDstResource);
+
+	write();
+
+	 // Handle full subresource upload.
+	 if (pSrcData && !IsEmptyDstBox(pDstBox))
+		 UpdateTextureSubresourceState(pDstResource, DstSubresource, pDstBox == nullptr, false);
+
+	// We only update the destination resource hash when the entire subresource 0 is updated and pDstBox is nullptr.
+	// We could check if the pDstBox fills the entire resource,
+	// but if the game is using pDstBox it stands to reason that it won't always fill the entire resource,
+	// and the hashes might be less predictable.
+	// Possibly something to enable as an option in the future if there is a proven need.
+	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && pDstBox == nullptr)
+		UpdateResourceHashFromCPU(pDstResource, pSrcData, SrcRowPitch, SrcDepthPitch);
+}
+
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
 	/* [annotation] */
 	__in  ID3D11Resource *pDstResource,
@@ -726,27 +753,18 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
 	/* [annotation] */
 	__in  UINT SrcDepthPitch)
 {
-	if (G->hunting.hunting && G->resources.track_texture_updates != 2) { // Any hunting mode - want to catch hash contamination even while soft disabled
-		MarkResourceHashContaminated(pDstResource, DstSubresource, nullptr, 0, 'U', 0, 0, 0, nullptr);
-	}
+	write_tracked_subresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch, [&] {
+		_orig->UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch);
+	});
+}
 
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		ClearResourceRegionHashCache(pDstResource);
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::WriteToSubresource(ID3D11Resource *pDstResource, const UINT DstSubresource, const D3D11_BOX *pDstBox, const void *pSrcData, const UINT SrcRowPitch, const UINT SrcDepthPitch)
+{
+	assert(_interface_version >= 3);
 
-	 _orig->UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch,
-		SrcDepthPitch);
-
-	 // Handle full subresource upload.
-	 if (pSrcData && !IsEmptyDstBox(pDstBox))
-		 UpdateTextureSubresourceState(pDstResource, DstSubresource, pDstBox == nullptr, false);
-
-	// We only update the destination resource hash when the entire subresource 0 is updated and pDstBox is nullptr.
-	// We could check if the pDstBox fills the entire resource,
-	// but if the game is using pDstBox it stands to reason that it won't always fill the entire resource,
-	// and the hashes might be less predictable.
-	// Possibly something to enable as an option in the future if there is a proven need.
-	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && pDstBox == nullptr)
-		UpdateResourceHashFromCPU(pDstResource, pSrcData, SrcRowPitch, SrcDepthPitch);
+	write_tracked_subresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch, [&] {
+		static_cast<ID3D11Device3*>(_orig)->WriteToSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch);
+	});
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::GenerateMips(THIS_
@@ -842,4 +860,91 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::DiscardResource(
 		ClearResourceRegionHashCache(pResource);
 
 	_orig->DiscardResource(pResource);
+}
+
+// A tile region can span several subresources and need not fill any of them:
+// every subresource of the texture counts as partly written.
+static void MarkTextureTilesWritten(ID3D11Resource *resource)
+{
+	D3D11_RESOURCE_DIMENSION dimension;
+	resource->GetType(&dimension);
+
+	if (dimension != D3D11_RESOURCE_DIMENSION_TEXTURE2D)
+		return;
+
+	D3D11_TEXTURE2D_DESC desc;
+	static_cast<ID3D11Texture2D*>(resource)->GetDesc(&desc);
+
+	for (UINT subresource = 0; subresource < desc.MipLevels * desc.ArraySize; ++subresource)
+		UpdateTextureSubresourceState(resource, subresource, false, false);
+}
+
+// For writes and for remapped tiles, which change the contents without a write.
+static void TrackTileWrite(ID3D11Resource *resource)
+{
+	if (!resource)
+		return;
+
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
+		ClearResourceRegionHashCache(resource);
+
+	MarkTextureTilesWritten(resource);
+}
+
+static void MarkTilesContaminated(ID3D11Resource *dest, const D3D11_TILED_RESOURCE_COORDINATE *start,
+		ID3D11Resource *src, const char type)
+{
+	if (!start || !G->hunting.hunting || G->resources.track_texture_updates == 2)
+		return;
+
+	MarkResourceHashContaminated(dest, start->Subresource, src, 0, type, 0, 0, 0, nullptr);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::UpdateTileMappings(ID3D11Resource *pTiledResource, const UINT NumTiledResourceRegions, const D3D11_TILED_RESOURCE_COORDINATE *pTiledResourceRegionStartCoordinates, const D3D11_TILE_REGION_SIZE *pTiledResourceRegionSizes, ID3D11Buffer *pTilePool, const UINT NumRanges, const UINT *pRangeFlags, const UINT *pTilePoolStartOffsets, const UINT *pRangeTileCounts, const UINT Flags)
+{
+	assert(_interface_version >= 2);
+	const HRESULT hr = static_cast<ID3D11DeviceContext2*>(_orig)->UpdateTileMappings(pTiledResource, NumTiledResourceRegions,
+		pTiledResourceRegionStartCoordinates, pTiledResourceRegionSizes, pTilePool, NumRanges, pRangeFlags,
+		pTilePoolStartOffsets, pRangeTileCounts, Flags);
+
+	TrackTileWrite(pTiledResource);
+
+	return hr;
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::CopyTileMappings(ID3D11Resource *pDestTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pDestRegionStartCoordinate, ID3D11Resource *pSourceTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pSourceRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pTileRegionSize, const UINT Flags)
+{
+	assert(_interface_version >= 2);
+	const HRESULT hr = static_cast<ID3D11DeviceContext2*>(_orig)->CopyTileMappings(pDestTiledResource, pDestRegionStartCoordinate,
+		pSourceTiledResource, pSourceRegionStartCoordinate, pTileRegionSize, Flags);
+
+	TrackTileWrite(pDestTiledResource);
+
+	return hr;
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::CopyTiles(ID3D11Resource *pTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pTileRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pTileRegionSize, ID3D11Buffer *pBuffer, const UINT64 BufferStartOffsetInBytes, const UINT Flags)
+{
+	assert(_interface_version >= 2);
+	static_cast<ID3D11DeviceContext2*>(_orig)->CopyTiles(pTiledResource, pTileRegionStartCoordinate, pTileRegionSize,
+		pBuffer, BufferStartOffsetInBytes, Flags);
+
+	if (Flags & D3D11_TILE_COPY_SWIZZLED_TILED_RESOURCE_TO_LINEAR_BUFFER)
+	{
+		TrackTileWrite(pBuffer);
+		return;
+	}
+
+	MarkTilesContaminated(pTiledResource, pTileRegionStartCoordinate, pBuffer, 'S');
+	TrackTileWrite(pTiledResource);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::UpdateTiles(ID3D11Resource *pDestTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pDestTileRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pDestTileRegionSize, const void *pSourceTileData, const UINT Flags)
+{
+	assert(_interface_version >= 2);
+	static_cast<ID3D11DeviceContext2*>(_orig)->UpdateTiles(pDestTiledResource, pDestTileRegionStartCoordinate, pDestTileRegionSize,
+		pSourceTileData, Flags);
+
+	MarkTilesContaminated(pDestTiledResource, pDestTileRegionStartCoordinate, nullptr, 'U');
+	TrackTileWrite(pDestTiledResource);
 }
