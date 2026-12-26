@@ -104,6 +104,12 @@ DLL_EXPORT int UnhookLibrary(const HHOOK *hook, const HANDLE* mutex)
 DLL_EXPORT int StartProcess(LPCWSTR exe_path, LPCWSTR work_dir, LPCWSTR start_args)
 {
 	HINSTANCE result = ShellExecute(nullptr, nullptr, exe_path, start_args, work_dir, SW_SHOWNORMAL);
+
+	// ShellExecute returns 0 when it is out of memory or resources, which the caller would read as success.
+	if (!result) {
+		return ERROR_NOT_ENOUGH_MEMORY;
+	}
+
 	if (reinterpret_cast<INT_PTR>(result) <= 32) {
 		return reinterpret_cast<INT_PTR>(result);
 	}
