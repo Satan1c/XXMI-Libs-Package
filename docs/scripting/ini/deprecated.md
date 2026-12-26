@@ -2,32 +2,49 @@
 
 This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer reads, ignores, has a newer form for, or handles differently from upstream XXMI-Libs.
 
-## Removed
+## Ignored sections and keys
 
-XXMI does not read these keys. A line that is left in the file is ignored without a warning, except the `[Rendering]` keys below, which show a notice (`fix_sv_position = 0` shows none). Delete them.
+Old `d3dx.ini` and mod files still have these names. XXMI accepts them without a warning and ignores them: nothing in them runs, and the lines around them work as before.
+With `log_level = info` or `debug`, the log gets one line for each file that has any, such as `Ignored deprecated lines: [Profile], [Stereo] @ [Mods\Example.ini]`. For `d3dx.ini` the brackets at the end are empty.
+You can delete these lines. A misspelt section name still logs `Unknown section type`.
 
 | Section | Key | What it did | Use instead |
 |---|---|---|---|
+| `[Stereo]` | Whole section | 3D Vision settings. | Nothing |
+| `[Profile]` | Whole section | NVIDIA driver profile settings. | Nothing |
+| `[ConvergenceMap]` | Whole section | 3D Vision convergence settings. | Nothing |
+| `[Logging]` | `input` | Logged input key actions. | Nothing |
 | `[Logging]` | `dump_all_profiles` | Nothing. The value was never used. | Nothing |
+| `[System]` | `proxy_d3d11` | Loaded another wrapper DLL instead of the system `d3d11.dll`. | Nothing |
+| `[System]` | `load_library_redirect` | Sent `LoadLibrary` calls for `d3d11.dll` and `nvapi.dll` to the game folder. | Nothing |
+| `[System]` | `hook` | Chose the D3D11 objects to hook instead of wrap. | Nothing |
+| `[System]` | `allow_check_interface`, `allow_create_device`, `allow_platform_update` | Allowed device and interface requests that 3DMigoto refused by default. | Nothing |
 | `[Device]` | `allow_windowcommands` | Nothing. The value was never used. | Nothing |
 | `[Device]` | `filter_refresh_rate` | Nothing. The values were never used. | Nothing. `refresh_rate` is a separate setting, not a replacement. |
+| `[Device]` | `force_stereo` | Forced 3D Vision on. | Nothing |
+| `[Device]` | `upscaling`, `upscale_mode`, `cursor_upscaling_bypass` | Upscaled the game to another resolution. | Nothing |
+| `[Rendering]` | `stereo_params` | Set the register of the `StereoParams` texture. | Nothing |
+| `[Rendering]` | `storage_directory` | Set an output folder of the old `d3dcompiler` wrapper DLL. | Nothing |
+| `[Rendering]` | `fix_sv_position`, `fix_InvTransform`, `fix_ObjectPosition1`, `fix_ObjectPosition1Multiplier`, `fix_ObjectPosition2`, `fix_ObjectPosition2Multiplier`, `fix_MatrixOperand1`, `fix_MatrixOperand1Multiplier` | Changed decompiled shaders for 3D Vision stereo. | Nothing |
+| `[Hunting]` | `mark_snapshot` | Took a screenshot when a shader was marked. | `mono_snapshot` in `marking_actions` |
+| `[Hunting]` | `take_screenshot` | Bound a key that took a 3D Vision screenshot. | Nothing |
 | `[Hunting]` | `tune_enable` | Nothing. The value was never used. | Nothing |
 | `[Hunting]` | `tune_step` | Set the step for the tune keys below. | Nothing |
-| `[Hunting]` | `tune1_up`, `tune1_down` to `tune4_up`, `tune4_down` | Changed a number and logged it. Nothing else read the number. | Nothing |
-| `[Rendering]` | `fix_sv_position`, `fix_InvTransform`, `fix_ObjectPosition1`, `fix_ObjectPosition1Multiplier`, `fix_ObjectPosition2`, `fix_ObjectPosition2Multiplier`, `fix_MatrixOperand1`, `fix_MatrixOperand1Multiplier` | Changed decompiled shaders for 3D Vision stereo. | Nothing |
+| `[Hunting]` | `tune1_up`, `tune1_down`, `tune2_up`, `tune2_down`, `tune3_up`, `tune3_down`, `tune4_up`, `tune4_down` | Changed a number and logged it. Nothing else read the number. | Nothing |
+| `[Key*]`, `[Preset*]` and command lists | `separation`, `convergence` | Set the 3D Vision separation and convergence. | Nothing |
+| `[TextureOverride*]` | `StereoMode` | Set the 3D Vision mode of a texture. | Nothing |
+| `[Resource*]` | `mode` | Set whether a custom resource was mono or stereo. | Nothing |
 
-## Accepted but ignored
+Other 3D Vision commands in a command list, such as `direct_mode_eye`, still log `Unrecognised entry`, because the rest of the list may depend on them.
 
-These lines have no effect. The rows other than the first load without a warning. This was already so in upstream XXMI-Libs.
+## Accepted values without effect
+
+These words and values load without a warning and have no effect. This was already so in upstream XXMI-Libs.
 
 | Where | Line | Notes |
 |---|---|---|
-| Whole section | `[Stereo]`, `[Profile]`, `[ConvergenceMap]` | Logs `Unknown section type`. No key in these sections is read. |
 | Expressions | `sli`, `stereo_active`, `stereo_available` | Always `0`. A condition that needs one of them is never true. |
 | `[Hunting]` | `marking_mode = mono` | The selected shader is not highlighted. Use `skip`, `pink` or `original`. |
-| `[Hunting]` | `mark_snapshot` | Use `mono_snapshot` in `marking_actions`. |
-| `[Hunting]` | `take_screenshot` | No key is bound. |
-| `[Rendering]` | `storage_directory` | Nothing is written there. |
 | Resource copy | `mono` option | The copy works as it does without the option. |
 | `analyse_options` | `mono` | Frame analysis always dumps in mono. |
 | `analyse_options` | `log` | The log is always written. |

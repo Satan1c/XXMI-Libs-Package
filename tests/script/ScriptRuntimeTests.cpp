@@ -115,6 +115,7 @@ void TestIniParsing()
 		.is_regular_section = IsSettings,
 		.allow_lines_without_equals = IsCommandList,
 		.allow_duplicate_key = [](const wchar_t *, const wchar_t *) { return false; },
+		.get_deprecated_name = [](const wchar_t *, const wchar_t *, std::wstring *) { return false; },
 		.parse_preamble = [](std::wstring *line, std::wstring *source) {
 			if (*line == L"condition = 0")
 				return false;
@@ -122,6 +123,7 @@ void TestIniParsing()
 				*source = L"renamed";
 			return true;
 		},
+		.log_info = [](const std::wstring &) {},
 		.warn = [](const std::wstring &message) { warnings.push_back(message); },
 	};
 

@@ -33,4 +33,5 @@ Every section type that the INI parser registers. The section name decides which
 | `Include` | Prefix | Lists more INI files to read | [File structure](file-structure.md) |
 | `Hunting`, `Logging`, `System`, `Input`, `Device`, `Rendering`, `Loader` | Exact | Global settings | [Global Settings](../../../common/settings/README.md) |
 
+`[Stereo]`, `[Profile]` and `[ConvergenceMap]` are deprecated: they are accepted and ignored. See [Deprecated](../deprecated.md#ignored-sections-and-keys).
 Any other section name logs an `Unknown section type` warning.
