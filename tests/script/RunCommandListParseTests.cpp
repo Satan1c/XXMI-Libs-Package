@@ -65,7 +65,7 @@ static void TestCopyBetweenLists()
 	EXPECT_TRUE(env.warnings.empty());
 }
 
-static void TestNullAndOptionOnlySourcesCopyNothing()
+static void TestOnlyNullCopiesNothing()
 {
 	RecordingParseEnvironment env;
 	RecordingCommandFactory factory;
@@ -75,11 +75,14 @@ static void TestNullAndOptionOnlySourcesCopyNothing()
 	EXPECT_TRUE(ParseCopyCommandListCommand(section, L"commandlistdst", L"null", &ini_namespace, lists.Targets(), env, factory));
 	EXPECT_TRUE(factory.command_list_copies[0].src == nullptr);
 
-	EXPECT_TRUE(ParseCopyCommandListCommand(section, L"commandlistdst", L"ref other", &ini_namespace, lists.Targets(), env, factory));
+	EXPECT_TRUE(ParseCopyCommandListCommand(section, L"commandlistdst", L"ref null", &ini_namespace, lists.Targets(), env, factory));
 	EXPECT_TRUE(factory.command_list_copies[1].src == nullptr);
 	EXPECT_TRUE(env.warnings.empty());
 
-	EXPECT_TRUE(!ParseCopyCommandListCommand(section, L"commandlistdst", L"", &ini_namespace, lists.Targets(), env, factory));
+	for (const wchar_t *source : { L"", L"ref", L"other", L"ref other", L"nullify" })
+		EXPECT_TRUE(!ParseCopyCommandListCommand(section, L"commandlistdst", source, &ini_namespace, lists.Targets(), env, factory));
+
+	EXPECT_EQ(factory.command_list_copies.size(), 2u);
 }
 
 static void TestInvalidSourceOptionsWarn()
@@ -136,7 +139,7 @@ int main()
 	TestRunLooksUpTheListCaseInsensitively();
 	TestNamespacedListWins();
 	TestCopyBetweenLists();
-	TestNullAndOptionOnlySourcesCopyNothing();
+	TestOnlyNullCopiesNothing();
 	TestInvalidSourceOptionsWarn();
 	TestUnknownListsAreRejected();
 	TestForeignNamespaceMustBeEmpty();

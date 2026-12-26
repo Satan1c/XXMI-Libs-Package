@@ -510,19 +510,11 @@ namespace xxmi {
 
 namespace {
 
-bool StartsWith(const std::wstring &value, const wchar_t *prefix)
-{
-	return value.rfind(prefix, 0) == 0;
-}
-
-// A source that names no command list copies nothing, like "null" does.
+// False when the source is neither a command list nor "null", which stands for no commands.
 bool ReadCopySource(const wchar_t *section, const wchar_t *key, const std::wstring &value, const std::wstring *ini_namespace,
 		ParseEnvironment &environment, ExplicitCommandListSection **src)
 {
 	*src = nullptr;
-
-	if (StartsWith(value, L"null"))
-		return true;
 
 	OptionPrefix<ResourceCopyOptions> prefix = ParseOptionPrefix(ResourceCopyOptionNames, value);
 
@@ -533,7 +525,7 @@ bool ReadCopySource(const wchar_t *section, const wchar_t *key, const std::wstri
 	if (!prefix.rest)
 		return false;
 
-	if (!StartsWith(*prefix.rest, L"commandlist"))
+	if (*prefix.rest == L"null")
 		return true;
 
 	*src = FindExplicitCommandList(environment, *prefix.rest, ini_namespace);
