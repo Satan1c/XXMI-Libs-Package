@@ -544,12 +544,15 @@ bool ParseResetPerFrameLimitsCommand(const wchar_t *section, const wchar_t *key,
 {
 	auto command = std::make_unique<ResetPerFrameLimitsCommand>();
 
-	if (StartsWith(value, L"resource") && !ResolveResourceCounter(value, ini_namespace, environment, *command))
+	if (StartsWith(value, L"resource")) {
+		if (!ResolveResourceCounter(value, ini_namespace, environment, *command))
+			return false;
+	} else if (StartsWith(value, L"customshader") || StartsWith(value, L"builtincustomshader")) {
+		if (!ResolveShaderCounter(value, ini_namespace, environment, *command))
+			return false;
+	} else {
 		return false;
-
-	if ((StartsWith(value, L"customshader") || StartsWith(value, L"builtincustomshader"))
-			&& !ResolveShaderCounter(value, ini_namespace, environment, *command))
-		return false;
+	}
 
 	return AddCommandToList(environment, std::move(command), PreListDefault(lists), section, key, &value);
 }
