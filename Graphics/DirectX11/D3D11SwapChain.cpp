@@ -570,7 +570,8 @@ void xxmi::d3d11::D3D11SwapChain::on_present(const UINT flags, [[maybe_unused]] 
 		if (G->hunting.hunting == HUNTING_MODE_ENABLED)
 			update_hunting_selection(mDevice);
 
-		if (G->resources.track_region_hashes) {
+		// ->HashRegion() and ->SpatialHash() fill these caches without track_region_hashes too.
+		{
 			CriticalSectionGuard(&G->locks.mCriticalSection);
 			ClearRegionHashesGlobalCache();
 		}
