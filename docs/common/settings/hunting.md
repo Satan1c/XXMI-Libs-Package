@@ -12,17 +12,16 @@ A reload applies the keys on this page only when `hunting` is `1` or `2`. With `
 | `repeat_rate` | integer | `8` | `6` | Auto-repeat rate for the next and previous keys, from `0` (off) to `1000`. A negative value uses `1`; above `1000` uses `1000`. Both log a warning. |
 | `monitor_performance_interval` | float, seconds | `1.0` | `2.0` | How often the performance monitor updates. |
 | `verbose_overlay` | bool | `false` | `1` | Shows more hunting details on the overlay. |
-| `dump_mips` | bool | `true` | not in sample | Includes the mip chain in `.dds` dumps. `0` writes only the top mip and the first array slice. |
+| `dump_mips` | bool | `true` | commented out | Includes the mip chain in `.dds` dumps. `0` writes only the top mip and the first array slice. |
 | `marking_mode` | `skip`, `original`, `pink` | none | `skip` | How draws that use the selected shader, buffer or render target are highlighted. `skip` does not draw them, `original` draws them with the unpatched shader, `pink` draws them in pink and skips compute shaders. `mono` has no effect. Unset highlights nothing. |
 | `next_marking_mode` | key binding | none | `no_modifiers VK_DECIMAL VK_NUMPAD0` | Cycles through the marking modes `skip`, `original` and `pink`. Works only while hunting is on. |
 | `marking_actions` | space-separated list | `clipboard hlsl` | `clipboard hlsl asm regex` | Actions taken when a shader, buffer or render target is marked. `mono_snapshot` saves the back buffer as a `.jpg` in `override_directory`; `snapshot_if_pink` limits it to `marking_mode = pink`. All values are listed in [hunting.md](../hunting.md#marking). |
 | `analyse_options` | frame analysis option names | none | commented out | Options for frame analysis. See [frame-analysis.md](../frame-analysis.md). |
 | `overlay_buffer_hash_lifetime` | integer, frames | `-1` | `-1` | How many frames a buffer hash can go unseen before hunting drops it from the visited vertex and index buffer sets. Any negative value turns this tracking off, except when `track_region_hashes` is on, where it is read as `0`. |
-| `take_screenshot` | key binding | none | `no_modifiers VK_SNAPSHOT` | Nothing in this repo reads this key. |
 
 ### Key bindings
 
-These keys bind a key to an action. The sample file sets them all except `kill_deferred`. A key that is not set is not bound.
+These keys bind a key to an action. The sample file sets them all except `kill_deferred`, which is commented out. A key that is not set is not bound.
 The syntax is described in [key-bindings.md](../key-bindings.md).
 
 | Key | Action |
@@ -89,7 +88,6 @@ marking_actions = clipboard hlsl
 ## No effect or deprecated
 
 - `marking_mode = mono` has no effect.
-- `take_screenshot` is not read by this repo.
 - `mark_snapshot` is replaced by the `mono_snapshot` value of `marking_actions`.
 - Other removed keys are listed in [deprecated.md](../../scripting/ini/deprecated.md).
 

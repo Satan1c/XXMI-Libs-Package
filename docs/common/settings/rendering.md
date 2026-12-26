@@ -1,7 +1,7 @@
 # Rendering settings
 
 These keys are in the `[Rendering]` section.
-The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` marks keys the file does not set.
+The Sample column shows the value in the sample `d3dx.ini`, and `commented out` marks keys the file does not set.
 
 ## Shader and texture hashing
 
@@ -9,8 +9,8 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 |-----|--------|---------|--------|--------|--------|
 | `shader_hash` | `3dmigoto`, `embedded`, `bytecode` | `3dmigoto` | `3dmigoto` | Hash method used to name shaders. | New shaders only |
 | `texture_hash` | integer | `0` | `0` | Non-zero selects the accurate texture data hash. | New textures only |
-| `dhash_mip_size` | integer, pixels | `256` | not in sample | Minimum length of the shorter side of the mip used for the dHash. `0` uses the largest mip with uploaded data. A non-zero value picks the smallest mip that still meets the size, with mip 0 as the fallback. The value is not clamped. Only `Texture2D` resources with one array slice and no MSAA have a dHash. | New dHashes only |
-| `dhash_allow_rehash` | bool | `false` | not in sample | Recalculates a dHash after the texture changes. Without it, a texture changed after hashing has no dHash. | Yes |
+| `dhash_mip_size` | integer, pixels | `256` | commented out | Minimum length of the shorter side of the mip used for the dHash. `0` uses the largest mip with uploaded data. A non-zero value picks the smallest mip that still meets the size, with mip 0 as the fallback. The value is not clamped. Only `Texture2D` resources with one array slice and no MSAA have a dHash. | New dHashes only |
+| `dhash_allow_rehash` | bool | `false` | commented out | Recalculates a dHash after the texture changes. Without it, a texture changed after hashing has no dHash. | Yes |
 | `recursive_include` | bool or `-1` | `false` | `1` | How `#include` files are found for ShaderFixes HLSL and custom shaders. `1` looks only next to the including file. `0` looks next to the main shader file, then in the game's working directory. `-1` uses the standard D3D include handler; with it, a change in an include file does not renew a cached shader. | Yes |
 | `track_region_hashes` | bool | `false` | `0` | Matches a `[TextureOverride]` hash with the part of a vertex or index buffer that a draw uses. Adds vertex and index buffers, and the buffer types that the loaded INI files hash or store from, to `cache_resource_data`. See [resource-data-cache.md](../../graphics/dx11/resource-data-cache.md#track-region-hashes). | Yes |
 | `track_texture_updates` | `0`, `1`, `2` | `0` | `0` | `1` updates a texture hash when the game replaces the first mip. `2` turns off hash contamination tracking, which otherwise runs even when `hunting` is `0`. | Yes |
@@ -55,7 +55,7 @@ The [deprecated](../../scripting/ini/deprecated.md#old-forms-that-still-work) `d
 | `export_hlsl` | `0` to `3` | `0` | `0` | `0` is off. `1` writes the decompiled HLSL to `cache_directory` as `<hash>-<type>_replace.txt`. `2` also adds the original ASM to that file as comments. `3` also adds the recompiled ASM. With a log file open, compile errors are also written to the file as comments. Shaders that ShaderFixes already replaces, that are already exported, or that have a `<hash>-<type>_bad.txt` in `override_directory` are skipped. | New shaders only |
 | `export_fixed` | bool | `false` | `0` | Writes shaders patched by ShaderRegex to `cache_directory` as assembly, `<hash>-<type>_regex.txt`. With `export_hlsl = 0` and `recompile_all_vs` on, shaders fixed by the decompiler are written to `override_directory` as HLSL, `<hash>-<type>_replace.txt`. | New shaders only |
 | `export_shaders` | bool | `false` | `0` | Writes each shader's disassembly to `cache_directory` as `<hash>-<type>.txt` when the shader is created. Not limited to replaced shaders. | New shaders only |
-| `export_binary` | bool | `false` | not in sample | Writes each shader's original bytecode to `cache_directory` as `<hash>-<type>.bin`. If the content differs from an existing file, the name gets an `_N` suffix. | New shaders only |
+| `export_binary` | bool | `false` | commented out | Writes each shader's original bytecode to `cache_directory` as `<hash>-<type>.bin`. If the content differs from an existing file, the name gets an `_N` suffix. | New shaders only |
 | `dump_usage` | bool | `false` | `0` | Records shader usage while hunting is on. Writes `ShaderUsage.txt` to the install directory each time something is marked, and to the analysis folder when a frame analysis ends. Adds overhead per draw. See [Frame analysis](../frame-analysis.md). | Yes |
 
 ## Decompiler fixes

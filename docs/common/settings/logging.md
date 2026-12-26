@@ -12,7 +12,7 @@ These keys are in the `[Logging]` section. The log levels are described in [logg
 | `debug_locks` | bool | `false` | `0` | Enables lock dependency checks. | Enables only |
 | `force_cpu_affinity` | bool | `false` | `0` | Sets the process CPU affinity to CPU 0. | Stays set once applied |
 | `crash` | integer | `0` | `0` | `0` is off. Any other value installs the crash handler, which writes a `3DM-YYYYMMDDHHMMSS.dmp` minidump to the working directory of the game. `2` opens an interactive handler. | Changes the level. Cannot turn off |
-| `waitfordebugger` | integer | `0` | not in sample | Waits for a debugger to attach when above `0`. `1` or more waits. Above `1` breaks into the debugger. | Waits again |
+| `waitfordebugger` | integer | `0` | commented out | Waits for a debugger to attach when above `0`. `1` or more waits. Above `1` breaks into the debugger. | Waits again |
 
 `calls`, `debug`, `force_cpu_affinity`, `waitfordebugger`, `crash`, `debug_locks` and `show_warnings` work only in `d3dx.ini`. In an included file they give a warning.
 
