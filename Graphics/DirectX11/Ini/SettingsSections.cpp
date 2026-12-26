@@ -303,11 +303,16 @@ static uint32_t read_zrepair_depth_texture_hash()
 	const wchar_t *key = L"fix_ZRepair_DepthTextureHash";
 	wchar_t setting[MAX_PATH];
 	uint32_t hash = 0;
+	int length = 0;
 
 	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
 		return 0;
 
-	if (xxmi::ScanNumbers(setting, L"%8x", &hash) != 1) {
+	// The scan width counts a 0x prefix, which must not take the place of two digits.
+	const bool has_prefix = !_wcsnicmp(setting, L"0x", 2);
+	const wchar_t *const format = has_prefix ? L"%10x%n" : L"%8x%n";
+
+	if (xxmi::ScanNumbers(setting, format, &hash, &length) != 1 || setting[length] != L'\0') {
 		IniWarningW(L"Unrecognised %ls=%ls, expected a texture hash\n", key, setting);
 		return 0;
 	}
