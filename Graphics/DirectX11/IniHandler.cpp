@@ -683,9 +683,9 @@ static void ShowUnknownSettingsNotification()
 
 	const wchar_t* cleanup_message = G->config.clear_unknown_settings
 		? L" Unknown settings clean-up will remove them from d3dx_user.ini on next config reload\n"
-		L" To disable unknown settings clean-up, set \"clear_unknown_settings = 0\" inside d3dx.ini and restart the game\n"
+		L" To disable unknown settings clean-up, set \"clear_unknown_settings = 0\" inside d3dx.ini and reload the config\n"
 		: L" Unknown settings clean-up is disabled, so they will stay in d3dx_user.ini\n"
-		L" To enable unknown settings clean-up, set \"clear_unknown_settings = 1\" inside d3dx.ini and restart the game\n";
+		L" To enable unknown settings clean-up, set \"clear_unknown_settings = 1\" inside d3dx.ini and reload the config\n";
 
 	LogOverlayW(LOG_WARNING,
 		L"NOTICE: Detected %d unknown user settings in d3dx_user.ini\n"
