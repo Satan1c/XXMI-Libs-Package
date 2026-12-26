@@ -10,11 +10,11 @@
 #include <atomic>
 #include <cassert>
 #include <mutex>
+#include <optional>
 #include "Core/Values.h"
 #include "Graphics/DirectX11/Commands/SoundCommands.h"
 #include "Script/Commands/TargetParse.h"
 #include <algorithm>
-#include <cmath>
 #include <string_view>
 
 static void UpdateWindowInfo(CommandListState *state)
@@ -385,13 +385,94 @@ const xxmi::OperandRegistry *GetExpressionOperands(const char *caller)
 
 using namespace xxmi;
 
+static std::optional<UINT> render_target_mip_slice(ID3D11RenderTargetView *view)
+{
+	D3D11_RENDER_TARGET_VIEW_DESC desc;
+	view->GetDesc(&desc);
+
+	switch (desc.ViewDimension) {
+	case D3D11_RTV_DIMENSION_TEXTURE1D:
+		return desc.Texture1D.MipSlice;
+	case D3D11_RTV_DIMENSION_TEXTURE1DARRAY:
+		return desc.Texture1DArray.MipSlice;
+	case D3D11_RTV_DIMENSION_TEXTURE2D:
+		return desc.Texture2D.MipSlice;
+	case D3D11_RTV_DIMENSION_TEXTURE2DARRAY:
+		return desc.Texture2DArray.MipSlice;
+	case D3D11_RTV_DIMENSION_TEXTURE2DMS:
+	case D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY:
+		return 0;
+	case D3D11_RTV_DIMENSION_TEXTURE3D:
+		return desc.Texture3D.MipSlice;
+	default:
+		return std::nullopt;
+	}
+}
+
+struct TextureSize {
+	UINT width;
+	UINT height;
+};
+
+template <typename Texture, typename Desc>
+static Desc texture_desc(ID3D11Resource *resource)
+{
+	Desc desc;
+	static_cast<Texture *>(resource)->GetDesc(&desc);
+
+	return desc;
+}
+
+static std::optional<TextureSize> top_mip_size(ID3D11Resource *resource)
+{
+	D3D11_RESOURCE_DIMENSION dimension;
+	resource->GetType(&dimension);
+
+	switch (dimension) {
+	case D3D11_RESOURCE_DIMENSION_TEXTURE1D: {
+		const auto desc = texture_desc<ID3D11Texture1D, D3D11_TEXTURE1D_DESC>(resource);
+		return TextureSize{desc.Width, 1};
+	}
+	case D3D11_RESOURCE_DIMENSION_TEXTURE2D: {
+		const auto desc = texture_desc<ID3D11Texture2D, D3D11_TEXTURE2D_DESC>(resource);
+		return TextureSize{desc.Width, desc.Height};
+	}
+	case D3D11_RESOURCE_DIMENSION_TEXTURE3D: {
+		const auto desc = texture_desc<ID3D11Texture3D, D3D11_TEXTURE3D_DESC>(resource);
+		return TextureSize{desc.Width, desc.Height};
+	}
+	default:
+		return std::nullopt;
+	}
+}
+
+static float mip_extent(const UINT size, const UINT mip_slice)
+{
+	return static_cast<float>(std::max(1u, size >> mip_slice));
+}
+
+static void set_rt_size(CommandListState *state, ID3D11RenderTargetView *view)
+{
+	const std::optional<UINT> mip_slice = render_target_mip_slice(view);
+	if (!mip_slice)
+		return;
+
+	ID3D11Resource *res = nullptr;
+	view->GetResource(&res);
+	if (!res)
+		return;
+
+	if (const std::optional<TextureSize> size = top_mip_size(res)) {
+		state->rt_width = mip_extent(size->width, *mip_slice);
+		state->rt_height = mip_extent(size->height, *mip_slice);
+	}
+
+	res->Release();
+}
+
 void ProcessParamRTSize(CommandListState *state)
 {
-	D3D11_RENDER_TARGET_VIEW_DESC view_desc;
-	D3D11_TEXTURE2D_DESC res_desc;
 	ID3D11RenderTargetView *view = nullptr;
-	ID3D11Resource *res = nullptr;
-	ID3D11Texture2D *tex = nullptr;
 
 	if (state->rt_width != -1)
 		return;
@@ -402,24 +483,8 @@ void ProcessParamRTSize(CommandListState *state)
 
 	view->AddRef();
 
-	view->GetDesc(&view_desc);
+	set_rt_size(state, view);
 
-	if (view_desc.ViewDimension != D3D11_RTV_DIMENSION_TEXTURE2D &&
-	    view_desc.ViewDimension != D3D11_RTV_DIMENSION_TEXTURE2DMS)
-		goto out_release_view;
-
-	view->GetResource(&res);
-	if (!res)
-		goto out_release_view;
-
-	tex = static_cast<ID3D11Texture2D *>(res);
-	tex->GetDesc(&res_desc);
-
-	state->rt_width = static_cast<float>(res_desc.Width);
-	state->rt_height = static_cast<float>(res_desc.Height);
-
-	tex->Release();
-out_release_view:
 	view->Release();
 }
 
@@ -746,7 +811,7 @@ float read_call_info(const CommandListState &state, uint32_t DrawMetadata::*memb
 
 enum class CursorAxis { X, Y };
 
-// The cursor as a fraction of the window, from the window position or else the screen position.
+// The cursor as a fraction of the window: UpdateCursorInfo leaves the screen position in cursor_window_coords without a window.
 float read_cursor_fraction(CommandListState &state, const CursorAxis axis)
 {
 	UpdateCursorInfo(&state);
@@ -754,16 +819,11 @@ float read_cursor_fraction(CommandListState &state, const CursorAxis axis)
 	const bool is_x = axis == CursorAxis::X;
 	const float window_size = is_x ? HeuristicGetWindowWidth(&state) : HeuristicGetWindowHeight(&state);
 	const LONG window_position = is_x ? state.cursor_window_coords.x : state.cursor_window_coords.y;
-	const LONG screen_position = is_x ? state.cursor_info.ptScreenPos.x : state.cursor_info.ptScreenPos.y;
 
-	for (const LONG position : {window_position, screen_position}) {
-		const float fraction = static_cast<float>(position) / window_size;
-		if (std::abs(fraction) > 0.000001)
-			return fraction;
-	}
+	if (window_size <= 0)
+		return 0;
 
-	// All methods failed, return zero
-	return 0;
+	return static_cast<float>(window_position) / window_size;
 }
 
 class ScissorOperand final : public D3D11StateOperand<ScissorOperand> {
