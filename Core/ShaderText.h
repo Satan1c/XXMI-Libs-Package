@@ -106,6 +106,23 @@ inline ShaderStage shader_stage_from_dxbc_type(const uint32_t type)
 
 } // namespace xxmi::core
 
+namespace xxmi::core {
+
+// True for the form get_shader_model_from_bytecode() builds, e.g. ps_5_0.
+inline bool is_shader_model(const std::string_view model)
+{
+	const auto is_digit = [](const char c) { return c >= '0' && c <= '9'; };
+
+	if (model.size() != 6 || model[2] != '_' || !is_digit(model[3]) || model[4] != '_' || !is_digit(model[5]))
+		return false;
+
+	return std::ranges::any_of(shader_stage_info, [model](const ShaderStageInfo &stage) {
+		return model.starts_with(stage.model_prefix);
+	});
+}
+
+} // namespace xxmi::core
+
 // Index of the file names in the ShaderFixes directory:
 // shader creation skips file system probes for shaders with no replacement.
 

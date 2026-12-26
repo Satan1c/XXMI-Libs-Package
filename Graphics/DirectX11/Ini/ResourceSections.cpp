@@ -302,8 +302,10 @@ static std::vector<std::string> split_string(const std::string *str, char sep)
 	std::string token;
 	std::vector<std::string> list;
 
-	while (std::getline(tokens, token, sep))
-		list.push_back(token);
+	while (std::getline(tokens, token, sep)) {
+		if (!token.empty())
+			list.push_back(token);
+	}
 
 	return list;
 }
@@ -348,7 +350,11 @@ static bool parse_shader_regex_section_main(const std::wstring *section_id, Shad
 		IniWarningW(L"RegEx section missing shader_model\n - [%ls]\n", section_id->c_str());
 		return false;
 	}
+	std::transform(setting.begin(), setting.end(), setting.begin(),
+			[](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
 	regex_group->shader_models = vec_to_set(split_string(&setting, ' '));
+	if (!std::ranges::all_of(regex_group->shader_models, xxmi::core::is_shader_model))
+		IniWarningW(L"Unknown shader model in shader_model=%S, expected names like ps_5_0 with spaces between them\n - [%ls]\n", setting.c_str(), section_id->c_str());
 
 	if (GetIniStringAndLog(section_id->c_str(), L"temps", nullptr, &setting))
 		regex_group->temp_regs = vec_to_set(split_string(&setting, ' '));
