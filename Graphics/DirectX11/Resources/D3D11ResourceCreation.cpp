@@ -17,14 +17,16 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateUnorderedAccessView(ID
 			for (unsigned i = 0; i < matches.size(); i++) {
 				textureOverride = matches[i];
 				if (textureOverride->override_num_elements > override_num_elements) {
-					override_num_elements = textureOverride->override_num_elements - pDesc->Buffer.FirstElement;
+					override_num_elements = textureOverride->override_num_elements;
 				}
 			}
 
-			if (override_num_elements != -1 && pDesc->Buffer.NumElements < static_cast<UINT>(override_num_elements)) {
+			const UINT num_elements = xxmi::resized_view_elements(override_num_elements, pDesc->Buffer.FirstElement, pDesc->Buffer.NumElements);
+
+			if (num_elements != pDesc->Buffer.NumElements) {
 				D3D11_UNORDERED_ACCESS_VIEW_DESC pNewDesc = *pDesc;
-				pNewDesc.Buffer.NumElements = override_num_elements;
-				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, override_num_elements);
+				pNewDesc.Buffer.NumElements = num_elements;
+				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, num_elements);
 				return _orig->CreateUnorderedAccessView(pResource, &pNewDesc, ppUAView);
 			}
 		}
