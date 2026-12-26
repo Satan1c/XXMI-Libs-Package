@@ -135,6 +135,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHashOverride.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderIncludeFiles.cpp" />
     <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp" />
     <ClCompile Include="..\..\Script\Commands\ArgumentReader.cpp" />
     <ClCompile Include="..\..\Script\Commands\ExpressionParse.cpp" />
@@ -176,6 +177,7 @@
     <ClCompile Include="..\..\Core\Hash.cpp" />
     <ClCompile Include="..\..\Core\PoolIndex.cpp" />
     <ClCompile Include="..\..\Core\ShaderCacheFormat.cpp" />
+    <ClCompile Include="..\..\Core\ShaderIncludeList.cpp" />
     <ClCompile Include="..\..\Core\Threading\Threading.cpp" />
     <ClCompile Include="..\..\Core\Threading\BackgroundJobLog.cpp" />
     <ClCompile Include="..\..\Core\Commands\ScriptCommands.cpp" />
@@ -280,6 +282,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderIncludeFiles.h" />
     <ClInclude Include="..\..\Core\DecompilerSettings.h" />
     <ClInclude Include="Os\vkeys.h" />
     <ClInclude Include="..\..\Script\Commands\CommandRegistry.h" />
@@ -316,6 +319,7 @@
     <ClInclude Include="..\..\Core\ShaderText.h" />
     <ClInclude Include="..\..\Core\Text.h" />
     <ClInclude Include="..\..\Core\ShaderCacheFormat.h" />
+    <ClInclude Include="..\..\Core\ShaderIncludeList.h" />
     <ClInclude Include="..\..\Platform\Windows\Profiling\ScopedPhaseTimer.h" />
     <ClInclude Include="..\..\Core\State\CoreState.h" />
     <ClInclude Include="..\..\Core\PoolIndex.h" />

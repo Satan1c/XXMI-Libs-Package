@@ -14,6 +14,7 @@
 #include "DirectXMath.h"
 #include "Graphics/DirectX11/util.h"
 #include "HLSLDecompiler/DecompileHLSL.h"
+#include "Core/ShaderIncludeList.h"
 #include "Core/State/CoreState.h"
 #include "Core/Overrides/Overrides.h"
 #include "Graphics/DirectX11/Resources/ResourceHash.h"
@@ -42,6 +43,10 @@ struct ShaderSource
 
 	// An HLSL and an ASM file can have the same write time, so the time alone does not tell which one is live:
 	bool hlsl = false;
+
+	// Empty also when the included files are not known:
+	// caches from earlier versions and the standard include handler do not list them.
+	xxmi::core::ShaderIncludeList includes;
 };
 
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every

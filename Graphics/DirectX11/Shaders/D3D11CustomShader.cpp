@@ -4,6 +4,7 @@
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/util.h"
+#include "Graphics/DirectX11/Shaders/ShaderIncludeFiles.h"
 #include "Core/Text.h"
 #include "Core/ShaderText.h"
 
@@ -91,6 +92,7 @@ CustomShader::~CustomShader()
 static bool load_cached_shader(FILETIME hlsl_timestamp, const wchar_t *cache_path, ID3DBlob **ppBytecode)
 {
 	FILETIME cache_timestamp;
+	xxmi::core::ShaderIncludeList includes;
 	HANDLE f_cache;
 	DWORD filesize, readsize;
 
@@ -99,7 +101,8 @@ static bool load_cached_shader(FILETIME hlsl_timestamp, const wchar_t *cache_pat
 		return false;
 
 	if (!GetFileTime(f_cache, nullptr, nullptr, &cache_timestamp)
-	 || CompareFileTime(&hlsl_timestamp, &cache_timestamp)) {
+	 || CompareFileTime(&hlsl_timestamp, &cache_timestamp)
+	 || !CachedShaderIncludesUnchanged(cache_path, &includes)) {
 		LogInfo("    Discarding stale cached shader: %S\n", cache_path);
 		goto err_close;
 	}
@@ -192,6 +195,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	ID3DBlob *pErrorMsgs = nullptr;
 	const D3D_SHADER_MACRO *macros = nullptr;
 	FILETIME timestamp;
+	xxmi::core::ShaderIncludeList includes;
 
 	LogInfo("  %cs=%S\n", type, filename);
 
@@ -281,14 +285,13 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 
 	// Pass the real filename and use the standard include handler,
 	// so that #include will work with a relative path from the shader itself.
-	// Later we could add a custom include handler to track dependencies,
-	// so that we can make reloading work better when using includes:
 	apath = ShaderSourceName(wpath);
 	{
 		MigotoIncludeHandler include_handler(apath.c_str());
 		hr = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), macros,
 			G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, static_cast<UINT>(compile_flags), 0, ppBytecode, &pErrorMsgs);
+		includes = include_handler.files();
 	}
 
 	if (pErrorMsgs) {
@@ -314,7 +317,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			fwrite((*ppBytecode)->GetBufferPointer(), 1, (*ppBytecode)->GetBufferSize(), fw);
 			fclose(fw);
 
-			set_file_last_write_time(cache_path.c_str(), &timestamp);
+			ValidateCachedShader(cache_path.c_str(), &timestamp, includes);
 		} else
 			LogInfo("    Error writing compiled shader to %S\n", cache_path.c_str());
 	}

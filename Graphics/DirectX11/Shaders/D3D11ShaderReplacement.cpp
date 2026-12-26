@@ -15,6 +15,7 @@
 #include "D3D_Shaders/stdafx.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 #include "Graphics/DirectX11/Shaders/ShaderCache.h"
+#include "Graphics/DirectX11/Shaders/ShaderIncludeFiles.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 
 // For any given vertex or pixel shader from the ShaderFixes folder,
@@ -125,7 +126,7 @@ static bool GetFileLastWriteTime(const wchar_t *path, FILETIME *ftWrite)
 	return true;
 }
 
-static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETIME &pTimeStamp)
+static bool CheckCacheIsCurrent(HANDLE binHandle, const wchar_t *binPath, ShaderSource &pSource)
 {
 	FILETIME txtTime, binTime;
 
@@ -146,8 +147,9 @@ static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETI
 
 		// It no longer matters which timestamp we save for later comparison, since they need to match,
 		// but we save the .txt file's timestamp since that is the one we are comparing against later.
-		pTimeStamp = txtTime;
-		return true;
+		pSource.timeStamp = txtTime;
+
+		return !pSource.hlsl || CachedShaderIncludesUnchanged(binPath, &pSource.includes);
 	}
 
 	// If we couldn't get the timestamps it probably means the corresponding .txt file no longer exists.
@@ -165,7 +167,7 @@ static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETI
 }
 
 static bool LoadCachedShader(wchar_t *binPath, const wchar_t *pShaderType,
-	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp)
+	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, ShaderSource &pSource)
 {
 	HANDLE f;
 	DWORD codeSize, readSize;
@@ -174,7 +176,7 @@ static bool LoadCachedShader(wchar_t *binPath, const wchar_t *pShaderType,
 	if (f == INVALID_HANDLE_VALUE)
 		return false;
 
-	if (!CheckCacheTimestamp(f, binPath, pTimeStamp)) {
+	if (!CheckCacheIsCurrent(f, binPath, pSource)) {
 		LogInfoW(L"    Discarding stale cached shader: %s\n", binPath);
 		goto bail_close_handle;
 	}
@@ -221,7 +223,7 @@ static bool LoadBinaryShader(__in UINT64 hash, const wchar_t *pShaderType, const
 
 	pSource = {};
 	pSource.hlsl = hlsl;
-	return LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pSource.timeStamp);
+	return LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pSource);
 }
 
 
@@ -291,13 +293,12 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			ID3DBlob *compiledOutput = 0;
 			// Pass the real filename and use the standard include handler,
 			// so that #include will work with a relative path from the shader itself.
-			// Later we could add a custom include handler to track dependencies,
-			// so that we can make reloading work better when using includes:
 			const string apath = ShaderSourceName(path);
 			MigotoIncludeHandler include_handler(apath.c_str());
 			const HRESULT ret = D3DCompile(srcData, srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 				"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &compiledOutput, &errorMsgs);
+			pSource.includes = include_handler.files();
 			delete[] srcData; srcData = 0;
 			if (compiledOutput)
 			{
@@ -335,7 +336,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 
 					// Set the last modified timestamp on the cached shader to match the .txt file it is created from,
 					// so we can later check its validity:
-					set_file_last_write_time(path, &ftWrite);
+					ValidateCachedShader(path, &ftWrite, pSource.includes);
 				} else
 					LogInfo("    error writing compiled shader to %S\n", path);
 			}
@@ -641,6 +642,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 		// Any HLSL compiled shaders are reloading candidates, if moved to ShaderFixes
 		foundShaderModel = shaderModel;
+		source = {};
 		source.hlsl = true;
 		if (!GetFileLastWriteTime(val, &source.timeStamp))
 			LogInfo("    unable to read the write time of %S, it will be reloaded on the next reload_fixes\n", val);

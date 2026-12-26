@@ -16,6 +16,7 @@
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 #include "Graphics/DirectX11/Shaders/ShaderCache.h"
+#include "Graphics/DirectX11/Shaders/ShaderIncludeFiles.h"
 #include "Core/Text.h"
 
 //--------------------------------------------------------------------------------------------------
@@ -361,6 +362,15 @@ void MigotoIncludeHandler::push_dir(const char *path)
 		dir_stack.push_back("");
 }
 
+void MigotoIncludeHandler::record_file(const std::string &path, const void *content, const size_t size)
+{
+	const xxmi::core::ShaderInclude file = { path, xxmi::core::fnv_64_buf(content, size) };
+
+	// Include guards make the same file open many times:
+	if (std::find(included_files.begin(), included_files.end(), file) == included_files.end())
+		included_files.push_back(file);
+}
+
 STDMETHODIMP MigotoIncludeHandler::Open(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFileName, LPCVOID pParentData, LPCVOID *ppData, UINT *pBytes)
 {
 	char *buf = nullptr;
@@ -430,6 +440,7 @@ STDMETHODIMP MigotoIncludeHandler::Open(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFi
 
 	*pBytes = size;
 	*ppData = buf;
+	record_file(apath, buf, size);
 	push_dir(apath.c_str());
 	LogDebug("       -> %p\n", buf);
 
@@ -457,6 +468,17 @@ std::string ShaderSourceName(const std::wstring &path)
 
 	// MigotoIncludeHandler decodes the directory as UTF-8, whatever the current locale is:
 	return to_utf8(path);
+}
+
+static bool IncludesMayHaveChanged(const ShaderSource &source, const vector<char> &srcData)
+{
+	if (!source.hlsl)
+		return false;
+
+	if (source.includes.empty())
+		return xxmi::core::mentions_include(std::string_view(srcData.data(), srcData.size()));
+
+	return !ShaderIncludesUnchanged(source.includes);
 }
 
 // Compile a new shader from  HLSL text input, and report on errors if any.
@@ -502,7 +524,7 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 	// Check file time stamp, and only recompile shaders that have been edited since they were loaded.
 	// This dramatically improves the F10 reload speed.
 	const bool hlsl = wcsstr(fileName, L"_replace") != nullptr;
-	if (source->hlsl == hlsl && !CompareFileTime(&source->timeStamp, &curFileTime))
+	if (source->hlsl == hlsl && !CompareFileTime(&source->timeStamp, &curFileTime) && !IncludesMayHaveChanged(*source, srcData))
 	{
 		return false;
 	}
@@ -524,13 +546,13 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 		ID3DBlob* pErrorMsgs = nullptr;
 		// Pass the real filename and use the standard include handler,
 		// so that #include will work with a relative path from the shader itself.
-		// Later we could add a custom include handler to track dependencies,
-		// so that we can make reloading work better when using includes:
 		const string apath = ShaderSourceName(fullName);
 		MigotoIncludeHandler include_handler(apath.c_str());
 		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pByteCode, &pErrorMsgs);
+
+		source->includes = include_handler.files();
 
 		LogInfo("    compile result for replacement HLSL shader: %x\n", ret);
 
