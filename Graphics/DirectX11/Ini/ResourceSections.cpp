@@ -33,17 +33,11 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 	wstring namespace_path;
 	get_namespaced_section_path(section_name, &namespace_path);
 
-	if (!namespace_path.empty()) {
-		const wstring path = install_path({ namespace_path, filename });
+	wstring path = find_file_beside_ini(namespace_path, filename, section_name);
+	if (!path.empty())
+		return path;
 
-		if (!xxmi::fits_path_buffer(path.size(), MAX_PATH))
-			IniWarningW(L"Path is too long (%zu characters, the limit is %d), trying the DLL folder instead: %ls\n - [%ls]\n",
-					path.size(), MAX_PATH - 1, path.c_str(), section_name);
-		else if (GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES)
-			return path;
-	}
-
-	wstring path = install_path({ filename });
+	path = install_path({ filename });
 
 	// The unresolved name makes the later load fail with its own warning:
 	if (!check_path_length(path, L"resource file"))

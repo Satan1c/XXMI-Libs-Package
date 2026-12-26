@@ -2,6 +2,7 @@
 #include "Script/Ini/IniDocument.h"
 #include "Script/Ini/IniSettings.h"
 #include "Script/Ini/IniIncludes.h"
+#include "Core/Text.h"
 #include "Script/Host/IniHost.h"
 #include "Platform/Windows/Os/System.h"
 #include "Graphics/DirectX11/Commands/D3D11ParseEnvironment.h"
@@ -50,6 +51,25 @@ void emit_ini_warning_tone()
 bool get_namespaced_section_path(const wchar_t *section, wstring *ret)
 {
 	return xxmi::get_namespaced_section_path(&ini_sections, section, ret);
+}
+
+wstring find_file_beside_ini(const wstring &namespace_path, const wchar_t *filename, const wchar_t *section)
+{
+	if (namespace_path.empty())
+		return {};
+
+	const wstring path = install_path({ namespace_path, filename });
+
+	if (!xxmi::fits_path_buffer(path.size(), MAX_PATH)) {
+		IniWarningW(L"Path is too long (%zu characters, the limit is %d), trying the DLL folder instead: %ls\n - [%ls]\n",
+				path.size(), MAX_PATH - 1, path.c_str(), section);
+		return {};
+	}
+
+	if (GetFileAttributes(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+		return {};
+
+	return path;
 }
 
 void WarnIniParser(const std::wstring &message)
