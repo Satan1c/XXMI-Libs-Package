@@ -39,7 +39,7 @@ void PurgeStaleVisitedBufferHashes(const xxmi::d3d11::D3D11Device* device);
 // Shared by the Hunting*.cpp files that make up the hunting key bindings.
 
 
-bool ReloadShader(UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Device *device, std::string *errText);
+bool ReloadShader(UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Device *device, std::string *errText, bool *createFailed = nullptr);
 bool shader_already_dumped(UINT64 hash, const char *type);
 void CopyToFixes(UINT64 hash);
 

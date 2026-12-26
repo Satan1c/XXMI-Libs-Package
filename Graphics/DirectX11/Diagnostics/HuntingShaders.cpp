@@ -758,7 +758,7 @@ static bool InstallReplacement(xxmi::d3d11::D3D11Device *device, ID3D11DeviceChi
 // so that the new version will be used at VSSetShader and PSSetShader. File names are uniform in the form:
 // 3c69e169edc8cd5f-ps_replace.txt
 
-bool ReloadShader(const UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Device *device, string *errText)
+bool ReloadShader(const UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Device *device, string *errText, bool *createFailed)
 {
 	ShaderOverrideMap::iterator override;
 	ID3D11DeviceChild* oldShader = nullptr;
@@ -830,8 +830,11 @@ bool ReloadShader(const UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxm
 			if (pShaderBytecode == nullptr)
 				goto err;
 
-			if (!InstallReplacement(device, oldShader, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), source, headerLine))
+			if (!InstallReplacement(device, oldShader, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), source, headerLine)) {
+				if (createFailed)
+					*createFailed = true;
 				goto err;
+			}
 
 			LogInfo("> successfully reloaded shader: %ls\n", fileName);
 		}
@@ -931,9 +934,10 @@ static bool ReloadShaderText(const UINT64 hash, const wstring &shaderType, const
 	if (GetFileAttributes(path.c_str()) == INVALID_FILE_ATTRIBUTES)
 		return false;
 
-	const bool reloaded = ReloadShader(hash, G->shaders.SHADER_PATH, fileName, device, nullptr);
+	bool createFailed = false;
+	const bool reloaded = ReloadShader(hash, G->shaders.SHADER_PATH, fileName, device, nullptr, &createFailed);
 	*success = reloaded && *success;
-	return reloaded;
+	return reloaded || createFailed;
 }
 
 // Picks the same file as creating the shader does.
