@@ -2460,6 +2460,9 @@ static bool ParseCommandListLine(const wchar_t *ini_section,
 	if (ParseCommandListVariableAssignment(ini_section, lhs, rhs, raw_line, command_list, pre_command_list, post_command_list, ini_namespace))
 		return true;
 
+	if (ParseCommandListSoundPropertyAssignment(ini_section, lhs, rhs, command_list, ini_namespace))
+		return true;
+
 	if (raw_line && !explicit_command_list &&
 		ParseCommandListFlowControl(ini_section, raw_line, pre_command_list, post_command_list, ini_namespace))
 		return true;

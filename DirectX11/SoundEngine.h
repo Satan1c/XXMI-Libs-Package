@@ -76,6 +76,10 @@ namespace SoundEngine {
 		void Stop();
 		bool Playing() const;
 
+		// Of what is playing now. Start() sets both again.
+		void SetVolume(float volume);
+		void SetSpeed(float speed);
+
 		// Where the track is in the sound,
 		// counted from the samples XAudio2 has actually played:
 		// the clock to place notes against, not a frame counter.
@@ -113,10 +117,15 @@ namespace SoundEngine {
 		double PositionMs();
 		double LengthMs();
 
-		// What the ini asked for, which nothing changes once it is declared,
-		// so these need no lock:
-		float Speed() const { return speed; }
-		float Volume() const { return volume; }
+		float Speed() const;
+		float Volume() const;
+
+		// For what is playing now and every later play, with a value inside its range.
+		// Plays that overlap belong to the engine and keep the values they started with.
+		void SetSpeed(float speed);
+		void SetVolume(float volume);
+
+		// Nothing changes this once the section is declared, so it needs no lock:
 		bool Overlaps() const { return overlap; }
 
 		// Loads the wav up front, so that no play has to read it in a frame.

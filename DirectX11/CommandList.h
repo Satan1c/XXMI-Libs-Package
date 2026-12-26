@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <array>
+#include <atomic>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -2269,6 +2270,20 @@ public:
 	void run(CommandListState*) override;
 };
 
+// SoundFoo->Volume = <expression>, or SoundFoo->Speed = <expression>.
+class SetSoundPropertyCommand : public AssignmentCommand {
+public:
+	SoundEngine::SoundSection *sound = nullptr;
+	SoundProperty property = SoundProperty::INVALID;
+	float low = 0.0f;
+	float high = 0.0f;
+
+	void run(CommandListState*) override;
+
+private:
+	std::atomic<bool> rejection_logged = false;
+};
+
 class ClearViewCommand : public CommandListCommand {
 public:
 	ResourceCopyTarget target;
@@ -2390,6 +2405,9 @@ bool ParseCommandListIniParamOverride(const wchar_t *section,
 bool ParseCommandListVariableAssignment(const wchar_t *section,
 		const wchar_t *key, wstring *val, const wstring *raw_line,
 		CommandList *command_list, CommandList *pre_command_list, CommandList *post_command_list,
+		const wstring *ini_namespace);
+bool ParseCommandListSoundPropertyAssignment(const wchar_t *section,
+		const wchar_t *key, wstring *val, CommandList *command_list,
 		const wstring *ini_namespace);
 bool ParseCommandListResourceCopyTargetDirective(const wchar_t *section,
 		const wchar_t *key, wstring *val, CommandList *command_list,

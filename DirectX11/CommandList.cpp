@@ -6281,6 +6281,23 @@ void VariableAssignment::run(CommandListState *state)
 		G->user_config_dirty = true;
 }
 
+void SetSoundPropertyCommand::run(CommandListState *state)
+{
+	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
+
+	float wanted = expression.evaluate(state);
+	float used = std::isnan(wanted) ? sound_property_value(sound, property) : std::clamp(wanted, low, high);
+
+	// The line may run every frame, so only its first rejected value is logged:
+	if (used != wanted && !rejection_logged.exchange(true))
+		LogInfoW(L"Sound: %ls: %g is not between %.8g and %.8g, using %.8g\n", ini_line.c_str(), wanted, low, high, used);
+
+	if (property == SoundProperty::SPEED)
+		sound->SetSpeed(used);
+	else
+		sound->SetVolume(used);
+}
+
 bool AssignmentCommand::optimise(HackerDevice *device)
 {
 	return expression.optimise(device);
@@ -6458,7 +6475,8 @@ bool CommandListOperand::parse_scissor(const wstring* operand, const wstring* in
 
 // SoundFoo->Position, and the other properties a [Sound*] answers for.
 // The section is resolved here, so that reading one is no more than a call.
-bool CommandListOperand::parse_sound(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
+static bool find_sound_property(const wstring* operand, const wstring* ini_namespace,
+		SoundEngine::SoundSection **sound, SoundProperty *property)
 {
 	size_t member = operand->find(L"->");
 
@@ -6467,14 +6485,19 @@ bool CommandListOperand::parse_sound(const wstring* operand, const wstring* ini_
 
 	wstring name = operand->substr(0, member);
 
-	sound = find_sound(&name, ini_namespace);
-	if (!sound)
+	*sound = find_sound(&name, ini_namespace);
+	if (!*sound)
 		return false;
 
-	sound_property = lookup_enum_val<const wchar_t*, SoundProperty>(SoundPropertyNames,
+	*property = lookup_enum_val<const wchar_t*, SoundProperty>(SoundPropertyNames,
 		operand->c_str() + member + 2, SoundProperty::INVALID);
 
-	if (sound_property == SoundProperty::INVALID)
+	return *property != SoundProperty::INVALID;
+}
+
+bool CommandListOperand::parse_sound(const wstring* operand, const wstring* ini_namespace, CommandListScope* scope)
+{
+	if (!find_sound_property(operand, ini_namespace, &sound, &sound_property))
 		return false;
 
 	type = ParamOverrideType::SOUND;
@@ -6632,6 +6655,64 @@ bool ParseCommandListVariableAssignment(const wchar_t *section,
 bail:
 	delete command;
 	return false;
+}
+
+// False for a property that can only be read.
+static bool sound_property_range(SoundProperty property, float *low, float *high)
+{
+	switch (property) {
+		case SoundProperty::SPEED:
+			*low = SoundEngine::min_speed;
+			*high = SoundEngine::max_speed;
+			return true;
+		case SoundProperty::VOLUME:
+			*low = 0.0f;
+			*high = SoundEngine::max_volume;
+			return true;
+	}
+
+	return false;
+}
+
+// An expression that reads a variable is only checked when it runs.
+static void warn_constant_outside_range(SetSoundPropertyCommand *command, const wchar_t *section,
+		const wchar_t *key, const wstring *ini_namespace)
+{
+	float value;
+
+	if (!command->expression.static_evaluate(&value))
+		return;
+
+	if (std::isnan(value))
+		LogOverlayW(LOG_WARNING, L"%ls is set to something that is not a number, so it keeps its value\n - [%ls] @ [%ls]\n",
+				key, section, ini_namespace->c_str());
+	else if (value < command->low || value > command->high)
+		LogOverlayW(LOG_WARNING, L"%ls must be between %.8g and %.8g\n - [%ls] @ [%ls]\n",
+				key, command->low, command->high, section, ini_namespace->c_str());
+}
+
+bool ParseCommandListSoundPropertyAssignment(const wchar_t *section,
+		const wchar_t *key, wstring *val, CommandList *command_list,
+		const wstring *ini_namespace)
+{
+	wstring target = key;
+	auto command = std::make_unique<SetSoundPropertyCommand>();
+
+	if (!find_sound_property(&target, ini_namespace, &command->sound, &command->property))
+		return false;
+
+	if (!sound_property_range(command->property, &command->low, &command->high)) {
+		LogOverlayW(LOG_WARNING, L"%ls can only be read\n - [%ls] @ [%ls]\n", key, section, ini_namespace->c_str());
+		// The line is handled, or the parser would report it as unrecognised too.
+		return true;
+	}
+
+	if (!command->expression.parse(val, ini_namespace, command_list->scope))
+		return false;
+
+	warn_constant_outside_range(command.get(), section, key, ini_namespace);
+
+	return AddCommandToList(command.release(), command_list, NULL, NULL, NULL, section, key, val);
 }
 
 #pragma endregion VariablesAndIniParams

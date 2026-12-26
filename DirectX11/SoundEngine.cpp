@@ -287,6 +287,36 @@ namespace SoundEngine {
 			LogInfo("Sound: cannot play %S\n", name.c_str());
 	}
 
+	float SoundSection::Speed() const
+	{
+		std::lock_guard<std::mutex> held(lock());
+
+		return speed;
+	}
+
+	float SoundSection::Volume() const
+	{
+		std::lock_guard<std::mutex> held(lock());
+
+		return volume;
+	}
+
+	void SoundSection::SetSpeed(float speed)
+	{
+		std::lock_guard<std::mutex> held(lock());
+
+		this->speed = speed;
+		track.SetSpeed(speed);
+	}
+
+	void SoundSection::SetVolume(float volume)
+	{
+		std::lock_guard<std::mutex> held(lock());
+
+		this->volume = volume;
+		track.SetVolume(volume);
+	}
+
 	void SoundSection::Stop()
 	{
 		std::lock_guard<std::mutex> held(lock());
@@ -478,6 +508,18 @@ namespace SoundEngine {
 		voice->Stop(0);
 		voice->FlushSourceBuffers();
 		started = false;
+	}
+
+	void Track::SetVolume(float volume)
+	{
+		if (Live())
+			voice->SetVolume(volume);
+	}
+
+	void Track::SetSpeed(float speed)
+	{
+		if (Live())
+			voice->SetFrequencyRatio(speed);
 	}
 
 	bool Track::Playing() const
