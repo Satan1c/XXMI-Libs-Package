@@ -17,13 +17,13 @@
 Clone the repository using Git, including its submodules:
 
 ```powershell
-git clone --branch master --recurse-submodules https://github.com/SpectrumQT/XXMI-Libs-Package.git
+git clone --recurse-submodules https://github.com/SpectrumQT/XXMI-Libs-Package.git
 cd XXMI-Libs-Package
 ```
 
-**Important:** Use a normal, full Git clone. Do not use GitHub's **Download ZIP** option or a shallow clone (`--depth 1`). Submodules restoration and version generation requires valid Git metadata.
+**Important:** Use a normal, full Git clone. Do not use GitHub's **Download ZIP** option or a shallow clone (`--depth 1`). Restoring the submodules and generating the version need valid Git metadata with a version tag such as `v1.4.0` in the branch's history.
 
-The `master` branch is the recommended starting point for a standard build. Use another branch only when you specifically intend to build that branch's development state.
+This page describes a branch that has `Makefile` and `CMakePresets.json` in its root folder. If the branch you checked out does not have them, the `make` commands fail: switch to a branch that has them, or follow the `docs/BUILDING.md` of your branch.
 
 ## Build in Visual Studio (kept, not used by CI)
 
@@ -119,7 +119,7 @@ CMake options: `XXMI_BUILD_TESTS` and `XXMI_SANITIZERS` (both on by default, off
 
 ## Continuous Integration
 
-- `build.yml` runs on pushes to `refactor/master` and `refactor/dev`, and when started by hand. It builds Release and Zip Release, runs `make layers` and `make test` with both compilers on Linux, and runs `NarrowTextTests` with MSVC. The Zip Release DLLs are kept for 7 days as the artifact `XXMI-Package-<branch>`.
+- `build.yml` runs on pushes to `refactor/master` and `refactor/dev`, and when started by hand. It builds Release and Zip Release, runs `make layers` and `make test` with both compilers on Linux, and runs `NarrowTextTests` with MSVC. The Zip Release DLLs are kept for 7 days as the artifact `XXMI-Package-<branch>`, with `-` for each `/` in the branch name.
 - `zip-release.yml` runs on a pushed `v*` tag. It publishes `XXMI-PACKAGE-<tag>.zip` as a GitHub prerelease. The zip holds `d3d11.dll`, `3dmloader.dll` and `d3dcompiler_47.dll`.
 
 ## Dependencies
