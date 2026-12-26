@@ -608,8 +608,7 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 {
 	{
 		const AccumulatedPhaseTimer::Slice getters_slice(reload_sub_timers.texture_override_getters);
-		if (!xxmi::ParseTextureOverrideCommon(id, override, G->resources.allow_buffer_resize, texture_override_parse_policy))
-			return;
+		xxmi::ParseTextureOverrideCommon(id, override, G->resources.allow_buffer_resize, texture_override_parse_policy);
 	}
 
 	const AccumulatedPhaseTimer::Slice command_list_slice(reload_sub_timers.texture_override_command_list);

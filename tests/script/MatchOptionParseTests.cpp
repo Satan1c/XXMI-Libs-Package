@@ -512,7 +512,7 @@ static void TestDrawCallOptions()
 	Add(L"TextureOverrideX", L"match_priority", L"-3");
 
 	TextureOverride override;
-	EXPECT_TRUE(ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy));
+	ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy);
 
 	EXPECT_TRUE(override.has_draw_context_match);
 	EXPECT_TRUE(override.has_match_priority);
@@ -526,7 +526,7 @@ static void TestDrawCallOptions()
 
 	Reset();
 	TextureOverride none;
-	EXPECT_TRUE(ParseTextureOverrideCommon(L"TextureOverrideX", &none, false, policy));
+	ParseTextureOverrideCommon(L"TextureOverrideX", &none, false, policy);
 	EXPECT_FALSE(none.has_draw_context_match);
 	EXPECT_FALSE(none.has_match_priority);
 	EXPECT_EQ(none.priority, 0);
@@ -539,9 +539,43 @@ static void TestRejectedDrawCallOption()
 	Add(L"TextureOverrideX", L"match_index_count", L"many");
 
 	TextureOverride override;
-	EXPECT_TRUE(ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy));
+	ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy);
 	EXPECT_FALSE(warnings.empty());
 	EXPECT_TRUE(override.has_draw_context_match);
+}
+
+static TextureOverride ParseResize(const wchar_t *section, const wchar_t *count, const wchar_t *stride)
+{
+	Reset();
+	Add(section, L"filter_index", L"3");
+	if (count)
+		Add(section, L"override_vertex_count", count);
+	if (stride)
+		Add(section, L"override_byte_stride", stride);
+
+	TextureOverride override;
+	override.ini_section = section;
+	ParseTextureOverrideCommon(section, &override, true, policy);
+	return override;
+}
+
+static void TestBufferResize()
+{
+	TextureOverride override = ParseResize(L"TextureOverrideX", L"100", L"40");
+	EXPECT_EQ(override.override_byte_width, 4000);
+	EXPECT_TRUE(warnings.empty());
+
+	// A bad key only loses the resize, the rest of the section still counts.
+	for (const wchar_t *stride : { static_cast<const wchar_t *>(nullptr), L"100000000" }) {
+		override = ParseResize(L"TextureOverrideX", L"100", stride);
+		EXPECT_EQ(override.override_byte_width, -1);
+		EXPECT_EQ(override.filter_index, 3.0f);
+		EXPECT_EQ(warnings.size(), size_t(1));
+	}
+
+	EXPECT_EQ(ParseResize(L"TextureOverrideFooVertexLimitRaise", nullptr, nullptr).override_byte_width, 8800000);
+	EXPECT_EQ(ParseResize(L"TextureOverrideFooVertexlimitraise", nullptr, nullptr).override_byte_width, 8800000);
+	EXPECT_EQ(ParseResize(L"TextureOverrideFooVertexLimit", nullptr, nullptr).override_byte_width, -1);
 }
 
 static void TestFilterOptions()
@@ -724,7 +758,7 @@ static void TestDrawCallLists()
 	Add(L"TextureOverrideX", L"match_first_vertex", L"0:10");
 
 	TextureOverride override;
-	EXPECT_TRUE(ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy));
+	ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy);
 
 	core::DrawCallCounts counts;
 	counts.IndexCount = 600;
@@ -896,6 +930,7 @@ int main()
 	TestRejectedFlags();
 	TestDrawCallOptions();
 	TestRejectedDrawCallOption();
+	TestBufferResize();
 	TestFilterOptions();
 	TestOverrideSortOrder();
 	TestListsAndRanges();

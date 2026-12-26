@@ -68,7 +68,7 @@ extern const wchar_t *TextureOverrideIniKeys[];
 
 void ParseFuzzyNumericMatchExpression(const wchar_t *setting, core::FuzzyMatch *matcher, const TextureOverrideParsePolicy &policy);
 void ParseDrawCallMatch(const wchar_t *section, core::DrawCallMatch *match, const TextureOverrideParsePolicy &policy);
-bool ParseTextureOverrideCommon(const wchar_t *section, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy);
+void ParseTextureOverrideCommon(const wchar_t *section, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy);
 bool TextureOverrideHasFuzzyKeys(const IniSections &sections, const wchar_t *section);
 // default_usage adds match_usage = default when the section has none, as TextureOverride sections always have.
 bool ParseTextureOverrideFuzzyMatch(const wchar_t *section, core::FuzzyResourceMatch *fuzzy, const TextureOverrideParsePolicy &policy,
