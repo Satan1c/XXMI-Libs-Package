@@ -36,7 +36,10 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 	if (!namespace_path.empty()) {
 		const wstring path = install_path({ namespace_path, filename });
 
-		if (xxmi::fits_path_buffer(path.size(), MAX_PATH) && GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES)
+		if (!xxmi::fits_path_buffer(path.size(), MAX_PATH))
+			IniWarningW(L"Path is too long (%zu characters, the limit is %d), trying the DLL folder instead: %ls\n - [%ls]\n",
+					path.size(), MAX_PATH - 1, path.c_str(), section_name);
+		else if (GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES)
 			return path;
 	}
 
