@@ -20,8 +20,8 @@ By default, the texture's color space is determined by the texture format and/or
 [`force_detect_color_space = 1`](../../../common/settings/system.md) loads a PNG with an sRGB chunk as sRGB.
 
 `color_space` allows to explicitly override that behavior:
-* `sRGB` — force the texture to be loaded as an sRGB texture.
-* `Linear` — force the texture to be loaded as a linear texture.
+* `sRGB` - force the texture to be loaded as an sRGB texture.
+* `Linear` - force the texture to be loaded as a linear texture.
 
 ```ini
 [ResourceTexture]
