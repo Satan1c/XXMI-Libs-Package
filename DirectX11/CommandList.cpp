@@ -1474,7 +1474,8 @@ static bool ParsePlaySound(const wchar_t *section, const wchar_t *key, wstring *
 
 	operation->sound = sound;
 
-	return AddCommandToList(operation.release(), explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+	// In both lists the sound would play twice:
+	return AddCommandToList(operation.release(), explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
 }
 
 static bool ParseStopSound(const wchar_t *section, const wchar_t *key, wstring *val,
@@ -1490,7 +1491,7 @@ static bool ParseStopSound(const wchar_t *section, const wchar_t *key, wstring *
 	StopSoundCommand *operation = new StopSoundCommand();
 	operation->sound = sound;
 
-	return AddCommandToList(operation, explicit_command_list, NULL, pre_command_list, post_command_list, section, key, val);
+	return AddCommandToList(operation, explicit_command_list, pre_command_list, NULL, NULL, section, key, val);
 }
 
 bool ParseCommandListGeneralCommands(const wchar_t *section,
