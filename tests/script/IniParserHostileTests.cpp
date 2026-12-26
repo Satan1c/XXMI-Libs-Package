@@ -92,6 +92,31 @@ void TestRepeatedIncludes(const IniParsePolicy &xxmi_policy)
 	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
 }
 
+void TestIniInFolder()
+{
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\a\\X.ini", L"Mods"));
+
+	// Different ways to write the same folder:
+	EXPECT_TRUE(IsIniInFolder(L"mods\\X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods/X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\X.ini", L"mods/"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\X.ini", L"Mods\\"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\X.ini", L".\\Mods"));
+	EXPECT_TRUE(IsIniInFolder(L".\\Mods\\X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"Other\\..\\Mods\\X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"X.ini", L"."));
+
+	EXPECT_FALSE(IsIniInFolder(L"ModsOld\\X.ini", L"Mods"));
+	EXPECT_FALSE(IsIniInFolder(L"Mods.ini", L"Mods"));
+	EXPECT_FALSE(IsIniInFolder(L"Other\\Mods\\X.ini", L"Mods"));
+	EXPECT_FALSE(IsIniInFolder(L"Mods\\X.ini", L"Mods\\a"));
+
+	// d3dx.ini has an empty path:
+	EXPECT_FALSE(IsIniInFolder(L"", L"Mods"));
+	EXPECT_FALSE(IsIniInFolder(L"", L"."));
+}
+
 void TestIncludedKeyWarnings(const IniParsePolicy &xxmi_policy)
 {
 	IniSections sections;
@@ -335,6 +360,7 @@ int main()
 
 	TestIncludeKeys(xxmi_policy);
 	TestRepeatedIncludes(xxmi_policy);
+	TestIniInFolder();
 	TestIncludedKeyWarnings(xxmi_policy);
 
 	return 0;

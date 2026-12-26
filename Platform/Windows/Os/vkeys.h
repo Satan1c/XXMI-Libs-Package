@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include "Common/HexText.h"
 #include "Common/util_min.h"
 
 // http://msdn.microsoft.com/en-us/library/windows/desktop/dd375731(v=vs.85).aspx
@@ -172,10 +173,10 @@ static int ParseVKey(const wchar_t *name)
 	int i;
 
 	if (!wcsncmp(name, L"0x", 2)) {
-		unsigned int vkey;
-		if (swscanf_s(name + 2, L"%x", &vkey) != 1)
+		const std::optional<unsigned> vkey = xxmi::ParseWholeHex(name + 2);
+		if (!vkey)
 			return -1;
-		return vkey;
+		return *vkey;
 	}
 
 	if (!_wcsnicmp(name, L"VK_", 3))

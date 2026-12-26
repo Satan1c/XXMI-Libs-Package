@@ -3,6 +3,7 @@
 #include <cwctype>
 #include <iterator>
 #include "Core/Runtime/ScriptRuntime.h"
+#include "Core/Text.h"
 #include "Script/Ini/IniDocument.h"
 
 namespace xxmi {
@@ -116,6 +117,12 @@ static wstring normalize_include_path(const std::wstring_view path)
 		normalized.append(L"\\").append(part);
 
 	return normalized;
+}
+
+bool IsIniInFolder(const std::wstring_view ini_path, const std::wstring_view folder)
+{
+	// The separator keeps "ModsOld" out of "Mods", and the empty path of d3dx.ini out of every folder:
+	return StartsWithNoCase(normalize_include_path(ini_path), normalize_include_path(folder) + L"\\");
 }
 
 // Read by the caller, from the main [Include] section only, before the Include sections are consumed.

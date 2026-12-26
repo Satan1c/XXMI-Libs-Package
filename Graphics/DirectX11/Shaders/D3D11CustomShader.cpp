@@ -25,6 +25,7 @@ CustomShader::CustomShader() :
 	topology(D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED),
 	writes_compute_slots(false),
 	substantiated(false),
+	warned_state_not_created(false),
 	max_executions_per_frame(0),
 	frame_no(0),
 	executions_this_frame(0),
@@ -328,6 +329,16 @@ err:
 	return true;
 }
 
+void CustomShader::check_state_created(const HRESULT hr, const wchar_t *state_name)
+{
+	if (SUCCEEDED(hr) || warned_state_not_created)
+		return;
+
+	warned_state_not_created = true;
+	LogOverlayW(LOG_WARNING, L"Failed to create the %ls state (hr=0x%08lX), so the section does not set it\n - [%ls]\n",
+			state_name, static_cast<unsigned long>(hr), command_list.ini_section.c_str());
+}
+
 void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
 {
 	if (substantiated)
@@ -377,16 +388,16 @@ void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
 	}
 
 	if (blend_override == 1) // 2 will merge the blend state at draw time
-		mOrigDevice1->CreateBlendState(&blend_desc, &blend_state);
+		check_state_created(mOrigDevice1->CreateBlendState(&blend_desc, &blend_state), L"blend");
 
 	if (depth_stencil_override == 1) // 2 will merge depth/stencil state at draw time
-		mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+		check_state_created(mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state), L"depth stencil");
 
 	if (rs_override == 1) // 2 will merge rasterizer state at draw time
-		mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state);
+		check_state_created(mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state), L"rasterizer");
 
 	if (sampler_override == 1)
-		mOrigDevice1->CreateSamplerState(&sampler_desc, &sampler_state);
+		check_state_created(mOrigDevice1->CreateSamplerState(&sampler_desc, &sampler_state), L"sampler");
 }
 
 // Similar to memcpy, but also takes a mask.
@@ -442,7 +453,7 @@ void CustomShader::merge_blend_states(ID3D11BlendState *src_state, const FLOAT s
 	}
 	blend_sample_mask = blend_sample_mask & ~blend_sample_mask_merge_mask | src_sample_mask & blend_sample_mask_merge_mask;
 
-	mOrigDevice1->CreateBlendState(&blend_desc, &blend_state);
+	check_state_created(mOrigDevice1->CreateBlendState(&blend_desc, &blend_state), L"blend");
 }
 
 void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state, UINT src_stencil_ref, ID3D11Device *mOrigDevice1)
@@ -480,7 +491,7 @@ void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state
 	memcpy_masked_merge(&depth_stencil_desc, &src_desc, &depth_stencil_mask, sizeof(D3D11_DEPTH_STENCIL_DESC));
 	stencil_ref = stencil_ref & ~stencil_ref_mask | src_stencil_ref & stencil_ref_mask;
 
-	mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+	check_state_created(mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state), L"depth stencil");
 }
 
 void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3D11Device *mOrigDevice1)
@@ -513,5 +524,5 @@ void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3
 
 	memcpy_masked_merge(&rs_desc, &src_desc, &rs_mask, sizeof(D3D11_RASTERIZER_DESC));
 
-	mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state);
+	check_state_created(mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state), L"rasterizer");
 }

@@ -165,6 +165,9 @@ static bool CheckCacheIsCurrent(HANDLE binHandle, const wchar_t *binPath, Shader
 	// (but discouraged) that scenario, so for now we issue a warning but allow it.
 	LogInfo("    WARNING: Unable to validate timestamp of %S"
 			" - no corresponding .txt file?\n", binPath);
+
+	// Without a time of its own, a live ASM cache would look like an unreplaced shader to reload_fixes:
+	GetFileTime(binHandle, nullptr, nullptr, &pSource.timeStamp);
 	return true;
 }
 
@@ -214,7 +217,7 @@ bail_close_handle:
 // Load .bin shaders from the ShaderFixes folder as cached shaders.
 // This will load either the *_replace.bin (hlsl), or the *.bin variant.
 
-static bool LoadBinaryShader(__in UINT64 hash, const wchar_t *pShaderType, const bool hlsl,
+bool LoadBinaryShader(__in UINT64 hash, const wchar_t *pShaderType, const bool hlsl,
 	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, ShaderSource &pSource)
 {
 	wchar_t path[MAX_PATH];
@@ -714,24 +717,21 @@ char* xxmi::d3d11::D3D11Device::_ReplaceShaderFromShaderFixes(const UINT64 hash,
 
 	// Read the binary compiled shaders, as previously cached shaders.  This is how
 	// fixes normally ship, so that we just load previously compiled/assembled shaders.
-	if (LoadBinaryShader(hash, shaderType, true, pCode, pCodeSize, foundShaderModel, source))
-		return pCode;
+	const auto load_binary = [&](const bool hlsl) {
+		return LoadBinaryShader(hash, shaderType, hlsl, pCode, pCodeSize, foundShaderModel, source);
+	};
 
-	// Load previously created HLSL shaders, but only from ShaderFixes.
-	if (ReplaceHLSLShader(hash, shaderType, pShaderBytecode, BytecodeLength, overrideShaderModel,
-				pCode, pCodeSize, foundShaderModel, source, headerLine)) {
-		return pCode;
-	}
+	const auto load_text = [&](const bool hlsl) {
+		if (hlsl) {
+			return ReplaceHLSLShader(hash, shaderType, pShaderBytecode, BytecodeLength, overrideShaderModel,
+					pCode, pCodeSize, foundShaderModel, source, headerLine);
+		}
+		return ReplaceASMShader(hash, shaderType, pShaderBytecode, BytecodeLength,
+				pCode, pCodeSize, foundShaderModel, source, headerLine);
+	};
 
-	// If still not found, look for replacement ASM shaders, cached first.
-	// They come after the HLSL text too, so that a valid ASM cache cannot hide an HLSL file without one.
-	if (LoadBinaryShader(hash, shaderType, false, pCode, pCodeSize, foundShaderModel, source))
+	if (xxmi::core::LoadFirstShaderFix(load_binary, load_text))
 		return pCode;
-
-	if (ReplaceASMShader(hash, shaderType, pShaderBytecode, BytecodeLength,
-				pCode, pCodeSize, foundShaderModel, source, headerLine)) {
-		return pCode;
-	}
 
 	if (DecompileAndPossiblyPatchShader(hash, shaderType, pShaderBytecode, BytecodeLength,
 				pCode, pCodeSize, foundShaderModel, headerLine,

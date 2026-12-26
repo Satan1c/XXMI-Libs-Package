@@ -389,11 +389,11 @@ void LoadClearUavFloatCommandListGlobals()
 	G->runtime_d3d11.post_clear_uav_float_command_list.clear();
 }
 
-bool starts_with_any(const std::wstring& str, const std::unordered_set<std::wstring>& prefixes)
+static bool is_in_any_folder(const std::wstring& ini_path, const std::unordered_set<std::wstring>& folders)
 {
-	return std::any_of(prefixes.begin(), prefixes.end(),
-		[&](const std::wstring& prefix) {
-			return str.compare(0, prefix.size(), prefix) == 0;
+	return std::any_of(folders.begin(), folders.end(),
+		[&](const std::wstring& folder) {
+			return xxmi::IsIniInFolder(ini_path, folder);
 		});
 }
 
@@ -446,7 +446,7 @@ void RegisterPresetKeyBindings()
 		release_delay = GetIniInt(id, L"release_delay", 0, nullptr);
 
 		// Only keys declared by INIs from "recursive_includes" paths should be disabled by "input_disable_mode = mods".
-		const bool is_mod = starts_with_any(i->second.ini_path.empty() ? i->second.ini_namespace : i->second.ini_path, recursive_includes);
+		const bool is_mod = is_in_any_folder(i->second.ini_path.empty() ? i->second.ini_namespace : i->second.ini_path, recursive_includes);
 		const InputDisableScope input_disable_scope = is_mod ? InputDisableScope::MODS : InputDisableScope::ALL;
 
 		if (type == KeyOverrideType::CYCLE) {

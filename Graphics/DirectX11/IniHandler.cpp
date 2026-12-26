@@ -345,8 +345,7 @@ void ParseIncludedIniFiles()
 			ParseNamespacedIniFile(ini_path.c_str(), &rel_path);
 		},
 		[&](const wstring &rel_path, const std::function<void(const wstring &)> &load_file) {
-			// The separator keeps an empty path from matching the keys of d3dx.ini:
-			recursive_includes.insert(rel_path + L"\\");
+			recursive_includes.insert(rel_path);
 			ParseIniFilesRecursive(migoto_path.c_str(), rel_path, exclude, walk_timer, load_file);
 		},
 		[](const wstring &message) { LogInfo("%S", message.c_str()); }, WarnIniParser);

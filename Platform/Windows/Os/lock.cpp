@@ -448,8 +448,8 @@ static void DeleteCriticalSectionHook(CRITICAL_SECTION *lock)
 		next++;
 		for (const auto &info: stack->second) {
 			if (info.lock == lock) {
-				next = cached_stacks.erase(stack);
 				reported_stacks.erase(stack->first);
+				next = cached_stacks.erase(stack);
 				break;
 			}
 		}
