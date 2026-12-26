@@ -143,6 +143,10 @@ bool ArgumentReader::GetVariable(ScriptVariable*& out, const bool is_source, con
 	if ((!(m_scope && find_local_variable(token, m_scope, &out))) &&
 		!find_global_variable(token, m_ini_namespace, &out))
 	{
+		// Without a scope this is a [Key] or [Preset] line, which has no pool lookup.
+		if (!m_scope && token.find(L'[') != wstring::npos)
+			SetError(L"Pool variables are not supported here: " + token, m_peek_start_pos);
+
 		SetError(!m_scope
 			? L"Unknown global variable: " + token
 			: L"Unknown variable: " + token,

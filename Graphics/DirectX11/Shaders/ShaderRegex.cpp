@@ -414,6 +414,7 @@ using xxmi::core::get_dcl_temps;
 using xxmi::core::insert_declarations;
 using xxmi::core::record_shader_regex_outcome;
 using xxmi::core::ShaderRegexOutcome;
+using xxmi::core::substitute_temp_regs;
 using xxmi::core::update_dcl_temps;
 
 ShaderRegexPattern::ShaderRegexPattern() :
@@ -521,35 +522,6 @@ ShaderRegexOutcome ShaderRegexPattern::matches(std::string *asm_text) const
 out_free:
 	pcre2_match_data_free(match_data);
 	return outcome;
-}
-
-static void replacement_search_and_replace(std::string &str, const std::string *search, const std::string *replace)
-{
-	size_t pos;
-
-	for (pos = str.find(*search); pos != std::string::npos; pos = str.find(*search, pos + 1)) {
-		if (pos > 0 && (str[pos-1] == '$' || str[pos-1] == '\\'))
-			continue;
-
-		str.replace(pos, search->length(), *replace);
-	}
-}
-
-static void substitute_temp_regs(std::string &replacement, const ShaderRegexTemps *temp_regs, const unsigned dcl_temps)
-{
-	ShaderRegexTemps::const_iterator i;
-	unsigned tmp_reg = dcl_temps;
-	std::string search_str, repl_str;
-
-	for (i = temp_regs->begin(); i != temp_regs->end(); i++, tmp_reg++) {
-		repl_str = std::string("r") + std::to_string(tmp_reg);
-
-		search_str = std::string("$") + *i;
-		replacement_search_and_replace(replacement, &search_str, &repl_str);
-
-		search_str = std::string("${") + *i + std::string("}");
-		replacement_search_and_replace(replacement, &search_str, &repl_str);
-	}
 }
 
 ShaderRegexOutcome ShaderRegexPattern::patch(std::string *asm_text, const ShaderRegexTemps *temp_regs, const unsigned dcl_temps) const
@@ -805,7 +777,6 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, const
 {
 	ShaderRegexGroups::iterator i;
 	vector<uint32_t> match_ids;
-	vector<ShaderRegexGroup*> match_groups;
 	uint32_t j;
 
 	for (i = shader_regex_groups.begin(), j = 0; i != shader_regex_groups.end(); i++, j++) {
@@ -824,17 +795,18 @@ void link_shader_regex_groups_without_patterns(const wchar_t* shader_type, const
 		}
 
 		match_ids.push_back(j);
-		match_groups.push_back(group);
 
 		LogDebug("ShaderRegex (no pattern): %S %016I64x matches [%S]\n", shader_type, hash, group->ini_section.c_str());
+
+		// Enable CommandList sections execution for this group.
+		// One that sorts after a group with patterns waits for `apply_shader_regex_groups`:
+		// the order of the links is the order the command lists run in, and it must match a later cache hit.
+		if (decompilation_required && !*decompilation_required)
+			group->link_command_lists_and_filter_index(hash);
 	}
 
-	// If no ShaderRegEx requires decompilation, link CommandLists and update shader cache here instead of `apply_shader_regex_groups`. 
+	// If no ShaderRegEx requires decompilation, update shader cache here instead of `apply_shader_regex_groups`.
 	if (decompilation_required && !*decompilation_required) {
-		// Enable CommandList sections execution for this group.
-		for (ShaderRegexGroup* group : match_groups) {
-			group->link_command_lists_and_filter_index(hash);
-		}
 		// We save the cache metadata even if we didn't match anything. That
 		// way we can skip checking for a match next time when we know there
 		// won't be any. This only saves the metadata - the caller will use

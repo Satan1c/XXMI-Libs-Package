@@ -7,7 +7,9 @@
 #include "Script/Ini/IniSettings.h"
 #include "Script/Ini/ResourceMatchNames.h"
 
+#include <algorithm>
 #include <cwchar>
+#include <cwctype>
 #include <iterator>
 #include <sstream>
 
@@ -97,6 +99,8 @@ static bool parse_fuzzy_field_name(const wchar_t **ptr, FuzzyMatchOperandType *f
 	// whitespace
 	for (; **ptr == L' '; ++*ptr);
 
+	const wchar_t *const name = *ptr;
+
 	if (!wcsncmp(*ptr, L"width", 5)) {
 		*field_type = FuzzyMatchOperandType::WIDTH;
 		*ptr += 5;
@@ -117,8 +121,8 @@ static bool parse_fuzzy_field_name(const wchar_t **ptr, FuzzyMatchOperandType *f
 		*ptr += 10;
 	}
 
-	// Check field name terminated by whitespace
-	ret = (**ptr == L'\0' || **ptr == L' ');
+	// Check field name terminated by whitespace or the next operator
+	ret = (**ptr == L'\0' || **ptr == L' ' || (*ptr != name && (**ptr == L'*' || **ptr == L'/')));
 
 	// whitespace
 	for (; **ptr == L' '; ++*ptr);
@@ -332,8 +336,15 @@ void ParseDrawCallMatch(const wchar_t *id, core::DrawCallMatch *match, const Tex
 	}
 }
 
-// Handle buffer resize aka vertex limit raise feature; false when the override must be skipped.
-static bool parse_buffer_resize(const wchar_t *id, TextureOverride *override, const TextureOverrideParsePolicy &policy)
+static bool has_vertex_limit_raise_keyword(const wstring &section)
+{
+	constexpr std::wstring_view keyword = L"VertexLimitRaise";
+
+	return !std::ranges::search(section, keyword, {}, towlower, towlower).empty();
+}
+
+// Handle buffer resize aka vertex limit raise feature; a bad key leaves the buffer at its original size.
+static void parse_buffer_resize(const wchar_t *id, TextureOverride *override, const TextureOverrideParsePolicy &policy)
 {
 	bool found;
 
@@ -344,13 +355,13 @@ static bool parse_buffer_resize(const wchar_t *id, TextureOverride *override, co
 		if (override_byte_stride <= 0) {
 			policy.dire(L"Failed to detect stride for override_vertex_count=" + std::to_wstring(override_vertex_count)
 				+ L", please set override_byte_stride!\n - [" + override->ini_section + L"]\n");
-			return false;
+			return;
 		}
 		int byte_width = 0;
 		if (!checked_int_product(override_byte_stride, override_vertex_count, &byte_width)) {
-			policy.dire(L"override_byte_stride * override_vertex_count does not fit in 32 bits, skipping the override.\n - ["
+			policy.dire(L"override_byte_stride * override_vertex_count does not fit in 32 bits, skipping the resize.\n - ["
 				+ override->ini_section + L"]\n");
-			return false;
+			return;
 		}
 
 		// Override buffer size according to section params.
@@ -365,15 +376,13 @@ static bool parse_buffer_resize(const wchar_t *id, TextureOverride *override, co
 			// Use VertexCount override
 			override->override_num_elements = override_vertex_count;
 		}
-	} else if (wcsstr(override->ini_section.c_str(), L"VertexLimitRaise") != 0) {
+	} else if (has_vertex_limit_raise_keyword(override->ini_section)) {
 		// Fall back to ~8MB buffer to mimic original GIMI behaviour if `VertexLimitRaise` keyword is found in the section header.
 		override->override_byte_width = 8800000;
 	} else {
 		// Do not override original buffer size.
 		override->override_byte_width = -1;
 	}
-
-	return true;
 }
 
 static void parse_iterations(const wchar_t *id, TextureOverride *override, const TextureOverrideParsePolicy &policy)
@@ -399,7 +408,18 @@ static void parse_iterations(const wchar_t *id, TextureOverride *override, const
 	}
 }
 
-bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy)
+// These keys apply when the game creates the resource, and there is no draw call to match at that point.
+static void warn_of_unused_creation_keys(const wchar_t *id, const TextureOverride &override, const TextureOverrideParsePolicy &policy)
+{
+	const bool changes_desc = override.format != -1 || override.width != -1 || override.height != -1
+		|| override.width_multiply != 1.0f || override.height_multiply != 1.0f;
+
+	if (override.has_draw_context_match && changes_desc)
+		policy.warn(wstring(L"format, width, height, width_multiply and height_multiply do nothing"
+			L" in a section with draw call match options\n - [") + id + L"]\n");
+}
+
+void ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy)
 {
 	bool found;
 
@@ -415,8 +435,8 @@ bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bo
 	override->width_multiply = GetIniFloat(id, L"width_multiply", 1.0f, nullptr);
 	override->height_multiply = GetIniFloat(id, L"height_multiply", 1.0f, nullptr);
 
-	if (allow_buffer_resize && !parse_buffer_resize(id, override, policy))
-		return false;
+	if (allow_buffer_resize)
+		parse_buffer_resize(id, override, policy);
 
 	parse_iterations(id, override, policy);
 
@@ -426,8 +446,7 @@ bool ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bo
 	override->deny_cpu_read = GetIniBool(id, L"deny_cpu_read", false, nullptr);
 
 	ParseDrawCallMatch(id, override, policy);
-
-	return true;
+	warn_of_unused_creation_keys(id, *override, policy);
 }
 
 bool TextureOverrideHasFuzzyKeys(const IniSections &sections, const wchar_t *section)

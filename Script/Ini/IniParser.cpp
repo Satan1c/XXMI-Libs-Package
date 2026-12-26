@@ -273,16 +273,12 @@ static const Section RegularSections[] = {
 	{L"Device", false},
 	{L"Rendering", false},
 	{L"Loader", false},
-	{L"Profile", false},
-	{L"Stereo", false},
-	{L"ConvergenceMap", false},
 };
 
 // List of sections that will not trigger a warning if they contain a line without an equals sign.
 // All command lists are also permitted this privilege to allow for cleaner flow control syntax (if/else/endif)
 static const Section AllowLinesWithoutEquals[] = {
 	{L"ShaderRegex", true},
-	{L"Profile", false},
 };
 
 // Sections whose duplicate keys are allowed.
@@ -300,7 +296,7 @@ struct DuplicateKeyWhitelist {
 
 static const DuplicateKeyWhitelist duplicate_key_whitelist[] = {
 	{ L"key", false, { L"key", L"back", nullptr } },
-	{ L"include", true, { nullptr } },
+	{ L"include", false, { nullptr } },
 };
 
 bool whitelisted_duplicate_key(const wchar_t *section, const wchar_t *key)

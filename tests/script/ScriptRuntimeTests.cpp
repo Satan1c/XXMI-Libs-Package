@@ -199,6 +199,32 @@ void TestIniProgram()
 	EXPECT_TRUE(warnings[1] == L"Unrecognised entry: unknown = no\n - [Test] @ [mod]\n");
 }
 
+void TestBareCommands()
+{
+	IniSectionVector entries;
+	for (const wchar_t *text : { L"DrawAuto", L"post DrawAuto", L"DrawIndexed" })
+		entries.emplace_back(L"", L"", text, L"mod");
+
+	ScriptProgram pre, post;
+	std::vector<const ScriptProgram *> destinations;
+	warnings.clear();
+
+	CompileIniProgram(L"Test", entries, pre, &post, nullptr, L"",
+		[&](const IniCommandLine &line) {
+			if (std::wstring_view(line.key) != L"drawauto")
+				return false;
+
+			EXPECT_TRUE(line.value->empty());
+			destinations.push_back(line.destination);
+			return true;
+		},
+		[](const std::wstring &message) { warnings.push_back(message); });
+
+	EXPECT_TRUE((destinations == std::vector<const ScriptProgram *>{ &pre, &post }));
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
+	EXPECT_EQ(warnings[0], std::wstring(L"Unrecognised entry: drawindexed\n - [Test] @ [mod]\n"));
+}
+
 struct NoopCommand : ScriptCommand {
 	void run(ExecutionContext &) override {}
 };
@@ -537,6 +563,7 @@ int main()
 {
 	TestIniParsing();
 	TestIniProgram();
+	TestBareCommands();
 	TestConditionalBranches();
 	TestVariableLookup();
 	TestCommandRegistry();

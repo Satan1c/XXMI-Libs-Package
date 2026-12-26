@@ -302,8 +302,10 @@ static std::vector<std::string> split_string(const std::string *str, char sep)
 	std::string token;
 	std::vector<std::string> list;
 
-	while (std::getline(tokens, token, sep))
-		list.push_back(token);
+	while (std::getline(tokens, token, sep)) {
+		if (!token.empty())
+			list.push_back(token);
+	}
 
 	return list;
 }
@@ -348,7 +350,11 @@ static bool parse_shader_regex_section_main(const std::wstring *section_id, Shad
 		IniWarningW(L"RegEx section missing shader_model\n - [%ls]\n", section_id->c_str());
 		return false;
 	}
+	std::transform(setting.begin(), setting.end(), setting.begin(),
+			[](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
 	regex_group->shader_models = vec_to_set(split_string(&setting, ' '));
+	if (!std::ranges::all_of(regex_group->shader_models, xxmi::core::is_shader_model))
+		IniWarningW(L"Unknown shader model in shader_model=%S, expected names like ps_5_0 with spaces between them\n - [%ls]\n", setting.c_str(), section_id->c_str());
 
 	if (GetIniStringAndLog(section_id->c_str(), L"temps", nullptr, &setting))
 		regex_group->temp_regs = vec_to_set(split_string(&setting, ' '));
@@ -554,7 +560,6 @@ void ParseShaderRegexSections()
 	shader_regex_groups.clear();
 
 	// Hash any settings that may alter assembly or otherwise have an effect on ShaderRegex to invalidate the cache if these change:
-	hash = crc32c_hw(hash, &G->shaders.assemble_signature_comments, sizeof(G->shaders.assemble_signature_comments));
 	hash = crc32c_hw(hash, &G->shaders.disassemble_undecipherable_custom_data, sizeof(G->shaders.disassemble_undecipherable_custom_data));
 	hash = crc32c_hw(hash, &G->shaders.patch_cb_offsets, sizeof(G->shaders.patch_cb_offsets));
 
@@ -608,8 +613,7 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 {
 	{
 		const AccumulatedPhaseTimer::Slice getters_slice(reload_sub_timers.texture_override_getters);
-		if (!xxmi::ParseTextureOverrideCommon(id, override, G->resources.allow_buffer_resize, texture_override_parse_policy))
-			return;
+		xxmi::ParseTextureOverrideCommon(id, override, G->resources.allow_buffer_resize, texture_override_parse_policy);
 	}
 
 	const AccumulatedPhaseTimer::Slice command_list_slice(reload_sub_timers.texture_override_command_list);
@@ -756,6 +760,7 @@ void ParseTextureOverrideSections()
 {
 	IniSections::iterator lower, upper, i;
 	const wchar_t *id;
+	uint64_t full_hash;
 	uint32_t hash;
 	bool found;
 	map<uint32_t, int> max_byte_width_map;
@@ -780,7 +785,8 @@ void ParseTextureOverrideSections()
 		bool has_fuzzy_match_keys;
 		{
 			const AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
-			hash = static_cast<uint32_t>(GetIniHash(id, L"Hash", 0, &found));
+			full_hash = GetIniHash(id, L"Hash", 0, &found);
+			hash = static_cast<uint32_t>(full_hash);
 			has_fuzzy_match_keys = xxmi::TextureOverrideHasFuzzyKeys(ini_sections, id);
 		}
 		if (!found) {
@@ -792,6 +798,9 @@ void ParseTextureOverrideSections()
 			IniWarningW(L"Section missing Hash= or valid match options\n - [%ls]\n", id);
 			continue;
 		}
+
+		if (full_hash != hash)
+			IniWarningW(L"hash=%llx has more than 8 digits, only %08x is used\n - [%ls]\n", full_hash, hash, id);
 
 		if (has_fuzzy_match_keys)
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);

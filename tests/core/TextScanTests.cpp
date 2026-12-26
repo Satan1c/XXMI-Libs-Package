@@ -1,10 +1,40 @@
 #include "Core/Text.h"
 #include "tests/test_support.h"
 
+#include <string>
+#include <vector>
+
 using namespace xxmi;
+
+static std::vector<std::string> SplitList(const char *text)
+{
+	std::vector<std::string> items;
+
+	while (true) {
+		const char *const end = FindListItemEnd(text);
+		items.emplace_back(text, end);
+		if (!*end)
+			return items;
+		text = end + 1;
+	}
+}
+
+static void TestListItems()
+{
+	const std::vector<std::string> calls = { "$a == max(1, min(2, 3))", " $PoolFoo[0, 1]", " ", "$b" };
+	EXPECT_TRUE(SplitList("$a == max(1, min(2, 3)), $PoolFoo[0, 1], ,$b") == calls);
+
+	// A bracket without a partner does not swallow the rest of the list.
+	const std::vector<std::string> open = { "(1", " max(3, 4)" };
+	EXPECT_TRUE(SplitList("(1, max(3, 4)") == open);
+	const std::vector<std::string> closed = { "1)", " 2" };
+	EXPECT_TRUE(SplitList("1), 2") == closed);
+}
 
 int main()
 {
+	TestListItems();
+
 	unsigned value = 0;
 	int length = 0;
 

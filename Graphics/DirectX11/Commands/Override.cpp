@@ -119,7 +119,7 @@ struct KeyOverrideCycleParam
 		t1 = ptr;
 
 		// Scan until the next comma or end of string:
-		for (; *ptr && *ptr != ','; ptr++) {}
+		ptr = xxmi::FindListItemEnd(ptr);
 
 		// Scan backwards over any trailing whitespace in this entry:
 		for (t2 = ptr - 1; t2 >= t1 && *t2 == ' '; t2--) {}

@@ -6,6 +6,7 @@
 #include "Graphics/DirectX11/util.h"
 #include "Graphics/DirectX11/Shaders/ShaderCache.h"
 #include "Core/ShaderText.h"
+#include "Script/Ini/IniDocument.h"
 #include <array>
 #include <cfloat>
 #include <map>
@@ -155,7 +156,7 @@ void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type, vecto
 void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode);
 bool shader_regex_cache_flush();
 
-typedef std::set<std::string> ShaderRegexTemps;
+using ShaderRegexTemps = xxmi::core::ShaderRegexTemps;
 typedef std::set<std::string> ShaderRegexModels;
 
 class ShaderRegexPattern {
@@ -186,7 +187,7 @@ void finish_shader_regex_compile_cache_reload();
 
 // These are sorted to make sure we get consistent results between runs
 // in case the user does something that winds up depending on the order:
-typedef std::map<std::wstring, ShaderRegexPattern> ShaderRegexPatterns;
+typedef std::map<std::wstring, ShaderRegexPattern, xxmi::WStringInsensitiveLess> ShaderRegexPatterns;
 
 // ShaderRegexDeclarations moved to Core/ShaderText.h:
 using ShaderRegexDeclarations = xxmi::core::ShaderRegexDeclarations;
@@ -225,7 +226,7 @@ public:
 
 // Sorted to make sure that we always apply the regex patterns in a consistent
 // order, in case the user writes multiple patterns that depend on each other:
-typedef std::map<std::wstring, ShaderRegexGroup> ShaderRegexGroups;
+typedef std::map<std::wstring, ShaderRegexGroup, xxmi::WStringInsensitiveLess> ShaderRegexGroups;
 extern ShaderRegexGroups shader_regex_groups;
 extern std::vector<ShaderRegexGroup*> shader_regex_group_index;
 

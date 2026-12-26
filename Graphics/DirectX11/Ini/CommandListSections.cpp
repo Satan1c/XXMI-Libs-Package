@@ -393,6 +393,22 @@ bool starts_with_any(const std::wstring& str, const std::unordered_set<std::wstr
 		});
 }
 
+static void warn_of_unused_key_options(const wchar_t *id, const KeyOverrideType type, const bool has_back)
+{
+	std::wstring release_transition;
+
+	if (has_back && type != KeyOverrideType::CYCLE)
+		IniWarningW(L"Back= only works with type = cycle\n - [%ls]\n", id);
+
+	if (type != KeyOverrideType::ACTIVATE && type != KeyOverrideType::CYCLE)
+		return;
+
+	// A transition time of 0 asks for nothing, so only another number is worth a warning.
+	GetIniString(id, L"release_transition", nullptr, &release_transition);
+	if (release_transition.find_first_of(L"123456789") != std::wstring::npos)
+		IniWarningW(L"release_transition only works with type = hold or toggle\n - [%ls]\n", id);
+}
+
 void RegisterPresetKeyBindings()
 {
 	KeyOverrideType type;
@@ -420,6 +436,7 @@ void RegisterPresetKeyBindings()
 		}
 
 		type = GetIniEnumClass(id, L"type", KeyOverrideType::ACTIVATE, nullptr, KeyOverrideTypeNames);
+		warn_of_unused_key_options(id, type, !back.empty());
 
 		delay = GetIniInt(id, L"delay", 0, nullptr);
 		release_delay = GetIniInt(id, L"release_delay", 0, nullptr);

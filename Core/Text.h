@@ -145,6 +145,30 @@ inline bool fits_path_buffer(const size_t chars, const size_t capacity)
 
 namespace xxmi {
 
+// Returns the position after the bracket that closes the one at text, or after text itself when it is left open.
+inline const char *SkipBrackets(const char *const text)
+{
+	int depth = 0;
+
+	for (const char *pos = text; *pos; pos++) {
+		if (*pos == '(' || *pos == '[')
+			depth++;
+		else if ((*pos == ')' || *pos == ']') && --depth == 0)
+			return pos + 1;
+	}
+
+	return text + 1;
+}
+
+// Returns the position of the next comma outside brackets, or the end of the text.
+inline const char *FindListItemEnd(const char *text)
+{
+	while (*text && *text != ',')
+		text = *text == '(' || *text == '[' ? SkipBrackets(text) : text + 1;
+
+	return text;
+}
+
 inline bool StartsWithNoCase(const std::wstring_view text, const std::wstring_view prefix)
 {
 	return text.size() >= prefix.size() &&

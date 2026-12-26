@@ -302,7 +302,11 @@ std::uint64_t GetIniHash(const wchar_t *section, const wchar_t *key, const std::
 	unsigned long long parsed = 0;
 	int len = 0;
 
-	if (ScanNumbers(val.c_str(), "%16llx%n", &parsed, &len) != 1 || len != static_cast<int>(val.length())) {
+	// The scan width counts a 0x prefix, which must not take the place of two digits.
+	const bool has_prefix = val.starts_with("0x") || val.starts_with("0X");
+	const char *const format = has_prefix ? "%18llx%n" : "%16llx%n";
+
+	if (ScanNumbers(val.c_str(), format, &parsed, &len) != 1 || len != static_cast<int>(val.length())) {
 		warn_narrow_value(L"Hash parse error: " + text_of(key) + L"=", val,
 			L"\n - [" + text_of(section) + L"] @ [" + section_namespace(section) + L"]\n");
 		return def;

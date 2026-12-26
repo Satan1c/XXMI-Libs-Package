@@ -27,6 +27,88 @@ const IniParsePolicy policy = {
 	.parse_preamble = [](std::wstring *, std::wstring *) { return true; },
 	.warn = [](const std::wstring &message) { warnings.push_back(message); },
 };
+
+// Runs the includes of d3dx.ini, where every recursive include finds `directory_files`.
+// mods\a.ini holds `nested`. Returns the files in load order.
+std::vector<std::wstring> LoadIncludes(const IniParsePolicy &xxmi_policy, const std::wstring &d3dx,
+		const std::vector<std::wstring> &directory_files = {}, const std::wstring &nested = L"")
+{
+	IniSections includes;
+	std::wistringstream root_ini(d3dx);
+	ParseIniStream(includes, root_ini, nullptr, xxmi_policy);
+
+	std::vector<std::wstring> loaded;
+	ParseIncludedIniFiles(includes,
+		[&](const std::wstring &filename) {
+			loaded.push_back(filename);
+			if (filename != L"mods\\a.ini")
+				return;
+
+			std::wistringstream nested_ini(nested);
+			ParseIniStream(includes, nested_ini, &filename, xxmi_policy);
+		},
+		[&](const std::wstring &, const auto &load_file) {
+			for (const std::wstring &file : directory_files)
+				load_file(file);
+		},
+		[](const std::wstring &) {}, [](const std::wstring &message) { warnings.push_back(message); });
+
+	return loaded;
+}
+
+void TestIncludeKeys(const IniParsePolicy &xxmi_policy)
+{
+	// Key names ignore case, and repeated include keys are not duplicates.
+	warnings.clear();
+	auto loaded = LoadIncludes(xxmi_policy,
+			L"[Include]\nInclude = mods\\a.ini\ninclude = mods\\b.ini\nInclude_Recursive = mods\n"
+			L"User_Config = user.ini\nexclude_recursive = DISABLED*\nexclude_recursive = old*\n",
+			{ L"mods\\c.ini" });
+	EXPECT_TRUE((loaded == std::vector<std::wstring>{ L"mods\\a.ini", L"mods\\b.ini", L"mods\\c.ini" }));
+	EXPECT_TRUE(warnings.empty());
+
+	// These two are only read from d3dx.ini.
+	loaded = LoadIncludes(xxmi_policy, L"[Include]\ninclude = mods\\a.ini\n", {},
+			L"[Include]\nuser_config = user.ini\nexclude_recursive = DISABLED*\n");
+	EXPECT_EQ(loaded.size(), static_cast<size_t>(1));
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
+	EXPECT_EQ(warnings[0], std::wstring(L"Ignored outside of the [Include] section in d3dx.ini: user_config=user.ini\n - [Include\\mods\\a.ini\\]\n"));
+}
+
+void TestRepeatedIncludes(const IniParsePolicy &xxmi_policy)
+{
+	// The first way to reach a file sets its place in the load order.
+	warnings.clear();
+	auto loaded = LoadIncludes(xxmi_policy,
+			L"[Include]\ninclude = mods\\b.ini\ninclude_recursive = mods\n",
+			{ L"mods\\a.ini", L"mods\\B.ini", L"mods\\c.ini" },
+			L"[Include]\ninclude = c.ini\ninclude = d.ini\n");
+	EXPECT_TRUE((loaded == std::vector<std::wstring>{ L"mods\\b.ini", L"mods\\a.ini", L"mods\\c.ini", L"mods\\d.ini" }));
+	EXPECT_TRUE(warnings.empty());
+
+	loaded = LoadIncludes(xxmi_policy,
+			L"[Include]\ninclude = mods\\b.ini\ninclude = Mods/b.ini\ninclude = .\\mods\\x\\..\\b.ini\ninclude = ..\\mods\\b.ini\n");
+	EXPECT_TRUE((loaded == std::vector<std::wstring>{ L"mods\\b.ini", L"..\\mods\\b.ini" }));
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
+}
+
+void TestIncludedKeyWarnings(const IniParsePolicy &xxmi_policy)
+{
+	IniSections sections;
+	const std::wstring source = L"mods\\a.ini";
+	std::wistringstream d3dx(L"[Logging]\ncalls = 1\n");
+	std::wistringstream included(L"[Logging]\nDebug = 1\nlog_level = info\n");
+	ParseIniStream(sections, d3dx, nullptr, xxmi_policy);
+	ParseIniStream(sections, included, &source, xxmi_policy);
+
+	warnings.clear();
+	const auto warn = [](const std::wstring &message) { warnings.push_back(message); };
+	WarnOfIncludedKeys(sections, L"Logging", { L"calls", L"debug" }, warn);
+	WarnOfIncludedKeys(sections, L"System", { L"calls" }, warn);
+
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
+	EXPECT_EQ(warnings[0], std::wstring(L"Ignored in an included file, it only works in d3dx.ini: Debug = 1\n - [Logging] @ [mods\\a.ini]\n"));
+}
 }
 
 int main()
@@ -167,8 +249,13 @@ int main()
 	EXPECT_EQ(warnings[1], std::wstring(L"Unknown section type\n - [NotASection] @ [mods\\test.ini]\n"));
 	EXPECT_EQ(std::wstring(SectionPrefix(L"shaderregexTest")), std::wstring(L"ShaderRegex"));
 	EXPECT_TRUE(SectionPrefix(L"Present") == nullptr);
-	EXPECT_TRUE(DoesSectionAllowLinesWithoutEquals(L"Profile"));
-	EXPECT_TRUE(!IsRegularSection(L"ProfileOther"));
+	EXPECT_TRUE(DoesSectionAllowLinesWithoutEquals(L"ShaderRegexTest"));
+	EXPECT_TRUE(!DoesSectionAllowLinesWithoutEquals(L"Profile"));
+	EXPECT_TRUE(IsRegularSection(L"Loader"));
+	EXPECT_TRUE(!IsRegularSection(L"LoaderOther"));
+	for (const wchar_t *unused : { L"Profile", L"Stereo", L"ConvergenceMap" })
+		EXPECT_TRUE(!IsRegularSection(unused));
+
 	const std::wstring key_prefix = L"Key";
 	EXPECT_EQ(prefix_upper_bound(xxmi_sections, key_prefix)->first, std::wstring(L"NotASection"));
 	std::wstring directory;
@@ -212,14 +299,14 @@ int main()
 				ParseIniStream(includes, nested, &filename, xxmi_policy);
 			}
 		},
-		[&](const std::wstring &directory) { loaded.push_back(directory); },
+		[&](const std::wstring &directory, const auto &) { loaded.push_back(directory); },
 		[](const std::wstring &) {}, [](const std::wstring &message) { warnings.push_back(message); });
 	EXPECT_EQ(loaded.size(), static_cast<size_t>(3));
 	EXPECT_EQ(loaded[0], std::wstring(L"mods\\a.ini"));
 	EXPECT_EQ(loaded[1], std::wstring(L"folders"));
 	EXPECT_EQ(loaded[2], std::wstring(L"mods\\b.ini"));
 	EXPECT_EQ(includes.size(), static_cast<size_t>(1));
-	EXPECT_EQ(warnings.size(), static_cast<size_t>(2)); // duplicate key and repeated file
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
 	EXPECT_EQ(warnings.back(), std::wstring(L"File included multiple times: mods\\b.ini\n - [Include\\mods\\a.ini\\]\n"));
 
 	// Files sort before directories, with case-insensitive order within each group.
@@ -245,6 +332,10 @@ int main()
 	EXPECT_EQ(loaded[1], std::wstring(L"mods\\b.ini"));
 	EXPECT_EQ(loaded[2], std::wstring(L"mods\\B\\nested.ini"));
 	EXPECT_EQ(loaded[3], std::wstring(L"mods\\c\\nested.ini"));
+
+	TestIncludeKeys(xxmi_policy);
+	TestRepeatedIncludes(xxmi_policy);
+	TestIncludedKeyWarnings(xxmi_policy);
 
 	return 0;
 }
