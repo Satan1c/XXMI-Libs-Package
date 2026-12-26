@@ -198,21 +198,26 @@ enum class GpuWriteCategory : unsigned {
 	COMPUTE,
 	OUTPUT_MERGER,
 	STREAM_OUTPUT,
+	RENDER_TARGET,
 };
 
-constexpr unsigned kGpuWriteCategories = 3;
+constexpr unsigned kGpuWriteCategories = 4;
 
 // The resources a context may write on the GPU, as untyped pointers, per way of binding them as an output.
 // Entries are not owned.
 class GpuWriteTargets {
 public:
-	// The UAV slots of both shader outputs; the stream output holds only the first of them.
+	// The UAV slots of both shader outputs; the stream output and the render targets hold only the first of them.
 	static constexpr unsigned kMaxSlots = 64;
 	static constexpr unsigned kStreamOutputSlots = 4;
+	static constexpr unsigned kRenderTargetSlots = 8;
 
 	static constexpr unsigned SlotsOf(const GpuWriteCategory category)
 	{
-		return category == GpuWriteCategory::STREAM_OUTPUT ? kStreamOutputSlots : kMaxSlots;
+		if (category == GpuWriteCategory::STREAM_OUTPUT)
+			return kStreamOutputSlots;
+
+		return category == GpuWriteCategory::RENDER_TARGET ? kRenderTargetSlots : kMaxSlots;
 	}
 
 	// A bind call: only [first, first + num) changes, a null array unbinds it, and a range running off the category is clamped.
@@ -234,9 +239,10 @@ public:
 		Clear(GpuWriteCategory::COMPUTE);
 		Clear(GpuWriteCategory::OUTPUT_MERGER);
 		Clear(GpuWriteCategory::STREAM_OUTPUT);
+		Clear(GpuWriteCategory::RENDER_TARGET);
 	}
 
-	[[nodiscard]] bool Any() const { return (mCounts[0] | mCounts[1] | mCounts[2]) != 0; }
+	[[nodiscard]] bool Any() const { return (mCounts[0] | mCounts[1] | mCounts[2] | mCounts[3]) != 0; }
 	[[nodiscard]] bool Any(const GpuWriteCategory category) const { return mCounts[Index(category)] != 0; }
 
 	// Copies the non-null entries of a category into out, which holds kMaxSlots pointers, and returns how many.

@@ -298,6 +298,7 @@ public:
 
 		InvalidateGpuWrites(xxmi::GpuWriteCategory::OUTPUT_MERGER);
 		InvalidateGpuWrites(xxmi::GpuWriteCategory::STREAM_OUTPUT);
+		InvalidateGpuWrites(xxmi::GpuWriteCategory::RENDER_TARGET);
 	}
 
 	void InvalidateDispatchWrites()

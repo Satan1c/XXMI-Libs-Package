@@ -529,6 +529,19 @@ void D3D11StateTracker::RecordComputeUavs(const UINT first, const UINT num, ID3D
 	OnOutputBind(OutputKind::ComputeUavs, bound, bound);
 }
 
+// For a call that sets the render targets, which unbinds the ones past num.
+void D3D11StateTracker::RecordRenderTargetWrites(const UINT num, ID3D11RenderTargetView *const *rtvs)
+{
+	if (G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+		return;
+
+	// Only overlapping UAV slots are surely unbound; keeping the rest at worst costs a readback.
+	mGpuWriteTargets.SetRange(xxmi::GpuWriteCategory::OUTPUT_MERGER, 0, num, nullptr);
+
+	mGpuWriteTargets.Clear(xxmi::GpuWriteCategory::RENDER_TARGET);
+	RecordGpuWrites(mGpuWriteTargets, xxmi::GpuWriteCategory::RENDER_TARGET, 0, num, rtvs);
+}
+
 void D3D11StateTracker::RecordRenderTargets(const UINT num, ID3D11RenderTargetView *const *rtvs, ID3D11DepthStencilView *dsv)
 {
 	if (!xxmi::RangeFits(0, num, kRtvSlots))
@@ -540,9 +553,7 @@ void D3D11StateTracker::RecordRenderTargets(const UINT num, ID3D11RenderTargetVi
 
 	// Whether this unbinds the UAVs is not something the docs settle:
 	mOutputMergerUavs.View().MarkAllUnknown();
-	// Only overlapping slots are surely unbound; keeping the rest at worst costs a readback.
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		mGpuWriteTargets.SetRange(xxmi::GpuWriteCategory::OUTPUT_MERGER, 0, num, nullptr);
+	RecordRenderTargetWrites(num, rtvs);
 
 	OnOutputBind(OutputKind::OutputMerger, dsv || xxmi::AnyNonNull(Raw(rtvs), num), false);
 }
@@ -576,8 +587,7 @@ void D3D11StateTracker::RecordRenderTargetsAndUavs(const UINT num_rtvs, ID3D11Re
 	// New targets can take over UAV slots below them; UAVs bound over kept targets unbind the ones from their start slot up:
 	if (num_rtvs != xxmi::kKeepBinding) {
 		output_uavs.MarkUnknown(0, num_rtvs);
-		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-			mGpuWriteTargets.SetRange(xxmi::GpuWriteCategory::OUTPUT_MERGER, 0, num_rtvs, nullptr);
+		RecordRenderTargetWrites(num_rtvs, rtvs);
 	} else if (num_uavs != xxmi::kKeepBinding)
 		targets.MarkUnknown(uav_start, kRtvSlots);
 

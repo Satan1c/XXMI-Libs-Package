@@ -80,8 +80,27 @@ int main()
 		targets.SetRange(GpuWriteCategory::STREAM_OUTPUT, 2, 6, in);
 		EXPECT_EQ(Count(targets, GpuWriteCategory::STREAM_OUTPUT), 2u);
 
+		targets.SetRange(GpuWriteCategory::RENDER_TARGET, 6, 6, in);
+		EXPECT_EQ(Count(targets, GpuWriteCategory::RENDER_TARGET), 2u);
+
 		targets.SetRange(GpuWriteCategory::COMPUTE, GpuWriteTargets::kMaxSlots, 1, in);
 		EXPECT_FALSE(targets.Any(GpuWriteCategory::COMPUTE));
+	}
+
+	// A render target is listed on its own, whatever happens to the UAVs that share its slots:
+	{
+		GpuWriteTargets targets;
+		void *in[1] = { pa };
+
+		targets.SetRange(GpuWriteCategory::RENDER_TARGET, 0, 1, in);
+		targets.SetRange(GpuWriteCategory::OUTPUT_MERGER, 0, 1, nullptr);
+
+		EXPECT_TRUE(targets.Any());
+		EXPECT_TRUE(targets.Any(GpuWriteCategory::RENDER_TARGET));
+		EXPECT_FALSE(targets.Any(GpuWriteCategory::OUTPUT_MERGER));
+
+		targets.ClearAll();
+		EXPECT_FALSE(targets.Any());
 	}
 
 	// Clearing a category leaves the others, and clearing all empties the list:
