@@ -21,6 +21,7 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
+#include "Graphics/DirectX11/Resources/D3D11ReadbackRing.h"
 #include "Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "Platform/Windows/Os/System.h"
 #include "com_ptr.hpp"
@@ -173,6 +174,7 @@ xxmi::d3d11::D3D11Context::~D3D11Context()
 {
 	// Released here and not with the members: a deferred context lets go of its device below.
 	mGameBindings.Clear();
+	mReadbackRings.DropAll();
 
 	mReadbackBuffers.for_each([](UINT, ID3D11Buffer* buffer)
 	{

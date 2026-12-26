@@ -879,6 +879,9 @@ static void WipeUserConfig()
 static void MarkAllShadersDeferredUnprocessed()
 {
 	ShaderReloadMap::iterator i;
+	bool may_have_regex_patches = false;
+
+	G->shaders_d3d11.retired_regex_patches.clear();
 
 	for (i = G->shaders_d3d11.mReloadedShaders.begin(); i != G->shaders_d3d11.mReloadedShaders.end(); i++) {
 		// Whenever we reload the config we clear the processed flag on
@@ -893,7 +896,12 @@ static void MarkAllShadersDeferredUnprocessed()
 		// A job still running was started under the old patterns:
 		// let go of it so it completes into nobody and the shader is analysed again.
 		i->second.regex_job.reset();
+
+		if (i->second.deferred_replacement_candidate && i->second.replacement)
+			may_have_regex_patches = true;
 	}
+
+	G->shaders_d3d11.may_have_regex_patches = may_have_regex_patches;
 
 	// TODO: If ShaderRegex hash is unchanged leave these shaders in place
 	// and just update the ShaderOverrides & filter_index

@@ -80,6 +80,9 @@ struct OriginalShaderInfo
 	bool deferred_replacement_processed;
 	std::wstring infoText;
 
+	// Hash of the ShaderRegex patch in the replacement slot, to keep that shader when a reload gives the same bytecode.
+	UINT64 regex_patch_hash = 0;
+
 	// The background ShaderRegex analysis in flight for this shader, if any.
 	// Dropping it orphans the job, which then completes into nobody.
 	std::shared_ptr<ShaderRegexJobSlot> regex_job;
@@ -197,6 +200,12 @@ struct Globals : RuntimeGlobals
 		// contexts then know their cached ShaderOverride pointers are stale,
 		// and a deferred replacement knows its snapshot of the overrides is.
 		std::atomic<UINT64> shader_override_generation{1};
+		// Set by a config reload when shaders may still hold a ShaderRegex patch.
+		// Draws then look for patches to revert even when no ShaderRegex section is left.
+		std::atomic<bool> may_have_regex_patches{false};
+		// Patches that a draw has swapped out, kept until the next config reload:
+		// SetShader reads the replacement without a lock, so another thread may be about to bind one.
+		std::vector<Microsoft::WRL::ComPtr<ID3D11DeviceChild>> retired_regex_patches;
 		TextureOverrideMap mTextureOverrideMap;
 		FuzzyTextureOverrides mFuzzyTextureOverrides;
 

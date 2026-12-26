@@ -527,16 +527,6 @@ void RunCommandList(xxmi::d3d11::D3D11Device *device,
 		RunCommandListComplete(device, context, command_list, nullptr, nullptr, nullptr, post, event_type, pre_skips);
 }
 
-void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
-		xxmi::d3d11::D3D11Context *context,
-		CommandList *command_list,
-		ID3D11Resource **resource,
-		bool post)
-{
-	RunCommandListComplete(device, context, command_list,
-			nullptr, resource, nullptr, post, xxmi::GraphicsEventType::Resource, nullptr);
-}
-
 void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list,

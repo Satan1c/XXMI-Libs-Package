@@ -140,10 +140,6 @@ void RunCommandList(xxmi::d3d11::D3D11Device *device,
 		CommandList *command_list, DrawCallInfo *call_info,
 		bool post, xxmi::GraphicsEventType event_type = xxmi::GraphicsEventType::Standalone,
 		xxmi::PreSkips *pre_skips = nullptr);
-void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
-		xxmi::d3d11::D3D11Context *context,
-		CommandList *command_list, ID3D11Resource **resource,
-		bool post);
 void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list, ID3D11View *view,

@@ -8,6 +8,7 @@
 #include "Graphics/DirectX11/DrawCallInfo.h"
 
 #include "Core/BufferWriteList.h"
+#include "Core/ReadbackRing.h"
 #include "Graphics/DirectX11/Commands/CommandListType.h"
 #include "Graphics/DirectX11/Commands/PendingBinds.h"
 #include "Graphics/DirectX11/State/D3D11StateTracker.h"
@@ -24,6 +25,7 @@ DEFINE_GUID(IID_D3D11Context,
 
 enum class FrameAnalysisOptions;
 struct ShaderOverride;
+class D3D11ReadbackRing;
 
 // The ShaderOverride of a bound shader, resolved when the shader is set.
 // Valid only while generation matches G->shaders_d3d11.shader_override_generation:
@@ -160,6 +162,11 @@ private:
 	void RunShaderOverrides(DrawContext &data);
 	bool BeforeDispatch(DispatchContext *context);
 	void AfterDispatch(DispatchContext *context);
+	template <class ID3D11Shader,
+		void (__stdcall ID3D11DeviceContext::*GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
+		void (__stdcall ID3D11DeviceContext::*SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance*const*, UINT)
+	>
+	void BindDeferredReplacement(ID3D11DeviceChild *replacement);
 	template <class ID3D11Shader,
 		void (__stdcall ID3D11DeviceContext::*GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
 		void (__stdcall ID3D11DeviceContext::*SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance*const*, UINT),
@@ -303,6 +310,9 @@ public:
 	D3D11StateTracker mTracker;
 
 	GameBindings mGameBindings;
+
+	// Of the store_async commands that have run on this context.
+	xxmi::ContextRings<D3D11ReadbackRing> mReadbackRings;
 
 	// For after the GPU may have written buffers whose data the resource data cache holds.
 	// The empty check is all a draw or dispatch costs while none is bound as an output.

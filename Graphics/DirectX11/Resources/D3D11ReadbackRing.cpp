@@ -37,19 +37,19 @@ HRESULT D3D11ReadbackRing::ReadSlot(const unsigned slot, const ReadbackRequest &
 	return S_OK;
 }
 
-HRESULT D3D11ReadbackRing::Poll(Readback *readback)
+HRESULT D3D11ReadbackRing::Poll()
 {
 	HRESULT hr = S_FALSE;
 
 	const ReadbackPoll result = ring.Poll([&](const unsigned slot, const ReadbackRequest &request) {
-		hr = ReadSlot(slot, request, &readback->values);
+		hr = ReadSlot(slot, request, &finished.values);
 
 		if (hr == DXGI_ERROR_WAS_STILL_DRAWING)
 			return ReadbackPoll::PENDING;
 		if (FAILED(hr))
 			return ReadbackPoll::FAILED;
 
-		readback->request = request;
+		finished.request = request;
 		return ReadbackPoll::READY;
 	});
 
