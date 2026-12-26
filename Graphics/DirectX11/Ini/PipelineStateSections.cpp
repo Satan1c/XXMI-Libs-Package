@@ -290,9 +290,11 @@ static void reset_depth_stencil_desc(D3D11_DEPTH_STENCIL_DESC *desc, D3D11_DEPTH
 	// Set a default stencil state for any missing values:
 	desc->StencilReadMask = D3D11_DEFAULT_STENCIL_READ_MASK;
 	desc->StencilWriteMask = D3D11_DEFAULT_STENCIL_WRITE_MASK;
+	desc->FrontFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
 	desc->FrontFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
 	desc->FrontFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
 	desc->FrontFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
+	desc->BackFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
 	desc->BackFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
 	desc->BackFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
 	desc->BackFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
