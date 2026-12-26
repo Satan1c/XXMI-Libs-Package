@@ -26,9 +26,9 @@ loop = true
 
 - `filename` is looked up next to the `.ini` file.
 - `volume` sets the volume. The default is `1.0`.
-- `loop = true` repeats the sound until it is stopped. The default is `false`. `1` and `0` also work.
+- `loop = true` repeats the sound until it is stopped. The default is `false`. `1` and `0` also work. It is ignored with `overlap = true`.
 
-XXMI cannot change the volume while the sound plays. For a fade, put the fade into the audio file.
+A command can set the volume while the sound plays, for example `SoundRain->Volume = 0.5`. A config reload brings back the value in the section.
 
 See [sound sections](../scripting/ini/sounds/README.md) for the other keys and file types.
 

@@ -282,6 +282,7 @@ void InitialTexturesSnapshot::Clear()
 		}
 	}
 
+	declared_slots.reset();
 	active = false;
 }
 
@@ -380,6 +381,8 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 		// A value of 65 means no filter has matched yet.
 		for (UINT i = first; i < first + count; ++i)
 		{
+			declared_slots.set(i);
+
 			if (initial_textures[i])
 				hamming_distance[i] = 65;
 		}
@@ -440,11 +443,19 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 
 	for (UINT slot = snapshot.first_srv_slot; slot <= snapshot.last_srv_slot; ++slot)
 	{
+		if (!snapshot.declared_slots[slot])
+			continue;
+
+		dst.spec.slot = slot;
+
 		ID3D11ShaderResourceView* initial_srv = snapshot.initial_textures[slot];
 
-		// Ignore undeclared slots and declared slots that had no bound SRV.
+		// The slot was empty, so anything in it now was bound since:
 		if (!initial_srv)
+		{
+			CopyResourceToResource(state, ResourceCopyInfo());
 			continue;
+		}
 
 		// Retrieve the resource associated with the initial SRV.
 		ID3D11Resource* initial_resource = nullptr;
@@ -454,8 +465,6 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 			continue;
 
 		// Restore this slot through the inherited resource-copy mechanism.
-		dst.spec.slot = slot;
-
 		CopyResourceToResource(state, ResourceCopyInfo(initial_resource, initial_srv));
 
 		initial_resource->Release();
@@ -730,10 +739,24 @@ void StoreCommand::ReadValues(CommandListState* state, ID3D11Resource* src_resou
 	ReadValuesFromGPU(state, src_buffer, src_desc, static_cast<size_t>(byte_offset), readable);
 }
 
+void StoreCommand::WarnDeferredContext()
+{
+	if (warned_deferred_context.exchange(true))
+		return;
+
+	LogOverlayW(LOG_WARNING, L"Store cannot read from the GPU on a deferred context, so it stores 0\n - [%ls]\n", ini_line.c_str());
+}
+
 // Read values from the source buffer through the CPU-readable staging buffer.
 void StoreCommand::ReadValuesFromGPU(CommandListState* state, ID3D11Buffer* src_buffer, const D3D11_BUFFER_DESC& src_desc,
 		const size_t byte_offset, std::span<float> values)
 {
+	if (state->mOrigContext1->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED)
+	{
+		WarnDeferredContext();
+		return;
+	}
+
 	// A single value from a constant buffer has always been copied with a box; a range takes the whole buffer,
 	// because before feature level 11.1 a constant buffer cannot have one.
 	const bool whole_buffer = WritesRange() && (src_desc.BindFlags & D3D11_BIND_CONSTANT_BUFFER) != 0;

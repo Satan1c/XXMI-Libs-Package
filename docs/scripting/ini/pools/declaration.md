@@ -20,13 +20,15 @@ All pool options start with the `pool_` prefix. Any other option in a `[Pool]` s
 | `pool_index_type` | `ring`, `static`, `fifo`, `spatial` or `filter` | `ring` | `filter` forces `pool_size` to `1` and disables expiration. | Element lookup strategy. See [Pool Index Types](#pool-index-types). |
 | `pool_lazy_initialization` | `0` or `1` | `1` | None. | Initialize elements on first access instead of at parse time. See [Element Initialization](#element-initialization). |
 | `pool_allocate_slot_on_missing` | `0` or `1` | `0` | `fifo` and `spatial` only. | Allocate a slot when an unknown key is **read**. See [Lookup Misses](#lookup-misses). |
-| `pool_spatial_radius` | Integer | `1` | `spatial` only. Minimum `1`, smaller values are clamped to `1` with a warning. | Reuse an existing slot within this many grid cells. See [Spatial](#spatial). |
+| `pool_spatial_radius` | Integer | `1` | `spatial` only. Minimum `1`, smaller values are clamped to `1` with a warning, whatever the index type. | Reuse an existing slot within this many grid cells. See [Spatial](#spatial). |
 | `pool_expiration_timeout_frames` | Integer | `-1` | A negative value disables expiration. Filter pools warn and ignore values of `0` or more. | Expire elements that were not updated for more than N frames. See [Element Expiration](#element-expiration). |
 | `pool_expiration_reset_elements` | `0` or `1` | `1` | No effect without expiration or on filter pools. | Reset expired elements to their default values. |
 | `pool_expiration_refresh_on_read` | `0` or `1` | `0` | No effect without expiration or on filter pools. | Reading an element also postpones its expiration. |
-| `pool_element_type_switch_reset` | `0` or `1` | `1` | None. | Reset an element when it switches between resource and variable. See [Element Types](#element-types). |
+| `pool_element_type_switch_reset` | `0` or `1` | `1` | None. | Reset an element when it switches between resource and variable. With `0`, a slot that goes to a new key can still hold the resource or variable of the old key. See [Element Types](#element-types). |
 | `pool_variable_default_value` | Float | `0` | None. | Initial and reset value of pool variables. See [Variables](#variables). |
 | `pool_persist_variables` | `0` or `1` | `0` | `ring` only. Other index types warn and disable it. | Save pool variables to `d3dx_user.ini`. See [Variables](#variables). |
+
+Reloading the config destroys and recreates every pool: resources, keys, update frames, proxies and `copy_desc` changes are lost. Only the variables of a pool with [`pool_persist_variables = 1`](variables.md#persistence) are restored.
 
 ## Pool Size
 
@@ -43,7 +45,7 @@ A pool with `pool_size` below `1` is not created, so any reference to it fails t
 
 ## Element Initialization
 
-By default, pool elements are initialized on first read/write access.
+By default, pool elements are initialized on first read/write access. In a `static` pool, the elements named by a line are initialized at parse time.
 
 To force immediate initialization, set `pool_lazy_initialization = 0`:
 
@@ -53,7 +55,7 @@ To force immediate initialization, set `pool_lazy_initialization = 0`:
 pool_lazy_initialization = 0
 ```
 
-Each initialized pool element costs around 500 bytes of RAM and slows down INI parsing a bit.
+Each element then gets its own custom resource and variable in RAM while the INI is parsed, even if no line uses it.
 
 Initialization covers both the resource and the variable of an element. With lazy initialization, an element's resource is initialized on the first resource access (`PoolFoo[$index]`), and its variable on the first variable access (`$PoolFoo[$index]`).
 
@@ -98,7 +100,7 @@ $PoolFoo[-1] = 1
 PoolFoo[$i] = ref vs-cb0
 ```
 
-No index is evaluated at runtime. Accessing a static pool element costs slightly more than accessing a regular `[Resource]` or global variable, because each access takes the [pool's lock](threads.md) once.
+No index is evaluated at runtime, except through a [pool reference](pool-operations.md#pool-reference). Accessing a static pool element costs slightly more than accessing a regular `[Resource]` or global variable, because each access takes the [pool's lock](threads.md) once.
 
 See [Static Indexing](indexing.md#static-indexing) for more details.
 
@@ -131,7 +133,7 @@ pool_index_type = spatial
 pool_spatial_radius = 2
 ```
 
-`pool_spatial_radius` is specified in grid cells at a reference frame rate of 120 FPS and is scaled with the frame time, so the allowed movement per frame stays roughly the same at any FPS. Values below `1` are clamped to `1`.
+`pool_spatial_radius` is specified in grid cells at a reference frame rate of 120 FPS and is scaled with the frame time and rounded up to whole cells, so the allowed movement per frame stays roughly the same at any FPS. Values below `1` are clamped to `1`.
 
 See [Spatial Indexing](indexing.md#spatial-indexing) for more details.
 
@@ -168,7 +170,7 @@ local $x = $PoolFooFIFO[$unknown_uid]
 $PoolFooFIFO[$unknown_uid] = 5
 ```
 
-Set `pool_allocate_slot_on_missing = 1` to allocate an element on read as well. When the pool is full, the oldest element is evicted, exactly as on assignment:
+Set `pool_allocate_slot_on_missing = 1` to allocate an element on read as well. When the pool is full, another key is evicted, exactly as on assignment:
 
 ```ini
 [PoolFooFIFO]
@@ -177,9 +179,11 @@ pool_index_type = fifo
 pool_allocate_slot_on_missing = 1
 
 [CommandListFoo]
-; Returns 0, and $unknown_uid now owns an element.
+; Returns 0 while the slot was never used, and $unknown_uid now owns an element.
 local $x = $PoolFooFIFO[$unknown_uid]
 ```
+
+A read that takes a slot from another key resets the element first, unless `pool_element_type_switch_reset = 0`. With `0`, the read returns what the old key left. A slot freed by expiration is reset only with `pool_expiration_reset_elements = 1` (default). The read is not an update, so the element keeps the update frame of the old key, unless `pool_expiration_refresh_on_read = 1`.
 
 ## Element Expiration
 
@@ -225,7 +229,7 @@ When an element expires:
 * With `pool_expiration_reset_elements = 1` (default), the element is reset: its resource becomes `null` and its variable is set to `pool_variable_default_value`.
 * With `pool_expiration_reset_elements = 0`, the element keeps its resource and variable until it is assigned again.
 
-> `pool_expiration_timeout_frames = 0` expires an element on the first frame it is not updated in.
+> `pool_expiration_timeout_frames = 0` keeps an element only for the frame it was updated in: it expires at the first access to the pool in the next frame, even if it is assigned every frame.
 
 > A negative timeout, such as the default `-1`, disables expiration.
 
@@ -238,7 +242,7 @@ What renews an element depends on the index type. In each case the element expir
 | `fifo`            | The key of the element |
 | `spatial`         | The cell of the element, or a cell close enough to reuse it |
 
-An assignment is an update each time it runs. Loading the config updates nothing. An element without an update does not expire, unless `PoolFoo = null` [cleared the pool](pool-operations.md#pool-reset). Assigning an expired element makes it valid again, and its timeout starts over.
+An assignment is an update each time it runs. Loading the config is not an update by itself, but the assignments it runs are: lines in `[Constants]` and the saved values of a `pool_persist_variables = 1` pool. An element without an update does not expire, unless `PoolFoo = null` [cleared the pool](pool-operations.md#pool-reset). After `copy_desc`, elements that hold something can also expire without an update. Assigning an expired element makes it valid again, and its timeout starts over.
 
 ```ini
 [PoolFoo]
@@ -253,7 +257,7 @@ hash = 01234567
 PoolFoo[0] = ref this
 ```
 
-> In a `static` pool, reading a single element, e.g. `ps-t0 = ref PoolFoo[0]`, does not process expired elements unless `pool_expiration_refresh_on_read = 1` is set. They are processed on the next assignment, `->LastFrame` read or range access. To check an element before reading it, use `PoolFoo[0]->LastFrame`.
+> In a `static` pool, reading a single element, e.g. `ps-t0 = ref PoolFoo[0]`, does not process expired elements unless `pool_expiration_refresh_on_read = 1` is set. They are processed on the next assignment, `->LastFrame` read, range access or `$PoolFoo` binding. To check an element before reading it, use `PoolFoo[0]->LastFrame`.
 
 ## Element Types
 
@@ -269,6 +273,8 @@ $PoolFoo[0] = 1
 ; Element 0 switches back to a resource, its variable is reset to pool_variable_default_value.
 PoolFoo[0] = ref ResourceBar
 ```
+
+If the INI assigns both types to the same element, the last line sets its first type.
 
 Set `pool_element_type_switch_reset = 0` to let the resource and the variable of an element coexist:
 
@@ -287,7 +293,9 @@ PoolFoo[0] = ref ResourceFoo
 $PoolFoo[0] = 1
 ```
 
-Reads never switch the element type: reading `$PoolFoo[0]` while element 0 holds a resource returns `pool_variable_default_value` and leaves the resource in place.
+A new key can take a slot that still holds the data of the old key. Assign the resource and the variable together for a new key.
+
+A variable read does not switch the element type: reading `$PoolFoo[0]` while element 0 holds a resource leaves the resource in place and returns `pool_variable_default_value`. With `pool_element_type_switch_reset = 0` it returns the value last assigned to the variable.
 
 ## Default Element Values
 
@@ -316,7 +324,7 @@ pool_size = 4
 pool_variable_default_value = -1
 ```
 
-The same value is used whenever a variable is reset: by `$PoolFoo[*] = null`, by an [element type switch](#element-types), by [expiration](#element-expiration) or when a `fifo` / `spatial` [lookup misses](#lookup-misses).
+The same value is used whenever a variable is reset: by assigning `null` to one element, a range or `[*]`, by an [element type switch](#element-types), by [expiration](#element-expiration) or when a `fifo` / `spatial` [lookup misses](#lookup-misses).
 
 Set `pool_persist_variables = 1` to save pool variables to `d3dx_user.ini` like `persist` global variables:
 
@@ -326,6 +334,6 @@ pool_size = 4
 pool_persist_variables = 1
 ```
 
-Persistence is only supported for `ring` pools. Only elements that have been initialized are saved, so with lazy initialization a variable that was never accessed is not written to `d3dx_user.ini`.
+Persistence is only supported for `ring` pools. Only elements that have been initialized are saved, so with lazy initialization a variable that was never accessed is not written to `d3dx_user.ini`. A reset is saved too, so the old value does not come back after a restart.
 
 See [Variables](variables.md) for more details.

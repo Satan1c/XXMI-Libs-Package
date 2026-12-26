@@ -228,7 +228,10 @@ void Overlay::SaveState()
 	mOrigContext->PSGetSamplers(0, 1, state.samplers);
 	mOrigContext->IAGetPrimitiveTopology(&state.topology);
 	mOrigContext->IAGetInputLayout(&state.pInputLayout);
+	// The counts are array sizes on input: with 0 the runtime reports how many instances are bound, but returns none.
+	state.VSNumClassInstances = ARRAYSIZE(state.pVSClassInstances);
 	mOrigContext->VSGetShader(&state.pVertexShader, state.pVSClassInstances, &state.VSNumClassInstances);
+	state.PSNumClassInstances = ARRAYSIZE(state.pPSClassInstances);
 	mOrigContext->PSGetShader(&state.pPixelShader, state.pPSClassInstances, &state.PSNumClassInstances);
 	mOrigContext->IAGetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
 	mOrigContext->IAGetIndexBuffer(&state.IndexBuffer, &state.Format, &state.Offset);
@@ -270,14 +273,18 @@ void Overlay::RestoreState()
 	mOrigContext->VSSetShader(state.pVertexShader, state.pVSClassInstances, state.VSNumClassInstances);
 	if (state.pVertexShader)
 		state.pVertexShader->Release();
-	for (i = 0; i < state.VSNumClassInstances; i++)
-		state.pVSClassInstances[i]->Release();
+	for (i = 0; i < state.VSNumClassInstances; i++) {
+		if (state.pVSClassInstances[i])
+			state.pVSClassInstances[i]->Release();
+	}
 
 	mOrigContext->PSSetShader(state.pPixelShader, state.pPSClassInstances, state.PSNumClassInstances);
 	if (state.pPixelShader)
 		state.pPixelShader->Release();
-	for (i = 0; i < state.PSNumClassInstances; i++)
-		state.pPSClassInstances[i]->Release();
+	for (i = 0; i < state.PSNumClassInstances; i++) {
+		if (state.pPSClassInstances[i])
+			state.pPSClassInstances[i]->Release();
+	}
 
 	mOrigContext->IASetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
 	if (state.pVertexBuffers[0])
@@ -456,7 +463,9 @@ static void CreateShaderCountString(wchar_t *counts)
 
 static bool FindInfoText(wchar_t *info, UINT64 selectedShader)
 {
-	for (const pair<ID3D11DeviceChild *, OriginalShaderInfo> loaded : G->shaders_d3d11.mReloadedShaders)
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	for (const auto &loaded : G->shaders_d3d11.mReloadedShaders)
 	{
 		if ((loaded.second.hash == selectedShader) && !loaded.second.infoText.empty())
 		{
@@ -751,9 +760,17 @@ void ClearNotices()
 	LeaveCriticalSection(&notices.lock);
 }
 
+// show_warnings = 0 hides the warnings only, errors stay visible.
+static bool IsLevelShown(const LogLevel level)
+{
+	const bool is_warning = level == LOG_WARNING || level == LOG_WARNING_MONOSPACE;
+
+	return !is_warning || G->config.gShowWarnings;
+}
+
 void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 {
-	const bool show_overlay_message = (level == LOG_INFO) || G->config.gShowWarnings;
+	const bool show_overlay_message = IsLevelShown(level);
 
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;
@@ -798,7 +815,7 @@ void LogOverlayW(LogLevel level, const wchar_t *fmt, ...)
 // format string correctly and convert the result to a wide string.
 void LogOverlay(LogLevel level, const char *fmt, ...)
 {
-	const bool show_overlay_message = (level == LOG_INFO) || G->config.gShowWarnings;
+	const bool show_overlay_message = IsLevelShown(level);
 
 	if (!show_overlay_message && gLogVerbosity < LogVerbosity::WARNING)
 		return;

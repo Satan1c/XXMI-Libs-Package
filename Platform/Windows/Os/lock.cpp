@@ -58,9 +58,17 @@
 
 static thread_local bool hooking_quirk_protection = false;
 
+// The hooks stay installed at process exit, and the C runtime still takes locks while it destroys static objects.
+// Declared after the data that the checks use, this is destroyed first and turns the checks off for the exiting thread.
+struct CheckStopper {
+	~CheckStopper() { hooking_quirk_protection = true; }
+};
+
 static LockStack& get_thread_lock_stack()
 {
 	static thread_local LockStack locks_held;
+	static thread_local CheckStopper thread_check_stopper;
+
 	return locks_held;
 }
 
@@ -84,6 +92,11 @@ static uintptr_t ntdll_base, ntdll_end;
 static uintptr_t apphelp_base, apphelp_end;
 
 static std::unordered_map<CRITICAL_SECTION*, std::string> lock_names;
+
+// Destroyed before the containers above, for a thread that never took a lock before the process exit.
+// Never destroying the containers instead would leak in every process that 3DMigoto Loader.exe hooks.
+static CheckStopper exit_check_stopper;
+
 static const char* lock_name(CRITICAL_SECTION *lock, char buf[20])
 {
 	const auto i = lock_names.find(lock);
@@ -448,8 +461,8 @@ static void DeleteCriticalSectionHook(CRITICAL_SECTION *lock)
 		next++;
 		for (const auto &info: stack->second) {
 			if (info.lock == lock) {
-				next = cached_stacks.erase(stack);
 				reported_stacks.erase(stack->first);
+				next = cached_stacks.erase(stack);
 				break;
 			}
 		}

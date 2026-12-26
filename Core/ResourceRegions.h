@@ -4,6 +4,7 @@
 #include <cstddef>
 #include "Core/State/CoreState.h"
 #include <algorithm>
+#include <bit>
 #include <vector>
 #include <cstring>
 #include "Core/Containers.h"
@@ -47,6 +48,16 @@ enum class CacheCopyResult {
 	NOTHING,
 	UNCACHED,
 };
+
+// The element count of a view into a buffer an override resized to buffer_elements elements.
+// The view keeps its first element and is never made smaller; a buffer_elements of -1 is no override.
+inline uint32_t resized_view_elements(const int buffer_elements, const uint32_t first_element, const uint32_t view_elements)
+{
+	if (buffer_elements < 0 || static_cast<uint32_t>(buffer_elements) <= first_element)
+		return view_elements;
+
+	return (std::max)(view_elements, static_cast<uint32_t>(buffer_elements) - first_element);
+}
 
 // The bytes of a cached source buffer that a CopySubresourceRegion box covers.
 // A missing box covers the whole source; an empty box covers nothing,
@@ -92,6 +103,23 @@ inline bool clamp_cache_view(const size_t source_size, const size_t offset, cons
 	*view = { offset, size && size < rest ? size : rest };
 
 	return true;
+}
+
+// The source bytes of a region copy that lands at the start of the destination; false when there is nothing to copy.
+// stride is the element size when either side is a structured buffer, which D3D11 copies only by whole elements.
+inline bool clamp_region_copy(const size_t source_size, const size_t destination_size, const size_t stride,
+		const size_t offset, const size_t requested_size, CacheCopyRange *range)
+{
+	if (!clamp_cache_view(source_size, offset, requested_size, range))
+		return false;
+
+	if (range->size > destination_size)
+		range->size = destination_size;
+
+	if (stride)
+		range->size -= range->size % stride;
+
+	return range->size != 0;
 }
 
 // The bytes to copy so that a range of a buffer can be read back: D3D11 copies a constant buffer only whole,
@@ -432,6 +460,48 @@ private:
 	std::mutex writers;
 	FlatHashMap<Key, uint32_t, Hasher> entries;
 	std::unordered_map<uint64_t, std::vector<Key>> keys_by_resource;
+};
+
+// A spatial hash depends on three floats and the cell size.
+// The region runs from the first of the floats to the last, so a write to any of them overlaps it.
+struct SpatialHashKey
+{
+	uint64_t ptr;
+	uint32_t offset;
+	uint32_t size;
+	uint32_t index_x;
+	uint32_t index_y;
+	uint32_t index_z;
+	uint32_t cell_size_bits; // A NaN would not compare equal to itself
+
+	bool operator==(const SpatialHashKey &) const = default;
+};
+
+// The indexes count floats, and the last float must end within 4 GiB.
+inline SpatialHashKey make_spatial_hash_key(const uint64_t ptr,
+		const uint32_t index_x, const uint32_t index_y, const uint32_t index_z, const float cell_size)
+{
+	const uint32_t first = (std::min)({index_x, index_y, index_z});
+	const uint32_t last = (std::max)({index_x, index_y, index_z});
+	constexpr uint32_t float_size = sizeof(float);
+
+	return { ptr, first * float_size, (last - first + 1) * float_size,
+			index_x, index_y, index_z, std::bit_cast<uint32_t>(cell_size) };
+}
+
+struct SpatialHashKeyHasher
+{
+	size_t operator()(const SpatialHashKey &key) const
+	{
+		uint64_t hash = key.ptr;
+
+		for (const uint32_t field : { key.index_x, key.index_y, key.index_z, key.cell_size_bits }) {
+			hash = (hash ^ field) * 0x9E3779B97F4A7C15ull;
+			hash ^= hash >> 32;
+		}
+
+		return static_cast<size_t>(hash);
+	}
 };
 
 }

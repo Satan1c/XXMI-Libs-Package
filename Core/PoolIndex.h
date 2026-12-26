@@ -73,7 +73,8 @@ struct PoolIndexEnv
 class PoolIndex
 {
 public:
-	// Called when a slot expires and reset_expired_elements is set.
+	// Called when a slot expires and reset_expired_elements is set, and when a read allocates a slot for a new key:
+	// element_type_switch_reset covers a slot taken from another key, reset_expired_elements a free one.
 	// The backend resets the element's resource and/or variable there.
 	std::function<void(size_t)> reset_element;
 
@@ -92,7 +93,7 @@ public:
 	size_t GetElementIndex(float id, bool use_ring_index, bool is_assignment,
 			const PoolIndexEnv &env);
 	// For an element whose index was resolved while parsing, called each time a command accesses it.
-	// Returns whether the access renewed the element:
+	// Returns whether the access updated the element, as an assignment does even without expiration:
 	bool RecordStaticAccess(size_t slot, bool is_assignment, const PoolIndexEnv &env);
 
 	// Pool size or SIZE_MAX when never initialized:
@@ -101,6 +102,8 @@ public:
 	unsigned GetLastUpdateFrame(float id, bool use_ring_index, const PoolIndexEnv &env);
 
 	void ResetSlotMetadata();
+	// For an element that keeps its content through ResetSlotMetadata, which would expire it at the next check:
+	void RestartExpiration(size_t slot, const PoolIndexEnv &env);
 
 	// Whether ExpireElements run now would expire the slot, without expiring it:
 	[[nodiscard]] bool WouldExpire(size_t slot, const PoolIndexEnv &env) const;
@@ -116,7 +119,18 @@ private:
 	size_t last_replacement_index = 0;
 	unsigned last_expiration_run = UINT32_MAX;
 
+	// FIFO: every slot, in the order new keys take them from next_fifo_position on, wrapping at the end.
+	// Free slots come first, then the oldest assignment. A slot just taken is the last in that order.
+	std::vector<size_t> fifo_order;
+	size_t next_fifo_position = 0;
+
+	void RestartFifoOrder();
+	void MoveFreeSlotsFirst();
+	size_t TakeNextFifoSlot();
+
 	void PostponeExpiration(PoolSlot& pool_slot, bool is_assignment, const PoolIndexEnv &env) const;
+	// Gives the slot to a key that is new to the pool:
+	void AllocateSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
 	void AssignSlot(size_t slot, uint32_t key, bool is_assignment, const PoolIndexEnv &env);
 };
 

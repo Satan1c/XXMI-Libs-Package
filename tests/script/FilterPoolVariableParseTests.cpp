@@ -167,6 +167,17 @@ static void TestCompoundWriteOfAMatch()
 	EXPECT_EQ(EvaluateParsed(*f.factory.pool_variable_operations[0].expression), 2.0f);
 }
 
+static void TestNullStoresTheDefault()
+{
+	Fixture f;
+
+	EXPECT_TRUE(f.Assign(L"$poolf[filter.alice.icon]", L"null"));
+	EXPECT_EQ(f.factory.pool_variable_operations.size(), 1u);
+	EXPECT_TRUE(f.factory.pool_variable_operations[0].dst.pool_filter == &f.env.filters[L"filter.alice.icon"]);
+	EXPECT_TRUE(f.factory.pool_variable_operations[0].expression == nullptr);
+	EXPECT_TRUE(f.env.warnings.empty());
+}
+
 static void TestNamespacedFilters()
 {
 	Fixture f;
@@ -477,6 +488,7 @@ int main()
 	TestWrite();
 	TestCompoundWrite();
 	TestCompoundWriteOfAMatch();
+	TestNullStoresTheDefault();
 	TestNamespacedFilters();
 	TestDirectRead();
 	TestMatchRead();

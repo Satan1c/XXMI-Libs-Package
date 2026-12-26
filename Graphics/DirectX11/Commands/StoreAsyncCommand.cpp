@@ -19,19 +19,14 @@ void StoreAsyncCommand::run(xxmi::ExecutionContext &execution_context)
 		return;
 	}
 
-	std::unique_lock lock(ring_mutex, std::try_to_lock);
-	if (!lock)
-		return;
+	const std::shared_ptr<D3D11ReadbackRing> ring = GetRing(state);
+	ring->UseContext(state->mOrigDevice1, state->mOrigContext1);
 
-	ring.UseContext(state->mOrigDevice1, state->mOrigContext1);
-
-	std::optional<Warning> warning = WriteFinishedCopy(state);
-	const bool is_full = ring.IsFull();
+	std::optional<Warning> warning = WriteFinishedCopy(state, *ring);
+	const bool is_full = ring->IsFull();
 
 	if (!warning && !is_full)
-		warning = RecordCopy(state);
-
-	lock.unlock();
+		warning = RecordCopy(state, *ring);
 
 	if (is_full)
 		COMMAND_LIST_LOG(state, "  every copy is still pending, skipping this one\n");
@@ -48,6 +43,21 @@ bool StoreAsyncCommand::optimise(xxmi::d3d11::D3D11Device *device)
 		ret = optimise_command_list_expression(*pool_var.pool_dynamic_index_expression) || ret;
 
 	return optimise_range_bounds(pool_var) || ret;
+}
+
+std::shared_ptr<D3D11ReadbackRing> StoreAsyncCommand::GetRing(CommandListState *state)
+{
+	std::shared_ptr<D3D11ReadbackRing> ring = state->mContext->mReadbackRings.Find(this);
+	if (ring)
+		return ring;
+
+	ring = std::make_shared<D3D11ReadbackRing>();
+	state->mContext->mReadbackRings.Add(this, ring);
+
+	const std::lock_guard lock(rings_mutex);
+	rings.push_back(ring);
+
+	return ring;
 }
 
 bool StoreAsyncCommand::ResolveTarget(CommandListState *state, float *index, unsigned *count)
@@ -90,15 +100,17 @@ void StoreAsyncCommand::WriteTarget(CommandListState *state, const float index, 
 	pool_var.custom_resource_pool->GetVariable(index, false, false, true)->fval = value;
 }
 
-std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::WriteFinishedCopy(CommandListState *state)
+std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::WriteFinishedCopy(CommandListState *state, D3D11ReadbackRing &ring)
 {
-	const HRESULT hr = ring.Poll(&finished);
+	const HRESULT hr = ring.Poll();
 
 	if (FAILED(hr))
-		return DropRing(hr);
+		return DropRing(ring, hr);
 
 	if (hr == S_FALSE)
 		return std::nullopt;
+
+	const Readback &finished = ring.Finished();
 
 	for (unsigned i = 0; i < finished.request.value_count; i++)
 		WriteTarget(state, finished.request.target_index, i, finished.values[i]);
@@ -124,7 +136,7 @@ std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::GetSourceBuffer(Com
 	return std::nullopt;
 }
 
-std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::RecordCopy(CommandListState *state)
+std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::RecordCopy(CommandListState *state, D3D11ReadbackRing &ring)
 {
 	ComPtr<ID3D11Buffer> buffer;
 
@@ -148,12 +160,12 @@ std::optional<StoreAsyncCommand::Warning> StoreAsyncCommand::RecordCopy(CommandL
 	const HRESULT hr = ring.Copy(buffer.Get(), static_cast<UINT>(byte_offset), value_count, target_index);
 
 	if (FAILED(hr))
-		return DropRing(hr);
+		return DropRing(ring, hr);
 
 	return std::nullopt;
 }
 
-StoreAsyncCommand::Warning StoreAsyncCommand::DropRing(const HRESULT hr)
+StoreAsyncCommand::Warning StoreAsyncCommand::DropRing(D3D11ReadbackRing &ring, const HRESULT hr)
 {
 	ring.Drop();
 

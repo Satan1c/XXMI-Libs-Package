@@ -2,9 +2,13 @@
 
 Expressions support a set of HLSL-style unary functions. Each function takes one argument in required `()`, which gives unambiguous parsing. Function behavior follows the corresponding HLSL functions where an equivalent exists.
 
+The `(` must follow the name directly: `sin($x)`, not `sin ($x)`. Function names are not case-sensitive.
+
+Input outside the domain does not log anything: `sqrt`, `rsqrt`, `log` and `log2` of a negative number, and `asin` and `acos` outside `[-1, 1]`, give `nan`. `log(0)` and `log2(0)` are `-inf` and `rsqrt(0)` is `inf`. `sign(nan)` and `saturate(nan)` are `0`.
+
 ## Bit Operations
 
-* [`countbits`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/countbits) - counts the set bits in the input, after it is converted to an unsigned 32-bit integer.
+* [`countbits`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/countbits) - counts the set bits in the input, after it is converted to an unsigned 32-bit integer. A negative value keeps its two's complement bits, so `countbits(-1)` is `32`. A value below -2147483648 or above 4294967295 is limited to that bound.
 
 ## Trigonometry
 
@@ -22,8 +26,8 @@ Expressions support a set of HLSL-style unary functions. Each function takes one
 * [`ceil`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-ceil) - rounds the input value up to the nearest integer.
 * [`floor`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-floor) - rounds the input value down to the nearest integer.
 * [`trunc`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-trunc) - truncates the fractional portion of the input value.
-* [`round`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-round) - rounds the input value to the nearest integer.
-* [`frac`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-frac) - returns the fractional portion of the input value.
+* [`round`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-round) - rounds the input value to the nearest integer. Halves round away from zero, so `round(2.5)` is `3`. HLSL rounds halves to even.
+* [`frac`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-frac) - returns the value minus its `floor`, so `frac(-1.25)` is `0.75`.
 
 ## Roots
 
@@ -45,14 +49,14 @@ Expressions support a set of HLSL-style unary functions. Each function takes one
 
 ### `random`
 
-`random($max)` generates a deterministic pseudo-random **floating-point (`float`) value**. The argument is required and specifies the maximum magnitude of the generated result.
+`random($max)` generates a pseudo-random **floating-point (`float`) value**. The argument is required and specifies the maximum magnitude of the generated result.
 
 * For a positive `$max`, the result is in the range `[0.0f, $max)`.
 * For a negative `$max`, the result is in the range `($max, 0.0f]`.
 * The supplied maximum value is never returned.
 * `random(0)` returns `0.0f`.
 
-The generated value is based on a hash of the current frame number, system tick count, and an incrementing per-call counter. This allows multiple `random()` calls within the same frame to produce distinct values while remaining deterministic for the same execution state.
+Each evaluation gives a new value. In a numeric setting and in the `condition` of a file, the value is drawn once, when the INI loads. The seed uses the frame number, the system tick count and a call counter.
 
 Example:
 

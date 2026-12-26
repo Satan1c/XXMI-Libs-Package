@@ -683,7 +683,6 @@ void save_om_state(xxmi::d3d11::D3D11StateTracker &tracker, struct OMState *stat
 void restore_om_state(xxmi::d3d11::D3D11StateTracker &tracker, struct OMState *state);
 
 // -----------------------------------------------------------------------------------------------
-extern IDXGISwapChain *last_fullscreen_swap_chain;
 void install_crash_handler(int level);
 float get_effective_dpi();
 uint64_t GetSystemTicks();

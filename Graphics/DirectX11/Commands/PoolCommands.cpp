@@ -125,7 +125,7 @@ static void copy_pool_to_pool(PoolCopyTargets& targets, const CommandListState* 
 	{
 		if (targets.options & ResourceCopyOptions::COPY_DESC) {
 			COMMAND_LIST_LOG(state, "  copying pool metadata\n");
-			targets.dst.custom_resource_pool->CopyMetadataFrom(*targets.src.custom_resource_pool);
+			targets.dst.custom_resource_pool->CopyMetadataFrom(*targets.src.custom_resource_pool->ResolvePool());
 		}
 	}
 	else {
@@ -280,6 +280,9 @@ static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, 
 	portable.analyse_frame = []() { return G->analysis.analyse_frame; };
 	portable.user_config_dirty = &G->config.user_config_dirty;
 	portable.format_value = xxmi::FormatLogFloat;
+	portable.default_value = [target]() {
+		return target->dst.custom_resource_pool->ResolvePool()->variable_template->fval;
+	};
 
 	if (target->dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE) {
 		wire_pool_variable_range(portable, target, target->src.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE);

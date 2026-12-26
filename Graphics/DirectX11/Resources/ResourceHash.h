@@ -103,6 +103,9 @@ struct ResourceHandleInfo
 	uint32_t texture_override_hash = 0;
 	TextureOverrideCandidates texture_override_candidates;
 
+	// Element count for the UAVs of a buffer that a texture override enlarged, -1 for any other resource:
+	int resized_num_elements = -1;
+
 	// CPU-side copy of the resource data captured via hooks or staging buffer.
 	// Used to compute hashes for arbitrary regions without re-mapping
 	// the GPU resource multiple times.
@@ -110,6 +113,10 @@ struct ResourceHandleInfo
 	size_t cached_data_offset = 0;
 	size_t cached_data_size = 0;
 	//uint32_t cached_data_hash = 0;
+
+	// Goes up with every change of the cached data:
+	// a command list keeps the data its recording left here only while the version is the same.
+	uint64_t data_version = 0;
 
 	// Spare buffer reused as the shadow of the next diverted Map.
 	// Never visible to snapshot readers; guarded like cached_data.
@@ -349,6 +356,7 @@ uint32_t GetOrigResourceHash(ID3D11Resource *resource);
 uint32_t GetResourceHash(ID3D11Resource *resource);
 static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, ResourceHandleInfo* info);
 void ClearResourceRegionHashCache(ID3D11Resource* resource);
+void ClearSupersededDataCache(ID3D11Resource* resource, uint64_t data_version);
 void MarkResourceWrittenUnseen(ID3D11Resource* resource);
 // The region math moved to Core/ResourceRegions.h;
 // these thin forwards keep the D3D11-facing signatures (DrawCallInfo*,

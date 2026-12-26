@@ -61,7 +61,7 @@ void main(uint3 id : SV_DispatchThreadID)
 
 * Change `Dispatch` to the number of thread groups that covers your data. Each group runs `numthreads` threads.
 * Change `array` to the number of elements the shader writes.
-* Bind input data inside `[CustomShaderRamp]`, for example `cs-t0 = ref ResourceInput`, and add `cs-t0 = null` after the `Dispatch` line.
+* Bind input data inside `[CustomShaderRamp]`, for example `cs-t0 = ref ResourceInput`.
 
 ## Related reference
 

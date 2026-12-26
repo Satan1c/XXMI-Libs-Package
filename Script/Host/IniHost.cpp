@@ -259,6 +259,24 @@ bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
 	return true;
 }
 
+bool TryParseBoolKeyword(const std::wstring &value, bool &out)
+{
+	const std::wstring normalized = normalize_expression(value);
+
+	if (normalized == L"1" || normalized == L"true" || normalized == L"on"
+			|| normalized == L"yes") {
+		out = true;
+		return true;
+	}
+	if (normalized == L"0" || normalized == L"false" || normalized == L"off"
+			|| normalized == L"no") {
+		out = false;
+		return true;
+	}
+
+	return false;
+}
+
 int GetIniInt(const IniSections &sections, const std::wstring_view section,
 		const std::wstring_view key, const int def, bool *found, const bool warn)
 {
@@ -318,33 +336,12 @@ bool GetIniBool(const IniSections &sections, const std::wstring_view section,
 	// (non-zero and not NaN = true).
 	const std::wstring normalized = normalize_expression(*val);
 
-	if (normalized == L"1" || normalized == L"true" || normalized == L"on"
-			|| normalized == L"yes") {
-		if (ini_host_policy.log_bool)
-			ini_host_policy.log_bool(std::wstring(key).c_str(), true);
-		if (found)
-			*found = true;
-		return true;
-	}
-	if (normalized == L"0" || normalized == L"false" || normalized == L"off"
-			|| normalized == L"no") {
-		if (ini_host_policy.log_bool)
-			ini_host_policy.log_bool(std::wstring(key).c_str(), false);
-		if (found)
-			*found = true;
-		return false;
-	}
-
 	bool result{};
-	// The legacy ParseBoolValue tries no literal form:
-	// after the keyword shortcuts above,
-	// the text goes straight to the expression parser, lower-cased
-	// (legacy hands it normalize=false since the text is already normalized).
+	// The keywords are the only literal forms.
+	// Any other value goes to the expression parser, as normalized text in both arguments.
 	const bool ok = parse_ini_value(section, key, normalized, normalized,
 			warn,
-			[](const std::wstring &, bool &) {
-				return false;
-			},
+			TryParseBoolKeyword,
 			convert_expression_to_bool,
 			[](const std::wstring_view k, const bool v) {
 				if (ini_host_policy.log_bool)

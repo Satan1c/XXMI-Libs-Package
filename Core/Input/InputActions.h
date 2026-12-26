@@ -43,6 +43,9 @@ static constexpr EnumName_t<const wchar_t*, InputDisableScope> InputDisableScope
 	{nullptr, InputDisableScope::INVALID} // End of list marker
 };
 
+// Every holder of a copy keeps the commands of one owner marked as running.
+using CommandRun = std::shared_ptr<void>;
+
 // Receives the key events of an InputAction.
 // A listener that needs a graphics device reaches it through its backend:
 // the Core input logic carries none.
@@ -52,6 +55,29 @@ public:
 
 	virtual void DownEvent() = 0;
 	virtual void UpEvent() {}
+
+	// The listener whose commands the events run: Key and Back of a cycle share those of the cycle.
+	virtual InputListener &CommandOwner() { return *this; }
+
+	// The commands of this owner run while anything else holds a copy.
+	const CommandRun command_run = std::make_shared<char>();
+
+	// Set once input is dispatched inside the commands of a key while those of this owner run.
+	bool nested_dispatch = false;
+};
+
+}
+
+namespace xxmi {
+
+// Marks the input dispatched in its lifetime as nested in the commands of a key.
+class KeyCommandScope {
+public:
+	KeyCommandScope();
+	~KeyCommandScope();
+
+	KeyCommandScope(const KeyCommandScope &) = delete;
+	KeyCommandScope &operator=(const KeyCommandScope &) = delete;
 };
 
 }

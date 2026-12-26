@@ -13,7 +13,7 @@ Returns a numeric identity value associated with the underlying Filter object.
 $filter_id = @FilterTexture
 ```
 
-- Returns `0` when the filter has no fields declared.
+- Returns `0` when the filter has no valid option other than `match_priority`.
 - Otherwise, returns a pointer-derived numeric identity.
 - For proxy filters, the identity corresponds to the resolved root filter.
 
@@ -29,7 +29,7 @@ Returns the numeric `DXGI_FORMAT` enum value specified by `match_format`.
 $format = FilterTexture->Format
 ```
 
-If `match_format` is not specified, the result is `DXGI_FORMAT_UNKNOWN`.
+The result is `DXGI_FORMAT_UNKNOWN` (`0`) when `match_format` is not specified, is a list, or excludes a name with `!`. An unknown format name gives `-1`.
 
 ### `Confidence`
 

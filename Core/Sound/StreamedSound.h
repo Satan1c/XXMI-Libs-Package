@@ -35,6 +35,10 @@ public:
 	std::shared_ptr<StreamSession> Play(double start_ms, CreateSoundVoice create_voice);
 	void Stop();
 
+	// Of the last play. The next one starts with both at 1.
+	void SetVolume(float volume);
+	void SetSpeed(float speed);
+
 	[[nodiscard]] SoundStatus Status() const;
 	[[nodiscard]] double PositionMs() const;
 
@@ -50,6 +54,7 @@ private:
 	bool loop;
 	SoundStreamFormat format;
 	std::shared_ptr<StreamLength> length;
+	std::shared_ptr<Mp3SeekTable> seek_table; // Only the worker uses it
 	std::shared_ptr<StreamSession> session;
 
 	[[nodiscard]] double LoadingPositionMs(double start_ms) const;

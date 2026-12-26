@@ -78,7 +78,7 @@ static void test_extension_chooses_the_reader()
 	EXPECT_EQ(known_total(*OpenSoundStream(asset("clicks_tagged.mp3").wstring())), 72000u);
 
 	fs::copy_file(asset("clicks_tagged.mp3"), directory.path / "renamed.wav");
-	EXPECT_EQ(failure(directory.path / "renamed.wav"), "it is not a RIFF WAVE file, it looks like an MP3");
+	EXPECT_EQ(failure(directory.path / "renamed.wav"), "it is not a RIFF WAVE file, it looks like an MP3 - rename it to .mp3");
 }
 
 static void test_seek_in_a_file()
@@ -96,7 +96,9 @@ static void test_files_that_do_not_open()
 
 	EXPECT_EQ(failure(directory.path / "missing.wav"), "it does not exist");
 	EXPECT_EQ(failure(directory.path / "missing.mp3"), "it does not exist");
-	EXPECT_EQ(failure(directory.path / "music.wma"), "AAC, M4A and WMA files cannot be streamed - convert it to MP3 or WAV");
+	EXPECT_EQ(failure(directory.path / "music.wma"), "WMA files cannot be streamed - convert it to MP3 or WAV");
+	EXPECT_EQ(failure(directory.path / "music.M4a"), "M4A files cannot be streamed - convert it to MP3 or WAV");
+	EXPECT_EQ(failure(directory.path / "music.aac"), "AAC files cannot be streamed - convert it to MP3 or WAV");
 
 	write_file(directory.path / "empty.wav", {});
 	write_file(directory.path / "empty.mp3", {});

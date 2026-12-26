@@ -1,4 +1,4 @@
-// Wrapper for the ID3D11DeviceContext1.
+// Wrapper for the ID3D11DeviceContext up to ID3D11DeviceContext4.
 //
 // Object				OS				D3D11 version	Feature level
 // ID3D11DeviceContext	Win7			11.0			11.0
@@ -8,9 +8,10 @@
 
 // This gives us access to every D3D11 call for a Context, and override the pieces needed.
 // Hierarchy:
-//  D3D11Context <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
+//  D3D11Context <- ID3D11DeviceContext4 <- ... <- ID3D11DeviceContext1 <- ID3D11DeviceContext <- ID3D11DeviceChild <- IUnknown
 
-#include <d3d11_3.h>
+#include <cassert>
+#include <d3d11_4.h>
 
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 
@@ -20,6 +21,7 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
+#include "Graphics/DirectX11/Resources/D3D11ReadbackRing.h"
 #include "Platform/Windows/Os/ReShadeRuntime.hpp"
 #include "Platform/Windows/Os/System.h"
 #include "com_ptr.hpp"
@@ -122,6 +124,7 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 	mOriginalInputLayout = nullptr;
 	mOverrideInputLayout = nullptr;
 	mInputLayoutOverridden = false;
+	mDeferred = pContext1->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED;
 
 	// Initialize DHash only for immediate contexts.
 	// Synchronous GPU readback is not supported on deferred contexts.
@@ -171,6 +174,7 @@ xxmi::d3d11::D3D11Context::~D3D11Context()
 {
 	// Released here and not with the members: a deferred context lets go of its device below.
 	mGameBindings.Clear();
+	mReadbackRings.DropAll();
 
 	mReadbackBuffers.for_each([](UINT, ID3D11Buffer* buffer)
 	{
@@ -294,9 +298,9 @@ bool xxmi::d3d11::D3D11Context::check_and_upgrade_interface(REFIID riid)
 	static constexpr IID iid_lookup[] = {
 		__uuidof(ID3D11DeviceContext),  // {C0BFA96C-E089-44FB-8EAF-26F8796190DA}
 		__uuidof(ID3D11DeviceContext1), // {BB2C6FAA-B5FB-4082-8E6B-388B8CFA90E1}
-		//__uuidof(ID3D11DeviceContext2), // {420D5B32-B90C-4DA4-BEF0-359F6A24A83A}
-		//__uuidof(ID3D11DeviceContext3), // {B4E3C01D-E79E-4637-91B2-510E9F4C9B8F}
-		//__uuidof(ID3D11DeviceContext4), // {917600DA-F58C-4C33-98D8-3E15B390FA24}
+		__uuidof(ID3D11DeviceContext2), // {420D5B32-B90C-4DA4-BEF0-359F6A24A83A}
+		__uuidof(ID3D11DeviceContext3), // {B4E3C01D-E79E-4637-91B2-510E9F4C9B8F}
+		__uuidof(ID3D11DeviceContext4), // {917600DA-F58C-4C33-98D8-3E15B390FA24}
 	};
 
 	for (unsigned short version = 0; version < std::size(iid_lookup); ++version)
@@ -306,6 +310,12 @@ bool xxmi::d3d11::D3D11Context::check_and_upgrade_interface(REFIID riid)
 
 		if (version > _interface_version)
 		{
+			CriticalSectionGuard(&G->locks.mCriticalSection);
+
+			// Another thread may have upgraded while this one waited:
+			if (version <= _interface_version)
+				return true;
+
 			IUnknown* new_interface = nullptr;
 			if (FAILED(_orig->QueryInterface(riid, reinterpret_cast<void**>(&new_interface))))
 				return false;
@@ -361,11 +371,12 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::QueryInterface(
 		return S_OK;
 	}
 
+	// The upgrade above failed, so the original does not support these either:
 	if (riid == __uuidof(ID3D11DeviceContext2) ||
 		riid == __uuidof(ID3D11DeviceContext3) ||
 		riid == __uuidof(ID3D11DeviceContext4))
 	{
-		LogDebug("[D3D11Context]: QueryInterface(%s) -> NOT_IMPLEMENTED (hr=0x%08X via=blocked this=%p@%p)\n",
+		LogDebug("[D3D11Context]: QueryInterface(%s) -> NOT_SUPPORTED (hr=0x%08X via=blocked this=%p@%p)\n",
 			NameFromIID(riid).c_str(), static_cast<unsigned int>(E_NOINTERFACE), this, _orig);
 		return E_NOINTERFACE;
 	}
@@ -667,8 +678,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyStructureCount(THIS_
 {
 	 _orig->CopyStructureCount(pDstBuffer, DstAlignedByteOffset, pSrcView);
 
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		ClearResourceRegionHashCache(pDstBuffer);
+	InvalidateResourceWrites(pDstBuffer);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetResourceMinLOD(THIS_
@@ -696,6 +706,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ExecuteCommandList(THIS_
 	// Only a call that reached D3D can have reset its state:
 	if (G->resources.deferred_contexts_enabled) {
 		_orig->ExecuteCommandList(pCommandList, RestoreContextState);
+		InvalidateCommandListWrites(pCommandList);
 
 		if (!RestoreContextState) {
 			mTracker.Reset();
@@ -1251,6 +1262,11 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 {
 	const BOOL ret = _orig->FinishCommandList(RestoreDeferredContextState, ppCommandList);
 
+	AttachRecordedWrites(SUCCEEDED(ret) && ppCommandList ? *ppCommandList : nullptr);
+
+	if (SUCCEEDED(ret))
+		ResetCallCounters();
+
 	if (!RestoreDeferredContextState)
 		mTracker.Reset();
 
@@ -1536,4 +1552,70 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::DiscardView1(
 	UINT NumRects)
 {
 	_orig->DiscardView1(pResourceView, pRects, NumRects);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::ResizeTilePool(ID3D11Buffer *pTilePool, const UINT64 NewSizeInBytes)
+{
+	assert(_interface_version >= 2);
+	return static_cast<ID3D11DeviceContext2*>(_orig)->ResizeTilePool(pTilePool, NewSizeInBytes);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::TiledResourceBarrier(ID3D11DeviceChild *pTiledResourceOrViewAccessBeforeBarrier, ID3D11DeviceChild *pTiledResourceOrViewAccessAfterBarrier)
+{
+	assert(_interface_version >= 2);
+	static_cast<ID3D11DeviceContext2*>(_orig)->TiledResourceBarrier(pTiledResourceOrViewAccessBeforeBarrier, pTiledResourceOrViewAccessAfterBarrier);
+}
+
+BOOL STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::IsAnnotationEnabled()
+{
+	assert(_interface_version >= 2);
+	return static_cast<ID3D11DeviceContext2*>(_orig)->IsAnnotationEnabled();
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::SetMarkerInt(const LPCWSTR pLabel, const INT Data)
+{
+	assert(_interface_version >= 2);
+	static_cast<ID3D11DeviceContext2*>(_orig)->SetMarkerInt(pLabel, Data);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::BeginEventInt(const LPCWSTR pLabel, const INT Data)
+{
+	assert(_interface_version >= 2);
+	static_cast<ID3D11DeviceContext2*>(_orig)->BeginEventInt(pLabel, Data);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::EndEvent()
+{
+	assert(_interface_version >= 2);
+	static_cast<ID3D11DeviceContext2*>(_orig)->EndEvent();
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::Flush1(const D3D11_CONTEXT_TYPE ContextType, const HANDLE hEvent)
+{
+	assert(_interface_version >= 3);
+	static_cast<ID3D11DeviceContext3*>(_orig)->Flush1(ContextType, hEvent);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::SetHardwareProtectionState(const BOOL HwProtectionEnable)
+{
+	assert(_interface_version >= 3);
+	static_cast<ID3D11DeviceContext3*>(_orig)->SetHardwareProtectionState(HwProtectionEnable);
+}
+
+void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::GetHardwareProtectionState(BOOL *pHwProtectionEnable)
+{
+	assert(_interface_version >= 3);
+	static_cast<ID3D11DeviceContext3*>(_orig)->GetHardwareProtectionState(pHwProtectionEnable);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::Signal(ID3D11Fence *pFence, const UINT64 Value)
+{
+	assert(_interface_version >= 4);
+	return static_cast<ID3D11DeviceContext4*>(_orig)->Signal(pFence, Value);
+}
+
+HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::Wait(ID3D11Fence *pFence, const UINT64 Value)
+{
+	assert(_interface_version >= 4);
+	return static_cast<ID3D11DeviceContext4*>(_orig)->Wait(pFence, Value);
 }

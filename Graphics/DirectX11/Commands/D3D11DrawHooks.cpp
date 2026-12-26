@@ -197,6 +197,13 @@ bool xxmi::d3d11::D3D11Context::IsSelectedDraw(DrawContext &data)
 		selectedRenderTargetPos < mCurrentRenderTargets.size();
 }
 
+// SwitchPSShader hands the bound class instances on to the shader it binds,
+// and the pink shader has no interfaces to take them.
+bool xxmi::d3d11::D3D11Context::CanMarkPink()
+{
+	return mDevice->mPinkingShader && !mTracker.HasClassInstances(Stage::PS);
+}
+
 // Caller holds the critical section.
 void xxmi::d3d11::D3D11Context::SnapshotSelectedDraw(DrawContext &data)
 {
@@ -249,7 +256,7 @@ void xxmi::d3d11::D3D11Context::SnapshotSelectedDraw(DrawContext &data)
 		if (mCurrentIndexBuffer)
 			G->hunting.mSelectedPixelShader_IndexBuffer.insert(mCurrentIndexBuffer);
 	}
-	if (G->hunting.marking_mode == MarkingMode::SKIP)
+	if (G->hunting.marking_mode == MarkingMode::SKIP || (G->hunting.marking_mode == MarkingMode::PINK && !CanMarkPink()))
 	{
 		data.call_info.skip = true;
 
@@ -261,8 +268,8 @@ void xxmi::d3d11::D3D11Context::SnapshotSelectedDraw(DrawContext &data)
 	}
 	else if (G->hunting.marking_mode == MarkingMode::PINK)
 	{
-		if (G->hunting_d3d11.mPinkingShader)
-			data.oldPixelShader = SwitchPSShader(G->hunting_d3d11.mPinkingShader);
+		data.oldPixelShader = SwitchPSShader(mDevice->mPinkingShader);
+		data.marked_pink = true;
 	}
 }
 
@@ -361,14 +368,17 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		b.is_explicit = false;
 	}
 
+	// Before marking, which saves the bound shader and puts it back after the draw:
+	// swapped in later, a replacement would cover the pink shader and be lost again in AfterDraw.
+	if (G->hunting.fix_enabled)
+		DeferredShaderReplacementBeforeDraw();
+
 	// If we are not hunting shaders, we should skip all of this shader management for a performance bump.
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED)
 		HuntBeforeDraw(data);
 
 	if (!G->hunting.fix_enabled)
 		goto out_profile;
-
-	DeferredShaderReplacementBeforeDraw();
 
 	// Override settings?
 	if (!G->shaders_d3d11.mShaderOverrideMap.empty())
@@ -405,10 +415,11 @@ void xxmi::d3d11::D3D11Context::AfterDraw(DrawContext &data)
 		if (ret)
 			ret->Release();
 	}
-	if (data.oldPixelShader) {
+	if (data.oldPixelShader || data.marked_pink) {
 		ID3D11PixelShader *ret;
 		ret = SwitchPSShader(data.oldPixelShader);
-		data.oldPixelShader->Release();
+		if (data.oldPixelShader)
+			data.oldPixelShader->Release();
 		if (ret)
 			ret->Release();
 	}
@@ -553,7 +564,8 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 			RecordComputeShaderStats();
 
 		if (mCurrentComputeShader == G->hunting.mSelectedComputeShader) {
-			if (G->hunting.marking_mode == MarkingMode::SKIP)
+			// A dispatch has no pixel shader to replace with the pink one, so pink skips it as well.
+			if (G->hunting.marking_mode == MarkingMode::SKIP || G->hunting.marking_mode == MarkingMode::PINK)
 				return false;
 		}
 	}

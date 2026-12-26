@@ -5,6 +5,7 @@
 #include "Script/Commands/TargetParse.h"
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/util.h"
+#include <atomic>
 
 xxmi::BackendObject *FindSoundByKey(const std::wstring &key)
 {
@@ -123,6 +124,66 @@ std::unique_ptr<xxmi::ScriptCommand> MakeStopSoundCommand(xxmi::StopSoundSpec &&
 	auto operation = std::make_unique<StopSoundCommand>();
 
 	operation->sound = static_cast<SoundEngine::SoundSection *>(spec.sound);
+
+	return operation;
+}
+
+// Only the properties that SettableSoundRange gives a range reach the parser's factory call.
+static void write_sound_property(SoundEngine::SoundSection *sound, const SoundProperty property, const float value)
+{
+	if (property == SoundProperty::SPEED)
+		sound->SetSpeed(value);
+	else
+		sound->SetVolume(value);
+}
+
+// Like play, it takes the engine's lock inside the section on whichever thread runs the list.
+class SetSoundPropertyCommand : public CommandListCommand {
+public:
+	SoundEngine::SoundSection *sound = nullptr;
+	SoundProperty property = SoundProperty::INVALID;
+	xxmi::core::SoundRange range = {};
+	std::unique_ptr<xxmi::Expression> value;
+
+	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	std::atomic<bool> rejection_logged = false;
+
+	void LogRejectionOnce(float wanted, float used);
+};
+
+void SetSoundPropertyCommand::run(xxmi::ExecutionContext &context)
+{
+	context.ScriptLog((ini_line + L"\n").c_str());
+
+	const float wanted = value->evaluate(context);
+	const xxmi::core::ClampedSoundValue result = xxmi::core::clamp_sound_value(
+			wanted, read_sound_property(sound, property), range.low, range.high);
+
+	if (result.clamp != xxmi::core::SoundClamp::IN_RANGE)
+		LogRejectionOnce(wanted, result.value);
+
+	write_sound_property(sound, property, result.value);
+}
+
+// The line may run every frame.
+void SetSoundPropertyCommand::LogRejectionOnce(const float wanted, const float used)
+{
+	if (rejection_logged.exchange(true))
+		return;
+
+	LogInfoW(L"Sound: %ls: %g is not between %.8g and %.8g, using %.8g\n", ini_line.c_str(), wanted, range.low, range.high, used);
+}
+
+std::unique_ptr<xxmi::ScriptCommand> MakeSetSoundPropertyCommand(xxmi::SetSoundPropertySpec &&spec)
+{
+	auto operation = std::make_unique<SetSoundPropertyCommand>();
+
+	operation->sound = static_cast<SoundEngine::SoundSection *>(spec.sound);
+	operation->property = spec.property;
+	operation->range = xxmi::SettableSoundRange(spec.property).value();
+	operation->value = std::move(spec.value);
 
 	return operation;
 }

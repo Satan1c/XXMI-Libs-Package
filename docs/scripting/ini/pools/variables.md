@@ -48,7 +48,9 @@ x = $PoolFoo[$index]
 
 ```
 
-### Reading an Unknown FIFO UID
+One exception: a line in a `[Key]` or `[Preset]` section cannot set a pool variable. It is skipped with `Pool variables are not supported here: $...`.
+
+### Reading an Unknown UID
 
 When an unassigned UID is requested for a [FIFO-indexed](indexing.md#fifo-indexing) or [spatial](indexing.md#spatial-indexing) pool, `pool_variable_default_value` is returned and no element is allocated:
 
@@ -67,7 +69,7 @@ if $PoolFooFIFO[$object_id] == -1
 endif
 ```
 
-See [Lookup Misses](declaration.md#lookup-misses) to change this behavior.
+In a spatial pool, a cell within `pool_spatial_radius` of an assigned one counts as assigned. See [Lookup Misses](declaration.md#lookup-misses) to change this behavior.
 
 ## Binding Pool Variables to a Shader
 
@@ -79,7 +81,7 @@ cs-t2 = $PoolFoo
 
 The value must be the pool name without an index, and the target must be a shader-resource (`t`) slot with no slot expression. In HLSL, declare `Buffer<float> PoolValues : register(t2);`.
 
-The buffer is an `R32_FLOAT` typed buffer with one float per pool element, and it is recreated when the pool size changes. Each execution uploads the values in physical index order. On FIFO and spatial pools, buffer indices refer to physical elements. Uninitialized variables use `pool_variable_default_value`. Binding expires elements that are past their timeout before it reads the values, and it does not refresh the timeout of the elements it reads.
+The buffer is an `R32_FLOAT` typed buffer with one float per pool element, and it is recreated when the pool size or the device changes. Each execution uploads the values in physical index order. On FIFO and spatial pools, buffer indices refer to physical elements. Uninitialized variables use `pool_variable_default_value`. Binding expires elements that are past their timeout before it reads the values, and it does not refresh the timeout of the elements it reads.
 
 A mistyped binding, such as a pool name that does not exist, a missing `$`, a slot expression like `ps-t[$i]` or a target that is not a `t` slot, has no message of its own. The log shows the generic `Unrecognised entry:` warning with the line, section and namespace, and the line has no effect.
 
@@ -101,7 +103,9 @@ $PoolFoo[$index] = $PoolFoo[$index] + 1
 $PoolFoo[$index] = $PoolBar[$index] * $scale
 ```
 
-For `fifo` and `spatial` pools, assigning a new key allocates an element, evicting the oldest one when the pool is full. See [FIFO Indexing → Assignment](indexing.md#assignment).
+[Compound assignment](../expressions/operators.md#compound-assignment-operators) works on a single element, e.g. `$PoolFoo[$index] += 1`. It is rejected on `$PoolFoo[*]` and on ranges.
+
+For `fifo` and `spatial` pools, assigning a new key allocates an element, which evicts another key when the pool is full. See [FIFO Indexing → Assignment](indexing.md#assignment).
 
 The [`Store`](../commands/state.md#store) command writes its result to a pool variable the same way, which keeps a read-back value per object instead of in a single global:
 
@@ -128,13 +132,15 @@ The expression is evaluated once, and the result is assigned to every element by
 
 Like a single assignment, this switches every element to the variable type, so with the default `pool_element_type_switch_reset = 1` the resources of the pool are set to `null`.
 
+`$PoolFoo = 0` without an index does the same, except on a [filter pool](filter-pools.md), where it is rejected.
+
 ### Reset All Variables
 
 ```ini
 $PoolFoo[*] = null
 ```
 
-Resets every pool variable to `pool_variable_default_value`. Resources of the pool are left untouched, use `PoolFoo[*] = null` to reset those. See [Pool Resource Ranges](resources.md#pool-resource-ranges).
+Resets every pool variable to `pool_variable_default_value` and leaves the resources of the pool untouched. Use `PoolFoo[*] = null` to reset those. `null` on one element or on a range, e.g. `$PoolFoo[$index] = null`, writes the default value like any other assignment, so with the default `pool_element_type_switch_reset = 1` it also sets the resources of those elements to `null`. See [Pool Resource Ranges](resources.md#pool-resource-ranges).
 
 ## Variable Ranges
 
@@ -207,7 +213,7 @@ Run = CommandListToggle
 $PoolSettings[$active] = 1 - $PoolSettings[$active]
 ```
 
-Only elements that have been initialized are saved. With the default `pool_lazy_initialization = 1`, a variable that has never been accessed is not written to the file. Set `pool_lazy_initialization = 0` to always save every element.
+Only elements that have been initialized are saved. With the default `pool_lazy_initialization = 1`, a variable that has never been accessed is not written to the file. Set `pool_lazy_initialization = 0` to always save every element. If `pool_size` gets smaller, the saved values of the removed elements are not loaded into other elements. A reset is saved too, so the old value does not come back after a restart.
 
 ## Examples
 
@@ -238,7 +244,7 @@ Count how many times each object was drawn this frame, using a `fifo` pool keyed
 [PoolDrawCount]
 pool_size = 64
 pool_index_type = fifo
-; Forget objects that were not drawn this frame.
+; Start every count again each frame.
 pool_expiration_timeout_frames = 0
 
 [TextureOverrideObject]
@@ -251,7 +257,7 @@ if $PoolDrawCount[$object_id] == 1
 endif
 ```
 
-Each object gets its own counter. An object that is not drawn in a frame expires on the next frame (`timeout = 0`), so its count starts again at `pool_variable_default_value`.
+Each object gets its own counter. With `pool_expiration_timeout_frames = 0` every element expires at the first access to the pool in the next frame, so every count starts again at `pool_variable_default_value` each frame.
 
 ### Pairing Variables With Resources
 
@@ -266,6 +272,7 @@ $frame = $frame + 1
 
 [PoolHistory]
 pool_size = 2
+pool_variable_default_value = -1
 ; Keep both the resource and the variable.
 pool_element_type_switch_reset = 0
 

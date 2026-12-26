@@ -172,7 +172,7 @@ public:
 	XXMI_TRACKER_NOINLINE void RecordBlendState(ID3D11BlendState *state, const FLOAT *factor, UINT sample_mask);
 	XXMI_TRACKER_NOINLINE void RecordDepthStencilState(ID3D11DepthStencilState *state, UINT stencil_ref);
 
-	// The buffers behind the UAVs and stream output targets bound now, which a draw or dispatch may write:
+	// The buffers behind the UAVs, render targets and stream output targets bound now, which a draw or dispatch may write:
 	// only those the resource data cache holds, and only when it is on.
 	const xxmi::GpuWriteTargets &GpuWrites() const { return mGpuWriteTargets; }
 
@@ -194,6 +194,8 @@ public:
 	XXMI_TRACKER_NOINLINE void ConstantBuffers(Stage stage, UINT first, UINT num, ID3D11Buffer **buffers, UINT *cb_first, UINT *cb_num);
 	XXMI_TRACKER_NOINLINE void ShaderResources(Stage stage, UINT first, UINT num, ID3D11ShaderResourceView **views);
 	XXMI_TRACKER_NOINLINE void Samplers(Stage stage, UINT first, UINT num, ID3D11SamplerState **samplers);
+	// How many UAV slots a bind can use; a range past it is dropped.
+	unsigned UavCap() const { return mUavCap; }
 	XXMI_TRACKER_NOINLINE void ComputeUavs(UINT first, UINT num, ID3D11UnorderedAccessView **uavs);
 	XXMI_TRACKER_NOINLINE void OutputMergerUavs(UINT first, UINT num, ID3D11UnorderedAccessView **uavs);
 	XXMI_TRACKER_NOINLINE void RenderTargets(UINT num, ID3D11RenderTargetView **rtvs);
@@ -233,6 +235,8 @@ private:
 		xxmi::PointerTable<kSamplerSlots> samplers;
 		xxmi::BoundValue<ShaderBinding> shader;
 	};
+
+	void RecordRenderTargetWrites(UINT num, ID3D11RenderTargetView *const *rtvs);
 
 	ID3D11DeviceContext1 *mContext;
 

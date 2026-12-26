@@ -131,41 +131,58 @@ static const char *type_to_format(const signed char)
 	return "%hhi%n";
 }
 
-template <typename T>
-static std::vector<T> string_to_typed_array(std::istringstream *tokens)
+// Hands each token to on_hex as the bits of a "0x" value, or to on_number as a T.
+template <typename T, typename OnHex, typename OnNumber>
+static void scan_data_tokens(std::istringstream *tokens, const OnHex on_hex, const OnNumber on_number)
 {
 	std::string token;
-	std::vector<T> list;
 	T val = 0;
 	int ret, len = 0;
-	unsigned uval;
+	unsigned long long uval;
 
 	while (std::getline(*tokens, token, ' ')) {
 		if (token.empty())
 			continue;
 
-		ret = ScanNumbers(token.c_str(), "0x%x%n", &uval, &len);
+		ret = ScanNumbers(token.c_str(), "0x%llx%n", &uval, &len);
 		if (ret != 0 && ret != EOF && static_cast<size_t>(len) == token.length()) {
-			// Hex tokens are bit patterns, truncated to the destination width.
-			// Keep the original little-endian byte interpretation without aliasing.
-			static_assert(sizeof(T) <= sizeof(uval));
-			if constexpr (sizeof(T) == 1)
-				list.push_back(std::bit_cast<T>(static_cast<uint8_t>(uval)));
-			else if constexpr (sizeof(T) == 2)
-				list.push_back(std::bit_cast<T>(static_cast<uint16_t>(uval)));
-			else
-				list.push_back(std::bit_cast<T>(static_cast<uint32_t>(uval)));
+			on_hex(uval);
 			continue;
 		}
 
 		ret = ScanNumbers(token.c_str(), type_to_format(val), &val, &len);
 		if (ret != 0 && ret != EOF && static_cast<size_t>(len) == token.length()) {
-			list.push_back(val);
+			on_number(val);
 			continue;
 		}
 
 		warn_narrow_value(L"String-to-typed-array parse error: ", token, L"\n");
 	}
+}
+
+// Hex tokens are bit patterns, truncated to the destination width.
+// Keep the original little-endian byte interpretation without aliasing.
+template <typename T>
+static T value_from_bits(const unsigned long long bits)
+{
+	static_assert(sizeof(T) <= sizeof(bits));
+
+	if constexpr (sizeof(T) == 1)
+		return std::bit_cast<T>(static_cast<uint8_t>(bits));
+	else if constexpr (sizeof(T) == 2)
+		return std::bit_cast<T>(static_cast<uint16_t>(bits));
+	else
+		return std::bit_cast<T>(static_cast<uint32_t>(bits));
+}
+
+template <typename T>
+static std::vector<T> string_to_typed_array(std::istringstream *tokens)
+{
+	std::vector<T> list;
+
+	scan_data_tokens<T>(tokens,
+		[&list](const unsigned long long bits) { list.push_back(value_from_bits<T>(bits)); },
+		[&list](const T val) { list.push_back(val); });
 
 	return list;
 }
@@ -221,17 +238,32 @@ static void store_normalized_value(unsigned char *dst, const int bytes, const bo
 	}
 }
 
+static void store_channel_bits(unsigned char *dst, const int bytes, const unsigned long long bits, const ResourceDataWarning warn_narrow)
+{
+	if (bits >> (bytes * 8)) {
+		char message[80];
+		std::snprintf(message, std::size(message), "Value too wide for the %i-bit channel: 0x%llx\n", bytes * 8, bits);
+		warn_narrow(message);
+	}
+
+	if (bytes == 2)
+		StoreNormalized(dst, static_cast<uint16_t>(bits));
+	else
+		StoreNormalized(dst, static_cast<uint8_t>(bits));
+}
+
 static void ConstructInitialDataNorm(CustomResourceDesc &resource, std::istringstream *tokens, const int bytes, const bool snorm, const ResourceDataWarning warn_narrow)
 {
-	const std::vector<float> vals = string_to_typed_array<float>(tokens);
+	std::vector<unsigned char> buf;
 
-	std::vector<unsigned char> buf(bytes * vals.size());
+	const auto add_channel = [&buf, bytes] {
+		buf.resize(buf.size() + bytes);
+		return buf.data() + buf.size() - bytes;
+	};
 
-	for (size_t i = 0; i < vals.size(); i++) {
-		const float val = ClampNormalized(vals[i], snorm, warn_narrow);
-
-		store_normalized_value(buf.data() + i * bytes, bytes, snorm, val);
-	}
+	scan_data_tokens<float>(tokens,
+		[&](const unsigned long long bits) { store_channel_bits(add_channel(), bytes, bits, warn_narrow); },
+		[&](const float val) { store_normalized_value(add_channel(), bytes, snorm, ClampNormalized(val, snorm, warn_narrow)); });
 
 	resource.initial_data = std::make_shared<const std::vector<unsigned char>>(std::move(buf));
 }
@@ -374,6 +406,13 @@ static void construct_initial_data_for_format(CustomResourceDesc &resource, std:
 
 }
 
+// A structured or raw buffer has no format of its own, and a stride asks for a buffer without one.
+static bool IsTypedBufferWithoutFormat(const CustomResourceDesc &resource)
+{
+	return resource.override_type == CustomResourceType::BUFFER && resource.override_format == kFormatCodeUnset
+			&& resource.override_stride == -1;
+}
+
 void ParseResourceInitialData(CustomResourceDesc &resource, const wchar_t *section, DxgiFormatCode &runtime_format, const ResourceDataWarning warn_narrow)
 {
 	std::string setting, token;
@@ -420,6 +459,9 @@ void ParseResourceInitialData(CustomResourceDesc &resource, const wchar_t *secti
 	if (format == ResourceDataFormat::UNSET) {
 		format = static_cast<ResourceDataFormat>(resource.override_format);
 		tokens.seekg(0);
+	}
+	else if (IsTypedBufferWithoutFormat(resource)) {
+		runtime_format = static_cast<DxgiFormatCode>(format);
 	}
 
 	construct_initial_data_for_format(resource, &tokens, format, token, section, warn_narrow);

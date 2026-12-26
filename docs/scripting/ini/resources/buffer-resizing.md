@@ -32,13 +32,17 @@ Specifies the size of a single vertex data, in bytes.
 Buffer ByteWidth = override_vertex_count * override_byte_stride
 ```
 
-A missing or non-positive stride causes the buffer size override to fail.
+A missing or non-positive stride, or a size that does not fit in 32 bits, skips the resize with an error. The rest of the section still works.
+
+The override only makes a buffer larger. A result smaller than the size the game asked for has no effect, and the same holds for the UAV element count. When several sections have the same `hash`, the largest size applies to all of them.
+
+A `CopyResource` call into a resized buffer is run as `CopySubresourceRegion`, because D3D11 does not copy between buffers of different sizes.
 
 ## `uav_byte_stride`
 
 Optional parameter specifying the stride, in bytes, of elements exposed through an unordered access view (UAV).
 
-Use this when the actual buffer layout has a different structure stride from the vertex stride used to calculate its size.
+Use this when the actual buffer layout has a different structure stride from the vertex stride used to calculate its size. It needs `override_vertex_count` and `override_byte_stride`.
 
 When specified, the UAV element count is calculated as:
 
@@ -47,6 +51,10 @@ UAV NumElements = Buffer ByteWidth / uav_byte_stride
 ```
 
 Otherwise, UAV element count defaults to `override_vertex_count`.
+
+A view that does not start at element 0 gets the elements from its start to the end of the buffer.
+
+The element count grows only if the override enlarged the buffer. It does not for a creation that `Iteration` skips, for a buffer that was already large enough, or with `allow_buffer_resize = 0`.
 
 ## Example
 
@@ -66,7 +74,7 @@ In this example:
 
 ### Legacy `VertexLimitRaise` behavior
 
-For backward compatibility with older mods, a `[TextureOverride]` section containing `VertexLimitRaise` in its name still receives a default buffer size of approximately 8.8 MB when no positive `override_vertex_count` is specified.
+For backward compatibility with older mods, a `[TextureOverride]` section containing `VertexLimitRaise` in its name or namespace (in any letter case) still receives a default buffer size of approximately 8.8 MB when no positive `override_vertex_count` is specified.
 
 Explicit buffer resizing takes precedence over this legacy fallback.
 

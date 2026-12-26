@@ -129,7 +129,7 @@ $PoolObjects[*] = null
 
 ### 5. Check the result
 
-Start the game with `log_level = info` and check that the log contains `[ShaderOverrideObject]`.
+Start the game with `log_level = info` and check that the log contains `[ShaderOverride\Mods\MyFirstMod\mod.ini\Object]`, the section name with its file path in front.
 To see the buffers, add these lines to `[ShaderOverrideObject]`, after `endif`:
 
 ```ini

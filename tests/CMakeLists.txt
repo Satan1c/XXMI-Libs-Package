@@ -44,6 +44,12 @@ xxmi_add_test(t4_CopyCommandList
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CopyCommandListTests.cpp ${CMAKE_SOURCE_DIR}/Core/Commands/ScriptCommands.cpp
             ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp)
+xxmi_add_test(CanRunCommandTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CanRunCommandTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Commands/ScriptCommands.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(t5_AssignmentCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AssignmentCommandsTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp
@@ -58,6 +64,12 @@ xxmi_add_test(InputActionTests
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(OverrideTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/OverrideTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Input/InputActions.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Overrides/Overrides.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
+xxmi_add_test(NestedKeyTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/NestedKeyTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Input/InputActions.cpp
             ${CMAKE_SOURCE_DIR}/Core/Overrides/Overrides.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(HuntingTests
@@ -138,6 +150,7 @@ xxmi_add_test(IniSettingsTests
             ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp)
 xxmi_add_test(IniSectionValueTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniSectionValueTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
 xxmi_add_test(MatchOptionParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/MatchOptionParseTests.cpp
@@ -192,6 +205,8 @@ xxmi_add_test(IniParamQuirkTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IniParamQuirkTests.cpp)
 xxmi_add_test(TextScanTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/TextScanTests.cpp)
+xxmi_add_test(HookTypeTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/HookTypeTests.cpp)
 xxmi_add_test(TextCompareTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/TextCompareTests.cpp)
 xxmi_add_test(IniInsensitiveCompareTests
@@ -241,15 +256,24 @@ xxmi_add_test(PageVersionedCacheTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
 xxmi_add_test(CacheCopyRangeTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheCopyRangeTests.cpp)
+xxmi_add_test(BufferWriteListTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BufferWriteListTests.cpp)
+xxmi_add_test(ResizedViewElementsTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResizedViewElementsTests.cpp)
 xxmi_add_test(ReadableValueCountTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadableValueCountTests.cpp)
 xxmi_add_test(ReadbackRingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadbackRingTests.cpp)
+xxmi_add_test(DeviceShadersTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/DeviceShadersTests.cpp)
 xxmi_add_test(DxbcSectionBoundsTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/DxbcSectionBoundsTests.cpp)
 xxmi_add_test(BufferPaddingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BufferPaddingTests.cpp)
 xxmi_add_test(CheckedProductTests SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CheckedProductTests.cpp)
+xxmi_add_test(ShaderIncludeListTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ShaderIncludeListTests.cpp
+    LIBS xxmi_core)
 xxmi_add_test(PathTextTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PathTextTests.cpp)
 xxmi_add_test(SlotIndexTests
@@ -327,6 +351,8 @@ xxmi_add_test(UavCounterTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/UavCounterTests.cpp)
 xxmi_add_test(GameBindingTableTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GameBindingTableTests.cpp)
+xxmi_add_test(UnmatchedWarningTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/UnmatchedWarningTests.cpp)
 xxmi_add_test(WavStreamTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavStreamTests.cpp
     LIBS xxmi_core)

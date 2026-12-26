@@ -2,7 +2,7 @@
 
 #include "Graphics/DirectX11/D3D11Objects.h"
 #include <unordered_map>
-#include <d3d11_1.h>
+#include <d3d11_4.h>
 #include <INITGUID.h>
 #include "dxgi_device.hpp"
 #include "Graphics/DirectX11/D3D11Context.h"
@@ -12,6 +12,7 @@
 DEFINE_GUID(IID_D3D11Device,
 0x83ffd841, 0xa5c9, 0x46f4, 0x81, 0x9, 0xbc, 0x25, 0x95, 0x58, 0xfe, 0xf4);
 
+struct ShaderSource;
 
 namespace xxmi::d3d11 {
 
@@ -20,9 +21,11 @@ namespace xxmi::d3d11 {
 
 class D3D11SwapChain;
 
-// XXMI COM wrapper for ID3D11Device1.
+// XXMI COM wrapper for ID3D11Device up to ID3D11Device5.
+// The original object is only known to support ID3D11Device1:
+// QueryInterface hands out a newer interface after _interface_version was raised to it.
 
-class DECLSPEC_UUID("83FFD841-A5C9-46F4-8109-BC259558FEF4") D3D11Device : public DXGIDevice, public ID3D11Device1
+class DECLSPEC_UUID("83FFD841-A5C9-46F4-8109-BC259558FEF4") D3D11Device : public DXGIDevice, public ID3D11Device5
 {
 private:
 	ID3D11Device1* _orig;
@@ -39,10 +42,16 @@ private:
 	static D3D11Device* Lookup(IUnknown * device);
 	HRESULT Initialize();
 	HRESULT EnsureImmediateContext();
+	void RecordZBufferView(ID3D11Resource *pResource, ID3D11ShaderResourceView *pSRView);
+
+	template <typename Context>
+	void GetImmediateContextAs(Context **ppImmediateContext);
+	template <typename Context>
+	HRESULT CreateDeferredContextAs(UINT ContextFlags, Context **ppDeferredContext);
 
 	// Utility routines
 	char *_ReplaceShaderFromShaderFixes(UINT64 hash, const wchar_t *shaderType, const void *pShaderBytecode,
-		SIZE_T BytecodeLength, SIZE_T &pCodeSize, string &foundShaderModel, FILETIME &timeStamp,
+		SIZE_T BytecodeLength, SIZE_T &pCodeSize, string &foundShaderModel, ShaderSource &source,
 		wstring &headerLine, const char *overrideShaderModel);
 
 	template <class ID3D11Shader,
@@ -107,6 +116,8 @@ public:
 	ID3D11ShaderResourceView *mZBufferResourceView;
 	ID3D11Texture1D *mIniTexture;
 	ID3D11ShaderResourceView *mIniResourceView;
+	// Special pixel shader to mark a selection with hot pink, null when it could not be created:
+	ID3D11PixelShader *mPinkingShader;
 
 	// Returns an AddRef'd D3D11Device.
 	// Creates and initializes one when the incoming object is not already associated with a live D3D11Device.
@@ -185,6 +196,37 @@ public:
 	HRESULT STDMETHODCALLTYPE OpenSharedResource1(HANDLE hResource, REFIID returnedInterface, void **ppResource) override;
 	HRESULT STDMETHODCALLTYPE OpenSharedResourceByName(LPCWSTR lpName, DWORD dwDesiredAccess, REFIID returnedInterface, void **ppResource) override;
 	#pragma endregion ID3D11Device1
+
+	#pragma region ID3D11Device2
+	void STDMETHODCALLTYPE GetImmediateContext2(ID3D11DeviceContext2 **ppImmediateContext) override;
+	HRESULT STDMETHODCALLTYPE CreateDeferredContext2(UINT ContextFlags, ID3D11DeviceContext2 **ppDeferredContext) override;
+	void STDMETHODCALLTYPE GetResourceTiling(ID3D11Resource *pTiledResource, UINT *pNumTilesForEntireResource, D3D11_PACKED_MIP_DESC *pPackedMipDesc, D3D11_TILE_SHAPE *pStandardTileShapeForNonPackedMips, UINT *pNumSubresourceTilings, UINT FirstSubresourceTilingToGet, D3D11_SUBRESOURCE_TILING *pSubresourceTilingsForNonPackedMips) override;
+	HRESULT STDMETHODCALLTYPE CheckMultisampleQualityLevels1(DXGI_FORMAT Format, UINT SampleCount, UINT Flags, UINT *pNumQualityLevels) override;
+	#pragma endregion ID3D11Device2
+
+	#pragma region ID3D11Device3
+	HRESULT STDMETHODCALLTYPE CreateTexture2D1(const D3D11_TEXTURE2D_DESC1 *pDesc1, const D3D11_SUBRESOURCE_DATA *pInitialData, ID3D11Texture2D1 **ppTexture2D) override;
+	HRESULT STDMETHODCALLTYPE CreateTexture3D1(const D3D11_TEXTURE3D_DESC1 *pDesc1, const D3D11_SUBRESOURCE_DATA *pInitialData, ID3D11Texture3D1 **ppTexture3D) override;
+	HRESULT STDMETHODCALLTYPE CreateRasterizerState2(const D3D11_RASTERIZER_DESC2 *pRasterizerDesc, ID3D11RasterizerState2 **ppRasterizerState) override;
+	HRESULT STDMETHODCALLTYPE CreateShaderResourceView1(ID3D11Resource *pResource, const D3D11_SHADER_RESOURCE_VIEW_DESC1 *pDesc1, ID3D11ShaderResourceView1 **ppSRView1) override;
+	HRESULT STDMETHODCALLTYPE CreateUnorderedAccessView1(ID3D11Resource *pResource, const D3D11_UNORDERED_ACCESS_VIEW_DESC1 *pDesc1, ID3D11UnorderedAccessView1 **ppUAView1) override;
+	HRESULT STDMETHODCALLTYPE CreateRenderTargetView1(ID3D11Resource *pResource, const D3D11_RENDER_TARGET_VIEW_DESC1 *pDesc1, ID3D11RenderTargetView1 **ppRTView1) override;
+	HRESULT STDMETHODCALLTYPE CreateQuery1(const D3D11_QUERY_DESC1 *pQueryDesc1, ID3D11Query1 **ppQuery1) override;
+	void STDMETHODCALLTYPE GetImmediateContext3(ID3D11DeviceContext3 **ppImmediateContext) override;
+	HRESULT STDMETHODCALLTYPE CreateDeferredContext3(UINT ContextFlags, ID3D11DeviceContext3 **ppDeferredContext) override;
+	void STDMETHODCALLTYPE WriteToSubresource(ID3D11Resource *pDstResource, UINT DstSubresource, const D3D11_BOX *pDstBox, const void *pSrcData, UINT SrcRowPitch, UINT SrcDepthPitch) override;
+	void STDMETHODCALLTYPE ReadFromSubresource(void *pDstData, UINT DstRowPitch, UINT DstDepthPitch, ID3D11Resource *pSrcResource, UINT SrcSubresource, const D3D11_BOX *pSrcBox) override;
+	#pragma endregion ID3D11Device3
+
+	#pragma region ID3D11Device4
+	HRESULT STDMETHODCALLTYPE RegisterDeviceRemovedEvent(HANDLE hEvent, DWORD *pdwCookie) override;
+	void STDMETHODCALLTYPE UnregisterDeviceRemoved(DWORD dwCookie) override;
+	#pragma endregion ID3D11Device4
+
+	#pragma region ID3D11Device5
+	HRESULT STDMETHODCALLTYPE OpenSharedFence(HANDLE hFence, REFIID ReturnedInterface, void **ppFence) override;
+	HRESULT STDMETHODCALLTYPE CreateFence(UINT64 InitialValue, D3D11_FENCE_FLAG Flags, REFIID ReturnedInterface, void **ppFence) override;
+	#pragma endregion ID3D11Device5
 
 	unsigned short _interface_version = 1;
 

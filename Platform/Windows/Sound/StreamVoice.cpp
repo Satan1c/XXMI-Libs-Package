@@ -33,14 +33,11 @@ namespace SoundEngine {
 
 	class StreamVoice final : public xxmi::core::SoundVoice {
 	public:
-		StreamVoice(const ComPtr<IXAudio2> &audio, const xxmi::core::SoundStreamFormat &format, const float volume, const float speed) :
+		StreamVoice(const ComPtr<IXAudio2> &audio, const xxmi::core::SoundStreamFormat &format) :
 			audio(audio)
 		{
 			const WAVEFORMATEX wave = wave_format(format);
 			throw_if_failed(audio->CreateSourceVoice(&voice, &wave), "create a voice");
-
-			voice->SetVolume(volume);
-			voice->SetFrequencyRatio(speed);
 		}
 
 		~StreamVoice() override
@@ -70,6 +67,16 @@ namespace SoundEngine {
 			voice->Stop(0);
 		}
 
+		void SetVolume(const float volume) override
+		{
+			voice->SetVolume(volume);
+		}
+
+		void SetSpeed(const float speed) override
+		{
+			voice->SetFrequencyRatio(speed);
+		}
+
 		[[nodiscard]] uint32_t QueuedBuffers() const override
 		{
 			XAUDIO2_VOICE_STATE state;
@@ -94,8 +101,8 @@ namespace SoundEngine {
 	};
 
 	std::unique_ptr<xxmi::core::SoundVoice> create_stream_voice(const ComPtr<IXAudio2> &audio,
-			const xxmi::core::SoundStreamFormat &format, const float volume, const float speed)
+			const xxmi::core::SoundStreamFormat &format)
 	{
-		return std::make_unique<StreamVoice>(audio, format, volume, speed);
+		return std::make_unique<StreamVoice>(audio, format);
 	}
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <bit>
@@ -162,6 +163,30 @@ inline bool ValidConstantBufferWindows(const uint32_t num, const uint32_t *first
 	return true;
 }
 
+// The part of a constant buffer that a slot shows, in bytes; a size of 0 is all of it.
+struct ConstantBufferWindow {
+	uint32_t offset = 0;
+	uint32_t size = 0;
+};
+
+// What a slot has to be given to show the same part of the buffer again.
+// The runtime reports a buffer that was bound whole with a window over all of it,
+// and a resource made from a file or by the ini records its data size, which need not be a valid window:
+// both are bound whole.
+inline ConstantBufferWindow WindowToRebind(const uint32_t offset, const uint32_t size, const uint32_t byte_width, const uint32_t max_elements)
+{
+	constexpr uint32_t constant_size = 16;
+
+	const bool shows_all = !offset && size >= std::min(byte_width, max_elements * constant_size);
+	const bool whole_constants = !(offset % constant_size) && !(size % constant_size);
+
+	if (shows_all || !whole_constants
+			|| !ValidConstantBufferWindow(offset / constant_size, size / constant_size, max_elements))
+		return {};
+
+	return { offset, size };
+}
+
 // The first slot at or after `from` that is dirty, or clean when want_dirty is false.
 // slot_count when there is none.
 inline unsigned NextDirtySlot(const uint64_t *dirty, const unsigned slot_count, unsigned from, const bool want_dirty)
@@ -182,6 +207,38 @@ inline unsigned NextDirtySlot(const uint64_t *dirty, const unsigned slot_count, 
 	return slot_count;
 }
 
+// Marks the slots [first, first + count), and calls visit(first, count) for each run of them that was not marked yet.
+template <typename Visit>
+void MarkNewSlots(uint64_t *marked, const unsigned first, const unsigned count, Visit visit)
+{
+	const unsigned end = first + count;
+	unsigned run = NextDirtySlot(marked, end, first, false);
+
+	while (run < end) {
+		const unsigned run_end = NextDirtySlot(marked, end, run, true);
+
+		for (unsigned slot = run; slot < run_end; slot++)
+			marked[slot / 64] |= 1ull << (slot % 64);
+		visit(run, run_end - run);
+
+		run = NextDirtySlot(marked, end, run_end, false);
+	}
+}
+
+// Calls visit(first, count) for each run of marked slots, lowest first.
+template <typename Visit>
+void ForEachMarkedRun(const uint64_t *marked, const unsigned slot_count, Visit visit)
+{
+	unsigned run = NextDirtySlot(marked, slot_count, 0, true);
+
+	while (run < slot_count) {
+		const unsigned run_end = NextDirtySlot(marked, slot_count, run, false);
+
+		visit(run, run_end - run);
+		run = NextDirtySlot(marked, slot_count, run_end, true);
+	}
+}
+
 // Calls visit with the index of each set bit, lowest first.
 template <typename Visit>
 void ForEachSetBit(uint64_t bits, Visit visit)
@@ -198,21 +255,26 @@ enum class GpuWriteCategory : unsigned {
 	COMPUTE,
 	OUTPUT_MERGER,
 	STREAM_OUTPUT,
+	RENDER_TARGET,
 };
 
-constexpr unsigned kGpuWriteCategories = 3;
+constexpr unsigned kGpuWriteCategories = 4;
 
 // The resources a context may write on the GPU, as untyped pointers, per way of binding them as an output.
 // Entries are not owned.
 class GpuWriteTargets {
 public:
-	// The UAV slots of both shader outputs; the stream output holds only the first of them.
+	// The UAV slots of both shader outputs; the stream output and the render targets hold only the first of them.
 	static constexpr unsigned kMaxSlots = 64;
 	static constexpr unsigned kStreamOutputSlots = 4;
+	static constexpr unsigned kRenderTargetSlots = 8;
 
 	static constexpr unsigned SlotsOf(const GpuWriteCategory category)
 	{
-		return category == GpuWriteCategory::STREAM_OUTPUT ? kStreamOutputSlots : kMaxSlots;
+		if (category == GpuWriteCategory::STREAM_OUTPUT)
+			return kStreamOutputSlots;
+
+		return category == GpuWriteCategory::RENDER_TARGET ? kRenderTargetSlots : kMaxSlots;
 	}
 
 	// A bind call: only [first, first + num) changes, a null array unbinds it, and a range running off the category is clamped.
@@ -234,9 +296,10 @@ public:
 		Clear(GpuWriteCategory::COMPUTE);
 		Clear(GpuWriteCategory::OUTPUT_MERGER);
 		Clear(GpuWriteCategory::STREAM_OUTPUT);
+		Clear(GpuWriteCategory::RENDER_TARGET);
 	}
 
-	[[nodiscard]] bool Any() const { return (mCounts[0] | mCounts[1] | mCounts[2]) != 0; }
+	[[nodiscard]] bool Any() const { return (mCounts[0] | mCounts[1] | mCounts[2] | mCounts[3]) != 0; }
 	[[nodiscard]] bool Any(const GpuWriteCategory category) const { return mCounts[Index(category)] != 0; }
 
 	// Copies the non-null entries of a category into out, which holds kMaxSlots pointers, and returns how many.

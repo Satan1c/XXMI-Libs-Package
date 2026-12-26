@@ -118,7 +118,8 @@ void NextMarkingMode(void *)
 
 	hunting.marking_mode = static_cast<MarkingMode>(static_cast<int>(hunting.marking_mode) + 1);
 
-	if (hunting.marking_mode >= MarkingMode::INVALID)
+	// Mono only had a visible effect in stereo, so the key leaves it out.
+	if (hunting.marking_mode >= MarkingMode::MONO)
 		hunting.marking_mode = MarkingMode::SKIP;
 }
 

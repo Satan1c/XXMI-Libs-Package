@@ -90,7 +90,7 @@ $tint = 0, 1, 2
 
 - **The shader always uses the same colour.** `x0 = $tint` is missing from `[Present]`, or another mod also writes `x0`.
 - **The shader fails to compile.** `IniParams` is declared twice, or the shader has no output named `o0`.
-- **Pressing X does nothing.** The key section name does not start with `Key`, or another section uses the same key.
+- **Pressing X does nothing.** The key section name does not start with `Key`, or the section has no `Key` line.
 - **The log says that `$tint` is unknown.** `[Constants]` does not declare it with `global`.
 
 ## Reference

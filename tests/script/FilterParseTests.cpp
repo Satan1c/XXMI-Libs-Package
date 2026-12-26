@@ -170,11 +170,11 @@ static void TestFilterCopyWarnsAboutDeepCopy()
 
 	EXPECT_EQ(env.warnings.size(), 3u);
 	EXPECT_TRUE(env.warnings[0].message
-			== L"WIP: Filter `copy` is not supported (`Two = copy One`)\n - [CommandListTest] @[mod]\n");
+			== L"WIP: Filter `copy` is not supported (`One = copy Two`)\n - [CommandListTest] @[mod]\n");
 	EXPECT_TRUE(env.warnings[1].message
-			== L"WIP: Filter `copy_desc` is not supported (`Two = copy_desc One`)\n - [CommandListTest] @[mod]\n");
+			== L"WIP: Filter `copy_desc` is not supported (`One = copy_desc Two`)\n - [CommandListTest] @[mod]\n");
 	EXPECT_TRUE(env.warnings[2].message
-			== L"WIP: Filter `copy` is not supported (`null = copy One`)\n - [CommandListTest] @[mod]\n");
+			== L"WIP: Filter `copy` is not supported (`One = copy null`)\n - [CommandListTest] @[mod]\n");
 }
 
 static void TestFilterCopyUnknownOptions()
@@ -185,9 +185,10 @@ static void TestFilterCopyUnknownOptions()
 
 	EXPECT_TRUE(ParseLine(env, factory, L"filterone", L"filtertwo bogus1 bogus2 bogus3"));
 	EXPECT_EQ(factory.filter_copies.size(), 1u);
-	EXPECT_EQ(env.warnings.size(), 2u);
-	EXPECT_TRUE(env.warnings[0].message == L"WARNING: Unknown option: bogus2\n");
-	EXPECT_TRUE(env.warnings[1].message
+	EXPECT_EQ(env.warnings.size(), 4u);
+	EXPECT_TRUE(env.warnings[0].message == L"WARNING: Unknown option: bogus1\n");
+	EXPECT_TRUE(env.warnings[2].message == L"WARNING: Unknown option: bogus3\n");
+	EXPECT_TRUE(env.warnings[3].message
 			== L"Filter copy source contains invalid options: \"filterone = filtertwo bogus1 bogus2 bogus3\"\n - [CommandListTest] @ [mod]\n");
 }
 

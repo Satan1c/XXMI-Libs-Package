@@ -166,10 +166,13 @@ public:
 		 bool is_conditional, ExpressionNodePtr condition,
 		 ScriptProgram activate_command_list, ScriptProgram deactivate_command_list);
 
-	void Activate(bool override_has_deactivate_condition);
+	// Returns false when the condition blocks the activation.
+	// Without a deactivate condition the run lasts until the post list has run.
+	bool Activate(bool override_has_deactivate_condition, const CommandRun &run = nullptr);
 	void Deactivate();
 	void Toggle();
 	bool MatchesCurrent();
+	[[nodiscard]] bool SetsValues() const { return !mOverrideParams.empty() || !mOverrideVars.empty(); }
 
 protected:
 	bool active;
@@ -181,6 +184,7 @@ private:
 struct PendingPostRun {
 	ScriptProgram *program;
 	PreSkips *pre_skips;
+	CommandRun run;
 };
 
 // The post lists of type=activate / cycle overrides,
@@ -229,6 +233,9 @@ public:
 	void UpdateCurrent();
 
 private:
+	// Moves to the nearest value in the direction (1 or -1) whose condition is true, if there is one.
+	void Step(int direction);
+
 	std::vector<KeyOverride> presets;
 	int current = -1;
 };
@@ -240,6 +247,7 @@ public:
 	{}
 
 	void DownEvent() override;
+	InputListener &CommandOwner() override { return *cycle; }
 
 private:
 	std::shared_ptr<KeyOverrideCycle> cycle;

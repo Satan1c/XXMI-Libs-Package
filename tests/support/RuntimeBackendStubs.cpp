@@ -6,6 +6,7 @@
 #include "Core/State/CoreState.h"
 
 #include <array>
+#include <utility>
 #include <vector>
 
 CoreState &core_state()
@@ -52,11 +53,16 @@ std::uint64_t MonotonicMs()
 }
 
 static std::vector<test::OverrideProgramRun> override_runs;
+static std::function<void(const test::OverrideProgramRun &)> override_program_hook;
 static unsigned ini_param_uploads = 0;
 
 void RunOverrideProgram(ScriptProgram &program, const bool post, PreSkips &pre_skips)
 {
-	override_runs.push_back({.program = &program, .post = post, .pre_skips = &pre_skips});
+	const test::OverrideProgramRun run{.program = &program, .post = post, .pre_skips = &pre_skips};
+	override_runs.push_back(run);
+
+	if (override_program_hook)
+		override_program_hook(run);
 }
 
 void UploadIniParams()
@@ -89,6 +95,11 @@ const std::vector<OverrideProgramRun> &OverrideProgramRuns()
 	return override_runs;
 }
 
+void SetOverrideProgramHook(std::function<void(const OverrideProgramRun &)> hook)
+{
+	override_program_hook = std::move(hook);
+}
+
 unsigned IniParamUploads()
 {
 	return ini_param_uploads;
@@ -107,6 +118,7 @@ const std::vector<std::wstring> &OverlayWarnings()
 void ResetOverrideStubs()
 {
 	override_runs.clear();
+	override_program_hook = nullptr;
 	ini_param_uploads = 0;
 	ini_param_rows = STUB_INI_PARAM_ROWS;
 	overlay_warnings.clear();

@@ -8,7 +8,7 @@ Practical scripts that combine several INI features. Each page has the full INI,
 | [Hold to Preview](hold-to-preview.md) | A preview texture shows while a key is held | Hold key, `if`, `post` restore | Beginner |
 | [Hide Draw by Index Range](hide-draw-by-index-range.md) | Skips one part of a mesh by its first index and index count | `match_first_index`, `match_index_count`, `handling = skip` | Beginner |
 | [Conditional Draw](conditional-draw.md) | Chooses a vertex buffer from the index count of the draw | `index_count` operand, `if`/`elif`, `post` restore | Beginner |
-| [Sound on Toggle](sound-on-toggle.md) | Plays a sound when a toggle key switches a feature on | Toggle key, `Run` in a key section, `pre Play` | Beginner |
+| [Sound on Toggle](sound-on-toggle.md) | Plays a sound when a toggle key switches a feature on | Toggle key, `Run` in a key section, `Play` | Beginner |
 | [Dump on Key](dump-on-key.md) | Saves a constant buffer to the frame analysis folder on a key press | `analyse_frame` key, `frame_analysis` operand, `copy`, `Dump` | Beginner |
 | [Binary Flags](binary-flags.md) | Stores up to 24 on/off flags in one variable | `local`, bitwise operators, `if`/`else` | Intermediate |
 | [Buffer From Data](buffer-from-data.md) | Defines a lookup buffer inside the INI file and reads it in a shader | `data` on a buffer, `ps-t` binding | Intermediate |
@@ -38,6 +38,6 @@ CheckTextureOverride = ib
 hash = 12345678
 ```
 
-* The check runs twice for each draw: once before it, and once after it for the `post` lines.
+* The check runs before each draw. It runs again after the draw when a loaded `[TextureOverride]` section has a `post` line.
 * Each run looks at what is bound at that moment. Check a slot that the section does not replace, such as `ib`. If the section replaced the checked slot, the hash would not match after the draw, and the `post` lines would not run.
 * Leave out the `[ShaderOverride]` section when another INI file already checks `ib` for the same shader. With two checks the sections run twice, and the second run would save the mod's own textures as the game's.

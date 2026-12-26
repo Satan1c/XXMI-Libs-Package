@@ -26,7 +26,7 @@ Every resource created within the pool inherits the template configuration and i
 
 A pool element resource is accessed using its element index in square brackets.
 
-The element index is evaluated as an INI expression at runtime:
+The element index is evaluated as an INI expression at runtime (a literal index of a `static` pool is resolved at parse time):
 
 ```ini
 PoolFoo[0]
@@ -34,9 +34,9 @@ PoolFoo[$index]
 PoolFoo[$index + 1]
 ```
 
-### Reading an Unknown FIFO UID
+### Reading an Unknown UID
 
-When unassigned UID is requested for [FIFO-indexed](indexing.md#fifo-indexing) pool, **template resource** is returned.
+When an unassigned UID is requested from a [`fifo`](indexing.md#fifo-indexing) or [`spatial`](indexing.md#spatial-indexing) pool, the **template resource** is returned, unless `pool_allocate_slot_on_missing = 1` is set.
 
 ## Pool Resource Assignment
 
@@ -58,6 +58,8 @@ The other [copy options](../commands/copy.md#options), such as `unless_null`, al
 > Assignment to a pool resource resets the variable of the same element unless `pool_element_type_switch_reset = 0` is set. See [Element Types](declaration.md#element-types).
 
 ## Pool Resource Ranges
+
+A pool range is only valid opposite a slot range or another pool range. To reset resources, use [`PoolFoo[*] = null`](#full-range-operations) or one line per element.
 
 ### Slot Ranges
 
@@ -87,16 +89,26 @@ PoolFoo[0:3] = ref PoolBar[0:3]
 PoolFoo[0:3] = ref PoolBar[4:7] unless_null
 ```
 
+An element whose source is still being loaded from its file is skipped, and the destination keeps its contents.
+
 See [Slot Indexing → Pool Ranges](../resources/slot-indexing.md#pool-ranges) for details.
 
-### Full Range Reset
+### Full Range Operations
 
-`PoolFoo[*]` addresses the resources of **all** pool elements at once. It is only valid as the target of a `null` assignment:
+`PoolFoo[*]` addresses the resources of **all** pool elements at once. It is only valid as an assignment target:
 
 ```ini
 ; Set every pool resource to null.
 PoolFoo[*] = null
+; Reference the same resource from every element.
+PoolFoo[*] = ref ResourceFoo
+; Copy the bound texture into every element (expensive).
+PoolFoo[*] = copy ps-t0
 ```
+
+After `PoolFoo[*] = null`, no element gives the data of the pool's template until it is assigned or the config is reloaded. `PoolFoo[0] = null` before the first read of the element, or a type switch, still lets the template's data load later. An unknown key of a `fifo` or `spatial` pool still returns the template resource.
+
+`PoolFoo = ResourceFoo` without `[*]` does the same. Without a copy type it is a `copy`.
 
 Variables of the pool are left untouched, use `$PoolFoo[*] = null` to reset those. See [Variables → Full Range Operations](variables.md#full-range-operations).
 

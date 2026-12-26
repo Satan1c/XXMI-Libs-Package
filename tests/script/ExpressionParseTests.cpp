@@ -158,6 +158,7 @@ static void TestIniExpressions()
 	EXPECT_TRUE(ParseIniFloat(env, ini_namespace, L"Constants", L"$var", L"1 + 2 * 3", value, true, warn));
 	EXPECT_EQ(value, 7.0f);
 	EXPECT_TRUE(CheckIncludeCondition(env, L"1 + 2", ini_namespace, log, warn));
+	EXPECT_TRUE(CheckIncludeCondition(env, L"random(1) < 1", ini_namespace, log, warn));
 	EXPECT_FALSE(CheckIncludeCondition(env, L"0", ini_namespace, log, warn));
 	EXPECT_EQ(logs.back(), std::wstring(L"        condition = false, skipping \"mod\"\n"));
 	EXPECT_TRUE(warnings.empty());

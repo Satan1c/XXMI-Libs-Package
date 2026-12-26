@@ -23,8 +23,10 @@
 #include <vector>
 #include <set>
 #include <algorithm>
+#include <optional>
 
 #include "DecompileHLSL.h"
+#include "RegisterTypes.h"
 
 #include "BinaryDecompiler\internal_includes\structs.h"
 #include "BinaryDecompiler\internal_includes\decode.h"
@@ -128,6 +130,139 @@ static string swizCount(char *operand)
 	return (count == 1) ? "" : to_string(count);
 }
 
+static const char *typeName(RegisterType type)
+{
+	switch (type)
+	{
+		case RegisterType::Float: return "float";
+		case RegisterType::Uint: return "uint";
+		default: return "int";
+	}
+}
+
+static const char *uavElementName(RESOURCE_RETURN_TYPE type)
+{
+	switch (type)
+	{
+		case RETURN_TYPE_UNORM: return "unorm float";
+		case RETURN_TYPE_SNORM: return "snorm float";
+		case RETURN_TYPE_SINT: return "int";
+		case RETURN_TYPE_UINT: return "uint";
+		default: return "float";
+	}
+}
+
+static const char *uavDimensionName(RESOURCE_DIMENSION dimension)
+{
+	switch (dimension)
+	{
+		case RESOURCE_DIMENSION_BUFFER: return "Buffer";
+		case RESOURCE_DIMENSION_TEXTURE1D: return "Texture1D";
+		case RESOURCE_DIMENSION_TEXTURE1DARRAY: return "Texture1DArray";
+		case RESOURCE_DIMENSION_TEXTURE2DARRAY: return "Texture2DArray";
+		case RESOURCE_DIMENSION_TEXTURE3D: return "Texture3D";
+		default: return "Texture2D";
+	}
+}
+
+static int uavCoordinateCount(RESOURCE_DIMENSION dimension)
+{
+	switch (dimension)
+	{
+		case RESOURCE_DIMENSION_BUFFER:
+		case RESOURCE_DIMENSION_TEXTURE1D:
+			return 1;
+		case RESOURCE_DIMENSION_TEXTURE2DARRAY:
+		case RESOURCE_DIMENSION_TEXTURE3D:
+			return 3;
+		default:
+			return 2;
+	}
+}
+
+static const char *atomicFunctionName(OPCODE_TYPE opcode)
+{
+	switch (opcode)
+	{
+		case OPCODE_ATOMIC_AND: case OPCODE_IMM_ATOMIC_AND: return "InterlockedAnd";
+		case OPCODE_ATOMIC_OR: case OPCODE_IMM_ATOMIC_OR: return "InterlockedOr";
+		case OPCODE_ATOMIC_XOR: case OPCODE_IMM_ATOMIC_XOR: return "InterlockedXor";
+		case OPCODE_ATOMIC_IADD: case OPCODE_IMM_ATOMIC_IADD: return "InterlockedAdd";
+		case OPCODE_ATOMIC_IMAX: case OPCODE_IMM_ATOMIC_IMAX:
+		case OPCODE_ATOMIC_UMAX: case OPCODE_IMM_ATOMIC_UMAX: return "InterlockedMax";
+		case OPCODE_ATOMIC_IMIN: case OPCODE_IMM_ATOMIC_IMIN:
+		case OPCODE_ATOMIC_UMIN: case OPCODE_IMM_ATOMIC_UMIN: return "InterlockedMin";
+		case OPCODE_ATOMIC_CMP_STORE: return "InterlockedCompareStore";
+		case OPCODE_IMM_ATOMIC_CMP_EXCH: return "InterlockedCompareExchange";
+		default: return "InterlockedExchange";
+	}
+}
+
+static optional<RegisterType> comparedType(OPCODE_TYPE opcode)
+{
+	switch (opcode)
+	{
+		case OPCODE_ATOMIC_IMAX: case OPCODE_IMM_ATOMIC_IMAX:
+		case OPCODE_ATOMIC_IMIN: case OPCODE_IMM_ATOMIC_IMIN:
+			return RegisterType::Int;
+		case OPCODE_ATOMIC_UMAX: case OPCODE_IMM_ATOMIC_UMAX:
+		case OPCODE_ATOMIC_UMIN: case OPCODE_IMM_ATOMIC_UMIN:
+			return RegisterType::Uint;
+		default:
+			return nullopt;
+	}
+}
+
+static int componentIndex(char component)
+{
+	return static_cast<int>(string("xyzw").find(component));
+}
+
+static string vectorSize(size_t count)
+{
+	return count == 1 ? "" : to_string(count);
+}
+
+static string vectorOf(const string &type, const string values[], int count)
+{
+	if (count == 1)
+		return values[0];
+
+	string text = type + to_string(count) + "(" + values[0];
+	for (int i = 1; i < count; ++i)
+		text += ", " + values[i];
+	return text + ")";
+}
+
+// Registers hold integers by value, so integer types convert with a cast.
+// Between float and integer the bits stay the same.
+static string convertBits(RegisterType from, RegisterType to, const string &value, int count = 1)
+{
+	if (from == to)
+		return value;
+	if (from == RegisterType::Float || to == RegisterType::Float)
+		return string("as") + typeName(to) + "(" + value + ")";
+	return string("(") + typeName(to) + vectorSize(count) + ")" + value;
+}
+
+static string immediateAs(RegisterType type, RegisterType from, uint32_t bits)
+{
+	char text[64];
+	if (from == RegisterType::Float)
+	{
+		float value;
+		memcpy(&value, &bits, sizeof(value));
+
+		// The decimal point keeps the literal a float, which asuint needs
+		sprintf_s(text, sizeof(text), "%#.9g", value);
+		return convertBits(from, type, text);
+	}
+
+	const bool isUnsigned = type == RegisterType::Uint;
+	sprintf_s(text, sizeof(text), !isUnsigned ? "%d" : bits > INT32_MAX ? "%uu" : "%u", bits);
+	return convertBits(from, type == RegisterType::Float ? type : from, text);
+}
+
 class Decompiler
 {
 public:
@@ -162,17 +297,15 @@ public:
 	//dx9
 
 	// Output register tracking.
-	map<string, string> mOutputRegisterValues;
 	map<string, DataType> mOutputRegisterType;
 	string mShaderType;
-	string mSV_Position;
-	bool mUsesProjection;
 	Instruction *mLastStatement;
 	string mMulOperand, mMulOperand2, mMulTarget;
 	StringStringMap mCorrectedIndexRegisters;
 	StringStringMap mRemappedOutputRegisters;
 	vector<pair<string, string> > mRemappedInputRegisters;
 	set<string> mBooleanRegisters;
+	optional<RegisterTypes> mRegisterTypes;
 
 	DecompilerSettings *G;
 
@@ -180,7 +313,6 @@ public:
 	size_t mCodeStartPos;		// Used as index into buffer, name misleadingly suggests pointer usage.
 	bool mErrorOccurred;
 	bool mPatched;
-	int uuidVar;
 
 	// Auto-indent of generated code
 	const char* indent = "  ";
@@ -188,7 +320,6 @@ public:
 
 	Decompiler()
 		: mLastStatement(0),
-		uuidVar(0),
 		nestCount(0)
 	{}
 
@@ -519,7 +650,6 @@ public:
 	{
 		mOutputRegisterType.clear();
 		mRemappedOutputRegisters.clear();
-		mSV_Position.clear();
 		// Read until header.
 		const char *headerid = "// Output signature:";
 		size_t pos = 0;
@@ -592,8 +722,6 @@ public:
 				char buffer[256];
 				sprintf(buffer, "  out %s %s : %s%d,\n", format2, regNameStr.c_str(), name, index);
 				mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
-				if (!strcmp(name, "SV_Position"))
-					mSV_Position = regNameStr;
 				mOutputRegisterType[regNameStr] = TranslateType(format2);
 			}
 			else if (numRead == 3)
@@ -620,8 +748,9 @@ public:
 				break;
 		}
 		// Write footer.
-		mOutput.pop_back();
-		mOutput.pop_back();
+		const size_t last = mOutput.size() - 2;
+		if (mOutput[last] == ',')
+			mOutput.resize(last);
 		const char *mainFooter = ")\n{\n";
 		mOutput.insert(mOutput.end(), mainFooter, mainFooter + strlen(mainFooter));
 	}
@@ -842,6 +971,17 @@ public:
 	}
 	//dx9
 
+	// The disassembly shortens the element types, and the short names are not valid HLSL.
+	static void fixUavFormat(char format[16])
+	{
+		const string name = format;
+
+		if (!name.compare(0, 4, "sint"))
+			sprintf_s(format, 16, "int%s", name.c_str() + 4);
+		else if (!name.compare(0, 5, "unorm") || !name.compare(0, 5, "snorm"))
+			sprintf_s(format, 16, "%s float%s", name.substr(0, 5).c_str(), name.c_str() + 5);
+	}
+
 	void ReadResourceBindings(const char *c, size_t size)
 	{
 		mCBufferNames.clear();
@@ -937,6 +1077,7 @@ public:
 					mNamesArraySize = &mUAVNamesArraySize;
 					mType = &mUAVType;
 					rw = "RW";
+					fixUavFormat(format);
 				}
 
 				(*mNames)[slot] = baseName;
@@ -949,6 +1090,8 @@ public:
 					}
 				if (!strcmp(dim, "1d"))
 					(*mType)[slot] = rw + "Texture1D<" + string(format) + ">";
+				else if (!strcmp(dim, "1darray"))
+					(*mType)[slot] = rw + "Texture1DArray<" + string(format) + ">";
 				else if(!strcmp(dim, "2d"))
 					(*mType)[slot] = rw + "Texture2D<" + string(format) + ">";
 				else if (!strcmp(dim, "2darray"))
@@ -1123,7 +1266,6 @@ public:
 
 	void ParseBufferDefinitions(Shader *shader, const char *c, size_t size)
 	{
-		mUsesProjection = false;
 		mCBufferData.clear();
 		// Immediate buffer.
 		BufferEntry immediateEntry;
@@ -1342,24 +1484,6 @@ public:
 				}
 				}
 				*/
-
-				// Uses projection matrix?
-				if (e.bt == DT_float4x4 && e.Name.find_first_of("Projection") >= 0)
-				{
-					eolPos = strchr(c + pos, '\n');
-					// Used?
-					if (*(eolPos - 1) != ']')
-						mUsesProjection = true;
-				}
-
-				// SR3 variant of projection matrix.
-				if (e.bt == DT_float4x4 && e.Name.find_first_of("projTM") >= 0)
-				{
-					eolPos = strchr(c + pos, '\n');
-					// Used?
-					if (*(eolPos - 1) != ']')
-						mUsesProjection = true;
-				}
 
 				// This section previously made a distinction for the floatYxZ formats, assuming that they were not able to
 				// be arrays.  That's untrue, so they were added into the for loop to create the array elements possible.
@@ -2860,14 +2984,9 @@ public:
 
 	void WritePatches()
 	{
-		bool stereoParamsWritten = false;
-		const char *StereoDecl = "\n\n// Auto-fixed shader\nfloat4 stereo = StereoParams.Load(0);\nfloat separation = stereo.x;\nfloat convergence = stereo.y;";
-		// float4 stereoScreenRes = StereoParams.Load(int3(2,0,0));\n  float4 stereoTune = StereoParams.Load(int3(1,0,0));";
-
 		// Vertex shader patches
 		if (!mShaderType.substr(0, 3).compare("vs_"))
 		{
-			bool isMono = false;
 			bool screenToWorldMatrix1 = false, screenToWorldMatrix2 = false;
 			string backProjectVector1, backProjectVector2;
 			if (!G->BackProject_Vector1.empty())
@@ -2896,11 +3015,9 @@ public:
 					backProjectVector2 += '.';
 					screenToWorldPos = strstr(mOutput.data(), backProjectVector2.c_str());
 				}
-				char *viewProjectMatrix = strstr(mOutput.data(), "ViewProjectionMatrix.");
 				if (screenToWorldPos)
 				{
 					// This is a deferred rendering vertex shader.
-					isMono = true;
 					// Add view direction out parameter.
 					char *lastPos = 0;
 					char *pos = mOutput.data();
@@ -2923,75 +3040,10 @@ public:
 						sprintf(buf, "  viewDirection = float3(%s);\n", G->BackProject_Vector2.c_str());
 					mOutput.insert(mOutput.end() - 1, buf, buf + strlen(buf));
 					mPatched = true;
-
-					// If we have a projection, make mono.
-					if (viewProjectMatrix)
-					{
-						vector<char>::iterator writePos = mOutput.end() - 1;
-						if (*writePos != '\n') --writePos;
-						mOutput.insert(writePos, StereoDecl, StereoDecl + strlen(StereoDecl));
-						stereoParamsWritten = true;
-						char buffer[256];
-						sprintf(buffer, "%s.x -= separation * (%s.w - convergence);\n", mSV_Position.c_str(), mSV_Position.c_str());
-						mOutput.insert(mOutput.end() - 1, buffer, buffer + strlen(buffer));
-					}
 				}
 				mOutput.pop_back();
 			}
 
-			// Process copies of SV_Position.
-			if (!isMono && G->fixSvPosition && mUsesProjection && !mSV_Position.empty())
-			{
-				map<string, string>::iterator positionValue = mOutputRegisterValues.find(mSV_Position);
-				if (positionValue != mOutputRegisterValues.end())
-				{
-					size_t dotPos = positionValue->second.rfind('.');
-					string rvalue = positionValue->second;
-					if (dotPos > 0) rvalue = positionValue->second.substr(0, dotPos);
-					// Search for same value on other outputs.
-					for (map<string, string>::iterator i = mOutputRegisterValues.begin(); i != mOutputRegisterValues.end(); ++i)
-					{
-						// Ignore main output register
-						if (!i->first.compare(mSV_Position)) continue;
-						// Check for float 4 type.
-						map<string, DataType>::iterator dataType = mOutputRegisterType.find(i->first);
-						if (dataType == mOutputRegisterType.end() || dataType->second != DT_float4)
-							continue;
-						dotPos = i->second.rfind('.');
-						string rvalue2 = i->second;
-						if (dotPos > 0) rvalue2 = i->second.substr(0, dotPos);
-						if (!rvalue2.compare(rvalue))
-						{
-							// Write params before return;.
-							if (!stereoParamsWritten)
-							{
-								vector<char>::iterator writePos = mOutput.end() - 1;
-								while (*writePos != '\n')
-									--writePos;
-								--writePos;
-								while (*writePos != '\n')
-									--writePos;
-								mOutput.insert(writePos, StereoDecl, StereoDecl + strlen(StereoDecl));
-								stereoParamsWritten = true;
-							}
-
-							// Back up to before the final return statement to output.
-							vector<char>::iterator writePos = mOutput.end() - 1;
-							while (*writePos != '\n')
-								--writePos;
-							--writePos;
-							while (*writePos != '\n')
-								--writePos;
-							char buffer[256];
-							string outputReg = i->first;
-							if (outputReg.find('.') != string::npos) outputReg = outputReg.substr(0, outputReg.find('.'));
-							sprintf(buffer, "\n%s.x += separation * (%s.w - convergence);", outputReg.c_str(), outputReg.c_str());
-							mOutput.insert(writePos, buffer, buffer + strlen(buffer));
-							mPatched = true;
-						}
-					}
-				}
-			}
 			if (G->recompileVs) mPatched = true;
 		}
 
@@ -3228,241 +3280,6 @@ public:
 				mOutput.insert(mOutput.begin() + (pos - mOutput.data()), PARAM_HEADER, PARAM_HEADER + strlen(PARAM_HEADER));
 				mCodeStartPos += strlen(PARAM_HEADER);
 				wposAvailable = true;
-			}
-
-			if (wposAvailable && G->InvTransforms.size())
-			{
-				CBufferData::iterator keyFind;
-				for (keyFind = mCBufferData.begin(); keyFind != mCBufferData.end(); ++keyFind)
-				{
-					bool found = false;
-					for (vector<string>::iterator j = G->InvTransforms.begin(); j != G->InvTransforms.end(); ++j)
-						if (keyFind->second.Name == *j)
-							found = true;
-					if (found) break;
-					if (!G->ObjectPos_ID1.empty() && keyFind->second.Name.find(G->ObjectPos_ID1) != string::npos)
-						break;
-					if (!G->ObjectPos_ID2.empty() && keyFind->second.Name.find(G->ObjectPos_ID2) != string::npos)
-						break;
-					if (!G->MatrixPos_ID1.empty() && keyFind->second.Name == G->MatrixPos_ID1)
-						break;
-				}
-				if (keyFind != mCBufferData.end())
-				{
-					mOutput.push_back(0);
-					if (!stereoParamsWritten)
-					{
-						if (mOutput[mCodeStartPos] != '\n') --mCodeStartPos;
-						//mCodeStartPos = mOutput.insert(mOutput.begin() + mCodeStartPos, StereoDecl, StereoDecl + strlen(StereoDecl)) - mOutput.begin();
-						vector<char>::iterator iter = mOutput.insert(mOutput.begin() + mCodeStartPos, StereoDecl, StereoDecl + strlen(StereoDecl));
-						mCodeStartPos = iter - mOutput.begin();
-						mCodeStartPos += strlen(StereoDecl);
-						stereoParamsWritten = true;
-					}
-
-					for (vector<string>::iterator invT = G->InvTransforms.begin(); invT != G->InvTransforms.end(); ++invT)
-					{
-						char buf[128];
-						sprintf(buf, " %s._m00", invT->c_str());
-						char *pos = strstr(mOutput.data(), buf);
-						if (pos)
-						{
-							pos += strlen(buf);
-							char *mpos = pos;
-							while (*mpos != '*' && *mpos != '\n') ++mpos;
-							if (*mpos == '*')
-							{
-								char *bpos = mpos + 2;
-								while (*bpos != ' ' && *bpos != ';') ++bpos;
-								string regName(mpos + 2, bpos);
-								size_t dotPos = regName.rfind('.');
-								if (dotPos >= 0) regName = regName.substr(0, dotPos + 2);
-								while (*mpos != '\n') --mpos;
-								sprintf(buf, "\n%s -= separation * (wpos - convergence);", regName.c_str());
-								mOutput.insert(mOutput.begin() + (mpos - mOutput.data()), buf, buf + strlen(buf));
-								mPatched = true;
-							}
-							else
-							{
-								mpos = pos;
-								while (*mpos != '(' && *mpos != '\n') --mpos;
-								if (!strncmp(mpos - 3, "dot(", 4))
-								{
-									char *bpos = mpos + 1;
-									while (*bpos != ' ' && *bpos != ',' && *bpos != ';') ++bpos;
-									string regName(mpos + 1, bpos);
-									size_t dotPos = regName.rfind('.');
-									if (dotPos >= 0) regName = regName.substr(0, dotPos + 2);
-									while (*mpos != '\n') --mpos;
-									sprintf(buf, "\n%s -= separation * (wpos - convergence);", regName.c_str());
-									mOutput.insert(mOutput.begin() + (mpos - mOutput.data()), buf, buf + strlen(buf));
-									mPatched = true;
-								}
-							}
-						}
-					}
-					bool parameterWritten = false;
-					const char *ParamPos1 = "SV_Position0,";
-					const char *ParamPos2 = "\n  out ";
-					const char *NewParam = "\nfloat3 viewDirection : TEXCOORD31,";
-
-					if (!G->ObjectPos_ID1.empty())
-					{
-						size_t offset = strstr(mOutput.data(), "void main(") - mOutput.data();	// pointer difference, but only used as offset.
-						while (offset < mOutput.size())
-						{
-							char *pos = strstr(mOutput.data() + offset, G->ObjectPos_ID1.c_str());
-							if (!pos) break;
-							pos += G->ObjectPos_ID1.length();
-							offset = pos - mOutput.data();
-							if (*pos == '[') pos = strchr(pos, ']') + 1;
-							if ((pos[1] == 'x' || pos[1] == 'y' || pos[1] == 'z') &&
-								(pos[2] == 'x' || pos[2] == 'y' || pos[2] == 'z') &&
-								(pos[3] == 'x' || pos[3] == 'y' || pos[3] == 'z'))
-							{
-								char *lightPosDecl = pos + 1;
-								while (*--pos != '=');
-								char *bpos = pos;
-								while (*--bpos != '\n');
-								size_t size = (pos - 1) - (bpos + 3);
-								memcpy(op1, bpos + 3, size);
-								op1[size] = 0;
-
-								strcpy(op2, op1); applySwizzle(".x", op2);
-								strcpy(op3, op1); applySwizzle(".y", op3);
-								strcpy(op4, op1); applySwizzle(".z", op4);
-								char buf[512];
-								if (G->ObjectPos_MUL1.empty())
-									G->ObjectPos_MUL1 = string("1,1,1");
-								sprintf(buf, "\nfloat3 stereoPos%dMul = float3(%s);"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.x;"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.y;"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.z;",
-									uuidVar, G->ObjectPos_MUL1.c_str(),
-									op2, lightPosDecl[0], uuidVar,
-									op3, lightPosDecl[1], uuidVar,
-									op4, lightPosDecl[2], uuidVar);
-								++uuidVar;
-								pos = strchr(pos, '\n');
-								mOutput.insert(mOutput.begin() + (pos - mOutput.data()), buf, buf + strlen(buf));
-								offset += strlen(buf);
-								mPatched = true;
-								if (!parameterWritten)
-								{
-									char *posParam1 = strstr(mOutput.data(), ParamPos1);
-									char *posParam2 = strstr(mOutput.data(), ParamPos2);
-									char *posParam = posParam1 ? posParam1 : posParam2;
-									while (*posParam != '\n') --posParam;
-									mOutput.insert(mOutput.begin() + (posParam - mOutput.data()), NewParam, NewParam + strlen(NewParam));
-									offset += strlen(NewParam);
-									parameterWritten = true;
-								}
-							}
-						}
-					}
-
-					if (!G->ObjectPos_ID2.empty())
-					{
-						size_t offset = strstr(mOutput.data(), "void main(") - mOutput.data();	// pointer difference, but only used as offset.
-						while (offset < mOutput.size())
-						{
-							char *pos = strstr(mOutput.data() + offset, G->ObjectPos_ID2.c_str());
-							if (!pos) break;
-							pos += G->ObjectPos_ID2.length();
-							offset = pos - mOutput.data();
-							if (*pos == '[') pos = strchr(pos, ']') + 1;
-							if ((pos[1] == 'x' || pos[1] == 'y' || pos[1] == 'z') &&
-								(pos[2] == 'x' || pos[2] == 'y' || pos[2] == 'z') &&
-								(pos[3] == 'x' || pos[3] == 'y' || pos[3] == 'z'))
-							{
-								char *spotPosDecl = pos + 1;
-								while (*--pos != '=');
-								char *bpos = pos;
-								while (*--bpos != '\n');
-								size_t size = (pos - 1) - (bpos + 3);
-								memcpy(op1, bpos + 3, size);
-								op1[size] = 0;
-
-								strcpy(op2, op1); applySwizzle(".x", op2);
-								strcpy(op3, op1); applySwizzle(".y", op3);
-								strcpy(op4, op1); applySwizzle(".z", op4);
-								char buf[512];
-								if (G->ObjectPos_MUL2.empty())
-									G->ObjectPos_MUL2 = string("1,1,1");
-								sprintf(buf, "\nfloat3 stereoPos%dMul = float3(%s);"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.x;"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.y;"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.z;",
-									uuidVar, G->ObjectPos_MUL2.c_str(),
-									op2, spotPosDecl[0], uuidVar,
-									op3, spotPosDecl[1], uuidVar,
-									op4, spotPosDecl[2], uuidVar);
-								++uuidVar;
-								pos = strchr(pos, '\n');
-								mOutput.insert(mOutput.begin() + (pos - mOutput.data()), buf, buf + strlen(buf));
-								offset += strlen(buf);
-								mPatched = true;
-								if (!parameterWritten)
-								{
-									char *posParam1 = strstr(mOutput.data(), ParamPos1);
-									char *posParam2 = strstr(mOutput.data(), ParamPos2);
-									char *posParam = posParam1 ? posParam1 : posParam2;
-									while (*posParam != '\n') --posParam;
-									mOutput.insert(mOutput.begin() + (posParam - mOutput.data()), NewParam, NewParam + strlen(NewParam));
-									offset += strlen(NewParam);
-									parameterWritten = true;
-								}
-							}
-						}
-					}
-
-					if (!G->MatrixPos_ID1.empty())
-					{
-						const string ShadowPos1 = G->MatrixPos_ID1 + "._m00_m10_m20_m30 * ";
-						const string ShadowPos2 = G->MatrixPos_ID1 + "._m01_m11_m21_m31 * ";
-						const string ShadowPos3 = G->MatrixPos_ID1 + "._m02_m12_m22_m32 * ";
-						char *pos1 = strstr(mOutput.data(), ShadowPos1.c_str());
-						char *pos2 = strstr(mOutput.data(), ShadowPos2.c_str());
-						char *pos3 = strstr(mOutput.data(), ShadowPos3.c_str());
-						if (pos1 && pos2 && pos3)
-						{
-							const string regName1(pos1 + ShadowPos1.length(), strchr(pos1 + ShadowPos1.length(), '.') + 2);
-							const string regName2(pos2 + ShadowPos2.length(), strchr(pos2 + ShadowPos2.length(), '.') + 2);
-							const string regName3(pos3 + ShadowPos3.length(), strchr(pos3 + ShadowPos3.length(), '.') + 2);
-							const char *pos = std::min(std::min(pos1, pos2), pos3);
-							while (*--pos != '\n');
-							char buf[512];
-							if (G->MatrixPos_MUL1.empty())
-								G->MatrixPos_MUL1 = string("1,1,1");
-							_snprintf_s(buf, 512, 512, "\nfloat3 stereoMat%dMul = float3(%s);"
-								"\n%s -= viewDirection.x * separation * (wpos - convergence) * stereoMat%dMul.x;"
-								"\n%s -= viewDirection.y * separation * (wpos - convergence) * stereoMat%dMul.y;"
-								"\n%s -= viewDirection.z * separation * (wpos - convergence) * stereoMat%dMul.z;",
-								uuidVar, G->MatrixPos_MUL1.c_str(),
-								regName1.c_str(), uuidVar,
-								regName2.c_str(), uuidVar,
-								regName3.c_str(), uuidVar);
-							++uuidVar;
-							mOutput.insert(mOutput.begin() + (pos - mOutput.data()), buf, buf + strlen(buf));
-							mPatched = true;
-
-							if (!parameterWritten)
-							{
-								char *posParam1 = strstr(mOutput.data(), ParamPos1);
-								char *posParam2 = strstr(mOutput.data(), ParamPos2);
-								const char *posParam = posParam1 ? posParam1 : posParam2;
-								if (posParam != nullptr)
-								{
-									while (*posParam != '\n') --posParam;
-									mOutput.insert(mOutput.begin() + (posParam - mOutput.data()), NewParam, NewParam + strlen(NewParam));
-									parameterWritten = true;
-								}
-							}
-						}
-					}
-
-					mOutput.pop_back();
-				}
 			}
 
 		}
@@ -3891,16 +3708,26 @@ public:
 				sprintf(buffer, "  %s = %s;\n", writeTarget(dst), translated[0].c_str());
 				appendOutput(buffer);
 			} else {
+				const string mask = strrchr(dst, '.');
 				stripMask(dst);
+				const bool overwritesAddress = mRegisterTypes->OverwritesAddress(*instr);
+				const string target = overwritesAddress ? "fDest" : writeTarget(dst);
+
 				for (int component = 0; component < 4; component++) {
 					if (!(dst0.ui32CompMask & (1 << component)))
 						continue;
+
+					const RegisterType from = mRegisterTypes->ElementType(*instr, component);
+					const RegisterType to = mRegisterTypes->ResultType(*instr, component);
 					sprintf(buffer, "  %s.%c = %s;\n",
-							writeTarget(dst),
+							target.c_str(),
 							component == 3 ? 'w' : 'x' + component,
-							translated[component].c_str());
+							convertBits(from, to, translated[component]).c_str());
 					appendOutput(buffer);
 				}
+
+				if (overwritesAddress)
+					assign(writeTarget(dst) + mask, "fDest" + mask);
 			}
 		}
 
@@ -3927,9 +3754,17 @@ public:
 				sprintf(buffer, "  %s = %s;\n", translated[0].c_str(), ci(src).c_str());
 				appendOutput(buffer);
 			} else {
+				const optional<RegisterType> atomicType = mRegisterTypes->AtomicType(dst0.eType, dst0.ui32RegisterNumber);
 				for (int component = 0; component < 4; component++) {
 					if (!(dst0.ui32CompMask & (1 << component)))
 						continue;
+
+					if (atomicType) {
+						const string value = operandAs(mRegisterTypes->ElementType(*instr, component), *instr, 3, src, component);
+						sprintf(buffer, "  %s = %s;\n", translated[component].c_str(), value.c_str());
+						appendOutput(buffer);
+						continue;
+					}
 
 					strcpy(op5, src); fixImm(op5, src0);
 					switch (component) {
@@ -3944,6 +3779,363 @@ public:
 				}
 			}
 		}
+	}
+
+	// Inserts text in front of the code that is already written.
+	void insertOutput(size_t offset, const string &text)
+	{
+		mOutput.insert(mOutput.begin() + offset, text.begin(), text.end());
+		mCodeStartPos += text.size();
+	}
+
+	void addMainParameter(const string &declaration)
+	{
+		size_t offset = strstr(mOutput.data(), "void main(") - mOutput.data();
+		NextLine(mOutput.data(), offset, mOutput.size());
+
+		const bool isOnly = mOutput[offset] == ')';
+		insertOutput(offset, "  " + declaration + (isOnly ? "\n" : ",\n"));
+	}
+
+	// The input signature does not list the thread IDs of a compute shader.
+	void declareThreadId(const char *input)
+	{
+		static const struct { const char *name, *type, *semantic; } threadIds[] = {
+			{ "vThreadID", "uint3", "SV_DispatchThreadID" },
+			{ "vThreadGroupID", "uint3", "SV_GroupID" },
+			{ "vThreadIDInGroup", "uint3", "SV_GroupThreadID" },
+			{ "vThreadIDInGroupFlattened", "uint", "SV_GroupIndex" },
+		};
+		const string name(input, strcspn(input, "."));
+
+		for (const auto &id : threadIds)
+			if (name == id.name)
+				addMainParameter(string(id.type) + " " + id.name + " : " + id.semantic);
+	}
+
+	// Memory without type information is declared as float, except where atomic instructions need an integer.
+	const char *memoryTypeName(OPERAND_TYPE type, int slot)
+	{
+		return typeName(mRegisterTypes->AtomicType(type, slot).value_or(RegisterType::Float));
+	}
+
+	// Without reflection data a resource has no name yet, so it is named after its register.
+	void declareRawBuffer(const string &type, map<int, string> &names)
+	{
+		const int slot = atoi(op1 + 1);
+		if (names.count(slot))
+			return;
+
+		names[slot] = op1;
+		insertOutput(0, type + " " + op1 + " : register(" + op1 + ");\n\n");
+	}
+
+	void declareTypedUav()
+	{
+		const int slot = atoi(op2 + 1);
+		if (mUAVNames.count(slot))
+			return;
+
+		const Declaration &uav = *mRegisterTypes->FindDeclaration(OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED, slot);
+		string element = uavElementName(uav.sUAV.Type);
+		if (!mRegisterTypes->IsTypedUavRead(slot))
+			element += "4";
+
+		mUAVNames[slot] = op2;
+		mUAVType[slot] = string("RW") + uavDimensionName(uav.value.eResourceDimension) + "<" + element + ">";
+		insertOutput(0, mUAVType[slot] + " " + op2 + " : register(" + op2 + ");\n\n");
+	}
+
+	// Components of a source operand, converted to the type that the destination holds.
+	string operandAs(RegisterType type, const Instruction &instr, int operand, const char *op, int component, int count = 1)
+	{
+		const bool isImmediate = instr.asOperands[operand].eType == OPERAND_TYPE_IMMEDIATE32;
+		const string components = string("xyzw").substr(component, count);
+		string values[4];
+		bool isUniform = !isImmediate;
+
+		const RegisterType firstType = mRegisterTypes->OperandType(instr, operand, component).value_or(type);
+		for (int i = 0; i < count; ++i)
+		{
+			const RegisterType from = mRegisterTypes->OperandType(instr, operand, component + i).value_or(type);
+			isUniform = isUniform && from == firstType;
+
+			if (isImmediate)
+				values[i] = immediateAs(type, from, *mRegisterTypes->Constant(instr, operand, component + i));
+			else
+				values[i] = registerAs(type, from, op, components.substr(i, 1));
+		}
+
+		return isUniform ? registerAs(type, firstType, op, components) : vectorOf(typeName(type), values, count);
+	}
+
+	string registerAs(RegisterType type, RegisterType from, const char *op, const string &components)
+	{
+		char value[opcodeSize];
+		strcpy_s(value, opcodeSize, op);
+		applySwizzle(("." + components).c_str(), value);
+
+		if (from == RegisterType::Float)
+			return convertBits(from, type, ci(value));
+
+		// Converting a negative float to uint gives 0, so an int goes through its own type first
+		const string integer = string("(") + typeName(from) + vectorSize(components.size()) + ")" + ci(value);
+		return type == RegisterType::Float ? convertBits(from, type, integer) : integer;
+	}
+
+	// Addresses and coordinates are always numbers.
+	string addressOf(const Instruction &instr, int operand, const char *op, int count = 1)
+	{
+		static const char *masks[] = { ".x", ".xy", ".xyz" };
+
+		if (instr.asOperands[operand].eType == OPERAND_TYPE_IMMEDIATE32)
+		{
+			string values[4];
+			for (int i = 0; i < count; ++i)
+				values[i] = to_string(*mRegisterTypes->Constant(instr, operand, i));
+			return vectorOf("uint", values, count);
+		}
+
+		char value[opcodeSize];
+		strcpy_s(value, opcodeSize, op);
+		applySwizzle(masks[count - 1], value);
+		return ci(convertToUInt(value));
+	}
+
+	string typedUavElement(const Instruction &instr, int memory, int address, const char *addressOp)
+	{
+		const uint32_t slot = instr.asOperands[memory].ui32RegisterNumber;
+		const Declaration &uav = *mRegisterTypes->FindDeclaration(OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED, slot);
+		const int coordinates = uavCoordinateCount(uav.value.eResourceDimension);
+
+		return mUAVNames[slot] + "[" + addressOf(instr, address, addressOp, coordinates) + "]";
+	}
+
+	string rawGroupSharedElement(const Instruction &instr, int memory, int address, const char *addressOp, int element = 0)
+	{
+		const string offset = element ? "+" + to_string(element) : "";
+		return "g" + to_string(instr.asOperands[memory].ui32RegisterNumber) + "[" + addressOf(instr, address, addressOp) + "/4" + offset + "]";
+	}
+
+	void assign(const string &destination, const string &value)
+	{
+		string line = "  " + destination + " = " + value + ";\n";
+		appendOutput(line.data());
+	}
+
+	// Writes the loaded value to op1, each component converted to the type the shader uses it as.
+	void assignLoad(const Instruction &instr, const string &value)
+	{
+		const string components = strrchr(op1, '.') + 1;
+		vector<pair<RegisterType, RegisterType>> conversions;
+		for (const char component : components)
+		{
+			const int index = componentIndex(component);
+			conversions.emplace_back(mRegisterTypes->ElementType(instr, index), mRegisterTypes->ResultType(instr, index));
+		}
+
+		const auto isKept = [](const auto &conversion) { return conversion.first == conversion.second; };
+		const auto isFirst = [&](const auto &conversion) { return conversion == conversions[0]; };
+		const auto [from, to] = conversions[0];
+
+		if (all_of(conversions.begin(), conversions.end(), isKept))
+			assign(writeTarget(op1), value);
+		else if (all_of(conversions.begin(), conversions.end(), isFirst))
+			assign(writeTarget(op1), convertBits(from, to, value, static_cast<int>(components.size())));
+		else
+			assignMixedLoad(components, conversions, value);
+
+		removeBoolean(op1);
+	}
+
+	// Loads everything before the first assignment, which may overwrite the address.
+	void assignMixedLoad(const string &components, const vector<pair<RegisterType, RegisterType>> &conversions, const string &value)
+	{
+		assign("uiDest." + string("xyzw").substr(0, components.size()), value);
+
+		stripMask(op1);
+		for (size_t i = 0; i < components.size(); ++i)
+			assign(string(op1) + "." + components[i], convertBits(RegisterType::Uint, conversions[i].second, string("uiDest.") + "xyzw"[i]));
+	}
+
+	// ld_raw_indexable(raw_buffer)(mixed,mixed,mixed,mixed) r0.yzw, r0.y, t0.xxyz
+	void parse_ld_raw(Instruction *instr)
+	{
+		const Operand &memory = instr->asOperands[2];
+		remapTarget(op1);
+		applySwizzle(op1, op3);
+		const string elements = strrchr(op3, '.') + 1;
+
+		if (memory.eType == OPERAND_TYPE_THREAD_GROUP_SHARED_MEMORY)
+		{
+			string values[4];
+			for (size_t i = 0; i < elements.size(); ++i)
+				values[i] = rawGroupSharedElement(*instr, 2, 1, op2, componentIndex(elements[i]));
+
+			assignLoad(*instr, vectorOf(memoryTypeName(memory.eType, memory.ui32RegisterNumber), values, static_cast<int>(elements.size())));
+			return;
+		}
+
+		int count = 0;
+		for (const char element : elements)
+			count = max(count, componentIndex(element) + 1);
+
+		const map<int, string> &names = memory.eType == OPERAND_TYPE_RESOURCE ? mTextureNames : mUAVNames;
+		string value = names.at(memory.ui32RegisterNumber) + ".Load" + vectorSize(count) + "(" + addressOf(*instr, 1, op2) + ")";
+		if (elements != string("xyzw").substr(0, count))
+			value += "." + elements;
+
+		assignLoad(*instr, value);
+	}
+
+	// store_raw u0.xyz, r0.x, r0.wzyw
+	void parse_store_raw(Instruction *instr)
+	{
+		const Operand &memory = instr->asOperands[0];
+		const int count = static_cast<int>(strlen(strrchr(op1, '.') + 1)) - (strchr(op1, ',') ? 1 : 0);
+
+		if (memory.eType == OPERAND_TYPE_THREAD_GROUP_SHARED_MEMORY)
+		{
+			for (int i = 0; i < count; ++i)
+			{
+				const string value = operandAs(mRegisterTypes->ElementType(*instr, i), *instr, 2, op3, i);
+				assign(rawGroupSharedElement(*instr, 0, 1, op2, i), value);
+			}
+			return;
+		}
+
+		string line = "  " + mUAVNames[memory.ui32RegisterNumber] + ".Store" + vectorSize(count) + "("
+			+ addressOf(*instr, 1, op2) + ", " + operandAs(RegisterType::Uint, *instr, 2, op3, 0, count) + ");\n";
+		appendOutput(line.data());
+	}
+
+	// ld_uav_typed_indexable(texture2d)(float,float,float,float) r0.x, vThreadID.yxxx, u0.xyzw
+	void parse_ld_uav_typed(Instruction *instr)
+	{
+		remapTarget(op1);
+		applySwizzle(op1, op3);
+
+		assignLoad(*instr, typedUavElement(*instr, 2, 1, op2) + strrchr(op3, '.'));
+	}
+
+	// store_uav_typed u0.xyzw, vThreadID.xyyy, r0.xxxx
+	void parse_store_uav_typed(Instruction *instr)
+	{
+		const string element = typedUavElement(*instr, 0, 1, op2);
+
+		// All slots of a UAV array share the type of the first one
+		const string &type = prev(mUAVType.upper_bound(instr->asOperands[0].ui32RegisterNumber))->second;
+		const char size = type[type.find('>') - 1];
+		const int count = isdigit(size) ? size - '0' : 1;
+
+		assign(element, operandAs(mRegisterTypes->ElementType(*instr, 0), *instr, 2, op3, 0, count));
+	}
+
+	// The element of a structured buffer or of structured shared memory that an atomic instruction changes.
+	// Empty after writing a note for a manual fix.
+	string structuredAtomicElement(Shader *shader, const char *c, size_t &pos, size_t &size, Instruction *instr, int memory, char *memoryOp, char *addressOp)
+	{
+		Instruction scalar = *instr;
+		scalar.asOperands[0].ui32CompMask = OPERAND_4_COMPONENT_MASK_X;
+
+		char offset[opcodeSize], reg[opcodeSize];
+		strcpy_s(offset, opcodeSize, addressOp);
+		if (const optional<uint32_t> constant = mRegisterTypes->Constant(*instr, memory + 1, 1))
+			sprintf_s(offset, opcodeSize, "l(%u)", *constant);
+		else
+			applySwizzle(".y", offset);
+
+		remapTarget(memoryOp);
+		sprintf_s(reg, opcodeSize, "%s.x", memoryOp);
+
+		string elements[4];
+		bool combined;
+		int offsets[4] = {0, 4, 8, 12};
+		if (!translate_structured_var(shader, c, pos, size, &scalar, elements, &combined, addressOp, offset, reg, &scalar.asOperands[memory], offsets))
+			return "";
+
+		return elements[0];
+	}
+
+	// On raw memory the type of the value selects the signed or the unsigned instruction.
+	string atomicValue(const Instruction &instr, int operand, const char *op)
+	{
+		const optional<RegisterType> compared = comparedType(instr.eOpcode);
+		const RegisterType type = compared.value_or(mRegisterTypes->ElementType(instr, 0));
+		const string value = operandAs(type, instr, operand, op, 0);
+
+		if (!compared || instr.asOperands[operand].eType == OPERAND_TYPE_IMMEDIATE32)
+			return value;
+
+		RegisterType from = mRegisterTypes->OperandType(instr, operand, 0).value_or(type);
+		if (from == RegisterType::Bool)
+			from = RegisterType::Int;
+		return from == RegisterType::Float ? value : convertBits(from, type, value);
+	}
+
+	// The start of the call, up to the values. Empty after writing a note for a manual fix.
+	string atomicCall(Shader *shader, const char *c, size_t &pos, size_t &size, Instruction *instr, int memory, char *memoryOp, char *addressOp)
+	{
+		const string function = atomicFunctionName(instr->eOpcode);
+		const Operand &destination = instr->asOperands[memory];
+		const uint32_t slot = destination.ui32RegisterNumber;
+
+		if (destination.eType == OPERAND_TYPE_UNORDERED_ACCESS_VIEW)
+		{
+			if (mRegisterTypes->FindDeclaration(OPCODE_DCL_UNORDERED_ACCESS_VIEW_RAW, slot))
+				return mUAVNames[slot] + "." + function + "(" + addressOf(*instr, memory + 1, addressOp);
+			if (mRegisterTypes->FindDeclaration(OPCODE_DCL_UNORDERED_ACCESS_VIEW_TYPED, slot))
+				return function + "(" + typedUavElement(*instr, memory, memory + 1, addressOp);
+		}
+		else if (mRegisterTypes->FindDeclaration(OPCODE_DCL_THREAD_GROUP_SHARED_MEMORY_RAW, slot))
+			return function + "(" + rawGroupSharedElement(*instr, memory, memory + 1, addressOp);
+
+		const string element = structuredAtomicElement(shader, c, pos, size, instr, memory, memoryOp, addressOp);
+		return element.empty() ? "" : function + "(" + element;
+	}
+
+	// imm_atomic_umax r1.x, u0, r0.xyxx, l(4)
+	void parse_atomic(Shader *shader, const char *c, size_t &pos, size_t &size, Instruction *instr)
+	{
+		char *ops[] = { op1, op2, op3, op4, op5 };
+		const bool returnsValue = instr->eOpcode >= OPCODE_IMM_ATOMIC_IADD;
+		const int memory = returnsValue ? 1 : 0;
+
+		string line = atomicCall(shader, c, pos, size, instr, memory, ops[memory], ops[memory + 1]);
+		if (line.empty())
+			return;
+
+		for (int i = memory + 2; i < static_cast<int>(instr->ui32NumOperands); ++i)
+			line += ", " + atomicValue(*instr, i, ops[i]);
+
+		line = "  " + line + (returnsValue ? ", uiDest.x);\n" : ");\n");
+		appendOutput(line.data());
+		if (!returnsValue)
+			return;
+
+		remapTarget(op1);
+		const RegisterType result = mRegisterTypes->ResultType(*instr, componentIndex(strrchr(op1, '.')[1]));
+		assign(writeTarget(op1), convertBits(RegisterType::Uint, result, "uiDest.x"));
+		removeBoolean(op1);
+	}
+
+	void parse_sync()
+	{
+		static const struct { const char *statement, *function; } barriers[] = {
+			{ "sync_g", "GroupMemoryBarrier" },
+			{ "sync_g_t", "GroupMemoryBarrierWithGroupSync" },
+			{ "sync_uglobal", "DeviceMemoryBarrier" },
+			{ "sync_uglobal_t", "DeviceMemoryBarrierWithGroupSync" },
+			{ "sync_uglobal_g", "AllMemoryBarrier" },
+			{ "sync_uglobal_g_t", "AllMemoryBarrierWithGroupSync" },
+		};
+
+		string line = "  Unknown sync instruction;\n";
+		for (const auto &barrier : barriers)
+			if (!strcmp(statement, barrier.statement))
+				line = string("  ") + barrier.function + "();\n";
+
+		appendOutput(line.data());
 	}
 
 	//dx9
@@ -4057,7 +4249,6 @@ public:
 
 	void ParseCode(Shader *shader, const char *c, size_t size)
 	{
-		mOutputRegisterValues.clear();
 		mBooleanRegisters.clear();
 		mCodeStartPos = mOutput.size();
 
@@ -4068,6 +4259,7 @@ public:
 
 		vector<Instruction> *instructions = &shader->asPhase[MAIN_PHASE].ppsInst[0];
 		const size_t inst_count = instructions->size();
+		mRegisterTypes.emplace(*shader);
 
 		while (pos < size && iNr < inst_count)
 		{
@@ -4230,11 +4422,12 @@ public:
 				// a model where we do reinterpret casts whenever we need something other than a float.
 				if (mStructuredBufferTypes.empty())
 				{
+					const OPERAND_TYPE memory = uav ? OPERAND_TYPE_UNORDERED_ACCESS_VIEW : OPERAND_TYPE_RESOURCE;
 					sprintf(buffer, "struct %c%d_t {\n"
-						"  float val[%d];\n"
+						"  %s val[%d];\n"
 						"};\n"
 						"%sStructuredBuffer<%c%d_t> %c%d : register(%c%d);\n\n",
-						prefix, bufIndex, bufStride / 4, uav ? "RW" : "",
+						prefix, bufIndex, memoryTypeName(memory, bufIndex), bufStride / 4, uav ? "RW" : "",
 						prefix, bufIndex, prefix, bufIndex, prefix, bufIndex);
 					mOutput.insert(mOutput.begin(), buffer, buffer + strlen(buffer));
 					mCodeStartPos += strlen(buffer);
@@ -4274,11 +4467,24 @@ public:
 				// HLSL accepts the register(gN) syntax, but seems to disregard it, and
 				// doesn't matter anyway since these don't correspond to any externally
 				// bound resources. Use an inline type definition for conciseness:
-				sprintf(buffer, "groupshared struct { float val[%d]; } g%d[%d];\n",
-					bufStride / 4, bufIndex, bufCount);
+				sprintf(buffer, "groupshared struct { %s val[%d]; } g%d[%d];\n",
+					memoryTypeName(OPERAND_TYPE_THREAD_GROUP_SHARED_MEMORY, bufIndex), bufStride / 4, bufIndex, bufCount);
 				mOutput.insert(mOutput.begin(), buffer, buffer + strlen(buffer));
 				mCodeStartPos += strlen(buffer);
 			}
+			else if (!strcmp(statement, "dcl_tgsm_raw"))
+			{
+				const int bufIndex = atoi(op1 + 1);
+				const char *type = memoryTypeName(OPERAND_TYPE_THREAD_GROUP_SHARED_MEMORY, bufIndex);
+				sprintf(buffer, "groupshared %s g%d[%d];\n", type, bufIndex, atoi(op2) / 4);
+				insertOutput(0, buffer);
+			}
+			else if (!strcmp(statement, "dcl_resource_raw"))
+				declareRawBuffer("ByteAddressBuffer", mTextureNames);
+			else if (!strncmp(statement, "dcl_uav_raw", 11))
+				declareRawBuffer("RWByteAddressBuffer", mUAVNames);
+			else if (!strncmp(statement, "dcl_uav_typed_", 14))
+				declareTypedUav();
 			// Create new map entries if there aren't any for dcl_sampler.  This can happen if
 			// there is no Resource Binding section in the shader.  TODO: probably needs to handle arrays too.
 			else if (!strcmp(statement, "dcl_sampler"))
@@ -4515,12 +4721,9 @@ public:
 				// Can have 'vCoverage' variable implicitly defined, 
 				// not in input signature when reflection is stripped.
 				if (!strcmp(op1, "vCoverage"))
-				{
-					const char *pos = strstr(mOutput.data(), "void main(");
-					while (*pos != 0x0a) pos++; pos++;
-					sprintf(buffer, "  uint vCoverage : SV_Coverage,\n");
-					mOutput.insert(mOutput.begin() + (pos - mOutput.data()), buffer, buffer + strlen(buffer));
-				}
+					addMainParameter("uint vCoverage : SV_Coverage");
+				else
+					declareThreadId(op1);
 			}
 			else if (!strcmp(statement, "dcl_temps"))
 			{
@@ -4560,6 +4763,12 @@ public:
 				const size_t offset = main_ptr - mOutput.data();
 				sprintf(buffer, "[maxvertexcount(%s)]\n", op1);
 				mOutput.insert(mOutput.begin() + offset, buffer, buffer + strlen(buffer));
+			}
+			else if (!strcmp(statement, "dcl_thread_group"))
+			{
+				const char *main_ptr = strstr(mOutput.data(), "void main(");
+				sprintf(buffer, "[numthreads(%d, %d, %d)]\n", atoi(op1), atoi(op2), atoi(op3));
+				insertOutput(main_ptr - mOutput.data(), buffer);
 			}
 			else if (!strncmp(statement, "dcl_", 4))
 			{
@@ -4614,12 +4823,6 @@ public:
 						else
 							sprintf(buffer, "  %s = saturate(%s);\n", writeTarget(op1), ci(op2).c_str());
 						appendOutput(buffer);
-						if (op1[0] == 'o')
-						{
-							char *dotPos = strchr(op1, '.'); if (dotPos) *dotPos = 0;
-							if (!dotPos || dotPos[1] == 'x')
-								mOutputRegisterValues[op1] = op2;
-						}
 						removeBoolean(op1);
 						break;
 
@@ -5121,90 +5324,29 @@ public:
 						removeBoolean(op1);
 						break;
 
-						// Add remaining atomic ops, we see atomic_or in Song of the Deep.
-						// Needs an unclear manual fix, but better than not generating any HLSL at all.
-						// Opcodes found in Witcher3 Compute Shader, manual fix needed.
+						// Seen in Song of the Deep and in Witcher3 Compute Shaders.
 					case OPCODE_ATOMIC_AND:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedAnd(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
 					case OPCODE_ATOMIC_OR:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedOr(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
 					case OPCODE_ATOMIC_XOR:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedXor(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
 					case OPCODE_ATOMIC_CMP_STORE:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedCompareStore(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
 					case OPCODE_ATOMIC_IADD:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedAdd(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
 					case OPCODE_ATOMIC_IMAX:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedMax(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
 					case OPCODE_ATOMIC_IMIN:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedMin(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
 					case OPCODE_ATOMIC_UMAX:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedMax(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
 					case OPCODE_ATOMIC_UMIN:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedMin(dest, value, orig_value);\n");
-						appendOutput(buffer);
+					case OPCODE_IMM_ATOMIC_IADD:
+					case OPCODE_IMM_ATOMIC_AND:
+					case OPCODE_IMM_ATOMIC_OR:
+					case OPCODE_IMM_ATOMIC_XOR:
+					case OPCODE_IMM_ATOMIC_EXCH:
+					case OPCODE_IMM_ATOMIC_CMP_EXCH:
+					case OPCODE_IMM_ATOMIC_IMAX:
+					case OPCODE_IMM_ATOMIC_IMIN:
+					case OPCODE_IMM_ATOMIC_UMAX:
+					case OPCODE_IMM_ATOMIC_UMIN:
+						parse_atomic(shader, c, pos, size, instr);
 						break;
-					}
+
 					case OPCODE_IMM_ATOMIC_ALLOC:
 					{
 						sprintf(buffer, "  // Needs manual fix for instruction:\n");
@@ -5220,96 +5362,6 @@ public:
 						appendOutput(buffer);
 						ASMLineOut(c, pos, size);
 						sprintf(buffer, "  Interlocked... ?(dest, value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_IADD:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedAdd(dest, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_AND:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedAnd(dest, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_OR:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedOr(dest, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_XOR:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedXor(dest, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_EXCH:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedExchange(dest, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_CMP_EXCH:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedCompareExchange(dest, compare_value, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_IMAX:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedMax(dest, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_IMIN:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedMin(dest, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_UMAX:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedMax(dest, imm_value, orig_value);\n");
-						appendOutput(buffer);
-						break;
-					}
-					case OPCODE_IMM_ATOMIC_UMIN:
-					{
-						sprintf(buffer, "  // Needs manual fix for instruction:\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
-						sprintf(buffer, "  InterlockedMin(dest, imm_value, orig_value);\n");
 						appendOutput(buffer);
 						break;
 					}
@@ -5898,11 +5950,7 @@ public:
 					
 						// Found in Witcher3 Compute Shaders 
 					case OPCODE_SYNC:
-						if (!strcmp(statement, "sync_g_t"))
-							sprintf(buffer, "  GroupMemoryBarrierWithGroupSync();\n");
-						else
-							sprintf(buffer, "  Unknown sync instruction;\n");
-						appendOutput(buffer);
+						parse_sync();
 						break;
 
 					case OPCODE_SWAPC:
@@ -6341,19 +6389,18 @@ public:
 						break;
 					}
 
-						// Missing opcodes for SM5.  Not implemented yet, but we want to generate some sort of code, in case
-						// these are used in needed shaders.  That way we can hand edit the shader to make it usable, until 
-						// this is completed.
 					case OPCODE_STORE_UAV_TYPED:
-					case OPCODE_LD_UAV_TYPED:
-					case OPCODE_LD_RAW:
-					case OPCODE_STORE_RAW:
-					{
-						sprintf(buffer, "// No code for instruction (needs manual fix):\n");
-						appendOutput(buffer);
-						ASMLineOut(c, pos, size);
+						parse_store_uav_typed(instr);
 						break;
-					}
+					case OPCODE_LD_UAV_TYPED:
+						parse_ld_uav_typed(instr);
+						break;
+					case OPCODE_LD_RAW:
+						parse_ld_raw(instr);
+						break;
+					case OPCODE_STORE_RAW:
+						parse_store_raw(instr);
+						break;
 
 					case OPCODE_DISCARD:
 						applySwizzle(".x", op1);
@@ -6664,7 +6711,6 @@ public:
 
 	void ParseCodeOnlyShaderType(Shader *shader, const char *c, size_t size)
 	{
-		mOutputRegisterValues.clear();
 		mBooleanRegisters.clear();
 		mCodeStartPos = mOutput.size();
 
@@ -6700,8 +6746,7 @@ public:
 	}
 
 
-	// The StereoParams are nearly always useful, but the depth buffer texture is rarely used.
-	// Adding .ini declaration, since declaring it doesn't cost anything and saves typing them in later.
+	// Adding .ini declaration, since declaring it doesn't cost anything and saves typing it in later.
 
 	void WriteAddOnDeclarations()
 	{
@@ -6723,11 +6768,6 @@ public:
 		if (G->IniParamsReg >= 0) {
 			declaration +=
 				"Texture1D<float4> IniParams : register(t" + std::to_string(G->IniParamsReg) + ");\n";
-		}
-
-		if (G->StereoParamsReg >= 0) {
-			declaration +=
-				"Texture2D<float4> StereoParams : register(t" + std::to_string(G->StereoParamsReg) + ");\n";
 		}
 
 		if (G->ZRepair_DepthBuffer)

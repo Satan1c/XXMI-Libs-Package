@@ -4,6 +4,8 @@
 
 #include <cassert>
 #include <cmath>
+#include <initializer_list>
+#include <vector>
 
 using namespace xxmi;
 using Component = core::IniParamComponent::Type;
@@ -287,6 +289,200 @@ void a_smart_cycle_resyncs_to_the_preset_matching_reality()
 		// Smart: resynced to preset 2, so the next press wraps to preset 0:
 		assert(param() == (smart ? 1.0f : 2.0f));
 	}
+}
+
+// The preset without values stands for a cycle value that only has a Run.
+KeyOverride make_run_only_key()
+{
+	OverrideParams params;
+	OverrideVars vars;
+
+	return {KeyOverrideType::CYCLE, &params, &vars, 0, 0,
+			TransitionType::LINEAR, TransitionType::LINEAR, false, nullptr,
+			ScriptProgram(), ScriptProgram()};
+}
+
+// Each preset has its own activation list, at a fixed offset from the first.
+std::ptrdiff_t preset_distance(const std::size_t first_run, const std::size_t second_run)
+{
+	const auto &all = test::OverrideProgramRuns();
+	const auto address = [&](const std::size_t run) { return reinterpret_cast<std::intptr_t>(all[run].program); };
+
+	return (address(second_run) - address(first_run)) / static_cast<std::ptrdiff_t>(sizeof(KeyOverride));
+}
+
+void a_run_only_cycle_starts_at_its_first_value()
+{
+	reset_world();
+	KeyOverrideCycle cycle;
+	for (int i = 0; i < 3; i++)
+		cycle.AddPreset(make_run_only_key());
+
+	for (int press = 0; press < 4; press++)
+		cycle.DownEvent();
+
+	// The fourth press wraps, so the first one ran value 1 and not value 2:
+	assert(preset_distance(0, 1) == 1);
+	assert(preset_distance(0, 2) == 2);
+	assert(preset_distance(0, 3) == 0);
+}
+
+void a_smart_cycle_steps_through_a_value_that_sets_nothing()
+{
+	reset_world();
+	KeyOverrideCycle cycle;
+	cycle.AddPreset(make_key(KeyOverrideType::CYCLE, 1));
+	cycle.AddPreset(make_run_only_key());
+	cycle.AddPreset(make_key(KeyOverrideType::CYCLE, 3));
+
+	for (const float value : {1.0f, 1.0f, 3.0f, 1.0f}) {
+		cycle.DownEvent();
+		present();
+		assert(param() == value);
+	}
+
+	// A value that sets nothing matches everything, so it is no target for a resync:
+	param() = 9;
+	cycle.DownEvent();
+	present();
+	assert(param() == 9);
+	cycle.DownEvent();
+	present();
+	assert(param() == 3);
+}
+
+void a_blocked_cycle_stays_at_its_value()
+{
+	reset_world();
+	const auto cycle = std::make_shared<KeyOverrideCycle>();
+	KeyOverrideCycleBack back(cycle);
+	const auto condition = std::make_shared<ConditionNode>(0);
+	// Not smart, so that no resync hides a wrong step:
+	cycle->smart = false;
+	for (const float value : {1.0f, 2.0f, 3.0f})
+		cycle->AddPreset(make_key(KeyOverrideType::CYCLE, value, 0, 0, TransitionType::LINEAR, condition));
+
+	const auto press = [&](InputListener &key, const float allowed) {
+		condition->value = allowed;
+		key.DownEvent();
+		present();
+		return param();
+	};
+
+	assert(press(*cycle, 0) == 0);
+	assert(press(*cycle, 1) == 1);
+	assert(press(*cycle, 0) == 1);
+	assert(press(back, 0) == 1);
+	assert(press(*cycle, 1) == 2);
+	assert(press(back, 0) == 2);
+	assert(press(back, 1) == 1);
+}
+
+// Values 1, 2 and so on, each with its own condition.
+std::shared_ptr<KeyOverrideCycle> make_conditional_cycle(const std::vector<std::shared_ptr<ConditionNode>> &conditions)
+{
+	const auto cycle = std::make_shared<KeyOverrideCycle>();
+	float value = 0;
+
+	for (const auto &condition : conditions)
+		cycle->AddPreset(make_key(KeyOverrideType::CYCLE, ++value, 0, 0, TransitionType::LINEAR, condition));
+
+	return cycle;
+}
+
+std::vector<std::shared_ptr<ConditionNode>> make_conditions(const std::initializer_list<float> values)
+{
+	std::vector<std::shared_ptr<ConditionNode>> conditions;
+
+	for (const float value : values)
+		conditions.push_back(std::make_shared<ConditionNode>(value));
+
+	return conditions;
+}
+
+float value_after_press(InputListener &key)
+{
+	key.DownEvent();
+	present();
+	return param();
+}
+
+void a_cycle_skips_values_whose_own_condition_is_false()
+{
+	for (const bool smart : {true, false}) {
+		reset_world();
+		const auto conditions = make_conditions({0, 1, 0, 1});
+		const auto cycle = make_conditional_cycle(conditions);
+		KeyOverrideCycleBack back(cycle);
+		cycle->smart = smart;
+
+		// The first press skips too, and the wrap goes past value 1:
+		for (const float value : {2.0f, 4.0f, 2.0f})
+			assert(value_after_press(*cycle) == value);
+		for (const float value : {4.0f, 2.0f})
+			assert(value_after_press(back) == value);
+
+		// With none left nothing runs, and the cycle continues from the same value:
+		conditions[1]->value = conditions[3]->value = 0;
+		const std::size_t before = runs();
+		assert(value_after_press(*cycle) == 2);
+		assert(value_after_press(back) == 2);
+		assert(runs() == before);
+
+		conditions[2]->value = 1;
+		assert(value_after_press(*cycle) == 3);
+	}
+}
+
+void a_cycle_going_back_starts_at_its_last_allowed_value()
+{
+	reset_world();
+	KeyOverrideCycleBack back(make_conditional_cycle(make_conditions({1, 1, 0})));
+
+	assert(value_after_press(back) == 2);
+}
+
+void a_cycle_without_wrap_does_not_skip_past_its_ends()
+{
+	reset_world();
+	const auto cycle = make_conditional_cycle(make_conditions({0, 1, 1, 0}));
+	KeyOverrideCycleBack back(cycle);
+	cycle->wrap = false;
+
+	for (const float value : {2.0f, 3.0f, 3.0f})
+		assert(value_after_press(*cycle) == value);
+	for (const float value : {2.0f, 2.0f})
+		assert(value_after_press(back) == value);
+}
+
+void a_smart_cycle_skips_from_the_value_it_resynced_to()
+{
+	reset_world();
+	const auto cycle = make_conditional_cycle(make_conditions({1, 1, 0, 0, 1}));
+
+	assert(value_after_press(*cycle) == 1);
+
+	// Something else set value 3, which its condition does not allow the cycle itself to pick:
+	param() = 3;
+	assert(value_after_press(*cycle) == 5);
+}
+
+void a_shared_condition_is_read_once_per_press()
+{
+	// Stands for a condition with random() in it: true at every second read.
+	class AlternatingNode : public ConditionNode {
+	public:
+		AlternatingNode() : ConditionNode(1) {}
+
+		float evaluate(ExecutionContext *) override { return value = 1 - value; }
+	};
+
+	reset_world();
+	const auto condition = std::make_shared<AlternatingNode>();
+	const auto cycle = make_conditional_cycle({condition, condition, condition});
+
+	for (const float value : {0.0f, 1.0f, 1.0f, 2.0f})
+		assert(value_after_press(*cycle) == value);
 }
 
 void a_preset_activates_once_while_triggered_and_deactivates_when_not()
@@ -582,6 +778,14 @@ int main()
 	cycle_steps_forward_wraps_and_steps_back();
 	cycle_without_wrap_stops_at_both_ends();
 	a_smart_cycle_resyncs_to_the_preset_matching_reality();
+	a_run_only_cycle_starts_at_its_first_value();
+	a_smart_cycle_steps_through_a_value_that_sets_nothing();
+	a_blocked_cycle_stays_at_its_value();
+	a_cycle_skips_values_whose_own_condition_is_false();
+	a_cycle_going_back_starts_at_its_last_allowed_value();
+	a_cycle_without_wrap_does_not_skip_past_its_ends();
+	a_smart_cycle_skips_from_the_value_it_resynced_to();
+	a_shared_condition_is_read_once_per_press();
 	a_preset_activates_once_while_triggered_and_deactivates_when_not();
 	a_preset_waits_for_its_unique_triggers_each_frame();
 	an_exclusion_wins_over_a_trigger_for_that_frame();

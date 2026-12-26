@@ -25,6 +25,7 @@
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Script/Commands/CommandParsers.h"
 #include "Graphics/DirectX11/Commands/SectionGates.h"
+#include "Graphics/DirectX11/Commands/SavedComputeSlots.h"
 #include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
 #include "Core/Commands/ScriptCommands.h"
 #include "Core/Expressions/Expressions.h"
@@ -165,7 +166,7 @@ static void optimise_pool_variable_operation(const PoolVariableOperation &operat
 	optimise_range_bounds(operation.target->dst);
 	optimise_range_bounds(operation.target->src);
 
-	// A range copy has no expression:
+	// A range copy and "= null" have no expression:
 	if (operation.expression)
 		optimise_command_list_expression(as_command_list_expression(*operation.expression));
 }
@@ -203,7 +204,7 @@ static bool if_command_noop(xxmi::IfCommand &command, const bool post)
 
 	if (!command.static_evaluated)
 	{
-		command.is_static = as_command_list_expression(*command.expression).static_evaluate(&command.static_val);
+		command.is_static = as_command_list_expression(*command.expression).constant_value(&command.static_val);
 		command.static_evaluated = true;
 	}
 
@@ -304,6 +305,7 @@ void optimise_command_lists(xxmi::d3d11::D3D11Device *device)
 	Profiling::update_cto_warning(!ignore_cto_post);
 
 	BuildSectionLoadGates();
+	find_compute_slot_writers();
 
 	registered_command_lists.clear();
 	dynamically_allocated_command_lists.clear();

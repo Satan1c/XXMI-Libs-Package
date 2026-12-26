@@ -167,6 +167,11 @@ bool D3D11ParseEnvironment::PoolPersistsVariables(const BackendObject &pool) con
 	return static_cast<const CustomResourcePool &>(pool).variable_template->flags & VariableFlags::PERSIST;
 }
 
+size_t D3D11ParseEnvironment::PoolSize(BackendObject &pool) const
+{
+	return static_cast<CustomResourcePool &>(pool).GetPoolSize();
+}
+
 void D3D11ParseEnvironment::PropagatePoolFlags(BackendObject &src, BackendObject &dst)
 {
 	const CustomResource *destination = static_cast<CustomResourcePool &>(dst).resource_template;
@@ -269,8 +274,10 @@ void ResourceCopyTarget::Adopt(xxmi::ParsedResourceTarget &&parsed)
 		static_custom_resource = static_cast<CustomResource *>(parsed.custom_resource);
 	if (parsed.pool_variable)
 		static_pool_variable = parsed.pool_variable;
-	if (parsed.static_pool_index)
-		static_pool_slot = custom_resource_pool->RingIndex(*parsed.static_pool_index);
+	if (parsed.static_pool_index) {
+		static_pool_index = *parsed.static_pool_index;
+		static_pool_slot = custom_resource_pool->RingIndex(static_pool_index);
+	}
 	if (parsed.slot_filter)
 		slot_filter = static_cast<ResourceFilter *>(parsed.slot_filter);
 	if (parsed.pool_filter)
@@ -315,7 +322,7 @@ xxmi::ParsedResourceTarget ResourceCopyTarget::Release()
 	parsed.custom_resource = static_custom_resource;
 	parsed.pool_variable = static_pool_variable;
 	if (static_pool_slot != SIZE_MAX)
-		parsed.static_pool_index = static_cast<float>(static_pool_slot);
+		parsed.static_pool_index = static_pool_index;
 	parsed.slot_filter = slot_filter;
 	parsed.pool_filter = filter_entry ? static_cast<ResourceFilter *>(filter_entry->filter) : nullptr;
 	parsed.pool_dynamic_index = std::move(pool_dynamic_index_expression);
@@ -584,6 +591,11 @@ std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateStopSound(StopSoundSpe
 	return MakeStopSoundCommand(std::move(spec));
 }
 
+std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateSetSoundProperty(SetSoundPropertySpec &&spec)
+{
+	return MakeSetSoundPropertyCommand(std::move(spec));
+}
+
 std::unique_ptr<ScriptCommand> D3D11CommandFactory::CreateOverlayDraw(const wchar_t *section)
 {
 	return std::make_unique<Draw3DMigotoOverlayCommand>(section);
@@ -742,8 +754,8 @@ void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 
 		if (SUCCEEDED(hr))
 		{
-			hr = _orig->CreatePixelShader(static_cast<DWORD*>(blob->GetBufferPointer()), blob->GetBufferSize(), nullptr, &G->hunting_d3d11.mPinkingShader);
-			CleanupShaderMaps(G->hunting_d3d11.mPinkingShader);
+			hr = _orig->CreatePixelShader(static_cast<DWORD*>(blob->GetBufferPointer()), blob->GetBufferSize(), nullptr, &mPinkingShader);
+			CleanupShaderMaps(mPinkingShader);
 
 			if (FAILED(hr))
 				LogInfo("  Failed to create pinking pixel shader: %S\n", DescribeHresult(hr).c_str());

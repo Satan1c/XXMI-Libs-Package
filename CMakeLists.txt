@@ -45,11 +45,13 @@ add_library(xxmi_core STATIC
   Core/Hash.cpp
   Core/PoolIndex.cpp
   Core/ShaderCacheFormat.cpp
+  Core/ShaderIncludeList.cpp
   Core/Commands/ScriptCommands.cpp
   Core/BoundSlots.cpp
   Core/ResourceRegions.cpp
   Core/FuzzyMatch.cpp
   Core/Sound/ByteSource.cpp
+  Core/Sound/Mp3SeekTable.cpp
   Core/Sound/Mp3Stream.cpp
   Core/Sound/PlayReader.cpp
   Core/Sound/SilentStart.cpp

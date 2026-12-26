@@ -39,15 +39,7 @@ namespace SoundEngine {
 // an engine reset drops only the engine's reference, so no voice is destroyed under that thread.
 namespace SoundEngine {
 
-	// How far either way a sound can be sped up or slowed down.
-	// XAudio2 builds its voices with a maximum frequency ratio of two,
-	// and DirectXTK holds a one shot's pitch shift to an octave,
-	// so both paths stop at the same place.
-	const float min_speed = 0.5f;
-	const float max_speed = 2.0f;
-
-	// Volume is a multiplier, and this is as loud as XAudio2 will take:
-	const float max_volume = XAUDIO2_MAX_VOLUME_LEVEL;
+	static_assert(xxmi::core::sound_volume_range.high == XAUDIO2_MAX_VOLUME_LEVEL);
 
 	// A sound file in memory, held once per path however many ini sections name it.
 	class Sound {
@@ -91,6 +83,10 @@ namespace SoundEngine {
 		bool Start(Sound *sound, bool loop, float volume, float speed, double start_ms);
 		void Stop();
 
+		// Of what is playing now. Start() sets both again.
+		void SetVolume(float volume);
+		void SetSpeed(float speed);
+
 		// Never LOADING, and never FAILED: only the section knows of a start that failed.
 		xxmi::core::SoundStatus Status() const;
 
@@ -132,10 +128,15 @@ namespace SoundEngine {
 		double PositionMs();
 		double LengthMs();
 
-		// What the ini asked for, which nothing changes once it is declared,
-		// so these need no lock:
-		float Speed() const { return speed; }
-		float Volume() const { return volume; }
+		float Speed() const;
+		float Volume() const;
+
+		// For what is playing now and every later play, with a value inside its range.
+		// Plays that overlap belong to the engine and keep the values they started with.
+		void SetSpeed(float speed);
+		void SetVolume(float volume);
+
+		// Nothing changes this once the section is declared, so it needs no lock:
 		bool Overlaps() const { return overlap; }
 
 		// Loads the file up front, so that no play has to read it in a frame.

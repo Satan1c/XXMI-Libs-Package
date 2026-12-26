@@ -16,7 +16,7 @@ They are read at startup and on each config reload (F10 in the shipped `d3dx.ini
 
 ## Turning it on
 
-To load a mod's files without reading them on the render thread, set both keys:
+To load a mod's files on the background thread, set `async_resource_load`. `async_frame_budget` spreads the finished results over several frames:
 
 ```ini
 [Rendering]
@@ -24,7 +24,7 @@ async_resource_load = 1
 async_frame_budget = 1
 ```
 
-- A file is read when it is first needed. Nothing is preloaded at launch.
+- Nothing is preloaded at launch. The first use of a section or resource starts the reads of every file it can reach.
 - At most one finished result is applied in each frame.
 
 ## Which resources load in the background
@@ -50,12 +50,12 @@ The draw then runs with the game's own bindings.
 
 These are held:
 
-- `[CommandList]` and `[CustomShader]` sections.
+- `[CommandList]` sections. A `[CustomShader]` section is not held itself; the section that runs it is held for its files.
 - `[ShaderOverride]`, `[TextureOverride]` and `[ShaderRegex]` sections.
 - The `[Constants]`, `[Present]` and `[Clear...]` sections, separately for each INI namespace.
 
 A held section skips all of its commands, including `handling = skip` and both its `pre` and `post` commands.
-The `[Key]` and `[Preset]` command lists are not held.
+`[Key]` and `[Preset]` sections are not held, but a `[CommandList]` that they run is.
 A held `[Constants]` section runs once after its files finish.
 
 `CheckTextureOverride` does not hold the calling section.
@@ -66,22 +66,27 @@ While its source is loading, an assignment from it keeps the current destination
 
 ## Shader regex analysis
 
-With `async_shader_regex = 1`, the background thread disassembles, matches and reassembles a shader that is not in the cache.
+With `async_shader_regex = 1`, the background thread disassembles, matches, reassembles and creates a shader that is not in the cache.
 A shader found in the cache is patched at once on the render thread.
 
 A shader is queued when a draw or dispatch first uses it.
 Until the result is applied:
 
-- The game draws with the original shader. The wait has no time limit.
-- The command lists and `filter_index` of `[ShaderRegex]` sections that have patterns are not active for the shader.
+- The game draws with the original shader. After a config reload, it draws with the patched shader from before the reload. The wait has no time limit.
+- The command lists and `filter_index` of the `[ShaderRegex]` sections with patterns for its shader model are not active. The same goes for a section without patterns whose name sorts after one with patterns.
 
 A finished result is applied on a later draw or dispatch that uses the shader.
 Background jobs run one at a time in the order they were queued, but results are applied in the order the shaders are next used.
 
-When no `[ShaderRegex]` section for the shader model has patterns, the matching sections apply at once on the render thread.
+A matching section without patterns applies at once on the render thread, unless the name of a section with patterns for the same shader model sorts before it.
 
-A result that is not finished at a config reload is dropped, and the shader is analyzed again.
+A result that is not applied before a config reload is dropped, and the shader is analyzed again.
 A failed analysis logs `Exception while applying ShaderRegex patches to <type> <hash>` as a warning.
+These overlay warnings also mean that the patched shader could not be made, and the game keeps its own shader:
+
+- `Assembling ShaderRegex replacement failed for <hash>-<type> (hr=0x...)`
+- `Error assembling ShaderRegex patched <hash>-<type>`
+- `Creating ShaderRegex replacement failed for <hash>-<type> (hr=0x...)`
 
 See [PCRE2 JIT for ShaderRegex](pcre2-jit.md) for how patterns are matched.
 
@@ -99,8 +104,8 @@ A result over the limit waits for a later frame.
 | Message | Meaning |
 |---------|---------|
 | `Reading custom resource <file> in the background` | The read was queued. Level `info`. |
-| `Loading custom resource <file> as DDS, bind_flags=0x<flags>` (or `as WIC`) | The file is read and the resource is being created. Level `info`. |
-| `Holding [<section>] until <N> custom resource file(s) finish loading` | A section is held. Logged once for each held section, at `info`. |
+| `Loading custom resource <file> as DDS, bind_flags=0x<flags>` (or `as WIC`) | A texture file is read and the resource is being created. Level `info`. |
+| `Holding [<section>] until <N> custom resource file(s) finish loading` | A section is held. Logged once for each held section, at `info`. For `[Constants]`, `[Present]` and the clear sections, `<section>` is `[<name>] <namespace>`. |
 | `Failed to load custom texture resource <file>: <error> - [<section>]` | A texture file failed to load. Shown in the overlay. |
 | `Failed to load custom buffer resource <file>: <error> - [<section>]` | A buffer file could not be opened. Shown in the overlay. |
 | `Error reading custom buffer from file <file>` | A buffer file was opened but not read in full. Shown in the overlay. |

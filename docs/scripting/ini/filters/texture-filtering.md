@@ -33,11 +33,15 @@ match_dhash = 8cb4796369a42c84
 filename = Texture.dds
 ```
 
-This searches the eligible `ps-t` slots declared by the currently bound pixel shader for textures matching `FilterTexture`, then binds `ResourceTexture` to the slot or slots with the best qualifying match. If `match_format` is specified, candidates with a different format are excluded before the dHash comparison.
+This searches for textures matching `FilterTexture` in the eligible `ps-t` slots declared by the pixel shader that was bound when the [snapshot](#capturing-the-initial-texture-snapshot) was captured, then binds `ResourceTexture` to the slot or slots with the best qualifying match. If `match_format` is specified, candidates with a different format are excluded before the dHash comparison.
+
+Without an option, `ref` is used for texture slots, custom resources, `iniparams` and cursor resources, and `copy` for any other source. `ps-t[FilterTexture] = null` unbinds the matched slots. A source that holds no resource changes nothing, with or without `unless_null`.
 
 > DHashes are included in texture names of extracted objects by **EFMI Tools** and **WWMI Tools** as `d=` and are sourced from `log.txt` of frame dumps made with **XXMI DLL v1.3.2+**.
 
 > Filter-based slot matching currently supports pixel-shader resource slots (`ps-t`) only.
+>
+> `ps-t[FilterFoo]` can only be assigned to. To read the matching slot, use `src-ps-t[FilterFoo]`. See [Game Bindings](../resources/game-bindings.md#matching).
 
 For the underlying dHash comparison, Hamming-distance calculation, and confidence-to-distance conversion, see [Texture Filtering - Advanced](texture-filtering-advanced.md).
 
@@ -122,7 +126,7 @@ DrawIndexed = 1000, 1000, 0
 
 Each assignment matches against the original texture stored in the [initial texture snapshot](#capturing-the-initial-texture-snapshot), rather than against a texture installed by a previous assignment.
 
-The snapshot lasts for one draw call of the game, so this holds for every INI draw that runs during that call. The first Filter-based assignment in the next draw call of the game captures the current `ps-t` bindings again. If a replacement is still bound then, Filters match against the replacement and not the original texture. [Restore the snapshot](#restoring-the-initial-texture-snapshot) before the draw call ends to avoid this.
+The snapshot lasts for one draw or dispatch call of the game, so this holds for every INI draw that runs during that call. The first Filter-based assignment in the next draw call of the game captures the current `ps-t` bindings again. If a replacement is still bound then, Filters match against the replacement and not the original texture. [Restore the snapshot](#restoring-the-initial-texture-snapshot) before the draw call ends to avoid this.
 
 To prevent weaker matches from overriding better ones, the implementation tracks the best match accepted for each slot during the current draw. A replacement is applied only when both conditions are met:
 
@@ -130,6 +134,8 @@ To prevent weaker matches from overriding better ones, the implementation tracks
 2. Its similarity is equal to or greater than the best similarity previously accepted for that slot.
 
 A subsequent assignment can therefore replace an earlier one with an equally good match, while a less similar match is still rejected.
+
+A Filter without `match_dhash` gives every slot that passes its options a perfect match. All of those slots get the replacement, and during the same draw call a later Filter with `match_dhash` can replace them only when its dHash is identical.
 
 ### Capturing the Initial Texture Snapshot
 
@@ -161,7 +167,7 @@ Some model importers and mod INI templates manage snapshot capture automatically
 
 ### Restoring the Initial Texture Snapshot
 
-Use `Run = RestoreInitialTextures` to restore the `ps-t` bindings saved in the snapshot. A restore works only in the draw call of the game that captured the snapshot, including its `post` commands. A restore in a later draw call clears the snapshot without restoring anything.
+Use `Run = RestoreInitialTextures` to restore the `ps-t` bindings saved in the snapshot. A restore works only in the draw call of the game that captured the snapshot, including its `post` commands. A restore in a later draw call clears the snapshot without restoring anything. A slot that the pixel shader declares and that was empty at the snapshot is emptied again. Other slots keep their texture.
 
 ```ini
 Run = SnapshotInitialTextures

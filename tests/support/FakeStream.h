@@ -43,6 +43,7 @@ struct FakeFile {
 	std::optional<uint32_t> failing_frame = {};
 	xxmi::core::LoopRegion loop_region = {};
 	std::function<void()> on_read = {}; // Runs in every read, to act in the middle of a load
+	int scan_steps = 0; // That a seek to a frame other than 0 needs before it is ready
 	xxmi::core::SoundStreamFormat format = {.sample_rate = fake_rate, .channels = 1, .bits_per_sample = 32, .is_float = false}; // 4 bytes per frame
 };
 
@@ -96,6 +97,11 @@ public:
 	{
 		position = static_cast<uint32_t>(std::min<uint64_t>(frame, file.frames));
 		return frame <= file.frames;
+	}
+
+	[[nodiscard]] bool PrepareSeek(const uint64_t frame) override
+	{
+		return !frame || file.scan_steps-- <= 0;
 	}
 
 	xxmi::core::LoopRegion FileLoopRegion() override

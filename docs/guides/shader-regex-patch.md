@@ -32,7 +32,7 @@ dcl_resource_texture1d (float,float,float,float) t120
 ```
 
 - `x0 = 0.5` sets the first float of the IniParams texture when the config loads.
-- `shader_model` is required. It lists the shader models that the group applies to.
+- `shader_model` is required. It lists the shader models that the group applies to, with spaces between them.
 - `temps` lists temporary registers that the group may use.
 - `.InsertDeclarations` adds a declaration for `t120`, the register of IniParams in the sample `d3dx.ini`.
 
@@ -73,7 +73,7 @@ See [ShaderRegex](../scripting/ini/sections/shader-regex.md) for the full replac
 
 ### 4. Check the result
 
-XXMI does not patch a shader that it loads from `ShaderFixes`. Delete the marked files of the shaders you want to patch.
+XXMI does not patch a shader that it loads from `ShaderFixes`. Delete the marked files of the shaders you want to patch, and their `.bin` files if there are any.
 Then start the game with `log_level = info` in `[Logging]`.
 Objects drawn with a matching shader should be darker. Other passes can match too, so more than one thing can change.
 To patch fewer shaders, add more lines of the marked assembly to the pattern.
@@ -108,7 +108,8 @@ ret\n
 - **The group does nothing.** A subsection is invalid or its name is misspelled, which disables the whole group. Without a `.Pattern.Replace` section the pattern changes nothing.
 - **The pattern has several lines but no `\n`.** The lines are joined without line breaks, so the pattern matches nothing.
 - **The pattern does not match.** The spaces or the register names in the pattern differ from the marked assembly.
-- **An A/B test shows old results.** The cached result is used. Set `disable_shader_regex_cache = 1` in `[Rendering]` to skip the cache.
+- **An A/B test shows old results.** Reload the config (`reload_config`) after each `[ShaderRegex]` edit. The shaders are patched again with the new settings, and cached results from another regex are not used. Set `disable_shader_regex_cache = 1` in `[Rendering]` to skip the cache.
+- **The patch disappears after a shader reload.** `reload_fixes` alone removes ShaderRegex patches. Reload the config too.
 
 ## Reference
 

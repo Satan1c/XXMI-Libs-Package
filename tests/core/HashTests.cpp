@@ -1,6 +1,7 @@
 #include "Core/Hash.h"
 
 #include <cassert>
+#include <cmath>
 
 using namespace xxmi::core;
 
@@ -40,6 +41,35 @@ int main()
 	const uint32_t packed = PackCellCoords(1.0f, 0.0f, -1.0f, 0.125f);
 	const GridPos g = UnpackCellCoords(packed);
 	assert(g.x == 8 && g.y == 0 && g.z == 4088u); // -8 wraps into the 12-bit torus
+
+	// Cells -8 to -1 and 2040 to 2047 on x have the bits of a NaN, which never compares equal in an ini script.
+	// They move to the cells 1024 away, and the ones next to the origin unpack to where they are:
+	for (int x = -8; x < 0; x++) {
+		const uint32_t id = PackCellCoords(static_cast<float>(x), 3.0f, 5.0f, 1.0f);
+		const GridPos cell = UnpackCellCoords(id);
+
+		assert(!std::isnan(BitCastToFloat(id)));
+		assert(id == PackCellCoords(static_cast<float>(x - 1024), 3.0f, 5.0f, 1.0f));
+		assert(cell.x == static_cast<uint32_t>(x) + 4096u && cell.y == 3 && cell.z == 5);
+	}
+	for (int x = 2040; x < 2048; x++) {
+		const uint32_t id = PackCellCoords(static_cast<float>(x), 3.0f, 5.0f, 1.0f);
+
+		assert(!std::isnan(BitCastToFloat(id)));
+		assert(UnpackCellCoords(id).x == static_cast<uint32_t>(x) - 1024u);
+	}
+
+	// Nor can a cell be 0, a failed read, or -1, an unknown hash:
+	assert(PackCellCoords(0.0f, 0.0f, 0.0f, 1.0f) == 1);
+	assert(PackCellCoords(-1032.0f, 0.0f, 0.0f, 1.0f) == 0xBF800000u + 1);
+	assert(PackCellCoords(-1.0f, -1.0f, -1.0f, 1.0f) == 0xBFFFFFFFu);
+
+	// Every other cell keeps its id, infinities included:
+	assert(packed == 0x00800FF8u);
+	assert(PackCellCoords(0.0f, 0.0f, 1.0f, 1.0f) == 1);
+	assert(PackCellCoords(-9.0f, 1.0f, 2.0f, 1.0f) == 0xFF701002u);
+	assert(PackCellCoords(-8.0f, 0.0f, 0.0f, 1.0f) == 0xFF800000u);
+	assert(PackCellCoords(1016.0f, 1.0f, 2.0f, 1.0f) == 0x3F801002u);
 
 	// Torus wrap distance:
 	assert(SpatialDistanceChebyshev(g, UnpackCellCoords(packed)) == 0);

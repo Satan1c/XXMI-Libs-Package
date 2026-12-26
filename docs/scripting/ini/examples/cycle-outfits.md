@@ -8,7 +8,7 @@ One key cycles through three texture variants of a character. The selected varia
 global persist $outfit = 0
 
 [KeyCycleOutfit]
-key = F6
+Key = F6
 type = cycle
 $outfit = 0, 1, 2
 

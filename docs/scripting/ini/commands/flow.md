@@ -12,7 +12,7 @@ else
 endif
 ```
 
-- `if`, `elif`, `else` and `endif` are exact words. `if` needs a space after it.
+- `if`, `elif`, `else` and `endif` are exact words. `if` needs a space after it. They take no `pre ` or `post ` prefix.
 - `else if` nests an `if` inside the `else` clause. One `endif` closes the whole chain, so `else if` needs no `endif` of its own.
 
 ## Local Variables
@@ -21,7 +21,7 @@ endif
 local $x = 1
 ```
 
-`local` declares a variable in the current scope. A name can be declared again in separate branches, such as an `if` and its `else`. Declaring a name that an enclosing scope already has produces a warning, and so does an illegal name. A `local` line cannot be a compound assignment. See [variables](../variables/README.md) for global, persistent and locked variables.
+`local` declares a variable in the current scope. A name can be declared again in separate branches, such as an `if` and its `else`. Declaring a local name that an enclosing scope already has, or an illegal name, logs a warning and rejects the line. A local with the name of a global hides the global and logs a notice. A `local` line cannot be a compound assignment. A local without an initializer is set to `0` each time its line runs. See [variables](../variables/README.md) for global, persistent and locked variables.
 
 ```ini
 [Constants]

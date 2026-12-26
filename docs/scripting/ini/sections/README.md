@@ -18,7 +18,7 @@ Every section type that the INI parser registers. The section name decides which
 | `CommandList` | Prefix | Named command list, run by other sections | [Command Lists](../command-lists/README.md) |
 | `BuiltInCommandList` | Prefix | Built-in command list provided by the fork | [Constants and Present](constants-and-present.md) |
 | `BuiltInCustomShader` | Prefix | Built-in custom shader provided by the fork | [Constants and Present](constants-and-present.md) |
-| `Constants` | Exact | Global variables and a command list run on context creation | [Constants and Present](constants-and-present.md) |
+| `Constants` | Exact | Global variables, and a command list that runs when the context is created and on each config reload | [Constants and Present](constants-and-present.md) |
 | `Present` | Exact | Command list run for each Present | [Constants and Present](constants-and-present.md) |
 | `ClearRenderTargetView` | Exact | Command list run for each render target clear | [Constants and Present](constants-and-present.md) |
 | `ClearDepthStencilView` | Exact | Command list run for each depth stencil clear | [Constants and Present](constants-and-present.md) |
@@ -32,6 +32,6 @@ Every section type that the INI parser registers. The section name decides which
 | `Sound` | Prefix | Sound playback | [Sounds](../sounds/README.md) |
 | `Include` | Prefix | Lists more INI files to read | [File structure](file-structure.md) |
 | `Hunting`, `Logging`, `System`, `Input`, `Device`, `Rendering`, `Loader` | Exact | Global settings | [Global Settings](../../../common/settings/README.md) |
-| `Profile`, `Stereo`, `ConvergenceMap` | Exact | No effect | [Deprecated](../deprecated.md) |
 
+`[Stereo]`, `[Profile]` and `[ConvergenceMap]` are deprecated: they are accepted and ignored. See [Deprecated](../deprecated.md#ignored-sections-and-keys).
 Any other section name logs an `Unknown section type` warning.

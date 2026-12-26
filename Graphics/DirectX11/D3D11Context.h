@@ -2,11 +2,13 @@
 
 #include "Graphics/DirectX11/D3D11Objects.h"
 
-#include <d3d11_1.h>
+#include <d3d11_4.h>
 #include <INITGUID.h>
 
 #include "Graphics/DirectX11/DrawCallInfo.h"
 
+#include "Core/BufferWriteList.h"
+#include "Core/ReadbackRing.h"
 #include "Graphics/DirectX11/Commands/CommandListType.h"
 #include "Graphics/DirectX11/Commands/PendingBinds.h"
 #include "Graphics/DirectX11/State/D3D11StateTracker.h"
@@ -23,6 +25,7 @@ DEFINE_GUID(IID_D3D11Context,
 
 enum class FrameAnalysisOptions;
 struct ShaderOverride;
+class D3D11ReadbackRing;
 
 // The ShaderOverride of a bound shader, resolved when the shader is set.
 // Valid only while generation matches G->shaders_d3d11.shader_override_generation:
@@ -38,6 +41,8 @@ struct DrawContext
 {
 	ID3D11PixelShader *oldPixelShader;
 	ID3D11VertexShader *oldVertexShader;
+	// Set while the pink shader is bound, oldPixelShader may be null then:
+	bool marked_pink;
 	CommandList *post_commands[5];
 	DrawCallInfo call_info;
 
@@ -47,6 +52,7 @@ struct DrawContext
 			ID3D11Buffer **indirect_buffer, UINT args_offset) :
 		oldVertexShader(nullptr),
 		oldPixelShader(nullptr),
+		marked_pink(false),
 		call_info(type, VertexCount, IndexCount, InstanceCount, FirstVertex, FirstIndex, FirstInstance,
 				indirect_buffer, args_offset)
 	{
@@ -101,9 +107,10 @@ namespace xxmi::d3d11 {
 
 class D3D11Device;
 
-// XXMI COM wrapper for ID3D11DeviceContext1.
+// XXMI COM wrapper for ID3D11DeviceContext up to ID3D11DeviceContext4.
+// QueryInterface hands out a version above 1 only if the original context supports it.
 
-class DECLSPEC_UUID("A3046B1E-336B-4D90-9FD6-234BC09B8687") D3D11Context : public ID3D11DeviceContext1
+class DECLSPEC_UUID("A3046B1E-336B-4D90-9FD6-234BC09B8687") D3D11Context : public ID3D11DeviceContext4
 {
 private:
 	ID3D11Device1 *mOrigDevice1;
@@ -154,10 +161,16 @@ private:
 	void HuntBeforeDraw(DrawContext &data);
 	void RegisterHuntedBuffers(DrawContext &data);
 	bool IsSelectedDraw(DrawContext &data);
+	bool CanMarkPink();
 	void SnapshotSelectedDraw(DrawContext &data);
 	void RunShaderOverrides(DrawContext &data);
 	bool BeforeDispatch(DispatchContext *context);
 	void AfterDispatch(DispatchContext *context);
+	template <class ID3D11Shader,
+		void (__stdcall ID3D11DeviceContext::*GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
+		void (__stdcall ID3D11DeviceContext::*SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance*const*, UINT)
+	>
+	void BindDeferredReplacement(ID3D11DeviceChild *replacement);
 	template <class ID3D11Shader,
 		void (__stdcall ID3D11DeviceContext::*GetShaderVS2013BUGWORKAROUND)(ID3D11Shader**, ID3D11ClassInstance**, UINT*),
 		void (__stdcall ID3D11DeviceContext::*SetShaderVS2013BUGWORKAROUND)(ID3D11Shader*, ID3D11ClassInstance*const*, UINT),
@@ -227,6 +240,17 @@ private:
 	void RecordGameConstantBuffers(Stage stage, UINT StartSlot, UINT NumBuffers, ID3D11Buffer *const *ppConstantBuffers,
 			const UINT *pFirstConstant = nullptr, const UINT *pNumConstants = nullptr);
 
+	// The buffer writes of the command list being recorded, for when it is executed. Unused on the immediate context.
+	bool mDeferred;
+	xxmi::BufferWriteList mRecordedWrites;
+
+	void InvalidateResourceWrites(ID3D11Resource *resource);
+	void InvalidateBufferWrites(ID3D11Resource *buffer);
+	void TrackTileWrite(ID3D11Resource *resource);
+	void RecordDeferredWrite(ID3D11Resource *resource, uint64_t data_version = 0);
+	void AttachRecordedWrites(ID3D11CommandList *command_list);
+	void InvalidateCommandListWrites(ID3D11CommandList *command_list);
+
 protected:
 	// Allow FrameAnalysisContext access to these as an interim measure
 	// until it has been further decoupled from D3D11Context.
@@ -289,6 +313,9 @@ public:
 
 	GameBindings mGameBindings;
 
+	// Of the store_async commands that have run on this context.
+	xxmi::ContextRings<D3D11ReadbackRing> mReadbackRings;
+
 	// For after the GPU may have written buffers whose data the resource data cache holds.
 	// The empty check is all a draw or dispatch costs while none is bound as an output.
 	void InvalidateDrawWrites()
@@ -298,6 +325,7 @@ public:
 
 		InvalidateGpuWrites(xxmi::GpuWriteCategory::OUTPUT_MERGER);
 		InvalidateGpuWrites(xxmi::GpuWriteCategory::STREAM_OUTPUT);
+		InvalidateGpuWrites(xxmi::GpuWriteCategory::RENDER_TARGET);
 	}
 
 	void InvalidateDispatchWrites()
@@ -1375,6 +1403,30 @@ public:
 		/* [annotation] */
 		_In_reads_opt_(NumRects)  const D3D11_RECT *pRects,
 		UINT NumRects);
+
+	/** ID3D11DeviceContext2 **/
+
+	HRESULT STDMETHODCALLTYPE UpdateTileMappings(ID3D11Resource *pTiledResource, UINT NumTiledResourceRegions, const D3D11_TILED_RESOURCE_COORDINATE *pTiledResourceRegionStartCoordinates, const D3D11_TILE_REGION_SIZE *pTiledResourceRegionSizes, ID3D11Buffer *pTilePool, UINT NumRanges, const UINT *pRangeFlags, const UINT *pTilePoolStartOffsets, const UINT *pRangeTileCounts, UINT Flags) override;
+	HRESULT STDMETHODCALLTYPE CopyTileMappings(ID3D11Resource *pDestTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pDestRegionStartCoordinate, ID3D11Resource *pSourceTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pSourceRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pTileRegionSize, UINT Flags) override;
+	void STDMETHODCALLTYPE CopyTiles(ID3D11Resource *pTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pTileRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pTileRegionSize, ID3D11Buffer *pBuffer, UINT64 BufferStartOffsetInBytes, UINT Flags) override;
+	void STDMETHODCALLTYPE UpdateTiles(ID3D11Resource *pDestTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pDestTileRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pDestTileRegionSize, const void *pSourceTileData, UINT Flags) override;
+	HRESULT STDMETHODCALLTYPE ResizeTilePool(ID3D11Buffer *pTilePool, UINT64 NewSizeInBytes) override;
+	void STDMETHODCALLTYPE TiledResourceBarrier(ID3D11DeviceChild *pTiledResourceOrViewAccessBeforeBarrier, ID3D11DeviceChild *pTiledResourceOrViewAccessAfterBarrier) override;
+	BOOL STDMETHODCALLTYPE IsAnnotationEnabled() override;
+	void STDMETHODCALLTYPE SetMarkerInt(LPCWSTR pLabel, INT Data) override;
+	void STDMETHODCALLTYPE BeginEventInt(LPCWSTR pLabel, INT Data) override;
+	void STDMETHODCALLTYPE EndEvent() override;
+
+	/** ID3D11DeviceContext3 **/
+
+	void STDMETHODCALLTYPE Flush1(D3D11_CONTEXT_TYPE ContextType, HANDLE hEvent) override;
+	void STDMETHODCALLTYPE SetHardwareProtectionState(BOOL HwProtectionEnable) override;
+	void STDMETHODCALLTYPE GetHardwareProtectionState(BOOL *pHwProtectionEnable) override;
+
+	/** ID3D11DeviceContext4 **/
+
+	HRESULT STDMETHODCALLTYPE Signal(ID3D11Fence *pFence, UINT64 Value) override;
+	HRESULT STDMETHODCALLTYPE Wait(ID3D11Fence *pFence, UINT64 Value) override;
 
 	bool check_and_upgrade_interface(REFIID riid);
 

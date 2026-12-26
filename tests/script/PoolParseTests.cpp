@@ -150,6 +150,28 @@ static void TestPoolVariableOperation()
 	EXPECT_TRUE(env.warnings[0].monospace);
 }
 
+// "null" on a pool variable stores the pool's default, so it reaches the factory without an expression.
+static void TestPoolVariableNull()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	state.config.user_config = L"user";
+
+	for (const wchar_t *target : { L"$poolfoo[$i]", L"$poolfoo[$a:$b]" }) {
+		factory.pool_variable_operations.clear();
+		EXPECT_TRUE(ParseVariableLine(env, factory, target, L"null"));
+		EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
+
+		const PoolVariableSpec &reset = factory.pool_variable_operations[0];
+		EXPECT_TRUE(reset.dst.pool == &env.pools[L"poolfoo"]);
+		EXPECT_TRUE(reset.expression == nullptr);
+		EXPECT_TRUE(reset.src.pool == nullptr);
+	}
+
+	EXPECT_TRUE(env.warnings.empty());
+}
+
 // A range on a pool variable is a fill of the range, or a copy of another range.
 static void TestPoolVariableRange()
 {
@@ -197,6 +219,29 @@ static void TestUnknownPoolVariableInUserConfig()
 	EXPECT_EQ(unknown_variables.size(), 1u);
 	EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
 	state.config.user_config.clear();
+}
+
+static void TestSavedIndexPastTheEndIsUnknown()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	env.persistent_pools.insert(L"PoolFoo");
+	env.pool_size = 4;
+	state.config.user_config = ini_namespace;
+	unknown_variables.clear();
+
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[3]", L"2.5"));
+	EXPECT_TRUE(unknown_variables.empty());
+
+	EXPECT_TRUE(!ParseVariableLine(env, factory, L"$poolfoo[4]", L"2.5"));
+	EXPECT_EQ(unknown_variables.size(), 1u);
+	EXPECT_EQ(unknown_variables.at(L"$poolfoo[4]"), 2.5f);
+
+	// Only the values a config saved are dropped: a mod may rely on the wrap.
+	state.config.user_config.clear();
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[4]", L"2.5"));
+	EXPECT_EQ(factory.pool_variable_operations.size(), 2u);
 }
 
 static void TestCompoundPoolVariable()
@@ -277,8 +322,10 @@ int main()
 	TestDeepPoolCopyWarns();
 	TestPoolCopyRejected();
 	TestPoolVariableOperation();
+	TestPoolVariableNull();
 	TestPoolVariableRange();
 	TestUnknownPoolVariableInUserConfig();
+	TestSavedIndexPastTheEndIsUnknown();
 	TestCompoundPoolVariable();
 	TestCompoundPoolVariableRejected();
 	TestPoolBinding();

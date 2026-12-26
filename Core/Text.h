@@ -91,6 +91,37 @@ inline std::wstring_view trim_trailing_spaces(std::wstring_view text)
 	return text;
 }
 
+// The end of the path that is as long as the given tail, for the caller to compare with it.
+// Nothing when it would start inside a folder or file name: "Game.exe" must not match "MyGame.exe".
+inline std::optional<std::wstring_view> path_end_for(const std::wstring_view path, const std::wstring_view tail)
+{
+	if (tail.empty() || path.size() < tail.size())
+		return std::nullopt;
+
+	const size_t start = path.size() - tail.size();
+	if (start > 0 && tail.front() != L'\\' && path[start - 1] != L'\\')
+		return std::nullopt;
+
+	return path.substr(start);
+}
+
+// Splits "name1,name2 name3" at any run of commas and whitespace.
+inline std::vector<std::string> split_name_list(const std::string_view text)
+{
+	constexpr std::string_view separators = ", \t\r\n\v\f";
+	std::vector<std::string> names;
+
+	size_t start = text.find_first_not_of(separators);
+	while (start != std::string_view::npos) {
+		const size_t end = std::min(text.find_first_of(separators, start), text.size());
+
+		names.emplace_back(text.substr(start, end - start));
+		start = text.find_first_not_of(separators, end);
+	}
+
+	return names;
+}
+
 // The path with its trailing extension swapped for another; nothing when it does not end with the old one.
 inline std::optional<std::wstring> replace_extension(const std::wstring_view path, const std::wstring_view from,
 		const std::wstring_view to)
@@ -130,6 +161,30 @@ inline bool fits_path_buffer(const size_t chars, const size_t capacity)
 }
 
 namespace xxmi {
+
+// Returns the position after the bracket that closes the one at text, or after text itself when it is left open.
+inline const char *SkipBrackets(const char *const text)
+{
+	int depth = 0;
+
+	for (const char *pos = text; *pos; pos++) {
+		if (*pos == '(' || *pos == '[')
+			depth++;
+		else if ((*pos == ')' || *pos == ']') && --depth == 0)
+			return pos + 1;
+	}
+
+	return text + 1;
+}
+
+// Returns the position of the next comma outside brackets, or the end of the text.
+inline const char *FindListItemEnd(const char *text)
+{
+	while (*text && *text != ',')
+		text = *text == '(' || *text == '[' ? SkipBrackets(text) : text + 1;
+
+	return text;
+}
 
 inline bool StartsWithNoCase(const std::wstring_view text, const std::wstring_view prefix)
 {

@@ -24,6 +24,7 @@
 #include <memory>
 #include <utility>
 #include "Graphics/DirectX11/Commands/PendingBinds.h"
+#include "Graphics/DirectX11/Commands/SavedComputeSlots.h"
 #include "Core/BoundSlots.h"
 #include "Core/Logging/log.h"
 #include <typeinfo>
@@ -371,6 +372,21 @@ static void set_stream_output_slot(D3D11StateTracker &tracker, const unsigned sl
 	release_slots(so_bufs, D3D11_SO_STREAM_COUNT, slot);
 }
 
+// Keeps the pixel shader UAVs, which share the slots of the render targets:
+// each target slot counted here unbinds the UAV in it, so the empty slots at the end are left out.
+static void set_output_targets(D3D11StateTracker &tracker,
+		ID3D11RenderTargetView *const (&render_view)[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT], ID3D11DepthStencilView *depth_view)
+{
+	UINT num_rtvs = D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT;
+	while (num_rtvs && !render_view[num_rtvs - 1])
+		num_rtvs--;
+
+	tracker.Context()->OMSetRenderTargetsAndUnorderedAccessViews(num_rtvs, render_view, depth_view,
+			num_rtvs, D3D11_KEEP_UNORDERED_ACCESS_VIEWS, nullptr, nullptr);
+	tracker.RecordRenderTargetsAndUavs(num_rtvs, render_view, depth_view,
+			num_rtvs, D3D11_KEEP_UNORDERED_ACCESS_VIEWS, nullptr);
+}
+
 // Binds one render target slot.
 // D3D11 sets the whole array and the depth target in one call,
 // so the rest is read back to be put straight back.
@@ -388,8 +404,7 @@ static void set_render_target_slot(D3D11StateTracker &tracker, const unsigned sl
 		render_view[slot]->Release();
 	render_view[slot] = rtv;
 
-	tracker.Context()->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, depth_view);
-	tracker.RecordRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, depth_view);
+	set_output_targets(tracker, render_view, depth_view);
 
 	release_slots(render_view, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, slot);
 	if (depth_view)
@@ -405,8 +420,7 @@ static void set_depth_target(D3D11StateTracker &tracker, ID3D11DepthStencilView 
 	tracker.RenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view);
 	add_ref_slots(render_view, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT);
 
-	tracker.Context()->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, dsv);
-	tracker.RecordRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, render_view, dsv);
+	set_output_targets(tracker, render_view, dsv);
 
 	// Only the depth view was replaced, and it is the caller's,
 	// so no slot of this array is kept:
@@ -456,7 +470,39 @@ void ResourceCopyTarget::StoreInCustomResource(CommandListState *state, const Re
 
 bool ResourceCopyTarget::IsReadOnlyThis(const CommandListState *state) const
 {
-	return spec.type == ResourceCopyTargetType::THIS_RESOURCE && state->this_target && state->this_target->spec.game_binding;
+	if (spec.type != ResourceCopyTargetType::THIS_RESOURCE)
+		return false;
+
+	if (state->this_target)
+		return state->this_target->spec.game_binding;
+
+	// Only a clear call sets a view, and that call clears its own view whatever "this" becomes:
+	return state->view != nullptr;
+}
+
+static bool is_output(const ResourceCopyTargetType type)
+{
+	switch (type) {
+	case ResourceCopyTargetType::STREAM_OUTPUT:
+	case ResourceCopyTargetType::RENDER_TARGET:
+	case ResourceCopyTargetType::DEPTH_STENCIL_TARGET:
+	case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// Every script write to a slot of the pipeline passes here first.
+static void save_compute_slots(CommandListState *state, const ResourceTargetSpec &spec, const unsigned first, const unsigned count)
+{
+	if (!state->saved_compute_slots)
+		return;
+
+	if (spec.shader_type == L'c')
+		state->saved_compute_slots->Save(spec.type, first, count);
+	else if (is_output(spec.type))
+		state->saved_compute_slots->SaveBeforeOutputBind(spec.type);
 }
 
 void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopyInfo &binding)
@@ -480,6 +526,8 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	const unsigned slot = ResolveSlot(state);
 	if (slot == UINT_MAX)
 		return;
+
+	save_compute_slots(state, spec, slot, 1);
 
 	switch(spec.type) {
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
@@ -562,7 +610,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 
 	case ResourceCopyTargetType::THIS_RESOURCE:
 		if (IsReadOnlyThis(state)) {
-			COMMAND_LIST_LOG(state, "  \"this\" is a src- slot, which is read-only\n");
+			COMMAND_LIST_LOG(state, "  \"this\" is read-only here\n");
 			return;
 		}
 
@@ -790,6 +838,36 @@ static void GetSlotRange(CommandListState *state, const ResourceCopyTarget &targ
 	}
 }
 
+void set_constant_buffer_windows(D3D11StateTracker &tracker, const wchar_t shader_type, const UINT first, const UINT count,
+		ID3D11Buffer *const *buffers, const UINT *offsets, const UINT *sizes)
+{
+	UINT cb_first[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
+	UINT cb_counts[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
+	bool cb_regions = false;
+
+	// Same split as SetResource(): a region of a buffer needs XXSetConstantBuffers1,
+	// and its windows are per slot, so one region sends every slot through it.
+	// Without one the plain call stays, since a driver may refuse constant buffer offsetting.
+	for (unsigned i = 0; i < count; i++) {
+		if (sizes[i]) {
+			// Bytes -> constants of 16 bytes each, as in SetResource():
+			cb_first[i] = offsets[i] / 16;
+			cb_counts[i] = sizes[i] / 16;
+			cb_regions = true;
+		} else {
+			// No region: the widest window there is,
+			// which the runtime intersects with the buffer to bind all of it.
+			cb_first[i] = 0;
+			cb_counts[i] = D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT;
+		}
+	}
+
+	if (cb_regions)
+		SetConstantBufferRegionsBatch(tracker, shader_type, first, count, buffers, cb_first, cb_counts);
+	else
+		SetConstantBuffersBatch(tracker, shader_type, first, count, buffers);
+}
+
 static void SetSlotRange(CommandListState *state, const ResourceCopyTarget &target, unsigned first, unsigned count, const SlotRangeBindings &bindings)
 {
 	D3D11StateTracker &tracker = state->mContext->mTracker;
@@ -800,28 +878,7 @@ static void SetSlotRange(CommandListState *state, const ResourceCopyTarget &targ
 	// As in SetResource(): a resolve describes what was bound before this.
 	invalidate_resolved_resources(state);
 
-	UINT cb_first[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
-	UINT cb_counts[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
-	bool cb_regions = false;
-
-	if (target.spec.type == ResourceCopyTargetType::CONSTANT_BUFFER) {
-		// Same split as SetResource(): a region of a buffer needs XXSetConstantBuffers1,
-		// and its windows are per slot, so one region sends every slot through it.
-		// Without one the plain call stays, since a driver may refuse constant buffer offsetting.
-		for (unsigned i = 0; i < count; i++) {
-			if (bindings.cb_sizes[i]) {
-				// Bytes -> constants of 16 bytes each, as in SetResource():
-				cb_first[i] = bindings.cb_offsets[i] / 16;
-				cb_counts[i] = bindings.cb_sizes[i] / 16;
-				cb_regions = true;
-			} else {
-				// No region: the widest window there is,
-				// which the runtime intersects with the buffer to bind all of it.
-				cb_first[i] = 0;
-				cb_counts[i] = D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT;
-			}
-		}
-	}
+	save_compute_slots(state, target.spec, first, count);
 
 	switch (target.spec.type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
@@ -832,12 +889,7 @@ static void SetSlotRange(CommandListState *state, const ResourceCopyTarget &targ
 				reinterpret_cast<ID3D11UnorderedAccessView *const *>(bindings.views), bindings.uav_counters);
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
-		if (cb_regions) {
-			SetConstantBufferRegionsBatch(tracker, target.spec.shader_type, first, count, bindings.buffers, cb_first, cb_counts);
-			break;
-		}
-
-		SetConstantBuffersBatch(tracker, target.spec.shader_type, first, count, bindings.buffers);
+		set_constant_buffer_windows(tracker, target.spec.shader_type, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
 		break;
 	}
 }
@@ -865,8 +917,10 @@ bool SlotRangeCopyOperation::optimise(xxmi::d3d11::D3D11Device *device)
 // View of the slot's type for resource, AddRef'd.
 // Prefers the source's own view when it is already of that type
 // (e.g. the SRV saved from this very slot), otherwise creates one and caches it per slot.
-ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ID3D11View *src_view)
+ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ResourceCopyInfo src_info)
 {
+	ID3D11View *src_view = src_info.view;
+
 	if (src_view && ViewMatchesResource(src_view, resource)) {
 		REFIID iid = dst.spec.type == ResourceCopyTargetType::UNORDERED_ACCESS_VIEW
 			? __uuidof(ID3D11UnorderedAccessView) : __uuidof(ID3D11ShaderResourceView);
@@ -887,9 +941,10 @@ ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigne
 		cached_views[index] = nullptr;
 	}
 
-	// Nothing to describe the resource with:
-	// a range binds whole elements, and a buffer one would have come with a view of its own above.
-	ID3D11View *view = CreateCompatibleView(&dst, resource, state, ResourceCopyInfo(), options);
+	// A buffer loaded from a file has no view yet,
+	// so its format and stride come from the custom resource:
+	FillInMissingInfo(ResourceCopyTargetType::CUSTOM_RESOURCE, resource, &src_info);
+	ID3D11View *view = CreateCompatibleView(&dst, resource, state, src_info, options);
 	if (view) {
 		cached_views[index] = view;
 		view->AddRef();
@@ -979,17 +1034,13 @@ void SlotRangeCopyOperation::BindSlotOp(CommandListState *state, SlotRangeBindin
 void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *source)
 {
 	ID3D11Resource *resource = nullptr;
-	ID3D11View *src_view = nullptr;
-	UINT uav_counter = xxmi::UAV_COUNT_KEEP;
+	ResourceCopyInfo element_info;
 
 	if (source) {
 		ResourceCopyTarget element;
 		element.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
 		element.SetCustomResource(source);
-		ResourceCopyInfo element_info;
 		resource = element.GetResource(state, &element_info, &dst);
-		src_view = element_info.view;
-		uav_counter = element_info.uav_counter;
 	}
 
 	// A source still loading keeps the slot's binding, as unless_null does:
@@ -1014,15 +1065,20 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 
 	bindings.Release(index);
 	if (bindings.is_cb) {
+		element_info.resource = resource;
+		const xxmi::ConstantBufferWindow window = constant_buffer_window(element_info);
+
 		bindings.buffers[index] = static_cast<ID3D11Buffer*>(resource); // takes the GetResource() reference
+		bindings.cb_offsets[index] = window.offset;
+		bindings.cb_sizes[index] = window.size;
 	} else {
-		bindings.views[index] = ViewForSlot(state, index, resource, src_view);
-		bindings.uav_counters[index] = uav_counter;
+		bindings.views[index] = ViewForSlot(state, index, resource, element_info);
+		bindings.uav_counters[index] = element_info.uav_counter;
 		resource->Release();
 	}
 
-	if (src_view)
-		src_view->Release();
+	if (element_info.view)
+		element_info.view->Release();
 }
 
 void SlotRangeCopyOperation::RunBind(CommandListState *state, unsigned first, unsigned count, int pool_first)
@@ -1078,6 +1134,27 @@ void SlotRangeCopyOperation::FetchSlotOp(CommandListState *state, const SlotRang
 	state->extra_indent -= 2;
 }
 
+// The setup a single slot "ref" gives its custom resource.
+// False means the element must be left as it is.
+static bool prepare_slot_ref(CommandListState *state, const ResourceCopyTargetType type, CustomResource *element, ResourceCopyInfo *binding)
+{
+	const UINT source_stride = stride_of_source(type, *binding);
+
+	if (!ResourceCopyOperation::PrepareCustomDestination(state, element, binding))
+		return false;
+
+	element->source_stride = source_stride;
+
+	// The element stores the bound window, where 0 is all of the buffer,
+	// while its hash data needs the size in bytes:
+	const UINT bound_size = binding->size;
+	FillInMissingInfo(type, binding->resource, binding);
+	ResourceCopyOperation::SetRefHandleInfo(element, *binding, binding->size);
+	binding->size = bound_size;
+
+	return true;
+}
+
 // Stores one slot's contents in the pool element,
 // as "PoolFoo[n] = ref <slot>" would.
 void SlotRangeCopyOperation::FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource) const
@@ -1086,15 +1163,20 @@ void SlotRangeCopyOperation::FetchSlotRef(CommandListState *state, const SlotRan
 
 	SLOT_RANGE_LOG(state, "  %S = ref %s%s\n", element->name.c_str(), slot_log_name(src, slot).c_str(), resource ? "" : ": source is NULL");
 
-	// Same accounting as a single-slot "ref" copy (CopyResourceToResource):
-	if (resource)
-		Profiling::resource_reference_copies++;
-
-	target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
-	target.SetCustomResource(element);
 	ResourceCopyInfo binding(resource, bindings.View(index));
 	binding.offset = bindings.Offset(index);
 	binding.size = bindings.Size(index);
+
+	if (resource) {
+		if (!prepare_slot_ref(state, src.spec.type, element, &binding))
+			return;
+
+		// Same accounting as a single-slot "ref" copy (CopyResourceToResource):
+		Profiling::resource_reference_copies++;
+	}
+
+	target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
+	target.SetCustomResource(element);
 	target.SetResource(state, binding);
 }
 
@@ -1413,6 +1495,16 @@ static bool constant_buffer_desc(ID3D11Buffer *buffer, D3D11_BUFFER_DESC *desc)
 	buffer->GetDesc(desc);
 
 	return desc->BindFlags & D3D11_BIND_CONSTANT_BUFFER;
+}
+
+xxmi::ConstantBufferWindow constant_buffer_window(const ResourceCopyInfo &info)
+{
+	D3D11_BUFFER_DESC desc;
+
+	if (!info.resource || !info.size || !constant_buffer_desc(static_cast<ID3D11Buffer*>(info.resource), &desc))
+		return {};
+
+	return xxmi::WindowToRebind(info.offset, info.size, desc.ByteWidth, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT);
 }
 
 static bool can_share_call(ID3D11Buffer *buffer, const bool region, const UINT first, const UINT count)

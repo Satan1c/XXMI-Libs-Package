@@ -50,7 +50,7 @@ namespace xxmi::core {
 
 // Bump on every change of the assembler or the patching logic that alters the output for the same input,
 // not only on format changes: the ini hash cannot see those, so older entries would stay valid.
-inline constexpr uint32_t SHADER_REGEX_CACHE_VERSION = 3;
+inline constexpr uint32_t SHADER_REGEX_CACHE_VERSION = 4;
 inline constexpr uint32_t SHADER_REGEX_CACHE_MAGIC =
 		'S' | ('R' << 8) | ('C' << 16) | ('X' << 24);
 

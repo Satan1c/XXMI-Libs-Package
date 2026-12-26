@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Graphics/DirectX11/D3D11Device.h"
+#include "Core/ShaderIncludeList.h"
 
 // Hunting
 //  This code is to implement the Hunting mechanism as a separate compilation from the main wrapper code.
@@ -11,10 +12,14 @@
 class MigotoIncludeHandler : public ID3DInclude
 {
 	std::vector<std::string> dir_stack;
+	xxmi::core::ShaderIncludeList included_files;
 
 	void push_dir(const char *path);
+	void record_file(const std::string &path, const void *content, size_t size);
 public:
 	MigotoIncludeHandler(const char *path);
+
+	const xxmi::core::ShaderIncludeList &files() const { return included_files; }
 
 	STDMETHOD(Open)(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFileName, LPCVOID pParentData, LPCVOID *ppData, UINT *pBytes);
 	STDMETHOD(Close)(LPCVOID pData);
@@ -34,7 +39,7 @@ void PurgeStaleVisitedBufferHashes(const xxmi::d3d11::D3D11Device* device);
 // Shared by the Hunting*.cpp files that make up the hunting key bindings.
 
 
-bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Device *device, std::string *errText);
+bool ReloadShader(UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Device *device, std::string *errText, bool *createFailed = nullptr);
 bool shader_already_dumped(UINT64 hash, const char *type);
 void CopyToFixes(UINT64 hash);
 

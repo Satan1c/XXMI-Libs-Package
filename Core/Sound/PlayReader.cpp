@@ -7,6 +7,29 @@
 
 namespace xxmi::core {
 
+namespace {
+
+// Empty if the offset is known to lie outside the sound.
+std::optional<uint32_t> start_frame(const SoundStream &stream, const double start_ms)
+{
+	const uint64_t known_frames = stream.TotalFrames().value_or(std::numeric_limits<uint32_t>::max());
+	uint32_t frame;
+
+	if (!offset_to_sample(start_ms, stream.Format().sample_rate, static_cast<size_t>(known_frames), &frame))
+		return std::nullopt;
+
+	return frame;
+}
+
+// Reaching the frame after it proves that a frame exists:
+// the number in the header is only a promise, and may be missing.
+uint64_t proof_of(const uint32_t frame)
+{
+	return uint64_t{frame} + 1;
+}
+
+}
+
 PlayReader::PlayReader(std::unique_ptr<SoundStream> opened, const double wanted_ms, const bool loop) :
 	stream(std::move(opened)),
 	loop(loop)
@@ -18,6 +41,15 @@ PlayReader::PlayReader(std::unique_ptr<SoundStream> opened, const double wanted_
 
 	position = play_begin;
 	pass_begin = play_begin;
+}
+
+bool PlayReader::PrepareStart(SoundStream &stream, const double start_ms)
+{
+	if (start_ms == 0.0)
+		return true;
+
+	const std::optional<uint32_t> frame = start_frame(stream, start_ms);
+	return !frame || stream.PrepareSeek(proof_of(*frame));
 }
 
 const SoundStreamFormat &PlayReader::Format() const
@@ -53,17 +85,14 @@ uint32_t PlayReader::SeekToStart(const double wanted_ms)
 	if (wanted_ms == 0.0)
 		return 0;
 
-	const uint64_t known_frames = stream->TotalFrames().value_or(std::numeric_limits<uint32_t>::max());
-	uint32_t frame;
+	const std::optional<uint32_t> frame = start_frame(*stream, wanted_ms);
 
-	if (!offset_to_sample(wanted_ms, Format().sample_rate, static_cast<size_t>(known_frames), &frame))
+	if (!frame)
 		return 0;
 
-	// Reaching the frame after it proves that it exists:
-	// the number in the header is only a promise, and may be missing.
-	if (stream->SeekToFrame(uint64_t{frame} + 1) && stream->SeekToFrame(frame)) {
+	if (stream->SeekToFrame(proof_of(*frame)) && stream->SeekToFrame(*frame)) {
 		start_ms = wanted_ms;
-		return frame;
+		return *frame;
 	}
 
 	RewindTo(0);

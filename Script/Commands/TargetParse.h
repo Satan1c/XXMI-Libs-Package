@@ -13,6 +13,7 @@
 #include <optional>
 #include <span>
 #include "Core/Expressions/Expressions.h"
+#include "Core/Sound/Sound.h"
 #include "Core/Variables/Variables.h"
 #include "Common/EnumName.h"
 
@@ -51,6 +52,9 @@ struct ParsedSoundOperand {
 // `SoundFoo->position`: the sound the name finds, preferring one of the ini's own namespace, and the property it is asked for.
 bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token, const std::wstring *ini_namespace,
 		ParsedSoundOperand *out);
+
+// What the property can be set to, or empty for one that can only be read.
+std::optional<core::SoundRange> SettableSoundRange(SoundProperty property);
 
 }
 

@@ -113,5 +113,25 @@ int main()
 		EXPECT_TRUE(index.MayContain(L"dir\\other.txt"));
 	}
 
+	// The file that creating and reloading a shader use:
+	{
+		std::string tried;
+		const auto load_only = [&tried](const std::string &file) {
+			tried.clear();
+			return LoadFirstShaderFix(
+				[&](const bool hlsl) { const char *name = hlsl ? "B" : "b"; tried += name; return file == name; },
+				[&](const bool hlsl) { const char *name = hlsl ? "T" : "t"; tried += name; return file == name; });
+		};
+
+		EXPECT_TRUE(load_only("B"));
+		EXPECT_EQ(tried, "B");
+		EXPECT_TRUE(load_only("T"));
+		EXPECT_EQ(tried, "BT");
+		EXPECT_TRUE(load_only("b"));
+		EXPECT_EQ(tried, "BTb");
+		EXPECT_FALSE(load_only("none"));
+		EXPECT_EQ(tried, "BTbt");
+	}
+
 	return 0;
 }

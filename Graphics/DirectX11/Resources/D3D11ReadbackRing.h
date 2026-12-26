@@ -13,15 +13,17 @@ struct Readback {
 	std::vector<float> values;
 };
 
-// The staging buffers of one store_async command. Nothing here waits for the GPU or flushes the context.
+// The staging buffers of one store_async command on one immediate context. Nothing here waits for the GPU or flushes the context.
 class D3D11ReadbackRing
 {
 public:
-	// Drops the ring if another device or immediate context made it.
+	// Drops the ring if the native device or context is another object, which an interface upgrade may cause.
 	void UseContext(ID3D11Device *device, ID3D11DeviceContext *context);
 
-	// Reads the newest finished copy: S_FALSE when none has finished, an error when the ring has to be dropped.
-	HRESULT Poll(Readback *readback);
+	// Reads the newest finished copy into Finished():
+	// S_FALSE when none has finished, an error when the ring has to be dropped.
+	HRESULT Poll();
+	[[nodiscard]] const Readback &Finished() const { return finished; }
 
 	[[nodiscard]] bool IsFull() const { return !ring.FreeSlot(); }
 
@@ -35,6 +37,7 @@ private:
 	HRESULT ReadSlot(unsigned slot, const xxmi::ReadbackRequest &request, std::vector<float> *values);
 
 	xxmi::ReadbackRing ring;
+	Readback finished; // Kept between runs, so that a run does not allocate
 	std::array<Microsoft::WRL::ComPtr<ID3D11Buffer>, xxmi::ReadbackRing::SLOT_COUNT> buffers;
 
 	// Not owned: only compared, and the buffers keep the device and its immediate context alive.

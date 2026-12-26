@@ -48,6 +48,10 @@ bool ParseCommandListLine(const wchar_t *ini_section,
 					line.destination, line.pre, line.name_space, *line.environment);
 		},
 		[](const IniCommandLine &line) {
+			return xxmi::ParseSoundPropertyAssignment(line.section, line.key, line.value, line.destination,
+					line.name_space, *line.environment, *line.factory);
+		},
+		[](const IniCommandLine &line) {
 			return line.raw && !line.explicit_destination &&
 				xxmi::ParseFlowControlCommand(line.section, *line.raw, line.name_space, {nullptr, nullptr, line.pre, line.post},
 						xxmi::d3d11::GetD3D11ParseEnvironment(), xxmi::d3d11::GetD3D11CommandFactory());
@@ -217,6 +221,22 @@ void EnumerateCustomShaderSections()
 	upper = prefix_upper_bound(ini_sections, wstring(L"CustomShader"));
 	_EnumerateCustomShaderSections(lower, upper);
 }
+
+static bool SetsAnyShader(const CustomShader &shader)
+{
+	return shader.vs_override || shader.hs_override || shader.ds_override
+		|| shader.gs_override || shader.ps_override || shader.cs_override;
+}
+
+// Run skips a custom shader without commands, so its shaders would silently never be used.
+static void WarnShaderWithoutCommands(const CustomShader &shader, const wstring &section)
+{
+	if (!SetsAnyShader(shader) || !shader.command_list.commands.empty() || !shader.post_command_list.commands.empty())
+		return;
+
+	IniWarningW(L"Custom shader has no commands such as Draw or Dispatch, so running it does nothing\n - [%ls]\n", section.c_str());
+}
+
 void ParseCustomShaderSections()
 {
 	CustomShaders::iterator i;
@@ -279,6 +299,7 @@ void ParseCustomShaderSections()
 			GetIniInt(shader_id->c_str(), L"max_executions_per_frame", 0, nullptr);
 
 		ParseCommandList(shader_id->c_str(), &custom_shader->command_list, &custom_shader->post_command_list, CustomShaderIniKeys);
+		WarnShaderWithoutCommands(*custom_shader, *shader_id);
 	}
 }
 
@@ -368,12 +389,28 @@ void LoadClearUavFloatCommandListGlobals()
 	G->runtime_d3d11.post_clear_uav_float_command_list.clear();
 }
 
-bool starts_with_any(const std::wstring& str, const std::unordered_set<std::wstring>& prefixes)
+static bool is_in_any_folder(const std::wstring& ini_path, const std::unordered_set<std::wstring>& folders)
 {
-	return std::any_of(prefixes.begin(), prefixes.end(),
-		[&](const std::wstring& prefix) {
-			return str.compare(0, prefix.size(), prefix) == 0;
+	return std::any_of(folders.begin(), folders.end(),
+		[&](const std::wstring& folder) {
+			return xxmi::IsIniInFolder(ini_path, folder);
 		});
+}
+
+static void warn_of_unused_key_options(const wchar_t *id, const KeyOverrideType type, const bool has_back)
+{
+	std::wstring release_transition;
+
+	if (has_back && type != KeyOverrideType::CYCLE)
+		IniWarningW(L"Back= only works with type = cycle\n - [%ls]\n", id);
+
+	if (type != KeyOverrideType::ACTIVATE && type != KeyOverrideType::CYCLE)
+		return;
+
+	// A transition time of 0 asks for nothing, so only another number is worth a warning.
+	GetIniString(id, L"release_transition", nullptr, &release_transition);
+	if (release_transition.find_first_of(L"123456789") != std::wstring::npos)
+		IniWarningW(L"release_transition only works with type = hold or toggle\n - [%ls]\n", id);
 }
 
 void RegisterPresetKeyBindings()
@@ -403,12 +440,13 @@ void RegisterPresetKeyBindings()
 		}
 
 		type = GetIniEnumClass(id, L"type", KeyOverrideType::ACTIVATE, nullptr, KeyOverrideTypeNames);
+		warn_of_unused_key_options(id, type, !back.empty());
 
 		delay = GetIniInt(id, L"delay", 0, nullptr);
 		release_delay = GetIniInt(id, L"release_delay", 0, nullptr);
 
 		// Only keys declared by INIs from "recursive_includes" paths should be disabled by "input_disable_mode = mods".
-		const bool is_mod = starts_with_any(i->second.ini_path.empty() ? i->second.ini_namespace : i->second.ini_path, recursive_includes);
+		const bool is_mod = is_in_any_folder(i->second.ini_path.empty() ? i->second.ini_namespace : i->second.ini_path, recursive_includes);
 		const InputDisableScope input_disable_scope = is_mod ? InputDisableScope::MODS : InputDisableScope::ALL;
 
 		if (type == KeyOverrideType::CYCLE) {
@@ -543,7 +581,7 @@ void ToggleFullScreen(void *private_data)
 {
 	// SCREEN_FULLSCREEN has several options now,
 	// so to preserve the current setting when toggled off we negate it:
-	G->config.SCREEN_FULLSCREEN = -G->config.SCREEN_FULLSCREEN;
+	G->config.SCREEN_FULLSCREEN = G->config.SCREEN_FULLSCREEN ? -G->config.SCREEN_FULLSCREEN : 1;
 	LogInfo("> full screen forcing toggled to %d (will not take effect until next mode switch)\n", G->config.SCREEN_FULLSCREEN);
 }
 

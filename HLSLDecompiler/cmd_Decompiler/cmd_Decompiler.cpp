@@ -15,9 +15,10 @@
 using namespace std;
 
 FILE *LogFile = stderr; // Log to stderr by default
+LogVerbosity gLogVerbosity = LogVerbosity::INFO;
 bool gLogDebug = false;
 
-static void PrintHelp(int argc, char *argv[])
+static void PrintHelp(char *argv[], int exit_code)
 {
 	LogInfo("usage: %s [OPTION] FILE...\n\n", argv[0]);
 
@@ -48,7 +49,7 @@ static void PrintHelp(int argc, char *argv[])
 	LogInfo("\t\t\tAssemble shaders with Flugan's assembler\n");
 
 	LogInfo("  --copy-reflection FILE\n");
-	LogInfo("\t\t\t\tCopy reflection & signature sections from FILE when assembling");
+	LogInfo("\t\t\t\tCopy reflection & signature sections from FILE when assembling\n");
 
 	// TODO (at the moment we always force):
 	// LogInfo("  -f, --force\n");
@@ -68,7 +69,16 @@ static void PrintHelp(int argc, char *argv[])
 	LogInfo("  -v, --verbose\n");
 	LogInfo("\t\t\tVerbose debugging output\n");
 
-	exit(EXIT_FAILURE);
+	LogInfo("  --help, --usage\n");
+	LogInfo("\t\t\tShow this help\n");
+
+	LogInfo("  --version\n");
+	LogInfo("\t\t\tShow the version\n");
+
+	LogInfo("  --\n");
+	LogInfo("\t\t\tTreat everything after this as a file name\n");
+
+	exit(exit_code);
 }
 
 static void PrintVersion()
@@ -113,7 +123,7 @@ void parse_args(int argc, char *argv[])
 		arg = argv[i];
 		if (!terminated && !strncmp(arg, "-", 1)) {
 			if (!strcmp(arg, "--help") || !strcmp(arg, "--usage")) {
-				PrintHelp(argc, argv); // Does not return
+				PrintHelp(argv, EXIT_SUCCESS); // Does not return
 			}
 			if (!strcmp(arg, "--version")) {
 				PrintVersion(); // Does not return
@@ -149,7 +159,7 @@ void parse_args(int argc, char *argv[])
 
 			if (!strcmp(arg, "--copy-reflection")) {
 				if (++i >= argc)
-					PrintHelp(argc, argv);
+					PrintHelp(argv, EXIT_FAILURE);
 				args.reflection_reference = argv[i];
 				continue;
 			}
@@ -178,11 +188,12 @@ void parse_args(int argc, char *argv[])
 				continue;
 			}
 			if (!strcmp(arg, "-v") || !strcmp(arg, "--verbose")) {
+				gLogVerbosity = LogVerbosity::DEBUG;
 				gLogDebug = true;
 				continue;
 			}
 			LogInfo("Unrecognised argument: %s\n", arg);
-			PrintHelp(argc, argv); // Does not return
+			PrintHelp(argv, EXIT_FAILURE); // Does not return
 		}
 		args.files.push_back(arg);
 	}
@@ -194,7 +205,7 @@ void parse_args(int argc, char *argv[])
 			+ args.disassemble_46
 			+ args.assemble < 1) {
 		LogInfo("No action specified\n");
-		PrintHelp(argc, argv); // Does not return
+		PrintHelp(argv, EXIT_FAILURE); // Does not return
 	}
 
 }
@@ -417,16 +428,14 @@ static HRESULT Decompile(const void *pShaderBytecode, size_t BytecodeLength, str
 	p.asmTextSize = disassembly.size();
 	p.G = &d;
 
-	// Disable IniParams and StereoParams registers. This avoids inserting
-	// these in a shader that already has them, such as some of our test
-	// cases. Also, while cmd_Decompiler is part of 3DMigoto, it is NOT
-	// 3DMigoto so it doesn't really make sense that it should add 3DMigoto
-	// registers, and if someone wants these registers there is nothing
-	// stopping them from adding them by hand. May break scripts that use
-	// cmd_Decompiler and expect these to be here, but those scripts can be
-	// updated to add them or they can keep using an old version.
+	// Disable the IniParams register.
+	// This avoids inserting it in a shader that already has it, such as some of our test cases.
+	// Also, while cmd_Decompiler is part of 3DMigoto, it is NOT 3DMigoto,
+	// so it doesn't really make sense that it should add 3DMigoto registers,
+	// and if someone wants these registers there is nothing stopping them from adding them by hand.
+	// May break scripts that use cmd_Decompiler and expect these to be here,
+	// but those scripts can be updated to add them or they can keep using an old version.
 	d.IniParamsReg = -1;
-	d.StereoParamsReg = -1;
 
 	*hlslText = DecompileBinaryHLSL(p, patched, *shaderModel, errorOccurred);
 	if (!hlslText->size() || errorOccurred) {

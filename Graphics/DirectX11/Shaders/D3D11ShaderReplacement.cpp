@@ -3,6 +3,7 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 
 #include <D3Dcompiler.h>
+#include <algorithm>
 #include <optional>
 #include <span>
 
@@ -15,6 +16,7 @@
 #include "D3D_Shaders/stdafx.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 #include "Graphics/DirectX11/Shaders/ShaderCache.h"
+#include "Graphics/DirectX11/Shaders/ShaderIncludeFiles.h"
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 
 // For any given vertex or pixel shader from the ShaderFixes folder,
@@ -25,8 +27,8 @@
 
 // Currently, critical lock must be taken BEFORE this is called.
 
-static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring shaderType, string shaderModel,
-	ID3D11ClassLinkage* pClassLinkage, ID3DBlob* byteCode, FILETIME timeStamp, wstring text, bool deferred_replacement_candidate)
+static void RegisterForReload(const xxmi::d3d11::D3D11Device *device, ID3D11DeviceChild* ppShader, UINT64 hash, wstring shaderType, string shaderModel,
+	ID3D11ClassLinkage* pClassLinkage, ID3DBlob* byteCode, const ShaderSource &source, wstring text, bool deferred_replacement_candidate)
 {
 	LogInfo("    shader registered for possible reloading: %016llx_%ls as %s - %ls\n", hash, shaderType.c_str(), shaderModel.c_str(), text.c_str());
 
@@ -36,12 +38,13 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 	if (pClassLinkage)
 		pClassLinkage->AddRef();
 
+	G->shaders_d3d11.mReloadedShaders[ppShader].device = device;
 	G->shaders_d3d11.mReloadedShaders[ppShader].hash = hash;
 	G->shaders_d3d11.mReloadedShaders[ppShader].shaderType = shaderType;
 	G->shaders_d3d11.mReloadedShaders[ppShader].shaderModel = shaderModel;
 	G->shaders_d3d11.mReloadedShaders[ppShader].linkage = pClassLinkage;
 	G->shaders_d3d11.mReloadedShaders[ppShader].byteCode = byteCode;
-	G->shaders_d3d11.mReloadedShaders[ppShader].timeStamp = timeStamp;
+	G->shaders_d3d11.mReloadedShaders[ppShader].source = source;
 	G->shaders_d3d11.mReloadedShaders[ppShader].replacement = nullptr;
 	G->shaders_d3d11.mReloadedShaders[ppShader].infoText = text;
 	G->shaders_d3d11.mReloadedShaders[ppShader].deferred_replacement_candidate = deferred_replacement_candidate;
@@ -125,7 +128,7 @@ static bool GetFileLastWriteTime(const wchar_t *path, FILETIME *ftWrite)
 	return true;
 }
 
-static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETIME &pTimeStamp)
+static bool CheckCacheIsCurrent(HANDLE binHandle, const wchar_t *binPath, ShaderSource &pSource)
 {
 	FILETIME txtTime, binTime;
 
@@ -146,8 +149,9 @@ static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETI
 
 		// It no longer matters which timestamp we save for later comparison, since they need to match,
 		// but we save the .txt file's timestamp since that is the one we are comparing against later.
-		pTimeStamp = txtTime;
-		return true;
+		pSource.timeStamp = txtTime;
+
+		return !pSource.hlsl || CachedShaderIncludesUnchanged(binPath, &pSource.includes);
 	}
 
 	// If we couldn't get the timestamps it probably means the corresponding .txt file no longer exists.
@@ -161,11 +165,14 @@ static bool CheckCacheTimestamp(HANDLE binHandle, const wchar_t *binPath, FILETI
 	// (but discouraged) that scenario, so for now we issue a warning but allow it.
 	LogInfo("    WARNING: Unable to validate timestamp of %S"
 			" - no corresponding .txt file?\n", binPath);
+
+	// Without a time of its own, a live ASM cache would look like an unreplaced shader to reload_fixes:
+	GetFileTime(binHandle, nullptr, nullptr, &pSource.timeStamp);
 	return true;
 }
 
 static bool LoadCachedShader(wchar_t *binPath, const wchar_t *pShaderType,
-	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp)
+	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, ShaderSource &pSource)
 {
 	HANDLE f;
 	DWORD codeSize, readSize;
@@ -174,7 +181,7 @@ static bool LoadCachedShader(wchar_t *binPath, const wchar_t *pShaderType,
 	if (f == INVALID_HANDLE_VALUE)
 		return false;
 
-	if (!CheckCacheTimestamp(f, binPath, pTimeStamp)) {
+	if (!CheckCacheIsCurrent(f, binPath, pSource)) {
 		LogInfoW(L"    Discarding stale cached shader: %s\n", binPath);
 		goto bail_close_handle;
 	}
@@ -208,20 +215,20 @@ bail_close_handle:
 }
 
 // Load .bin shaders from the ShaderFixes folder as cached shaders.
-// This will load either *_replace.bin, or *.bin variants.
+// This will load either the *_replace.bin (hlsl), or the *.bin variant.
 
-static bool LoadBinaryShaders(__in UINT64 hash, const wchar_t *pShaderType,
-	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp)
+bool LoadBinaryShader(__in UINT64 hash, const wchar_t *pShaderType, const bool hlsl,
+	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, ShaderSource &pSource)
 {
 	wchar_t path[MAX_PATH];
 
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls_replace.bin", G->shaders.SHADER_PATH, hash, pShaderType);
-	if (ShaderFixesMayContain(path) && LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp))
-		return true;
+	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls%ls.bin", G->shaders.SHADER_PATH, hash, pShaderType, hlsl ? L"_replace" : L"");
+	if (!ShaderFixesMayContain(path))
+		return false;
 
-	// If we can't find an HLSL compiled version, look for ASM assembled one.
-	swprintf_s(path, MAX_PATH, L"%ls\\%016llx-%ls.bin", G->shaders.SHADER_PATH, hash, pShaderType);
-	return ShaderFixesMayContain(path) && LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pTimeStamp);
+	pSource = {};
+	pSource.hlsl = hlsl;
+	return LoadCachedShader(path, pShaderType, pCode, pCodeSize, pShaderModel, pSource);
 }
 
 
@@ -230,7 +237,7 @@ static bool LoadBinaryShaders(__in UINT64 hash, const wchar_t *pShaderType,
 
 static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 	__in const void *pShaderBytecode, SIZE_T pBytecodeLength, const char *pOverrideShaderModel,
-	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp, wstring &pHeaderLine)
+	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, ShaderSource &pSource, wstring &pHeaderLine)
 {
 	wchar_t path[MAX_PATH];
 	HANDLE f;
@@ -268,7 +275,9 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 		{
 			// Any HLSL compiled shaders are reloading candidates, if moved to ShaderFixes
 			pShaderModel = shaderModel;
-			pTimeStamp = ftWrite;
+			pSource = {};
+			pSource.timeStamp = ftWrite;
+			pSource.hlsl = true;
 			pHeaderLine = utf8_first_line_to_wstring(std::span<const char>(srcData, srcDataSize));
 
 			// Way too many obscure interractions in this function,
@@ -289,13 +298,12 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 			ID3DBlob *compiledOutput = 0;
 			// Pass the real filename and use the standard include handler,
 			// so that #include will work with a relative path from the shader itself.
-			// Later we could add a custom include handler to track dependencies,
-			// so that we can make reloading work better when using includes:
 			const string apath = ShaderSourceName(path);
 			MigotoIncludeHandler include_handler(apath.c_str());
 			const HRESULT ret = D3DCompile(srcData, srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 				"main", tmpShaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &compiledOutput, &errorMsgs);
+			pSource.includes = include_handler.files();
 			delete[] srcData; srcData = 0;
 			if (compiledOutput)
 			{
@@ -333,7 +341,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 
 					// Set the last modified timestamp on the cached shader to match the .txt file it is created from,
 					// so we can later check its validity:
-					set_file_last_write_time(path, &ftWrite);
+					ValidateCachedShader(path, &ftWrite, pSource.includes);
 				} else
 					LogInfo("    error writing compiled shader to %S\n", path);
 			}
@@ -364,7 +372,7 @@ static bool ReplaceHLSLShader(__in UINT64 hash, const wchar_t *pShaderType,
 // So it should be clear by name, what type of file they are.
 
 static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const void *pShaderBytecode, SIZE_T pBytecodeLength,
-	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, FILETIME &pTimeStamp, wstring &pHeaderLine)
+	__out char* &pCode, SIZE_T &pCodeSize, string &pShaderModel, ShaderSource &pSource, wstring &pHeaderLine)
 {
 	wchar_t path[MAX_PATH];
 	HANDLE f;
@@ -400,7 +408,8 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 		{
 			// Any ASM shaders are reloading candidates, if moved to ShaderFixes
 			pShaderModel = shaderModel;
-			pTimeStamp = ftWrite;
+			pSource = {};
+			pSource.timeStamp = ftWrite;
 			pHeaderLine = utf8_first_line_to_wstring(std::span<const char>(asmTextBytes.data(), asmTextBytes.size()));
 
 			vector<byte_t> byteCode(pBytecodeLength);
@@ -450,7 +459,7 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 					// Do not record the timestamp so that F10 will reload the shader even if not touched in the meantime allowing the shaderhackers to see their bugs.
 					// For much the same reason we disable caching these shaders above
 					// (though that is not retrospective if a cache already existed).
-					pTimeStamp = {0};
+					pSource.timeStamp = {0};
 				}
 			}
 			catch (const exception &e)
@@ -467,9 +476,9 @@ static bool ReplaceASMShader(__in UINT64 hash, const wchar_t *pShaderType, const
 static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		const wchar_t *pShaderType, const void *pShaderBytecode,
 		SIZE_T BytecodeLength, __out char* &pCode, SIZE_T &pCodeSize,
-		string &pShaderModel, const FILETIME &pTimeStamp,
+		string &pShaderModel,
 		const wstring &pHeaderLine, const wchar_t *shaderType,
-		string &foundShaderModel, FILETIME &timeStamp,
+		string &foundShaderModel, ShaderSource &source,
 		const char *overrideShaderModel)
 {
 	wchar_t val[MAX_PATH];
@@ -480,7 +489,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	bool errorOccurred = false;
 	HRESULT hr;
 
-	if (!G->shaders.EXPORT_HLSL && !G->runtime_d3d11.decompiler_settings.fixSvPosition && !G->runtime_d3d11.decompiler_settings.recompileVs)
+	if (!G->shaders.EXPORT_HLSL && !G->runtime_d3d11.decompiler_settings.recompileVs)
 		return false;
 
 	// Skip?
@@ -590,9 +599,12 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 		LogInfo("\n---------------------------------------------- END ----------------------------------------------\n");
 
 		// And write the errors to the HLSL file as comments too, as a more convenient spot to see them.
-		fprintf_s(fw, "\n\n/*~~~~~~~~~~~~~~~~~~~~~~~~~~~~ HLSL errors ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-		fwrite(errMsg, 1, errSize - 1, fw);
-		fprintf_s(fw, "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*/\n");
+		if (fw)
+		{
+			fprintf_s(fw, "\n\n/*~~~~~~~~~~~~~~~~~~~~~~~~~~~~ HLSL errors ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+			fwrite(errMsg, 1, errSize - 1, fw);
+			fprintf_s(fw, "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*/\n");
+		}
 	}
 	if (pErrorMsgs)
 		pErrorMsgs->Release();
@@ -630,13 +642,15 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 
 	if (fw)
 	{
-		// Any HLSL compiled shaders are reloading candidates, if moved to ShaderFixes
-		FILETIME ftWrite;
-		GetFileTime(fw, nullptr, nullptr, &ftWrite);
-		foundShaderModel = shaderModel;
-		timeStamp = ftWrite;
-
+		// The buffered text reaches the file on close, which moves its write time:
 		fclose(fw);
+
+		// Any HLSL compiled shaders are reloading candidates, if moved to ShaderFixes
+		foundShaderModel = shaderModel;
+		source = {};
+		source.hlsl = true;
+		if (!GetFileLastWriteTime(val, &source.timeStamp))
+			LogInfo("    unable to read the write time of %S, it will be reloaded on the next reload_fixes\n", val);
 	}
 
 	return !!pCode;
@@ -681,11 +695,11 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 // it because the file is already open and read into memory.
 
 char* xxmi::d3d11::D3D11Device::_ReplaceShaderFromShaderFixes(const UINT64 hash, const wchar_t *shaderType, const void *pShaderBytecode,
-	SIZE_T BytecodeLength, SIZE_T &pCodeSize, string &foundShaderModel, FILETIME &timeStamp,
+	SIZE_T BytecodeLength, SIZE_T &pCodeSize, string &foundShaderModel, ShaderSource &source,
 	wstring &headerLine, const char *overrideShaderModel)
 {
 	foundShaderModel = "";
-	timeStamp = { 0 };
+	source = {};
 
 	char *pCode = 0;
 
@@ -703,24 +717,25 @@ char* xxmi::d3d11::D3D11Device::_ReplaceShaderFromShaderFixes(const UINT64 hash,
 
 	// Read the binary compiled shaders, as previously cached shaders.  This is how
 	// fixes normally ship, so that we just load previously compiled/assembled shaders.
-	if (LoadBinaryShaders(hash, shaderType, pCode, pCodeSize, foundShaderModel, timeStamp))
-		return pCode;
+	const auto load_binary = [&](const bool hlsl) {
+		return LoadBinaryShader(hash, shaderType, hlsl, pCode, pCodeSize, foundShaderModel, source);
+	};
 
-	// Load previously created HLSL shaders, but only from ShaderFixes.
-	if (ReplaceHLSLShader(hash, shaderType, pShaderBytecode, BytecodeLength, overrideShaderModel,
-				pCode, pCodeSize, foundShaderModel, timeStamp, headerLine)) {
-		return pCode;
-	}
+	const auto load_text = [&](const bool hlsl) {
+		if (hlsl) {
+			return ReplaceHLSLShader(hash, shaderType, pShaderBytecode, BytecodeLength, overrideShaderModel,
+					pCode, pCodeSize, foundShaderModel, source, headerLine);
+		}
+		return ReplaceASMShader(hash, shaderType, pShaderBytecode, BytecodeLength,
+				pCode, pCodeSize, foundShaderModel, source, headerLine);
+	};
 
-	// If still not found, look for replacement ASM text shaders.
-	if (ReplaceASMShader(hash, shaderType, pShaderBytecode, BytecodeLength,
-				pCode, pCodeSize, foundShaderModel, timeStamp, headerLine)) {
+	if (xxmi::core::LoadFirstShaderFix(load_binary, load_text))
 		return pCode;
-	}
 
 	if (DecompileAndPossiblyPatchShader(hash, shaderType, pShaderBytecode, BytecodeLength,
-				pCode, pCodeSize, foundShaderModel, timeStamp, headerLine,
-				shaderType, foundShaderModel, timeStamp, overrideShaderModel)) {
+				pCode, pCodeSize, foundShaderModel, headerLine,
+				shaderType, foundShaderModel, source, overrideShaderModel)) {
 		return pCode;
 	}
 
@@ -751,7 +766,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(const UINT64 hash
 	SIZE_T replaceShaderSize;
 	string shaderModel;
 	wstring headerLine;
-	FILETIME ftWrite;
+	ShaderSource source;
 	HRESULT hr = E_FAIL;
 
 	// Check if the user has overridden the shader model:
@@ -763,7 +778,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(const UINT64 hash
 
 	const char *replaceShader = _ReplaceShaderFromShaderFixes(hash, shaderType,
 			pShaderBytecode, BytecodeLength, replaceShaderSize,
-			shaderModel, ftWrite, headerLine, overrideShaderModel);
+			shaderModel, source, headerLine, overrideShaderModel);
 	if (!replaceShader)
 		return E_FAIL;
 
@@ -790,7 +805,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(const UINT64 hash
 			// because we will use this in CopyToFixes and ShaderRegex in the event that the shader is deleted.
 			memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
 			EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			RegisterForReload(*ppShader, hash, shaderType, shaderModel, pClassLinkage, blob, ftWrite, headerLine, false);
+			RegisterForReload(this, *ppShader, hash, shaderType, shaderModel, pClassLinkage, blob, source, headerLine, false);
 			LeaveCriticalSection(&G->locks.mCriticalSection);
 		}
 	}
@@ -847,7 +862,7 @@ HRESULT xxmi::d3d11::D3D11Device::ProcessShaderNotFoundInShaderFixes(const UINT6
 			hr = D3DCreateBlob(BytecodeLength, &blob);
 			if (SUCCEEDED(hr)) {
 				memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
-				RegisterForReload(*ppShader, hash, shaderType, "bin", pClassLinkage, blob, {0}, L"", true);
+				RegisterForReload(this, *ppShader, hash, shaderType, "bin", pClassLinkage, blob, {}, L"", true);
 
 				// Also add the original shader to the original shaders map so that if it is later replaced marking_mode = original and depth buffer filtering will work:
 				if (lookup_original_shader(*ppShader) == end(G->shaders_d3d11.mOriginalShaders)) {
@@ -885,6 +900,16 @@ bool xxmi::d3d11::D3D11Device::NeedOriginalShader(const UINT64 hash)
 	return false;
 }
 
+static void ReleaseReloadInfo(const OriginalShaderInfo &info)
+{
+	if (info.replacement)
+		info.replacement->Release();
+	if (info.byteCode)
+		info.byteCode->Release();
+	if (info.linkage)
+		info.linkage->Release();
+}
+
 // This function ensures that a shader handle is expunged from all our shader maps.
 // Ideally we would call this when the shader is released,
 // but since we don't wrap or hook that call we can't do that. Instead,
@@ -918,12 +943,7 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 		const ShaderReloadMap::iterator i = lookup_reloaded_shader(handle);
 		if (i != G->shaders_d3d11.mReloadedShaders.end()) {
 			LogInfo("Shader handle %p reused, found in mReloadedShaders\n", handle);
-			if (i->second.replacement)
-				i->second.replacement->Release();
-			if (i->second.byteCode)
-				i->second.byteCode->Release();
-			if (i->second.linkage)
-				i->second.linkage->Release();
+			ReleaseReloadInfo(i->second);
 			G->shaders_d3d11.mReloadedShaders.erase(i);
 		}
 	}
@@ -938,6 +958,47 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 	}
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
+}
+
+// GetDevice() may return the device under ReShade's, so its pointer cannot be compared with the wrapped one.
+// The private data that names the wrapper is the same on both.
+static bool IsWrappedBy(ID3D11DeviceChild *child, const xxmi::d3d11::D3D11Device *wrapper)
+{
+	Microsoft::WRL::ComPtr<ID3D11Device> device;
+	child->GetDevice(device.GetAddressOf());
+
+	xxmi::d3d11::D3D11Device *owner = nullptr;
+	UINT size = sizeof(owner);
+
+	return SUCCEEDED(device->GetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), &size, &owner))
+		&& size == sizeof(owner) && owner == wrapper;
+}
+
+DeviceShaders TakeDeviceShaders(const xxmi::d3d11::D3D11Device *wrapper)
+{
+	const auto belongs = [wrapper](ID3D11DeviceChild *child) { return IsWrappedBy(child, wrapper); };
+
+	DeviceShaders taken = xxmi::core::TakeDeviceShaders(
+			G->shaders_d3d11.mOriginalShaders, G->shaders_d3d11.mReloadedShaders, wrapper, belongs);
+
+	auto &retired = G->shaders_d3d11.retired_regex_patches;
+	const auto first = std::partition(retired.begin(), retired.end(),
+			[&belongs](const auto &patch) { return !belongs(patch.Get()); });
+
+	for (auto patch = first; patch != retired.end(); ++patch)
+		taken.shaders.push_back(patch->Detach());
+	retired.erase(first, retired.end());
+
+	return taken;
+}
+
+void ReleaseDeviceShaders(const DeviceShaders taken)
+{
+	for (const OriginalShaderInfo &info : taken.reload_infos)
+		ReleaseReloadInfo(info);
+
+	for (ID3D11DeviceChild *shader : taken.shaders)
+		shader->Release();
 }
 
 // Keep the original shader around if it may be needed by a filter in a [ShaderOverride] section,

@@ -259,13 +259,34 @@ static void TestSlotExpressionsAndFilters()
 	EXPECT_EQ(indexed.spec.max_slot, 128u);
 
 	ParsedResourceTarget filtered;
-	EXPECT_TRUE(Parse(env, L"vs-t[filterone]", true, &filtered));
+	EXPECT_TRUE(Parse(env, L"vs-t[filterone]", false, &filtered));
 	EXPECT_TRUE(filtered.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::SLOT_FILTER);
 	EXPECT_TRUE(filtered.slot_filter == &env.filters[L"filterone"]);
 	EXPECT_TRUE(!filtered.slot_expression);
 
 	ParsedResourceTarget bad_stage_uav;
 	EXPECT_TRUE(!Parse(env, L"vs-u[$i]", true, &bad_stage_uav));
+}
+
+static void TestSlotFilterIsNoPlainSource()
+{
+	RecordingParseEnvironment env;
+	env.filters[L"filterone"];
+
+	for (const wchar_t *text : { L"ps-t[filterone]", L"ps-t[filterone]->width", L"vb[filterone]" }) {
+		env.warnings.clear();
+
+		ParsedResourceTarget source;
+		EXPECT_TRUE(!Parse(env, text, true, &source));
+		EXPECT_TRUE(source.rejected);
+		EXPECT_TRUE(!source.slot_filter);
+		EXPECT_EQ(env.warnings.size(), 1u);
+		EXPECT_TRUE(env.warnings[0].message.find(L"src-ps-t[filterone]") != std::wstring::npos);
+	}
+
+	ParsedResourceTarget game_binding;
+	EXPECT_TRUE(Parse(env, L"src-ps-t[filterone]", true, &game_binding));
+	EXPECT_TRUE(game_binding.slot_filter == &env.filters[L"filterone"]);
 }
 
 static void TestReaderWarningOrder()
@@ -317,6 +338,7 @@ int main()
 	TestRanges();
 	TestPoolVariableRanges();
 	TestSlotExpressionsAndFilters();
+	TestSlotFilterIsNoPlainSource();
 	TestReaderWarningOrder();
 	TestReaderFilters();
 	return 0;

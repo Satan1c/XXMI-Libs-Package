@@ -127,6 +127,7 @@ While `$mod_enabled` is `0`, neither section reaches its `CheckTextureOverride` 
 | `[TextureOverride]` | Yes, when a `CheckTextureOverride` line runs the section for a call | Yes |
 | `[CommandList]`, `[CustomShader]` | Yes, when one of the sections above runs it | Yes |
 | `[Present]`, `[Constants]`, `[ClearRenderTargetView]` and the other clear sections | No | Yes |
+| `[Key]`, `[Preset]` | No | Yes |
 
 Without a running call, `handling = skip` does nothing and writes `No active draw call to skip` to the [frame analysis](../../../common/frame-analysis.md) log.
 
@@ -143,7 +144,7 @@ handling = skip
 
 ### Clear calls
 
-`handling` has no effect on a clear. The game's `ClearRenderTargetView`, `ClearDepthStencilView` and unordered access view clears always run. `handling = abort` in a clear section stops only the section's own commands.
+`handling` has no effect on a clear. The game's `ClearRenderTargetView`, `ClearDepthStencilView` and unordered access view clears always run. `handling = abort` in a clear section stops only the section's own commands. On a clear or a `src-` check, `this` can only be read. An assignment to it does nothing and gives a warning.
 
 ## Related
 

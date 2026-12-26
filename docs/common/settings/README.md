@@ -8,8 +8,10 @@ Resource, shader and frame analysis settings are described in the pages linked f
 
 - The DLL reads `d3dx.ini` from the directory that holds the DLL.
 - Boolean keys accept `1`, `true`, `on` or `yes` for true, and `0`, `false`, `off` or `no` for false.
-- An empty value gives the key's default.
+- An empty value, or a value that cannot be read, gives the key's default, and a warning is logged. Text keys, `track_texture_updates` and `recursive_include` give no warning.
+- Integer, float and boolean keys also accept a numeric expression. For a boolean key, any non-zero result is true.
 - `[Include]` loads more INI files. See [configuration.md](../configuration.md).
+- Included files can also set the keys on these pages, except the keys that are read before the includes: every `[Logging]` key but `log_level` and `unbuffered`; `dll_initialization_delay`, `config_initialization_delay` and `skip_early_includes_load` in `[System]`; and, with the default delay settings, `input` in `[Input]`. Set those in `d3dx.ini`.
 
 ## Reload and restart
 
@@ -40,7 +42,6 @@ The Sample column on each page shows the value in the sample `d3dx.ini`.
 
 ## No effect or deprecated
 
-`[Stereo]`, `[Profile]` and `[ConvergenceMap]` have no consumer in this repo.
-Removed and deprecated keys are listed in [deprecated.md](../../scripting/ini/deprecated.md).
-Each page notes the sample keys that nothing in this repo reads.
+`[Stereo]`, `[Profile]` and `[ConvergenceMap]` are accepted and ignored.
+Ignored and deprecated keys are listed in [deprecated.md](../../scripting/ini/deprecated.md).
 

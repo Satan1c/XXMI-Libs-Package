@@ -33,6 +33,7 @@ FrameAnalysisContext::FrameAnalysisContext(ID3D11Device1 *pDevice, ID3D11DeviceC
 	oneshot_valid = false;
 	frame_analysis_log = nullptr;
 	draw_call = 0;
+	draw_call_frame_no = 0;
 	non_draw_call_dump_counter = 0;
 }
 
@@ -40,6 +41,17 @@ FrameAnalysisContext::~FrameAnalysisContext()
 {
 	if (frame_analysis_log)
 		fclose(frame_analysis_log);
+}
+
+// For calls other than a draw: they obey a one-shot trigger, but leave it for the next draw to consume.
+FrameAnalysisOptions FrameAnalysisContext::GetPendingAnalyseOptions() const
+{
+	FrameAnalysisOptions options = G->analysis.cur_analyse_options;
+
+	if (oneshot_valid)
+		options |= oneshot_analyse_options;
+
+	return options;
 }
 
 void FrameAnalysisContext::FrameAnalysisClearRT(ID3D11RenderTargetView *target)
@@ -50,7 +62,7 @@ void FrameAnalysisContext::FrameAnalysisClearRT(ID3D11RenderTargetView *target)
 	// FIXME: Do this before each draw call instead of when render targets are assigned to fix assigned render targets not being cleared,
 	// and work better with frame analysis triggers
 
-	if (!(G->analysis.cur_analyse_options & FrameAnalysisOptions::CLEAR_RT))
+	if (!(GetPendingAnalyseOptions() & FrameAnalysisOptions::CLEAR_RT))
 		return;
 
 	// Use the address of the resource rather than the view to determine if we have seen it before,
@@ -75,7 +87,7 @@ void FrameAnalysisContext::FrameAnalysisClearUAV(ID3D11UnorderedAccessView *uav)
 	// FIXME: Do this before each draw/dispatch call instead of when UAVs are assigned to fix assigned render targets not being cleared,
 	// and work better with frame analysis triggers
 
-	if (!(G->analysis.cur_analyse_options & FrameAnalysisOptions::CLEAR_RT))
+	if (!(GetPendingAnalyseOptions() & FrameAnalysisOptions::CLEAR_RT))
 		return;
 
 	// Use the address of the resource rather than the view to determine if we have seen it before,
@@ -215,7 +227,7 @@ void FrameAnalysisContext::_FrameAnalysisAfterUpdate(ID3D11Resource *resource,
 	wchar_t filename[MAX_PATH];
 	HRESULT hr;
 
-	analyse_options = G->analysis.cur_analyse_options;
+	analyse_options = GetPendingAnalyseOptions();
 
 	if (!(analyse_options & type_mask))
 		return;
@@ -722,6 +734,9 @@ void STDMETHODCALLTYPE FrameAnalysisContext::UpdateSubresource1(
 	FrameAnalysisLogResourceHash(pDstResource);
 
 	xxmi::d3d11::D3D11Context::UpdateSubresource1(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch, CopyFlags);
+
+	if (G->analysis.analyse_frame)
+		FrameAnalysisAfterUpdate(pDstResource);
 }
 
 void STDMETHODCALLTYPE FrameAnalysisContext::DiscardResource(
@@ -1044,6 +1059,16 @@ void STDMETHODCALLTYPE FrameAnalysisContext::ClearView(
 
 
 
+// In hold mode the log stays open over several frames, and each frame numbers its draws from 1.
+void FrameAnalysisContext::RestartDrawCallsOnNewFrame()
+{
+	if (draw_call_frame_no == G->analysis.analyse_frame_no)
+		return;
+
+	draw_call = 1;
+	draw_call_frame_no = G->analysis.analyse_frame_no;
+}
+
 void FrameAnalysisContext::vFrameAnalysisLog(const char *fmt, va_list ap)
 {
 	wchar_t filename[MAX_PATH];
@@ -1083,6 +1108,8 @@ void FrameAnalysisContext::vFrameAnalysisLog(const char *fmt, va_list ap)
 
 		fprintf(frame_analysis_log, "analyse_options: %08x\n", G->analysis.cur_analyse_options);
 	}
+
+	RestartDrawCallsOnNewFrame();
 
 	// We don't allow hold to be changed mid-frame due to potential for filename conflicts,
 	// so use def_analyse_options:
@@ -1132,6 +1159,8 @@ void FrameAnalysisContext::vFrameAnalysisLogW(const wchar_t* fmt, va_list ap)
 
 		fprintf(frame_analysis_log, "analyse_options: %08x\n", G->analysis.cur_analyse_options);
 	}
+
+	RestartDrawCallsOnNewFrame();
 
 	// We don't allow hold to be changed mid-frame due to potential for filename conflicts,
 	// so use def_analyse_options:

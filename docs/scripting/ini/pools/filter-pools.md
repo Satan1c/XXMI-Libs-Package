@@ -18,6 +18,9 @@ filename = Bob\Icon.dds
 [PoolIcons]
 pool_index_type = filter
 
+[Constants]
+post Run = CommandListSetupIcons
+
 [CommandListSetupIcons]
 PoolIcons[Filter.Alice.Icon] = ref Resource.Alice.Icon
 PoolIcons[Filter.Bob.Icon]   = ref Resource.Bob.Icon
@@ -93,7 +96,7 @@ local $tag = $PoolTags->Match(ps-t0)
 | ---- | ------ |
 | `Pool[Filter.X] = ref Resource.Y` | Store a link to the custom resource under the filter. |
 | `Pool[Filter.X] = Resource.Y` | Same, with the usual rules for the missing keyword, which lead to a reference. |
-| `$Pool[Filter.X] = expression` | Store the value of the expression under the filter. |
+| `$Pool[Filter.X] = expression` | Store the value of the expression under the filter. `null` stores the default value and keeps the entry. |
 | `$Pool[Filter.X] += expression` | [Compound assignment](../expressions/operators.md#compound-assignment-operators) with any of its operators. An entry that is not set starts from the default value. |
 | `Pool[Filter.X] = null` | Remove the entry, whatever it holds. |
 | `Pool = null` | Remove every entry. |
@@ -114,6 +117,9 @@ An entry is an ordinary pool element, so [`pool_element_type_switch_reset`](decl
 [PoolIcons]
 pool_index_type = filter
 pool_element_type_switch_reset = 0
+
+[Constants]
+post Run = CommandListSetupIcons
 
 [CommandListSetupIcons]
 PoolIcons[Filter.Alice.Icon]  = ref Resource.Alice.Icon
@@ -143,10 +149,10 @@ When several entries match, the entry is chosen by these rules in order:
 
 1. The higher `match_priority` of the filter.
 2. An exact `match_hash` over a `match_dhash` match.
-3. The smaller dHash distance.
+3. The smaller dHash distance. A filter without `match_dhash` counts as distance 0.
 4. The entry stored first.
 
-Rule 1 comes first to be consistent with TextureOverride sections, which also sort by priority before anything else.
+Rule 1 comes first, so between entries with different priorities only `match_priority` decides.
 
 Resources and variables compete in the same list: `Pool->Match(x)` and `$Pool->Match(x)` pick the same entry for the same `x`. If that entry holds only the other kind, the read acts as if nothing matched: `$Pool->Match(x)` gives the default value, and an assignment from `Pool->Match(x)` does nothing. The next best entry is not tried.
 
@@ -177,4 +183,4 @@ These forms give a warning at load time and the line is skipped:
 
 `pool_persist_variables` gives a warning and is turned off, since only `ring` pools can persist variables.
 
-`Pool[ps-t0]` on a pool of another type is the dynamic index lookup and is unchanged.
+`Pool[ps-t0]` on a pool of another type is the dynamic index lookup.

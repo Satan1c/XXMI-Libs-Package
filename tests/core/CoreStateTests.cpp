@@ -10,6 +10,20 @@ static int failures = 0;
 #define CHECK(cond) \
 	do { if (!(cond)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #cond); ++failures; } } while (0)
 
+static void check_frame_time()
+{
+	TimingState timing;
+	timing.ticks_at_launch = 5'000'000;
+
+	timing.StartFrame(7'000'000);
+	CHECK(timing.gFrameTime == 0.0f);
+	CHECK(timing.gTime == 2.0f);
+
+	timing.StartFrame(7'500'000);
+	CHECK(timing.gFrameTime == 0.5f);
+	CHECK(timing.gTime == 2.5f);
+}
+
 int main()
 {
 	static_assert(std::is_base_of_v<CoreState, CoreState>);
@@ -47,6 +61,8 @@ int main()
 
 	CHECK(state.runtime.mResolutionInfo.width == -1);
 	CHECK(state.runtime.mResolutionInfo.from == GetResolutionFrom::INVALID);
+
+	check_frame_time();
 
 	return failures ? 1 : 0;
 }

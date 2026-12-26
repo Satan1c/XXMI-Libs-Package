@@ -40,6 +40,9 @@
     <ClCompile Include="..\..\HLSLDecompiler\DecompileHLSL.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\HLSLDecompiler\RegisterTypes.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\ThirdPartyLibs\CRC32C\crc32c.cpp">
       <Filter>Third-Party Dependencies\CRC32C</Filter>
     </ClCompile>
@@ -56,6 +59,9 @@
       <Filter>Shader Handling</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.cpp">
+      <Filter>Shader Handling</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderIncludeFiles.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.cpp">
@@ -86,6 +92,9 @@
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\DrawCommands.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SavedComputeSlots.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\FilterStoreCommands.cpp">
@@ -310,6 +319,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.cpp">
       <Filter>Resource Handling</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Resources\CommandListWrites.cpp">
+      <Filter>Resource Handling</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11CustomShader.cpp">
       <Filter>Shader Handling</Filter>
     </ClCompile>
@@ -341,6 +353,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\ShaderCacheFormat.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\ShaderIncludeList.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Threading\Threading.cpp">
@@ -380,6 +395,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Sound\ByteSource.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\Mp3SeekTable.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Core\Sound\Mp3Stream.cpp">
@@ -463,6 +481,9 @@
     <ClInclude Include="..\..\HLSLDecompiler\DecompileHLSL.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\HLSLDecompiler\RegisterTypes.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\ThirdPartyLibs\CRC32C\crc32c.h">
       <Filter>Third-Party Dependencies\CRC32C</Filter>
     </ClInclude>
@@ -476,6 +497,9 @@
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.h">
+      <Filter>Shader Handling</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderIncludeFiles.h">
       <Filter>Shader Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11InputLayout.h">
@@ -497,6 +521,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SavedComputeSlots.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h">
@@ -554,6 +581,9 @@
       <Filter>Resource Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.h">
+      <Filter>Resource Handling</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Resources\CommandListWrites.h">
       <Filter>Resource Handling</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\shader.h">
@@ -733,10 +763,16 @@
     <ClInclude Include="..\..\Common\EnumName.h">
       <Filter>Common</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Common\HexText.h">
+      <Filter>Common</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\ResourceRegions.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ReadbackRing.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\DeviceShaders.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ShaderText.h">
@@ -746,6 +782,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\ShaderCacheFormat.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\ShaderIncludeList.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\State\CoreState.h">
@@ -764,6 +803,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\ByteSource.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\Mp3SeekTable.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\Mp3Stream.h">
@@ -820,7 +862,13 @@
     <ClInclude Include="..\..\Core\BoundSlots.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\BufferWriteList.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\GameBindingTable.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\UnmatchedWarning.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h">

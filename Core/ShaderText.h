@@ -3,8 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <cctype>
 #include <cwctype>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -104,11 +106,42 @@ inline ShaderStage shader_stage_from_dxbc_type(const uint32_t type)
 
 } // namespace xxmi::core
 
+namespace xxmi::core {
+
+// True for the form get_shader_model_from_bytecode() builds, e.g. ps_5_0.
+inline bool is_shader_model(const std::string_view model)
+{
+	const auto is_digit = [](const char c) { return c >= '0' && c <= '9'; };
+
+	if (model.size() != 6 || model[2] != '_' || !is_digit(model[3]) || model[4] != '_' || !is_digit(model[5]))
+		return false;
+
+	return std::ranges::any_of(shader_stage_info, [model](const ShaderStageInfo &stage) {
+		return model.starts_with(stage.model_prefix);
+	});
+}
+
+} // namespace xxmi::core
+
 // Index of the file names in the ShaderFixes directory:
 // shader creation skips file system probes for shaders with no replacement.
 
 
 namespace xxmi::core {
+
+// Tries the files that can replace a shader until one loads:
+// HLSL comes before assembly, and the cached binary of each before its text.
+// Both functions take whether to load HLSL, and return whether they did.
+template <typename LoadBinary, typename LoadText>
+bool LoadFirstShaderFix(LoadBinary load_binary, LoadText load_text)
+{
+	for (const bool hlsl : {true, false}) {
+		if (load_binary(hlsl) || load_text(hlsl))
+			return true;
+	}
+
+	return false;
+}
 
 // Every member takes `lock_`, a leaf lock: nothing else is acquired while it is held,
 // so callers may hold any other lock.
@@ -339,6 +372,47 @@ inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)
 	asm_text->insert(dcl_end, insert_str);
 
 	return true;
+}
+
+typedef std::set<std::string> ShaderRegexTemps;
+
+inline bool is_capture_name_char(const char c)
+{
+	return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+}
+
+inline void replacement_search_and_replace(std::string &str, const std::string *search, const std::string *replace)
+{
+	size_t pos;
+
+	for (pos = str.find(*search); pos != std::string::npos; pos = str.find(*search, pos + 1)) {
+		if (pos > 0 && (str[pos-1] == '$' || str[pos-1] == '\\'))
+			continue;
+
+		// $tmp1 is not the start of $tmp10, while ${tmp1} ends at its brace.
+		const size_t end = pos + search->length();
+		if (is_capture_name_char(search->back()) && end < str.size() && is_capture_name_char(str[end]))
+			continue;
+
+		str.replace(pos, search->length(), *replace);
+	}
+}
+
+inline void substitute_temp_regs(std::string &replacement, const ShaderRegexTemps *temp_regs, const unsigned dcl_temps)
+{
+	ShaderRegexTemps::const_iterator i;
+	unsigned tmp_reg = dcl_temps;
+	std::string search_str, repl_str;
+
+	for (i = temp_regs->begin(); i != temp_regs->end(); i++, tmp_reg++) {
+		repl_str = std::string("r") + std::to_string(tmp_reg);
+
+		search_str = std::string("$") + *i;
+		replacement_search_and_replace(replacement, &search_str, &repl_str);
+
+		search_str = std::string("${") + *i + std::string("}");
+		replacement_search_and_replace(replacement, &search_str, &repl_str);
+	}
 }
 
 }

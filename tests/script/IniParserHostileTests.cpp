@@ -14,6 +14,7 @@ using namespace xxmi;
 
 namespace {
 std::vector<std::wstring> warnings;
+std::vector<std::wstring> infos;
 
 // Policy stub: everything is a Settings section, values parse,
 // preamble is not a preamble, everything is a key line.
@@ -24,9 +25,194 @@ const IniParsePolicy policy = {
 	.is_regular_section = [](const wchar_t *s) { return std::wstring_view(s) == L"Settings"; },
 	.allow_lines_without_equals = [](const wchar_t *) { return false; },
 	.allow_duplicate_key = [](const wchar_t *, const wchar_t *) { return false; },
+	.get_deprecated_name = [](const wchar_t *, const wchar_t *, std::wstring *) { return false; },
 	.parse_preamble = [](std::wstring *, std::wstring *) { return true; },
+	.log_info = [](const std::wstring &message) { infos.push_back(message); },
 	.warn = [](const std::wstring &message) { warnings.push_back(message); },
 };
+
+// Runs the includes of d3dx.ini, where every recursive include finds `directory_files`.
+// mods\a.ini holds `nested`. Returns the files in load order.
+std::vector<std::wstring> LoadIncludes(const IniParsePolicy &xxmi_policy, const std::wstring &d3dx,
+		const std::vector<std::wstring> &directory_files = {}, const std::wstring &nested = L"")
+{
+	IniSections includes;
+	std::wistringstream root_ini(d3dx);
+	ParseIniStream(includes, root_ini, nullptr, xxmi_policy);
+
+	std::vector<std::wstring> loaded;
+	ParseIncludedIniFiles(includes,
+		[&](const std::wstring &filename) {
+			loaded.push_back(filename);
+			if (filename != L"mods\\a.ini")
+				return;
+
+			std::wistringstream nested_ini(nested);
+			ParseIniStream(includes, nested_ini, &filename, xxmi_policy);
+		},
+		[&](const std::wstring &, const auto &load_file) {
+			for (const std::wstring &file : directory_files)
+				load_file(file);
+		},
+		[](const std::wstring &) {}, [](const std::wstring &message) { warnings.push_back(message); });
+
+	return loaded;
+}
+
+void TestIncludeKeys(const IniParsePolicy &xxmi_policy)
+{
+	// Key names ignore case, and repeated include keys are not duplicates.
+	warnings.clear();
+	auto loaded = LoadIncludes(xxmi_policy,
+			L"[Include]\nInclude = mods\\a.ini\ninclude = mods\\b.ini\nInclude_Recursive = mods\n"
+			L"User_Config = user.ini\nexclude_recursive = DISABLED*\nexclude_recursive = old*\n",
+			{ L"mods\\c.ini" });
+	EXPECT_TRUE((loaded == std::vector<std::wstring>{ L"mods\\a.ini", L"mods\\b.ini", L"mods\\c.ini" }));
+	EXPECT_TRUE(warnings.empty());
+
+	// These two are only read from d3dx.ini.
+	loaded = LoadIncludes(xxmi_policy, L"[Include]\ninclude = mods\\a.ini\n", {},
+			L"[Include]\nuser_config = user.ini\nexclude_recursive = DISABLED*\n");
+	EXPECT_EQ(loaded.size(), static_cast<size_t>(1));
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
+	EXPECT_EQ(warnings[0], std::wstring(L"Ignored outside of the [Include] section in d3dx.ini: user_config=user.ini\n - [Include\\mods\\a.ini\\]\n"));
+}
+
+void TestRepeatedIncludes(const IniParsePolicy &xxmi_policy)
+{
+	// The first way to reach a file sets its place in the load order.
+	warnings.clear();
+	auto loaded = LoadIncludes(xxmi_policy,
+			L"[Include]\ninclude = mods\\b.ini\ninclude_recursive = mods\n",
+			{ L"mods\\a.ini", L"mods\\B.ini", L"mods\\c.ini" },
+			L"[Include]\ninclude = c.ini\ninclude = d.ini\n");
+	EXPECT_TRUE((loaded == std::vector<std::wstring>{ L"mods\\b.ini", L"mods\\a.ini", L"mods\\c.ini", L"mods\\d.ini" }));
+	EXPECT_TRUE(warnings.empty());
+
+	loaded = LoadIncludes(xxmi_policy,
+			L"[Include]\ninclude = mods\\b.ini\ninclude = Mods/b.ini\ninclude = .\\mods\\x\\..\\b.ini\ninclude = ..\\mods\\b.ini\n");
+	EXPECT_TRUE((loaded == std::vector<std::wstring>{ L"mods\\b.ini", L"..\\mods\\b.ini" }));
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
+}
+
+void TestIniInFolder()
+{
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\a\\X.ini", L"Mods"));
+
+	// Different ways to write the same folder:
+	EXPECT_TRUE(IsIniInFolder(L"mods\\X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods/X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\X.ini", L"mods/"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\X.ini", L"Mods\\"));
+	EXPECT_TRUE(IsIniInFolder(L"Mods\\X.ini", L".\\Mods"));
+	EXPECT_TRUE(IsIniInFolder(L".\\Mods\\X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"Other\\..\\Mods\\X.ini", L"Mods"));
+	EXPECT_TRUE(IsIniInFolder(L"X.ini", L"."));
+
+	EXPECT_FALSE(IsIniInFolder(L"ModsOld\\X.ini", L"Mods"));
+	EXPECT_FALSE(IsIniInFolder(L"Mods.ini", L"Mods"));
+	EXPECT_FALSE(IsIniInFolder(L"Other\\Mods\\X.ini", L"Mods"));
+	EXPECT_FALSE(IsIniInFolder(L"Mods\\X.ini", L"Mods\\a"));
+
+	// d3dx.ini has an empty path:
+	EXPECT_FALSE(IsIniInFolder(L"", L"Mods"));
+	EXPECT_FALSE(IsIniInFolder(L"", L"."));
+}
+
+void TestIncludedKeyWarnings(const IniParsePolicy &xxmi_policy)
+{
+	IniSections sections;
+	const std::wstring source = L"mods\\a.ini";
+	std::wistringstream d3dx(L"[Logging]\ncalls = 1\n");
+	std::wistringstream included(L"[Logging]\nDebug = 1\nlog_level = info\n");
+	ParseIniStream(sections, d3dx, nullptr, xxmi_policy);
+	ParseIniStream(sections, included, &source, xxmi_policy);
+
+	warnings.clear();
+	const auto warn = [](const std::wstring &message) { warnings.push_back(message); };
+	WarnOfIncludedKeys(sections, L"Logging", { L"calls", L"debug" }, warn);
+	WarnOfIncludedKeys(sections, L"System", { L"calls" }, warn);
+
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
+	EXPECT_EQ(warnings[0], std::wstring(L"Ignored in an included file, it only works in d3dx.ini: Debug = 1\n - [Logging] @ [mods\\a.ini]\n"));
+}
+
+IniSections ParseDeprecated(const IniParsePolicy &xxmi_policy, const std::wstring &ini, const std::wstring *source = nullptr)
+{
+	warnings.clear();
+	infos.clear();
+
+	IniSections sections;
+	std::wistringstream stream(ini);
+	ParseIniStream(sections, stream, source, xxmi_policy);
+
+	return sections;
+}
+
+void TestDeprecatedSections(const IniParsePolicy &xxmi_policy)
+{
+	// Nothing inside is checked: not a missing value, a line without =, a repeated key or a repeated section.
+	const std::wstring ini =
+		L"[Stereo]\nautomatic_mode = 0\nautomatic_mode = 1\nempty =\nnovalue\n"
+		L"[profile]\nComment = 3DMigoto\n"
+		L"[ConvergenceMap]\n"
+		L"[Stereo]\n"
+		L"[Hunting]\nhunting = 1\n";
+	auto sections = ParseDeprecated(xxmi_policy, ini);
+
+	EXPECT_TRUE(warnings.empty());
+	EXPECT_EQ(sections.size(), static_cast<size_t>(1));
+	EXPECT_EQ(sections.at(L"Hunting").kv_vec.size(), static_cast<size_t>(1));
+	EXPECT_TRUE((infos == std::vector<std::wstring>{
+			L"Ignored deprecated lines: [ConvergenceMap], [Profile], [Stereo] @ []\n" }));
+
+	// A mod file, where other sections get a namespace:
+	const std::wstring source = L"mods\\a.ini";
+	sections = ParseDeprecated(xxmi_policy, ini, &source);
+
+	EXPECT_TRUE(warnings.empty());
+	EXPECT_EQ(sections.size(), static_cast<size_t>(1));
+	EXPECT_TRUE((infos == std::vector<std::wstring>{
+			L"Ignored deprecated lines: [ConvergenceMap], [Profile], [Stereo] @ [mods\\a.ini]\n" }));
+
+	// Misspelt or longer names are not deprecated:
+	ParseDeprecated(xxmi_policy, L"[Stero]\n[ProfileOther]\n", &source);
+	EXPECT_TRUE((warnings == std::vector<std::wstring>{
+			L"Unknown section type\n - [Stero] @ [mods\\a.ini]\n",
+			L"Unknown section type\n - [ProfileOther] @ [mods\\a.ini]\n" }));
+	EXPECT_TRUE(infos.empty());
+}
+
+void TestDeprecatedKeys(const IniParsePolicy &xxmi_policy)
+{
+	const std::wstring source = L"mods\\a.ini";
+	const auto sections = ParseDeprecated(xxmi_policy,
+			L"[Rendering]\nFix_SV_Position = 1\nfix_InvTransform =\nfix_InvTransform = a\ncache_shaders = 1\n"
+			L"[TextureOverrideA]\nhash = 1\nif $a\n\tpost separation = 0\n\tdraw = 3, 0\nendif\nStereoMode = 2\n"
+			L"[TextureOverrideB]\nStereoMode = 1\n"
+			L"[KeyA]\nkey = a\nconvergence = 1\n", &source);
+
+	EXPECT_TRUE(warnings.empty());
+	EXPECT_TRUE((infos == std::vector<std::wstring>{
+			L"Ignored deprecated lines: [Key] convergence, [Rendering] fix_InvTransform, [Rendering] fix_sv_position, "
+			L"[TextureOverride] StereoMode, [command list] separation @ [mods\\a.ini]\n" }));
+
+	// The lines around them stay:
+	EXPECT_EQ(sections.at(L"Rendering").kv_map.size(), static_cast<size_t>(1));
+	const IniSectionVector &commands = sections.at(L"TextureOverride\\mods\\a.ini\\A").kv_vec;
+	EXPECT_EQ(commands.size(), static_cast<size_t>(4));
+	EXPECT_EQ(commands[2].first, std::wstring(L"draw"));
+	EXPECT_EQ(sections.at(L"Key\\mods\\a.ini\\A").kv_vec.size(), static_cast<size_t>(1));
+
+	// The names count only as a key of their own section:
+	std::wstring name;
+	EXPECT_FALSE(get_deprecated_name(L"Input", L"input", &name));
+	EXPECT_FALSE(get_deprecated_name(L"CommandListA", L"StereoMode", &name));
+	EXPECT_FALSE(get_deprecated_name(L"CommandListA", L"separations", &name));
+	EXPECT_FALSE(get_deprecated_name(L"CommandListA", L"$separation", &name));
+	EXPECT_FALSE(get_deprecated_name(L"Rendering", nullptr, &name));
+}
 }
 
 int main()
@@ -139,6 +325,7 @@ int main()
 	xxmi_policy.is_regular_section = IsRegularSection;
 	xxmi_policy.allow_lines_without_equals = DoesSectionAllowLinesWithoutEquals;
 	xxmi_policy.allow_duplicate_key = whitelisted_duplicate_key;
+	xxmi_policy.get_deprecated_name = get_deprecated_name;
 
 	warnings.clear();
 	IniSections xxmi_sections;
@@ -167,8 +354,13 @@ int main()
 	EXPECT_EQ(warnings[1], std::wstring(L"Unknown section type\n - [NotASection] @ [mods\\test.ini]\n"));
 	EXPECT_EQ(std::wstring(SectionPrefix(L"shaderregexTest")), std::wstring(L"ShaderRegex"));
 	EXPECT_TRUE(SectionPrefix(L"Present") == nullptr);
-	EXPECT_TRUE(DoesSectionAllowLinesWithoutEquals(L"Profile"));
-	EXPECT_TRUE(!IsRegularSection(L"ProfileOther"));
+	EXPECT_TRUE(DoesSectionAllowLinesWithoutEquals(L"ShaderRegexTest"));
+	EXPECT_TRUE(!DoesSectionAllowLinesWithoutEquals(L"Profile"));
+	EXPECT_TRUE(IsRegularSection(L"Loader"));
+	EXPECT_TRUE(!IsRegularSection(L"LoaderOther"));
+	for (const wchar_t *unused : { L"Profile", L"Stereo", L"ConvergenceMap" })
+		EXPECT_TRUE(!IsRegularSection(unused));
+
 	const std::wstring key_prefix = L"Key";
 	EXPECT_EQ(prefix_upper_bound(xxmi_sections, key_prefix)->first, std::wstring(L"NotASection"));
 	std::wstring directory;
@@ -212,14 +404,14 @@ int main()
 				ParseIniStream(includes, nested, &filename, xxmi_policy);
 			}
 		},
-		[&](const std::wstring &directory) { loaded.push_back(directory); },
+		[&](const std::wstring &directory, const auto &) { loaded.push_back(directory); },
 		[](const std::wstring &) {}, [](const std::wstring &message) { warnings.push_back(message); });
 	EXPECT_EQ(loaded.size(), static_cast<size_t>(3));
 	EXPECT_EQ(loaded[0], std::wstring(L"mods\\a.ini"));
 	EXPECT_EQ(loaded[1], std::wstring(L"folders"));
 	EXPECT_EQ(loaded[2], std::wstring(L"mods\\b.ini"));
 	EXPECT_EQ(includes.size(), static_cast<size_t>(1));
-	EXPECT_EQ(warnings.size(), static_cast<size_t>(2)); // duplicate key and repeated file
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
 	EXPECT_EQ(warnings.back(), std::wstring(L"File included multiple times: mods\\b.ini\n - [Include\\mods\\a.ini\\]\n"));
 
 	// Files sort before directories, with case-insensitive order within each group.
@@ -245,6 +437,13 @@ int main()
 	EXPECT_EQ(loaded[1], std::wstring(L"mods\\b.ini"));
 	EXPECT_EQ(loaded[2], std::wstring(L"mods\\B\\nested.ini"));
 	EXPECT_EQ(loaded[3], std::wstring(L"mods\\c\\nested.ini"));
+
+	TestIncludeKeys(xxmi_policy);
+	TestRepeatedIncludes(xxmi_policy);
+	TestIniInFolder();
+	TestIncludedKeyWarnings(xxmi_policy);
+	TestDeprecatedSections(xxmi_policy);
+	TestDeprecatedKeys(xxmi_policy);
 
 	return 0;
 }

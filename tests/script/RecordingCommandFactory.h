@@ -48,6 +48,7 @@ public:
 
 	std::vector<xxmi::PlaySoundSpec> sound_plays;
 	std::vector<xxmi::StopSoundSpec> sound_stops;
+	std::vector<xxmi::SetSoundPropertySpec> sound_settings;
 	int else_placeholders = 0;
 
 	std::vector<std::wstring> overlay_sections;
@@ -183,6 +184,12 @@ public:
 	std::unique_ptr<xxmi::ScriptCommand> CreateStopSound(xxmi::StopSoundSpec &&spec) override
 	{
 		sound_stops.push_back(std::move(spec));
+		return std::make_unique<NoopCommand>();
+	}
+
+	std::unique_ptr<xxmi::ScriptCommand> CreateSetSoundProperty(xxmi::SetSoundPropertySpec &&spec) override
+	{
+		sound_settings.push_back(std::move(spec));
 		return std::make_unique<NoopCommand>();
 	}
 

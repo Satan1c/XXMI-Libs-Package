@@ -68,11 +68,11 @@ bool Override::MatchesCurrent()
 	return true;
 }
 
-void Override::Activate(const bool override_has_deactivate_condition)
+bool Override::Activate(const bool override_has_deactivate_condition, const CommandRun &run)
 {
 	if (ConditionBlocks()) {
 		LogInfoMessage("Skipping override activation: condition not met\n");
-		return;
+		return false;
 	}
 
 	LogInfoMessage("User key activation -->\n");
@@ -95,8 +95,10 @@ void Override::Activate(const bool override_has_deactivate_condition)
 		// type=activate or type=cycle that don't have an explicit deactivate.
 		// We run their post lists after the upcoming UpdateTransitions(),
 		// so that they can see the newly set values
-		pending_post_command_lists.push_back({&deactivate_command_list, &pre_skips});
+		pending_post_command_lists.push_back({&deactivate_command_list, &pre_skips, run});
 	}
+
+	return true;
 }
 
 void Override::Deactivate()
@@ -129,7 +131,7 @@ void Override::Toggle()
 
 	if (active)
 		return Deactivate();
-	return Activate(true);
+	Activate(true);
 }
 
 }
@@ -376,6 +378,19 @@ static void update_var_transitions(std::map<ScriptVariable*, OverrideTransitionP
 	LogDebugMessage("\n");
 }
 
+static void run_pending_post_lists()
+{
+	const KeyCommandScope scope;
+
+	auto runs = std::exchange(pending_post_command_lists, {});
+	for (PendingPostRun &pending : runs) {
+		// Ends with this list, not with the last one:
+		const PendingPostRun run = std::move(pending);
+
+		RunOverrideProgram(*run.program, true, *run.pre_skips);
+	}
+}
+
 void OverrideTransition::UpdateTransitions()
 {
 	const std::uint64_t now = MonotonicMs();
@@ -388,9 +403,12 @@ void OverrideTransition::UpdateTransitions()
 
 	// Run any post command lists from type=activate / cycle now,
 	// so that they can see the first frame of the updated value:
-	for (const auto &run : pending_post_command_lists)
-		RunOverrideProgram(*run.program, true, *run.pre_skips);
-	pending_post_command_lists.clear();
+	run_pending_post_lists();
+
+	// A post list that dumps dispatches input, which can activate more keys.
+	// Their post lists cannot wait for the next frame: a config reload before it frees the keys.
+	if (!pending_post_command_lists.empty())
+		UpdateTransitions();
 }
 
 void OverrideTransition::Stop()
@@ -408,10 +426,7 @@ void KeyOverride::DownEvent()
 	if (type == KeyOverrideType::TOGGLE)
 		return Toggle();
 
-	if (type == KeyOverrideType::HOLD && !active)
-		return Activate(true);
-
-	return Activate(false);
+	Activate(type == KeyOverrideType::HOLD && !active, command_run);
 }
 
 void KeyOverride::UpEvent()
@@ -433,9 +448,10 @@ void KeyOverrideCycle::UpdateCurrent()
 		return;
 
 	// The current preset doesn't match reality - we've got out of sync.
-	// Search for any other presets that do match:
+	// Search for any other presets that do match.
+	// One that only has a Run always matches, which says nothing about where the cycle is:
 	for (unsigned i = 0; i < presets.size(); i++) {
-		if (static_cast<int>(i) != current && presets[i].MatchesCurrent()) {
+		if (static_cast<int>(i) != current && presets[i].SetsValues() && presets[i].MatchesCurrent()) {
 			LogInfoMessage("Resynced key cycle: %i -> %i\n", current, i);
 			current = static_cast<int>(i);
 			return;
@@ -443,7 +459,7 @@ void KeyOverrideCycle::UpdateCurrent()
 	}
 }
 
-void KeyOverrideCycle::DownEvent()
+void KeyOverrideCycle::Step(const int direction)
 {
 	if (presets.empty())
 		return;
@@ -451,36 +467,41 @@ void KeyOverrideCycle::DownEvent()
 	if (smart)
 		UpdateCurrent();
 
-	if (current == -1)
-		current = 0;
-	else if (wrap)
-		current = static_cast<int>((current + 1) % presets.size());
-	else if (static_cast<unsigned>(current) < presets.size() - 1)
-		current++;
-	else
-		return;
+	const int count = static_cast<int>(presets.size());
+	int next = current == -1 && direction < 0 ? count : current;
+	const ExpressionNode *blocked_by = nullptr;
 
-	presets[current].Activate(false);
+	for (int tried = 0; tried < count; tried++) {
+		next += direction;
+		if (wrap)
+			next = (next + count) % count;
+		else if (next < 0 || next >= count)
+			return;
+
+		KeyOverride &preset = presets[next];
+
+		// Values that share a condition get one answer per press:
+		// asking again could pass one with random() in it.
+		if (preset.is_conditional && preset.condition.get() == blocked_by)
+			continue;
+
+		if (preset.Activate(false, command_run)) {
+			current = next;
+			return;
+		}
+
+		blocked_by = preset.condition.get();
+	}
+}
+
+void KeyOverrideCycle::DownEvent()
+{
+	Step(1);
 }
 
 void KeyOverrideCycle::BackEvent()
 {
-	if (presets.empty())
-		return;
-
-	if (smart)
-		UpdateCurrent();
-
-	if (current == -1)
-		current = static_cast<int>(presets.size()) - 1;
-	else if (wrap)
-		current = static_cast<int>(current ? current : presets.size()) - 1;
-	else if (current > 0)
-		current--;
-	else
-		return;
-
-	presets[current].Activate(false);
+	Step(-1);
 }
 
 void KeyOverrideCycleBack::DownEvent()

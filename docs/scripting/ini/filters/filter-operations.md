@@ -12,6 +12,10 @@ Turns `FilterFoo` into a proxy to `FilterBar`.
 
 While proxy mode is active, operations using `FilterFoo` resolve to the referenced filter `FilterBar`.
 
+The target is taken at the moment the line runs, and the line runs in the `pre` list only. If `FilterBar` is a proxy itself at that moment, `FilterFoo` takes its target instead. If `FilterBar` was not a proxy at that moment and becomes one later, `FilterFoo` follows it. A reference that would point a filter to itself is ignored, with the notice `Ignoring cyclic filter reference`.
+
+`ref` is the default, so `FilterFoo = FilterBar` does the same. `copy` and `copy_desc` are not supported for filters: the line gives a warning and is ignored.
+
 ```ini
 [FilterFoo]
 

@@ -4,11 +4,14 @@
 #include "Graphics/DirectX11/Resources/D3D11ReadbackRing.h"
 
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <optional>
+#include <vector>
 
 // store_async = $var or $Pool[$a:$b], source, offset:
 // each run writes the newest finished copy to the target and records the next copy, without waiting for the GPU.
+// Every device has its own copies: when two of them deliver, the target keeps the value of the last run that did.
 class StoreAsyncCommand : public StoreCommandBase {
 public:
 	void run(xxmi::ExecutionContext &execution_context) override;
@@ -32,19 +35,20 @@ private:
 	bool ResolveTarget(CommandListState *state, float *index, unsigned *count);
 	void WriteTarget(CommandListState *state, float index, unsigned element, float value);
 
-	// These run under ring_mutex, so they return their warning instead of logging it.
-	std::optional<Warning> WriteFinishedCopy(CommandListState *state);
-	std::optional<Warning> RecordCopy(CommandListState *state);
+	std::shared_ptr<D3D11ReadbackRing> GetRing(CommandListState *state);
+
+	std::optional<Warning> WriteFinishedCopy(CommandListState *state, D3D11ReadbackRing &ring);
+	std::optional<Warning> RecordCopy(CommandListState *state, D3D11ReadbackRing &ring);
 	std::optional<Warning> GetSourceBuffer(CommandListState *state, Microsoft::WRL::ComPtr<ID3D11Buffer> *buffer);
-	Warning DropRing(HRESULT hr);
+	static Warning DropRing(D3D11ReadbackRing &ring, HRESULT hr);
 
 	void WarnOnce(const Warning &warning);
 
-	// Guards ring and finished: a game has to serialise its calls on one immediate context,
-	// but two devices can run this line on two threads at once. run() only tries to lock, so it never waits.
-	std::mutex ring_mutex;
-	D3D11ReadbackRing ring;
-	Readback finished; // Kept between runs, so that a run does not allocate
+	// One ring per immediate context that has run this line.
+	// The rings need no lock, because a game has to serialise its calls on one immediate context,
+	// but two devices can add theirs on two threads at once.
+	std::mutex rings_mutex;
+	std::vector<std::shared_ptr<D3D11ReadbackRing>> rings;
 
 	// Deferred contexts run the same command on other threads:
 	std::atomic<unsigned> warned_problems = 0;

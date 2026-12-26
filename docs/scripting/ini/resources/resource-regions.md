@@ -19,6 +19,8 @@ ResourceBar = copy vs-cb0
 
 Both operations use the region currently configured for `vs-cb0`, rather than the entire underlying constant buffer.
 
+A `ref` from one slot to another slot passes on the range, so binding the slot back restores the original region. An explicit `->Region` replaces it. A region that reaches past the end of the source is cut to the data that exists. If no data is left, nothing is copied and a warning is shown.
+
 The `->Offset` attribute can be used to retrieve the absolute byte offset of the currently configured region.
 
 See [Resource Metadata → `Offset`](resource-metadata.md#offset) for details.

@@ -19,6 +19,31 @@ using xxmi::GetIniEnumClass;
 using xxmi::IniSectionVector;
 using xxmi::get_section_namespace;
 
+// A condition that fails to parse is always false:
+// without a condition, the key or preset would run every time.
+static xxmi::ExpressionNodePtr ParseConditionOrNever(const LPCWSTR section, const wstring &text, const wstring &ini_namespace)
+{
+	xxmi::ExpressionNodePtr condition;
+	wstring lower = text;
+
+	// Expressions are case insensitive:
+	std::transform(lower.begin(), lower.end(), lower.begin(), ::towlower);
+
+	if (xxmi::ParseOverrideCondition(xxmi::d3d11::GetD3D11ParseEnvironment(), lower, &ini_namespace, &condition))
+		return condition;
+
+	LogOverlayW(LOG_WARNING, L"Invalid condition = \"%ls\", so it never runs\n - [%ls] @ [%ls]\n", text.c_str(), section, ini_namespace.c_str());
+	return std::make_shared<xxmi::ConstantNode>(0.0f);
+}
+
+static wstring ReadSettingOfAnyLength(const LPCWSTR section, const LPCWSTR key)
+{
+	std::string setting;
+
+	GetIniStringAndLog(section, key, nullptr, &setting);
+	return utf8_to_wstring(setting);
+}
+
 void ParseOverrideSection(Override &preset, const LPCWSTR section)
 {
 	IniSectionVector *section_vec = nullptr;
@@ -26,7 +51,6 @@ void ParseOverrideSection(Override &preset, const LPCWSTR section)
 	CommandListVariable *var = nullptr;
 	OverrideParam param;
 	float val;
-	wchar_t buf[MAX_PATH];
 	wstring ini_namespace;
 
 	get_section_namespace(section, &ini_namespace);
@@ -62,16 +86,10 @@ void ParseOverrideSection(Override &preset, const LPCWSTR section)
 	preset.transition_type = GetIniEnumClass(section, L"transition_type", TransitionType::LINEAR, nullptr, TransitionTypeNames);
 	preset.release_transition_type = GetIniEnumClass(section, L"release_transition_type", TransitionType::LINEAR, nullptr, TransitionTypeNames);
 
-	if (GetIniStringAndLog(section, L"condition", 0, buf, MAX_PATH)) {
-		wstring sbuf(buf);
-		// Expressions are case insensitive:
-		std::transform(sbuf.begin(), sbuf.end(), sbuf.begin(), ::towlower);
-
-		if (!xxmi::ParseOverrideCondition(xxmi::d3d11::GetD3D11ParseEnvironment(), sbuf, &ini_namespace, &preset.condition)) {
-			LogOverlayW(LOG_WARNING, L"Invalid condition = \"%ls\"\n - [%ls] @ [%ls]\n", buf, section, ini_namespace.c_str());
-		} else {
-			preset.is_conditional = true;
-		}
+	const wstring condition = ReadSettingOfAnyLength(section, L"condition");
+	if (!condition.empty()) {
+		preset.condition = ParseConditionOrNever(section, condition, ini_namespace);
+		preset.is_conditional = true;
 	}
 
 	// The keys/presets sections have too much conflicting syntax to be
@@ -82,12 +100,11 @@ void ParseOverrideSection(Override &preset, const LPCWSTR section)
 	// subset of the command list syntax it does not itself make it any
 	// harder to turn the entire section into a command list if we wanted
 	// to in the future, provided we can deal with the other problems.
-	if (GetIniStringAndLog(section, L"run", nullptr, buf, MAX_PATH)) {
-		const wstring sbuf(buf);
-
-		if (!xxmi::ParseRunCommandListCommand(section, L"run", sbuf, &ini_namespace,
+	const wstring run = ReadSettingOfAnyLength(section, L"run");
+	if (!run.empty()) {
+		if (!xxmi::ParseRunCommandListCommand(section, L"run", run, &ini_namespace,
 				{nullptr, nullptr, &preset.activate_command_list, &preset.deactivate_command_list}, xxmi::d3d11::GetD3D11ParseEnvironment()))
-			LogOverlayW(LOG_WARNING, L"Invalid run=\"%ls\"\n - [%ls] @ [%ls]\n", sbuf.c_str(), section, ini_namespace.c_str());
+			LogOverlayW(LOG_WARNING, L"Invalid run=\"%ls\"\n - [%ls] @ [%ls]\n", run.c_str(), section, ini_namespace.c_str());
 	}
 }
 
@@ -119,7 +136,7 @@ struct KeyOverrideCycleParam
 		t1 = ptr;
 
 		// Scan until the next comma or end of string:
-		for (; *ptr && *ptr != ','; ptr++) {}
+		ptr = xxmi::FindListItemEnd(ptr);
 
 		// Scan backwards over any trailing whitespace in this entry:
 		for (t2 = ptr - 1; t2 >= t1 && *t2 == ' '; t2--) {}
@@ -192,7 +209,6 @@ struct KeyOverrideCycleParam
 
 	bool as_expression(const LPCWSTR section, xxmi::ExpressionNodePtr *expression) const
 	{
-		wstring scur = wide();
 		wstring ini_namespace;
 
 		if (cur.empty()) {
@@ -202,14 +218,7 @@ struct KeyOverrideCycleParam
 
 		get_section_namespace(section, &ini_namespace);
 
-		// Expressions are case insensitive:
-		std::transform(scur.begin(), scur.end(), scur.begin(), ::towlower);
-
-		if (!xxmi::ParseOverrideCondition(xxmi::d3d11::GetD3D11ParseEnvironment(), scur, &ini_namespace, expression)) {
-			LogOverlayW(LOG_WARNING, L"Invalid condition=\"%ls\"\n - [%ls] @ [%ls]\n", wide().c_str(), section, ini_namespace.c_str());
-			return false;
-		}
-
+		*expression = ParseConditionOrNever(section, wide(), ini_namespace);
 		return true;
 	}
 
@@ -246,9 +255,8 @@ void ParseKeyOverrideCycleSection(KeyOverrideCycle &cycle, const LPCWSTR section
 	wchar_t buf[8];
 	OverrideParams params;
 	OverrideVars vars;
-	bool is_conditional;
+	bool is_conditional = false;
 	xxmi::ExpressionNodePtr condition_expression;
-	CommandList activate_command_list, deactivate_command_list;
 	IniSectionVector *section_vec = nullptr;
 	IniSectionVector::iterator entry;
 	CommandListVariable *var = nullptr;
@@ -297,7 +305,8 @@ void ParseKeyOverrideCycleSection(KeyOverrideCycle &cycle, const LPCWSTR section
 		not_done = release_transition.next() || not_done;
 		not_done = transition_type.next() || not_done;
 		not_done = release_transition_type.next() || not_done;
-		not_done = condition.next() || not_done;
+		const bool new_condition = condition.next();
+		not_done = new_condition || not_done;
 		not_done = run.next() || not_done;
 
 		if (!not_done)
@@ -322,7 +331,13 @@ void ParseKeyOverrideCycleSection(KeyOverrideCycle &cycle, const LPCWSTR section
 			}
 		}
 
-		is_conditional = condition.as_expression(section, &condition_expression);
+		// The last condition repeats for the values after it.
+		// They share its expression, which tells the cycle that it is one condition:
+		if (new_condition)
+			is_conditional = condition.as_expression(section, &condition_expression);
+
+		// New for each value, or a value would also run the lists of the values before it:
+		CommandList activate_command_list, deactivate_command_list;
 		run.as_run_command(section, &activate_command_list, &deactivate_command_list);
 
 		transition.log(L"transition");

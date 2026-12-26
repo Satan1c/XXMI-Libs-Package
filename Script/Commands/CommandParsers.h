@@ -51,6 +51,12 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 		ScriptProgram *command_list, ScriptProgram *pre_command_list, const std::wstring *ini_namespace,
 		ParseEnvironment &environment, const CompoundAssignment *compound = nullptr);
 
+// SoundFoo->volume = <expression>, with the names an expression reads the properties by.
+// False when the key names no sound property, or, with a warning, one that can only be read.
+bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,
+		const CompoundAssignment *compound = nullptr);
+
 // $x += 1, x0 *= 2, $PoolFoo[$i] |= 4 and every other binary operator.
 CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val,
 		const std::wstring *raw_line, ScriptProgram *command_list, ScriptProgram *pre_command_list,
@@ -247,10 +253,10 @@ namespace xxmi {
 struct ExplicitCommandListSection;
 
 // The explicit command list a name refers to, spelled in the ini namespace or outside it;
-// null when there is none.
+// null when there is none; matched_key, when given, receives the section name that found it.
 // The name is lowered here because key and preset lines reach the parser as written.
 ExplicitCommandListSection *FindExplicitCommandList(ParseEnvironment &environment, const std::wstring &name,
-		const std::wstring *ini_namespace);
+		const std::wstring *ini_namespace, std::wstring *matched_key = nullptr);
 
 // "run = CommandListFoo" or "run = BuiltInCommandListFoo"; false when no such command list exists.
 bool ParseRunCommandListCommand(const wchar_t *section, const wchar_t *key, const std::wstring &value,

@@ -5,6 +5,7 @@
 #include "Graphics/DirectX11/Commands/CommandList.h"
 #include "Core/Values.h"
 #include "Core/Expressions/Expressions.h"
+#include "Core/ResourceRegions.h"
 #include <DDSTextureLoader.h>
 #include <algorithm>
 #include <cfloat>
@@ -104,29 +105,50 @@ static void ResolveMSAA(ID3D11Resource *dst_resource, ID3D11Resource *src_resour
 	}
 }
 
-static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource *src_resource,
-		const CommandListState *state, UINT src_stride, UINT *src_offset,
-		UINT buf_src_size, UINT buf_dst_size)
+// All zero for a texture, which has no bytes that a region could select.
+static D3D11_BUFFER_DESC GetBufferDesc(ID3D11Resource *resource)
+{
+	D3D11_RESOURCE_DIMENSION dimension;
+	D3D11_BUFFER_DESC desc = {};
+
+	resource->GetType(&dimension);
+	if (dimension == D3D11_RESOURCE_DIMENSION_BUFFER)
+		static_cast<ID3D11Buffer*>(resource)->GetDesc(&desc);
+
+	return desc;
+}
+
+static UINT GetStructureStride(const D3D11_BUFFER_DESC &desc)
+{
+	return desc.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED ? desc.StructureByteStride : 0;
+}
+
+// False when the region has no data in the source, so nothing was copied.
+static bool SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource *src_resource,
+		const CommandListState *state, UINT *src_offset, UINT size)
 {
 	// Copy a byte range from the source buffer into the destination, starting at destination offset 0.
 	// This also handles buffer conversions that require a region copy,
 	// including constant-buffer size and alignment constraints.
 	D3D11_BOX src_box;
 
-	// D3D11_BOX::right is an exclusive end offset, whereas buf_dst_size is a byte count.
-	// Calculate the requested end and clamp it to the source buffer's total size,
-	// so the copy does not extend beyond the source.
-	const UINT available_size = buf_src_size - *src_offset;
-	const UINT copy_size = std::min(buf_dst_size, available_size);
-	src_box.left = *src_offset;
-	src_box.right = *src_offset + copy_size;
+	const D3D11_BUFFER_DESC src_desc = GetBufferDesc(src_resource);
+	const D3D11_BUFFER_DESC dst_desc = GetBufferDesc(dst_resource);
+	const UINT dst_stride = GetStructureStride(dst_desc);
+	const UINT stride = dst_stride ? dst_stride : GetStructureStride(src_desc);
 
-	if (src_stride) {
-		// The copied byte range must contain whole elements when copying into a structured buffer.
-		// Round the end down to the nearest stride boundary.
-		src_box.right = (src_box.right - src_box.left) / src_stride * src_stride + src_box.left;
-	}
+	xxmi::CacheCopyRange range;
+	const bool has_data = xxmi::clamp_region_copy(src_desc.ByteWidth, dst_desc.ByteWidth, stride, *src_offset, size, &range);
 
+	// We have effectively removed the offset during the region copy,
+	// so set it to 0 to make sure nothing will try to use it again elsewhere:
+	*src_offset = 0;
+
+	if (!has_data)
+		return false;
+
+	src_box.left = static_cast<UINT>(range.offset);
+	src_box.right = static_cast<UINT>(range.offset + range.size);
 	src_box.top = 0;
 	src_box.bottom = 1;
 	src_box.front = 0;
@@ -134,9 +156,7 @@ static void SpecialCopyBufferRegion(ID3D11Resource *dst_resource,ID3D11Resource 
 
 	state->mOrigContext1->CopySubresourceRegion(dst_resource, 0, 0, 0, 0, src_resource, 0, &src_box);
 
-	// We have effectively removed the offset during the region copy,
-	// so set it to 0 to make sure nothing will try to use it again elsewhere:
-	*src_offset = 0;
+	return true;
 }
 
 ResourceCopyOperation::ResourceCopyOperation() :
@@ -275,6 +295,9 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 	if (!PrepareDestination(state, dst_target, &src_info, &cache))
 		return;
 
+	const bool is_reference = !(options & ResourceCopyOptions::COPY_MASK);
+	const xxmi::ConstantBufferWindow bound_window = is_reference ? constant_buffer_window(src_info) : xxmi::ConstantBufferWindow();
+
 	FillInMissingInfo(src.spec.type, src_info.resource, &src_info);
 
 	if (G->analysis.analyse_frame)
@@ -284,6 +307,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 	// The resource, the view and the size are its own;
 	// the rest is taken from the source, once the stage below has refined it:
 	ResourceCopyInfo dst_info;
+	dst_info.size = bound_window.size;
 	bool have_destination = true;
 
 	// Region(offset, size) is a byte offset and a byte count.
@@ -294,7 +318,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 		dst_info.size = xxmi::uint_from_float(src.member_args[1].GetValue(state));
 	}
 
-	if (options & ResourceCopyOptions::COPY_MASK)
+	if (!is_reference)
 		have_destination = CopyToCachedResource(state, dst_target, &src_info, cache, &dst_info);
 	else
 		ReferenceSource(state, dst_target, &src_info, cache, &dst_info);
@@ -340,10 +364,10 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	cache->pool = &custom_resource->resource_pool;
 	cache->view = &custom_resource->view;
 
-	if (!WithinCopyBudget(state, custom_resource))
-		return false;
+	const UINT source_stride = stride_of_source(src.spec.type, *src_info);
 
-	custom_resource->OverrideOutOfBandInfo(&src_info->format, &src_info->stride);
+	if (!PrepareCustomDestination(state, custom_resource, src_info))
+		return false;
 
 	// Recorded for ->SourceStride:
 	// the stride the data was written with, rather than the destination's own.
@@ -351,11 +375,20 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	// so that a chain of copies still reports the stride it started out with:
 	if (src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE) {
 		const CustomResource* src_custom_resource = src.spec.pool_match ? src_info->custom_source : src.GetCustomResource(state);
-		custom_resource->source_stride = src_custom_resource->source_stride > 0 ? src_custom_resource->source_stride : src_info->stride;
+		custom_resource->source_stride = src_custom_resource->source_stride > 0 ? src_custom_resource->source_stride : source_stride;
 	} else {
-		custom_resource->source_stride = src_info->stride;
+		custom_resource->source_stride = source_stride;
 	}
 
+	return true;
+}
+
+bool ResourceCopyOperation::PrepareCustomDestination(CommandListState* state, CustomResource* custom_resource, ResourceCopyInfo* src_info)
+{
+	if (!WithinCopyBudget(state, custom_resource))
+		return false;
+
+	custom_resource->OverrideOutOfBandInfo(&src_info->format, &src_info->stride);
 	return true;
 }
 
@@ -441,14 +474,19 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 		COMMAND_LIST_LOG(state, "  performing region copy (src_stride=%d src_offset=%d src_size=%d dst_size=%d)\n",
 			src_info->stride, src_info->offset, src_info->size, dst_info->size);
 		Profiling::buffer_region_copies++;
+
+		// A reference to a region keeps the size of that region, and an explicit region replaces it:
+		UINT copy_size = dst_info->size;
+		if (src.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE_REGION)
+			copy_size = std::min(copy_size, src_info->size);
+
 		if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size, 0);
+			cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, copy_size, 0);
 		// Clears src_info's offset:
 		// the region lands at the start of the destination,
 		// so nothing downstream may apply it a second time.
-		SpecialCopyBufferRegion(dst_info->resource, src_info->resource,
-				state, src_info->stride, &src_info->offset,
-				src_info->size, dst_info->size);
+		if (!SpecialCopyBufferRegion(dst_info->resource, src_info->resource, state, &src_info->offset, copy_size))
+			WarnNothingToCopy(state);
 	} else {
 		COMMAND_LIST_LOG(state, "  performing full copy (src_stride=%d src_offset=%d src_size=%d)\n",
 			src_info->stride, src_info->offset, src_info->size);
@@ -461,6 +499,13 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 	return true;
 }
 
+// Points the hash data of a custom resource at the part of the source it refers to.
+void ResourceCopyOperation::SetRefHandleInfo(CustomResource* custom_resource, const ResourceCopyInfo& src_info, UINT size)
+{
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
+		custom_resource->SetHandleInfo(src_info.resource, src_info.offset, size, src_info.offset);
+}
+
 // A "ref" copy binds the source resource itself.
 // Nothing is copied and no resource is created.
 // At most it needs a view of the kind the destination's slot takes,
@@ -471,9 +516,8 @@ void ResourceCopyOperation::ReferenceSource(CommandListState* state, ResourceCop
 		src_info->stride, src_info->offset, src_info->size, dst_info->size);
 	Profiling::resource_reference_copies++;
 
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-		cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size ? dst_info->size : src_info->size,
-				src_info->offset);
+	if (cache.custom_resource)
+		SetRefHandleInfo(cache.custom_resource, *src_info, dst_info->size ? dst_info->size : src_info->size);
 
 	dst_info->resource = src_info->resource;
 	dst_info->view = UsableRefView(&dst_target, state, src_info->view, dst_info->resource);
@@ -510,13 +554,14 @@ void ResourceCopyOperation::BindCopyResult(CommandListState* state, ResourceCopy
 	// For `ref` copy to DST ConstantBuffer with `->Region` specified for SRC, we should use SetConstantBuffers1.
 	//   `cs-cb0 = ref vs-cb0->Region($offset, $size)`
 	// 
-	// Here we ensure that SetConstantBuffers1 is never called for non-ref copies to CB.
+	// A plain `ref` passes on the window its source shows.
+	// Without one the buffer is bound whole, so an offset that is left over is dropped:
 	if (dst_target.spec.type == ResourceCopyTargetType::CONSTANT_BUFFER
 		&& src.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE_REGION
-		&& !(options & ResourceCopyOptions::COPY_MASK))
+		&& !(options & ResourceCopyOptions::COPY_MASK)
+		&& !dst_info->size)
 	{
 		dst_info->offset = 0;
-		dst_info->size = 0;
 	}
 
 	SetOrDeferResource(state, dst_target, *dst_info);
@@ -547,18 +592,30 @@ void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const Re
 	}
 }
 
-void ResourceCopyOperation::WarnReadOnlyThis() const
+void ResourceCopyOperation::WarnNothingToCopy(CommandListState* state)
+{
+	COMMAND_LIST_LOG(state, "  the region has no data in the source buffer, nothing copied\n");
+
+	if (warned_nothing_to_copy.exchange(true))
+		return;
+
+	const wstring &line = log_line ? *log_line : ini_line;
+	LogOverlayW(LOG_WARNING, L"The region to copy has no data in the source buffer, so nothing is copied\n - [%ls]\n", line.c_str());
+}
+
+void ResourceCopyOperation::WarnReadOnlyThis(const CommandListState* state) const
 {
 	if (warned_read_only_this.exchange(true))
 		return;
 
-	LogOverlayW(LOG_WARNING, L"\"this\" is a src- slot here, which is read-only, so the assignment does nothing\n - [%ls]\n", ini_line.c_str());
+	const wchar_t* target = state->this_target ? L"a src- slot" : L"the target of a clear call";
+	LogOverlayW(LOG_WARNING, L"\"this\" is %ls here, which is read-only, so the assignment does nothing\n - [%ls]\n", target, ini_line.c_str());
 }
 
 void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const
 {
 	if (dst_target.IsReadOnlyThis(state))
-		WarnReadOnlyThis();
+		WarnReadOnlyThis(state);
 
 	if (!deferred) {
 		dst_target.SetResource(state, binding);
@@ -1793,6 +1850,14 @@ ID3D11View* ClearViewCommand::create_best_view(ID3D11Resource *resource, Command
 	return nullptr;
 }
 
+void ClearViewCommand::WarnNotClearable() const
+{
+	if (warned_not_clearable.exchange(true))
+		return;
+
+	LogOverlayW(LOG_WARNING, L"Nothing is cleared: the target has no render target, depth stencil or unordered access view\n - [%ls]\n", ini_line.c_str());
+}
+
 void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *state) const
 {
 	ID3D11RenderTargetView *rtv = nullptr;
@@ -1820,10 +1885,8 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 
 		if (!clear_depth && !clear_stencil)
 			flags = static_cast<D3D11_CLEAR_FLAG>(D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL);
-		else if (clear_depth)
-			flags = D3D11_CLEAR_DEPTH;
-		else if (clear_stencil)
-			flags = D3D11_CLEAR_STENCIL;
+		else
+			flags = static_cast<D3D11_CLEAR_FLAG>((clear_depth ? D3D11_CLEAR_DEPTH : 0) | (clear_stencil ? D3D11_CLEAR_STENCIL : 0));
 
 		state->mOrigContext1->ClearDepthStencilView(dsv, flags, dsv_depth, dsv_stencil);
 	}
@@ -1841,6 +1904,10 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 		}
 		state->mContext->InvalidateViewWrites(uav);
 		Profiling::views_cleared++;
+	}
+	if (!rtv && !dsv && !uav) {
+		COMMAND_LIST_LOG(state, "  view is not an RTV, DSV or UAV, nothing cleared\n");
+		WarnNotClearable();
 	}
 
 	if (rtv)
@@ -1871,10 +1938,12 @@ void ClearViewCommand::run(xxmi::ExecutionContext &context)
 	if (!view)
 		view = create_best_view(resource, state, info);
 
-	if (view)
+	if (view) {
 		clear_unknown_view(view, state);
-	else
+	} else {
 		COMMAND_LIST_LOG(state, "  No view and unable to create view to clear resource\n");
+		WarnNotClearable();
+	}
 
 	if (resource)
 		resource->Release();

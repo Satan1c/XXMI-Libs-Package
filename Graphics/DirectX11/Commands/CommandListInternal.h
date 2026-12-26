@@ -47,6 +47,9 @@ void GetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t shader_typ
 		ID3D11UnorderedAccessView **views);
 void SetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11UnorderedAccessView *const *views, const UINT *initial_counts);
+// Offsets and sizes are in bytes, and a size of 0 is all of the buffer:
+void set_constant_buffer_windows(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer *const *buffers, const UINT *offsets, const UINT *sizes);
 void flush_pending_binds_action(xxmi::ExecutionContext &context);
 
 bool optimise_command_list_expression(CommandListExpression &expression);
@@ -77,6 +80,14 @@ struct ViewInfo {
 
 ViewInfo GetViewInfo(ResourceCopyTargetType type, ID3D11View* view);
 void FillInMissingInfo(ResourceCopyTargetType type, ID3D11Resource *resource, ResourceCopyInfo *info);
+
+// The stride a source is read with, or 0 without one.
+// Asked before the destination's own keys replace the source's.
+UINT stride_of_source(ResourceCopyTargetType type, const ResourceCopyInfo &info);
+
+// The window a source shows of its constant buffer, or all of it for any other resource.
+// Asked before FillInMissingInfo, which replaces a size of 0.
+xxmi::ConstantBufferWindow constant_buffer_window(const ResourceCopyInfo &info);
 
 D3D11_SHADER_RESOURCE_VIEW_DESC* FillOutBufferDesc(ID3D11Buffer *buf,
 		D3D11_SHADER_RESOURCE_VIEW_DESC *desc, UINT stride,

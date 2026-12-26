@@ -1,6 +1,6 @@
 # Draw and Dispatch
 
-Draw and dispatch commands issue the matching Direct3D call when the command list runs. Each argument is an expression.
+Draw and dispatch commands issue the matching Direct3D call when the command list runs. Each argument is an expression without a comma, because a line is split at every comma, also inside parentheses. Assign a value such as `ResourceFoo->HashRegion(0, 16)` to a variable first.
 
 ```ini
 Draw = 3, 0
@@ -15,7 +15,7 @@ Dispatch = 8, 8, 1
 | Command | Arguments | Direct3D call |
 | --- | --- | --- |
 | `Draw` | 2 | `Draw(VertexCount, StartVertexLocation)` |
-| `DrawAuto` | none | `DrawAuto()`, any text after the key is ignored |
+| `DrawAuto` | none, the key can stand alone | `DrawAuto()`, any text after the key is ignored |
 | `DrawIndexed` | 3 | `DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation)` |
 | `DrawIndexedInstanced` | 5 | `DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation, BaseVertexLocation, StartInstanceLocation)` |
 | `DrawInstanced` | 4 | `DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation)` |
@@ -31,7 +31,7 @@ A line with the wrong number of arguments is rejected.
 | `DrawIndexedInstancedIndirect` | buffer, offset | `DrawIndexedInstancedIndirect(buffer, offset)` |
 | `DispatchIndirect` | buffer, offset | `DispatchIndirect(buffer, offset)` |
 
-The buffer is the first comma-separated item and must be a resource target, such as `ResourceFoo`. A pool match such as `PoolFoo->Match(...)` is rejected.
+The buffer is the first comma-separated item and must be a resource target, such as `ResourceFoo`. A pool match such as `PoolFoo->Match(...)` is rejected. The target must hold a buffer. A texture gives a warning, and the draw is skipped.
 
 ```ini
 DrawInstancedIndirect = ResourceArgs, 16
@@ -46,11 +46,13 @@ These values are accepted only as the whole value of the key. The game's own dra
 | Line | Behaviour |
 | --- | --- |
 | `Draw = from_caller` | Issues the same call type with the arguments of the draw call that is running, for any draw or dispatch type. |
-| `Draw = auto` | `Draw(count, 0)`, where `count` is the vertex count of the bound vertex buffer. |
-| `DrawIndexed = auto` | `DrawIndexed(count, 0, 0)`, where `count` is the index count of the bound index buffer. |
-| `DrawIndexedInstanced = auto` | `DrawIndexedInstanced(count, InstanceCount, 0, 0, FirstInstance)`, where `count` is the index count of the bound index buffer and the instance values come from the running draw call. |
+| `Draw = auto` | `Draw(count, 0)`, where `count` is the number of vertices in the buffer bound to `vb0`, from its bind offset to its end. |
+| `DrawIndexed = auto` | `DrawIndexed(count, 0, 0)`, where `count` is the number of indices from the bound offset of the index buffer to its end. Nothing is drawn when `count` is `0`. |
+| `DrawIndexedInstanced = auto` | `DrawIndexedInstanced(count, InstanceCount, 0, 0, FirstInstance)`, where `count` is the number of indices from the bound offset of the index buffer to its end. The instance values come from the running draw call, and one instance is drawn when that call is not instanced. |
 
-When the count cannot be read, or `from_caller` runs with no draw call running, the command issues nothing.
+When the count cannot be read, or `from_caller` or `DrawIndexedInstanced = auto` runs with no draw call running, the command issues nothing.
+
+While hunting hides a selected draw call (`marking_mode = skip`), the draw and dispatch lines that run for that call are skipped too.
 
 `DrawInstanced = auto` is not accepted.
 

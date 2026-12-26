@@ -87,28 +87,39 @@ void LoadDeviceGlobals()
 static constexpr size_t SHADER_FILE_NAME_RESERVE = 48;
 
 // Relative values are placed under the install directory.
-// A value that is empty or too long is ignored and the default stays.
-static void LoadDirectorySetting(const wchar_t *key, wchar_t (&dest)[PATH_CAPACITY])
+// Returns an empty path for a missing key and for a value that is empty or too long.
+static wstring ReadDirectorySetting(const wchar_t *key)
 {
-	wchar_t value[MAX_PATH];
+	wstring value;
 
-	if (!GetIniStringAndLog(L"Rendering", key, 0, value, MAX_PATH))
-		return;
+	if (!GetIniString(L"Rendering", key, nullptr, &value))
+		return {};
+
+	xxmi::LogIniSettingValue(key, value);
 
 	wstring directory(xxmi::trim_trailing_spaces(value));
 	if (directory.empty()) {
 		LogOverlayW(LOG_WARNING, L"[Rendering] %ls is empty, ignoring it\n", key);
-		return;
+		return {};
 	}
 
 	if ((directory.size() < 2 || directory[1] != L':') && directory[0] != L'\\')
 		directory = install_path({ directory });
 
 	if (!check_path_length(directory, key, SHADER_FILE_NAME_RESERVE))
-		return;
+		return {};
+
+	return directory;
+}
+
+// An unusable value leaves the directory unset, so a key removed before a reload does not keep its old one.
+static void LoadDirectorySetting(const wchar_t *key, wchar_t (&dest)[PATH_CAPACITY])
+{
+	const wstring directory = ReadDirectorySetting(key);
 
 	wcscpy_s(dest, directory.c_str());
-	CreateDirectoryEnsuringAccess(dest);
+	if (!directory.empty())
+		CreateDirectoryEnsuringAccess(dest);
 }
 
 // Read-ahead target for the packed cache blob, in bytes. 0 disables it.
@@ -175,10 +186,13 @@ void LoadRenderingGlobals()
 
 	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, nullptr);
 	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, nullptr);
+	// Any number but 0 and 2 means on, and the code tests for that as 1.
+	if (G->resources.track_texture_updates != 0 && G->resources.track_texture_updates != 2)
+		G->resources.track_texture_updates = 1;
 
 	user_cache_resource_data = DataCacheBindFlags::INVALID;
 	if (GetIniStringAndLog(L"Rendering", L"cache_resource_data", 0, setting, MAX_PATH)) {
-		if (wcscmp(setting, L"none") == 0)
+		if (_wcsicmp(setting, L"none") == 0)
 			user_cache_resource_data = DataCacheBindFlags::INVALID;
 		else
 			user_cache_resource_data = parse_enum_option_string<const wchar_t*, DataCacheBindFlags, wchar_t*>
@@ -216,11 +230,11 @@ void LoadExportGlobals()
 void LoadIniParamGlobals()
 {
 	G->config.IniParamsReg = GetIniInt(L"Rendering", L"ini_params", 120, nullptr);
-	G->runtime_d3d11.decompiler_settings.IniParamsReg = G->config.IniParamsReg;
 	if (G->config.IniParamsReg >= D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT) {
 		IniWarningW(L"Option ini_params=%i out of range\n - [%ls]\n", G->config.IniParamsReg, INI_FILENAME);
 		G->config.IniParamsReg = -1;
 	}
+	G->runtime_d3d11.decompiler_settings.IniParamsReg = G->config.IniParamsReg;
 }
 
 // wcstombs leaves the buffer without a terminator when the text fills it, and unwritten on a conversion error.
@@ -252,25 +266,25 @@ static void ReadDepthTextureSetting(const wchar_t *key, const wchar_t *setting, 
 	*texture = text.substr(first);
 }
 
-// Parses "name1,name2 ..." the way the decompiler settings take dependency lists.
-static void read_decompiler_name_list(const wchar_t *key, std::vector<std::string> &names)
+// The readers below return the default for a missing key, so a key removed before a reload does not keep its old value.
+static std::vector<std::string> read_decompiler_name_list(const wchar_t *key)
 {
 	wchar_t setting[MAX_PATH];
 
 	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
-		return;
+		return {};
 
-	const std::string text = NarrowSetting(setting);
+	return xxmi::split_name_list(NarrowSetting(setting));
+}
 
-	const char *start = text.c_str(); while (isspace(*start)) ++start;
+static std::string read_decompiler_text(const wchar_t *key)
+{
+	wchar_t setting[MAX_PATH];
 
-	while (*start)
-	{
-		const char *end = start; while (*end != ',' && *end && *end != ' ') ++end;
+	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
+		return {};
 
-		names.push_back(string(start, end));
-		start = end; if (*start == ',') ++start;
-	}
+	return readStringParameter(setting);
 }
 
 // The last character of the value is the register, the rest is the texture name.
@@ -278,79 +292,65 @@ static void read_zrepair_depth_texture(const wchar_t *key, std::string &texture,
 {
 	wchar_t setting[MAX_PATH];
 
+	texture.clear();
+	reg = '\0';
+
 	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
 		return;
 
 	ReadDepthTextureSetting(key, setting, &texture, &reg);
 }
 
+static uint32_t read_zrepair_depth_texture_hash()
+{
+	const wchar_t *key = L"fix_ZRepair_DepthTextureHash";
+	wchar_t setting[MAX_PATH];
+	uint32_t hash = 0;
+	int length = 0;
+
+	if (!GetIniStringAndLog(L"Rendering", key, 0, setting, MAX_PATH))
+		return 0;
+
+	// The scan width counts a 0x prefix, which must not take the place of two digits.
+	const bool has_prefix = !_wcsnicmp(setting, L"0x", 2);
+	const wchar_t *const format = has_prefix ? L"%10x%n" : L"%8x%n";
+
+	if (xxmi::ScanNumbers(setting, format, &hash, &length) != 1 || setting[length] != L'\0') {
+		IniWarningW(L"Unrecognised %ls=%ls, expected a texture hash\n", key, setting);
+		return 0;
+	}
+
+	return hash;
+}
+
 static void LoadZRepairGlobals()
 {
-	wchar_t setting[MAX_PATH];
 	auto &settings = G->runtime_d3d11.decompiler_settings;
 
 	read_zrepair_depth_texture(L"fix_ZRepair_DepthTexture1", settings.ZRepair_DepthTexture1, settings.ZRepair_DepthTextureReg1);
 	read_zrepair_depth_texture(L"fix_ZRepair_DepthTexture2", settings.ZRepair_DepthTexture2, settings.ZRepair_DepthTextureReg2);
 
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc1", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ZRepair_ZPosCalc1 = readStringParameter(setting);
+	settings.ZRepair_ZPosCalc1 = read_decompiler_text(L"fix_ZRepair_ZPosCalc1");
+	settings.ZRepair_ZPosCalc2 = read_decompiler_text(L"fix_ZRepair_ZPosCalc2");
+	settings.ZRepair_PositionTexture = read_decompiler_text(L"fix_ZRepair_PositionTexture");
+	settings.ZRepair_WorldPosCalc = read_decompiler_text(L"fix_ZRepair_PositionCalc");
 
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_ZPosCalc2", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ZRepair_ZPosCalc2 = readStringParameter(setting);
+	settings.ZRepair_Dependencies1 = read_decompiler_name_list(L"fix_ZRepair_Dependencies1");
+	settings.ZRepair_Dependencies2 = read_decompiler_name_list(L"fix_ZRepair_Dependencies2");
 
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionTexture", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ZRepair_PositionTexture = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_PositionCalc", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ZRepair_WorldPosCalc = readStringParameter(setting);
-
-	read_decompiler_name_list(L"fix_ZRepair_Dependencies1", settings.ZRepair_Dependencies1);
-	read_decompiler_name_list(L"fix_ZRepair_Dependencies2", settings.ZRepair_Dependencies2);
-	read_decompiler_name_list(L"fix_InvTransform", settings.InvTransforms);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTextureHash", 0, setting, MAX_PATH))
-	{
-		uint32_t hash;
-
-		swscanf_s(setting, L"%08lx", &hash);
-		G->resources.ZBufferHashToInject = hash;
-		G->runtime_d3d11.decompiler_settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
-	}
+	G->resources.ZBufferHashToInject = read_zrepair_depth_texture_hash();
+	settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
 }
 
 // Automatic section
 void LoadDecompilerGlobals()
 {
-	wchar_t setting[MAX_PATH];
-
-	G->runtime_d3d11.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr);
 	G->runtime_d3d11.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, nullptr);
 
 	LoadZRepairGlobals();
 
-	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform1", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.BackProject_Vector1 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform2", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.BackProject_Vector2 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ObjectPos_ID1 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ObjectPos_ID2 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1Multiplier", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ObjectPos_MUL1 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2Multiplier", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ObjectPos_MUL2 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.MatrixPos_ID1 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
+	G->runtime_d3d11.decompiler_settings.BackProject_Vector1 = read_decompiler_text(L"fix_BackProjectionTransform1");
+	G->runtime_d3d11.decompiler_settings.BackProject_Vector2 = read_decompiler_text(L"fix_BackProjectionTransform2");
 }
 
 // The overlay is the only channel that works without a log file;

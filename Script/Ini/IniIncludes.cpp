@@ -3,10 +3,16 @@
 #include <cwctype>
 #include <iterator>
 #include "Core/Runtime/ScriptRuntime.h"
+#include "Core/Text.h"
 #include "Script/Ini/IniDocument.h"
-#include <unordered_set>
 
 namespace xxmi {
+
+// The commands that take no value, so they are complete without an equals sign.
+static bool IsBareCommand(const std::wstring_view line)
+{
+	return line.substr(TimingPrefixLength(line)) == L"drawauto";
+}
 
 void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptProgram &pre,
 		ScriptProgram *post, const wchar_t *const *whitelist, const std::wstring_view user_namespace,
@@ -33,6 +39,9 @@ void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptPr
 		std::ranges::transform(key, key.begin(), towlower);
 		std::ranges::transform(value, value.begin(), towlower);
 		std::ranges::transform(raw, raw.begin(), towlower);
+
+		if (key.empty() && IsBareCommand(raw))
+			key = raw;
 
 		if (whitelist) {
 			auto setting = whitelist;
@@ -84,47 +93,67 @@ using std::wstring;
 
 using IncludeCallback = std::function<void(const wstring &)>;
 
+// The same file can be written with either slash, or with "." and ".." parts.
+static wstring normalize_include_path(const std::wstring_view path)
+{
+	std::vector<std::wstring_view> parts;
+
+	for (size_t start = 0; start < path.size();) {
+		const size_t end = std::min(path.find_first_of(L"\\/", start), path.size());
+		const std::wstring_view part = path.substr(start, end - start);
+		start = end + 1;
+
+		if (part.empty() || part == L".")
+			continue;
+
+		if (part == L".." && !parts.empty() && parts.back() != L"..")
+			parts.pop_back();
+		else
+			parts.push_back(part);
+	}
+
+	wstring normalized;
+	for (const std::wstring_view part : parts)
+		normalized.append(L"\\").append(part);
+
+	return normalized;
+}
+
+bool IsIniInFolder(const std::wstring_view ini_path, const std::wstring_view folder)
+{
+	// The separator keeps "ModsOld" out of "Mods", and the empty path of d3dx.ini out of every folder:
+	return StartsWithNoCase(normalize_include_path(ini_path), normalize_include_path(folder) + L"\\");
+}
+
+// Read by the caller, from the main [Include] section only, before the Include sections are consumed.
+static bool is_main_include_key(const wstring &key)
+{
+	constexpr WStringInsensitiveEquality same_key;
+
+	return same_key(key, L"user_config") || same_key(key, L"exclude_recursive");
+}
+
 // Returns false for a key that is not an include key.
 static bool run_include_key(const wstring &key, const wstring &rel_path,
 		const IncludeCallback &include_file, const IncludeCallback &include_recursive)
 {
-	switch (key.size())
-	{
-	case 7: // include
-		if (!wcscmp(key.c_str(), L"include")) {
-			include_file(rel_path);
-			return true;
-		}
-		break;
+	constexpr WStringInsensitiveEquality same_key;
 
-	case 11: // user_config
-		if (!wcscmp(key.c_str(), L"user_config")) {
-			// Read by the caller before consuming the Include sections.
-			return true;
-		}
-		break;
+	if (same_key(key, L"include")) {
+		include_file(rel_path);
+		return true;
+	}
 
-	case 17: // include_recursive / exclude_recursive
-		if (key.c_str()[0] == L'i') {
-			if (!wcscmp(key.c_str(), L"include_recursive")) {
-				include_recursive(rel_path);
-				return true;
-			}
-		}
-		else if (key.c_str()[0] == L'e') {
-			if (!wcscmp(key.c_str(), L"exclude_recursive")) {
-				// Compiled by the caller before consuming the Include sections.
-				return true;
-			}
-		}
-		break;
+	if (same_key(key, L"include_recursive")) {
+		include_recursive(rel_path);
+		return true;
 	}
 
 	return false;
 }
 
 static void parse_include_section(const wstring &section_id, const wstring &namespace_path, const IniSectionVector &section,
-		std::unordered_set<wstring> &seen, const IncludeCallback &include_file, const IncludeCallback &include_recursive,
+		IniSectionSet &seen, const IncludeCallback &include_file, const IncludeCallback &include_recursive,
 		void (*log_info)(const wstring &), void (*warn)(const wstring &))
 {
 	for (const IniLine &entry : section) {
@@ -133,16 +162,20 @@ static void parse_include_section(const wstring &section_id, const wstring &name
 
 		log_info(L"  " + key + L"=" + val + L"\n");
 
+		if (is_main_include_key(key)) {
+			if (!WStringInsensitiveEquality{}(section_id, L"Include"))
+				warn(L"Ignored outside of the [Include] section in d3dx.ini: " + key + L"=" + val + L"\n - [" + section_id + L"]\n");
+			continue;
+		}
+
 		const wstring rel_path = namespace_path + val;
 
 		// This is not a strong protection against including the same file multiple times,
 		// but it is intended to ensure that this do while loop will eventually terminate.
-		if (seen.count(rel_path)) {
+		if (!seen.insert(normalize_include_path(rel_path)).second) {
 			warn(L"File included multiple times: " + rel_path + L"\n - [" + section_id + L"]\n");
 			continue;
 		}
-
-		seen.insert(rel_path);
 
 		if (run_include_key(key, rel_path, include_file, include_recursive))
 			continue;
@@ -153,13 +186,21 @@ static void parse_include_section(const wstring &section_id, const wstring &name
 
 void ParseIncludedIniFiles(IniSections &sections,
 		const std::function<void(const wstring &)> &include_file,
-		const std::function<void(const wstring &)> &include_recursive,
+		const std::function<void(const wstring &, const IncludeCallback &)> &include_recursive,
 		void (*log_info)(const wstring &), void (*warn)(const wstring &))
 {
 	IniSections include_sections;
 	IniSections::iterator lower, upper, i;
-	std::unordered_set<wstring> seen;
+	IniSectionSet seen, loaded;
 	wstring namespace_path;
+
+	const IncludeCallback load_file = [&](const wstring &rel_path) {
+		if (loaded.insert(normalize_include_path(rel_path)).second)
+			include_file(rel_path);
+		else
+			log_info(L"    Already loaded \"" + rel_path + L"\"\n");
+	};
+	const IncludeCallback load_directory = [&](const wstring &rel_path) { include_recursive(rel_path, load_file); };
 
 	do {
 		// To safely allow included files to include more files,
@@ -178,9 +219,27 @@ void ParseIncludedIniFiles(IniSections &sections,
 
 			xxmi::get_namespaced_section_path(&include_sections, section_id->c_str(), &namespace_path);
 
-			parse_include_section(*section_id, namespace_path, i->second.kv_vec, seen, include_file, include_recursive, log_info, warn);
+			parse_include_section(*section_id, namespace_path, i->second.kv_vec, seen, load_file, load_directory, log_info, warn);
 		}
 	} while (!include_sections.empty());
+}
+
+void WarnOfIncludedKeys(const IniSections &sections, const std::wstring_view section,
+		const std::vector<std::wstring_view> &keys, void (*warn)(const wstring &))
+{
+	const auto it = sections.find(section);
+	if (it == sections.end())
+		return;
+
+	for (const IniLine &entry : it->second.kv_vec) {
+		if (entry.ini_namespace.empty())
+			continue;
+
+		const auto same_key = [&](const std::wstring_view key) { return WStringInsensitiveEquality{}(key, entry.first); };
+		if (std::ranges::any_of(keys, same_key))
+			warn(L"Ignored in an included file, it only works in d3dx.ini: " + entry.raw_line
+					+ L"\n - [" + it->first + L"] @ [" + entry.ini_namespace + L"]\n");
+	}
 }
 
 bool IniDirectoryEntries::AddEntry(const wstring &name, const bool directory)

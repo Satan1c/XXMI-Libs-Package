@@ -1,5 +1,6 @@
 #include "Core/Commands/ScriptCommands.h"
 #include <cassert>
+#include <unordered_set>
 
 namespace xxmi {
 
@@ -42,6 +43,58 @@ void CopyCommandListCommand::run(ExecutionContext &context)
 		// Cyclic reference encountered. Enter "failed" state.
 		failed_root = src->command_list.ResolveCommandList();  // Both pre and post are synced.
 	}
+}
+
+namespace {
+
+class CommandSearch {
+public:
+	explicit CommandSearch(const std::function<bool(ScriptCommand&)> &matches) :
+		matches(matches)
+	{}
+
+	bool FindIn(ScriptProgram &program)
+	{
+		if (program.runtime_populated)
+			return true;
+
+		// Command lists may run each other in a cycle:
+		if (!visited.insert(&program).second)
+			return false;
+
+		for (const auto &command : program.commands) {
+			if (matches(*command) || FindInNested(*command))
+				return true;
+		}
+
+		return false;
+	}
+
+private:
+	const std::function<bool(ScriptCommand&)> &matches;
+	std::unordered_set<ScriptProgram*> visited;
+
+	bool FindInNested(ScriptCommand &command)
+	{
+		bool found = false;
+		ForEachNestedProgram(command, [&](ScriptProgram &program) { found = found || FindIn(program); });
+
+		return found;
+	}
+};
+
+}
+
+bool CanRunCommand(const std::initializer_list<ScriptProgram*> programs, const std::function<bool(ScriptCommand&)> &matches)
+{
+	CommandSearch search(matches);
+
+	for (ScriptProgram *program : programs) {
+		if (search.FindIn(*program))
+			return true;
+	}
+
+	return false;
 }
 
 }

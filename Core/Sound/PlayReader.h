@@ -15,6 +15,9 @@ class PlayReader {
 public:
 	PlayReader(std::unique_ptr<SoundStream> stream, double start_ms, bool loop);
 
+	// Does a short piece of the reading the constructor needs for this start, and returns false while some is left.
+	[[nodiscard]] static bool PrepareStart(SoundStream &stream, double start_ms);
+
 	[[nodiscard]] const SoundStreamFormat &Format() const;
 
 	// 0 if the offset asked for lies outside the sound.

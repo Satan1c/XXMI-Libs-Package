@@ -6,12 +6,14 @@
 #include <vector>
 #include <d3d11_1.h>
 
+#include "Core/UnmatchedWarning.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Graphics/DirectX11/DrawCallInfo.h"
 #include "Graphics/DirectX11/Commands/CommandListType.h"
 
 class ResourceCopyTarget;
 struct ResolvedResource;
+class SavedComputeSlots;
 
 using CommandListCommand = xxmi::ScriptCommand;
 using CommandListVariable = xxmi::ScriptVariable;
@@ -38,6 +40,8 @@ struct InputLayoutElementOverride {
 		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN; // DXGI_FORMAT_UNKNOWN = don't change
 		UINT aligned_byte_offset = UINT32_MAX;   // UINT32_MAX = don't change
 	} replace;
+
+	xxmi::UnmatchedWarning unmatched_warning;
 };
 
 class CommandListState : public xxmi::ExecutionContext {
@@ -81,6 +85,9 @@ public:
 	ResolvedResource *resolved_resources;
 	unsigned resolved_count;
 	unsigned resolved_capacity;
+
+	// Of the innermost custom shader that is running, or null:
+	SavedComputeSlots *saved_compute_slots = nullptr;
 
 	std::int64_t profiling_time_recursive = 0;
 
@@ -133,10 +140,6 @@ void RunCommandList(xxmi::d3d11::D3D11Device *device,
 		CommandList *command_list, DrawCallInfo *call_info,
 		bool post, xxmi::GraphicsEventType event_type = xxmi::GraphicsEventType::Standalone,
 		xxmi::PreSkips *pre_skips = nullptr);
-void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
-		xxmi::d3d11::D3D11Context *context,
-		CommandList *command_list, ID3D11Resource **resource,
-		bool post);
 void RunViewCommandList(xxmi::d3d11::D3D11Device *device,
 		xxmi::d3d11::D3D11Context *context,
 		CommandList *command_list, ID3D11View *view,

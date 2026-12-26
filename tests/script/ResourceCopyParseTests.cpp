@@ -98,11 +98,28 @@ static void TestUnknownOptionWarningOrder()
 	EXPECT_TRUE(ParseSource(env, L"resourcefoo first second third", &src, &options));
 	EXPECT_TRUE(options & ResourceCopyOptions::UNKNOWN);
 
-	EXPECT_EQ(env.warnings.size(), 2u);
-	EXPECT_TRUE(env.warnings[0].message == L"WARNING: Unknown option: second\n");
-	EXPECT_TRUE(env.warnings[1].message
+	EXPECT_EQ(env.warnings.size(), 4u);
+	EXPECT_TRUE(env.warnings[0].message == L"WARNING: Unknown option: first\n");
+	EXPECT_TRUE(env.warnings[1].message == L"WARNING: Unknown option: second\n");
+	EXPECT_TRUE(env.warnings[2].message == L"WARNING: Unknown option: third\n");
+	EXPECT_TRUE(env.warnings[3].message
 		== L"Resource copy source contains invalid options: \"ps-t0 = resourcefoo first second third\"\n - [CommandListTest] @ [mod]\n");
-	EXPECT_TRUE(!env.warnings[0].monospace && !env.warnings[1].monospace);
+	EXPECT_TRUE(!env.warnings[0].monospace && !env.warnings[3].monospace);
+}
+
+static void TestOneUnknownOptionWarns()
+{
+	RecordingParseEnvironment env;
+	env.resources[L"resourcefoo"];
+	ParsedResourceTarget src;
+	ResourceCopyOptions options = ResourceCopyOptions::INVALID;
+
+	EXPECT_TRUE(ParseSource(env, L"ref resourcefoo unles_null", &src, &options));
+	EXPECT_TRUE(options & ResourceCopyOptions::REFERENCE);
+	EXPECT_TRUE(src.custom_resource == &env.resources[L"resourcefoo"]);
+
+	EXPECT_EQ(env.warnings.size(), 2u);
+	EXPECT_TRUE(env.warnings[0].message == L"WARNING: Unknown option: unles_null\n");
 }
 
 static void TestCopyTypeGuess()
@@ -214,6 +231,7 @@ int main()
 	TestSourceWithOptions();
 	TestSourceRejected();
 	TestUnknownOptionWarningOrder();
+	TestOneUnknownOptionWarns();
 	TestCopyTypeGuess();
 	TestReferenceCarriesDestinationFlags();
 	TestReferenceBetweenResourcesDefersPropagation();

@@ -169,6 +169,37 @@ static void test_a_stop_while_loading_starts_no_voice()
 	check_nothing_is_open();
 }
 
+static void test_a_play_loads_until_its_start_is_scanned()
+{
+	Player player({.frames = 3000, .scan_steps = 2});
+	player.Play(1200.0);
+
+	for (int step = 0; step < 2; step++) {
+		EXPECT_TRUE(player.Advance());
+		EXPECT_TRUE(player.sound.Status() == SoundStatus::LOADING);
+		EXPECT_EQ(player.sound.PositionMs(), 1200.0);
+	}
+
+	EXPECT_TRUE(player.Advance());
+	EXPECT_TRUE(player.sound.Status() == SoundStatus::PLAYING);
+	EXPECT_EQ(player.host.opens.load(), 1);
+
+	player.Hear(300);
+	EXPECT_TRUE(player.voice->heard == frame_range(1200, 1500));
+}
+
+static void test_a_stop_while_scanning_lets_the_file_go()
+{
+	Player player({.frames = 3000, .scan_steps = 2});
+	player.Play(1200.0);
+	EXPECT_TRUE(player.Advance());
+
+	player.sound.Stop();
+	EXPECT_FALSE(player.Advance());
+	EXPECT_FALSE(player.voice->running);
+	check_nothing_is_open();
+}
+
 static void test_playing_again_restarts()
 {
 	Player player({.frames = 5000});
@@ -301,6 +332,32 @@ static void test_the_length_is_in_whole_milliseconds()
 	EXPECT_EQ(unknown.LengthMs(), 0.0);
 }
 
+static void test_volume_and_speed_reach_the_voice_at_any_time()
+{
+	Player player({.frames = 600});
+
+	// Before the first play there is nothing to set.
+	player.sound.SetVolume(0.5f);
+
+	player.Play();
+	player.sound.SetVolume(0.25f);
+	player.sound.SetSpeed(1.5f);
+	player.Advance();
+	EXPECT_EQ(player.voice->volume, 0.25f);
+	EXPECT_EQ(player.voice->speed, 1.5f);
+
+	player.sound.SetVolume(2.0f);
+	player.sound.SetSpeed(0.5f);
+	EXPECT_EQ(player.voice->volume, 2.0f);
+	EXPECT_EQ(player.voice->speed, 0.5f);
+
+	player.sound.Stop();
+	player.Advance();
+	player.sound.SetVolume(3.0f);
+	EXPECT_EQ(player.voice->volume, 2.0f);
+	check_nothing_is_open();
+}
+
 int main()
 {
 	test_a_play_goes_through_loading_playing_and_finished();
@@ -313,6 +370,8 @@ int main()
 	test_a_stop_silences_at_once_and_releases_later();
 	test_a_stop_before_loading_opens_nothing();
 	test_a_stop_while_loading_starts_no_voice();
+	test_a_play_loads_until_its_start_is_scanned();
+	test_a_stop_while_scanning_lets_the_file_go();
 	test_playing_again_restarts();
 	test_a_failing_read_names_the_sound_and_holds_the_clock();
 	test_a_failure_stops_the_clock_before_it_is_logged();
@@ -320,6 +379,7 @@ int main()
 	test_a_load_that_fails_never_plays();
 	test_an_empty_sound_finishes();
 	test_the_length_is_in_whole_milliseconds();
+	test_volume_and_speed_reach_the_voice_at_any_time();
 
 	return 0;
 }

@@ -4,6 +4,8 @@
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/util.h"
+#include "Graphics/DirectX11/Ini/Sections.h"
+#include "Graphics/DirectX11/Shaders/ShaderIncludeFiles.h"
 #include "Core/Text.h"
 #include "Core/ShaderText.h"
 
@@ -21,7 +23,9 @@ CustomShader::CustomShader() :
 	stencil_ref(0), stencil_ref_mask(~0),
 	rs_override(0), rs_state(nullptr),
 	topology(D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED),
+	writes_compute_slots(false),
 	substantiated(false),
+	warned_state_not_created(false),
 	max_executions_per_frame(0),
 	frame_no(0),
 	executions_this_frame(0),
@@ -91,6 +95,7 @@ CustomShader::~CustomShader()
 static bool load_cached_shader(FILETIME hlsl_timestamp, const wchar_t *cache_path, ID3DBlob **ppBytecode)
 {
 	FILETIME cache_timestamp;
+	xxmi::core::ShaderIncludeList includes;
 	HANDLE f_cache;
 	DWORD filesize, readsize;
 
@@ -99,7 +104,8 @@ static bool load_cached_shader(FILETIME hlsl_timestamp, const wchar_t *cache_pat
 		return false;
 
 	if (!GetFileTime(f_cache, nullptr, nullptr, &cache_timestamp)
-	 || CompareFileTime(&hlsl_timestamp, &cache_timestamp)) {
+	 || CompareFileTime(&hlsl_timestamp, &cache_timestamp)
+	 || !CachedShaderIncludesUnchanged(cache_path, &includes)) {
 		LogInfo("    Discarding stale cached shader: %S\n", cache_path);
 		goto err_close;
 	}
@@ -141,21 +147,18 @@ static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", nullptr, nul
 
 // Prefers the file next to the config it came from, then falls back to the install directory.
 // An empty result means the path is unusable and a warning has been shown.
-static wstring resolve_shader_path(const wchar_t *filename, const wstring &namespace_path)
+static wstring resolve_shader_path(const wchar_t *filename, const wstring &namespace_path, const wchar_t *section)
 {
-	if (!namespace_path.empty()) {
-		const wstring path = install_path({ namespace_path, filename });
-
-		if (xxmi::fits_path_buffer(path.size(), MAX_PATH) && GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES)
-			return path;
-	}
+	wstring path = find_file_beside_ini(namespace_path, filename, section);
+	if (!path.empty())
+		return path;
 
 	if (install_directory().empty()) {
 		LogOverlay(LOG_DIRE, "CustomShader::compile: GetModuleFileName failed\n");
 		return {};
 	}
 
-	wstring path = install_path({ filename });
+	path = install_path({ filename });
 	if (!check_path_length(path, L"custom shader"))
 		return {};
 
@@ -192,6 +195,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	ID3DBlob *pErrorMsgs = nullptr;
 	const D3D_SHADER_MACRO *macros = nullptr;
 	FILETIME timestamp;
+	xxmi::core::ShaderIncludeList includes;
 
 	LogInfo("  %cs=%S\n", type, filename);
 
@@ -239,7 +243,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	// If this section was not in the main d3dx.ini,
 	// look for a file relative to the config it came from first,
 	// then try relative to the 3DMigoto directory:
-	wpath = resolve_shader_path(filename, *namespace_path);
+	wpath = resolve_shader_path(filename, *namespace_path, wname->c_str());
 	if (wpath.empty())
 		goto err;
 
@@ -281,14 +285,13 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 
 	// Pass the real filename and use the standard include handler,
 	// so that #include will work with a relative path from the shader itself.
-	// Later we could add a custom include handler to track dependencies,
-	// so that we can make reloading work better when using includes:
 	apath = ShaderSourceName(wpath);
 	{
 		MigotoIncludeHandler include_handler(apath.c_str());
 		hr = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), macros,
 			G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, static_cast<UINT>(compile_flags), 0, ppBytecode, &pErrorMsgs);
+		includes = include_handler.files();
 	}
 
 	if (pErrorMsgs) {
@@ -314,7 +317,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 			fwrite((*ppBytecode)->GetBufferPointer(), 1, (*ppBytecode)->GetBufferSize(), fw);
 			fclose(fw);
 
-			set_file_last_write_time(cache_path.c_str(), &timestamp);
+			ValidateCachedShader(cache_path.c_str(), &timestamp, includes);
 		} else
 			LogInfo("    Error writing compiled shader to %S\n", cache_path.c_str());
 	}
@@ -324,6 +327,16 @@ err_close:
 	CloseHandle(f);
 err:
 	return true;
+}
+
+void CustomShader::check_state_created(const HRESULT hr, const wchar_t *state_name)
+{
+	if (SUCCEEDED(hr) || warned_state_not_created)
+		return;
+
+	warned_state_not_created = true;
+	LogOverlayW(LOG_WARNING, L"Failed to create the %ls state (hr=0x%08lX), so the section does not set it\n - [%ls]\n",
+			state_name, static_cast<unsigned long>(hr), command_list.ini_section.c_str());
 }
 
 void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
@@ -375,16 +388,16 @@ void CustomShader::substantiate(ID3D11Device *mOrigDevice1)
 	}
 
 	if (blend_override == 1) // 2 will merge the blend state at draw time
-		mOrigDevice1->CreateBlendState(&blend_desc, &blend_state);
+		check_state_created(mOrigDevice1->CreateBlendState(&blend_desc, &blend_state), L"blend");
 
 	if (depth_stencil_override == 1) // 2 will merge depth/stencil state at draw time
-		mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+		check_state_created(mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state), L"depth stencil");
 
 	if (rs_override == 1) // 2 will merge rasterizer state at draw time
-		mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state);
+		check_state_created(mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state), L"rasterizer");
 
 	if (sampler_override == 1)
-		mOrigDevice1->CreateSamplerState(&sampler_desc, &sampler_state);
+		check_state_created(mOrigDevice1->CreateSamplerState(&sampler_desc, &sampler_state), L"sampler");
 }
 
 // Similar to memcpy, but also takes a mask.
@@ -440,7 +453,7 @@ void CustomShader::merge_blend_states(ID3D11BlendState *src_state, const FLOAT s
 	}
 	blend_sample_mask = blend_sample_mask & ~blend_sample_mask_merge_mask | src_sample_mask & blend_sample_mask_merge_mask;
 
-	mOrigDevice1->CreateBlendState(&blend_desc, &blend_state);
+	check_state_created(mOrigDevice1->CreateBlendState(&blend_desc, &blend_state), L"blend");
 }
 
 void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state, UINT src_stencil_ref, ID3D11Device *mOrigDevice1)
@@ -478,7 +491,7 @@ void CustomShader::merge_depth_stencil_states(ID3D11DepthStencilState *src_state
 	memcpy_masked_merge(&depth_stencil_desc, &src_desc, &depth_stencil_mask, sizeof(D3D11_DEPTH_STENCIL_DESC));
 	stencil_ref = stencil_ref & ~stencil_ref_mask | src_stencil_ref & stencil_ref_mask;
 
-	mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state);
+	check_state_created(mOrigDevice1->CreateDepthStencilState(&depth_stencil_desc, &depth_stencil_state), L"depth stencil");
 }
 
 void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3D11Device *mOrigDevice1)
@@ -511,5 +524,5 @@ void CustomShader::merge_rasterizer_states(ID3D11RasterizerState *src_state, ID3
 
 	memcpy_masked_merge(&rs_desc, &src_desc, &rs_mask, sizeof(D3D11_RASTERIZER_DESC));
 
-	mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state);
+	check_state_created(mOrigDevice1->CreateRasterizerState(&rs_desc, &rs_state), L"rasterizer");
 }

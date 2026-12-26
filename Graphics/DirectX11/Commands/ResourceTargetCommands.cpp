@@ -33,6 +33,9 @@ void ResourceCopyTarget::SetCustomResource(CustomResource* resource)
 template<typename StaticT, typename Getter>
 StaticT* ResourceCopyTarget::GetPoolObject(StaticT* static_object, CommandListState* state, bool is_assignment, Getter getter)
 {
+	if (FollowsPoolReference())
+		return getter(static_pool_index, state == nullptr, is_assignment);
+
 	// Default hot path for non-pool object or for pool object with static indexing (e.g. PoolFoo[0]).
 	if (static_object)
 		return static_object;
@@ -83,10 +86,20 @@ CustomResource* ResourceCopyTarget::MatchPoolResource(CommandListState* state)
 	return static_cast<CustomResource*>(xxmi::core::FilterPoolEntries::ResourceToRead(MatchPoolEntry(state)));
 }
 
+// After "PoolFoo = ref PoolBar" the element found while parsing PoolFoo[0] is not the one to use.
+bool ResourceCopyTarget::FollowsPoolReference() const
+{
+	return static_pool_slot != SIZE_MAX && custom_resource_pool->ResolvePool() != custom_resource_pool;
+}
+
 void ResourceCopyTarget::RecordStaticPoolAccess(const CommandListState* state, bool is_assignment, PoolElement::Type accessed_type) const
 {
 	// Without a state no command is running.
 	if (!state || static_pool_slot == SIZE_MAX)
+		return;
+
+	// The lookup in the referenced pool records the access there.
+	if (FollowsPoolReference())
 		return;
 
 	custom_resource_pool->RecordStaticAccess(static_pool_slot, is_assignment, accessed_type);
@@ -456,6 +469,19 @@ static ResourceDescInfo describe_resource(ID3D11Resource *resource)
 	}
 
 	return info;
+}
+
+UINT stride_of_source(const ResourceCopyTargetType type, const ResourceCopyInfo &info)
+{
+	if (info.stride)
+		return info.stride;
+
+	// A shader resource or UAV slot hands over only a view:
+	const ResourceDescInfo desc = describe_resource(info.resource);
+	if (!desc.is_buffer() || desc.stride)
+		return desc.stride;
+
+	return dxgi_format_size(info.format != DXGI_FORMAT_UNKNOWN ? info.format : GetViewInfo(type, info.view).format);
 }
 
 // Read on the first ask, and handed to every later property of the same resolve.
@@ -892,6 +918,18 @@ float ResourceCopyTarget::GetResourceMatch(CommandListState* state)
 	return matched ? 1.0f : 0.0f;
 }
 
+// The flags of the resource once there is one, else those it will be created with.
+static D3D11_BIND_FLAG custom_resource_bind_flags(const CustomResource &custom_resource)
+{
+	if (custom_resource.resource)
+		return static_cast<D3D11_BIND_FLAG>(describe_resource(custom_resource.resource).bind_flags);
+
+	if (custom_resource.ini_desc.override_bind_flags != CustomResourceBindFlags::INVALID)
+		return static_cast<D3D11_BIND_FLAG>(custom_resource.ini_desc.override_bind_flags);
+
+	return custom_resource.bind_flags;
+}
+
 // Returns the D3D11_BIND_FLAGs of a resource.
 D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state)
 {
@@ -900,7 +938,7 @@ D3D11_BIND_FLAG ResourceCopyTarget::GetResourceBindFlags(CommandListState *state
 		return static_cast<D3D11_BIND_FLAG>(0);
 
 	if (custom_resource)
-		return custom_resource->bind_flags;
+		return custom_resource_bind_flags(*custom_resource);
 
 	// Not through ResourceProperty(): bind flags are not a float,
 	// and a target with nothing bound has none, which 0 already says.
@@ -934,6 +972,16 @@ float ResourceCopyTarget::GetResourceSize(CommandListState* state)
 	}, custom_resource);
 }
 
+// Where a buffer view starts, in bytes.
+// Only a structured buffer's view has no format, and its elements are as long as the stride.
+static UINT view_byte_offset(ResourceCopyTargetType type, ResolvedResource &resolved)
+{
+	const ViewInfo view = GetViewInfo(type, resolved.info.view);
+	const UINT element_size = view.format == DXGI_FORMAT_UNKNOWN ? resolved.Description().stride : dxgi_format_size(view.format);
+
+	return view.first_element * element_size;
+}
+
 float ResourceCopyTarget::GetResourceOffset(CommandListState* state)
 {
 	return ResourceProperty(state, [&](ResolvedResource &resolved) {
@@ -945,9 +993,13 @@ float ResourceCopyTarget::GetResourceOffset(CommandListState* state)
 			case ResourceCopyTargetType::INDEX_BUFFER:
 			case ResourceCopyTargetType::CONSTANT_BUFFER:
 				return static_cast<float>(BufferRegionOffset(state, resolved.info));
+			case ResourceCopyTargetType::CUSTOM_RESOURCE:
+				return static_cast<float>(resolved.info.offset);
+			case ResourceCopyTargetType::SHADER_RESOURCE:
+			case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+				return static_cast<float>(view_byte_offset(spec.type, resolved));
 		}
 
-		// Every other buffer slot is bound whole:
 		return ResourcePropertyResult::UNKNOWN;
 	});
 }
@@ -986,9 +1038,8 @@ float ResourceCopyTarget::GetResourceSpatialHash(CommandListState* state)
 
 		UINT region_offset = BufferRegionOffset(state, resolved.info);
 		// The cell coordinates below are in floats, not bytes,
-		// so a constant buffer's byte offset has to come down to the same unit:
-		if (spec.type == ResourceCopyTargetType::CONSTANT_BUFFER)
-			region_offset /= 4;
+		// so the byte offset has to come down to the same unit:
+		region_offset /= 4;
 
 		UINT offset_x = region_offset + xxmi::uint_from_float(member_args[0].GetValue(state));
 		UINT offset_y = region_offset + xxmi::uint_from_float(member_args[1].GetValue(state));

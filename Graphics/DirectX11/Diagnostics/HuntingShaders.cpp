@@ -1,4 +1,7 @@
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
+#include <algorithm>
+#include <memory>
+#include <set>
 #include <string>
 #include <sstream>
 #include <optional>
@@ -16,6 +19,7 @@
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 #include "Graphics/DirectX11/Shaders/ShaderCache.h"
+#include "Graphics/DirectX11/Shaders/ShaderIncludeFiles.h"
 #include "Core/Text.h"
 
 //--------------------------------------------------------------------------------------------------
@@ -98,7 +102,7 @@ static bool WriteASM(string *asmText, string *hlslText, string *errText,
 
 	// Lastly, reload the shader generated, to check for decompile errors, set it as the active shader code,
 	// in case there are visual errors, and make it the match the code in the file.
-	return ReloadShader(G->shaders.SHADER_PATH, fileName, device, nullptr);
+	return ReloadShader(hash, G->shaders.SHADER_PATH, fileName, device, nullptr);
 }
 
 // Write the decompiled text as HLSL source code to the txt file.
@@ -148,7 +152,7 @@ static bool WriteHLSL(string *asmText, string *hlslText, string *errText,
 
 	// Lastly, reload the shader generated, to check for decompile errors, set it as the active shader code,
 	// in case there are visual errors, and make it the match the code in the file.
-	ret = ReloadShader(G->shaders.SHADER_PATH, fileName, device, errText);
+	ret = ReloadShader(hash, G->shaders.SHADER_PATH, fileName, device, errText);
 
 	if (!ret && remove_failed) {
 		LogInfo("    removing shader that failed to reload: %S\n", fullName);
@@ -187,6 +191,9 @@ bool shader_already_dumped(const UINT64 hash, const char *type)
 {
 	wchar_t path[MAX_PATH];
 	int ret = 0;
+
+	if (!G->shaders.SHADER_PATH[0])
+		return false;
 
 	swprintf_s(path, MAX_PATH, L"%s\\%016llx-%S_replace.txt", G->shaders.SHADER_PATH, hash, type);
 	ret += check_shader_file_already_exists(path, false);
@@ -298,6 +305,12 @@ static bool copy_shader_to_fixes(const UINT64 hash, const OriginalShaderInfo &in
 
 void CopyToFixes(const UINT64 hash)
 {
+	if (!G->shaders.SHADER_PATH[0]) {
+		LogOverlay(LOG_WARNING, "> override_directory is not set in [Rendering], so the marked shader is not saved\n");
+		BeepFailure();
+		return;
+	}
+
 	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
 
 	if (!device)
@@ -313,7 +326,11 @@ void CopyToFixes(const UINT64 hash)
 
 		// There can be more than one in the map with the same hash,
 		// but we only need a single copy to make the hlsl file output.
-		success = copy_shader_to_fixes(hash, iter.second, device);
+		// Reloading the saved file can erase this entry and release its bytecode, so work on a copy.
+		const OriginalShaderInfo info = iter.second;
+		const Microsoft::WRL::ComPtr<ID3DBlob> byteCode(info.byteCode);
+
+		success = copy_shader_to_fixes(hash, info, device);
 		break;
 	}
 
@@ -359,6 +376,15 @@ void MigotoIncludeHandler::push_dir(const char *path)
 		dir_stack.push_back(string(path, dir_sep - path + 1));
 	else
 		dir_stack.push_back("");
+}
+
+void MigotoIncludeHandler::record_file(const std::string &path, const void *content, const size_t size)
+{
+	const xxmi::core::ShaderInclude file = { path, xxmi::core::fnv_64_buf(content, size) };
+
+	// Include guards make the same file open many times:
+	if (std::find(included_files.begin(), included_files.end(), file) == included_files.end())
+		included_files.push_back(file);
 }
 
 STDMETHODIMP MigotoIncludeHandler::Open(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFileName, LPCVOID pParentData, LPCVOID *ppData, UINT *pBytes)
@@ -430,6 +456,7 @@ STDMETHODIMP MigotoIncludeHandler::Open(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFi
 
 	*pBytes = size;
 	*ppData = buf;
+	record_file(apath, buf, size);
 	push_dir(apath.c_str());
 	LogDebug("       -> %p\n", buf);
 
@@ -459,15 +486,26 @@ std::string ShaderSourceName(const std::wstring &path)
 	return to_utf8(path);
 }
 
+static bool IncludesMayHaveChanged(const ShaderSource &source, const vector<char> &srcData)
+{
+	if (!source.hlsl)
+		return false;
+
+	if (source.includes.empty())
+		return xxmi::core::mentions_include(std::string_view(srcData.data(), srcData.size()));
+
+	return !ShaderIncludesUnchanged(source.includes);
+}
+
 // Compile a new shader from  HLSL text input, and report on errors if any.
 // Return the binary blob of pCode to be activated with CreateVertexShader or CreatePixelShader.
-// If the timeStamp has not changed from when it was loaded, skip the recompile, and return false as not an  error, but skipped.  On actual errors, return true so that we bail out.
+// If the source has not changed from when it was loaded, skip the recompile, and return false as not an  error, but skipped.  On actual errors, return true so that we bail out.
 
 // Compile example taken from: http://msdn.microsoft.com/en-us/library/windows/desktop/hh968107(v=vs.85).aspx
 
 static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, const char *shaderModel, 
 	UINT64 hash, wstring shaderType, ID3DBlob *origByteCode,
-	__out FILETIME* timeStamp, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText)
+	ShaderSource *source, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText)
 {
 	*pCode = nullptr;
 	const std::wstring fullName = std::wstring(shaderFixPath) + L"\\" + fileName;
@@ -501,16 +539,19 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 
 	// Check file time stamp, and only recompile shaders that have been edited since they were loaded.
 	// This dramatically improves the F10 reload speed.
-	if (!CompareFileTime(timeStamp, &curFileTime))
+	const bool hlsl = wcsstr(fileName, L"_replace") != nullptr;
+	if (source->hlsl == hlsl && !CompareFileTime(&source->timeStamp, &curFileTime) && !IncludesMayHaveChanged(*source, srcData))
 	{
 		return false;
 	}
-	*timeStamp = curFileTime;
+	*source = {};
+	source->timeStamp = curFileTime;
+	source->hlsl = hlsl;
 
 	// Now that we are sure to be reloading, let's see if it's an ASM file and assemble instead.
 	ID3DBlob* pByteCode = nullptr;
 	
-	if (wcsstr(fileName, L"_replace"))
+	if (hlsl)
 	{
 		LogInfo("   >Replacement shader found. Re-Loading replacement HLSL code from %ls\n", fileName);
 		LogInfo("    Reload source code loaded. Size = %d\n", srcDataSize);
@@ -521,13 +562,13 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 		ID3DBlob* pErrorMsgs = nullptr;
 		// Pass the real filename and use the standard include handler,
 		// so that #include will work with a relative path from the shader itself.
-		// Later we could add a custom include handler to track dependencies,
-		// so that we can make reloading work better when using includes:
 		const string apath = ShaderSourceName(fullName);
 		MigotoIncludeHandler include_handler(apath.c_str());
 		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pByteCode, &pErrorMsgs);
+
+		source->includes = include_handler.files();
 
 		LogInfo("    compile result for replacement HLSL shader: %x\n", ret);
 
@@ -612,6 +653,83 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 	return true;
 }
 
+static HRESULT CreateReplacement(xxmi::d3d11::D3D11Device *device, const wstring &shaderType, const void *code, const SIZE_T codeSize,
+	ID3D11ClassLinkage *classLinkage, ID3D11DeviceChild **replacement)
+{
+	// This needs to call the real CreateVertexShader, not our wrapped version
+	auto *orig = device->GetPassThroughOrigDevice1();
+
+	if (shaderType == L"vs")
+		return orig->CreateVertexShader(code, codeSize, classLinkage, reinterpret_cast<ID3D11VertexShader**>(replacement));
+	if (shaderType == L"ps")
+		return orig->CreatePixelShader(code, codeSize, classLinkage, reinterpret_cast<ID3D11PixelShader**>(replacement));
+	if (shaderType == L"cs")
+		return orig->CreateComputeShader(code, codeSize, classLinkage, reinterpret_cast<ID3D11ComputeShader**>(replacement));
+	if (shaderType == L"gs")
+		return orig->CreateGeometryShader(code, codeSize, classLinkage, reinterpret_cast<ID3D11GeometryShader**>(replacement));
+	if (shaderType == L"hs")
+		return orig->CreateHullShader(code, codeSize, classLinkage, reinterpret_cast<ID3D11HullShader**>(replacement));
+	if (shaderType == L"ds")
+		return orig->CreateDomainShader(code, codeSize, classLinkage, reinterpret_cast<ID3D11DomainShader**>(replacement));
+
+	return E_FAIL;
+}
+
+// Installing a replacement can erase entries of mReloadedShaders, including the one being replaced:
+// callers loop over this list and look each entry up again.
+static vector<ID3D11DeviceChild *> ShadersWithHash(const UINT64 hash)
+{
+	vector<ID3D11DeviceChild *> shaders;
+
+	for (const auto &[shader, info] : G->shaders_d3d11.mReloadedShaders) {
+		if (info.hash == hash)
+			shaders.push_back(shader);
+	}
+
+	return shaders;
+}
+
+// The caller must hold G->locks.mCriticalSection.
+static bool InstallReplacement(xxmi::d3d11::D3D11Device *device, ID3D11DeviceChild *oldShader, const void *code, const SIZE_T codeSize,
+	const ShaderSource &source, const wstring &headerLine)
+{
+	const OriginalShaderInfo &old = G->shaders_d3d11.mReloadedShaders[oldShader];
+	ID3D11DeviceChild *replacement = nullptr;
+
+	if (FAILED(CreateReplacement(device, old.shaderType, code, codeSize, old.linkage, &replacement)))
+		return false;
+
+	CleanupShaderMaps(replacement);
+
+	const ShaderReloadMap::iterator entry = lookup_reloaded_shader(oldShader);
+	if (entry == G->shaders_d3d11.mReloadedShaders.end()) {
+		// The game had released oldShader and the replacement got its address: nothing is left to replace.
+		replacement->Release();
+		return true;
+	}
+
+	OriginalShaderInfo &info = entry->second;
+
+	// Update timestamp, since we have an edited file.
+	info.source = source;
+	info.infoText = headerLine;
+
+	// If we have an older reloaded shader, let's release it to avoid a memory leak.  This only happens after 1st reload.
+	// New shader is loaded on GPU and ready to be used as override in VSSetShader or PSSetShader
+	if (info.replacement != nullptr)
+		info.replacement->Release();
+	info.replacement = replacement;
+
+	// We do *not* replace the byteCode in the ReloadedShaders map,
+	// since that is used in future CopyToFixes and ShaderRegex,
+	// which needs the original bytecode - this was the cause of our duplicate StereoParams bug.
+
+	// Any shaders that we load from disk are no longer candidates for auto patching:
+	info.deferred_replacement_candidate = false;
+
+	return true;
+}
+
 // Strategy: When the user hits F10 as the reload key, we want to reload all of the hand-patched shaders in the ShaderFixes folder, and make them live in game.  That will allow the user to test out fixes on the 
 //	HLSL .txt files and do live experiments with fixes.  This makes it easier to figure things out.
 //	To do that, we need to patch what is being sent to VSSetShader and PSSetShader, as they get activated in game.  Since the original shader is already on the GPU from CreateVertexShader and CreatePixelShader,
@@ -640,30 +758,16 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 // so that the new version will be used at VSSetShader and PSSetShader. File names are uniform in the form:
 // 3c69e169edc8cd5f-ps_replace.txt
 
-bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Device *device, string *errText)
+bool ReloadShader(const UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Device *device, string *errText, bool *createFailed)
 {
-	UINT64 hash;
 	ShaderOverrideMap::iterator override;
 	ID3D11DeviceChild* oldShader = nullptr;
-	ID3D11DeviceChild* replacement = nullptr;
-	ID3D11ClassLinkage* classLinkage;
 	ID3DBlob* shaderCode;
 	string shaderModel;
 	wstring shaderType;		// "vs", "ps", "cs" maybe "gs"
 	wstring headerLine;		// First line of the HLSL file.
-	FILETIME timeStamp;
-	HRESULT hr = E_FAIL;
+	ShaderSource source;
 	bool rc = true;
-
-	// Extract hash from first 16 characters of file name so we can look up details by hash
-	const wstring ws = fileName;
-	const wstring hash_text = ws.substr(0, 16);
-	wchar_t *hash_end;
-	hash = wcstoull(hash_text.c_str(), &hash_end, 16);
-	if (*hash_end) {
-		LogOverlayW(LOG_WARNING, L"Shader file name does not start with a hash: %ls\n", fileName);
-		return false;
-	}
 
 	// This is probably unnecessary, because we modify already existing map entries, but for consistency,
 	// we'll wrap this.
@@ -675,16 +779,22 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 	// We include ShaderCache because that allows moving files into ShaderFixes as they are identified.
 	// This needs to use the value to find the key, so a linear search.
 	// It's notable that the map can contain multiple copies of the same hash, used for different visual items, but with same original code.  We need to update all copies.
-	for (const pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders_d3d11.mReloadedShaders)
+	const vector<ID3D11DeviceChild *> shaders = ShadersWithHash(hash);
+
+	// The first error ends the loop below, and RevertMissingShaders reverts every shader that is not marked as found.
+	for (ID3D11DeviceChild *const shader : shaders)
+		G->shaders_d3d11.mReloadedShaders[shader].found = true;
+
+	for (ID3D11DeviceChild *const shader : shaders)
 	{
-		if (iter.second.hash == hash)
+		const ShaderReloadMap::iterator iter = lookup_reloaded_shader(shader);
+		if (iter != G->shaders_d3d11.mReloadedShaders.end())
 		{
-			oldShader = iter.first;
-			classLinkage = iter.second.linkage;
-			shaderModel = iter.second.shaderModel;
-			shaderType = iter.second.shaderType;
-			timeStamp = iter.second.timeStamp;
-			shaderCode = iter.second.byteCode;
+			oldShader = iter->first;
+			shaderModel = iter->second.shaderModel;
+			shaderType = iter->second.shaderType;
+			source = iter->second.source;
+			shaderCode = iter->second.byteCode;
 
 			// If we didn't find an original shader, that is OK, because it might not have been loaded yet.
 			// Just skip it in that case, because the new version will be loaded when it is used.
@@ -693,13 +803,6 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 				LogInfo("> failed to find original shader in mReloadedShaders: %ls\n", fileName);
 				continue;
 			}
-
-			// Is there a good reason we are operating on a copy of the map and not the original?
-			// Took me a while to work out why this wasn't working: iter.second.found = true;
-			//   -DarkStarSword Not a _good_ reason, but I was worried about breaking something I didn't understand, 
-			// if I were to modify the original. Too many moving parts for me, no good way to test regressions.
-			//   -bo3b
-			G->shaders_d3d11.mReloadedShaders[oldShader].found = true;
 
 			// Check if the user has overridden the shader model:
 			const ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
@@ -720,71 +823,18 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 
 			// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
 			ID3DBlob *pShaderBytecode = nullptr;
-			if (!RegenerateShader(shaderPath, fileName, shaderModel.c_str(), hash, shaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText))
+			if (!RegenerateShader(shaderPath, fileName, shaderModel.c_str(), hash, shaderType, shaderCode, &source, headerLine, &pShaderBytecode, errText))
 				continue;
 
 			// If we compiled but got nothing, that's a fatal error we need to report.
 			if (pShaderBytecode == nullptr)
 				goto err;
 
-			// Update timestamp, since we have an edited file.
-			G->shaders_d3d11.mReloadedShaders[oldShader].timeStamp = timeStamp;
-			G->shaders_d3d11.mReloadedShaders[oldShader].infoText = headerLine;
-
-			replacement = nullptr;
-			// This needs to call the real CreateVertexShader, not our wrapped version
-			if (shaderType.compare(L"vs") == 0)
-			{
-				hr = device->GetPassThroughOrigDevice1()->CreateVertexShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-					reinterpret_cast<ID3D11VertexShader**>(&replacement));
-				CleanupShaderMaps(replacement);
-			}
-			else if (shaderType.compare(L"ps") == 0)
-			{
-				hr = device->GetPassThroughOrigDevice1()->CreatePixelShader(pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), classLinkage,
-					reinterpret_cast<ID3D11PixelShader**>(&replacement));
-				CleanupShaderMaps(replacement);
-			}
-			else if (shaderType.compare(L"cs") == 0)
-			{
-				hr = device->GetPassThroughOrigDevice1()->CreateComputeShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, reinterpret_cast<ID3D11ComputeShader**>(&replacement));
-				CleanupShaderMaps(replacement);
-			}
-			else if (shaderType.compare(L"gs") == 0)
-			{
-				hr = device->GetPassThroughOrigDevice1()->CreateGeometryShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, reinterpret_cast<ID3D11GeometryShader**>(&replacement));
-				CleanupShaderMaps(replacement);
-			}
-			else if (shaderType.compare(L"hs") == 0)
-			{
-				hr = device->GetPassThroughOrigDevice1()->CreateHullShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, reinterpret_cast<ID3D11HullShader**>(&replacement));
-				CleanupShaderMaps(replacement);
-			}
-			else if (shaderType.compare(L"ds") == 0)
-			{
-				hr = device->GetPassThroughOrigDevice1()->CreateDomainShader(pShaderBytecode->GetBufferPointer(),
-					pShaderBytecode->GetBufferSize(), classLinkage, reinterpret_cast<ID3D11DomainShader**>(&replacement));
-				CleanupShaderMaps(replacement);
-			}
-			if (FAILED(hr))
+			if (!InstallReplacement(device, oldShader, pShaderBytecode->GetBufferPointer(), pShaderBytecode->GetBufferSize(), source, headerLine)) {
+				if (createFailed)
+					*createFailed = true;
 				goto err;
-
-
-			// If we have an older reloaded shader, let's release it to avoid a memory leak.  This only happens after 1st reload.
-			// New shader is loaded on GPU and ready to be used as override in VSSetShader or PSSetShader
-			if (G->shaders_d3d11.mReloadedShaders[oldShader].replacement != nullptr)
-				G->shaders_d3d11.mReloadedShaders[oldShader].replacement->Release();
-			G->shaders_d3d11.mReloadedShaders[oldShader].replacement = replacement;
-
-			// We do *not* replace the byteCode in the ReloadedShaders map,
-			// since that is used in future CopyToFixes and ShaderRegex,
-			// which needs the original bytecode - this was the cause of our duplicate StereoParams bug.
-
-			// Any shaders that we load from disk are no longer candidates for auto patching:
-			G->shaders_d3d11.mReloadedShaders[oldShader].deferred_replacement_candidate = false;
+			}
 
 			LogInfo("> successfully reloaded shader: %ls\n", fileName);
 		}
@@ -808,6 +858,8 @@ static void RevertMissingShaders()
 	ID3D11DeviceChild* replacement = nullptr;
 	ShaderReloadMap::iterator i;
 
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
 	for (i = G->shaders_d3d11.mReloadedShaders.begin(); i != G->shaders_d3d11.mReloadedShaders.end(); i++) {
 		if (i->second.found)
 			continue;
@@ -829,7 +881,7 @@ static void RevertMissingShaders()
 
 		replacement->AddRef();
 		i->second.replacement = replacement;
-		i->second.timeStamp = { 0 };
+		i->second.source = {};
 		i->second.infoText.clear();
 
 		// Any shaders that we revert become candidates for auto patching.
@@ -839,12 +891,120 @@ static void RevertMissingShaders()
 	}
 }
 
-// Now that we are adding ASM files to the mix, we need to decide who gets precedence.
-// Given that an ASM file is possibly being used as the more sure approach for a given file,
-// it makes sense to give ASM files precedence, if both files are there.
-// Using the '*' for file match will allow anything with _replace or with no tail to be found.  Since these will use name order, the no tail asm file will come after
-// the hlsl file and replace it.  This dual file scenario is expected to be rare, so
-// not doing anything heroic here to avoid that double load.
+static bool IsLive(const ShaderSource &source, const OriginalShaderInfo &info)
+{
+	return info.source.hlsl == source.hlsl
+		&& !CompareFileTime(&info.source.timeStamp, &source.timeStamp)
+		&& info.source.includes == source.includes;
+}
+
+// Returns whether there is a valid cache; success tells whether it could be used.
+static bool ReloadCachedShader(const UINT64 hash, const wstring &shaderType, const bool hlsl, xxmi::d3d11::D3D11Device *device, bool *success)
+{
+	char *code = nullptr;
+	SIZE_T codeSize = 0;
+	string shaderModel;
+	ShaderSource source;
+
+	if (!LoadBinaryShader(hash, shaderType.c_str(), hlsl, code, codeSize, shaderModel, source))
+		return false;
+
+	const std::unique_ptr<char[]> codeOwner(code);
+
+	for (ID3D11DeviceChild *const oldShader : ShadersWithHash(hash)) {
+		const ShaderReloadMap::iterator entry = lookup_reloaded_shader(oldShader);
+		if (entry == G->shaders_d3d11.mReloadedShaders.end())
+			continue;
+
+		entry->second.found = true;
+		if (!IsLive(source, entry->second))
+			*success = InstallReplacement(device, oldShader, code, codeSize, source, L"") && *success;
+	}
+
+	return true;
+}
+
+// Returns whether the file exists and compiles; success tells whether that worked for a file that exists.
+static bool ReloadShaderText(const UINT64 hash, const wstring &shaderType, const bool hlsl, xxmi::d3d11::D3D11Device *device, bool *success)
+{
+	wchar_t fileName[MAX_PATH];
+
+	swprintf_s(fileName, MAX_PATH, L"%016llx-%ls%ls.txt", hash, shaderType.c_str(), hlsl ? L"_replace" : L"");
+	const wstring path = wstring(G->shaders.SHADER_PATH) + L"\\" + fileName;
+	if (GetFileAttributes(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+		return false;
+
+	bool createFailed = false;
+	const bool reloaded = ReloadShader(hash, G->shaders.SHADER_PATH, fileName, device, nullptr, &createFailed);
+	*success = reloaded && *success;
+	return reloaded || createFailed;
+}
+
+// Picks the same file as creating the shader does.
+static bool ReloadShaderFix(const UINT64 hash, xxmi::d3d11::D3D11Device *device)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const ShaderReloadMap &shaders = G->shaders_d3d11.mReloadedShaders;
+	const auto registered = std::ranges::find_if(shaders, [hash](const auto &shader) { return shader.second.hash == hash; });
+	if (registered == shaders.end())
+		return true;
+
+	const wstring shaderType = registered->second.shaderType;
+	bool success = true;
+
+	xxmi::core::LoadFirstShaderFix(
+		[&](const bool hlsl) { return ReloadCachedShader(hash, shaderType, hlsl, device, &success); },
+		[&](const bool hlsl) { return ReloadShaderText(hash, shaderType, hlsl, device, &success); });
+
+	return success;
+}
+
+// The first 16 characters of the name of a ShaderFixes file.
+static std::optional<UINT64> ShaderFileHash(const wchar_t *fileName)
+{
+	const wstring hash_text = wstring(fileName).substr(0, 16);
+	wchar_t *hash_end;
+	const UINT64 hash = wcstoull(hash_text.c_str(), &hash_end, 16);
+
+	if (*hash_end)
+		return std::nullopt;
+	return hash;
+}
+
+// Collects the shaders that have a file in ShaderFixes.
+// Returns false if the name of a .txt file has no hash.
+static bool ListShaderFixes(std::set<UINT64> *hashes)
+{
+	WIN32_FIND_DATA findFileData;
+	wchar_t pattern[MAX_PATH];
+	bool success = true;
+
+	swprintf_s(pattern, MAX_PATH, L"%ls\\????????????????-??*", G->shaders.SHADER_PATH);
+	HANDLE hFind = FindFirstFile(pattern, &findFileData);
+	if (hFind == INVALID_HANDLE_VALUE)
+		return true;
+
+	do {
+		if (const std::optional<UINT64> hash = ShaderFileHash(findFileData.cFileName)) {
+			hashes->insert(*hash);
+		} else if (!_wcsicmp(wstring(xxmi::file_extension(findFileData.cFileName)).c_str(), L".txt")) {
+			LogOverlayW(LOG_DIRE, L"Shader file name does not start with a hash: %ls\n", findFileData.cFileName);
+			success = false;
+		}
+	} while (FindNextFile(hFind, &findFileData));
+	FindClose(hFind);
+
+	return success;
+}
+
+static void ClearFoundFlags()
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	for (ShaderReloadMap::iterator iter = G->shaders_d3d11.mReloadedShaders.begin(); iter != G->shaders_d3d11.mReloadedShaders.end(); iter++)
+		iter->second.found = false;
+}
 
 void ReloadFixes(void *private_data)
 {
@@ -857,10 +1017,6 @@ void ReloadFixes(void *private_data)
 
 	if (G->shaders.SHADER_PATH[0])
 	{
-		bool success = true;
-		WIN32_FIND_DATA findFileData;
-		wchar_t fileName[MAX_PATH];
-
 		// Clears any notices currently displayed on the overlay.
 		// This ensures that any notices that haven't timed out yet
 		// (e.g. from a previous failed reload attempt) are removed,
@@ -869,22 +1025,15 @@ void ReloadFixes(void *private_data)
 		// The config reload is separate and will also attempt to clear old notices - ClearNotices() itself will ensure that only the first one of these actually takes effect in the current frame.
 		ClearNotices();
 
-		for (ShaderReloadMap::iterator iter = G->shaders_d3d11.mReloadedShaders.begin(); iter != G->shaders_d3d11.mReloadedShaders.end(); iter++)
-			iter->second.found = false;
+		ClearFoundFlags();
 
 		RebuildShaderFixesIndex();
 
-		// Strict file name format, to allow renaming out of the way.
-		// "00aa7fa12bbf66b3-ps_replace.txt" or "00aa7fa12bbf66b3-vs.txt" Will still blow up if the first characters are not hex.
-		swprintf_s(fileName, MAX_PATH, L"%ls\\????????????????-??*.txt", G->shaders.SHADER_PATH);
-		HANDLE hFind = FindFirstFile(fileName, &findFileData);
-		if (hFind != INVALID_HANDLE_VALUE)
-		{
-			do {
-				success = ReloadShader(G->shaders.SHADER_PATH, findFileData.cFileName, device, nullptr) && success;
-			} while (FindNextFile(hFind, &findFileData));
-			FindClose(hFind);
-		}
+		std::set<UINT64> hashes;
+		bool success = ListShaderFixes(&hashes);
+
+		for (const UINT64 hash : hashes)
+			success = ReloadShaderFix(hash, device) && success;
 
 		// Any shaders in the map not visited, we want to revert back to original.
 		// We do this even if a shader failed,
@@ -897,7 +1046,7 @@ void ReloadFixes(void *private_data)
 		}
 		else
 		{
-			LogOverlay(LOG_WARNING, "> FAILED to reload shaders from ShaderFixes\n");
+			LogOverlay(LOG_DIRE, "> FAILED to reload shaders from ShaderFixes\n");
 			BeepFailure();
 		}
 	}

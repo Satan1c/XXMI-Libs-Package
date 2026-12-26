@@ -40,6 +40,7 @@ public:
 
 	const std::wstring &PoolName(const BackendObject &pool) const override;
 	bool PoolPersistsVariables(const BackendObject &pool) const override;
+	size_t PoolSize(BackendObject &pool) const override;
 	void PropagatePoolFlags(BackendObject &src, BackendObject &dst) override;
 	bool PropagatePoolUsage(BackendObject &pool, const ResourceUsageFlags &needed) override;
 
@@ -81,6 +82,7 @@ public:
 	std::unique_ptr<ScriptCommand> CreateCopyCommandList(CopyCommandListSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreatePlaySound(PlaySoundSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateStopSound(StopSoundSpec &&spec) override;
+	std::unique_ptr<ScriptCommand> CreateSetSoundProperty(SetSoundPropertySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateOverlayDraw(const wchar_t *section) override;
 	std::unique_ptr<ScriptCommand> CreateSnapshotInitialTextures() override;
 	std::unique_ptr<ScriptCommand> CreateRestoreInitialTextures() override;

@@ -75,6 +75,20 @@ static void TestOffsetOverride()
 	EXPECT_TRUE(env.warnings.empty());
 }
 
+static void TestOffsetOutOfRangeWarns()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+
+	for (const wchar_t *offset : { L"-4", L"-1", L"nan", L"inf", L"4294967296" })
+		EXPECT_TRUE(!Layout(env, factory, L"vb0->elementoffset(texcoord, 1)", offset));
+
+	EXPECT_TRUE(factory.layout_elements.empty());
+	EXPECT_EQ(env.warnings.size(), 5u);
+	EXPECT_TRUE(env.warnings[0].message
+			== L"ElementOffset needs a byte offset of 0 or more: \"-4\"\n - [CommandListTest] @ [mod]\n");
+}
+
 static void TestSemanticNameValidation()
 {
 	RecordingParseEnvironment env;
@@ -106,6 +120,7 @@ int main()
 	TestFormatOverride();
 	TestUnknownFormatWarns();
 	TestOffsetOverride();
+	TestOffsetOutOfRangeWarns();
 	TestSemanticNameValidation();
 	TestOnlyPlainVertexBufferMembers();
 	return 0;

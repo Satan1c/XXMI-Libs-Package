@@ -239,6 +239,7 @@ struct FilterPoolStoreSpec {
 
 // $Pool[0] = expression, or every variable of the pool for $Pool[*], or a range for $Pool[$a:$b].
 // $PoolFoo[$a:$b] = $PoolBar[$c:$d] has a source and no expression.
+// $PoolFoo[0] = null has neither and stores the pool's declared default.
 struct PoolVariableSpec {
 	ParsedResourceTarget dst;
 	ParsedResourceTarget src;
@@ -294,6 +295,13 @@ struct StopSoundSpec {
 	BackendObject *sound = nullptr;
 };
 
+// "SoundFoo->volume = <expression>", for a property that SettableSoundRange gives a range.
+struct SetSoundPropertySpec {
+	BackendObject *sound = nullptr;
+	SoundProperty property = SoundProperty::INVALID;
+	std::unique_ptr<Expression> value;
+};
+
 }
 
 namespace xxmi {
@@ -343,6 +351,7 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreateCopyCommandList(CopyCommandListSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreatePlaySound(PlaySoundSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateStopSound(StopSoundSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreateSetSoundProperty(SetSoundPropertySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateOverlayDraw(const wchar_t *section) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSnapshotInitialTextures() = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateRestoreInitialTextures() = 0;

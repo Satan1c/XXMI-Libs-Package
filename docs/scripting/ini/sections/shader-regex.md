@@ -2,9 +2,11 @@
 
 Rewrites the disassembly of a shader with a PCRE2 pattern and a replacement, then assembles the result. A shader regex group is one main section with optional subsections for the pattern and the replacement.
 
+A shader is checked at the first draw or dispatch that uses it, and again after a config reload. A shader that is replaced by a file in `ShaderFixes` is not checked.
+
 ## Layout
 
-The group name is the section name. The subsections are:
+The group name is the section name. It cannot contain a dot, because a dot starts the subsection name: `[ShaderRegexFoo.Bar]` is the unknown subsection `Bar` of `ShaderRegexFoo` and disables that group, or logs `Missing section` when there is no such group. Only a namespace can contain dots. Section and subsection names match in any letter case. The subsections are:
 
 | Section | Required | Effect |
 | --- | --- | --- |
@@ -13,21 +15,30 @@ The group name is the section name. The subsections are:
 | `[ShaderRegexName.Pattern.Replace]` | No | Text that replaces the first match. Needs `Pattern`. |
 | `[ShaderRegexName.InsertDeclarations]` | No | Declaration lines added to the shader. Used only with `Pattern`. |
 
-A `Replace` section without `Pattern` disables the group. So does any invalid subsection. The parser logs `Disabling entire shader regex group`. A group is never applied in part.
+A `Replace` section without `Pattern` disables the group. So does any invalid subsection. The parser logs `Disabling entire shader regex group`. A group is never applied in part. A subsection without its main section logs `Missing section`.
 
 ## Keys
 
 | Key | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `shader_model` | Shader models, space-separated, such as `ps_5_0` | None | Shader models the group applies to. Required. |
-| `temps` | Space-separated names | None | Names for temporary registers used in the replacement. See [Temps](#temps). |
-| `filter_index` | Number | Not set | Filter index set on the `ShaderOverride` of each matched shader. The [shader operands](../expressions/shader-operands.md) read it. |
+| `shader_model` | Shader models with spaces between them, such as `ps_5_0`. Letter case does not matter. | None | Shader models the group applies to. Required. An unknown name logs `Unknown shader model in shader_model=...`, and never matches. |
+| `temps` | Space-separated names | None | Names for temporary registers used in the replacement. Names are case-sensitive. See [Temps](#temps). |
+| `filter_index` | Number | Not set | Filter index set on the `ShaderOverride` of each matched shader. The [shader operands](../expressions/shader-operands.md) read it. A `filter_index` in the shader's own `[ShaderOverride]` section is kept. If several groups match, the first group in name order that sets one is used. |
 
-Command lines in the main section run for each shader the group matches.
+Command lines in the main section run for each shader the group matches, after the commands of the shader's own `[ShaderOverride]` section.
+
+Groups are applied in the order of their section names. Each group searches the text that the groups before it have already changed.
 
 ## Pattern
 
 The lines of `Pattern` are joined with no separator. Write `\n` where a line break must match. The lines are raw disassembly text, not `key = value` pairs.
+
+The INI line rules still apply:
+
+- Spaces and tabs at both ends of a line are removed, so write `\s` or `[ ]` for a space there.
+- Blank lines and lines that start with `;` are skipped.
+- A line that starts with `[` starts a new section, so write `\[` or `(?:[...])`.
+- A line with nothing after its first `=` is dropped with `No value found`.
 
 The pattern is a PCRE2 regular expression, compiled with the caseless and multiline options. Letter case is ignored, and `^` and `$` match at the start and end of each line. An invalid pattern disables the group.
 
@@ -40,9 +51,13 @@ The lines of `Pattern.Replace` are joined the same way as `Pattern`. The text re
 | Syntax | Inserts |
 | --- | --- |
 | `${0}` | The whole match. |
+| `${1}` | The text of group 1. |
 | `${name}` | The text of a named group. |
 | `${temp}` | The register of a name in `temps`. |
 | `\n` | A line break. |
+| `$$` | A `$` sign. |
+
+A backslash starts an escape, so write `\\` for one. An unknown name logs `regex replace error` for each shader, and the group does not change it.
 
 Only the replacement is substituted. Temp names are not replaced inside the pattern.
 
@@ -50,11 +65,11 @@ Only the replacement is substituted. Temp names are not replaced inside the patt
 
 `temps` lists names for temporary registers. Each name becomes a register when the replacement is applied:
 
-- Names are sorted alphabetically.
+- Names are sorted by character code, so `tmp10` comes before `tmp2`.
 - The first name gets the first register after the shader's declared temps (`dcl_temps`). For example, with `dcl_temps 4` and `temps = tmp1 tmp2`, `tmp1` is `r4` and `tmp2` is `r5`.
 - A patched shader has `dcl_temps` raised by the number of names, so the new registers are declared.
 
-Use `$tmp1` or `${tmp1}` in `Pattern.Replace`.
+Use `$tmp1` or `${tmp1}` in `Pattern.Replace`. The whole name must match, so `$tmp1` does not touch `$tmp10`. Use `${tmp1}` when a letter, digit or `_` follows.
 
 ## Declarations
 
@@ -69,17 +84,17 @@ dcl_resource_texture2d (float,float,float,float) t125
 ## Match and error behaviour
 
 - **Match:** the group applies to the shader. Command lines run, and the replacement is applied if the group has one.
-- **No match:** the group does not apply to that shader.
+- **No match:** the group does not apply to that shader. After a reload, a shader that no group changes any more gets its original code back.
 - **Error:** a PCRE2 error stops the group for that shader. The error is logged, and the result is not cached.
-- **Assembly failure:** if the patched text does not assemble, the shader stays unpatched and is not cached.
+- **Assembly failure:** if the patched text cannot be assembled, the shader stays unpatched. If the assembler rejects single lines, it logs a notice for each, drops them and uses the rest of the patched shader. Neither result is cached.
 
 ## Cache
 
-Results are stored in the shader cache when shader caching is on and `disable_shader_regex_cache` is off. The cache stores a hash of every `[ShaderRegex...]` section line and of the shader patch state. A change to any of them makes the stored results stale.
+Results are stored in the shader cache when shader caching is on and `disable_shader_regex_cache` is off. The cache stores a hash of the name and lines of every `[ShaderRegex...]` section and of the `[Rendering]` keys `disassemble_undecipherable_custom_data` and `patch_assembly_cb_offsets`. A change to any of them makes the stored results stale.
 
 | Setting | Section | Default | Effect |
 | --- | --- | --- | --- |
-| `disable_shader_regex_cache` | `[Rendering]` | `false` | Cached regex results are not used, so each shader is matched again. |
+| `disable_shader_regex_cache` | `[Rendering]` | `false` | Regex results are neither read from nor written to the cache, so each shader is matched again. |
 | `async_shader_regex` | `[Rendering]` | `false` | Matching runs on a background job. The game's shader is used until the patched one is ready. |
 
 See [ShaderRegex cache](../../../graphics/dx11/shader-regex-cache.md), [Async loading](../../../graphics/dx11/async-loading.md) and [Rendering settings](../../../common/settings/rendering.md).

@@ -301,8 +301,8 @@ private:
 	IniParserResult ParseStaticPoolIndex(const wstring &index_text, bool is_source);
 	IniParserResult ParseDynamicPoolIndex(const wstring &index_text);
 	bool ParseRangeBounds(const wstring &text, size_t colon);
-	IniParserResult ParseSlotExpression(std::wstring_view text);
-	IniParserResult ParseSlotBrackets(const wstring &inner, bool range_allowed);
+	IniParserResult ParseSlotExpression(std::wstring_view text, bool is_source);
+	IniParserResult ParseSlotBrackets(const wstring &inner, bool range_allowed, bool is_source);
 	IniParserResult ParsePipelineSlot(const wchar_t *&target, size_t length, bool is_source);
 	bool NamesGameBinding(const wchar_t *target) const;
 	IniParserResult ParseGameBinding(const wchar_t *target, size_t length, bool is_source);
@@ -840,7 +840,7 @@ IniParserResult ResourceTargetParser::ParseDynamicPoolIndex(const wstring &index
 }
 
 // Slot given in brackets: ps-t[$i] (any slot type) or ps-t[$a:$b] (t, u, cb).
-IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_view text)
+IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_view text, const bool is_source)
 {
 	struct SlotTypeInfo {
 		const wchar_t *keyword; // Follows the stage letter when has_stage
@@ -894,15 +894,19 @@ IniParserResult ResourceTargetParser::ParseSlotExpression(const std::wstring_vie
 
 	wstring inner(text.substr(open + 1, text.size() - open - 2));
 
-	return ParseSlotBrackets(inner, info->range_allowed);
+	return ParseSlotBrackets(inner, info->range_allowed, is_source);
 }
 
 // The text between the brackets of a slot: a filter, one expression or a range of two.
-IniParserResult ResourceTargetParser::ParseSlotBrackets(const wstring &inner, const bool range_allowed)
+IniParserResult ResourceTargetParser::ParseSlotBrackets(const wstring &inner, const bool range_allowed, const bool is_source)
 {
 	ParsedFilterTarget filter;
 
 	if (ParseFilterTarget(inner.c_str(), false, m_ini_namespace, m_scope, m_environment, &filter)) {
+		if (is_source && !m_spec.game_binding)
+			return WarnSyntax({ L"[", inner, L"] only picks a slot to assign to: read the matching slot with src-, as in src-ps-t[",
+					inner, L"]" });
+
 		m_out.slot_filter = filter.filter;
 
 		// src-ps-t[FilterA] is one slot, picked when the line runs, so it keeps its members.
@@ -937,7 +941,7 @@ IniParserResult ResourceTargetParser::ParseSlotBrackets(const wstring &inner, co
 IniParserResult ResourceTargetParser::ParsePipelineSlot(const wchar_t *&target, const size_t length, const bool is_source)
 {
 	if (length > 2 && target[length - 1] == L']') {
-		const IniParserResult expression_ret = ParseSlotExpression(std::wstring_view(target, length));
+		const IniParserResult expression_ret = ParseSlotExpression(std::wstring_view(target, length), is_source);
 		if (expression_ret != IniParserResult::TOKEN_NOT_FOUND)
 			return expression_ret;
 	}

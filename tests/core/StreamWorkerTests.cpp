@@ -155,6 +155,38 @@ static void test_a_play_that_arrives_during_a_load_delays_the_count()
 	EXPECT_FALSE(worker.Step());
 }
 
+static void test_a_scan_starves_no_other_play_and_goes_before_counting()
+{
+	FakeHost host = {.file = {.frames = 5000, .header_gives_length = false, .scan_steps = 10}};
+	StreamWorker worker(host.Host());
+	StreamedSound playing = make_sound(host.file, L"SoundA");
+	StreamedSound scanning = make_sound(host.file, L"SoundB");
+	const auto voice = std::make_shared<VoiceControl>();
+
+	worker.Play(playing.Play(0.0, make_fake_voice(voice)));
+	EXPECT_TRUE(worker.Step());
+
+	worker.Play(scanning.Play(1000.0, make_fake_voice(std::make_shared<VoiceControl>())));
+	worker.CountFrames(playing.CountRequest());
+
+	for (int step = 0; step < 10; step++) {
+		EXPECT_EQ(voice->Play(fake_buffer_frames), fake_buffer_frames);
+		EXPECT_TRUE(worker.Step());
+		EXPECT_EQ(voice->queue.size(), stream_buffer_count);
+		EXPECT_TRUE(scanning.Status() == SoundStatus::LOADING);
+		EXPECT_EQ(playing.LengthMs(), 0.0);
+	}
+
+	EXPECT_TRUE(worker.Step());
+	EXPECT_TRUE(scanning.Status() == SoundStatus::PLAYING);
+	EXPECT_EQ(playing.LengthMs(), 5000.0);
+
+	playing.Stop();
+	scanning.Stop();
+	EXPECT_FALSE(worker.Step());
+	check_nothing_is_open();
+}
+
 static void test_a_length_nobody_needs_is_not_counted()
 {
 	FakeHost host = {.file = {.frames = 3000, .header_gives_length = false}};
@@ -172,7 +204,7 @@ static void test_a_count_that_fails_names_the_sound()
 	std::vector<std::wstring> failed;
 	StreamWorker worker({
 		.open = [](const std::wstring &) -> std::unique_ptr<SoundStream> { throw std::runtime_error("the file is gone"); },
-		.report_failure = [&failed](const std::wstring &name, const char *) { failed.push_back(name); },
+		.report_failure = [&failed](const std::wstring &name, const std::wstring &, const char *) { failed.push_back(name); },
 		.report_start_outside = [](const std::wstring &, double) {},
 		.report_silence_cut = [](const std::wstring &, double) {},
 	});
@@ -249,6 +281,7 @@ int main()
 	test_a_reload_during_the_silence_leaves_nothing_behind();
 	test_plays_go_before_counting();
 	test_a_play_that_arrives_during_a_load_delays_the_count();
+	test_a_scan_starves_no_other_play_and_goes_before_counting();
 	test_a_length_nobody_needs_is_not_counted();
 	test_a_count_that_fails_names_the_sound();
 	test_a_game_thread_and_the_worker();

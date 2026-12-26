@@ -227,6 +227,27 @@ static std::string format_to_string(DXGI_FORMAT format)
 	}
 }
 
+static bool ForceDisplaySize(UINT* width, UINT* height)
+{
+	bool modified = false;
+
+	if (G->config.SCREEN_WIDTH >= 0)
+	{
+		modified |= *width != G->config.SCREEN_WIDTH;
+		*width = G->config.SCREEN_WIDTH;
+		LogInfo("->Forcing Width to = %d\n", *width);
+	}
+
+	if (G->config.SCREEN_HEIGHT >= 0)
+	{
+		modified |= *height != G->config.SCREEN_HEIGHT;
+		*height = G->config.SCREEN_HEIGHT;
+		LogInfo("->Forcing Height to = %d\n", *height);
+	}
+
+	return modified;
+}
+
 bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 {
 	// Historically we have only forced the refresh rate when full-screen.
@@ -254,19 +275,7 @@ bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 			static_cast<float>(BufferDesc->RefreshRate.Numerator) / static_cast<float>(BufferDesc->RefreshRate.Denominator));
 	}
 
-	if (G->config.SCREEN_WIDTH >= 0)
-	{
-		modified |= BufferDesc->Width != G->config.SCREEN_WIDTH;
-		BufferDesc->Width = G->config.SCREEN_WIDTH;
-		LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
-	}
-
-	if (G->config.SCREEN_HEIGHT >= 0)
-	{
-		modified |= BufferDesc->Height != G->config.SCREEN_HEIGHT;
-		BufferDesc->Height = G->config.SCREEN_HEIGHT;
-		LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
-	}
+	modified |= ForceDisplaySize(&BufferDesc->Width, &BufferDesc->Height);
 
 	return modified;
 }
@@ -319,7 +328,7 @@ static bool ForceDisplayParams(DXGI_SWAP_CHAIN_DESC* pDesc)
 // We absolutely need the force full screen in order to enable 3D.  
 // Batman Telltale needs this.
 // The rest of the variants are less clear.
-static bool ForceDisplayParams1(const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc)
+static bool ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc)
 {
 	bool modified = false;
 
@@ -371,11 +380,7 @@ static bool ForceDisplayParams1(const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CH
 		LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 
-		if (G->config.SCREEN_WIDTH >= 0)
-			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen width in CreateSwapChainForHwnd\n");
-		
-		if (G->config.SCREEN_HEIGHT >= 0)
-			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen height in CreateSwapChainForHwnd\n");
+		modified |= ForceDisplaySize(&pDesc->Width, &pDesc->Height);
 	}
 
 	return modified;
@@ -423,6 +428,29 @@ bool override_swapchain_desc(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLS
 	modified |= ForceDisplayParams1(pDesc, pFullscreenDesc);
 
 	return modified;
+}
+
+void FillZeroResolution(IDXGISwapChain *swapchain)
+{
+	auto &info = G->runtime.mResolutionInfo;
+	if (info.from != GetResolutionFrom::SWAP_CHAIN || (info.width != 0 && info.height != 0))
+		return;
+
+	DXGI_SWAP_CHAIN_DESC desc = {};
+	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
+	g_in_dxgi_runtime = true;
+	const HRESULT hr = swapchain->GetDesc(&desc);
+	g_in_dxgi_runtime = was_in_dxgi_runtime;
+
+	if (FAILED(hr))
+	{
+		LogInfo("Failed to get the size of the swap chain: %x\n", hr);
+		return;
+	}
+
+	info.width = desc.BufferDesc.Width;
+	info.height = desc.BufferDesc.Height;
+	LogInfo("Got resolution from swap chain description: %ix%i\n", info.width, info.height);
 }
 
 static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device_api api, DXGI_SWAP_CHAIN_DESC &desc, [[maybe_unused]] const UINT &sync_interval)
@@ -579,6 +607,8 @@ template <typename T>
 static void init_swapchain_proxy(IDXGIFactory *factory, reshade::api::device_api direct3d_version, const com_ptr<IUnknown> &device_proxy, T *&swapchain, DXGI_USAGE usage, [[maybe_unused]] UINT sync_interval, [[maybe_unused]] DXGI_SWAP_CHAIN_DESC orig_desc, [[maybe_unused]] bool desc_modified)
 {
 	T *swapchain_proxy = nullptr;
+
+	FillZeroResolution(swapchain);
 
 	if ((usage & DXGI_USAGE_RENDER_TARGET_OUTPUT) == 0)
 	{

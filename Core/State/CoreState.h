@@ -416,7 +416,21 @@ struct TimingState
 	float gFrameTime = 0;
 	FPSCounter gFPSCounter{ 0.1f, 1.0f };
 	unsigned frame_no = 0;
+
+	void StartFrame(uint64_t system_tick_count);
 };
+
+inline void TimingState::StartFrame(const uint64_t system_tick_count)
+{
+	// The first frame has no previous one to measure from:
+	if (gSystemTickCount)
+		gFrameTime = (system_tick_count - gSystemTickCount) / 1'000'000.0f;
+	gTime = (system_tick_count - ticks_at_launch) / 1'000'000.0f;
+
+	gSystemTickCount = system_tick_count;
+
+	gFPSCounter.Update(system_tick_count);
+}
 
 // API-agnostic global state; the backend's Globals derives from it.
 struct CoreState

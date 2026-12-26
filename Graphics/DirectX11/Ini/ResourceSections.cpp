@@ -33,14 +33,11 @@ static wstring resolve_section_filename(const wchar_t* section_name, const wchar
 	wstring namespace_path;
 	get_namespaced_section_path(section_name, &namespace_path);
 
-	if (!namespace_path.empty()) {
-		const wstring path = install_path({ namespace_path, filename });
+	wstring path = find_file_beside_ini(namespace_path, filename, section_name);
+	if (!path.empty())
+		return path;
 
-		if (xxmi::fits_path_buffer(path.size(), MAX_PATH) && GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES)
-			return path;
-	}
-
-	wstring path = install_path({ filename });
+	path = install_path({ filename });
 
 	// The unresolved name makes the later load fail with its own warning:
 	if (!check_path_length(path, L"resource file"))
@@ -164,15 +161,15 @@ static wstring file_group_key(const wchar_t* section_name, const CustomResource*
 // An ini value the audio engine would reject is clamped with a warning,
 // not quietly: a sound at a speed nobody asked for is hard to explain.
 static float GetClampedIniFloat(const wchar_t *section, const wchar_t *key,
-		const float def, const float low, const float high)
+		const float def, const xxmi::core::SoundRange range)
 {
 	const xxmi::core::ClampedSoundValue result = xxmi::core::clamp_sound_value(
-			GetIniFloat(section, key, def, nullptr), def, low, high);
+			GetIniFloat(section, key, def, nullptr), def, range.low, range.high);
 
 	if (result.clamp == xxmi::core::SoundClamp::NOT_A_NUMBER)
 		IniWarningW(L"  %ls is not a number, using %g\n", key, def);
 	else if (result.clamp == xxmi::core::SoundClamp::CLAMPED)
-		IniWarningW(L"  %ls must be between %g and %g\n", key, low, high);
+		IniWarningW(L"  %ls must be between %.8g and %.8g\n", key, range.low, range.high);
 
 	return result.value;
 }
@@ -195,9 +192,8 @@ static void ParseSoundSection(const wchar_t *section_name)
 	// so it is a pitch shift as well;
 	// overlap decides whether a play starts a voice of its own,
 	// or restarts the one the section owns:
-	const float volume = GetClampedIniFloat(section_name, L"volume", 1.0f, 0.0f, SoundEngine::max_volume);
-	const float speed = GetClampedIniFloat(section_name, L"speed", 1.0f,
-			SoundEngine::min_speed, SoundEngine::max_speed);
+	const float volume = GetClampedIniFloat(section_name, L"volume", 1.0f, xxmi::core::sound_volume_range);
+	const float speed = GetClampedIniFloat(section_name, L"speed", 1.0f, xxmi::core::sound_speed_range);
 	const xxmi::SoundPlayOptions options = xxmi::ParseSoundPlayOptions(section_name, WarnIniParser);
 
 	SoundEngine::Declare(section_name, path, volume, speed, options.loop, options.overlap, options.stream);
@@ -302,8 +298,10 @@ static std::vector<std::string> split_string(const std::string *str, char sep)
 	std::string token;
 	std::vector<std::string> list;
 
-	while (std::getline(tokens, token, sep))
-		list.push_back(token);
+	while (std::getline(tokens, token, sep)) {
+		if (!token.empty())
+			list.push_back(token);
+	}
 
 	return list;
 }
@@ -348,7 +346,11 @@ static bool parse_shader_regex_section_main(const std::wstring *section_id, Shad
 		IniWarningW(L"RegEx section missing shader_model\n - [%ls]\n", section_id->c_str());
 		return false;
 	}
+	std::transform(setting.begin(), setting.end(), setting.begin(),
+			[](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
 	regex_group->shader_models = vec_to_set(split_string(&setting, ' '));
+	if (!std::ranges::all_of(regex_group->shader_models, xxmi::core::is_shader_model))
+		IniWarningW(L"Unknown shader model in shader_model=%S, expected names like ps_5_0 with spaces between them\n - [%ls]\n", setting.c_str(), section_id->c_str());
 
 	if (GetIniStringAndLog(section_id->c_str(), L"temps", nullptr, &setting))
 		regex_group->temp_regs = vec_to_set(split_string(&setting, ' '));
@@ -554,7 +556,6 @@ void ParseShaderRegexSections()
 	shader_regex_groups.clear();
 
 	// Hash any settings that may alter assembly or otherwise have an effect on ShaderRegex to invalidate the cache if these change:
-	hash = crc32c_hw(hash, &G->shaders.assemble_signature_comments, sizeof(G->shaders.assemble_signature_comments));
 	hash = crc32c_hw(hash, &G->shaders.disassemble_undecipherable_custom_data, sizeof(G->shaders.disassemble_undecipherable_custom_data));
 	hash = crc32c_hw(hash, &G->shaders.patch_cb_offsets, sizeof(G->shaders.patch_cb_offsets));
 
@@ -608,8 +609,7 @@ static void parse_texture_override_common(const wchar_t *id, TextureOverride *ov
 {
 	{
 		const AccumulatedPhaseTimer::Slice getters_slice(reload_sub_timers.texture_override_getters);
-		if (!xxmi::ParseTextureOverrideCommon(id, override, G->resources.allow_buffer_resize, texture_override_parse_policy))
-			return;
+		xxmi::ParseTextureOverrideCommon(id, override, G->resources.allow_buffer_resize, texture_override_parse_policy);
 	}
 
 	const AccumulatedPhaseTimer::Slice command_list_slice(reload_sub_timers.texture_override_command_list);
@@ -756,6 +756,7 @@ void ParseTextureOverrideSections()
 {
 	IniSections::iterator lower, upper, i;
 	const wchar_t *id;
+	uint64_t full_hash;
 	uint32_t hash;
 	bool found;
 	map<uint32_t, int> max_byte_width_map;
@@ -780,7 +781,8 @@ void ParseTextureOverrideSections()
 		bool has_fuzzy_match_keys;
 		{
 			const AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
-			hash = static_cast<uint32_t>(GetIniHash(id, L"Hash", 0, &found));
+			full_hash = GetIniHash(id, L"Hash", 0, &found);
+			hash = static_cast<uint32_t>(full_hash);
 			has_fuzzy_match_keys = xxmi::TextureOverrideHasFuzzyKeys(ini_sections, id);
 		}
 		if (!found) {
@@ -792,6 +794,9 @@ void ParseTextureOverrideSections()
 			IniWarningW(L"Section missing Hash= or valid match options\n - [%ls]\n", id);
 			continue;
 		}
+
+		if (full_hash != hash)
+			IniWarningW(L"hash=%llx has more than 8 digits, only %08x is used\n - [%ls]\n", full_hash, hash, id);
 
 		if (has_fuzzy_match_keys)
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);

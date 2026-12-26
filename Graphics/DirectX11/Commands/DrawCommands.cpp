@@ -21,6 +21,7 @@
 #include "Platform/Windows/Os/cursor.h"
 #include <D3DCompiler.h>
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
+#include "Graphics/DirectX11/Commands/SavedComputeSlots.h"
 
 void PresetCommand::run(xxmi::ExecutionContext &context)
 {
@@ -57,6 +58,9 @@ static UINT get_vertex_count_from_current_vb(xxmi::d3d11::D3D11StateTracker &tra
 
 	vb->GetDesc(&desc);
 
+	if (!stride || offset >= desc.ByteWidth)
+		return 0;
+
 	return (desc.ByteWidth - offset) / stride;
 }
 
@@ -73,6 +77,9 @@ static UINT get_index_count_from_current_ib(xxmi::d3d11::D3D11StateTracker &trac
 
 	ib->GetDesc(&desc);
 
+	if (offset >= desc.ByteWidth)
+		return 0;
+
 	switch(format) {
 		case DXGI_FORMAT_R16_UINT:
 			return (desc.ByteWidth - offset) / 2;
@@ -81,6 +88,22 @@ static UINT get_index_count_from_current_ib(xxmi::d3d11::D3D11StateTracker &trac
 	}
 
 	return 0;
+}
+
+static UINT instance_count_from_caller(const DrawCallInfo &info)
+{
+	const bool instanced = info.type == DrawCall::DrawInstanced || info.type == DrawCall::DrawIndexedInstanced;
+
+	// Only an instanced call fills in the count, and its 0 means that the game draws nothing:
+	return instanced ? info.InstanceCount : 1;
+}
+
+void DrawCommand::WarnNotABuffer()
+{
+	if (warned_not_a_buffer.exchange(true))
+		return;
+
+	LogOverlayW(LOG_WARNING, L"The arguments of an indirect draw must be in a buffer, so the draw is skipped\n - [%ls]\n", ini_line.c_str());
 }
 
 void DrawCommand::do_indirect_draw_call(CommandListState *state, const char *name,
@@ -98,6 +121,17 @@ void DrawCommand::do_indirect_draw_call(CommandListState *state, const char *nam
 	if (!resource) {
 		COMMAND_LIST_LOG(state, "[%S] %s(%p, %u) -> INDIRECT BUFFER IS NULL\n",
 				ini_section.c_str(), name, resource, arg);
+		return;
+	}
+
+	D3D11_RESOURCE_DIMENSION dimension;
+	resource->GetType(&dimension);
+
+	if (dimension != D3D11_RESOURCE_DIMENSION_BUFFER) {
+		COMMAND_LIST_LOG(state, "[%S] %s(%p, %u) -> NOT A BUFFER\n",
+				ini_section.c_str(), name, resource, arg);
+		WarnNotABuffer();
+		resource->Release();
 		return;
 	}
 
@@ -122,6 +156,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
 	const DrawCallInfo *info = state->call_info;
 	UINT auto_count = 0;
+	UINT instance_count = 0;
 	INT eargs[5];
 
 	// If this command list was triggered from something currently skipped due to hunting,
@@ -263,9 +298,10 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				break;
 			}
 			auto_count = get_index_count_from_current_ib(mContext->mTracker);
-			COMMAND_LIST_LOG(state, "[%S] drawindexedinstanced = auto -> DrawIndexedInstanced(%u, %u, 0, 0, %u)\n", ini_section.c_str(), auto_count, info->InstanceCount, info->FirstInstance);
+			instance_count = instance_count_from_caller(*info);
+			COMMAND_LIST_LOG(state, "[%S] drawindexedinstanced = auto -> DrawIndexedInstanced(%u, %u, 0, 0, %u)\n", ini_section.c_str(), auto_count, instance_count, info->FirstInstance);
 			if (auto_count)
-				mOrigContext1->DrawIndexedInstanced(auto_count, info->InstanceCount, 0, 0, info->FirstInstance);
+				mOrigContext1->DrawIndexedInstanced(auto_count, instance_count, 0, 0, info->FirstInstance);
 			else
 				COMMAND_LIST_LOG(state, "  Unable to determine index count\n");
 			break;
@@ -303,6 +339,7 @@ template <class Shader,
 static void save_shader(D3D11StateTracker &tracker, const Stage stage, Shader **saved, saved_shader_inst *inst)
 {
 	if (tracker.HasClassInstances(stage)) {
+		inst->num_instances = ARRAYSIZE(inst->instances);
 		(tracker.Context()->*Get)(saved, inst->instances, &inst->num_instances);
 		return;
 	}
@@ -381,6 +418,8 @@ static void bind_custom_shaders(CustomShader &shader, D3D11StateTracker &tracker
 static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker, ID3D11Device *device,
 		ID3D11DeviceContext *context, SavedCustomShaderState &saved)
 {
+	// A state is null when it could not be created, and binding null would set the D3D11 default:
+	// the bound state stays instead, as if the section did not set one.
 	if (shader.blend_override) {
 		xxmi::d3d11::BlendBinding blend = tracker.BlendState();
 
@@ -391,8 +430,10 @@ static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker,
 		if (saved.blend)
 			saved.blend->AddRef();
 		shader.merge_blend_states(saved.blend, saved.blend_factor, saved.sample_mask, device);
-		context->OMSetBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
-		tracker.RecordBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
+		if (shader.blend_state) {
+			context->OMSetBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
+			tracker.RecordBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
+		}
 	}
 
 	if (shader.depth_stencil_override) {
@@ -404,8 +445,10 @@ static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker,
 		if (saved.depth_stencil)
 			saved.depth_stencil->AddRef();
 		shader.merge_depth_stencil_states(saved.depth_stencil, saved.stencil_ref, device);
-		context->OMSetDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
-		tracker.RecordDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
+		if (shader.depth_stencil_state) {
+			context->OMSetDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
+			tracker.RecordDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
+		}
 	}
 
 	if (shader.rs_override) {
@@ -414,8 +457,10 @@ static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker,
 		if (saved.rs)
 			saved.rs->AddRef();
 		shader.merge_rasterizer_states(saved.rs, device);
-		context->RSSetState(shader.rs_state);
-		tracker.RecordRasterizerState(shader.rs_state);
+		if (shader.rs_state) {
+			context->RSSetState(shader.rs_state);
+			tracker.RecordRasterizerState(shader.rs_state);
+		}
 	}
 
 	if (shader.topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
@@ -427,8 +472,10 @@ static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker,
 	if (shader.sampler_override) {
 		tracker.Samplers(Stage::PS, 0, num_sampler, saved.sampler_states);
 		add_ref_slots(saved.sampler_states, num_sampler);
-		context->PSSetSamplers(0, 1, &shader.sampler_state); //just one slot for the moment TODO: allow more via *.ini file
-		tracker.RecordSamplers(Stage::PS, 0, 1, &shader.sampler_state);
+		if (shader.sampler_state) {
+			context->PSSetSamplers(0, 1, &shader.sampler_state); //just one slot for the moment TODO: allow more via *.ini file
+			tracker.RecordSamplers(Stage::PS, 0, 1, &shader.sampler_state);
+		}
 	}
 }
 
@@ -552,6 +599,7 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	saved.num_viewports = tracker.Viewports(saved.num_viewports, saved.viewports);
 	// Likewise, save off all RTVs, UAVs and DSVs unconditionally:
 	save_om_state(tracker, &saved.om_state);
+	SavedComputeSlots saved_compute_slots(state, custom_shader->writes_compute_slots);
 
 	// Run the command lists.
 	// This should generally include a draw or dispatch call, or call out to another command list which does.
@@ -575,10 +623,11 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	tracker.RecordViewports(saved.num_viewports, saved.viewports);
 
 	restore_om_state(tracker, &saved.om_state);
+	saved_compute_slots.Restore();
 
 	// restore_om_state() rebinds the render targets, the depth target and the UAVs with one OMSetRenderTargetsAndUnorderedAccessViews() of its own,
-	// so it is the one bind in a command list run that does not pass through SetResource().
-	// A resolve of o#, oD or u# made while this custom shader ran describes what it bound, not what is bound now:
+	// and the compute slots are restored the same way, so these binds do not pass through SetResource().
+	// A resolve of o#, oD, u# or a cs slot made while this custom shader ran describes what it bound, not what is bound now:
 	invalidate_resolved_resources(state);
 
 	release_saved_state(saved);

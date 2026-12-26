@@ -9,6 +9,9 @@
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/Overlay.h"
 #include <DirectXTex.h>
+#include <optional>
+
+using xxmi::core::SpatialHashKey;
 
 // Only buffers with a bind flag selected for resource data caching are read back.
 static bool IsDataCachedBuffer(const D3D11_BUFFER_DESC& desc)
@@ -131,9 +134,14 @@ static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* bu
 // So lookup in dedicated continuous container is expected to be always faster than one in huge unordered map. 
 xxmi::core::ResourceRegionCache<RegionHashKeyL3, RegionHashKeyHasherL3> region_hashes_global_cache(1024);
 
+// The spatial hashes read back from the GPU in this frame, so that repeated calls stall at most once.
+// Cleared and invalidated together with the L3 cache.
+static xxmi::core::ResourceRegionCache<SpatialHashKey, xxmi::core::SpatialHashKeyHasher> read_back_spatial_hashes(64);
+
 void ClearRegionHashesGlobalCache()
 {
 	region_hashes_global_cache.clear();
+	read_back_spatial_hashes.clear();
 }
 
 // Drops the cached data of every tracked resource and the L3 cache.
@@ -160,6 +168,7 @@ void ClearAllResourceDataCaches()
 void InvalidateRegionHashesForDataChange(const ID3D11Resource* buffer, const UINT offset, const UINT region_size)
 {
 	region_hashes_global_cache.invalidate(reinterpret_cast<uint64_t>(buffer), offset, region_size);
+	read_back_spatial_hashes.invalidate(reinterpret_cast<uint64_t>(buffer), offset, region_size);
 }
 
 // Hashes one region straight from the GPU. The rest of the buffer stays unknown.
@@ -193,6 +202,32 @@ static uint32_t ReadBackRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buf
 	return hash;
 }
 
+// Only for tracked buffers: writes to any other are not seen, so nothing would drop their entries.
+static std::optional<uint32_t> FindReadBackSpatialHash(ID3D11Buffer* buffer, const SpatialHashKey& key, uint64_t* data_version)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const ResourceHandleInfo* handle_info = GetResourceHandleInfo(buffer);
+	if (!handle_info)
+		return std::nullopt;
+
+	*data_version = handle_info->data_version;
+
+	const uint32_t* hash = read_back_spatial_hashes.find_ptr(key);
+
+	return hash ? std::optional(*hash) : std::nullopt;
+}
+
+// Another thread may have written the buffer during the GPU readback, which leaves another data version.
+static void CacheReadBackSpatialHash(ID3D11Buffer* buffer, const SpatialHashKey& key, const uint64_t data_version, const uint32_t hash)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const ResourceHandleInfo* handle_info = GetResourceHandleInfo(buffer);
+	if (handle_info && handle_info->data_version == data_version)
+		read_back_spatial_hashes.insert(key, hash);
+}
+
 // The spatial hash of three floats, read back with only the bytes from the first to the last of them.
 static uint32_t ReadBackSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 		const UINT offset_x, const UINT offset_y, const UINT offset_z, const float cell_size)
@@ -206,13 +241,23 @@ static uint32_t ReadBackSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Bu
 	if (static_cast<uint64_t>(last) * sizeof(float) + sizeof(float) > desc.ByteWidth)
 		return 0;
 
+	const SpatialHashKey key = xxmi::core::make_spatial_hash_key(reinterpret_cast<uint64_t>(buffer),
+			offset_x, offset_y, offset_z, cell_size);
+	uint64_t data_version = 0;
+
+	if (const std::optional<uint32_t> cached = FindReadBackSpatialHash(buffer, key, &data_version))
+		return *cached;
+
 	uint32_t hash = 0;
-	ReadBackBufferRange(context, buffer, first * sizeof(float), (last - first + 1) * sizeof(float),
+	const bool read = ReadBackBufferRange(context, buffer, key.offset, key.size,
 			[&](const uint8_t* data) {
 				const float* floats = reinterpret_cast<const float*>(data);
 				hash = xxmi::core::PackCellCoords(floats[offset_x - first], floats[offset_y - first],
 						floats[offset_z - first], cell_size);
 			});
+
+	if (read)
+		CacheReadBackSpatialHash(buffer, key, data_version, hash);
 
 	return hash;
 }
@@ -387,6 +432,7 @@ uint32_t GetRegionHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer,
 // so cached entries could not express the real dependencies
 // (same-X queries with different Y/Z cross-contaminated and writes to Y/Z pages were never invalidated).
 // Three array reads and a pack is cheaper than the cache bookkeeping.
+// A value read back without a snapshot is cached for the frame instead, under a SpatialHashKey that holds them all.
 uint32_t GetSpatialHash(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, const UINT offset_x, const UINT offset_y, const UINT offset_z, const float cell_size, CustomResource* custom_resource)
 {
 	if (!context || !buffer) {
@@ -591,6 +637,7 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, cons
 void ResourceHandleInfo::InitializeDataCache(size_t size, size_t offset)
 {
 	//LogInfo("InitializeDataCache size=%d\n", size);
+	data_version++;
 	spare_map_shadow.Recycle(cached_data);
 	cached_data.reset();
 	cached_data_offset = offset;
@@ -635,6 +682,7 @@ void ResourceHandleInfo::SetDataCacheRegion(const void* src, size_t region_size,
 	}
 
 	//LogInfo("SetDataCacheRegion: offset=%d, region_size=%d!\n", offset, region_size);
+	data_version++;
 
 	// Recreate cache if it was invalidated but size is still known.
 	if (!cached_data) {
@@ -660,6 +708,8 @@ uint8_t* ResourceHandleInfo::GetCachedData() {
 // This forces region hashes to be recomputed the next time they are requested.
 void ResourceHandleInfo::ClearDataCache()
 {
+	data_version++;
+
 	// Region hashes that were read back on their own exist without a snapshot:
 	if (region_hashes_cache)
 		region_hashes_cache->Clear();
@@ -751,6 +801,19 @@ void ClearResourceRegionHashCache(ID3D11Resource* resource)
 	// (pointer, offset, size) and survives until Present.
 	// Purge its entries for this resource so a stale hash cannot be served after the write.
 	InvalidateRegionHashesForDataChange(resource, 0, UINT_MAX);
+}
+
+// For a command list that has just run and left the bytes of this data version in the resource.
+// Without one (version 0), or if the cached data changed since, what is cached now no longer matches.
+void ClearSupersededDataCache(ID3D11Resource* resource, const uint64_t data_version)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const ResourceHandleInfo* info = GetResourceHandleInfo(resource);
+	if (!info || (data_version && info->data_version == data_version))
+		return;
+
+	ClearResourceRegionHashCache(resource);
 }
 
 void MarkResourceWrittenUnseen(ID3D11Resource* resource)

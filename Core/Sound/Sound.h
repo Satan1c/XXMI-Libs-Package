@@ -66,6 +66,20 @@ inline float speed_to_octaves(const float speed)
 	return speed == 1.0f ? 0.0f : std::log2(speed);
 }
 
+struct SoundRange {
+	float low;
+	float high;
+};
+
+// How far either way a sound can be sped up or slowed down.
+// XAudio2 builds its voices with a maximum frequency ratio of two,
+// and DirectXTK holds a one shot's pitch shift to an octave,
+// so both paths stop at the same place.
+constexpr SoundRange sound_speed_range = {.low = 0.5f, .high = 2.0f};
+
+// Volume is a multiplier, and this is as loud as XAudio2 will take:
+constexpr SoundRange sound_volume_range = {.low = 0.0f, .high = 16777216.0f};
+
 enum class SoundClamp {
 	IN_RANGE,
 	NOT_A_NUMBER, // value is the default

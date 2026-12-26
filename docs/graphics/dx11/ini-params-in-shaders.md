@@ -12,7 +12,11 @@ The register is set by `ini_params` in the `[Rendering]` section. The default is
 ini_params = 120
 ```
 
-A value of 128 or more is not accepted, and the DLL does not bind the texture.
+A value of 128 or more is not accepted, shows `Option ini_params=<N> out of range`, and the DLL does not bind the texture.
+
+A negative value such as `-1` turns `IniParams` off. The decompiled HLSL then has no `IniParams` line.
+
+The texture has one texel for each row up to the highest one that the INI files use. When no INI file uses a row, no texture is bound. More than 256 rows shows `NOTICE: <N> requested IniParams exceeds the recommended 256`. The texture is bound to all six shader stages.
 
 ## Declaring the texture
 
@@ -59,6 +63,5 @@ If the game binds its own resource at the `ini_params` register, the DLL replace
 
 ## StereoParams
 
-The DLL does not bind a `StereoParams` texture. The game supplies it.
-The decompiled HLSL declares `StereoParams` only when the decompiler has a register for it.
+Nothing binds a `StereoParams` texture, and the decompiled HLSL does not declare one. Shaders made for older 3DMigoto builds declare it at `t125` and read zero.
 In the game examples under `TestShaders/GameExamples`, the declaration is `Texture2D<float4> StereoParams : register(t125);`.

@@ -36,7 +36,7 @@ The copy holds the picture as it was after the last scene draw. The later draw c
 * Use `o1` or another index to copy another render target. Declare one resource for each copied target.
 * Bind the copy to any slot the later shader reads, such as `ps-t3`.
 * Add `max_copies_per_frame = 1` to `[ResourceSceneColor]` when the shader draws many times and the picture after its first draw is enough. See [Resource options](../resources/resource-options.md#max_copies_per_frame).
-* A multisampled render target gives a multisampled copy, which a shader cannot read as a plain `Texture2D`. Use `copy resolve_msaa o0` for such a target.
+* A multisampled render target gives a multisampled copy, which a shader cannot read as a plain `Texture2D`. Declare it as `Texture2DMS` in the shader.
 
 ## Related reference
 

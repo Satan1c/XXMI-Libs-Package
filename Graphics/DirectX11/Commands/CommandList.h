@@ -190,7 +190,11 @@ public:
 	CommandList command_list;
 	CommandList post_command_list;
 
+	// Whether its command lists may bind a compute shader slot, settled when they are optimised.
+	bool writes_compute_slots;
+
 	bool substantiated;
+	bool warned_state_not_created;
 
 	int max_executions_per_frame;
 	unsigned frame_no;
@@ -201,6 +205,7 @@ public:
 
 	bool compile(char type, wchar_t *filename, const wstring *wname, const wstring *mod_namespace);
 	void substantiate(ID3D11Device *mOrigDevice);
+	void check_state_created(HRESULT hr, const wchar_t *state_name);
 
 	void merge_blend_states(ID3D11BlendState *state, const FLOAT blend_factor[4], UINT sample_mask, ID3D11Device *mOrigDevice);
 	void merge_depth_stencil_states(ID3D11DepthStencilState *state, UINT stencil_ref, ID3D11Device *mOrigDevice);
@@ -456,6 +461,7 @@ struct PoolElement
 	Type type = Type::None;
 	CustomResource* resource = nullptr;      // Lifetime managed by global resource registry `customResources`.
 	CommandListVariable* variable = nullptr; // Lifetime managed by global variable registry `command_list_globals`.
+	bool template_data_dropped = false;      // Set by `PoolFoo[*] = null`, for a resource that is created after it.
 };
 
 class CustomResourcePool : public xxmi::BackendObject
@@ -535,6 +541,8 @@ private:
 	void SwitchElementType(PoolElement& element, PoolElement::Type new_type);
 
 	void ResetResource(CustomResource* custom_resource);
+	void DropResourceData(CustomResource* custom_resource);
+	void DropElementResource(PoolElement& element);
 	void ResetVariable(CommandListVariable* variable) const;
 	void ResetElement(PoolElement& element, PoolElement::ResetType reset_type = PoolElement::ResetType::All);
 
@@ -823,7 +831,7 @@ public:
 	ID3D11Resource *GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst=nullptr,
 			CustomResource *resolved_custom=nullptr);
 	void SetResource(CommandListState *state, const ResourceCopyInfo &binding);
-	// "this" in a section run for a src- slot, which SetResource() leaves as it is.
+	// "this" in a section run for a src- slot or by a clear call, which SetResource() leaves as it is.
 	bool IsReadOnlyThis(const CommandListState *state) const;
 
 	void FindTextureOverrides(
@@ -870,12 +878,14 @@ private:
 
 	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
 	void RecordStaticPoolAccess(const CommandListState *state, bool is_assignment, PoolElement::Type accessed_type) const;
+	bool FollowsPoolReference() const;
 
 	CustomResource* MatchPoolResource(CommandListState* state);
 
 	CustomResource* static_custom_resource = nullptr;  // Read access should go via GetCustomResource
 	CommandListVariable* static_pool_variable = nullptr;
 	size_t static_pool_slot = SIZE_MAX;  // Element of custom_resource_pool that either of them belongs to
+	float static_pool_index = 0.0f;  // The index as written, which a referenced pool wraps by its own size
 };
 
 // Buffer types that region hashes and store read from the data cache, collected while the command lists are parsed.
@@ -961,21 +971,28 @@ public:
 	// So does a destination other than a shader resource, a constant buffer, a custom resource or an input assembler slot:
 	void finalise() override;
 
+	// The parts of a copy to a custom resource that SlotRangeCopyOperation needs too.
+	// False means the copy must not go ahead:
+	static bool PrepareCustomDestination(CommandListState* state, CustomResource* custom_resource, ResourceCopyInfo* src_info);
+	static void SetRefHandleInfo(CustomResource* custom_resource, const ResourceCopyInfo& src_info, UINT size);
+
 private:
 	// src_info by value: each destination refines its own copy of it.
 	void CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info);
 
 	// The stages of CopyResourceToTarget(), in the order it runs them:
 	bool PrepareDestination(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, ResourceCopyCache* cache);
-	bool WithinCopyBudget(CommandListState* state, CustomResource* custom_resource);
+	static bool WithinCopyBudget(CommandListState* state, CustomResource* custom_resource);
 	void LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info) const;
 	bool CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const;
-	void WarnReadOnlyThis() const;
+	void WarnNothingToCopy(CommandListState* state);
+	void WarnReadOnlyThis(const CommandListState* state) const;
 
 	// Several contexts can run this command at once.
+	std::atomic<bool> warned_nothing_to_copy = false;
 	mutable std::atomic<bool> warned_read_only_this = false;
 };
 
@@ -1013,7 +1030,7 @@ private:
 	void BindSlotRef(CommandListState *state, SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *source);
 	void FetchSlotOp(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource);
 	void FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource) const;
-	ID3D11View* ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ID3D11View *src_view);
+	ID3D11View* ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ResourceCopyInfo src_info);
 };
 
 // "PoolFoo[$a:$b] = ref PoolBar[$c:$d]":
@@ -1170,6 +1187,12 @@ public:
 		UINT AlignedByteOffsetForArgs));
 	inline void eval_args(int nargs, INT result[5], CommandListState *state);
 	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	void WarnNotABuffer();
+
+	// Several contexts can run this command at once.
+	std::atomic<bool> warned_not_a_buffer = false;
 };
 
 // The arguments that Store and store_async share: $var, $Pool[index] or $Pool[a:b], then the source and the offset.
@@ -1199,6 +1222,12 @@ public:
 		size_t byte_offset, std::span<float> values);
 	bool TryReadValuesFromCache(ID3D11Resource* resource, size_t byte_offset, std::span<float> values);
 	void SetOutputValue(CommandListState* state, float value);
+
+private:
+	void WarnDeferredContext();
+
+	// Several contexts can run this command at once.
+	std::atomic<bool> warned_deferred_context = false;
 };
 
 class ClearViewCommand : public D3D11ScriptCommand {
@@ -1225,6 +1254,12 @@ public:
 	void clear_unknown_view(ID3D11View*, CommandListState *state) const;
 
 	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	void WarnNotClearable() const;
+
+	// Several contexts can run this command at once.
+	mutable std::atomic<bool> warned_not_clearable = false;
 };
 
 class FrameAnalysisChangeOptionsCommand : public D3D11ScriptCommand {

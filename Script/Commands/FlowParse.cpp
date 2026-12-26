@@ -11,8 +11,12 @@
 #include "Script/Commands/ArgumentReader.h"
 #include "Script/Commands/ParseEnvironment.h"
 #include <cwctype>
+#include <iterator>
+#include <optional>
 #include "Script/Commands/CommandSpecs.h"
+#include "Script/Commands/TargetParse.h"
 #include "Script/Ini/IniDocument.h"
+#include "Script/Ini/IniSettings.h"
 
 namespace xxmi {
 
@@ -20,7 +24,7 @@ namespace {
 
 // The parsed expression a collapsed Core command owns and evaluates,
 // or nullptr once the parser has reported the error:
-std::unique_ptr<Expression> ParseAssignmentExpression(ParseEnvironment &environment, const std::wstring *val,
+std::unique_ptr<CommandListExpression> ParseAssignmentExpression(ParseEnvironment &environment, const std::wstring *val,
 		const std::wstring *ini_namespace, VariableScope *scope, const CompoundAssignment *compound)
 {
 	if (compound)
@@ -239,8 +243,10 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 	if (!ReadAssignmentTarget(args, declare_local, section, val, pre_command_list, ini_namespace, environment, name, declared_only))
 		return false;
 
+	// The variable keeps its value between runs, so a bare declaration assigns 0 each time.
+	const std::wstring zero = L"0";
 	if (declared_only)
-		return true;
+		val = &zero;
 
 	// Skip variable pool (e.g. `$PoolFoo[0]`).
 	if (name.back() == L']')
@@ -307,6 +313,54 @@ bool ParseCompoundPoolVariableTarget(const wchar_t *section, const CompoundAssig
 	return AddCommandToList(environment, std::move(operation), {nullptr, command_list, nullptr, nullptr}, nullptr, nullptr, nullptr);
 }
 
+// An expression that reads a variable is only checked when it runs.
+void WarnConstantOutsideRange(CommandListExpression &expression, const core::SoundRange range, const std::wstring &target,
+		const wchar_t *section, const std::wstring *ini_namespace, ParseEnvironment &environment)
+{
+	float value;
+
+	if (!expression.constant_value(&value))
+		return;
+
+	const core::SoundClamp clamp = core::clamp_sound_value(value, value, range.low, range.high).clamp;
+
+	if (clamp == core::SoundClamp::NOT_A_NUMBER) {
+		WarnAtSection(environment, target + L" is set to something that is not a number, so it keeps its value", section, ini_namespace);
+	} else if (clamp == core::SoundClamp::CLAMPED) {
+		wchar_t limits[64];
+		swprintf(limits, std::size(limits), L"%.8g and %.8g", range.low, range.high);
+		WarnAtSection(environment, target + L" must be between " + limits, section, ini_namespace);
+	}
+}
+
+}
+
+bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,
+		const CompoundAssignment *compound)
+{
+	ParsedSoundOperand target;
+
+	if (!ParseSoundOperand(environment, key, ini_namespace, &target))
+		return false;
+
+	const std::optional<core::SoundRange> range = SettableSoundRange(target.property);
+	if (!range) {
+		WarnAtSection(environment, std::wstring(key) + L" can only be read", section, ini_namespace);
+		return false;
+	}
+
+	std::unique_ptr<CommandListExpression> value = ParseAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound);
+	if (!value)
+		return false;
+
+	WarnConstantOutsideRange(*value, *range, key, section, ini_namespace, environment);
+
+	std::unique_ptr<ScriptCommand> command = factory.CreateSetSoundProperty(
+			{.sound = target.sound, .property = target.property, .value = std::move(value)});
+	command->ini_line = FormatIniLine(section, std::wstring(key) + L" = " + *val, compound);
+
+	return AddCommandToList(environment, std::move(command), {nullptr, command_list, nullptr, nullptr}, nullptr, nullptr, nullptr);
 }
 
 // The target's own assignment parser builds the command,
@@ -338,6 +392,8 @@ CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const w
 		parsed = ParseVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, ini_namespace, environment, &compound);
 	} else if (IndexedIniParamPrefixLength(target) || IsIniParamTarget(target)) {
 		parsed = ParseIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, environment, &compound);
+	} else if (ParsedSoundOperand sound; ParseSoundOperand(environment, target, ini_namespace, &sound)) {
+		parsed = ParseSoundPropertyAssignment(section, target.c_str(), &rhs, command_list, ini_namespace, environment, factory, &compound);
 	} else {
 		// Not an assignable target: leave the line to "Unrecognised entry".
 		return CompoundAssignmentResult::NOT_COMPOUND;
@@ -510,19 +566,11 @@ namespace xxmi {
 
 namespace {
 
-bool StartsWith(const std::wstring &value, const wchar_t *prefix)
-{
-	return value.rfind(prefix, 0) == 0;
-}
-
-// A source that names no command list copies nothing, like "null" does.
+// False when the source is neither a command list nor "null", which stands for no commands.
 bool ReadCopySource(const wchar_t *section, const wchar_t *key, const std::wstring &value, const std::wstring *ini_namespace,
 		ParseEnvironment &environment, ExplicitCommandListSection **src)
 {
 	*src = nullptr;
-
-	if (StartsWith(value, L"null"))
-		return true;
 
 	OptionPrefix<ResourceCopyOptions> prefix = ParseOptionPrefix(ResourceCopyOptionNames, value);
 
@@ -533,7 +581,7 @@ bool ReadCopySource(const wchar_t *section, const wchar_t *key, const std::wstri
 	if (!prefix.rest)
 		return false;
 
-	if (!StartsWith(*prefix.rest, L"commandlist"))
+	if (*prefix.rest == L"null")
 		return true;
 
 	*src = FindExplicitCommandList(environment, *prefix.rest, ini_namespace);
@@ -541,26 +589,39 @@ bool ReadCopySource(const wchar_t *section, const wchar_t *key, const std::wstri
 	return *src != nullptr;
 }
 
-// Overwriting a list that another namespace filled in would too easily break libraries.
-bool OverwritesForeignCommands(const ExplicitCommandListSection &dst, const std::wstring &ini_namespace, const ParseEnvironment &environment)
+// [Constants] is parsed before the lists are filled, so the lines of the section count as well.
+bool HasCommands(const ExplicitCommandListSection &list, const std::wstring &list_section)
 {
-	if (dst.command_list.commands.empty() && dst.post_command_list.commands.empty())
+	if (!list.command_list.commands.empty() || !list.post_command_list.commands.empty())
+		return true;
+
+	IniSectionVector *lines = nullptr;
+	GetIniSection(&lines, list_section);
+
+	return !lines->empty();
+}
+
+// Overwriting a list that another namespace filled in would too easily break libraries.
+bool OverwritesForeignCommands(const ExplicitCommandListSection &dst, const std::wstring &dst_section,
+		const std::wstring &ini_namespace, const ParseEnvironment &environment)
+{
+	if (!HasCommands(dst, dst_section))
 		return false;
 
 	std::wstring dst_namespace;
 
-	return environment.SectionNamespace(dst.command_list.ini_section.c_str(), &dst_namespace) && ini_namespace != dst_namespace;
+	return environment.SectionNamespace(dst_section.c_str(), &dst_namespace) && ini_namespace != dst_namespace;
 }
 
 }
 
 ExplicitCommandListSection *FindExplicitCommandList(ParseEnvironment &environment, const std::wstring &name,
-		const std::wstring *ini_namespace)
+		const std::wstring *ini_namespace, std::wstring *matched_key)
 {
 	std::wstring lowered = name;
 	std::transform(lowered.begin(), lowered.end(), lowered.begin(), ::towlower);
 
-	return FindBySectionName(environment, lowered, ini_namespace, nullptr,
+	return FindBySectionName(environment, lowered, ini_namespace, matched_key,
 			[&environment](const std::wstring &key) { return environment.FindExplicitCommandList(key); });
 }
 
@@ -589,11 +650,12 @@ bool ParseCopyCommandListCommand(const wchar_t *section, const wchar_t *key, con
 	if (!ReadCopySource(section, key, value, ini_namespace, environment, &spec.src))
 		return false;
 
-	spec.dst = FindExplicitCommandList(environment, key, ini_namespace);
+	std::wstring dst_section;
+	spec.dst = FindExplicitCommandList(environment, key, ini_namespace, &dst_section);
 	if (!spec.dst)
 		return false;
 
-	if (spec.src && OverwritesForeignCommands(*spec.dst, *ini_namespace, environment)) {
+	if (spec.src && OverwritesForeignCommands(*spec.dst, dst_section, *ini_namespace, environment)) {
 		WarnAtSection(environment, L"Overriding non-empty CommandList from different namespace is not allowed: \""
 				+ std::wstring(key) + L" = " + value + L"\"", section, ini_namespace);
 		return false;

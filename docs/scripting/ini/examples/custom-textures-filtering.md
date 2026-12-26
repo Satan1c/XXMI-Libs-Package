@@ -155,7 +155,7 @@ endif
 ; The smallest valid distance across all slots is stored in $best_hamming_distance.
 [CommandListCalculateHammingDistance]
 local $hamming_distance = 65
-if ps-t[$slot_id]->Format == FilterTexture->Format
+if PoolInitialTextures[$slot_id]->Format == FilterTexture->Format
     ; Compare the original texture in this slot with the reference dHash.
     $hamming_distance = PoolInitialTextures[$slot_id]->HammingDistance(FilterTexture)
     ; Treat an invalid comparison as an unavailable match.
@@ -201,8 +201,8 @@ With `$use_dll_strategy = 1`, the line `ps-t[FilterTexture] = ref ResourceTextur
 ## Adapting it
 
 * Raise `match_confidence` to accept only closer matches, and lower it to accept more variants.
-* To replace several textures, add a filter and a resource for each one. Also copy `[CommandListOverrideBestMatchingTexture]`, `[CommandListCalculateHammingDistance]` and `[CommandListOverrideMatchingTexture]` for each, and use the new names in the copies. Run all copies between the snapshot and the restore. The best distance recorded for a slot keeps a worse match from replacing a better one. The format check reads the slot itself, so give the replacement files the same format as the game's textures.
-* Compare other metadata, such as `ps-t[$slot_id]->Width`, in `[CommandListCalculateHammingDistance]` to narrow the match.
+* To replace several textures, add a filter and a resource for each one. Also copy `[CommandListOverrideBestMatchingTexture]`, `[CommandListCalculateHammingDistance]` and `[CommandListOverrideMatchingTexture]` for each, and use the new names in the copies. Run all copies between the snapshot and the restore. The best distance recorded for a slot keeps a worse match from replacing a better one.
+* Compare other metadata, such as `PoolInitialTextures[$slot_id]->Width`, in `[CommandListCalculateHammingDistance]` to narrow the match.
 
 ## Related reference
 

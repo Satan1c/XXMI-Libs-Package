@@ -12,6 +12,7 @@
 #include <initializer_list>
 #include <string_view>
 #include <optional>
+#include <vector>
 #include "Common/EnumName.h"
 
 namespace xxmi {
@@ -108,6 +109,7 @@ public:
 
 	virtual const std::wstring &PoolName(const BackendObject &pool) const = 0;
 	virtual bool PoolPersistsVariables(const BackendObject &pool) const = 0;
+	virtual size_t PoolSize(BackendObject &pool) const = 0;
 	// The source pool takes on the flags the template resource of the destination pool has:
 	virtual void PropagatePoolFlags(BackendObject &src, BackendObject &dst) = 0;
 	// The pool and the resources of its elements take on the flags; false when any of them refuses.
@@ -220,6 +222,11 @@ std::wstring JoinText(std::initializer_list<std::wstring_view> parts);
 // Warns with the line suffix of the parser (section, namespace and the line being parsed).
 void WarnLine(ParseEnvironment &environment, const std::wstring *ini_namespace,
 		std::initializer_list<std::wstring_view> parts);
+
+// Names each word of a copy line that is neither an option nor the source.
+// False when it warned about none:
+// without a source, a single word is the mistyped source, which the caller reports.
+bool WarnUnknownCopyWords(ParseEnvironment &environment, const std::vector<std::wstring> &words, bool src_found);
 
 }
 

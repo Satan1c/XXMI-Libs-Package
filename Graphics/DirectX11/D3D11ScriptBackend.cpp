@@ -9,6 +9,7 @@
 #include "Core/Expressions/Expressions.h"
 #include "Core/Runtime/ScriptRuntime.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdarg>
 
@@ -351,6 +352,27 @@ static bool ApplyInputLayoutOverrides(std::vector<D3D11_INPUT_ELEMENT_DESC>& ele
 	return modified;
 }
 
+static void WarnUnmatchedOverrides(const wchar_t* ini_section, const std::vector<D3D11_INPUT_ELEMENT_DESC>& elements,
+		const CommandListState* state)
+{
+	for (InputLayoutElementOverride* element_override : state->input_layout_overrides)
+	{
+		if (element_override->unmatched_warning.IsSettled())
+			continue;
+
+		const InputLayoutElementOverride::Match& match = element_override->match;
+
+		const bool matched = std::any_of(elements.begin(), elements.end(),
+			[&match](const D3D11_INPUT_ELEMENT_DESC& element) { return MatchesInputLayoutOverride(element, match); });
+
+		if (!element_override->unmatched_warning.Record(matched, G->timing.frame_no))
+			continue;
+
+		LogOverlayW(LOG_WARNING, L"No input layout so far has an element %hs%u in vb%u to override\n - [%ls]\n",
+			match.semantic_name.c_str(), match.semantic_index, match.input_slot, ini_section);
+	}
+}
+
 void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 {
 	xxmi::d3d11::D3D11InputLayout* current_layout = nullptr;
@@ -361,6 +383,8 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 		return;
 
 	std::vector<D3D11_INPUT_ELEMENT_DESC> elements(current_layout->GetElements(), current_layout->GetElements() + current_layout->GetElementCount());
+
+	WarnUnmatchedOverrides(ini_section, elements, state);
 
 	if (ApplyInputLayoutOverrides(elements, state))
 	{
@@ -497,16 +521,6 @@ void RunCommandList(xxmi::d3d11::D3D11Device *device,
 		RunCommandListInScope(device, context, command_list, call_info, post);
 	else
 		RunCommandListComplete(device, context, command_list, nullptr, nullptr, nullptr, post, event_type, pre_skips);
-}
-
-void RunResourceCommandList(xxmi::d3d11::D3D11Device *device,
-		xxmi::d3d11::D3D11Context *context,
-		CommandList *command_list,
-		ID3D11Resource **resource,
-		bool post)
-{
-	RunCommandListComplete(device, context, command_list,
-			nullptr, resource, nullptr, post, xxmi::GraphicsEventType::Resource, nullptr);
 }
 
 void RunViewCommandList(xxmi::d3d11::D3D11Device *device,

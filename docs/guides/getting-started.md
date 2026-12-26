@@ -49,6 +49,7 @@ $strength = 0.0
 - `type = toggle` sets `$strength` to `0.0` on the first press and restores `1.0` on the next press.
 
 The sample `d3dx.ini` has `[Include] include_recursive = Mods`, so XXMI reads every `.ini` file under `Mods`.
+It skips files and folders whose names start with `DISABLED`, and `desktop.ini`.
 
 ### 3. Start the game
 
@@ -57,7 +58,8 @@ The log is overwritten on each run, so copy it before you start the game again i
 
 ### 4. Check the log
 
-Open `d3d11_log.txt` and search for `[KeyToggleStrength]`.
+Open `d3d11_log.txt` and search for `ToggleStrength]`.
+The section name is logged with its file path in front, such as `[Key\Mods\MyFirstMod\mod.ini\ToggleStrength]`.
 If the line is there, XXMI read the section.
 
 ### 5. Press Z
@@ -68,7 +70,7 @@ You cannot see the value yet, because nothing reads it.
 ## Common mistakes
 
 - **No log file.** `log_level` is still `disabled`, or the game was not started with XXMI.
-- **The section is not in the log.** The file is outside `Mods`, or it does not have the `.ini` extension.
+- **The section is not in the log.** The file is outside `Mods`, it does not have the `.ini` extension, or its name or a folder name above it starts with `DISABLED`.
 - **The key does nothing.** The section name does not start with `Key`, or `Key` is missing from the section.
 - **The log says that `$strength` is unknown.** `[Constants]` does not declare it with `global`.
 

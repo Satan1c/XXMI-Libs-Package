@@ -38,34 +38,34 @@ The rows apply from top to bottom. The first row that matches sets the type.
 | `unless_null` | Leaves the destination unchanged when the source is null. Without it, a null source clears the destination. |
 | `set_viewport` | Sets the viewport from the destination resource. |
 | `no_view_cache` | Does not use the view cache for this copy. |
-| `raw` | Forces a raw view. |
+| `raw` | Binds a buffer to a shader resource or unordered access slot with a raw view. |
 | `mono` | Accepted by the parser, but has no effect on resource copies. Filter pool stores reject it. |
 
 The options also work when either side is a pool element or a pool range. The exceptions are:
 
 - A store into a [filter pool](../pools/filter-pools.md#storing), such as `PoolIcons[Filter.Name] = ref ResourceFoo`, rejects `copy`, `copy_desc`, `unless_null`, `mono`, `set_viewport`, `no_view_cache` and `raw`.
-- An assignment between [whole pools](../pools/pool-operations.md) takes only `ref` or `copy_desc`.
+- An assignment between [whole pools](../pools/pool-operations.md) takes only `ref` or `copy_desc`. `ref` is the default. `copy` gives a warning and rejects the line.
 
-Unknown words are skipped and the line still applies. The parser warns about each unknown word except the first and the last, then logs `Resource copy source contains invalid options`.
+Unknown words are skipped and the line still applies. Each unknown word logs `WARNING: Unknown option: <word>`, then the line logs `Resource copy source contains invalid options`. If the only word is unknown, it is read as a mistyped source.
 
 ## Clear
 
-`clear` clears a view. It takes one target and up to four values. The words `int`, `depth` and `stencil` can appear anywhere on the line:
+`Clear` clears a view. It takes one target and up to four values. The words `int`, `depth` and `stencil` can appear anywhere on the line. Put exactly one space between the words, and none inside brackets:
 
 ```ini
-clear = o0 1.0 0.5 0.0 1.0
-clear = od depth stencil 1 0
+Clear = o0 1.0 0.5 0.0 1.0
+Clear = od depth stencil 1 0
 ```
 
-- The target is any target that a copy source accepts. Ranges are rejected.
+- The target is a render target, the depth stencil, an unordered access slot, or a custom resource or pool element that can be bound as one of these. Ranges and the read-only `src-` targets are rejected. If the target has no render target, depth stencil or unordered access view, as with a shader resource slot such as `ps-t0`, nothing is cleared and a warning shows once per line.
 - A value is a float or a hexadecimal integer such as `0x10`.
-- `int` makes the clear use integer values. A hexadecimal value does the same.
-- The last value fills the channels after it, so one value fills all four.
-- The first value is the depth and the second value is the stencil. With only the `stencil` word, the first value is the stencil.
+- `int` or a hexadecimal value makes the clear of an unordered access view use integer values. A view whose format does not support a float clear always gets integers. For a render target or a depth value, a hexadecimal value gives the bits of a float, and `int` has no effect.
+- The last value fills the channels after it, so one value fills all four. It does not fill the stencil: `Clear = od 1` clears the stencil to `0`.
+- The first value is the depth and the second value is the stencil. With only the `stencil` word, the first value is the stencil. With both words and only one value, the stencil is `0`.
 - Without values, the clear uses 0.
 - Without `depth` or `stencil`, a depth stencil view clears both.
 
-`clear` goes to the pre list by default.
+`Clear` goes to the pre list by default.
 
 ## Targets
 
@@ -73,15 +73,20 @@ clear = od depth stencil 1 0
 | --- | --- |
 | `ps-t0`, `vs-cb13`, `cs-u0` | Shader slot: stage letters `v`, `h`, `d`, `g`, `p` or `c`, then `s-t`, `s-u` (pixel and compute only) or `s-cb`, then the slot number. |
 | `ps-t[$i]`, `ps-t[$a:$b]` | Indexed slot. A range is accepted only for `s-t`, `s-u` and `s-cb`. |
+| `ps-t[FilterFoo]` | The slot whose texture matches the filter. Destination only; use `src-ps-t[FilterFoo]` as a source. See [slot match](../filters/slot-match.md). |
 | `o0` to `o7` | Render target. |
 | `od` | Depth stencil. |
 | `vb0`, `ib`, `so0` | Vertex buffer, index buffer and stream output slot. |
+| `vb[$i]`, `o[$i]`, `so[$i]` | Indexed vertex buffer, render target and stream output slot, without ranges. See [slot indexing](../resources/slot-indexing.md). |
+| `src-ps-t0`, `src-vs-cb0`, `src-vb0`, `src-ib` | What the game last bound to the slot. Source only. See [game bindings](../resources/game-bindings.md). |
+| `ResourceFoo` | Custom resource. |
+| `PoolFoo[$i]`, `PoolFoo[$a:$b]`, `PoolFoo[*]` | Pool element, pool range and whole pool. See [pool operations](../pools/pool-operations.md). |
 | `bb`, `r_bb`, `f_bb` | Swap chain buffers. Source only. |
 | `null` | Empty target. Source only. |
-| `this` | The target that the running `CheckTextureOverride` is checking. See below. |
+| `this` | The target that the running `CheckTextureOverride` is checking, or the resource that the game is clearing. See below. |
 | `iniparams`, `cursor_mask`, `cursor_color` | Built-in data. Source only. |
 
-`this` is accepted in any section, but it has a value only in the command lists that `CheckTextureOverride` runs, such as a `[TextureOverride]` section. There it is the slot or pool element being checked, and in a range each element in turn. A bind to `this` outside those lists is skipped and logged.
+`this` is accepted in any section. In the command lists that `CheckTextureOverride` runs, such as a `[TextureOverride]` section, it is the slot or pool element being checked, and in a range each element in turn. In the clear sections, such as `[ClearRenderTargetView]`, it is the resource being cleared. In any other list it has no value, and a bind to it is skipped and logged. On a clear or a `src-` check, `this` can only be read. An assignment to it does nothing and gives a warning.
 
 Targets are case-insensitive in command lists.
 

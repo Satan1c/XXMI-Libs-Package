@@ -3,6 +3,7 @@
 #include "tests/test_support.h"
 
 #include <array>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -181,6 +182,56 @@ void TestSlotGrowsOnItsOwn()
 	EXPECT_FALSE(ring.NeedsBuffer(0, 64));
 }
 
+struct FakeRing {
+	bool dropped = false;
+
+	void Drop() { dropped = true; }
+};
+
+void TestEachContextHasItsOwnRing()
+{
+	const int command = 0;
+	ContextRings<FakeRing> first, second;
+	const auto first_ring = std::make_shared<FakeRing>();
+	const auto second_ring = std::make_shared<FakeRing>();
+
+	first.Add(&command, first_ring);
+	EXPECT_TRUE(second.Find(&command) == nullptr);
+	second.Add(&command, second_ring);
+
+	EXPECT_TRUE(first.Find(&command) == first_ring);
+	EXPECT_TRUE(second.Find(&command) == second_ring);
+
+	// Destroying one context drops its own ring only:
+	first.DropAll();
+	EXPECT_TRUE(first_ring->dropped);
+	EXPECT_FALSE(second_ring->dropped);
+	EXPECT_TRUE(first.Find(&command) == nullptr);
+	EXPECT_TRUE(second.Find(&command) == second_ring);
+}
+
+void TestReloadReleasesTheRings()
+{
+	const int commands[2] = {};
+	ContextRings<FakeRing> context;
+	auto ring = std::make_shared<FakeRing>();
+
+	context.Add(&commands[0], ring);
+	EXPECT_EQ(ring.use_count(), 1);
+
+	// The reload destroys the command, and a new one at the same address does not find the old ring:
+	ring.reset();
+	EXPECT_TRUE(context.Find(&commands[0]) == nullptr);
+
+	// The entries of destroyed commands go away with the next ring:
+	ring = std::make_shared<FakeRing>();
+	context.Add(&commands[1], ring);
+	EXPECT_EQ(context.Size(), static_cast<size_t>(1));
+
+	ring.reset();
+	context.DropAll();
+}
+
 }
 
 int main()
@@ -194,6 +245,8 @@ int main()
 
 	TestFailureAndClear();
 	TestSlotGrowsOnItsOwn();
+	TestEachContextHasItsOwnRing();
+	TestReloadReleasesTheRings();
 
 	return 0;
 }

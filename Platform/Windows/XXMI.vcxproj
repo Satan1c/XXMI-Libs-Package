@@ -26,6 +26,7 @@
     <ClCompile Include="..\..\D3D_Shaders\Assembler.cpp" />
     <ClCompile Include="..\..\D3D_Shaders\SignatureParser.cpp" />
     <ClCompile Include="..\..\HLSLDecompiler\DecompileHLSL.cpp" />
+    <ClCompile Include="..\..\HLSLDecompiler\RegisterTypes.cpp" />
     <ClCompile Include="..\..\ThirdPartyLibs\CRC32C\crc32c.cpp">
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
@@ -87,6 +88,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceCopyCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\DrawCommands.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SavedComputeSlots.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\FilterStoreCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\FrameAnalysisCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceBindCommands.cpp" />
@@ -135,6 +137,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\ResourceHashOverride.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Shaders\ShaderIncludeFiles.cpp" />
     <ClCompile Include="..\..\Script\Commands\CommandRegistry.cpp" />
     <ClCompile Include="..\..\Script\Commands\ArgumentReader.cpp" />
     <ClCompile Include="..\..\Script\Commands\ExpressionParse.cpp" />
@@ -165,6 +168,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11CustomResource.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ResourceCreation.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Resources\CommandListWrites.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11CustomShader.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderOverrides.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Shaders\D3D11ShaderReplacement.cpp" />
@@ -176,6 +180,7 @@
     <ClCompile Include="..\..\Core\Hash.cpp" />
     <ClCompile Include="..\..\Core\PoolIndex.cpp" />
     <ClCompile Include="..\..\Core\ShaderCacheFormat.cpp" />
+    <ClCompile Include="..\..\Core\ShaderIncludeList.cpp" />
     <ClCompile Include="..\..\Core\Threading\Threading.cpp" />
     <ClCompile Include="..\..\Core\Threading\BackgroundJobLog.cpp" />
     <ClCompile Include="..\..\Core\Commands\ScriptCommands.cpp" />
@@ -183,6 +188,7 @@
     <ClCompile Include="..\..\Core\ResourceRegions.cpp" />
     <ClCompile Include="..\..\Core\FuzzyMatch.cpp" />
     <ClCompile Include="..\..\Core\Sound\ByteSource.cpp" />
+    <ClCompile Include="..\..\Core\Sound\Mp3SeekTable.cpp" />
     <ClCompile Include="..\..\Core\Sound\Mp3Stream.cpp" />
     <ClCompile Include="..\..\Core\Sound\PlayReader.cpp" />
     <ClCompile Include="..\..\Core\Sound\SilentStart.cpp" />
@@ -209,6 +215,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\HLSLDecompiler\DecompileHLSL.h" />
+    <ClInclude Include="..\..\HLSLDecompiler\RegisterTypes.h" />
     <ClInclude Include="..\..\Core\Logging\log.h" />
     <ClInclude Include="..\..\Core\shader.h" />
     <ClInclude Include="..\..\ThirdPartyLibs\CRC32C\crc32c.h" />
@@ -278,8 +285,10 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\StoreAsyncCommand.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\ResourceHash.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Resources\D3D11ReadbackRing.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Resources\CommandListWrites.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderRegex.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderCache.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Shaders\ShaderIncludeFiles.h" />
     <ClInclude Include="..\..\Core\DecompilerSettings.h" />
     <ClInclude Include="Os\vkeys.h" />
     <ClInclude Include="..\..\Script\Commands\CommandRegistry.h" />
@@ -311,11 +320,14 @@
     <ClInclude Include="..\..\Core\Values.h" />
     <ClInclude Include="..\..\Core\Containers.h" />
     <ClInclude Include="..\..\Common\EnumName.h" />
+    <ClInclude Include="..\..\Common\HexText.h" />
     <ClInclude Include="..\..\Core\ResourceRegions.h" />
     <ClInclude Include="..\..\Core\ReadbackRing.h" />
+    <ClInclude Include="..\..\Core\DeviceShaders.h" />
     <ClInclude Include="..\..\Core\ShaderText.h" />
     <ClInclude Include="..\..\Core\Text.h" />
     <ClInclude Include="..\..\Core\ShaderCacheFormat.h" />
+    <ClInclude Include="..\..\Core\ShaderIncludeList.h" />
     <ClInclude Include="..\..\Platform\Windows\Profiling\ScopedPhaseTimer.h" />
     <ClInclude Include="..\..\Core\State\CoreState.h" />
     <ClInclude Include="..\..\Core\PoolIndex.h" />
@@ -323,6 +335,7 @@
     <ClInclude Include="..\..\Core\Threading\BackgroundJobLog.h" />
     <ClInclude Include="..\..\Core\FuzzyMatch.h" />
     <ClInclude Include="..\..\Core\Sound\ByteSource.h" />
+    <ClInclude Include="..\..\Core\Sound\Mp3SeekTable.h" />
     <ClInclude Include="..\..\Core\Sound\Mp3Stream.h" />
     <ClInclude Include="..\..\Core\Sound\PlayReader.h" />
     <ClInclude Include="..\..\Core\Sound\SilentStart.h" />
@@ -341,7 +354,9 @@
     <ClInclude Include="..\..\Core\Sound\WavLoopRegion.h" />
     <ClInclude Include="..\..\Core\Sound\WavStream.h" />
     <ClInclude Include="..\..\Core\BoundSlots.h" />
+    <ClInclude Include="..\..\Core\BufferWriteList.h" />
     <ClInclude Include="..\..\Core\GameBindingTable.h" />
+    <ClInclude Include="..\..\Core\UnmatchedWarning.h" />
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h" />
     <ClInclude Include="..\..\Core\Commands\ResourceCommands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\DrawCallInfo.h" />
@@ -350,6 +365,7 @@
     <ClInclude Include="..\..\Core\Hunting\HuntingActions.h" />
     <ClInclude Include="..\..\Common\Utf8.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SavedComputeSlots.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h" />
   </ItemGroup>
   <ItemGroup>

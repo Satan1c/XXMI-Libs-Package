@@ -131,7 +131,10 @@ struct IniParsePolicy {
 	bool (*is_regular_section)(const wchar_t *);
 	bool (*allow_lines_without_equals)(const wchar_t *);
 	bool (*allow_duplicate_key)(const wchar_t *, const wchar_t *);
+	// Asks about the whole section when the key is null:
+	bool (*get_deprecated_name)(const wchar_t *section, const wchar_t *key, std::wstring *name);
 	bool (*parse_preamble)(std::wstring *, std::wstring *);
+	void (*log_info)(const std::wstring &);
 	void (*warn)(const std::wstring &);
 };
 
@@ -147,6 +150,10 @@ bool IsRegularSection(const wchar_t *section);
 bool DoesSectionAllowLinesWithoutEquals(const wchar_t *section);
 bool whitelisted_duplicate_key(const wchar_t *section, const wchar_t *key);
 const wchar_t *SectionPrefix(const wchar_t *section);
+
+// Whether the section, or the key in it when one is given, is accepted only so that old files load without a warning.
+// Sets ret to its name for the log.
+bool get_deprecated_name(const wchar_t *section, const wchar_t *key, std::wstring *ret);
 
 IniSections::iterator prefix_upper_bound(IniSections &sections, const std::wstring &prefix);
 bool get_namespaced_section_name(const std::wstring *section, const std::wstring *ini_namespace, std::wstring *ret);

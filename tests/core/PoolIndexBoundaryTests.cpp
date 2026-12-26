@@ -12,6 +12,7 @@
 #include <bit>
 #include <cstddef>
 #include <limits>
+#include <vector>
 
 using namespace xxmi::core;
 
@@ -259,6 +260,119 @@ int main()
 		const size_t a = pool.GetElementIndex(BitCastToFloat(cell000), false, true, env);
 		const size_t b = pool.GetElementIndex(BitCastToFloat(cell020), false, true, env);
 		EXPECT_EQ(b, a); // distance 2 <= radius 2: reuse
+	}
+
+	// Crossing x = 0 reuses the slot too, although the cells left of it have remapped ids:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::SPATIAL;
+		pool.spatial_radius = 1;
+		pool.Initialize(4);
+
+		PoolIndexEnv env;
+		env.frame_scale = 1.0f; // effective radius 1
+
+		const size_t right = pool.GetElementIndex(BitCastToFloat(PackCellCoords(0.0f, 1.0f, 1.0f, 1.0f)), false, true, env);
+		const size_t left = pool.GetElementIndex(BitCastToFloat(PackCellCoords(-1.0f, 1.0f, 1.0f, 1.0f)), false, true, env);
+		EXPECT_EQ(left, right);
+	}
+
+	// A read that allocates a slot resets what the evicted key left there.
+	// An assignment and a read of a known key do not:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = true;
+		std::vector<size_t> resets;
+		pool.reset_element = [&](const size_t slot) { resets.push_back(slot); };
+		pool.Initialize(2);
+
+		const PoolIndexEnv env;
+		pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		pool.GetElementIndex(BitCastToFloat(22), false, true, env);
+		pool.GetElementIndex(BitCastToFloat(33), false, true, env);
+		EXPECT_TRUE(resets.empty());
+
+		const size_t evicted = pool.GetElementIndex(BitCastToFloat(44), false, false, env);
+		pool.GetElementIndex(BitCastToFloat(44), false, false, env);
+		EXPECT_TRUE(resets == std::vector<size_t>{evicted});
+	}
+
+	// Without element_type_switch_reset, a read that evicts a key keeps what the key left:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = true;
+		pool.element_type_switch_reset = false;
+		pool.reset_expired_elements = true;
+		std::vector<size_t> resets;
+		pool.reset_element = [&](const size_t slot) { resets.push_back(slot); };
+		pool.Initialize(1);
+
+		const PoolIndexEnv env;
+		pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		pool.GetElementIndex(BitCastToFloat(22), false, false, env);
+		EXPECT_TRUE(resets.empty());
+	}
+
+	// Without reset_expired_elements, a read that takes an expired slot keeps its content.
+	// The slot has a key again after that, so the next read evicts it:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = true;
+		pool.expiration_timeout_frames = 10;
+		std::vector<size_t> resets;
+		pool.reset_element = [&](const size_t slot) { resets.push_back(slot); };
+		pool.Initialize(1);
+
+		pool.GetElementIndex(BitCastToFloat(11), false, true, {0});
+		pool.GetElementIndex(BitCastToFloat(22), false, false, {20});
+		EXPECT_TRUE(resets.empty());
+
+		pool.GetElementIndex(BitCastToFloat(33), false, false, {20});
+		EXPECT_TRUE(resets == std::vector<size_t>{0});
+	}
+
+	// The same for a spatial pool, where a nearby cell keeps the content of its slot:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::SPATIAL;
+		pool.allocate_slot_on_missing = true;
+		pool.spatial_radius = 1;
+		std::vector<size_t> resets;
+		pool.reset_element = [&](const size_t slot) { resets.push_back(slot); };
+		pool.Initialize(1);
+
+		PoolIndexEnv env;
+		env.frame_scale = 1.0f; // effective radius 1
+
+		pool.GetElementIndex(BitCastToFloat(PackCellCoords(1.0f, 0.0f, 0.0f, 1.0f)), false, true, env);
+		pool.GetElementIndex(BitCastToFloat(PackCellCoords(2.0f, 0.0f, 0.0f, 1.0f)), false, false, env);
+		EXPECT_TRUE(resets.empty());
+
+		pool.GetElementIndex(BitCastToFloat(PackCellCoords(50.0f, 0.0f, 0.0f, 1.0f)), false, false, env);
+		EXPECT_TRUE(resets == std::vector<size_t>{0});
+	}
+
+	// An element that keeps its content through a metadata reset gets the whole timeout again:
+	{
+		PoolIndex pool;
+		pool.expiration_timeout_frames = 10;
+		pool.reset_expired_elements = true;
+		std::vector<size_t> resets;
+		pool.reset_element = [&](const size_t slot) { resets.push_back(slot); };
+		pool.Initialize(2);
+
+		pool.ResetSlotMetadata();
+		pool.RestartExpiration(0, {5});
+		pool.RestartExpiration(2, {5}); // past the end: ignored
+
+		pool.ExpireElements({15});
+		EXPECT_TRUE(resets == std::vector<size_t>{1});
+
+		pool.ExpireElements({16}); // 16 - 5 > 10
+		EXPECT_TRUE((resets == std::vector<size_t>{1, 0}));
 	}
 
 	return 0;

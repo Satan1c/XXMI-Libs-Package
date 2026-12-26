@@ -14,6 +14,8 @@
 #include "DirectXMath.h"
 #include "Graphics/DirectX11/util.h"
 #include "HLSLDecompiler/DecompileHLSL.h"
+#include "Core/DeviceShaders.h"
+#include "Core/ShaderIncludeList.h"
 #include "Core/State/CoreState.h"
 #include "Core/Overrides/Overrides.h"
 #include "Graphics/DirectX11/Resources/ResourceHash.h"
@@ -35,6 +37,19 @@ static constexpr EnumName_t<const wchar_t*, LogVerbosity> LogVerbosityNames[] = 
 	{nullptr,        LogVerbosity::INVALID} // End of list marker
 };
 
+// The ShaderFixes file a replacement shader was made from.
+struct ShaderSource
+{
+	FILETIME timeStamp = {};
+
+	// An HLSL and an ASM file can have the same write time, so the time alone does not tell which one is live:
+	bool hlsl = false;
+
+	// Empty also when the included files are not known:
+	// caches from earlier versions and the standard include handler do not list them.
+	xxmi::core::ShaderIncludeList includes;
+};
+
 // Strategy: This OriginalShaderInfo record and associated map is to allow us to keep track of every
 //	pixelshader and vertexshader that are compiled from hlsl text from the ShaderFixes
 //	folder.  This keeps track of the original shader information using the ID3D11VertexShader*
@@ -44,27 +59,32 @@ static constexpr EnumName_t<const wchar_t*, LogVerbosity> LogVerbosityNames[] = 
 
 // Info saved about originally overridden shaders passed in by the game in CreateVertexShader or
 // CreatePixelShader that have been loaded as HLSL
+//	device is the wrapper the shader was created on, only compared and never dereferenced.
 //	shaderType is "vs" or "ps" or maybe later "gs" (type wstring for file name use)
 //	shaderModel is only filled in when a shader is replaced.  (type string for old D3 API use)
 //	linkage is passed as a parameter, seems to be rarely if ever used.
 //	byteCode is the original shader byte code passed in by game, or recompiled by override.
-//	timeStamp allows reloading/recompiling only modified shaders
+//	source allows reloading/recompiling only modified shaders.
 //	replacement is either ID3D11VertexShader or ID3D11PixelShader
 //  found is used to revert shaders that are deleted from ShaderFixes
 //  infoText is shown in the OSD when the shader is actively selected.
 struct OriginalShaderInfo
 {
+	const xxmi::d3d11::D3D11Device *device;
 	UINT64 hash;
 	std::wstring shaderType;
 	std::string shaderModel;
 	ID3D11ClassLinkage* linkage;
 	ID3DBlob* byteCode;
-	FILETIME timeStamp;
+	ShaderSource source;
 	ID3D11DeviceChild* replacement;
 	bool found;
 	bool deferred_replacement_candidate;
 	bool deferred_replacement_processed;
 	std::wstring infoText;
+
+	// Hash of the ShaderRegex patch in the replacement slot, to keep that shader when a reload gives the same bytecode.
+	UINT64 regex_patch_hash = 0;
 
 	// The background ShaderRegex analysis in flight for this shader, if any.
 	// Dropping it orphans the job, which then completes into nobody.
@@ -80,6 +100,13 @@ typedef std::unordered_map<ID3D11DeviceChild *, OriginalShaderInfo> ShaderReload
 
 // TODO: We can probably merge this into ShaderReloadMap
 typedef std::unordered_map<ID3D11DeviceChild *, ID3D11DeviceChild *> ShaderReplacementMap;
+
+typedef xxmi::core::DeviceShaders<ShaderReplacementMap, ShaderReloadMap> DeviceShaders;
+
+// Empties the shader maps of the wrapper's shaders, while the wrapper is still registered on its device.
+// The caller must hold G->locks.mCriticalSection, and leave it before ReleaseDeviceShaders().
+DeviceShaders TakeDeviceShaders(const xxmi::d3d11::D3D11Device *wrapper);
+void ReleaseDeviceShaders(DeviceShaders taken);
 
 // Key is shader, value is hash key.
 typedef std::unordered_map<ID3D11DeviceChild *, UINT64> ShaderMap;
@@ -157,7 +184,6 @@ struct Globals : RuntimeGlobals
 	{
 		DrawCallInfo gSelectedIndexBufferDrawInfo{};
 		DrawCallInfo gSelectedVertexBufferDrawInfo{};
-		ID3D11PixelShader* mPinkingShader = nullptr;						// Special pixels shader to mark a selection with hot pink.
 		std::set<ID3D11Resource *> mVisitedRenderTargets;						// std::set is sorted for consistent order while hunting
 		ID3D11Resource *mSelectedRenderTarget = reinterpret_cast<ID3D11Resource *>(-1);
 		// Snapshot of all targets for selection.
@@ -183,6 +209,11 @@ struct Globals : RuntimeGlobals
 		// contexts then know their cached ShaderOverride pointers are stale,
 		// and a deferred replacement knows its snapshot of the overrides is.
 		std::atomic<UINT64> shader_override_generation{1};
+		// Set by a config reload when shaders may still hold a ShaderRegex patch.
+		// Draws then look for patches to revert even when no ShaderRegex section is left.
+		std::atomic<bool> may_have_regex_patches{false};
+		// Patches that a draw has swapped out, released at the next config reload instead of in the middle of a draw.
+		std::vector<Microsoft::WRL::ComPtr<ID3D11DeviceChild>> retired_regex_patches;
 		TextureOverrideMap mTextureOverrideMap;
 		FuzzyTextureOverrides mFuzzyTextureOverrides;
 

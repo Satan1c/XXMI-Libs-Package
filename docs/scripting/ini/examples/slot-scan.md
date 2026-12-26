@@ -86,7 +86,9 @@ if @ps-t[$i] == @ResourceFoo
 endif
 ```
 
-Slot metadata queries the bound Direct3D 11 resource, which takes roughly 10-100 ns per slot. When the slot layout is stable, keep the result in a variable instead of scanning on every draw.
+Both sides are `0` when nothing is there, so also check `@ResourceFoo != 0` if the resource can be empty.
+
+Each `ps-t[$i]->` read queries the bound Direct3D 11 resource again, because its slot index is an expression. When the slot layout is stable, keep the result in a variable instead of scanning on every draw.
 
 ## Adapting it
 

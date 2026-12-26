@@ -16,6 +16,12 @@
 
 option(XXMI_SKIP_DEPS_RESTORE "Skip the pinned dependency restore custom command" OFF)
 option(XXMI_SKIP_VERSION_GEN  "Skip the version header generation custom command" OFF)
+# The cache entries are dropped after the read: a flag passed to one configure
+# must not stay ON for the next.
+set(XXMI_SKIP_DEPS_RESTORE "${XXMI_SKIP_DEPS_RESTORE}")
+set(XXMI_SKIP_VERSION_GEN  "${XXMI_SKIP_VERSION_GEN}")
+unset(XXMI_SKIP_DEPS_RESTORE CACHE)
+unset(XXMI_SKIP_VERSION_GEN CACHE)
 
 # CMake before 4.0 ignores MSVC_RUNTIME_CHECKS and keeps /RTC1 in the Debug
 # flags; the vcxproj has no runtime checks, so strip it there.
@@ -225,7 +231,7 @@ function(xxmi_add_windows_dll)
 endfunction()
 
 set(XXMI_D3D11_SOURCES
-  "D3D_Shaders/Assembler.cpp"  "D3D_Shaders/SignatureParser.cpp"  "HLSLDecompiler/DecompileHLSL.cpp"
+  "D3D_Shaders/Assembler.cpp"  "D3D_Shaders/SignatureParser.cpp"  "HLSLDecompiler/DecompileHLSL.cpp"  "HLSLDecompiler/RegisterTypes.cpp"
   "ThirdPartyLibs/CRC32C/crc32c.cpp"  "ThirdPartyLibs/dr_libs/dr_mp3.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_command_list.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_device_context.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_extensions.cpp"
   "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_list.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_command_queue.cpp"  "ThirdPartyLibs/ReShade/source/d3d11/d3d11_impl_device.cpp"
@@ -233,7 +239,7 @@ set(XXMI_D3D11_SOURCES
   "ThirdPartyLibs/ReShade/source/dll_resources.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_adapter.cpp"  "ThirdPartyLibs/ReShade/source/dxgi/dxgi_device.cpp"
   "ThirdPartyLibs/ReShade/source/dxgi/dxgi_factory.cpp"  "ThirdPartyLibs/ReShade/source/hook.cpp"
   "ThirdPartyLibs/ReShade/source/hook_manager.cpp"  "ThirdPartyLibs/ReShade/source/runtime.cpp"  "Graphics/DirectX11/Shaders/ShaderRegex.cpp"
-  "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/ResourceBindCommands.cpp"  "Graphics/DirectX11/State/D3D11StateTracker.cpp"  "Graphics/DirectX11/Commands/ResourceCopyCommands.cpp"  "Graphics/DirectX11/Commands/DrawCommands.cpp"  "Graphics/DirectX11/Commands/FilterStoreCommands.cpp"  "Graphics/DirectX11/Commands/FrameAnalysisCommands.cpp"  "Graphics/DirectX11/Commands/PoolCommands.cpp"  "Graphics/DirectX11/Commands/StoreAsyncCommand.cpp"  "Graphics/DirectX11/Commands/ResourceTargetCommands.cpp"  "Graphics/DirectX11/Commands/D3D11ParseEnvironment.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/iid.cpp"
+  "Graphics/DirectX11/Commands/CommandList.cpp"  "Graphics/DirectX11/Commands/ResourceBindCommands.cpp"  "Graphics/DirectX11/State/D3D11StateTracker.cpp"  "Graphics/DirectX11/Commands/ResourceCopyCommands.cpp"  "Graphics/DirectX11/Commands/DrawCommands.cpp"  "Graphics/DirectX11/Commands/SavedComputeSlots.cpp"  "Graphics/DirectX11/Commands/FilterStoreCommands.cpp"  "Graphics/DirectX11/Commands/FrameAnalysisCommands.cpp"  "Graphics/DirectX11/Commands/PoolCommands.cpp"  "Graphics/DirectX11/Commands/StoreAsyncCommand.cpp"  "Graphics/DirectX11/Commands/ResourceTargetCommands.cpp"  "Graphics/DirectX11/Commands/D3D11ParseEnvironment.cpp"  "Graphics/DirectX11/Commands/D3D11Operands.cpp"  "Graphics/DirectX11/iid.cpp"
   "Graphics/DirectX11/util.cpp"  "Platform/Windows/Os/cursor.cpp"  "Platform/Windows/Os/System.cpp"  "Graphics/DirectX11/d3d11.cpp"
   "Graphics/DirectX11/Resources/DHash64Gpu.cpp"
   "Platform/Windows/Root/DllMain.cpp"  "Graphics/DXGI/dxgi.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysis.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysisBindings.cpp"  "Graphics/DirectX11/Diagnostics/FrameAnalysisDump.cpp"
@@ -250,6 +256,7 @@ set(XXMI_D3D11_SOURCES
   "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX11/Commands/D3D11DrawHooks.cpp"
   "Graphics/DirectX11/Resources/D3D11ContextResources.cpp"  "Graphics/DirectX11/Resources/D3D11CustomResource.cpp"
   "Graphics/DirectX11/Resources/D3D11ResourceCreation.cpp"  "Graphics/DirectX11/Resources/D3D11ReadbackRing.cpp"
+  "Graphics/DirectX11/Resources/CommandListWrites.cpp"
   "Graphics/DirectX11/Shaders/D3D11CustomShader.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderOverrides.cpp"
   "Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp"  "Script/Ini/ResourceDataParse.cpp"  "Script/Ini/SectionParse.cpp"  "Script/Ini/TextureOverrideParse.cpp"  "Script/Host/IniHost.cpp"
   "Core/Hash.cpp"  "Core/PoolIndex.cpp"  "Core/Commands/ScriptCommands.cpp"
@@ -262,11 +269,14 @@ set(XXMI_D3D11_SOURCES
   "Core/Overrides/Overrides.cpp"
   "Core/Hunting/HuntingActions.cpp"
   "Core/ShaderCacheFormat.cpp"
+  "Core/ShaderIncludeList.cpp"
   "Graphics/DirectX11/Shaders/ShaderCache.cpp"
+  "Graphics/DirectX11/Shaders/ShaderIncludeFiles.cpp"
   "Core/Threading/BackgroundJobLog.cpp"
   "Core/Threading/Threading.cpp"
   "Graphics/DirectX11/Commands/SectionGates.cpp"
   "Core/Sound/ByteSource.cpp"
+  "Core/Sound/Mp3SeekTable.cpp"
   "Core/Sound/Mp3Stream.cpp"
   "Core/Sound/PlayReader.cpp"
   "Core/Sound/SilentStart.cpp"

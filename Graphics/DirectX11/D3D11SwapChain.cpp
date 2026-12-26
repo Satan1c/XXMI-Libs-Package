@@ -122,9 +122,6 @@ xxmi::d3d11::D3D11SwapChain::D3D11SwapChain(IDXGIFactory* factory, IDXGISwapChai
 
 xxmi::d3d11::D3D11SwapChain::~D3D11SwapChain()
 {
-	if (last_fullscreen_swap_chain == _orig)
-		last_fullscreen_swap_chain = nullptr;
-
 	if (mOverlay)
 		delete mOverlay;
 
@@ -246,14 +243,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	if (!shader_regex_cache_flush())
 		LogWarning("ShaderRegexCache: per-frame flush FAILED\n");
 
-	const uint64_t system_tick_count = GetSystemTicks();
-
-	G->timing.gFrameTime = (system_tick_count - G->timing.gSystemTickCount) / 1'000'000.0f;
-	G->timing.gTime = (system_tick_count - G->timing.ticks_at_launch) / 1'000'000.0f;
-
-	G->timing.gSystemTickCount = system_tick_count;
-
-	G->timing.gFPSCounter.Update(system_tick_count);
+	G->timing.StartFrame(GetSystemTicks());
 
 	// Run the command list here, before drawing the overlay so that a
 	// custom shader on the present call won't remove the overlay. Also,
@@ -580,7 +570,8 @@ void xxmi::d3d11::D3D11SwapChain::on_present(const UINT flags, [[maybe_unused]] 
 		if (G->hunting.hunting == HUNTING_MODE_ENABLED)
 			update_hunting_selection(mDevice);
 
-		if (G->resources.track_region_hashes) {
+		// ->HashRegion() and ->SpatialHash() fill these caches without track_region_hashes too.
+		{
 			CriticalSectionGuard(&G->locks.mCriticalSection);
 			ClearRegionHashesGlobalCache();
 		}
@@ -646,9 +637,6 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::SetFullscreenState(BOOL F
 	//	hr = _orig->SetFullscreenState(Fullscreen, pTarget->m_pOutput);
 	//else
 	//	hr = _orig->SetFullscreenState(Fullscreen, 0);
-
-	if (Fullscreen)
-		last_fullscreen_swap_chain = _orig;
 
 	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
 	g_in_dxgi_runtime = true;
@@ -721,6 +709,9 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11SwapChain::ResizeBuffers(const UINT 
 	g_in_dxgi_runtime = true;
 	const HRESULT hr = _orig->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
 	g_in_dxgi_runtime = was_in_dxgi_runtime;
+
+	// Also after a failure, which leaves the swap chain at its old size.
+	FillZeroResolution(_orig);
 
 	LogInfo("  returns result = %x\n", hr);
 	return hr;

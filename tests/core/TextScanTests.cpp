@@ -1,10 +1,57 @@
+#include "Common/HexText.h"
 #include "Core/Text.h"
 #include "tests/test_support.h"
 
+#include <string>
+#include <vector>
+
 using namespace xxmi;
+
+static std::vector<std::string> SplitList(const char *text)
+{
+	std::vector<std::string> items;
+
+	while (true) {
+		const char *const end = FindListItemEnd(text);
+		items.emplace_back(text, end);
+		if (!*end)
+			return items;
+		text = end + 1;
+	}
+}
+
+static void TestListItems()
+{
+	const std::vector<std::string> calls = { "$a == max(1, min(2, 3))", " $PoolFoo[0, 1]", " ", "$b" };
+	EXPECT_TRUE(SplitList("$a == max(1, min(2, 3)), $PoolFoo[0, 1], ,$b") == calls);
+
+	// A bracket without a partner does not swallow the rest of the list.
+	const std::vector<std::string> open = { "(1", " max(3, 4)" };
+	EXPECT_TRUE(SplitList("(1, max(3, 4)") == open);
+	const std::vector<std::string> closed = { "1)", " 2" };
+	EXPECT_TRUE(SplitList("1), 2") == closed);
+}
+
+static void TestWholeHex()
+{
+	// The part of a key code after its 0x:
+	EXPECT_EQ(ParseWholeHex(L"41").value_or(0), 0x41u);
+	EXPECT_EQ(ParseWholeHex(L"5").value_or(0), 0x5u);
+	EXPECT_EQ(ParseWholeHex(L"0041").value_or(0), 0x41u);
+	EXPECT_EQ(ParseWholeHex(L"dE").value_or(0), 0xDEu);
+
+	EXPECT_FALSE(ParseWholeHex(L"41zz").has_value());
+	EXPECT_FALSE(ParseWholeHex(L"41 0x42").has_value());
+	EXPECT_FALSE(ParseWholeHex(L"41 ").has_value());
+	EXPECT_FALSE(ParseWholeHex(L"zz").has_value());
+	EXPECT_FALSE(ParseWholeHex(L"").has_value());
+}
 
 int main()
 {
+	TestListItems();
+	TestWholeHex();
+
 	unsigned value = 0;
 	int length = 0;
 

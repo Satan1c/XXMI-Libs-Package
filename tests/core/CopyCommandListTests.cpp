@@ -21,6 +21,50 @@ public:
 	explicit MarkerCommand(int *counter) : counter(counter) {}
 	void run(ExecutionContext &) override { (*counter)++; }
 };
+
+void refer(ExplicitCommandListSection &dst, ExplicitCommandListSection &src, LogContext &ctx)
+{
+	CopyCommandListCommand copy;
+	copy.dst = &dst;
+	copy.src = &src;
+	copy.warn = [&ctx](const wchar_t *message) { ctx.warnings.emplace_back(message); };
+
+	copy.run(ctx);
+}
+
+bool resolves_to(ExplicitCommandListSection &section, ExplicitCommandListSection &expected)
+{
+	return section.command_list.ResolveCommandList() == &expected.command_list
+		&& section.post_command_list.ResolveCommandList() == &expected.post_command_list;
+}
+
+void test_restores_a_saved_reference()
+{
+	LogContext ctx;
+	ExplicitCommandListSection hook, first, mine, saved;
+	refer(hook, first, ctx);
+
+	refer(saved, hook, ctx);
+	refer(hook, mine, ctx);
+	assert(resolves_to(hook, mine));
+
+	refer(hook, saved, ctx);
+	assert(resolves_to(hook, first));
+	assert(ctx.warnings.empty());
+}
+
+void test_keeps_the_target_when_the_source_changes()
+{
+	LogContext ctx;
+	ExplicitCommandListSection a, b, first, second;
+	refer(b, first, ctx);
+
+	refer(a, b, ctx);
+	refer(b, second, ctx);
+
+	assert(resolves_to(a, first));
+	assert(resolves_to(b, second));
+}
 }
 
 int main()
@@ -53,4 +97,7 @@ int main()
 	assert(resolved == &src_section.command_list);
 	resolved->commands[0]->run(ctx);
 	assert(runs == 1);
+
+	test_restores_a_saved_reference();
+	test_keeps_the_target_when_the_source_changes();
 }
