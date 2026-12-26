@@ -328,7 +328,13 @@ static const wchar_t *true_false_overrule[] = {
 	L"overrule", // GetIniBoolIntOrEnum will also accept 2
 };
 
-static void check_shaderoverride_duplicates(const bool duplicate, const wchar_t *id, ShaderOverride *override, const std::uint64_t hash, const IniSectionLog warn)
+struct DuplicateHashWarning {
+	std::uint64_t hash;
+	wstring message;
+};
+
+static void check_shaderoverride_duplicates(const bool duplicate, const wchar_t *id, ShaderOverride *override, const std::uint64_t hash,
+		std::vector<DuplicateHashWarning> &duplicate_warnings)
 {
 	int allow_duplicates;
 
@@ -361,12 +367,22 @@ static void check_shaderoverride_duplicates(const bool duplicate, const wchar_t 
 	if (duplicate && !allow_duplicates) {
 		wchar_t hash_text[17];
 		std::swprintf(hash_text, std::size(hash_text), L"%16llx", static_cast<unsigned long long>(hash));
-		warn(L"Possible Mod Conflict: Duplicate ShaderOverride hash=" + wstring(hash_text) +
+		duplicate_warnings.push_back({ hash, L"Possible Mod Conflict: Duplicate ShaderOverride hash=" + wstring(hash_text) +
 			L"\n[" + override->first_ini_section + L"]\n[" + id +
-			L"]\nIf this is intentional, add allow_duplicate_hash=true or allow_duplicate_hash=overrule to suppress warning\n");
+			L"]\nIf this is intentional, add allow_duplicate_hash=true or allow_duplicate_hash=overrule to suppress warning\n" });
 	}
 
 	override->allow_duplicate_hashes = allow_duplicates;
+}
+
+// Runs after every section is read, since any of them can overrule the ones before it.
+static void warn_of_shaderoverride_duplicates(const std::vector<DuplicateHashWarning> &duplicate_warnings,
+		const ShaderOverrideMap &overrides, const IniSectionLog warn)
+{
+	for (const DuplicateHashWarning &duplicate : duplicate_warnings) {
+		if (overrides.at(duplicate.hash).allow_duplicate_hashes != 2)
+			warn(duplicate.message);
+	}
 }
 
 static void warn_deprecated_shaderoverride_options(const wchar_t *id, const ShaderOverride *override, const IniSectionLog notice)
@@ -418,6 +434,7 @@ void ParseShaderOverrideSections(IniSections &ini_sections, ShaderOverrideMap &o
 	std::uint64_t hash;
 	bool duplicate, found;
 	bool disable_scissor;
+	std::vector<DuplicateHashWarning> duplicate_warnings;
 
 	overrides.clear();
 
@@ -439,7 +456,7 @@ void ParseShaderOverrideSections(IniSections &ini_sections, ShaderOverrideMap &o
 		if (!duplicate)
 			override->first_ini_section = id;
 
-		check_shaderoverride_duplicates(duplicate, id, override, hash, warn);
+		check_shaderoverride_duplicates(duplicate, id, override, hash, duplicate_warnings);
 
 		override->depth_filter = GetIniEnumClass(id, L"depth_filter", DepthBufferFilter::NONE, nullptr, DepthBufferFilterNames);
 
@@ -471,6 +488,7 @@ void ParseShaderOverrideSections(IniSections &ini_sections, ShaderOverrideMap &o
 		warn_deprecated_shaderoverride_options(id, override, notice);
 	}
 
+	warn_of_shaderoverride_duplicates(duplicate_warnings, overrides, warn);
 }
 
 }

@@ -188,6 +188,36 @@ static void TestShaderOverrides()
 	EXPECT_TRUE(notice_seen);
 }
 
+static size_t CountDuplicateWarnings()
+{
+	return std::ranges::count_if(events, [](const std::wstring &event) {
+		return event.starts_with(L"Possible Mod Conflict");
+	});
+}
+
+static void TestDuplicateShaderOverrides()
+{
+	ShaderOverrideMap overrides;
+
+	Reset();
+	for (const wchar_t *section : { L"ShaderOverrideA", L"ShaderOverrideB", L"ShaderOverrideC" })
+		Add(section, L"hash", L"a");
+	ParseShaderOverrideSections(sections, overrides, Compile, CompileLine, Record, Record, Notice);
+	EXPECT_EQ(CountDuplicateWarnings(), size_t(2));
+
+	// The last section speaks for the whole group.
+	events.clear();
+	Add(L"ShaderOverrideC", L"allow_duplicate_hash", L"overrule");
+	ParseShaderOverrideSections(sections, overrides, Compile, CompileLine, Record, Record, Notice);
+	EXPECT_EQ(CountDuplicateWarnings(), size_t(0));
+
+	// true only counts when every section says so.
+	events.clear();
+	sections[L"ShaderOverrideC"].kv_map[L"allow_duplicate_hash"] = L"true";
+	ParseShaderOverrideSections(sections, overrides, Compile, CompileLine, Record, Record, Notice);
+	EXPECT_EQ(CountDuplicateWarnings(), size_t(2));
+}
+
 static void TestFilters()
 {
 	Reset();
@@ -260,6 +290,7 @@ int main()
 {
 	TestConstants();
 	TestShaderOverrides();
+	TestDuplicateShaderOverrides();
 	TestFilters();
 	TestSoundPlayOptions();
 	return 0;
