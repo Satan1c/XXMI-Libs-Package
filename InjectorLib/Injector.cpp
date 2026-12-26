@@ -1,10 +1,10 @@
+#define DLL_EXPORT extern "C" __declspec(dllexport)
+
 #include "InjectorLib/Injector.h"
 #include "Injector/InjectionCheck.h"
 
 #include <windows.h>
 #include <stdio.h>
-
-#define DLL_EXPORT extern "C" __declspec(dllexport)
 
 
 HMODULE *module = new HMODULE;
@@ -74,7 +74,7 @@ DLL_EXPORT int HookLibrary(LPCWSTR module_path, HHOOK *hook, HANDLE *mutex)
 
 // ----------------------------------------------------------------------------
 // Waits for given process to spawn (or untill timeout) and checks if module with given path was injected into it
-DLL_EXPORT int WaitForInjection(LPCWSTR module_path, LPCWSTR target_process, int timeout = 10)
+DLL_EXPORT int WaitForInjection(LPCWSTR module_path, LPCWSTR target_process, int timeout)
 {
 	for (int seconds = 0; seconds < +timeout; seconds++) {
 		if (check_for_running_target(target_process, module_path))
@@ -104,6 +104,12 @@ DLL_EXPORT int UnhookLibrary(const HHOOK *hook, const HANDLE* mutex)
 DLL_EXPORT int StartProcess(LPCWSTR exe_path, LPCWSTR work_dir, LPCWSTR start_args)
 {
 	HINSTANCE result = ShellExecute(nullptr, nullptr, exe_path, start_args, work_dir, SW_SHOWNORMAL);
+
+	// ShellExecute returns 0 when it is out of memory or resources, which the caller would read as success.
+	if (!result) {
+		return ERROR_NOT_ENOUGH_MEMORY;
+	}
+
 	if (reinterpret_cast<INT_PTR>(result) <= 32) {
 		return reinterpret_cast<INT_PTR>(result);
 	}
@@ -126,7 +132,7 @@ DLL_EXPORT int StartProcess(LPCWSTR exe_path, LPCWSTR work_dir, LPCWSTR start_ar
 //510 - Injection thread wait failed
 //600 - DLL injection failed (LoadLibraryW returned NULL)
 //700 - Unknown error
-DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout = 15)
+DLL_EXPORT int Inject(DWORD pid, LPCWSTR module_path, int timeout)
 {
 	HANDLE process, thread = nullptr;
 	LPVOID memory = nullptr;

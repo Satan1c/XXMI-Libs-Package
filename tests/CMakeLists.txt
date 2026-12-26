@@ -192,6 +192,8 @@ xxmi_add_test(IniParamQuirkTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/IniParamQuirkTests.cpp)
 xxmi_add_test(TextScanTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/TextScanTests.cpp)
+xxmi_add_test(HookTypeTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/HookTypeTests.cpp)
 xxmi_add_test(TextCompareTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/TextCompareTests.cpp)
 xxmi_add_test(IniInsensitiveCompareTests

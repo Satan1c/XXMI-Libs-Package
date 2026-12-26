@@ -32,6 +32,16 @@ int main()
 	EXPECT_EQ(std::wstring(without_extension(L"mod\\a.hlsl")), std::wstring(L"mod\\a"));
 	EXPECT_EQ(std::wstring(without_extension(L"mod.v2\\a")), std::wstring(L"mod.v2\\a"));
 
+	// The end of a path starts at a folder boundary, unless the tail brings its own backslash or is the whole path:
+	EXPECT_EQ(std::wstring(path_end_for(L"C:\\Games\\Game.exe", L"Game.exe").value_or(L"?")), std::wstring(L"Game.exe"));
+	EXPECT_EQ(std::wstring(path_end_for(L"C:\\Games\\Bin\\Game.exe", L"bin\\game.exe").value_or(L"?")), std::wstring(L"Bin\\Game.exe"));
+	EXPECT_EQ(std::wstring(path_end_for(L"C:\\Bin\\Game.exe", L"\\Bin\\Game.exe").value_or(L"?")), std::wstring(L"\\Bin\\Game.exe"));
+	EXPECT_EQ(std::wstring(path_end_for(L"C:\\Game.exe", L"C:\\Game.exe").value_or(L"?")), std::wstring(L"C:\\Game.exe"));
+	EXPECT_FALSE(path_end_for(L"C:\\Games\\MyGame.exe", L"Game.exe").has_value());
+	EXPECT_FALSE(path_end_for(L"C:\\Games\\OldBin\\Game.exe", L"Bin\\Game.exe").has_value());
+	EXPECT_FALSE(path_end_for(L"Game.exe", L"Bin\\Game.exe").has_value());
+	EXPECT_FALSE(path_end_for(L"C:\\Game.exe", L"").has_value());
+
 	// Only the trailing extension is replaced, never a ".bin" in a directory name:
 	EXPECT_EQ(replace_extension(L"cache\\1234-vs.bin", L".bin", L".txt").value_or(L"?"), std::wstring(L"cache\\1234-vs.txt"));
 	EXPECT_EQ(replace_extension(L"mods.bin\\1234-vs.bin", L".bin", L".txt").value_or(L"?"), std::wstring(L"mods.bin\\1234-vs.txt"));

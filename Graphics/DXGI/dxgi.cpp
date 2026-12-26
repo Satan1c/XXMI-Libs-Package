@@ -227,6 +227,27 @@ static std::string format_to_string(DXGI_FORMAT format)
 	}
 }
 
+static bool ForceDisplaySize(UINT* width, UINT* height)
+{
+	bool modified = false;
+
+	if (G->config.SCREEN_WIDTH >= 0)
+	{
+		modified |= *width != G->config.SCREEN_WIDTH;
+		*width = G->config.SCREEN_WIDTH;
+		LogInfo("->Forcing Width to = %d\n", *width);
+	}
+
+	if (G->config.SCREEN_HEIGHT >= 0)
+	{
+		modified |= *height != G->config.SCREEN_HEIGHT;
+		*height = G->config.SCREEN_HEIGHT;
+		LogInfo("->Forcing Height to = %d\n", *height);
+	}
+
+	return modified;
+}
+
 bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 {
 	// Historically we have only forced the refresh rate when full-screen.
@@ -254,19 +275,7 @@ bool ForceDisplayMode(DXGI_MODE_DESC* BufferDesc)
 			static_cast<float>(BufferDesc->RefreshRate.Numerator) / static_cast<float>(BufferDesc->RefreshRate.Denominator));
 	}
 
-	if (G->config.SCREEN_WIDTH >= 0)
-	{
-		modified |= BufferDesc->Width != G->config.SCREEN_WIDTH;
-		BufferDesc->Width = G->config.SCREEN_WIDTH;
-		LogInfo("->Forcing Width to = %d\n", BufferDesc->Width);
-	}
-
-	if (G->config.SCREEN_HEIGHT >= 0)
-	{
-		modified |= BufferDesc->Height != G->config.SCREEN_HEIGHT;
-		BufferDesc->Height = G->config.SCREEN_HEIGHT;
-		LogInfo("->Forcing Height to = %d\n", BufferDesc->Height);
-	}
+	modified |= ForceDisplaySize(&BufferDesc->Width, &BufferDesc->Height);
 
 	return modified;
 }
@@ -319,7 +328,7 @@ static bool ForceDisplayParams(DXGI_SWAP_CHAIN_DESC* pDesc)
 // We absolutely need the force full screen in order to enable 3D.  
 // Batman Telltale needs this.
 // The rest of the variants are less clear.
-static bool ForceDisplayParams1(const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc)
+static bool ForceDisplayParams1(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc)
 {
 	bool modified = false;
 
@@ -371,11 +380,7 @@ static bool ForceDisplayParams1(const DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CH
 		LogInfo("     SwapEffect = %d\n", pDesc->SwapEffect);
 		LogInfo("     Flags = 0x%x\n", pDesc->Flags);
 
-		if (G->config.SCREEN_WIDTH >= 0)
-			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen width in CreateSwapChainForHwnd\n");
-		
-		if (G->config.SCREEN_HEIGHT >= 0)
-			LogOverlay(LOG_DIRE, "*** Unimplemented feature to force screen height in CreateSwapChainForHwnd\n");
+		modified |= ForceDisplaySize(&pDesc->Width, &pDesc->Height);
 	}
 
 	return modified;

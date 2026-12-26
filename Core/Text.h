@@ -91,6 +91,20 @@ inline std::wstring_view trim_trailing_spaces(std::wstring_view text)
 	return text;
 }
 
+// The end of the path that is as long as the given tail, for the caller to compare with it.
+// Nothing when it would start inside a folder or file name: "Game.exe" must not match "MyGame.exe".
+inline std::optional<std::wstring_view> path_end_for(const std::wstring_view path, const std::wstring_view tail)
+{
+	if (tail.empty() || path.size() < tail.size())
+		return std::nullopt;
+
+	const size_t start = path.size() - tail.size();
+	if (start > 0 && tail.front() != L'\\' && path[start - 1] != L'\\')
+		return std::nullopt;
+
+	return path.substr(start);
+}
+
 // The path with its trailing extension swapped for another; nothing when it does not end with the old one.
 inline std::optional<std::wstring> replace_extension(const std::wstring_view path, const std::wstring_view from,
 		const std::wstring_view to)
