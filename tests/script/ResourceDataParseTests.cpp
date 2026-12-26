@@ -62,6 +62,34 @@ static void TestInitialDataNeedsABufferWithoutAFile()
 	ExpectDataRejected(texture, L"Initial data currently only supported on buffers\n - [ResourceA]\n");
 }
 
+static void ExpectInlineFormatUnused(CustomResourceDesc resource)
+{
+	DxgiFormatCode runtime_format = 0;
+
+	SetData(L"R32_FLOAT 1 2 3");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+
+	ExpectData(resource, std::vector<float>{1, 2, 3});
+	EXPECT_EQ(runtime_format, 0);
+}
+
+static void TestInlineFormatOnlyFormatsATypedBuffer()
+{
+	CustomResourceDesc structured;
+	structured.override_type = CustomResourceType::STRUCTURED_BUFFER;
+	ExpectInlineFormatUnused(structured);
+
+	CustomResourceDesc with_stride;
+	with_stride.override_type = CustomResourceType::BUFFER;
+	with_stride.override_stride = 12;
+	ExpectInlineFormatUnused(with_stride);
+
+	CustomResourceDesc with_format;
+	with_format.override_type = CustomResourceType::BUFFER;
+	with_format.override_format = ParseDxgiFormatCode("R16_UINT", false);
+	ExpectInlineFormatUnused(with_format);
+}
+
 int main()
 {
 	host::SetIniHostPolicy({
@@ -80,6 +108,7 @@ int main()
 	SetIniSettingsSections(sections);
 
 	TestInitialDataNeedsABufferWithoutAFile();
+	TestInlineFormatOnlyFormatsATypedBuffer();
 
 	CustomResourceDesc resource;
 	resource.override_type = CustomResourceType::BUFFER;
@@ -90,7 +119,8 @@ int main()
 	ExpectData(resource, std::vector<float>{1.25f, 1, -2});
 	EXPECT_EQ(warnings.size(), size_t(1));
 	EXPECT_EQ(warnings[0], std::wstring(L"String-to-typed-array parse error: invalid\n"));
-	EXPECT_EQ(runtime_format, 0);
+	EXPECT_EQ(runtime_format, ParseDxgiFormatCode("R32_FLOAT", false));
+	EXPECT_EQ(resource.override_format, kFormatCodeUnset);
 
 	resource.override_format = ParseDxgiFormatCode("R16_UINT", false);
 	SetData(L"65535 0x01020304");
