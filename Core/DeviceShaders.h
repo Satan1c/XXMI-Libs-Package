@@ -15,8 +15,9 @@ struct DeviceShaders {
 // Erases the shaders of one device from both maps.
 // belongs(object) says whether a live object was created on that device.
 // It is only asked about objects the maps own: a key may be a shader the game has already released.
-template <typename OriginalMap, typename ReloadMap, typename Belongs>
-DeviceShaders<OriginalMap, ReloadMap> TakeDeviceShaders(OriginalMap &originals, ReloadMap &reloaded, Belongs &&belongs)
+// A reload entry can own no object at all, so it names its device itself.
+template <typename OriginalMap, typename ReloadMap, typename Device, typename Belongs>
+DeviceShaders<OriginalMap, ReloadMap> TakeDeviceShaders(OriginalMap &originals, ReloadMap &reloaded, const Device *device, Belongs &&belongs)
 {
 	DeviceShaders<OriginalMap, ReloadMap> taken;
 
@@ -42,7 +43,7 @@ DeviceShaders<OriginalMap, ReloadMap> TakeDeviceShaders(OriginalMap &originals, 
 	for (auto entry = reloaded.begin(); entry != reloaded.end();) {
 		auto &info = entry->second;
 
-		if (info.linkage && belongs(info.linkage)) {
+		if (info.device == device) {
 			entry = take_reload_info(entry);
 			continue;
 		}

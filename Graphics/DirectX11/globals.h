@@ -59,6 +59,7 @@ struct ShaderSource
 
 // Info saved about originally overridden shaders passed in by the game in CreateVertexShader or
 // CreatePixelShader that have been loaded as HLSL
+//	device is the wrapper the shader was created on, only compared and never dereferenced.
 //	shaderType is "vs" or "ps" or maybe later "gs" (type wstring for file name use)
 //	shaderModel is only filled in when a shader is replaced.  (type string for old D3 API use)
 //	linkage is passed as a parameter, seems to be rarely if ever used.
@@ -69,6 +70,7 @@ struct ShaderSource
 //  infoText is shown in the OSD when the shader is actively selected.
 struct OriginalShaderInfo
 {
+	const xxmi::d3d11::D3D11Device *device;
 	UINT64 hash;
 	std::wstring shaderType;
 	std::string shaderModel;

@@ -27,7 +27,7 @@
 
 // Currently, critical lock must be taken BEFORE this is called.
 
-static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring shaderType, string shaderModel,
+static void RegisterForReload(const xxmi::d3d11::D3D11Device *device, ID3D11DeviceChild* ppShader, UINT64 hash, wstring shaderType, string shaderModel,
 	ID3D11ClassLinkage* pClassLinkage, ID3DBlob* byteCode, const ShaderSource &source, wstring text, bool deferred_replacement_candidate)
 {
 	LogInfo("    shader registered for possible reloading: %016llx_%ls as %s - %ls\n", hash, shaderType.c_str(), shaderModel.c_str(), text.c_str());
@@ -38,6 +38,7 @@ static void RegisterForReload(ID3D11DeviceChild* ppShader, UINT64 hash, wstring 
 	if (pClassLinkage)
 		pClassLinkage->AddRef();
 
+	G->shaders_d3d11.mReloadedShaders[ppShader].device = device;
 	G->shaders_d3d11.mReloadedShaders[ppShader].hash = hash;
 	G->shaders_d3d11.mReloadedShaders[ppShader].shaderType = shaderType;
 	G->shaders_d3d11.mReloadedShaders[ppShader].shaderModel = shaderModel;
@@ -804,7 +805,7 @@ HRESULT xxmi::d3d11::D3D11Device::ReplaceShaderFromShaderFixes(const UINT64 hash
 			// because we will use this in CopyToFixes and ShaderRegex in the event that the shader is deleted.
 			memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
 			EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-			RegisterForReload(*ppShader, hash, shaderType, shaderModel, pClassLinkage, blob, source, headerLine, false);
+			RegisterForReload(this, *ppShader, hash, shaderType, shaderModel, pClassLinkage, blob, source, headerLine, false);
 			LeaveCriticalSection(&G->locks.mCriticalSection);
 		}
 	}
@@ -861,7 +862,7 @@ HRESULT xxmi::d3d11::D3D11Device::ProcessShaderNotFoundInShaderFixes(const UINT6
 			hr = D3DCreateBlob(BytecodeLength, &blob);
 			if (SUCCEEDED(hr)) {
 				memcpy(blob->GetBufferPointer(), pShaderBytecode, blob->GetBufferSize());
-				RegisterForReload(*ppShader, hash, shaderType, "bin", pClassLinkage, blob, {}, L"", true);
+				RegisterForReload(this, *ppShader, hash, shaderType, "bin", pClassLinkage, blob, {}, L"", true);
 
 				// Also add the original shader to the original shaders map so that if it is later replaced marking_mode = original and depth buffer filtering will work:
 				if (lookup_original_shader(*ppShader) == end(G->shaders_d3d11.mOriginalShaders)) {
@@ -978,7 +979,7 @@ DeviceShaders TakeDeviceShaders(const xxmi::d3d11::D3D11Device *wrapper)
 	const auto belongs = [wrapper](ID3D11DeviceChild *child) { return IsWrappedBy(child, wrapper); };
 
 	DeviceShaders taken = xxmi::core::TakeDeviceShaders(
-			G->shaders_d3d11.mOriginalShaders, G->shaders_d3d11.mReloadedShaders, belongs);
+			G->shaders_d3d11.mOriginalShaders, G->shaders_d3d11.mReloadedShaders, wrapper, belongs);
 
 	auto &retired = G->shaders_d3d11.retired_regex_patches;
 	const auto first = std::partition(retired.begin(), retired.end(),
