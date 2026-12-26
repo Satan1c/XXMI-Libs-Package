@@ -197,8 +197,8 @@ bool xxmi::d3d11::D3D11Context::IsSelectedDraw(DrawContext &data)
 		selectedRenderTargetPos < mCurrentRenderTargets.size();
 }
 
-// SwitchPSShader does not keep class instances,
-// and binding a shader that needs them again without them can crash the driver.
+// SwitchPSShader hands the bound class instances on to the shader it binds,
+// and the pink shader has no interfaces to take them.
 bool xxmi::d3d11::D3D11Context::CanMarkPink()
 {
 	return mDevice->mPinkingShader && !mTracker.HasClassInstances(Stage::PS);

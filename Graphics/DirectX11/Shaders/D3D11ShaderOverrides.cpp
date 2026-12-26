@@ -439,16 +439,18 @@ ID3D11VertexShader* xxmi::d3d11::D3D11Context::SwitchVSShader(ID3D11VertexShader
 {
 
 	ID3D11VertexShader *pVertexShader;
-	ID3D11ClassInstance *pClassInstances;
-	UINT NumClassInstances = 0, i;
+	ID3D11ClassInstance *pClassInstances[256];
+	UINT NumClassInstances = ARRAYSIZE(pClassInstances), i;
 
 	// We can possibly save the need to get the current shader by saving the ClassInstances
-	_orig->VSGetShader(&pVertexShader, &pClassInstances, &NumClassInstances);
-	_orig->VSSetShader(shader, &pClassInstances, NumClassInstances);
+	_orig->VSGetShader(&pVertexShader, pClassInstances, &NumClassInstances);
+	_orig->VSSetShader(shader, pClassInstances, NumClassInstances);
 	mTracker.RecordShader(Stage::VS, shader, NumClassInstances);
 
-	for (i = 0; i < NumClassInstances; i++)
-		pClassInstances[i].Release();
+	for (i = 0; i < NumClassInstances; i++) {
+		if (pClassInstances[i])
+			pClassInstances[i]->Release();
+	}
 
 	return pVertexShader;
 }
@@ -457,16 +459,18 @@ ID3D11PixelShader* xxmi::d3d11::D3D11Context::SwitchPSShader(ID3D11PixelShader *
 {
 
 	ID3D11PixelShader *pPixelShader;
-	ID3D11ClassInstance *pClassInstances;
-	UINT NumClassInstances = 0, i;
+	ID3D11ClassInstance *pClassInstances[256];
+	UINT NumClassInstances = ARRAYSIZE(pClassInstances), i;
 
 	// We can possibly save the need to get the current shader by saving the ClassInstances
-	_orig->PSGetShader(&pPixelShader, &pClassInstances, &NumClassInstances);
-	_orig->PSSetShader(shader, &pClassInstances, NumClassInstances);
+	_orig->PSGetShader(&pPixelShader, pClassInstances, &NumClassInstances);
+	_orig->PSSetShader(shader, pClassInstances, NumClassInstances);
 	mTracker.RecordShader(Stage::PS, shader, NumClassInstances);
 
-	for (i = 0; i < NumClassInstances; i++)
-		pClassInstances[i].Release();
+	for (i = 0; i < NumClassInstances; i++) {
+		if (pClassInstances[i])
+			pClassInstances[i]->Release();
+	}
 
 	return pPixelShader;
 }
@@ -979,7 +983,7 @@ void xxmi::d3d11::D3D11Context::BindDeferredReplacement(ID3D11DeviceChild *repla
 {
 	ID3D11Shader *orig_shader = nullptr, *new_shader = static_cast<ID3D11Shader*>(replacement);
 	ID3D11ClassInstance *class_instances[256];
-	UINT num_instances = 0;
+	UINT num_instances = ARRAYSIZE(class_instances);
 	unsigned i;
 
 	if (!new_shader)

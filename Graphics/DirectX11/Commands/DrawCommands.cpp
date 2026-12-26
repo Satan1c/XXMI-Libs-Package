@@ -338,6 +338,7 @@ template <class Shader,
 static void save_shader(D3D11StateTracker &tracker, const Stage stage, Shader **saved, saved_shader_inst *inst)
 {
 	if (tracker.HasClassInstances(stage)) {
+		inst->num_instances = ARRAYSIZE(inst->instances);
 		(tracker.Context()->*Get)(saved, inst->instances, &inst->num_instances);
 		return;
 	}
