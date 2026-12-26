@@ -122,6 +122,7 @@ xxmi::d3d11::D3D11Context::D3D11Context(ID3D11Device1 *pDevice1, ID3D11DeviceCon
 	mOriginalInputLayout = nullptr;
 	mOverrideInputLayout = nullptr;
 	mInputLayoutOverridden = false;
+	mDeferred = pContext1->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED;
 
 	// Initialize DHash only for immediate contexts.
 	// Synchronous GPU readback is not supported on deferred contexts.
@@ -667,8 +668,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyStructureCount(THIS_
 {
 	 _orig->CopyStructureCount(pDstBuffer, DstAlignedByteOffset, pSrcView);
 
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		ClearResourceRegionHashCache(pDstBuffer);
+	InvalidateResourceWrites(pDstBuffer);
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetResourceMinLOD(THIS_
@@ -696,6 +696,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::ExecuteCommandList(THIS_
 	// Only a call that reached D3D can have reset its state:
 	if (G->resources.deferred_contexts_enabled) {
 		_orig->ExecuteCommandList(pCommandList, RestoreContextState);
+		InvalidateCommandListWrites(pCommandList);
 
 		if (!RestoreContextState) {
 			mTracker.Reset();
@@ -1250,6 +1251,8 @@ STDMETHODIMP xxmi::d3d11::D3D11Context::FinishCommandList(THIS_
 	__out_opt  ID3D11CommandList **ppCommandList)
 {
 	const BOOL ret = _orig->FinishCommandList(RestoreDeferredContextState, ppCommandList);
+
+	AttachRecordedWrites(SUCCEEDED(ret) && ppCommandList ? *ppCommandList : nullptr);
 
 	if (!RestoreDeferredContextState)
 		mTracker.Reset();

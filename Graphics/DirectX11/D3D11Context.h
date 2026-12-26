@@ -7,6 +7,7 @@
 
 #include "Graphics/DirectX11/DrawCallInfo.h"
 
+#include "Core/BufferWriteList.h"
 #include "Graphics/DirectX11/Commands/CommandListType.h"
 #include "Graphics/DirectX11/Commands/PendingBinds.h"
 #include "Graphics/DirectX11/State/D3D11StateTracker.h"
@@ -227,6 +228,16 @@ private:
 	void RecordGameConstantBuffers(Stage stage, UINT StartSlot, UINT NumBuffers, ID3D11Buffer *const *ppConstantBuffers,
 			const UINT *pFirstConstant = nullptr, const UINT *pNumConstants = nullptr);
 
+	// The buffer writes of the command list being recorded, for when it is executed. Unused on the immediate context.
+	bool mDeferred;
+	xxmi::BufferWriteList mRecordedWrites;
+
+	void InvalidateResourceWrites(ID3D11Resource *resource);
+	void InvalidateBufferWrites(ID3D11Resource *buffer);
+	void RecordDeferredWrite(ID3D11Resource *resource, uint64_t data_version = 0);
+	void AttachRecordedWrites(ID3D11CommandList *command_list);
+	void InvalidateCommandListWrites(ID3D11CommandList *command_list);
+
 protected:
 	// Allow FrameAnalysisContext access to these as an interim measure
 	// until it has been further decoupled from D3D11Context.
@@ -298,6 +309,7 @@ public:
 
 		InvalidateGpuWrites(xxmi::GpuWriteCategory::OUTPUT_MERGER);
 		InvalidateGpuWrites(xxmi::GpuWriteCategory::STREAM_OUTPUT);
+		InvalidateGpuWrites(xxmi::GpuWriteCategory::RENDER_TARGET);
 	}
 
 	void InvalidateDispatchWrites()

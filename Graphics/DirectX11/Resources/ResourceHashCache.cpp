@@ -591,6 +591,7 @@ bool GetDhash(xxmi::d3d11::D3D11Context* context, ID3D11Resource* resource, cons
 void ResourceHandleInfo::InitializeDataCache(size_t size, size_t offset)
 {
 	//LogInfo("InitializeDataCache size=%d\n", size);
+	data_version++;
 	spare_map_shadow.Recycle(cached_data);
 	cached_data.reset();
 	cached_data_offset = offset;
@@ -635,6 +636,7 @@ void ResourceHandleInfo::SetDataCacheRegion(const void* src, size_t region_size,
 	}
 
 	//LogInfo("SetDataCacheRegion: offset=%d, region_size=%d!\n", offset, region_size);
+	data_version++;
 
 	// Recreate cache if it was invalidated but size is still known.
 	if (!cached_data) {
@@ -660,6 +662,8 @@ uint8_t* ResourceHandleInfo::GetCachedData() {
 // This forces region hashes to be recomputed the next time they are requested.
 void ResourceHandleInfo::ClearDataCache()
 {
+	data_version++;
+
 	// Region hashes that were read back on their own exist without a snapshot:
 	if (region_hashes_cache)
 		region_hashes_cache->Clear();
@@ -751,6 +755,19 @@ void ClearResourceRegionHashCache(ID3D11Resource* resource)
 	// (pointer, offset, size) and survives until Present.
 	// Purge its entries for this resource so a stale hash cannot be served after the write.
 	InvalidateRegionHashesForDataChange(resource, 0, UINT_MAX);
+}
+
+// For a command list that has just run and left the bytes of this data version in the resource.
+// Without one (version 0), or if the cached data changed since, what is cached now no longer matches.
+void ClearSupersededDataCache(ID3D11Resource* resource, const uint64_t data_version)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const ResourceHandleInfo* info = GetResourceHandleInfo(resource);
+	if (!info || (data_version && info->data_version == data_version))
+		return;
+
+	ClearResourceRegionHashCache(resource);
 }
 
 void MarkResourceWrittenUnseen(ID3D11Resource* resource)

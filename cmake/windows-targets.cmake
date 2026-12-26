@@ -256,6 +256,7 @@ set(XXMI_D3D11_SOURCES
   "Graphics/DirectX11/D3D11ScriptBackend.cpp"  "Graphics/DirectX11/Commands/D3D11DrawHooks.cpp"
   "Graphics/DirectX11/Resources/D3D11ContextResources.cpp"  "Graphics/DirectX11/Resources/D3D11CustomResource.cpp"
   "Graphics/DirectX11/Resources/D3D11ResourceCreation.cpp"  "Graphics/DirectX11/Resources/D3D11ReadbackRing.cpp"
+  "Graphics/DirectX11/Resources/CommandListWrites.cpp"
   "Graphics/DirectX11/Shaders/D3D11CustomShader.cpp"  "Graphics/DirectX11/Shaders/D3D11ShaderOverrides.cpp"
   "Graphics/DirectX11/Shaders/D3D11ShaderReplacement.cpp"  "Script/Ini/ResourceDataParse.cpp"  "Script/Ini/SectionParse.cpp"  "Script/Ini/TextureOverrideParse.cpp"  "Script/Host/IniHost.cpp"
   "Core/Hash.cpp"  "Core/PoolIndex.cpp"  "Core/Commands/ScriptCommands.cpp"

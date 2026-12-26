@@ -1,5 +1,6 @@
 #include <d3d11_3.h>
 
+#include <algorithm>
 #include <bit>
 #include <numeric>
 
@@ -8,6 +9,7 @@
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
+#include "Graphics/DirectX11/Resources/CommandListWrites.h"
 #include "Platform/Windows/Os/System.h"
 #include "Graphics/DirectX11/State/D3D11StateTracker.h"
 
@@ -72,6 +74,25 @@ HRESULT xxmi::d3d11::D3D11Context::ComputeDHash(ID3D11Texture2D* texture, const 
 	return hr;
 }
 
+// Whether any TextureOverride that matches the resource sets this option.
+// Draw match options are not checked, since a map or a copy has no draw to compare them with.
+static bool AnyTextureOverrideSets(ID3D11Resource *resource, bool TextureOverride::*option)
+{
+	if (G->shaders_d3d11.mTextureOverrideMap.empty() && G->shaders_d3d11.mFuzzyTextureOverrides.empty())
+		return false;
+
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
+	if (!candidates)
+		return false;
+
+	if (candidates->hash_matches && std::ranges::any_of(*candidates->hash_matches, option))
+		return true;
+
+	return std::ranges::any_of(candidates->fuzzy_matches, option);
+}
+
 bool xxmi::d3d11::D3D11Context::MapDenyCPURead(
 	ID3D11Resource *pResource,
 	UINT Subresource,
@@ -79,26 +100,12 @@ bool xxmi::d3d11::D3D11Context::MapDenyCPURead(
 	UINT MapFlags,
 	D3D11_MAPPED_SUBRESOURCE *pMappedResource)
 {
-	uint32_t hash;
-	TextureOverrideMap::iterator i;
-
 	// Currently only replacing first subresource to simplify map type,
 	// and only on read access as it is unclear how to handle a read/write access.
 	if (Subresource != 0)
 		return false;
 
-	if (G->shaders_d3d11.mTextureOverrideMap.empty())
-		return false;
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-		hash = GetResourceHash(pResource);
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	i = lookup_textureoverride(hash);
-	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
-		return false;
-
-	return i->second.begin()->deny_cpu_read;
+	return AnyTextureOverrideSets(pResource, &TextureOverride::deny_cpu_read);
 }
 
 // Check whether this buffer should have its data cached in RAM.
@@ -122,7 +129,7 @@ void xxmi::d3d11::D3D11Context::InvalidateGpuWrites(const xxmi::GpuWriteCategory
 	// A new buffer at the same address only costs an extra readback,
 	// and one the handle info map does not know is skipped by the clear.
 	for (unsigned i = 0; i < num; i++)
-		ClearResourceRegionHashCache(static_cast<ID3D11Resource *>(targets[i]));
+		InvalidateBufferWrites(static_cast<ID3D11Resource *>(targets[i]));
 }
 
 void xxmi::d3d11::D3D11Context::InvalidateViewWrites(ID3D11View *view)
@@ -132,7 +139,70 @@ void xxmi::d3d11::D3D11Context::InvalidateViewWrites(ID3D11View *view)
 
 	ID3D11Resource *buffer = CachedBufferOf(view);
 	if (buffer)
-		ClearResourceRegionHashCache(buffer);
+		InvalidateBufferWrites(buffer);
+}
+
+// Must not dereference the buffer, see InvalidateGpuWrites.
+void xxmi::d3d11::D3D11Context::InvalidateBufferWrites(ID3D11Resource *buffer)
+{
+	if (mDeferred)
+		mRecordedWrites.Add(buffer);
+
+	ClearResourceRegionHashCache(buffer);
+}
+
+void xxmi::d3d11::D3D11Context::InvalidateResourceWrites(ID3D11Resource *resource)
+{
+	if (G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+		return;
+
+	RecordDeferredWrite(resource);
+	ClearResourceRegionHashCache(resource);
+}
+
+// The recorded write reaches the buffer only when the command list is executed,
+// and by then the cached data may have been read back or replaced on another context.
+void xxmi::d3d11::D3D11Context::RecordDeferredWrite(ID3D11Resource *resource, const uint64_t data_version)
+{
+	if (!mDeferred || G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+		return;
+
+	if (resource && CachedBufferOf(resource))
+		mRecordedWrites.Add(resource, data_version);
+}
+
+// Call for every finished recording, also one that gave no command list, so its writes do not reach the next one.
+void xxmi::d3d11::D3D11Context::AttachRecordedWrites(ID3D11CommandList *command_list)
+{
+	if (mRecordedWrites.Empty())
+		return;
+
+	if (command_list) {
+		const HRESULT hr = CommandListWrites::Attach(command_list, mRecordedWrites);
+		if (FAILED(hr))
+			LogInfo("Cannot attach the buffer writes to command list %p, cached data may be stale: 0x%x\n", command_list, hr);
+	}
+
+	mRecordedWrites.Clear();
+}
+
+// Call each time the command list is executed: every run writes its buffers again.
+void xxmi::d3d11::D3D11Context::InvalidateCommandListWrites(ID3D11CommandList *command_list)
+{
+	if (!command_list || G->resources.cache_resource_data == DataCacheBindFlags::INVALID)
+		return;
+
+	const Microsoft::WRL::ComPtr<CommandListWrites> attached = CommandListWrites::Of(command_list);
+	if (!attached)
+		return;
+
+	for (const xxmi::BufferWrite &write : attached->writes) {
+		// A command list executed on a deferred context becomes part of the one recorded there:
+		if (mDeferred)
+			mRecordedWrites.Add(write.buffer, write.data_version);
+
+		ClearSupersededDataCache(static_cast<ID3D11Resource *>(write.buffer), write.data_version);
+	}
 }
 
 // Takes the resource's spare buffer if it is big enough.
@@ -310,10 +380,11 @@ out_profile:
 		Profiling::end(&profiling_state, &Profiling::map_overhead, profiling_path);
 }
 
-void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_t size, bool* deallocate_diverted_memory)
+// Returns the version of the cached data that now holds the write, or 0 if none does.
+uint64_t UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_t size, bool* deallocate_diverted_memory)
 {
 	if (!data || !size)
-		return;
+		return 0;
 
 	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 
@@ -321,7 +392,7 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 
 	if (!info) {
 		LeaveCriticalSection(&G->locks.mCriticalSection);
-		return;
+		return 0;
 	}
 
 	//LogInfo("UpdateResourceDataCacheFromMap size=%d, pResource=%p\n", size, pResource);
@@ -336,9 +407,12 @@ void UpdateResourceDataCacheFromMap(ID3D11Resource* pResource, void* data, size_
 	if (deallocate_diverted_memory)
 		*deallocate_diverted_memory = false;
 
+	const uint64_t data_version = info->data_version;
+
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
 	//LogInfo("Unmap CacheBufferData size=%d, hash=%08lx, data_hash=%08lx, pResource=0x%p\n", size, info->hash, info->cached_data_hash, pResource);
+	return data_version;
 }
 
 static bool IsBufferResource(ID3D11Resource* resource)
@@ -353,22 +427,25 @@ static bool IsBufferResource(ID3D11Resource* resource)
 // without one map.pData is driver memory, which is gone after Unmap.
 // The other writable maps change the buffer unseen:
 // they drop the snapshot and leave the next readers to fetch only what they need.
-static void UpdateResourceDataCacheAfterWrite(ID3D11Resource* pResource, const MappedResourceInfo& map_info,
+// Returns the version of the cached data that now holds the write, or 0 if none does.
+static uint64_t UpdateResourceDataCacheAfterWrite(ID3D11Resource* pResource, const MappedResourceInfo& map_info,
 		bool* deallocate_diverted_memory)
 {
 	// Only buffer snapshots are ever read back, so a texture write needs neither the lock nor a copy.
 	if (G->resources.cache_resource_data == DataCacheBindFlags::INVALID || !IsBufferResource(pResource))
-		return;
+		return 0;
 
 	if (!map_info.orig_pData) {
 		MarkResourceWrittenUnseen(pResource);
-		return;
+		return 0;
 	}
 
 	if ((map_info.bind_flags & static_cast<D3D11_BIND_FLAG>(G->resources.cache_resource_data)) != 0) {
 		const Profiling::ScopedTimer timer(&Profiling::unmap_data_cache_overhead);
-		UpdateResourceDataCacheFromMap(pResource, map_info.map.pData, map_info.size, deallocate_diverted_memory);
+		return UpdateResourceDataCacheFromMap(pResource, map_info.map.pData, map_info.size, deallocate_diverted_memory);
 	}
+
+	return 0;
 }
 
 void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, const UINT Subresource)
@@ -392,8 +469,10 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertUnmap(ID3D11Resource *pResource, c
 
 			bool deallocate_diverted_memory = true;
 
-			if (map_info->mapped_writable)
-				UpdateResourceDataCacheAfterWrite(pResource, *map_info, &deallocate_diverted_memory);
+			if (map_info->mapped_writable) {
+				const uint64_t data_version = UpdateResourceDataCacheAfterWrite(pResource, *map_info, &deallocate_diverted_memory);
+				RecordDeferredWrite(pResource, data_version);
+			}
 
 			if (G->resources.track_texture_updates == 1 && Subresource == 0 && map_info->mapped_writable) {
 				const Profiling::ScopedTimer timer(&Profiling::unmap_rehash_overhead);
@@ -500,8 +579,6 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, c
 	ID3D11Texture2D *dstTex = static_cast<ID3D11Texture2D*>(pDstResource);
 	D3D11_TEXTURE2D_DESC dstDesc;
 	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
-	uint32_t dstHash;
-	TextureOverrideMap::iterator i;
 
 	if (!pSrcResource || !pDstResource || !pSrcBox)
 		return false;
@@ -514,18 +591,7 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, c
 	if (gLogVerbosity >= LogVerbosity::DEBUG)
 		LogRegionCopy(srcTex, dstTex, DstX, DstY, pSrcBox);
 
-	if (G->shaders_d3d11.mTextureOverrideMap.empty())
-		return false;
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-		dstHash = GetResourceHash(dstTex);
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	i = lookup_textureoverride(dstHash);
-	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
-		return false;
-
-	if (!i->second.begin()->expand_region_copy)
+	if (!AnyTextureOverrideSets(dstTex, &TextureOverride::expand_region_copy))
 		return false;
 
 	dstTex->GetDesc(&dstDesc);
@@ -560,13 +626,14 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 		ResourceHandleInfo* src_info = GetResourceHandleInfo(pSrcResource);
 		ResourceHandleInfo* dst_info = GetResourceHandleInfo(pDstResource);
 
-		if (!src_info || !dst_info) {
+		if (!dst_info) {
 			return;
 		}
 
+		// A source without handle info has no cached data either, so its size of 0 drops the target's.
 		xxmi::CacheCopyRange range;
 		const xxmi::CacheCopyResult result = xxmi::resolve_cache_copy_range(pSrcBox != nullptr, pSrcBox ? pSrcBox->left : 0,
-				pSrcBox ? pSrcBox->right : 0, src_info->cached_data ? src_info->cached_data_size : 0, &range);
+				pSrcBox ? pSrcBox->right : 0, src_info && src_info->cached_data ? src_info->cached_data_size : 0, &range);
 
 		if (result == xxmi::CacheCopyResult::NOTHING)
 			return;
@@ -645,8 +712,12 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopySubresourceRegion(THIS_
 	if (G->resources.track_texture_updates == 1 && DstSubresource == 0 && DstX == 0 && DstY == 0 && DstZ == 0 && pSrcBox == nullptr)
 		PropagateResourceHash(pDstResource, pSrcResource);
 
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID) {
 		CopySubresourceRegionCache(pSrcResource, pDstResource, DstX, pSrcBox);
+
+		// The source may change before the copy runs, so no cached data is sure to match it:
+		RecordDeferredWrite(pDstResource);
+	}
 }
 
 STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
@@ -659,8 +730,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::CopyResource(THIS_
 		MarkResourceHashContaminated(pDstResource, 0, pSrcResource, 0, 'C', 0, 0, 0, nullptr);
 	}
 
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		ClearResourceRegionHashCache(pDstResource);
+	InvalidateResourceWrites(pDstResource);
 
 	TextureOverrideMatches matches;
 	find_texture_overrides_for_resource(pDstResource, &matches, nullptr);
@@ -730,8 +800,7 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::UpdateSubresource(THIS_
 		MarkResourceHashContaminated(pDstResource, DstSubresource, nullptr, 0, 'U', 0, 0, 0, nullptr);
 	}
 
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		ClearResourceRegionHashCache(pDstResource);
+	InvalidateResourceWrites(pDstResource);
 
 	 _orig->UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch,
 		SrcDepthPitch);
@@ -795,8 +864,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::CopySubresourceRegion1(
 	/* [annotation] */
 	_In_  UINT CopyFlags)
 {
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		ClearResourceRegionHashCache(pDstResource);
+	InvalidateResourceWrites(pDstResource);
 
 	_orig->CopySubresourceRegion1(pDstResource, DstSubresource, DstX, DstY, DstZ, pSrcResource, SrcSubresource, pSrcBox, CopyFlags);
 
@@ -819,8 +887,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::UpdateSubresource1(
 	/* [annotation] */
 	_In_  UINT CopyFlags)
 {
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		ClearResourceRegionHashCache(pDstResource);
+	InvalidateResourceWrites(pDstResource);
 
 	_orig->UpdateSubresource1(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch, CopyFlags);
 
@@ -838,8 +905,7 @@ void STDMETHODCALLTYPE xxmi::d3d11::D3D11Context::DiscardResource(
 	/* [annotation] */
 	_In_  ID3D11Resource *pResource)
 {
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
-		ClearResourceRegionHashCache(pResource);
+	InvalidateResourceWrites(pResource);
 
 	_orig->DiscardResource(pResource);
 }

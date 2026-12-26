@@ -48,6 +48,16 @@ enum class CacheCopyResult {
 	UNCACHED,
 };
 
+// The element count of a view into a buffer an override resized to buffer_elements elements.
+// The view keeps its first element and is never made smaller; a buffer_elements of -1 is no override.
+inline uint32_t resized_view_elements(const int buffer_elements, const uint32_t first_element, const uint32_t view_elements)
+{
+	if (buffer_elements < 0 || static_cast<uint32_t>(buffer_elements) <= first_element)
+		return view_elements;
+
+	return (std::max)(view_elements, static_cast<uint32_t>(buffer_elements) - first_element);
+}
+
 // The bytes of a cached source buffer that a CopySubresourceRegion box covers.
 // A missing box covers the whole source; an empty box covers nothing,
 // so it must not fall back to "whole source from the box offset".

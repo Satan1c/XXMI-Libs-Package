@@ -243,6 +243,10 @@ xxmi_add_test(PageVersionedCacheTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PageVersionedCacheTests.cpp)
 xxmi_add_test(CacheCopyRangeTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CacheCopyRangeTests.cpp)
+xxmi_add_test(BufferWriteListTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/BufferWriteListTests.cpp)
+xxmi_add_test(ResizedViewElementsTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ResizedViewElementsTests.cpp)
 xxmi_add_test(ReadableValueCountTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadableValueCountTests.cpp)
 xxmi_add_test(ReadbackRingTests
