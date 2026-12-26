@@ -553,7 +553,8 @@ bool xxmi::d3d11::D3D11Context::BeforeDispatch(DispatchContext *context)
 			RecordComputeShaderStats();
 
 		if (mCurrentComputeShader == G->hunting.mSelectedComputeShader) {
-			if (G->hunting.marking_mode == MarkingMode::SKIP)
+			// A dispatch has no pixel shader to replace with the pink one, so pink skips it as well.
+			if (G->hunting.marking_mode == MarkingMode::SKIP || G->hunting.marking_mode == MarkingMode::PINK)
 				return false;
 		}
 	}
