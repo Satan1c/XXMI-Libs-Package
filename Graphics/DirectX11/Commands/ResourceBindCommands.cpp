@@ -1138,10 +1138,12 @@ void SlotRangeCopyOperation::FetchSlotOp(CommandListState *state, const SlotRang
 // False means the element must be left as it is.
 static bool prepare_slot_ref(CommandListState *state, const ResourceCopyTargetType type, CustomResource *element, ResourceCopyInfo *binding)
 {
+	const UINT source_stride = stride_of_source(type, *binding);
+
 	if (!ResourceCopyOperation::PrepareCustomDestination(state, element, binding))
 		return false;
 
-	element->source_stride = binding->stride;
+	element->source_stride = source_stride;
 
 	// The element stores the bound window, where 0 is all of the buffer,
 	// while its hash data needs the size in bytes:
