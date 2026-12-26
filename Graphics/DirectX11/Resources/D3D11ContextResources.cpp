@@ -560,13 +560,14 @@ void CopySubresourceRegionCache(ID3D11Resource* pSrcResource, ID3D11Resource* pD
 		ResourceHandleInfo* src_info = GetResourceHandleInfo(pSrcResource);
 		ResourceHandleInfo* dst_info = GetResourceHandleInfo(pDstResource);
 
-		if (!src_info || !dst_info) {
+		if (!dst_info) {
 			return;
 		}
 
+		// A source without handle info has no cached data either, so its size of 0 drops the target's.
 		xxmi::CacheCopyRange range;
 		const xxmi::CacheCopyResult result = xxmi::resolve_cache_copy_range(pSrcBox != nullptr, pSrcBox ? pSrcBox->left : 0,
-				pSrcBox ? pSrcBox->right : 0, src_info->cached_data ? src_info->cached_data_size : 0, &range);
+				pSrcBox ? pSrcBox->right : 0, src_info && src_info->cached_data ? src_info->cached_data_size : 0, &range);
 
 		if (result == xxmi::CacheCopyResult::NOTHING)
 			return;
