@@ -1,3 +1,4 @@
+#include "Common/HexText.h"
 #include "Core/Text.h"
 #include "tests/test_support.h"
 
@@ -31,9 +32,25 @@ static void TestListItems()
 	EXPECT_TRUE(SplitList("1), 2") == closed);
 }
 
+static void TestWholeHex()
+{
+	// The part of a key code after its 0x:
+	EXPECT_EQ(ParseWholeHex(L"41").value_or(0), 0x41u);
+	EXPECT_EQ(ParseWholeHex(L"5").value_or(0), 0x5u);
+	EXPECT_EQ(ParseWholeHex(L"0041").value_or(0), 0x41u);
+	EXPECT_EQ(ParseWholeHex(L"dE").value_or(0), 0xDEu);
+
+	EXPECT_FALSE(ParseWholeHex(L"41zz").has_value());
+	EXPECT_FALSE(ParseWholeHex(L"41 0x42").has_value());
+	EXPECT_FALSE(ParseWholeHex(L"41 ").has_value());
+	EXPECT_FALSE(ParseWholeHex(L"zz").has_value());
+	EXPECT_FALSE(ParseWholeHex(L"").has_value());
+}
+
 int main()
 {
 	TestListItems();
+	TestWholeHex();
 
 	unsigned value = 0;
 	int length = 0;

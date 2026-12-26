@@ -763,6 +763,9 @@
     <ClInclude Include="..\..\Common\EnumName.h">
       <Filter>Common</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Common\HexText.h">
+      <Filter>Common</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\ResourceRegions.h">
       <Filter>Core</Filter>
     </ClInclude>
