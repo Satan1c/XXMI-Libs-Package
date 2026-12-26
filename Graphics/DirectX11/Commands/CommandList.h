@@ -1170,6 +1170,12 @@ public:
 		UINT AlignedByteOffsetForArgs));
 	inline void eval_args(int nargs, INT result[5], CommandListState *state);
 	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	void WarnNotABuffer();
+
+	// Several contexts can run this command at once.
+	std::atomic<bool> warned_not_a_buffer = false;
 };
 
 // The arguments that Store and store_async share: $var, $Pool[index] or $Pool[a:b], then the source and the offset.

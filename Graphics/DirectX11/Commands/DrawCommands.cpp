@@ -57,6 +57,9 @@ static UINT get_vertex_count_from_current_vb(xxmi::d3d11::D3D11StateTracker &tra
 
 	vb->GetDesc(&desc);
 
+	if (!stride || offset >= desc.ByteWidth)
+		return 0;
+
 	return (desc.ByteWidth - offset) / stride;
 }
 
@@ -83,6 +86,22 @@ static UINT get_index_count_from_current_ib(xxmi::d3d11::D3D11StateTracker &trac
 	return 0;
 }
 
+static UINT instance_count_from_caller(const DrawCallInfo &info)
+{
+	const bool instanced = info.type == DrawCall::DrawInstanced || info.type == DrawCall::DrawIndexedInstanced;
+
+	// Only an instanced call fills in the count, and its 0 means that the game draws nothing:
+	return instanced ? info.InstanceCount : 1;
+}
+
+void DrawCommand::WarnNotABuffer()
+{
+	if (warned_not_a_buffer.exchange(true))
+		return;
+
+	LogOverlayW(LOG_WARNING, L"The arguments of an indirect draw must be in a buffer, so the draw is skipped\n - [%ls]\n", ini_line.c_str());
+}
+
 void DrawCommand::do_indirect_draw_call(CommandListState *state, const char *name,
 		void (__stdcall ID3D11DeviceContext::*IndirectDrawCall)(THIS_
 		ID3D11Buffer *pBufferForArgs,
@@ -98,6 +117,17 @@ void DrawCommand::do_indirect_draw_call(CommandListState *state, const char *nam
 	if (!resource) {
 		COMMAND_LIST_LOG(state, "[%S] %s(%p, %u) -> INDIRECT BUFFER IS NULL\n",
 				ini_section.c_str(), name, resource, arg);
+		return;
+	}
+
+	D3D11_RESOURCE_DIMENSION dimension;
+	resource->GetType(&dimension);
+
+	if (dimension != D3D11_RESOURCE_DIMENSION_BUFFER) {
+		COMMAND_LIST_LOG(state, "[%S] %s(%p, %u) -> NOT A BUFFER\n",
+				ini_section.c_str(), name, resource, arg);
+		WarnNotABuffer();
+		resource->Release();
 		return;
 	}
 
@@ -122,6 +152,7 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 	ID3D11DeviceContext *mOrigContext1 = state->mOrigContext1;
 	const DrawCallInfo *info = state->call_info;
 	UINT auto_count = 0;
+	UINT instance_count = 0;
 	INT eargs[5];
 
 	// If this command list was triggered from something currently skipped due to hunting,
@@ -263,9 +294,10 @@ void DrawCommand::run(xxmi::ExecutionContext &context)
 				break;
 			}
 			auto_count = get_index_count_from_current_ib(mContext->mTracker);
-			COMMAND_LIST_LOG(state, "[%S] drawindexedinstanced = auto -> DrawIndexedInstanced(%u, %u, 0, 0, %u)\n", ini_section.c_str(), auto_count, info->InstanceCount, info->FirstInstance);
+			instance_count = instance_count_from_caller(*info);
+			COMMAND_LIST_LOG(state, "[%S] drawindexedinstanced = auto -> DrawIndexedInstanced(%u, %u, 0, 0, %u)\n", ini_section.c_str(), auto_count, instance_count, info->FirstInstance);
 			if (auto_count)
-				mOrigContext1->DrawIndexedInstanced(auto_count, info->InstanceCount, 0, 0, info->FirstInstance);
+				mOrigContext1->DrawIndexedInstanced(auto_count, instance_count, 0, 0, info->FirstInstance);
 			else
 				COMMAND_LIST_LOG(state, "  Unable to determine index count\n");
 			break;
