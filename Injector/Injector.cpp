@@ -33,7 +33,8 @@ static void exit_usage(const char *msg)
 	wait_exit(EXIT_FAILURE);
 }
 
-static bool check_file_description(const char *buf, const char *module_path)
+// Returns the matching description, which points into buf, or nullptr if the module is not 3DMigoto.
+static const char* find_3dmigoto_description(const char *buf, const char *module_path)
 {
 	// https://docs.microsoft.com/en-gb/windows/desktop/api/winver/nf-winver-verqueryvaluea
 	struct LANGANDCODEPAGE {
@@ -68,17 +69,19 @@ static bool check_file_description(const char *buf, const char *module_path)
 		// error in the description for all this time that we want to
 		// ignore, and we later might want to add other 3DMigoto DLLs
 		// with injection support.
+		// XXMI puts its own name before the prefix.
 		printf("%s description: \"%s\"\n", module_path, file_description);
-		if (!strncmp(file_description, "3Dmigoto", 8))
-			return true;
+		if (strstr(file_description, "3Dmigoto"))
+			return file_description;
 	}
 
-	return false;
+	return nullptr;
 }
 
 static void check_3dmigoto_version(const char *module_path, const char *ini_section)
 {
 	VS_FIXEDFILEINFO *query = nullptr;
+	const char *description;
 	DWORD pointless_handle = 0;
 	unsigned int size;
 	char *buf;
@@ -92,7 +95,8 @@ static void check_3dmigoto_version(const char *module_path, const char *ini_sect
 	if (!GetFileVersionInfoA(module_path, pointless_handle, size, buf))
 		wait_exit(EXIT_FAILURE, "3DMigoto version info check failed\n");
 
-	if (!check_file_description(buf, module_path)) {
+	description = find_3dmigoto_description(buf, module_path);
+	if (!description) {
 		printf("ERROR: The requested module \"%s\" is not 3DMigoto\n"
 		       "Please ensure that [Loader] \"module\" is set correctly and the DLL is in place.", module_path);
 		wait_exit(EXIT_FAILURE);
@@ -106,8 +110,10 @@ static void check_3dmigoto_version(const char *module_path, const char *ini_sect
 			query->dwProductVersionMS & 0xffff,
 			query->dwProductVersionLS >> 16);
 
-	if (query->dwProductVersionMS <  0x00010003 ||
-	    query->dwProductVersionMS == 0x00010003 && query->dwProductVersionLS < 0x000f0000) {
+	// XXMI has its own version numbers (0.0.0 in an unstamped build),
+	// so the minimum only applies to the original 3DMigoto, which has no name before "3Dmigoto".
+	if (!strncmp(description, "3Dmigoto", 8) && (query->dwProductVersionMS <  0x00010003 ||
+	    query->dwProductVersionMS == 0x00010003 && query->dwProductVersionLS < 0x000f0000)) {
 		wait_exit(EXIT_FAILURE, "This version of 3DMigoto is too old to be safely loaded - please use 1.3.15 or later\n");
 	}
 
