@@ -98,14 +98,59 @@ int main()
 
 		env.frame_no = 200; // 200 - 100 > 10: expire
 		//
-		// Any index call runs expiry; FIFO always allocates via
-		// (last_replacement_index + 1) % pool_size,
-		// so the fresh UID lands in the next slot rather than the just-freed one:
+		// Any index call runs expiry. Both slots are free now,
+		// and the fresh UID lands in the never used one rather than the just-freed one:
 		const size_t other = pool.GetElementIndex(BitCastToFloat(9), false, true, env);
 		assert(other != SIZE_MAX);
 		assert(reset_count == 1);
 		assert(other == 1);
 		assert(pool.GetLastUpdateFrame(BitCastToFloat(9), false, env) == 200);
+	}
+
+	// FIFO: an expired slot is taken before a live one is evicted, and eviction stays oldest first:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.expiration_timeout_frames = 10;
+		pool.Initialize(4);
+
+		const auto assign = [&pool](const uint32_t key, const unsigned frame_no) {
+			PoolIndexEnv env;
+			env.frame_no = frame_no;
+			return pool.GetElementIndex(BitCastToFloat(key), false, true, env);
+		};
+
+		for (uint32_t key = 0; key < 4; ++key)
+			assert(assign(key, 1) == key);
+
+		// Only key 2 is not renewed, so it expires at frame 12:
+		for (const uint32_t key : { 0u, 1u, 3u })
+			assert(assign(key, 8) == key);
+
+		assert(assign(10, 12) == 2);
+		for (const uint32_t key : { 0u, 1u, 3u })
+			assert(assign(key, 12) == key);
+
+		// The pool is full again. The slot taken last is evicted last:
+		assert(assign(11, 12) == 0);
+		assert(assign(12, 12) == 1);
+		assert(assign(13, 12) == 3);
+		assert(assign(14, 12) == 2);
+	}
+
+	// FIFO: growing the pool adds free slots, which go before the live ones:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.Initialize(1);
+		assert(pool.GetElementIndex(BitCastToFloat(11), false, true, {}) == 0);
+
+		pool.Initialize(2);
+		assert(pool.GetElementIndex(BitCastToFloat(22), false, true, {}) == 1);
+		assert(pool.GetElementIndex(BitCastToFloat(33), false, true, {}) == 0);
+
+		pool.ResetSlotMetadata();
+		assert(pool.GetElementIndex(BitCastToFloat(44), false, true, {}) == 0);
 	}
 
 	// Read refresh: without read_refreshes_expiration reads don't postpone:

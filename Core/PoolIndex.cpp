@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <numeric>
 
 namespace xxmi::core {
 
@@ -37,6 +38,7 @@ void PoolIndex::Initialize(const size_t new_pool_size)
 		if (!index_map)
 			index_map = std::make_unique<FlatHashMap<uint32_t, size_t>>(new_pool_size * 2);
 		last_replacement_index = new_pool_size - 1;
+		RestartFifoOrder();
 	}
 }
 
@@ -93,7 +95,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 	{
 		// UID-based rolling FIFO indexing:
 		//
-		// - New UIDs are assigned the next pool slot.
+		// - New UIDs are assigned a free slot, or one freed by expiration, while there is any.
 		// - Existing UIDs keep their assigned slot.
 		// - When the pool is full, the oldest slot assignment is overwritten.
 		//
@@ -123,9 +125,7 @@ size_t PoolIndex::GetElementIndex(const float id, const bool use_ring_index, con
 		if (!allocate_slot_on_missing && !is_assignment)
 			return SIZE_MAX;
 
-		// Allocate next FIFO slot
-		pool_index = (last_replacement_index + 1) % pool_size;
-		last_replacement_index = pool_index;
+		pool_index = TakeNextFifoSlot();
 
 		AllocateSlot(pool_index, key, is_assignment, env);
 
@@ -302,7 +302,38 @@ void PoolIndex::ResetSlotMetadata()
 		last_replacement_index = index_table.empty() ? 0 : pool_size - 1;
 		if (index_map)
 			index_map->clear();
+		RestartFifoOrder();
 	}
+}
+
+void PoolIndex::RestartFifoOrder()
+{
+	if (index_type != PoolIndexType::FIFO)
+		return;
+
+	fifo_order.resize(pool_size);
+	std::iota(fifo_order.begin(), fifo_order.end(), size_t(0));
+	next_fifo_position = 0;
+
+	MoveFreeSlotsFirst();
+}
+
+void PoolIndex::MoveFreeSlotsFirst()
+{
+	std::rotate(fifo_order.begin(), fifo_order.begin() + next_fifo_position, fifo_order.end());
+	next_fifo_position = 0;
+
+	std::stable_partition(fifo_order.begin(), fifo_order.end(), [this](const size_t slot) {
+		return index_table[slot].key == UINT32_MAX;
+	});
+}
+
+size_t PoolIndex::TakeNextFifoSlot()
+{
+	const size_t slot = fifo_order[next_fifo_position];
+	next_fifo_position = (next_fifo_position + 1) % fifo_order.size();
+
+	return slot;
 }
 
 void PoolIndex::RestartExpiration(const size_t slot, const PoolIndexEnv &env)
@@ -343,6 +374,8 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 
 	last_expiration_run = env.frame_no;
 
+	bool freed_slot = false;
+
 	for (size_t i = 0; i < index_table.size(); ++i)
 	{
 		auto &[key, last_update_frame] = index_table[i];
@@ -354,6 +387,7 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 			if (index_type & PoolIndexType::INDEX_TABLE_MASK)
 			{
 				if (index_map) {
+					freed_slot |= key != UINT32_MAX;
 					index_map->erase(key);
 					key = UINT32_MAX;
 				}
@@ -363,6 +397,9 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 				reset_element(i);
 		}
 	}
+
+	if (freed_slot && index_type == PoolIndexType::FIFO)
+		MoveFreeSlotsFirst();
 }
 
 void PoolIndex::AllocateSlot(const size_t slot, const uint32_t key, const bool is_assignment, const PoolIndexEnv &env)

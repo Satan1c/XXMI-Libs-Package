@@ -301,9 +301,8 @@ static void TestPoolIndex()
 
 		env.frame_no = 200; // 200 - 100 > 10: expire
 		//
-		// Any index call runs expiry; FIFO always allocates via
-		// (last_replacement_index + 1) % pool_size,
-		// so the fresh UID lands in the next slot rather than the just-freed one:
+		// Any index call runs expiry. Both slots are free now,
+		// and the fresh UID lands in the never used one rather than the just-freed one:
 		const size_t other = pool.GetElementIndex(BitCastToFloat(9), false, true, env);
 		assert(other != SIZE_MAX);
 		assert(reset_count == 1);
