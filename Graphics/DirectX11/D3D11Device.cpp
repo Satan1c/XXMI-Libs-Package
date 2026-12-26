@@ -13,7 +13,7 @@ xxmi::d3d11::D3D11Device::D3D11Device(IDXGIAdapter* adapter, IDXGIDevice1* origi
 	DXGIDevice(adapter, original_dxgi_device),
 	mContext(nullptr),
 	mSwapChain(nullptr),
-	mZBufferResourceView(0), mIniTexture(0), mIniResourceView(0)
+	mZBufferResourceView(0), mIniTexture(0), mIniResourceView(0), mPinkingShader(nullptr)
 {
 	_orig = original;
 
@@ -23,6 +23,13 @@ xxmi::d3d11::D3D11Device::D3D11Device(IDXGIAdapter* adapter, IDXGIDevice1* origi
 xxmi::d3d11::D3D11Device::~D3D11Device()
 {
 	ClearInputLayoutCache();
+
+	if (mPinkingShader)
+	{
+		const long result = mPinkingShader->Release();
+		mPinkingShader = nullptr;
+		LogInfo("  releasing pink mode pixel shader, result = %d\n", result);
+	}
 
 	if (mIniResourceView)
 	{

@@ -197,6 +197,13 @@ bool xxmi::d3d11::D3D11Context::IsSelectedDraw(DrawContext &data)
 		selectedRenderTargetPos < mCurrentRenderTargets.size();
 }
 
+// SwitchPSShader does not keep class instances,
+// and binding a shader that needs them again without them can crash the driver.
+bool xxmi::d3d11::D3D11Context::CanMarkPink()
+{
+	return mDevice->mPinkingShader && !mTracker.HasClassInstances(Stage::PS);
+}
+
 // Caller holds the critical section.
 void xxmi::d3d11::D3D11Context::SnapshotSelectedDraw(DrawContext &data)
 {
@@ -249,7 +256,7 @@ void xxmi::d3d11::D3D11Context::SnapshotSelectedDraw(DrawContext &data)
 		if (mCurrentIndexBuffer)
 			G->hunting.mSelectedPixelShader_IndexBuffer.insert(mCurrentIndexBuffer);
 	}
-	if (G->hunting.marking_mode == MarkingMode::SKIP)
+	if (G->hunting.marking_mode == MarkingMode::SKIP || (G->hunting.marking_mode == MarkingMode::PINK && !CanMarkPink()))
 	{
 		data.call_info.skip = true;
 
@@ -261,8 +268,7 @@ void xxmi::d3d11::D3D11Context::SnapshotSelectedDraw(DrawContext &data)
 	}
 	else if (G->hunting.marking_mode == MarkingMode::PINK)
 	{
-		if (G->hunting_d3d11.mPinkingShader)
-			data.oldPixelShader = SwitchPSShader(G->hunting_d3d11.mPinkingShader);
+		data.oldPixelShader = SwitchPSShader(mDevice->mPinkingShader);
 	}
 }
 

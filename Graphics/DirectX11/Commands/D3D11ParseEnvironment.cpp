@@ -747,8 +747,8 @@ void xxmi::d3d11::D3D11Device::CreatePinkHuntingResources()
 
 		if (SUCCEEDED(hr))
 		{
-			hr = _orig->CreatePixelShader(static_cast<DWORD*>(blob->GetBufferPointer()), blob->GetBufferSize(), nullptr, &G->hunting_d3d11.mPinkingShader);
-			CleanupShaderMaps(G->hunting_d3d11.mPinkingShader);
+			hr = _orig->CreatePixelShader(static_cast<DWORD*>(blob->GetBufferPointer()), blob->GetBufferSize(), nullptr, &mPinkingShader);
+			CleanupShaderMaps(mPinkingShader);
 
 			if (FAILED(hr))
 				LogInfo("  Failed to create pinking pixel shader: %S\n", DescribeHresult(hr).c_str());

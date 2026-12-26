@@ -156,6 +156,7 @@ private:
 	void HuntBeforeDraw(DrawContext &data);
 	void RegisterHuntedBuffers(DrawContext &data);
 	bool IsSelectedDraw(DrawContext &data);
+	bool CanMarkPink();
 	void SnapshotSelectedDraw(DrawContext &data);
 	void RunShaderOverrides(DrawContext &data);
 	bool BeforeDispatch(DispatchContext *context);
