@@ -368,14 +368,17 @@ void xxmi::d3d11::D3D11Context::BeforeDraw(DrawContext &data)
 		b.is_explicit = false;
 	}
 
+	// Before marking, which saves the bound shader and puts it back after the draw:
+	// swapped in later, a replacement would cover the pink shader and be lost again in AfterDraw.
+	if (G->hunting.fix_enabled)
+		DeferredShaderReplacementBeforeDraw();
+
 	// If we are not hunting shaders, we should skip all of this shader management for a performance bump.
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED)
 		HuntBeforeDraw(data);
 
 	if (!G->hunting.fix_enabled)
 		goto out_profile;
-
-	DeferredShaderReplacementBeforeDraw();
 
 	// Override settings?
 	if (!G->shaders_d3d11.mShaderOverrideMap.empty())
