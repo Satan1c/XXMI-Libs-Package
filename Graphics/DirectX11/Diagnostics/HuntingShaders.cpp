@@ -686,7 +686,7 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 	wchar_t *hash_end;
 	hash = wcstoull(hash_text.c_str(), &hash_end, 16);
 	if (*hash_end) {
-		LogOverlayW(LOG_WARNING, L"Shader file name does not start with a hash: %ls\n", fileName);
+		LogOverlayW(LOG_DIRE, L"Shader file name does not start with a hash: %ls\n", fileName);
 		return false;
 	}
 
@@ -933,7 +933,7 @@ void ReloadFixes(void *private_data)
 		}
 		else
 		{
-			LogOverlay(LOG_WARNING, "> FAILED to reload shaders from ShaderFixes\n");
+			LogOverlay(LOG_DIRE, "> FAILED to reload shaders from ShaderFixes\n");
 			BeepFailure();
 		}
 	}

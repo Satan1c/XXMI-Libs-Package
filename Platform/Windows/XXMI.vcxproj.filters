@@ -850,6 +850,9 @@
     <ClInclude Include="..\..\Core\GameBindingTable.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\UnmatchedWarning.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h">
       <Filter>Core</Filter>
     </ClInclude>

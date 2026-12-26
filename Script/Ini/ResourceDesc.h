@@ -133,6 +133,39 @@ static constexpr EnumName_t<const wchar_t *, ResourceMiscFlags> ResourceMiscFlag
 	{nullptr, ResourceMiscFlags::INVALID} // End of list marker
 };
 
+// Whether D3D11 accepts the structured flag on a buffer with these values:
+inline bool CanBeStructuredBuffer(const unsigned misc_flags, const unsigned bind_flags, const unsigned byte_width, const unsigned stride)
+{
+	constexpr unsigned MAX_STRIDE = 2048;
+	const unsigned refused_misc_flags = static_cast<unsigned>(ResourceMiscFlags::BUFFER_ALLOW_RAW_VIEWS)
+		| static_cast<unsigned>(ResourceMiscFlags::DRAWINDIRECT_ARGS)
+		| static_cast<unsigned>(ResourceMiscFlags::TILE_POOL);
+	const unsigned accepted_bind_flags = CustomResourceBindFlags::SHADER_RESOURCE | CustomResourceBindFlags::UNORDERED_ACCESS;
+
+	if ((misc_flags & refused_misc_flags) || (bind_flags & ~accepted_bind_flags))
+		return false;
+
+	return stride && stride <= MAX_STRIDE && stride % 4 == 0 && byte_width % stride == 0;
+}
+
+// Whether D3D11 accepts the raw views flag on a buffer with these values:
+inline bool CanAllowRawViews(const unsigned misc_flags, const unsigned bind_flags)
+{
+	const unsigned refused_misc_flags = static_cast<unsigned>(ResourceMiscFlags::BUFFER_STRUCTURED)
+		| static_cast<unsigned>(ResourceMiscFlags::TILE_POOL);
+	const unsigned needed_bind_flags = CustomResourceBindFlags::SHADER_RESOURCE | CustomResourceBindFlags::UNORDERED_ACCESS;
+
+	return !(misc_flags & refused_misc_flags) && (bind_flags & needed_bind_flags);
+}
+
+// Whether D3D11 accepts the cube flag on a 2D texture with these values:
+inline bool CanBeCube(const unsigned width, const unsigned height, const unsigned array_size, const unsigned sample_count)
+{
+	constexpr unsigned CUBE_FACES = 6;
+
+	return width == height && array_size && array_size % CUBE_FACES == 0 && sample_count == 1;
+}
+
 // The flags a custom resource must support, gathered from every target it is bound to.
 struct ResourceUsageFlags {
 	CustomResourceBindFlags bind = CustomResourceBindFlags::INVALID;

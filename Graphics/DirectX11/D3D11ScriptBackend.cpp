@@ -352,27 +352,23 @@ static bool ApplyInputLayoutOverrides(std::vector<D3D11_INPUT_ELEMENT_DESC>& ele
 	return modified;
 }
 
-static bool IsFirstWarning(InputLayoutElementOverride& element_override, const xxmi::d3d11::D3D11InputLayout* layout)
-{
-	const std::lock_guard lock(element_override.warned_mutex);
-
-	return element_override.warned_layouts.insert(layout).second;
-}
-
 static void WarnUnmatchedOverrides(const wchar_t* ini_section, const std::vector<D3D11_INPUT_ELEMENT_DESC>& elements,
-		const CommandListState* state, const xxmi::d3d11::D3D11InputLayout* layout)
+		const CommandListState* state)
 {
 	for (InputLayoutElementOverride* element_override : state->input_layout_overrides)
 	{
+		if (element_override->unmatched_warning.IsSettled())
+			continue;
+
 		const InputLayoutElementOverride::Match& match = element_override->match;
 
 		const bool matched = std::any_of(elements.begin(), elements.end(),
 			[&match](const D3D11_INPUT_ELEMENT_DESC& element) { return MatchesInputLayoutOverride(element, match); });
 
-		if (matched || !IsFirstWarning(*element_override, layout))
+		if (!element_override->unmatched_warning.Record(matched, G->timing.frame_no))
 			continue;
 
-		LogOverlayW(LOG_WARNING, L"The input layout has no element %hs%u in vb%u to override\n - [%ls]\n",
+		LogOverlayW(LOG_WARNING, L"No input layout so far has an element %hs%u in vb%u to override\n - [%ls]\n",
 			match.semantic_name.c_str(), match.semantic_index, match.input_slot, ini_section);
 	}
 }
@@ -388,7 +384,7 @@ void UpdateInputLayout(const wchar_t* ini_section, CommandListState* state)
 
 	std::vector<D3D11_INPUT_ELEMENT_DESC> elements(current_layout->GetElements(), current_layout->GetElements() + current_layout->GetElementCount());
 
-	WarnUnmatchedOverrides(ini_section, elements, state, current_layout);
+	WarnUnmatchedOverrides(ini_section, elements, state);
 
 	if (ApplyInputLayoutOverrides(elements, state))
 	{

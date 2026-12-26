@@ -3,11 +3,10 @@
 #include "Graphics/DirectX11/D3D11Objects.h"
 
 #include <cassert>
-#include <mutex>
-#include <unordered_set>
 #include <vector>
 #include <d3d11_1.h>
 
+#include "Core/UnmatchedWarning.h"
 #include "Core/Runtime/ScriptRuntime.h"
 #include "Graphics/DirectX11/DrawCallInfo.h"
 #include "Graphics/DirectX11/Commands/CommandListType.h"
@@ -41,10 +40,7 @@ struct InputLayoutElementOverride {
 		UINT aligned_byte_offset = UINT32_MAX;   // UINT32_MAX = don't change
 	} replace;
 
-	// The layouts already warned about for having no matching element.
-	// Several contexts can apply this override at once.
-	std::mutex warned_mutex;
-	std::unordered_set<const void*> warned_layouts;
+	xxmi::UnmatchedWarning unmatched_warning;
 };
 
 class CommandListState : public xxmi::ExecutionContext {

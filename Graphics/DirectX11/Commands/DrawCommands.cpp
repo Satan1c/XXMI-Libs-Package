@@ -76,6 +76,9 @@ static UINT get_index_count_from_current_ib(xxmi::d3d11::D3D11StateTracker &trac
 
 	ib->GetDesc(&desc);
 
+	if (offset >= desc.ByteWidth)
+		return 0;
+
 	switch(format) {
 		case DXGI_FORMAT_R16_UINT:
 			return (desc.ByteWidth - offset) / 2;
