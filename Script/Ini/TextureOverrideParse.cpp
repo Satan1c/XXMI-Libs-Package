@@ -408,6 +408,17 @@ static void parse_iterations(const wchar_t *id, TextureOverride *override, const
 	}
 }
 
+// These keys apply when the game creates the resource, and there is no draw call to match at that point.
+static void warn_of_unused_creation_keys(const wchar_t *id, const TextureOverride &override, const TextureOverrideParsePolicy &policy)
+{
+	const bool changes_desc = override.format != -1 || override.width != -1 || override.height != -1
+		|| override.width_multiply != 1.0f || override.height_multiply != 1.0f;
+
+	if (override.has_draw_context_match && changes_desc)
+		policy.warn(wstring(L"format, width, height, width_multiply and height_multiply do nothing"
+			L" in a section with draw call match options\n - [") + id + L"]\n");
+}
+
 void ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bool allow_buffer_resize, const TextureOverrideParsePolicy &policy)
 {
 	bool found;
@@ -435,6 +446,7 @@ void ParseTextureOverrideCommon(const wchar_t *id, TextureOverride *override, bo
 	override->deny_cpu_read = GetIniBool(id, L"deny_cpu_read", false, nullptr);
 
 	ParseDrawCallMatch(id, override, policy);
+	warn_of_unused_creation_keys(id, *override, policy);
 }
 
 bool TextureOverrideHasFuzzyKeys(const IniSections &sections, const wchar_t *section)

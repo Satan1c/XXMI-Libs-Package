@@ -578,6 +578,20 @@ static void TestBufferResize()
 	EXPECT_EQ(ParseResize(L"TextureOverrideFooVertexLimit", nullptr, nullptr).override_byte_width, -1);
 }
 
+static void TestCreationKeysWithDrawCallOptions()
+{
+	Reset();
+	Add(L"TextureOverrideX", L"width_multiply", L"2");
+	TextureOverride override;
+	ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy);
+	EXPECT_TRUE(warnings.empty());
+
+	Add(L"TextureOverrideX", L"match_index_count", L"100");
+	ParseTextureOverrideCommon(L"TextureOverrideX", &override, false, policy);
+	EXPECT_EQ(warnings.size(), size_t(1));
+	EXPECT_TRUE(warnings[0].ends_with(L" - [TextureOverrideX]\n"));
+}
+
 static void TestFilterOptions()
 {
 	FilterDesc parsed = ParseFilter(L"match_dhash", L"deadbeef");
@@ -931,6 +945,7 @@ int main()
 	TestDrawCallOptions();
 	TestRejectedDrawCallOption();
 	TestBufferResize();
+	TestCreationKeysWithDrawCallOptions();
 	TestFilterOptions();
 	TestOverrideSortOrder();
 	TestListsAndRanges();
