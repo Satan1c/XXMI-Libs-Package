@@ -107,7 +107,7 @@ public:
 	// Set by the backend to surface cycle warnings (LogOverlayW there):
 	std::function<void(const wchar_t*)> warn;
 
-	// Enters "failed" state when recursively resolved SRC root is DST,
+	// Enters "failed" state when the references of SRC lead to DST,
 	// bailing on cyclic reference to avoid runtime overhead from warning spam:
 	ScriptProgram *failed_root = nullptr;
 
