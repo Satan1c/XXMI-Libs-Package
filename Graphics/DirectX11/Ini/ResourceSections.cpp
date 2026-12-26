@@ -760,6 +760,7 @@ void ParseTextureOverrideSections()
 {
 	IniSections::iterator lower, upper, i;
 	const wchar_t *id;
+	uint64_t full_hash;
 	uint32_t hash;
 	bool found;
 	map<uint32_t, int> max_byte_width_map;
@@ -784,7 +785,8 @@ void ParseTextureOverrideSections()
 		bool has_fuzzy_match_keys;
 		{
 			const AccumulatedPhaseTimer::Slice slice(reload_sub_timers.texture_override_hash);
-			hash = static_cast<uint32_t>(GetIniHash(id, L"Hash", 0, &found));
+			full_hash = GetIniHash(id, L"Hash", 0, &found);
+			hash = static_cast<uint32_t>(full_hash);
 			has_fuzzy_match_keys = xxmi::TextureOverrideHasFuzzyKeys(ini_sections, id);
 		}
 		if (!found) {
@@ -796,6 +798,9 @@ void ParseTextureOverrideSections()
 			IniWarningW(L"Section missing Hash= or valid match options\n - [%ls]\n", id);
 			continue;
 		}
+
+		if (full_hash != hash)
+			IniWarningW(L"hash=%llx has more than 8 digits, only %08x is used\n - [%ls]\n", full_hash, hash, id);
 
 		if (has_fuzzy_match_keys)
 			IniWarningW(L"Cannot use hash= and match options together!\n - [%ls]\n", id);
