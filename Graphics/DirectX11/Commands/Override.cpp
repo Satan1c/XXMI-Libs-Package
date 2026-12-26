@@ -19,6 +19,23 @@ using xxmi::GetIniEnumClass;
 using xxmi::IniSectionVector;
 using xxmi::get_section_namespace;
 
+// A condition that fails to parse is always false:
+// without a condition, the key or preset would run every time.
+static xxmi::ExpressionNodePtr ParseConditionOrNever(const LPCWSTR section, const wstring &text, const wstring &ini_namespace)
+{
+	xxmi::ExpressionNodePtr condition;
+	wstring lower = text;
+
+	// Expressions are case insensitive:
+	std::transform(lower.begin(), lower.end(), lower.begin(), ::towlower);
+
+	if (xxmi::ParseOverrideCondition(xxmi::d3d11::GetD3D11ParseEnvironment(), lower, &ini_namespace, &condition))
+		return condition;
+
+	LogOverlayW(LOG_WARNING, L"Invalid condition = \"%ls\", so it never runs\n - [%ls] @ [%ls]\n", text.c_str(), section, ini_namespace.c_str());
+	return std::make_shared<xxmi::ConstantNode>(0.0f);
+}
+
 void ParseOverrideSection(Override &preset, const LPCWSTR section)
 {
 	IniSectionVector *section_vec = nullptr;
@@ -63,15 +80,8 @@ void ParseOverrideSection(Override &preset, const LPCWSTR section)
 	preset.release_transition_type = GetIniEnumClass(section, L"release_transition_type", TransitionType::LINEAR, nullptr, TransitionTypeNames);
 
 	if (GetIniStringAndLog(section, L"condition", 0, buf, MAX_PATH)) {
-		wstring sbuf(buf);
-		// Expressions are case insensitive:
-		std::transform(sbuf.begin(), sbuf.end(), sbuf.begin(), ::towlower);
-
-		if (!xxmi::ParseOverrideCondition(xxmi::d3d11::GetD3D11ParseEnvironment(), sbuf, &ini_namespace, &preset.condition)) {
-			LogOverlayW(LOG_WARNING, L"Invalid condition = \"%ls\"\n - [%ls] @ [%ls]\n", buf, section, ini_namespace.c_str());
-		} else {
-			preset.is_conditional = true;
-		}
+		preset.condition = ParseConditionOrNever(section, buf, ini_namespace);
+		preset.is_conditional = true;
 	}
 
 	// The keys/presets sections have too much conflicting syntax to be
@@ -192,7 +202,6 @@ struct KeyOverrideCycleParam
 
 	bool as_expression(const LPCWSTR section, xxmi::ExpressionNodePtr *expression) const
 	{
-		wstring scur = wide();
 		wstring ini_namespace;
 
 		if (cur.empty()) {
@@ -202,14 +211,7 @@ struct KeyOverrideCycleParam
 
 		get_section_namespace(section, &ini_namespace);
 
-		// Expressions are case insensitive:
-		std::transform(scur.begin(), scur.end(), scur.begin(), ::towlower);
-
-		if (!xxmi::ParseOverrideCondition(xxmi::d3d11::GetD3D11ParseEnvironment(), scur, &ini_namespace, expression)) {
-			LogOverlayW(LOG_WARNING, L"Invalid condition=\"%ls\"\n - [%ls] @ [%ls]\n", wide().c_str(), section, ini_namespace.c_str());
-			return false;
-		}
-
+		*expression = ParseConditionOrNever(section, wide(), ini_namespace);
 		return true;
 	}
 
