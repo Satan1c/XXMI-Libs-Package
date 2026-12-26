@@ -16,6 +16,8 @@ No new mod. You will turn on the logs, read them, dump one resource for inspecti
 
 ### 1. Turn on the log and warnings
 
+Set these keys in the `[Logging]` section of `d3dx.ini`:
+
 ```ini
 [Logging]
 log_level = debug
@@ -30,15 +32,16 @@ See [logging](../common/logging.md).
 ### 2. Read the log
 
 Start the game and open `d3d11_log.txt` in the DLL folder.
-Search for `Unrecognised entry` and for the name of your section.
-Each section name appears when XXMI reads it. A missing name means the section was not read.
+Search for `Unrecognised entry` and for the name of your section, such as `[ShaderOverride\Mods\MyFirstMod\mod.ini\Body]`.
+Each section name appears with its file path in front when XXMI reads it. The names of `[CustomShader*]` and `[CommandList*]` sections are in lower case. A missing name means the section was not read.
 
 The log is overwritten on each start. Copy it before you start the game again.
 
 ### 3. Analyse one frame
 
-Set `hunting = 1` in `[Hunting]`. Then press F8, the `analyse_frame` key in the sample `d3dx.ini`, to write a frame analysis.
+Set `hunting = 1` in the `[Hunting]` section of `d3dx.ini` and press `reload_config` (F10). Then press F8, the `analyse_frame` key in the sample `d3dx.ini`, to write a frame analysis.
 The output goes to a `FrameAnalysis-` folder in the DLL folder, with a `log.txt` file.
+The sample `d3dx.ini` sets no `analyse_options`, so XXMI dumps no buffers or textures unless you ask for them as below.
 
 To dump one resource from your mod, use `Dump` in a section that runs for the draw:
 
@@ -63,9 +66,9 @@ See [live reload](../common/live-reload.md).
 
 ## Common mistakes
 
-- **The log is empty.** `log_level` is `disabled`.
+- **There is no log, or it is an old one.** `log_level` is `disabled`, so XXMI does not write the file.
 - **The old log is gone.** The log is overwritten on each start. Copy it first.
-- **The section is missing from the log.** The file is outside the `Mods` folder, or the section name is misspelled.
+- **The section is missing from the log.** The file is outside the `Mods` folder, its name or a folder name above it starts with `DISABLED`, or the section name is misspelled.
 - **`reload_fixes` does nothing.** `hunting` is `0`, so the key is not registered.
 - **F8 does nothing.** `hunting` is `0`, so the key is not registered.
 - **`Dump` is an unrecognised entry.** The target is a whole pool or an undeclared name. Name one element of the pool.

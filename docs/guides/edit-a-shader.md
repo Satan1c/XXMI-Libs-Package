@@ -18,6 +18,8 @@ The shader hash in this guide is a placeholder. Use the hash from your game.
 
 ### 1. Turn on hunting
 
+Set this key in the `[Hunting]` section of `d3dx.ini`:
+
 ```ini
 [Hunting]
 hunting = 1
@@ -32,6 +34,7 @@ Start the game and press the keys from the sample `d3dx.ini`:
 - `next_pixelshader` (NUMPAD 2) and `previous_pixelshader` (NUMPAD 1) select a pixel shader.
   The object that the selected shader draws disappears.
 - `mark_pixelshader` (NUMPAD 3) marks the selected shader.
+- `done_hunting` (NUMPAD +) clears the selection. Until then the object stays hidden, even after a reload.
 
 Marking writes one file to `ShaderFixes`, named after the shader hash:
 
@@ -57,7 +60,7 @@ Keep the function signature. The inputs and the output must match what the game'
 ### 4. Reload the file
 
 Press `reload_fixes` (F10 in the sample `d3dx.ini`).
-The overlay shows whether the reload worked. A compile error also goes to the log.
+The overlay shows `successfully reloaded shaders from ShaderFixes`, or `FAILED to reload shaders from ShaderFixes` with the compile error. With `log_level` at `warning` or higher these messages also go to the log.
 
 ## Common mistakes
 
