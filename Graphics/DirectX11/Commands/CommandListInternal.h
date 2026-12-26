@@ -78,6 +78,10 @@ struct ViewInfo {
 ViewInfo GetViewInfo(ResourceCopyTargetType type, ID3D11View* view);
 void FillInMissingInfo(ResourceCopyTargetType type, ID3D11Resource *resource, ResourceCopyInfo *info);
 
+// The window a source shows of its constant buffer, or all of it for any other resource.
+// Asked before FillInMissingInfo, which replaces a size of 0.
+xxmi::ConstantBufferWindow constant_buffer_window(const ResourceCopyInfo &info);
+
 D3D11_SHADER_RESOURCE_VIEW_DESC* FillOutBufferDesc(ID3D11Buffer *buf,
 		D3D11_SHADER_RESOURCE_VIEW_DESC *desc, UINT stride,
 		UINT offset, UINT buf_src_size, ResourceCopyOptions options);

@@ -295,6 +295,9 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 	if (!PrepareDestination(state, dst_target, &src_info, &cache))
 		return;
 
+	const bool is_reference = !(options & ResourceCopyOptions::COPY_MASK);
+	const xxmi::ConstantBufferWindow bound_window = is_reference ? constant_buffer_window(src_info) : xxmi::ConstantBufferWindow();
+
 	FillInMissingInfo(src.spec.type, src_info.resource, &src_info);
 
 	if (G->analysis.analyse_frame)
@@ -304,6 +307,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 	// The resource, the view and the size are its own;
 	// the rest is taken from the source, once the stage below has refined it:
 	ResourceCopyInfo dst_info;
+	dst_info.size = bound_window.size;
 	bool have_destination = true;
 
 	// Region(offset, size) is a byte offset and a byte count.
@@ -314,7 +318,7 @@ void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, Resour
 		dst_info.size = xxmi::uint_from_float(src.member_args[1].GetValue(state));
 	}
 
-	if (options & ResourceCopyOptions::COPY_MASK)
+	if (!is_reference)
 		have_destination = CopyToCachedResource(state, dst_target, &src_info, cache, &dst_info);
 	else
 		ReferenceSource(state, dst_target, &src_info, cache, &dst_info);
@@ -548,13 +552,14 @@ void ResourceCopyOperation::BindCopyResult(CommandListState* state, ResourceCopy
 	// For `ref` copy to DST ConstantBuffer with `->Region` specified for SRC, we should use SetConstantBuffers1.
 	//   `cs-cb0 = ref vs-cb0->Region($offset, $size)`
 	// 
-	// Here we ensure that SetConstantBuffers1 is never called for non-ref copies to CB.
+	// A plain `ref` passes on the window its source shows.
+	// Without one the buffer is bound whole, so an offset that is left over is dropped:
 	if (dst_target.spec.type == ResourceCopyTargetType::CONSTANT_BUFFER
 		&& src.spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE_REGION
-		&& !(options & ResourceCopyOptions::COPY_MASK))
+		&& !(options & ResourceCopyOptions::COPY_MASK)
+		&& !dst_info->size)
 	{
 		dst_info->offset = 0;
-		dst_info->size = 0;
 	}
 
 	SetOrDeferResource(state, dst_target, *dst_info);

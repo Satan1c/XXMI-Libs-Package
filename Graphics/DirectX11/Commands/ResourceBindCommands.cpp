@@ -1033,7 +1033,12 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 
 	bindings.Release(index);
 	if (bindings.is_cb) {
+		element_info.resource = resource;
+		const xxmi::ConstantBufferWindow window = constant_buffer_window(element_info);
+
 		bindings.buffers[index] = static_cast<ID3D11Buffer*>(resource); // takes the GetResource() reference
+		bindings.cb_offsets[index] = window.offset;
+		bindings.cb_sizes[index] = window.size;
 	} else {
 		bindings.views[index] = ViewForSlot(state, index, resource, element_info);
 		bindings.uav_counters[index] = element_info.uav_counter;
@@ -1456,6 +1461,16 @@ static bool constant_buffer_desc(ID3D11Buffer *buffer, D3D11_BUFFER_DESC *desc)
 	buffer->GetDesc(desc);
 
 	return desc->BindFlags & D3D11_BIND_CONSTANT_BUFFER;
+}
+
+xxmi::ConstantBufferWindow constant_buffer_window(const ResourceCopyInfo &info)
+{
+	D3D11_BUFFER_DESC desc;
+
+	if (!info.size || !constant_buffer_desc(static_cast<ID3D11Buffer*>(info.resource), &desc))
+		return {};
+
+	return xxmi::WindowToRebind(info.offset, info.size, desc.ByteWidth, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT);
 }
 
 static bool can_share_call(ID3D11Buffer *buffer, const bool region, const UINT first, const UINT count)
