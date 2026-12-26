@@ -3,6 +3,10 @@
 #include <d3d11_1.h>
 #include "Graphics/DirectX11/D3D11Context.h"
 
+namespace DirectX {
+class ScratchImage;
+}
+
 // {2AEE5B3A-68ED-44E9-AA4D-9EAA6315D72B}
 DEFINE_GUID(IID_FrameAnalysisContext,
 0x2aee5b3a, 0x68ed, 0x44e9, 0xaa, 0x4d, 0x9e, 0xaa, 0x63, 0x15, 0xd7, 0x2b);
@@ -175,6 +179,13 @@ private:
 	template <typename DescType>
 	void DumpDesc(DescType *desc, const wchar_t *filename);
 
+	void DumpCapturedTexture(const DirectX::ScratchImage &image, const wstring &filename,
+			const wstring &save_filename);
+	template <typename DescType>
+	void DumpTextureDesc(DescType *desc, const wstring &filename, const wstring &save_filename);
+	template <typename DescType, typename TextureType>
+	void DumpTexture1DOr3D(TextureType *resource, const wchar_t *filename, DXGI_FORMAT format);
+
 	void dump_deferred_resources(ID3D11CommandList *command_list);
 	void finish_deferred_resources(ID3D11CommandList *command_list);
 
@@ -182,6 +193,8 @@ private:
 			const wchar_t *reg, char shader_type, int idx, ID3D11Resource *handle, uint32_t override_hash = 0);
 	HRESULT FrameAnalysisFilenameResource(wchar_t *filename, size_t size, const wchar_t *type,
 			ID3D11Resource *handle, bool force_filename_handle);
+	bool deduped_texture_filename(wchar_t *dedupe_filename, size_t size,
+			uint32_t hash, DXGI_FORMAT format);
 	const wchar_t* dedupe_tex2d_filename(ID3D11Texture2D *resource,
 			D3D11_TEXTURE2D_DESC *desc, wchar_t *dedupe_filename,
 			size_t size, const wchar_t *traditional_filename, DXGI_FORMAT format);
