@@ -13,7 +13,12 @@ struct FakeObject {
 	bool released_by_game = false;
 };
 
+struct FakeDevice {};
+
+const FakeDevice devices[3] = {};
+
 struct FakeReloadInfo {
+	const FakeDevice *device = nullptr;
 	FakeObject *linkage = nullptr;
 	FakeObject *replacement = nullptr;
 };
@@ -24,7 +29,7 @@ struct FakeMaps {
 
 	auto Take(const int device)
 	{
-		return TakeDeviceShaders(originals, reloaded, [device](const FakeObject *object) {
+		return TakeDeviceShaders(originals, reloaded, &devices[device], [device](const FakeObject *object) {
 			// Only the DLL's own references may be asked for their device:
 			EXPECT_FALSE(object->released_by_game);
 
@@ -42,7 +47,7 @@ void TestTakesTheShadersOfOneDevice()
 	FakeObject second_patch = { 2 };
 
 	maps.originals = { { &first, &first }, { &second, &second } };
-	maps.reloaded = { { &first, { nullptr, &first_patch } }, { &second, { nullptr, &second_patch } } };
+	maps.reloaded = { { &first, { &devices[1], nullptr, &first_patch } }, { &second, { &devices[2], nullptr, &second_patch } } };
 
 	const auto taken = maps.Take(1);
 
@@ -64,7 +69,7 @@ void TestKeyMayBeAReleasedShader()
 	FakeObject original = { 1 };
 
 	maps.originals = { { &game_shader, &original } };
-	maps.reloaded = { { &game_shader, {} } };
+	maps.reloaded = { { &game_shader, { &devices[1] } } };
 
 	const auto taken = maps.Take(1);
 
@@ -79,13 +84,28 @@ void TestLinkageWithoutAnOriginal()
 	FakeObject game_shader = { 1, true };
 	FakeObject linkage = { 1 };
 
-	maps.reloaded = { { &game_shader, { &linkage, nullptr } } };
+	maps.reloaded = { { &game_shader, { &devices[1], &linkage, nullptr } } };
 
 	const auto taken = maps.Take(1);
 
 	EXPECT_EQ(taken.reload_infos.size(), 1u);
 	EXPECT_TRUE(taken.reload_infos[0].linkage == &linkage);
 	EXPECT_TRUE(maps.reloaded.empty());
+}
+
+void TestEntryWithoutAnyObject()
+{
+	FakeMaps maps;
+	FakeObject game_shader = { 1, true };
+	FakeObject other_shader = { 2, true };
+
+	maps.reloaded = { { &game_shader, { &devices[1] } }, { &other_shader, { &devices[2] } } };
+
+	const auto taken = maps.Take(1);
+
+	EXPECT_EQ(taken.reload_infos.size(), 1u);
+	EXPECT_EQ(maps.reloaded.size(), 1u);
+	EXPECT_TRUE(maps.reloaded.contains(&other_shader));
 }
 
 void TestReplacementOnAnotherDevice()
@@ -95,7 +115,7 @@ void TestReplacementOnAnotherDevice()
 	FakeObject replacement = { 2 };
 
 	maps.originals = { { &shader, &shader } };
-	maps.reloaded = { { &shader, { nullptr, &replacement } } };
+	maps.reloaded = { { &shader, { &devices[1], nullptr, &replacement } } };
 
 	const auto taken = maps.Take(2);
 
@@ -115,6 +135,7 @@ int main()
 	TestTakesTheShadersOfOneDevice();
 	TestKeyMayBeAReleasedShader();
 	TestLinkageWithoutAnOriginal();
+	TestEntryWithoutAnyObject();
 	TestReplacementOnAnotherDevice();
 
 	return 0;

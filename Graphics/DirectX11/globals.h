@@ -59,6 +59,7 @@ struct ShaderSource
 
 // Info saved about originally overridden shaders passed in by the game in CreateVertexShader or
 // CreatePixelShader that have been loaded as HLSL
+//	device is the wrapper the shader was created on, only compared and never dereferenced.
 //	shaderType is "vs" or "ps" or maybe later "gs" (type wstring for file name use)
 //	shaderModel is only filled in when a shader is replaced.  (type string for old D3 API use)
 //	linkage is passed as a parameter, seems to be rarely if ever used.
@@ -69,6 +70,7 @@ struct ShaderSource
 //  infoText is shown in the OSD when the shader is actively selected.
 struct OriginalShaderInfo
 {
+	const xxmi::d3d11::D3D11Device *device;
 	UINT64 hash;
 	std::wstring shaderType;
 	std::string shaderModel;
@@ -210,8 +212,7 @@ struct Globals : RuntimeGlobals
 		// Set by a config reload when shaders may still hold a ShaderRegex patch.
 		// Draws then look for patches to revert even when no ShaderRegex section is left.
 		std::atomic<bool> may_have_regex_patches{false};
-		// Patches that a draw has swapped out, kept until the next config reload:
-		// SetShader reads the replacement without a lock, so another thread may be about to bind one.
+		// Patches that a draw has swapped out, released at the next config reload instead of in the middle of a draw.
 		std::vector<Microsoft::WRL::ComPtr<ID3D11DeviceChild>> retired_regex_patches;
 		TextureOverrideMap mTextureOverrideMap;
 		FuzzyTextureOverrides mFuzzyTextureOverrides;
