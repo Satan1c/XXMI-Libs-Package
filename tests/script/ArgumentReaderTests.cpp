@@ -168,6 +168,11 @@ static void TestVariableErrors()
 	EXPECT_FALSE(global.GetVariable(var, false));
 	EXPECT_TRUE(global.Error() == L"Unknown global variable: $missing");
 
+	const std::wstring pool = L"$poolfoo[0]";
+	ArgumentReader pool_key(L"cmd", pool, L"S", &ini_namespace, nullptr, env);
+	EXPECT_FALSE(pool_key.GetVariable(var, false));
+	EXPECT_TRUE(pool_key.Error() == L"Pool variables are not supported here: $poolfoo[0]");
+
 	VariableScope scope;
 	scope.emplace_front();
 	ArgumentReader local(L"cmd", missing, L"S", &ini_namespace, &scope, env);
