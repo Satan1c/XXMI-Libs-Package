@@ -1265,6 +1265,8 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargets(THIS_
 	/* [annotation] */
 	__in_opt ID3D11DepthStencilView *pDepthStencilView)
 {
+	Profiling::State profiling_state;
+
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			mCurrentRenderTargets.clear();
