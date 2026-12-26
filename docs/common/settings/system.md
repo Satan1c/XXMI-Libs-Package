@@ -14,7 +14,7 @@ These keys are in the `[System]` section.
 | `settings_auto_save_interval` | integer, seconds | `60` | `60` | How often changed persistent variables are saved. A negative value stops the timed save. A config reload still saves. | Yes |
 | `clear_unknown_settings` | bool | `true` | `0` | Removes saved persistent variables that stay unknown across two reloads in a row. `0` keeps them. | Yes |
 | `check_foreground_window` | bool | `false` | `1` | Passes input only while the game's window is in the foreground. | Yes |
-| `additional_foreground_window` | window title | empty | not in sample | Window title that also counts as foreground when `check_foreground_window` is on. | Yes |
+| `additional_foreground_window` | window title | empty | commented out | Window title that also counts as foreground when `check_foreground_window` is on. | Yes |
 | `force_detect_color_space` | bool | `false` | `0` | Checks PNG custom resources for an sRGB chunk to choose the color space. | Yes |
 
 `dll_initialization_delay`, `config_initialization_delay` and `skip_early_includes_load` work only in `d3dx.ini`. In an included file they give a warning.
