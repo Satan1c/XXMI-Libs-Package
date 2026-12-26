@@ -1199,6 +1199,12 @@ public:
 		size_t byte_offset, std::span<float> values);
 	bool TryReadValuesFromCache(ID3D11Resource* resource, size_t byte_offset, std::span<float> values);
 	void SetOutputValue(CommandListState* state, float value);
+
+private:
+	void WarnDeferredContext();
+
+	// Several contexts can run this command at once.
+	std::atomic<bool> warned_deferred_context = false;
 };
 
 class ClearViewCommand : public D3D11ScriptCommand {
