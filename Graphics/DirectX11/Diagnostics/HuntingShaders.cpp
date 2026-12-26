@@ -833,6 +833,8 @@ static void RevertMissingShaders()
 	ID3D11DeviceChild* replacement = nullptr;
 	ShaderReloadMap::iterator i;
 
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
 	for (i = G->shaders_d3d11.mReloadedShaders.begin(); i != G->shaders_d3d11.mReloadedShaders.end(); i++) {
 		if (i->second.found)
 			continue;
@@ -879,6 +881,14 @@ static bool HiddenByHLSLFile(const wchar_t *fileName)
 	return true;
 }
 
+static void ClearFoundFlags()
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	for (ShaderReloadMap::iterator iter = G->shaders_d3d11.mReloadedShaders.begin(); iter != G->shaders_d3d11.mReloadedShaders.end(); iter++)
+		iter->second.found = false;
+}
+
 void ReloadFixes(void *private_data)
 {
 	xxmi::d3d11::D3D11Device *device = xxmi::d3d11::RequireDispatchDevice(__func__);
@@ -902,8 +912,7 @@ void ReloadFixes(void *private_data)
 		// The config reload is separate and will also attempt to clear old notices - ClearNotices() itself will ensure that only the first one of these actually takes effect in the current frame.
 		ClearNotices();
 
-		for (ShaderReloadMap::iterator iter = G->shaders_d3d11.mReloadedShaders.begin(); iter != G->shaders_d3d11.mReloadedShaders.end(); iter++)
-			iter->second.found = false;
+		ClearFoundFlags();
 
 		RebuildShaderFixesIndex();
 
