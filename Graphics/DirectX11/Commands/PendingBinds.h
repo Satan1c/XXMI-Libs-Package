@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <d3d11_1.h>
 #include <stdint.h>
@@ -18,6 +19,9 @@ struct InitialTexturesSnapshot
 	// Initial SRVs captured at the beginning of the draw.
 	// Non-null means that the slot is eligible for matching.
 	std::array<ID3D11ShaderResourceView*, SLOT_COUNT> initial_textures{};
+
+	// Slots the pixel shader reads, whether or not a texture was bound to them.
+	std::bitset<SLOT_COUNT> declared_slots;
 
 	// Hamming distance accepted for each slot during this draw.
 	std::array<uint8_t, SLOT_COUNT> hamming_distance{};
