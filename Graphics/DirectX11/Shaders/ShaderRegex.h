@@ -155,7 +155,7 @@ void save_shader_regex_cache_meta(UINT64 hash, const wchar_t *shader_type, vecto
 void save_shader_regex_cache_bin(UINT64 hash, const wchar_t *shader_type, vector<byte_t> *bytecode);
 bool shader_regex_cache_flush();
 
-typedef std::set<std::string> ShaderRegexTemps;
+using ShaderRegexTemps = xxmi::core::ShaderRegexTemps;
 typedef std::set<std::string> ShaderRegexModels;
 
 class ShaderRegexPattern {

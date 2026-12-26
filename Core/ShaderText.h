@@ -3,8 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <cctype>
 #include <cwctype>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -339,6 +341,47 @@ inline bool update_dcl_temps(std::string *asm_text, const size_t new_val)
 	asm_text->insert(dcl_end, insert_str);
 
 	return true;
+}
+
+typedef std::set<std::string> ShaderRegexTemps;
+
+inline bool is_capture_name_char(const char c)
+{
+	return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+}
+
+inline void replacement_search_and_replace(std::string &str, const std::string *search, const std::string *replace)
+{
+	size_t pos;
+
+	for (pos = str.find(*search); pos != std::string::npos; pos = str.find(*search, pos + 1)) {
+		if (pos > 0 && (str[pos-1] == '$' || str[pos-1] == '\\'))
+			continue;
+
+		// $tmp1 is not the start of $tmp10, while ${tmp1} ends at its brace.
+		const size_t end = pos + search->length();
+		if (is_capture_name_char(search->back()) && end < str.size() && is_capture_name_char(str[end]))
+			continue;
+
+		str.replace(pos, search->length(), *replace);
+	}
+}
+
+inline void substitute_temp_regs(std::string &replacement, const ShaderRegexTemps *temp_regs, const unsigned dcl_temps)
+{
+	ShaderRegexTemps::const_iterator i;
+	unsigned tmp_reg = dcl_temps;
+	std::string search_str, repl_str;
+
+	for (i = temp_regs->begin(); i != temp_regs->end(); i++, tmp_reg++) {
+		repl_str = std::string("r") + std::to_string(tmp_reg);
+
+		search_str = std::string("$") + *i;
+		replacement_search_and_replace(replacement, &search_str, &repl_str);
+
+		search_str = std::string("${") + *i + std::string("}");
+		replacement_search_and_replace(replacement, &search_str, &repl_str);
+	}
 }
 
 }

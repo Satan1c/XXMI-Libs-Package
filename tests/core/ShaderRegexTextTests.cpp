@@ -5,8 +5,26 @@
 
 using namespace xxmi::core;
 
+static std::string Substitute(std::string replacement, const ShaderRegexTemps &temps)
+{
+	substitute_temp_regs(replacement, &temps, 5);
+	return replacement;
+}
+
+static void TestTempRegs()
+{
+	const ShaderRegexTemps temps = { "tmp1", "tmp10", "tmp1_b" };
+
+	assert(Substitute("mov $tmp1.x, $tmp10.y", temps) == "mov r5.x, r6.y");
+	assert(Substitute("$tmp1_b,$tmp1", temps) == "r7,r5");
+	assert(Substitute("${tmp1}0 ${tmp10}", temps) == "r50 r6");
+	assert(Substitute("$tmp2 $$tmp1 \\$tmp1", temps) == "$tmp2 $$tmp1 \\$tmp1");
+}
+
 int main()
 {
+	TestTempRegs();
+
 	std::string text = "// shader model: 5.0\n\ndcl_temps 4\ndcl_1 void f()\n{\n}\n";
 	std::string model;
 	// Behaviour preserved verbatim from ShaderRegex.cpp
