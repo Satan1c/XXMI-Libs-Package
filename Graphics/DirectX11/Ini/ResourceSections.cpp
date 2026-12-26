@@ -560,7 +560,6 @@ void ParseShaderRegexSections()
 	shader_regex_groups.clear();
 
 	// Hash any settings that may alter assembly or otherwise have an effect on ShaderRegex to invalidate the cache if these change:
-	hash = crc32c_hw(hash, &G->shaders.assemble_signature_comments, sizeof(G->shaders.assemble_signature_comments));
 	hash = crc32c_hw(hash, &G->shaders.disassemble_undecipherable_custom_data, sizeof(G->shaders.disassemble_undecipherable_custom_data));
 	hash = crc32c_hw(hash, &G->shaders.patch_cb_offsets, sizeof(G->shaders.patch_cb_offsets));
 
