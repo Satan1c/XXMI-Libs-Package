@@ -5,6 +5,7 @@
 #include <cassert>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 using namespace xxmi;
@@ -224,6 +225,39 @@ void a_release_during_the_listener_fires_after_it()
 	ClearInputActions();
 }
 
+class ThrowingListener : public CountingListener {
+public:
+	void DownEvent() override
+	{
+		CountingListener::DownEvent();
+		throw std::runtime_error("The commands failed");
+	}
+};
+
+bool dispatch_throws()
+{
+	try {
+		DispatchInputActions(false, InputDisableScope::NONE);
+	} catch (const std::runtime_error &) {
+		return true;
+	}
+
+	return false;
+}
+
+void an_exception_in_a_listener_does_not_disable_its_key()
+{
+	bool key = true;
+	const auto listener = std::make_shared<ThrowingListener>();
+	AddInputAction(new InputAction(new FakeButton(&key), listener));
+
+	assert(dispatch_throws());
+	assert(dispatch_throws());
+	assert(listener->downs == 2);
+
+	ClearInputActions();
+}
+
 void a_repeating_action_does_not_repeat_inside_a_listener_longer_than_its_interval()
 {
 	bool key = true;
@@ -312,6 +346,7 @@ int main()
 	a_plain_action_does_not_run_inside_its_own_listener();
 	two_keys_of_one_listener_do_not_run_inside_each_other();
 	a_release_during_the_listener_fires_after_it();
+	an_exception_in_a_listener_does_not_disable_its_key();
 	a_repeating_action_does_not_repeat_inside_a_listener_longer_than_its_interval();
 	a_delayed_action_does_not_run_inside_its_own_listener();
 	the_disable_scope_silences_actions_by_their_scope();

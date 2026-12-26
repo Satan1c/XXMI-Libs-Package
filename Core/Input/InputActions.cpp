@@ -126,15 +126,13 @@ void ClearInputActions()
 // Every key with the commands that did so is left out until they return, or they would run themselves without end.
 static bool DispatchOutsideItself(InputAction *action)
 {
-	InputListener &owner = action->listener->CommandOwner();
-	if (owner.dispatching)
+	const InputListener &owner = action->listener->CommandOwner();
+	if (owner.command_run.use_count() > 1)
 		return false;
 
-	owner.dispatching = true;
-	const bool fired = action->Dispatch();
-	owner.dispatching = false;
+	const CommandRun run = owner.command_run;
 
-	return fired;
+	return action->Dispatch();
 }
 
 bool DispatchInputActions(const bool disable_input, const InputDisableScope disable_scope)
