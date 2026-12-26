@@ -390,9 +390,14 @@ void OverrideTransition::UpdateTransitions()
 
 	// Run any post command lists from type=activate / cycle now,
 	// so that they can see the first frame of the updated value:
-	for (const auto &run : pending_post_command_lists)
+	const auto runs = std::exchange(pending_post_command_lists, {});
+	for (const auto &run : runs)
 		RunOverrideProgram(*run.program, true, *run.pre_skips);
-	pending_post_command_lists.clear();
+
+	// A post list that dumps dispatches input, which can activate more keys.
+	// Their post lists cannot wait for the next frame: a config reload before it frees the keys.
+	if (!pending_post_command_lists.empty())
+		UpdateTransitions();
 }
 
 void OverrideTransition::Stop()
