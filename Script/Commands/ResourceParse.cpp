@@ -753,6 +753,12 @@ bool ParseReplacement(const wchar_t *section, const wstring *ini_namespace, cons
 		if (!TryParseFloatLiteral(value, aligned_byte_offset))
 			return false;
 
+		// Written so that NaN fails too. The limit is the marker for an offset the line leaves alone.
+		if (!(aligned_byte_offset >= 0.0f && aligned_byte_offset < static_cast<float>(kLayoutValueUnchanged))) {
+			WarnAtSection(environment, L"ElementOffset needs a byte offset of 0 or more: \"" + value + L"\"", section, ini_namespace);
+			return false;
+		}
+
 		spec.aligned_byte_offset = static_cast<unsigned>(aligned_byte_offset);
 		return true;
 	}
