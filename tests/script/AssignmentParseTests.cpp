@@ -491,7 +491,7 @@ static void TestConstantSoundValueOutsideItsRangeWarns()
 	const struct { const wchar_t *key, *value, *warning; } cases[] = {
 		{L"soundfoo->speed", L"0.25", L"soundfoo->speed must be between 0.5 and 2\n"},
 		{L"soundfoo->speed", L"1 + 2", L"soundfoo->speed must be between 0.5 and 2\n"},
-		{L"soundfoo->volume", L"-1", L"soundfoo->volume must be between 0 and "},
+		{L"soundfoo->volume", L"-1", L"soundfoo->volume must be between 0 and 16777216\n"},
 		{L"soundfoo->volume", L"0 / 0", L"soundfoo->volume is set to something that is not a number"},
 	};
 

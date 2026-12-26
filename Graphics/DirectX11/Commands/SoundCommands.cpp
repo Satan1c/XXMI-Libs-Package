@@ -173,7 +173,7 @@ void SetSoundPropertyCommand::LogRejectionOnce(const float wanted, const float u
 	if (rejection_logged.exchange(true))
 		return;
 
-	LogInfoW(L"Sound: %ls: %g is not between %g and %g, using %g\n", ini_line.c_str(), wanted, range.low, range.high, used);
+	LogInfoW(L"Sound: %ls: %g is not between %.8g and %.8g, using %.8g\n", ini_line.c_str(), wanted, range.low, range.high, used);
 }
 
 std::unique_ptr<xxmi::ScriptCommand> MakeSetSoundPropertyCommand(xxmi::SetSoundPropertySpec &&spec)

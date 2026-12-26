@@ -169,7 +169,7 @@ static float GetClampedIniFloat(const wchar_t *section, const wchar_t *key,
 	if (result.clamp == xxmi::core::SoundClamp::NOT_A_NUMBER)
 		IniWarningW(L"  %ls is not a number, using %g\n", key, def);
 	else if (result.clamp == xxmi::core::SoundClamp::CLAMPED)
-		IniWarningW(L"  %ls must be between %g and %g\n", key, range.low, range.high);
+		IniWarningW(L"  %ls must be between %.8g and %.8g\n", key, range.low, range.high);
 
 	return result.value;
 }

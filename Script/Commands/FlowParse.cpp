@@ -328,7 +328,7 @@ void WarnConstantOutsideRange(CommandListExpression &expression, const core::Sou
 		WarnAtSection(environment, target + L" is set to something that is not a number, so it keeps its value", section, ini_namespace);
 	} else if (clamp == core::SoundClamp::CLAMPED) {
 		wchar_t limits[64];
-		swprintf(limits, std::size(limits), L"%g and %g", range.low, range.high);
+		swprintf(limits, std::size(limits), L"%.8g and %.8g", range.low, range.high);
 		WarnAtSection(environment, target + L" must be between " + limits, section, ini_namespace);
 	}
 }
