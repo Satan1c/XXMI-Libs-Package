@@ -4,6 +4,7 @@
 #include "Core/Runtime/ScriptRuntime.h"
 #include <string>
 #include <functional>
+#include <initializer_list>
 #include "Core/Expressions/Expressions.h"
 #include <memory>
 #include "Core/State/CoreState.h"
@@ -257,6 +258,31 @@ public:
 		RunIf(context, *expression, *this, section, ini_line, ScriptObserver());
 	}
 };
+
+// Calls visit for each program the command can run as part of the list it is in:
+// both phases of a command list, a linked list or the branches of an if.
+template <typename Visit>
+void ForEachNestedProgram(ScriptCommand &command, Visit visit)
+{
+	if (auto *run = dynamic_cast<RunExplicitCommandList*>(&command)) {
+		if (run->command_list_section) {
+			visit(run->command_list_section->command_list);
+			visit(run->command_list_section->post_command_list);
+		}
+	} else if (const auto *link = dynamic_cast<RunLinkedCommandList*>(&command)) {
+		visit(*link->link);
+	} else if (const auto *branches = dynamic_cast<IfCommand*>(&command)) {
+		for (const auto &branch : {branches->true_commands_pre, branches->true_commands_post,
+				branches->false_commands_pre, branches->false_commands_post}) {
+			if (branch)
+				visit(*branch);
+		}
+	}
+}
+
+// Whether the programs can run a command that matches, through every program nested in them.
+// True as well if they run a list that is filled at run time, since its commands are not known yet.
+bool CanRunCommand(std::initializer_list<ScriptProgram*> programs, const std::function<bool(ScriptCommand&)> &matches);
 
 }
 

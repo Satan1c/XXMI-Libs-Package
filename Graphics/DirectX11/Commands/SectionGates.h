@@ -38,7 +38,6 @@ private:
 	void AddTarget(ResourceCopyTarget &target, ResourceCopyTarget *flags_from = nullptr);
 	void AddTargets(std::initializer_list<ResourceCopyTarget*> targets);
 	void AddCopy(ResourceCopyTarget &src, ResourceCopyTarget &dst, bool src_takes_dst_flags);
-	void AddBranch(const std::shared_ptr<xxmi::ScriptProgram> &branch);
 	void AddNestedPrograms(xxmi::ScriptCommand &command);
 };
 
