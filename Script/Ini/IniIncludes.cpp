@@ -8,6 +8,12 @@
 
 namespace xxmi {
 
+// The commands that take no value, so they are complete without an equals sign.
+static bool IsBareCommand(const std::wstring_view line)
+{
+	return line.substr(TimingPrefixLength(line)) == L"drawauto";
+}
+
 void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptProgram &pre,
 		ScriptProgram *post, const wchar_t *const *whitelist, const std::wstring_view user_namespace,
 		const IniProgramParser &parse, const IniProgramWarning warn)
@@ -33,6 +39,9 @@ void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptPr
 		std::ranges::transform(key, key.begin(), towlower);
 		std::ranges::transform(value, value.begin(), towlower);
 		std::ranges::transform(raw, raw.begin(), towlower);
+
+		if (key.empty() && IsBareCommand(raw))
+			key = raw;
 
 		if (whitelist) {
 			auto setting = whitelist;
