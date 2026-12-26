@@ -167,8 +167,13 @@ int main()
 	EXPECT_EQ(warnings[1], std::wstring(L"Unknown section type\n - [NotASection] @ [mods\\test.ini]\n"));
 	EXPECT_EQ(std::wstring(SectionPrefix(L"shaderregexTest")), std::wstring(L"ShaderRegex"));
 	EXPECT_TRUE(SectionPrefix(L"Present") == nullptr);
-	EXPECT_TRUE(DoesSectionAllowLinesWithoutEquals(L"Profile"));
-	EXPECT_TRUE(!IsRegularSection(L"ProfileOther"));
+	EXPECT_TRUE(DoesSectionAllowLinesWithoutEquals(L"ShaderRegexTest"));
+	EXPECT_TRUE(!DoesSectionAllowLinesWithoutEquals(L"Profile"));
+	EXPECT_TRUE(IsRegularSection(L"Loader"));
+	EXPECT_TRUE(!IsRegularSection(L"LoaderOther"));
+	for (const wchar_t *unused : { L"Profile", L"Stereo", L"ConvergenceMap" })
+		EXPECT_TRUE(!IsRegularSection(unused));
+
 	const std::wstring key_prefix = L"Key";
 	EXPECT_EQ(prefix_upper_bound(xxmi_sections, key_prefix)->first, std::wstring(L"NotASection"));
 	std::wstring directory;
