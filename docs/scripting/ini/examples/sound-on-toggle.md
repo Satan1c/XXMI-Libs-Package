@@ -11,7 +11,7 @@ filename = feature_on.wav
 volume = 0.5
 
 [KeyFeatureToggle]
-key = F5
+Key = F5
 type = toggle
 $feature = 1
 Run = CommandListFeatureSound

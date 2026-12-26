@@ -10,7 +10,7 @@ global $flags = 0
 global $flag_id = 0
 
 [KeyToggleFlag]
-key = F7
+Key = F7
 Run = CommandListToggleFlag
 
 [CommandListToggleFlag]
@@ -42,7 +42,7 @@ The 24-bit limit comes from the `float32` storage of INI variables. See [Literal
 
 ```ini
 [KeyToggleFlag3]
-key = F6
+Key = F6
 Run = CommandListToggleFlag3
 
 [CommandListToggleFlag3]

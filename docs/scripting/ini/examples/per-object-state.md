@@ -61,7 +61,7 @@ format = R32G32B32A32_FLOAT
 array = 64
 
 [KeyReset]
-key = F5
+Key = F5
 Run = CommandListReset
 
 [CommandListReset]

@@ -23,8 +23,7 @@ The cache is two files in `cache_directory`:
 | `ShaderRegexCache.dat` | index of the cached shaders and their match results |
 | `ShaderRegexCache.blob` | patched bytecode |
 
-They replace the `<hash>-<type>_regex.dat` and `.bin` files of earlier builds, which are no longer read.
-See [Deprecated and Removed Features](../../scripting/ini/deprecated.md#changed-behavior).
+Files named `<hash>-<type>_regex.dat` and `<hash>-<type>_regex.bin` are not read and can be deleted.
 
 ## Settings
 

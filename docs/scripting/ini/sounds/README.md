@@ -24,9 +24,9 @@ overlap = true
 | `overlap` | `false` | Whether each play starts a voice of its own. See [Overlap](#overlap). Ignored, with a warning, when `stream` is `true`. |
 | `stream` | `false` | Whether the file is read from disk in pieces instead of kept decoded in RAM. MP3 and some WAV files only. See [Streaming](#streaming). |
 
-The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A streamed file only has its header read then, and a worker thread reads its audio later. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level. It is tried again at each config reload. In both cases the sound is silent and the mod keeps working.
+The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A streamed file only has its header read then, and a worker thread reads its audio later. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level, and the DLL looks for one again once a second. If the audio engine itself cannot start, it is tried again only at a config reload. In all these cases the sound is silent and the mod keeps working.
 
-When the audio device is lost, all sounds stop. The DLL looks for a device once a second, and the files stay loaded. A sound does not resume by itself: use `Play` again. Without a device, `Play` on a sound that owns its voice sets `Status` to `4`.
+When the audio device is lost, all sounds stop. The DLL opens a device again at once, or looks for one once a second while there is none, and the files stay loaded. A sound does not resume by itself: use `Play` again. Without a device, `Play` on a sound that owns its voice sets `Status` to `4`.
 
 An out-of-range `volume` or `speed` is clamped to its range with a warning. A value that is not a number falls back to the default.
 
@@ -96,7 +96,7 @@ Each sounding voice costs a resample and a mix on the audio thread, so hundreds 
 
 `stream = true` plays the file from disk in pieces, instead of keeping it decoded in RAM. Use it for music. Short effects are better without it.
 
-Only `.mp3` files and `.wav` files with PCM (8, 16, 24 or 32 bits) or 32-bit float data can stream. Any other file gives a warning on the overlay with the file, the section, the reason and the format to convert it to, and the sound reads `Status` 4. This includes `.aac`, `.m4a`, `.wma` and `.wav` files with MS ADPCM data. The warning shows once, and later plays only log it until the next reload.
+Only `.mp3` files and `.wav` files with PCM (8, 16, 24 or 32 bits) or 32-bit float data can stream. Any other file gives a warning on the overlay with the file, the section, the reason and the format to convert it to, and the sound reads `Status` 4. This includes `.aac`, `.m4a`, `.wma` and `.wav` files with MS ADPCM data. The warning shows when the INI loads, and later plays do nothing until the next reload. A file that fails later, while a play opens or reads it, gives the warning once, and further plays only log it.
 
 `overlap` is ignored, with a warning, when `stream` is `true`, since a streamed sound has one voice.
 

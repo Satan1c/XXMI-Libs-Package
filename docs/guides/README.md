@@ -2,7 +2,7 @@
 
 The guides teach by doing. Most of them build a small mod in steps.
 Read them in this order. Later guides reuse files from earlier ones.
-The guides that build a mod show the complete INI for that mod only. If you put two guides in one `mod.ini`, merge the sections that have the same name. XXMI reads only the first one and logs `Duplicate section found`.
+The guides that build a mod show the complete INI for that mod only. If you put two guides in one `mod.ini`, merge the sections that have the same name. XXMI reads only the first one and logs `Duplicate section found`. Global sections, such as `[Constants]` and `[Present]`, may repeat in a `mod.ini`: XXMI reads all of them.
 
 | # | Guide | What it teaches |
 |---|-------|-----------------|

@@ -72,7 +72,7 @@ global $outfit = 1
 CommandList\CharacterLib\OnCharacterDraw = ref CommandListOutfitHandler
 
 [KeyToggleOutfit]
-key = F6
+Key = F6
 type = cycle
 $outfit = 0, 1
 Run = CommandListApplyOutfit

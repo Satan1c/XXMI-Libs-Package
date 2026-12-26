@@ -19,7 +19,7 @@ If the file has a `namespace = MyMod` line, the key is `$\mymod\my_setting`. Var
 
 ## Storage
 
-The file name comes from `[Include] user_config`, which defaults to `d3dx_user.ini`. A relative path starts at the DLL directory.
+The file name comes from `[Include] user_config`, which defaults to `d3dx_user.ini`, also when the value is empty. A relative path starts at the DLL directory.
 The file is read after all other files, and only when it exists. The saved values are set at the end of `[Constants]`, so they replace plain assignments there. Use `post` for a command that must run after them.
 Variables of a pool with `pool_persist_variables` are saved in the same file.
 

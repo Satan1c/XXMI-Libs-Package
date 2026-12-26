@@ -29,7 +29,7 @@ All functions are exported with C linkage.
 | `StartProcess(exe_path, work_dir, start_args)` | Starts the game executable. |
 | `Inject(pid, module_path, timeout)` | Loads the DLL into a running process. |
 
-The timeout is in seconds. The library has no header, so always pass it. The source uses 10 for `WaitForInjection` and 15 for `Inject`.
+The timeout is in seconds. `InjectorLib/Injector.h` declares the functions, with default timeouts of 10 for `WaitForInjection` and 15 for `Inject`. A caller that gets the functions with `GetProcAddress` must always pass it.
 
 `HookLibrary` returns these codes on failure:
 

@@ -2,7 +2,7 @@
 
 DXBC is the container format of compiled D3D11 shader bytecode.
 The DLL checks the sizes and offsets in a DXBC buffer before it reads them.
-There is no new key.
+No INI key controls these checks.
 
 ## Assembling and disassembling
 

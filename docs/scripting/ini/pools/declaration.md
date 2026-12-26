@@ -274,6 +274,8 @@ $PoolFoo[0] = 1
 PoolFoo[0] = ref ResourceBar
 ```
 
+If the INI assigns both types to the same element, the last line sets its first type.
+
 Set `pool_element_type_switch_reset = 0` to let the resource and the variable of an element coexist:
 
 ```ini

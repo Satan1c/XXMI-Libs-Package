@@ -9,7 +9,7 @@ A reload applies the keys on this page only when `hunting` is `1` or `2`. With `
 |-----|--------|---------|--------|--------|
 | `hunting` | `0`, `1`, `2` | `0` | `0` | `1` turns hunting on. `2` registers the hunting keys, with hunting off until `toggle_hunting` turns it on. `0` turns hunting off and registers no hunting keys, including `toggle_hunting`. |
 | `toggle_hunting` | key binding | none | `no_modifiers NO_VK_DECIMAL VK_NUMPAD0` | Turns hunting on or off. Registered only when `hunting` is not `0`. |
-| `repeat_rate` | integer | `8` | `6` | Auto-repeat rate for the next and previous keys, from `0` (off) to `1000`. A negative value uses `1`; above `1000` uses `1000`. |
+| `repeat_rate` | integer | `8` | `6` | Auto-repeat rate for the next and previous keys, from `0` (off) to `1000`. A negative value uses `1`; above `1000` uses `1000`. Both log a warning. |
 | `monitor_performance_interval` | float, seconds | `1.0` | `2.0` | How often the performance monitor updates. |
 | `verbose_overlay` | bool | `false` | `1` | Shows more hunting details on the overlay. |
 | `dump_mips` | bool | `true` | not in sample | Includes the mip chain in `.dds` dumps. `0` writes only the top mip and the first array slice. |
@@ -62,7 +62,7 @@ The render target keys work without `dump_usage`; only writing the ShaderUsage f
 ## Marking mode on reload
 
 A reload applies `marking_mode` only when its value differs from the value of the previous load.
-An absent key counts as a change and clears the mode.
+Removing the key counts as a change and clears the mode.
 A reload with `hunting = 0` also clears it, so the next reload with hunting on applies the value in the file.
 Use `next_marking_mode` to change the mode during a session.
 

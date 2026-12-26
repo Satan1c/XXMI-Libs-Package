@@ -118,7 +118,7 @@ Presets update once per Present, after the input events of that frame. A trigger
 
 A preset stays active only while it is triggered. When a frame has no trigger, or has an exclude, the preset deactivates and restores its saved values.
 
-When several presets change the same IniParam, each one saves the value it finds. The original value comes back when the last active preset that saved it deactivates.
+When several presets change the same IniParam, each one saves the value it finds. The original value comes back when the last active preset that saved it deactivates. When one of them deactivates while others are active, the IniParam goes to the value that this preset saved.
 
 ### Example
 

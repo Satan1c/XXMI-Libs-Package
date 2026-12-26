@@ -7,7 +7,7 @@ While a key is held, a character uses a preview texture. When the key is release
 global $preview = 0
 
 [KeyPreview]
-key = F7
+Key = F7
 type = hold
 $preview = 1
 

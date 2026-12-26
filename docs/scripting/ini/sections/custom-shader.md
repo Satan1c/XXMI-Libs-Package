@@ -29,7 +29,7 @@ If any stage fails to compile, the parser beeps and warns, and the section does 
 - In an included INI file, the parser first looks next to that INI file. If the file is not there, it uses the install directory. It also does so when the first path has more than 259 characters, with the warning `Path is too long (...), trying the DLL folder instead`.
 - A file that is not found logs `Shader not found`, and the section is skipped as a compile failure.
 
-With `cache_shaders` on, compiled bytecode is saved next to the HLSL file, as `name.ps_5_0.FLAGS.bin` with `FLAGS` in hexadecimal. A saved file is used only when its timestamp matches the HLSL file's timestamp and no file that it includes has changed. With `recursive_include = -1` the included files are not checked. See [Rendering settings](../../../common/settings/rendering.md).
+With `cache_shaders` on, compiled bytecode is saved next to the HLSL file, as `name.ps_5_0.FLAGS.bin` with `FLAGS` in hexadecimal. A saved file is used even when `cache_shaders` is off, but only when its timestamp matches the HLSL file's timestamp and no file that it includes has changed. With `recursive_include = -1` the included files are not checked. See [Rendering settings](../../../common/settings/rendering.md).
 
 ## Compile flags
 
@@ -86,7 +86,7 @@ Factors: `ZERO`, `ONE`, `SRC_COLOR`, `INV_SRC_COLOR`, `SRC_ALPHA`, `INV_SRC_ALPH
 | `depth_func` | Comparison function | `LESS` | Depth comparison. |
 | `stencil_enable` | Boolean | `false` | Stencil test on or off. |
 | `stencil_read_mask`, `stencil_write_mask` | Hexadecimal | `0xff` | Stencil masks. |
-| `stencil_front`, `stencil_back` | `func pass depth_fail stencil_fail` | Operations `KEEP` | Stencil settings for front or back faces. |
+| `stencil_front`, `stencil_back` | `func pass depth_fail stencil_fail` | `ALWAYS KEEP KEEP KEEP` | Stencil settings for front or back faces. |
 | `stencil_ref` | Integer | 0 | Stencil reference value. |
 | `depth_stencil_state_merge` | Boolean | `false` | Merges the depth and stencil keys with the game's state. See [Merge keys](#merge-keys). |
 
@@ -113,6 +113,8 @@ Stencil operations: `KEEP`, `ZERO`, `REPLACE`, `INCR_SAT`, `DECR_SAT`, `INVERT`,
 | `rasterizer_state_merge` | Boolean | `false` | Merges the rasterizer keys with the game's state. See [Merge keys](#merge-keys). |
 
 The `D3D11_FILL_` and `D3D11_CULL_` prefixes are optional.
+
+An unknown name in a state key logs a warning and keeps the default: `Unrecognised Enum` for a key with one value, such as `depth_func` or `cull`, and `Unrecognised` with the word for a `blend`, `alpha`, `stencil_front` or `stencil_back` line. In such a line only the unknown word keeps its default. A line with too few words logs `Unrecognised` with the whole line and keeps the default operations.
 
 ## Topology
 

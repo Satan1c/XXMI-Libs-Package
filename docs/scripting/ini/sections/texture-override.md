@@ -67,11 +67,11 @@ In a section with draw call match keys, `Format`, `Width`, `Height`, `width_mult
 | --- | --- | --- | --- |
 | `override_vertex_count` | Integer above 0 | -1 (not set) | Vertex count of the buffer. Needs `override_byte_stride`. Without it the buffer keeps its size and an error is shown; the rest of the section still works. |
 | `override_byte_stride` | Integer above 0 | -1 (not set) | Bytes per vertex. |
-| `uav_byte_stride` | Integer above 0 | -1 (not set) | Stride used for the element count of a UAV. |
+| `uav_byte_stride` | Integer above 0 | -1 (not set) | Stride used for the element count of a UAV. Needs `override_vertex_count` and `override_byte_stride`. |
 
-The buffer size is `override_byte_stride` times `override_vertex_count`. A buffer that is already larger is left unchanged. If the product does not fit in 32 bits, the buffer keeps its size and an error is shown; the rest of the section still works. When several sections with the same hash set a buffer size, the largest one is used for all of them. Without `uav_byte_stride`, the element count is the vertex count. With it, the element count is the buffer size divided by the stride.
+The buffer size is `override_byte_stride` times `override_vertex_count`. A buffer that is already larger is left unchanged. If the product does not fit in 32 bits, the buffer keeps its size and an error is shown; the rest of the section still works. When several sections with the same hash set a buffer size, the largest one is used for all of them. Without `uav_byte_stride`, the element count is the vertex count. With it, the element count is the buffer size divided by the stride. A view that does not start at element 0 gets the elements from its start to the end of the buffer. The element count changes only if the override enlarged the buffer.
 
-A section whose name contains `VertexLimitRaise`, in any letter case, gets a buffer size of 8800000 bytes when it does not set `override_vertex_count`. See [Buffer Resizing](../resources/buffer-resizing.md).
+A section whose name or namespace contains `VertexLimitRaise`, in any letter case, gets a buffer size of 8800000 bytes when it does not set `override_vertex_count`. See [Buffer Resizing](../resources/buffer-resizing.md).
 
 ## Example
 

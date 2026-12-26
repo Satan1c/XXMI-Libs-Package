@@ -16,10 +16,10 @@ A resource with a known hash needs no Filter.
 
 ## Topics
 
-- [Declaration](filter-declaration.md) — how to define a Filter and specify its matching criteria.
+- [Declaration](filter-declaration.md) - how to define a Filter and specify its matching criteria.
 - [Match Option Syntax](match-syntax.md) - lists, ranges and exclusions in `match_` options.
 - [Slot Match](slot-match.md) - `->Match(...)` tests the resource in a slot against filters and texture hashes.
-- [Metadata](filter-metadata.md) — metadata exposed by Filter sections.
-- [Operations](filter-operations.md) — operations for applying and working with Filter matches.
-- [Texture Filtering](texture-filtering.md) — practical guide to replacing textures using Filters.
-- [Texture Filtering — Advanced](texture-filtering-advanced.md) — dHash similarity, Hamming distance, and confidence tuning.
+- [Metadata](filter-metadata.md) - metadata exposed by Filter sections.
+- [Operations](filter-operations.md) - operations for applying and working with Filter matches.
+- [Texture Filtering](texture-filtering.md) - practical guide to replacing textures using Filters.
+- [Texture Filtering - Advanced](texture-filtering-advanced.md) - dHash similarity, Hamming distance, and confidence tuning.

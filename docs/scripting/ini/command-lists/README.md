@@ -2,11 +2,7 @@
 
 ## Recursion Limit
 
-The command-list recursion limit is increased to **256**, from the original 3DMigoto limit of **64**.
-
-With the additional INI runtime features implemented in the XXMI DLL, the original limit is likely to be reached by legitimate usage.
-
-The limit applies to nested command-list execution and prevents excessively deep or accidental infinitely recursive command-lists. A list beyond the limit is skipped, and the overlay shows `Command list recursion limit exceeded! Circular reference?`.
+Command lists can call each other up to **256** levels deep. A list beyond the limit is skipped, and the overlay shows `Command list recursion limit exceeded! Circular reference?`.
 
 ## Execution Limit
 
@@ -27,11 +23,11 @@ This is especially useful for **running commands from other namespaces while mai
 
 This makes proxy command lists useful for:
 
-* **Scope isolation** — keep implementation details contained within another namespace.
-* **Stable entry points** — callers can depend on a local command-list name even if the underlying implementation changes.
-* **Callbacks** — expose a command-list entry point whose implementation can be redirected at runtime.
-* **Composition** — connect command lists from different namespaces without duplicating their commands.
-* **Chaining** — redirect through multiple proxy layers when necessary.
+* **Scope isolation** - keep implementation details contained within another namespace.
+* **Stable entry points** - callers can depend on a local command-list name even if the underlying implementation changes.
+* **Callbacks** - expose a command-list entry point whose implementation can be redirected at runtime.
+* **Composition** - connect command lists from different namespaces without duplicating their commands.
+* **Chaining** - redirect through multiple proxy layers when necessary.
 
 The proxy does not copy the target command list. It only redirects execution to it. If the referenced command list is a proxy at that moment, the new proxy takes its target instead, and does not follow later changes of that proxy.
 

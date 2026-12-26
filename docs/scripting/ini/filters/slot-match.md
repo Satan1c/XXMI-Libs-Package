@@ -63,4 +63,4 @@ An unknown Filter name, a number that is not a hash, a missing parenthesis or a 
 
 An expression holds at most 256 operands and operators, nested at most 32 deep; each `(`, `~` and `!` adds a level.
 
-`Pool[ps-t0]` is unchanged: a slot in the brackets of a pool is still the index into the pool, not a `Match`.
+A slot in the brackets of a pool, as in `Pool[ps-t0]`, is the index into the pool, not a `Match`.

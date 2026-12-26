@@ -20,7 +20,7 @@ This applies to `match_width`, `match_height`, `match_depth`, `match_mips`, `mat
 
 `&` binds tighter than `|`, so `>= 256 & <= 512 | 4096` is the range 256 to 512, or 4096. Spaces around the operators are optional.
 
-Each term can still use a resource field and a multiplier, such as `width / 2` or `res_width * 2`, and a range can use them: `width / 2 : width`. The fields are `width`, `height`, `depth`, `array`, `res_width` and `res_height`. A field can be multiplied by a second field first, as in `res_width * res_height * 4`.
+Each term can use a resource field and a multiplier, such as `width / 2` or `res_width * 2`, and a range can use them: `width / 2 : width`. The fields are `width`, `height`, `depth`, `array`, `res_width` and `res_height`. Write field names in lower case. A field can be multiplied by a second field first, as in `res_width * res_height * 4`.
 
 Draw call options never match a value that reads a resource field.
 
@@ -55,7 +55,7 @@ Names take no ranges and no bounds. `match_type = !buffer` allows every type exc
 
 ## Flags
 
-`match_bind_flags`, `match_cpu_access_flags` and `match_misc_flags` take a list joined by `|`. Each item keeps the old flag syntax, so one item can hold several flags.
+`match_bind_flags`, `match_cpu_access_flags` and `match_misc_flags` take a list joined by `|`. One item can hold several flags.
 
 | Form | Meaning |
 | ---- | ------- |

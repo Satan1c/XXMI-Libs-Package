@@ -16,7 +16,7 @@ A value of 128 or more is not accepted, shows `Option ini_params=<N> out of rang
 
 A negative value such as `-1` turns `IniParams` off. The decompiled HLSL then has no `IniParams` line.
 
-The texture has one texel for each row up to the highest one that the INI files use. When no INI file uses a row, no texture is bound. More than 256 rows shows the notice `<N> requested IniParams exceeds the recommended 256`. The texture is bound to all six shader stages.
+The texture has one texel for each row up to the highest one that the INI files use. When no INI file uses a row, no texture is bound. More than 256 rows shows `NOTICE: <N> requested IniParams exceeds the recommended 256`. The texture is bound to all six shader stages.
 
 ## Declaring the texture
 

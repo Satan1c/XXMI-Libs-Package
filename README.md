@@ -35,7 +35,7 @@ XXMI DLL significantly extends the original 3DMigoto INI scripting system with n
 * [Asynchronous loading](docs/graphics/dx11/async-loading.md) of resource files and shader regex results, off by default.
 * [Resource data cache](docs/graphics/dx11/resource-data-cache.md): buffer copies in RAM that spare a GPU readback, off by default.
 * [Hunting](docs/common/hunting.md), [frame analysis](docs/common/frame-analysis.md) and [diagnostics](docs/common/diagnostics.md) for finding shaders, dumping a frame and measuring INI cost.
-* `cmd_Decompiler`, a standalone shader decompiler, disassembler and assembler. Run it with `--help` for the options.
+* `cmd_Decompiler`, a standalone shader decompiler, disassembler and assembler. The solution and the release zip do not include it: add `HLSLDecompiler/cmd_Decompiler/cmd_Decompiler.vcxproj` to the solution and build it, then run it with `--help` for the options.
 
 ## Documentation
 

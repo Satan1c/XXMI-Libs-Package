@@ -42,7 +42,7 @@ The hashes and the slot `vs-cb1` are placeholders. Replace them with the values 
 * `Dump = ResourceCharacterBuffer` writes the copy to the `FrameAnalysis-<date>` folder. The file name contains the section name and the target name.
 * Each matching draw in the frame writes its own `.buf` and `.txt` file.
 
-`Dump` does nothing while no analysis runs. Running it from a second `[Key]` section does not work with these settings: a key press is normally handled between frames, after the analysis has ended.
+`Dump` does nothing while no analysis runs. With these settings, a `[Key]` section can therefore run it only with the key of `analyse_frame`: a key press is normally handled between frames, after the last analysis has ended. `Dump` then runs before the recorded frame is drawn, so `ResourceCharacterBuffer` is empty on the first press and holds an old copy later.
 
 ## Adapting it
 

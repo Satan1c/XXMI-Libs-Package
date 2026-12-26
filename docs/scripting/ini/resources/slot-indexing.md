@@ -17,16 +17,16 @@ Supported slot types:
 
 | Syntax            | Slot Type                                  | Valid Index |
 | ----------------- | ------------------------------------------ | ----------- |
-| `<stage>-t[$i]`   | Shader resource                            | `0`–`127`   |
-| `<stage>-u[$i]`   | Unordered access view (`ps` and `cs` only) | `0`–`63`    |
-| `<stage>-cb[$i]`  | Constant buffer                            | `0`–`13`    |
-| `vb[$i]`          | Vertex buffer                              | `0`–`31`    |
-| `o[$i]`           | Render target                              | `0`–`7`     |
-| `so[$i]`          | Stream output                              | `0`–`3`     |
+| `<stage>-t[$i]`   | Shader resource                            | `0`-`127`   |
+| `<stage>-u[$i]`   | Unordered access view (`ps` and `cs` only) | `0`-`63`    |
+| `<stage>-cb[$i]`  | Constant buffer                            | `0`-`13`    |
+| `vb[$i]`          | Vertex buffer                              | `0`-`31`    |
+| `o[$i]`           | Render target                              | `0`-`7`     |
+| `so[$i]`          | Stream output                              | `0`-`3`     |
 
 `<stage>` is one of `vs`, `hs`, `ds`, `gs`, `ps` or `cs`.
 
-The index is truncated to an integer. An index outside the valid range logs a warning and the operation is skipped.
+The index is truncated to an integer. An index outside the valid range logs a warning. An assignment to such a slot is skipped, and a read sees an empty slot, so `ResourceBar = ref vs-cb[99]` sets `ResourceBar` to `null` unless the line has `unless_null`.
 
 A dynamic slot index is accepted anywhere a pipeline slot is, including `CheckTextureOverride`, `Dump` and expressions:
 
@@ -92,7 +92,7 @@ A `ref` range adds the bind flags of the destination pool's template to the sour
 
 ### Copy Options
 
-Slot ranges accept the same copy types and options as a single-slot copy, such as `copy`, `unless_null`, `no_view_cache`, `raw` or `resolve_msaa`.
+Slot ranges accept the same copy types and options as a single-slot copy, such as `copy`, `unless_null`, `no_view_cache` or `raw`.
 
 * `unless_null` - slots whose source is `null` keep their current binding, and pool elements whose source slot is empty are left untouched, including their [expiration](../pools/declaration.md#element-expiration): a skipped element does not count as updated.
 * `no_view_cache` - views created for the range are released after each run instead of being cached per slot.
@@ -130,5 +130,5 @@ A single pool element, `CheckTextureOverride = PoolFoo[$i]`, works as any custom
 
 ## Examples
 
-* [Slot Range Capture](../examples/slot-range-capture.md) — save, rebind and restore a range of slots through a pool
-* [Slot Scan](../examples/slot-scan.md) — loop over slots with a dynamic slot index
+* [Slot Range Capture](../examples/slot-range-capture.md) - save, rebind and restore a range of slots through a pool
+* [Slot Scan](../examples/slot-scan.md) - loop over slots with a dynamic slot index

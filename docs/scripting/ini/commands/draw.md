@@ -1,6 +1,6 @@
 # Draw and Dispatch
 
-Draw and dispatch commands issue the matching Direct3D call when the command list runs. Each argument is an expression.
+Draw and dispatch commands issue the matching Direct3D call when the command list runs. Each argument is an expression without a comma, because a line is split at every comma, also inside parentheses. Assign a value such as `ResourceFoo->HashRegion(0, 16)` to a variable first.
 
 ```ini
 Draw = 3, 0
@@ -50,7 +50,7 @@ These values are accepted only as the whole value of the key. The game's own dra
 | `DrawIndexed = auto` | `DrawIndexed(count, 0, 0)`, where `count` is the number of indices from the bound offset of the index buffer to its end. Nothing is drawn when `count` is `0`. |
 | `DrawIndexedInstanced = auto` | `DrawIndexedInstanced(count, InstanceCount, 0, 0, FirstInstance)`, where `count` is the number of indices from the bound offset of the index buffer to its end. The instance values come from the running draw call, and one instance is drawn when that call is not instanced. |
 
-When the count cannot be read, or `from_caller` runs with no draw call running, the command issues nothing.
+When the count cannot be read, or `from_caller` or `DrawIndexedInstanced = auto` runs with no draw call running, the command issues nothing.
 
 While hunting hides a selected draw call (`marking_mode = skip`), the draw and dispatch lines that run for that call are skipped too.
 

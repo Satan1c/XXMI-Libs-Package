@@ -6,8 +6,8 @@ These keys are in the `[System]` section.
 
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
-| `screen_width` | integer, 640 to 15360 | `1920` | `1920` | Fallback width for the `window_width` operand. Used when the window, resolution and render target sizes are all unknown. Values outside the range use `1920`. | Yes |
-| `screen_height` | integer, 480 to 8640 | `1080` | `1080` | Fallback height for the `window_height` operand. Used when the window, resolution and render target sizes are all unknown. Values outside the range use `1080`. | Yes |
+| `screen_width` | integer, 640 to 15360 | `1920` | `1920` | Fallback width for the `window_width` operand. Used when the window, resolution and render target widths are all below 640. Values outside the range use `1920`. | Yes |
+| `screen_height` | integer, 480 to 8640 | `1080` | `1080` | Fallback height for the `window_height` operand. Used when the window, resolution and render target heights are all below 480. Values outside the range use `1080`. | Yes |
 | `dll_initialization_delay` | integer, milliseconds | `0` | `0` | Pauses DLL initialization after the target check. | Restart |
 | `config_initialization_delay` | integer, seconds | `0` | `0` | Time after launch before the config is reloaded once by itself. `d3dx.ini` is read at launch in any case. With `skip_early_includes_load` on, the `[Include]` files wait for this reload. `0` reloads at the first frame. A negative value turns this reload off. | Restart |
 | `skip_early_includes_load` | bool | `true` | `1` | When true, `[Include]` files load with the reload that `config_initialization_delay` sets off. When false, or when that delay is negative, they load with the first config load. | Restart |

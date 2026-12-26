@@ -4,7 +4,7 @@ A command is a `key = value` line in a command list section. The key names the c
 
 ## Phases
 
-A key can start with `pre ` or `post ` (case-insensitive, one space) to put the command in one list only. Flow control lines take no prefix:
+In a section that has a post list, a key can start with `pre ` or `post ` (case-insensitive, one space) to put the command in one list only. Flow control lines take no prefix:
 
 ```ini
 pre Draw = 3, 0
@@ -13,7 +13,7 @@ post Run = CustomShaderFoo
 
 Without a prefix, a command goes to its default list when it has one:
 
-- Pre list: the draw and dispatch commands, `analyse_options`, `Dump`, `Store`, `store_async`, `Clear`, `reset_per_frame_limits`, `Preset`, `exclude_preset`, resource copies and binds (`Target = Source`), assignments to variables, IniParams and pools (`$x = 1`, `x0 = 1`), `local`, `Run = CustomShaderFoo`, `handling = skip`, `Play`, `Stop`, assignments to sound properties such as `SoundFoo->Volume = 0.5`, and the `SnapshotInitialTextures`, `RestoreInitialTextures` and `special = draw_3dmigoto_overlay` values.
+- Pre list: the draw and dispatch commands, `analyse_options`, `Dump`, `Store`, `store_async`, `Clear`, `reset_per_frame_limits`, `Preset`, `exclude_preset`, resource copies and binds (`Target = Source`), filter references (`FilterFoo = ref FilterBar`), input layout lines (`vb0->ElementFormat(...) = ...`), assignments to variables, IniParams and pools (`$x = 1`, `x0 = 1`), `local`, `Run = CustomShaderFoo`, `handling = skip`, `Play`, `Stop`, assignments to sound properties such as `SoundFoo->Volume = 0.5`, and the `SnapshotInitialTextures`, `RestoreInitialTextures` and `special = draw_3dmigoto_overlay` values.
 - Both lists: `if`, `elif`, `else` and `endif`, `CheckTextureOverride`, `Run = CommandListFoo`, `CommandListFoo = ...` and `handling = abort`. "Both" means the pre and post lists when the section has a post list, and the pre list otherwise.
 
 ## Commands

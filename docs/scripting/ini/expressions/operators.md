@@ -93,4 +93,4 @@ x0 |= 4
 
 Supported operators: `+=`, `-=`, `*=`, `/=`, `//=`, `%=`, `**=`, `<<=`, `>>=`, `&=`, `|=`, `^=`, `&&=` and `||=`.
 
-The right-hand side is evaluated as a whole before the operator is applied. The target can be an INI variable, a pool variable or an IniParam, and the `pre` and `post` [prefixes](../commands/README.md#phases) are accepted. `local` cannot be combined with a compound operator: declare the variable first.
+The right-hand side is evaluated as a whole before the operator is applied. The target can be an INI variable, a pool variable, an IniParam or the `Speed` or `Volume` of a sound, and the `pre` and `post` [prefixes](../commands/README.md#phases) are accepted. `local` cannot be combined with a compound operator: declare the variable first.

@@ -51,7 +51,7 @@ The hashes, the slot, the index and the stride are placeholders. Replace them wi
 * The third argument of `Store` is the index of a 32-bit value, not a byte offset. Index `4` is the fifth value, which starts at byte 16.
 * The index counts from the start of the whole buffer, not from the window that the game bound. [`vs-cb1->Offset`](../resources/resource-metadata.md#offset) is the start of the window in bytes, so `vs-cb1->Offset / 4` turns it into an index. The offset is `0` when the game binds the whole buffer.
 * The value is read as a `float`. An integer in the buffer comes back as its raw bit pattern, not as its number, so use `Store` for values that are floats.
-* An index past the end of the buffer or a failed readback stores `0`.
+* An index past the end of the buffer or a failed readback stores `0`. If nothing is bound in the slot, the variable keeps its value.
 * To read several neighbouring values, store them into a [pool range](../pools/variables.md#variable-ranges) with one line. It waits for the GPU once, not once per value.
 * `FRAME_NUMBER % 30 == 0` limits the readback to one frame in 30. `$distance` keeps its value between reads. Every matching draw in that frame does its own readback.
 * The `if` block picks the vertex buffer, and the `post` line binds the game's buffer again after the draw.
@@ -136,13 +136,13 @@ Store = $height, ResourceResult, 0
 Store = $width, ResourceResult, 1
 ```
 
-`measure.hlsl` stands for your own compute shader. Each `Store` is a separate readback and a separate stall, also when both read the same buffer. `Store = $PoolSize[0:1], ResourceResult, 0` reads both values with one stall. Read only the values you need, and run `CommandListMeasure` rarely. To read such a result every frame, use [`store_async`](../commands/state.md#store_async).
+`measure.hlsl` stands for your own compute shader. Each `Store` is a separate readback and a separate stall, also when both read the same buffer. With a `[PoolSize]` section that sets `pool_size = 2`, `Store = $PoolSize[0:1], ResourceResult, 0` reads both values with one stall. Read only the values you need, and run `CommandListMeasure` rarely. To read such a result every frame, use [`store_async`](../commands/state.md#store_async).
 
 ## Alternatives
 
 Before you use `Store`, check whether the decision can be made without a readback:
 
-* [Resource metadata](../resources/resource-metadata.md) such as `->Size`, `->Stride`, `->Format` or the `@` identity takes nanoseconds, and often separates the same cases.
+* [Resource metadata](../resources/resource-metadata.md) such as `->Size`, `->Stride`, `->Format` or the `@` identity does not read from the GPU, and often separates the same cases.
 * A custom shader can branch on the value itself, so the choice is made on the GPU.
 * [`->HashRegion`](../resources/resource-metadata.md#hashregionbyte_offset-byte_size) tells whether data changed, for the buffer types listed in `cache_resource_data`. It does not stall while a copy is held.
 

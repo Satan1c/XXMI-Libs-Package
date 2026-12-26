@@ -47,7 +47,7 @@ The expression syntax is described in [Expressions](../expressions/README.md).
 
 An `[Include...]` section lists more files to read. The keys are described in [Configuration](../../../common/configuration.md). Each file is read once, also when both `include` and `include_recursive` find it. An `include` or `include_recursive` line that names the same path a second time logs a `File included multiple times` warning.
 
-Files are read in this order: `d3dx.ini`, the files of its `[Include...]` sections in section name order, the files that those files include, and the `user_config` file last. With `skip_early_includes_load` on (the default), only `d3dx.ini` is read at launch. The other files are read at the first reload. See [System settings](../../../common/settings/system.md).
+Files are read in this order: `d3dx.ini`, the files of its `[Include...]` sections in section name order, the files that those files include, and the `user_config` file last. With `skip_early_includes_load` on (the default), only `d3dx.ini` is read at launch. The other files are read at the first reload. A negative `config_initialization_delay` turns that reload off, and included files are then read at launch. See [System settings](../../../common/settings/system.md).
 
 ## Namespaces
 

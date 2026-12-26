@@ -55,7 +55,7 @@ These are held:
 - The `[Constants]`, `[Present]` and `[Clear...]` sections, separately for each INI namespace.
 
 A held section skips all of its commands, including `handling = skip` and both its `pre` and `post` commands.
-The `[Key]` and `[Preset]` command lists are not held.
+`[Key]` and `[Preset]` sections are not held, but a `[CommandList]` that they run is.
 A held `[Constants]` section runs once after its files finish.
 
 `CheckTextureOverride` does not hold the calling section.
@@ -72,7 +72,7 @@ A shader found in the cache is patched at once on the render thread.
 A shader is queued when a draw or dispatch first uses it.
 Until the result is applied:
 
-- The game draws with the original shader. The wait has no time limit.
+- The game draws with the original shader. After a config reload, it draws with the patched shader from before the reload. The wait has no time limit.
 - The command lists and `filter_index` of the `[ShaderRegex]` sections with patterns for its shader model are not active. The same goes for a section without patterns whose name sorts after one with patterns.
 
 A finished result is applied on a later draw or dispatch that uses the shader.
