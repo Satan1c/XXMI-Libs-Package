@@ -38,9 +38,10 @@ void CompileIniProgram(const wchar_t *section, IniSectionVector &lines, ScriptPr
 namespace xxmi {
 
 // Processes [Include] sections in order, including sections introduced by each newly loaded file.
+// include_recursive passes every file it finds to load_file, which skips the ones already loaded.
 void ParseIncludedIniFiles(IniSections &sections,
 		const std::function<void(const std::wstring &)> &include_file,
-		const std::function<void(const std::wstring &)> &include_recursive,
+		const std::function<void(const std::wstring &, const std::function<void(const std::wstring &)> &load_file)> &include_recursive,
 		void (*log_info)(const std::wstring &), void (*warn)(const std::wstring &));
 
 // Directory entries are ordered case-insensitively, with INIs processed before subdirectories.

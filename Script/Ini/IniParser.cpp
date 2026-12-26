@@ -296,7 +296,7 @@ struct DuplicateKeyWhitelist {
 
 static const DuplicateKeyWhitelist duplicate_key_whitelist[] = {
 	{ L"key", false, { L"key", L"back", nullptr } },
-	{ L"include", true, { nullptr } },
+	{ L"include", false, { nullptr } },
 };
 
 bool whitelisted_duplicate_key(const wchar_t *section, const wchar_t *key)

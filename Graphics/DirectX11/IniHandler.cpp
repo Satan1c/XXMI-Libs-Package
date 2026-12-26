@@ -258,22 +258,21 @@ static bool ReadIncludeDirectory(const wchar_t *migoto_path, const wstring &rel_
 				LogDebug("    Not a directory or ini file: \"%S\"\n", filename);
 		});
 	if (!found)
-		LogInfo("    Recursive include path \"%S\" not found\n", search_path.c_str());
+		IniWarningW(L"Recursive include path \"%ls%ls\" not found\n", migoto_path, rel_path.c_str());
 
 	return found;
 }
 
 static void ParseIniFilesRecursive(const wchar_t *migoto_path, const wstring &rel_path, vector<pcre2_code*> &exclude,
-		AccumulatedPhaseTimer &walk_timer)
+		AccumulatedPhaseTimer &walk_timer, const std::function<void(const wstring &)> &load_file)
 {
 	xxmi::WalkIncludedIniFiles(rel_path,
 		[&](const wstring &path, xxmi::IniDirectoryEntries &entries) {
 			return ReadIncludeDirectory(migoto_path, path, exclude, walk_timer, entries);
 		},
 		[&](const wstring &ini_namespace) {
-			const wstring ini_path = wstring(migoto_path) + ini_namespace;
-			LogInfo("    Processing \"%S\"\n", ini_path.c_str());
-			ParseNamespacedIniFile(ini_path.c_str(), &ini_namespace);
+			LogInfo("    Processing \"%S%S\"\n", migoto_path, ini_namespace.c_str());
+			load_file(ini_namespace);
 		});
 }
 
@@ -325,8 +324,8 @@ void ParseIncludedIniFiles()
 			const wstring ini_path = wstring(migoto_path) + rel_path;
 			ParseNamespacedIniFile(ini_path.c_str(), &rel_path);
 		},
-		[&](const wstring &rel_path) {
-			ParseIniFilesRecursive(migoto_path.c_str(), rel_path, exclude, walk_timer);
+		[&](const wstring &rel_path, const std::function<void(const wstring &)> &load_file) {
+			ParseIniFilesRecursive(migoto_path.c_str(), rel_path, exclude, walk_timer, load_file);
 		},
 		[](const wstring &message) { LogInfo("%S", message.c_str()); }, WarnIniParser);
 
