@@ -3,6 +3,7 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 
 #include <D3Dcompiler.h>
+#include <algorithm>
 #include <optional>
 #include <span>
 
@@ -898,6 +899,16 @@ bool xxmi::d3d11::D3D11Device::NeedOriginalShader(const UINT64 hash)
 	return false;
 }
 
+static void ReleaseReloadInfo(const OriginalShaderInfo &info)
+{
+	if (info.replacement)
+		info.replacement->Release();
+	if (info.byteCode)
+		info.byteCode->Release();
+	if (info.linkage)
+		info.linkage->Release();
+}
+
 // This function ensures that a shader handle is expunged from all our shader maps.
 // Ideally we would call this when the shader is released,
 // but since we don't wrap or hook that call we can't do that. Instead,
@@ -931,12 +942,7 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 		const ShaderReloadMap::iterator i = lookup_reloaded_shader(handle);
 		if (i != G->shaders_d3d11.mReloadedShaders.end()) {
 			LogInfo("Shader handle %p reused, found in mReloadedShaders\n", handle);
-			if (i->second.replacement)
-				i->second.replacement->Release();
-			if (i->second.byteCode)
-				i->second.byteCode->Release();
-			if (i->second.linkage)
-				i->second.linkage->Release();
+			ReleaseReloadInfo(i->second);
 			G->shaders_d3d11.mReloadedShaders.erase(i);
 		}
 	}
@@ -951,6 +957,47 @@ void CleanupShaderMaps(ID3D11DeviceChild *handle)
 	}
 
 	LeaveCriticalSection(&G->locks.mCriticalSection);
+}
+
+// GetDevice() may return the device under ReShade's, so its pointer cannot be compared with the wrapped one.
+// The private data that names the wrapper is the same on both.
+static bool IsWrappedBy(ID3D11DeviceChild *child, const xxmi::d3d11::D3D11Device *wrapper)
+{
+	Microsoft::WRL::ComPtr<ID3D11Device> device;
+	child->GetDevice(device.GetAddressOf());
+
+	xxmi::d3d11::D3D11Device *owner = nullptr;
+	UINT size = sizeof(owner);
+
+	return SUCCEEDED(device->GetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), &size, &owner))
+		&& size == sizeof(owner) && owner == wrapper;
+}
+
+DeviceShaders TakeDeviceShaders(const xxmi::d3d11::D3D11Device *wrapper)
+{
+	const auto belongs = [wrapper](ID3D11DeviceChild *child) { return IsWrappedBy(child, wrapper); };
+
+	DeviceShaders taken = xxmi::core::TakeDeviceShaders(
+			G->shaders_d3d11.mOriginalShaders, G->shaders_d3d11.mReloadedShaders, belongs);
+
+	auto &retired = G->shaders_d3d11.retired_regex_patches;
+	const auto first = std::partition(retired.begin(), retired.end(),
+			[&belongs](const auto &patch) { return !belongs(patch.Get()); });
+
+	for (auto patch = first; patch != retired.end(); ++patch)
+		taken.shaders.push_back(patch->Detach());
+	retired.erase(first, retired.end());
+
+	return taken;
+}
+
+void ReleaseDeviceShaders(const DeviceShaders taken)
+{
+	for (const OriginalShaderInfo &info : taken.reload_infos)
+		ReleaseReloadInfo(info);
+
+	for (ID3D11DeviceChild *shader : taken.shaders)
+		shader->Release();
 }
 
 // Keep the original shader around if it may be needed by a filter in a [ShaderOverride] section,

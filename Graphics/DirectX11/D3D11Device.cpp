@@ -383,6 +383,7 @@ ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::Release()
 
 	HRESULT unregister_hr = S_OK;
 	bool unregister_attempted = false;
+	DeviceShaders shaders;
 
 	{
 		CriticalSectionGuard(&G->locks.mCriticalSection);
@@ -398,6 +399,9 @@ ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::Release()
 				size == sizeof(registered) &&
 				registered == this)
 			{
+				// The registration identifies the device's shaders, so take them before it goes:
+				shaders = TakeDeviceShaders(this);
+
 				unregister_attempted = true;
 				unregister_hr = orig->SetPrivateData(__uuidof(xxmi::d3d11::D3D11Device), 0, nullptr);
 			}
@@ -418,6 +422,8 @@ ULONG STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::Release()
 		//LogDebug("[D3D11Device]: Release(%p) -> ref=%ld ref_orig=%lu (this=%p@%p)\n", wrapper, ref, ref_orig, wrapper, orig);
 		return static_cast<ULONG>(ref);
 	}
+
+	ReleaseDeviceShaders(std::move(shaders));
 
 	// The destructor may release the immediate context wrapper.
 	delete this;
