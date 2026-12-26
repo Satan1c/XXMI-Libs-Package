@@ -122,15 +122,38 @@ void ClearInputActions()
 	actions.clear();
 }
 
+static int key_command_depth = 0;
+
+KeyCommandScope::KeyCommandScope()
+{
+	key_command_depth++;
+}
+
+KeyCommandScope::~KeyCommandScope()
+{
+	key_command_depth--;
+}
+
+// Commands whose post list still waits hold their keys only after a nested dispatch:
+// two keys of one section pressed in the same frame both start them in that frame.
+static bool CommandsHoldKeys(InputListener &owner)
+{
+	const bool running = owner.command_run.use_count() > 1;
+	owner.nested_dispatch = running && (owner.nested_dispatch || key_command_depth > 0);
+
+	return owner.nested_dispatch;
+}
+
 // A listener can dispatch input again: a long dump does, so that a key can abort it.
-// Every key with the commands that did so is left out until they return, or they would run themselves without end.
+// Keys whose own commands still run are left out, or those would run themselves without end.
 static bool DispatchOutsideItself(InputAction *action)
 {
-	const InputListener &owner = action->listener->CommandOwner();
-	if (owner.command_run.use_count() > 1)
+	InputListener &owner = action->listener->CommandOwner();
+	if (CommandsHoldKeys(owner))
 		return false;
 
 	const CommandRun run = owner.command_run;
+	const KeyCommandScope scope;
 
 	return action->Dispatch();
 }

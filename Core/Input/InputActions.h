@@ -61,6 +61,23 @@ public:
 
 	// The commands of this owner run while anything else holds a copy.
 	const CommandRun command_run = std::make_shared<char>();
+
+	// Set once input is dispatched inside the commands of a key while those of this owner run.
+	bool nested_dispatch = false;
+};
+
+}
+
+namespace xxmi {
+
+// Marks the input dispatched in its lifetime as nested in the commands of a key.
+class KeyCommandScope {
+public:
+	KeyCommandScope();
+	~KeyCommandScope();
+
+	KeyCommandScope(const KeyCommandScope &) = delete;
+	KeyCommandScope &operator=(const KeyCommandScope &) = delete;
 };
 
 }

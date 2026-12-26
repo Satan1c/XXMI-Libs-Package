@@ -167,7 +167,8 @@ public:
 		 ScriptProgram activate_command_list, ScriptProgram deactivate_command_list);
 
 	// Returns false when the condition blocks the activation.
-	bool Activate(bool override_has_deactivate_condition);
+	// Without a deactivate condition the run lasts until the post list has run.
+	bool Activate(bool override_has_deactivate_condition, const CommandRun &run = nullptr);
 	void Deactivate();
 	void Toggle();
 	bool MatchesCurrent();
@@ -183,6 +184,7 @@ private:
 struct PendingPostRun {
 	ScriptProgram *program;
 	PreSkips *pre_skips;
+	CommandRun run;
 };
 
 // The post lists of type=activate / cycle overrides,

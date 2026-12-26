@@ -68,7 +68,7 @@ bool Override::MatchesCurrent()
 	return true;
 }
 
-bool Override::Activate(const bool override_has_deactivate_condition)
+bool Override::Activate(const bool override_has_deactivate_condition, const CommandRun &run)
 {
 	if (ConditionBlocks()) {
 		LogInfoMessage("Skipping override activation: condition not met\n");
@@ -95,7 +95,7 @@ bool Override::Activate(const bool override_has_deactivate_condition)
 		// type=activate or type=cycle that don't have an explicit deactivate.
 		// We run their post lists after the upcoming UpdateTransitions(),
 		// so that they can see the newly set values
-		pending_post_command_lists.push_back({&deactivate_command_list, &pre_skips});
+		pending_post_command_lists.push_back({&deactivate_command_list, &pre_skips, run});
 	}
 
 	return true;
@@ -378,6 +378,19 @@ static void update_var_transitions(std::map<ScriptVariable*, OverrideTransitionP
 	LogDebugMessage("\n");
 }
 
+static void run_pending_post_lists()
+{
+	const KeyCommandScope scope;
+
+	auto runs = std::exchange(pending_post_command_lists, {});
+	for (PendingPostRun &pending : runs) {
+		// Ends with this list, not with the last one:
+		const PendingPostRun run = std::move(pending);
+
+		RunOverrideProgram(*run.program, true, *run.pre_skips);
+	}
+}
+
 void OverrideTransition::UpdateTransitions()
 {
 	const std::uint64_t now = MonotonicMs();
@@ -390,9 +403,7 @@ void OverrideTransition::UpdateTransitions()
 
 	// Run any post command lists from type=activate / cycle now,
 	// so that they can see the first frame of the updated value:
-	const auto runs = std::exchange(pending_post_command_lists, {});
-	for (const auto &run : runs)
-		RunOverrideProgram(*run.program, true, *run.pre_skips);
+	run_pending_post_lists();
 
 	// A post list that dumps dispatches input, which can activate more keys.
 	// Their post lists cannot wait for the next frame: a config reload before it frees the keys.
@@ -415,7 +426,7 @@ void KeyOverride::DownEvent()
 	if (type == KeyOverrideType::TOGGLE)
 		return Toggle();
 
-	Activate(type == KeyOverrideType::HOLD && !active);
+	Activate(type == KeyOverrideType::HOLD && !active, command_run);
 }
 
 void KeyOverride::UpEvent()
@@ -474,7 +485,7 @@ void KeyOverrideCycle::Step(const int direction)
 		if (preset.is_conditional && preset.condition.get() == blocked_by)
 			continue;
 
-		if (preset.Activate(false)) {
+		if (preset.Activate(false, command_run)) {
 			current = next;
 			return;
 		}
