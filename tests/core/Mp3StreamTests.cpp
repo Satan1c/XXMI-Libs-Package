@@ -37,7 +37,7 @@ static constexpr size_t max_seek_bytes = 4 * mp3_buffer_bytes;
 // The ID3v1 and APE tags at the end and the ID3v2 header at the start.
 static constexpr size_t mp3_tag_probe_bytes = 3 + 32 + 10;
 
-static const std::string no_mp3_audio = "it holds no MP3 audio - convert it to MP3 or WAV";
+static const std::string no_mp3_audio = "it holds no MP3 audio";
 static const std::string format_change =
 	"its MP3 format changes part way, which cannot be streamed - convert it to one sample rate and channel count";
 
@@ -843,7 +843,7 @@ static void test_files_without_audio_are_refused()
 {
 	EXPECT_EQ(mp3_failure({}), no_mp3_audio);
 	EXPECT_EQ(mp3_failure(Bytes(5, 0xff)), no_mp3_audio);
-	EXPECT_EQ(mp3_failure(Bytes(100000, 0)), no_mp3_audio);
+	EXPECT_EQ(mp3_failure(Bytes(100000, 0)), no_mp3_audio + " - convert it to MP3 or WAV");
 	EXPECT_EQ(mp3_failure({'O', 'g', 'g', 'S', 0, 0, 0, 0}), "it holds no MP3 audio, it looks like an Ogg - convert it to MP3 or WAV");
 
 	// An ID3v2 tag that claims 256 MB.

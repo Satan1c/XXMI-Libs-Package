@@ -94,12 +94,16 @@ struct Mp3DecoderDeleter {
 using Mp3Decoder = std::unique_ptr<drmp3, Mp3DecoderDeleter>;
 
 // What a file named .mp3 is instead, if that can be told, and what to do about it.
+// Nothing for an empty or damaged MP3, which converting would not repair.
 std::string describe_other_format(ByteSource &bytes)
 {
 	std::vector<uint8_t> head(riff_header_size);
 	head.resize(bytes.ReadAt(0, head.data(), head.size()));
 
-	return (LooksLikeMp3(head) ? "" : narrow_low_bytes(DescribeDisguise(head))) + convert_to_streamed_hint;
+	if (head.empty() || LooksLikeMp3(head))
+		return "";
+
+	return narrow_low_bytes(DescribeDisguise(head)) + convert_to_streamed_hint;
 }
 
 Mp3Decoder open_mp3_decoder(Mp3Input &input)
