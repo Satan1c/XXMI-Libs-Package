@@ -1,5 +1,4 @@
 #include "Core/Runtime/ScriptRuntime.h"
-#include "Core/SourceChain.h"
 
 namespace xxmi {
 
@@ -87,9 +86,13 @@ bool ScriptProgram::SetSourceCommandList(ScriptProgram* src)
 		return true;
 	}
 
-	if (core::SourceChainReaches(src, this, &ScriptProgram::source_command_list))
-		return false;
+	// Prevent a loop, which would never resolve.
+	for (const ScriptProgram* link = src; link; link = link->source_command_list) {
+		if (link == this)
+			return false;
+	}
 
+	// Not the root: a later change of src must reach this list too.
 	source_command_list = src;
 	return true;
 }

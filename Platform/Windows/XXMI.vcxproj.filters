@@ -826,9 +826,6 @@
     <ClInclude Include="..\..\Core\SlotMatch.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Core\SourceChain.h">
-      <Filter>Core</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Core\Sound\SoundStatus.h">
       <Filter>Core</Filter>
     </ClInclude>
