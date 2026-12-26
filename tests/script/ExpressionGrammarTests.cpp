@@ -218,6 +218,7 @@ static void test_keyword_whole_token()
 	state.timing.gFrameTime = 9;
 
 	EXPECT_TRUE(value_of(L"time") == 5.0f);
+	EXPECT_TRUE(value_of(L"frame_time") == 9.0f);
 	EXPECT_TRUE(parse(L"tim").node == nullptr);
 	EXPECT_TRUE(parse(L"timer").node == nullptr);
 	EXPECT_TRUE(parse(L"frame_").node == nullptr);

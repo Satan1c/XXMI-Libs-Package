@@ -243,14 +243,7 @@ void xxmi::d3d11::D3D11SwapChain::RunFrameActions()
 	if (!shader_regex_cache_flush())
 		LogWarning("ShaderRegexCache: per-frame flush FAILED\n");
 
-	const uint64_t system_tick_count = GetSystemTicks();
-
-	G->timing.gFrameTime = (system_tick_count - G->timing.gSystemTickCount) / 1'000'000.0f;
-	G->timing.gTime = (system_tick_count - G->timing.ticks_at_launch) / 1'000'000.0f;
-
-	G->timing.gSystemTickCount = system_tick_count;
-
-	G->timing.gFPSCounter.Update(system_tick_count);
+	G->timing.StartFrame(GetSystemTicks());
 
 	// Run the command list here, before drawing the overlay so that a
 	// custom shader on the present call won't remove the overlay. Also,

@@ -147,7 +147,6 @@ public:
 	[[nodiscard]] bool allowed_outside_command_list() const override
 	{
 		switch (kind) {
-		case CoreValue::FrameTime:
 		case CoreValue::Fps:
 		case CoreValue::FrameAnalysis:
 			return false;
