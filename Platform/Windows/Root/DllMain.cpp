@@ -5,6 +5,7 @@
 #include <delayimp.h> // Delay-load helpers
 #include "Common/util_min.h"
 #include "Core/Logging/log.h"
+#include "Core/Text.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/IniHandler.h"
 #include "Graphics/DirectX11/Commands/D3D11Operands.h"
@@ -69,6 +70,11 @@ static bool path_equal(const std::filesystem::path& a, const std::filesystem::pa
 	return i == lhs.end() && j == rhs.end();
 }
 
+static std::filesystem::path path_from_setting(const std::string_view setting)
+{
+	return std::u8string_view(reinterpret_cast<const char8_t *>(setting.data()), setting.size());
+}
+
 bool matches_exe_name(
 	const std::optional<std::string_view>& setting,
 	const std::filesystem::path& exe_basename)
@@ -76,15 +82,32 @@ bool matches_exe_name(
 	if (!setting || setting->empty())
 		return false;
 
-	const auto name = std::filesystem::path(std::u8string_view(
-		reinterpret_cast<const char8_t *>(setting->data()), setting->size()
-	));
+	const auto name = path_from_setting(*setting);
 
 	// Settings must contain filenames, not paths.
 	if (name.has_root_path() || name.has_parent_path())
 		return false;
 
 	return path_component_equal(exe_basename, name);
+}
+
+// If we are loading into an application with a generic name like "game.exe",
+// we may want to check part of the directory structure as well.
+// So we do the comparison using the end of the full executable path.
+static bool exe_path_ends_with(const std::wstring_view target)
+{
+	const auto exe_end = xxmi::path_end_for(gExePath.native(), target);
+
+	return exe_end && CompareStringOrdinal(
+		exe_end->data(), static_cast<int>(exe_end->size()),
+		target.data(), static_cast<int>(target.size()), TRUE) == CSTR_EQUAL;
+}
+
+static bool is_configured_target()
+{
+	const auto target = gConfig.get("Loader", "target");
+
+	return target && exe_path_ends_with(path_from_setting(*target).native());
 }
 
 static bool verify_intended_target()
@@ -100,7 +123,7 @@ static bool verify_intended_target()
 		return true;
 
 	// Allow DLL loading into the configured target process.
-	if (matches_exe_name(gConfig.get("Loader", "target"), exe_basename))
+	if (is_configured_target())
 		return true;
 
 	return false;
@@ -117,9 +140,7 @@ static bool verify_intended_target()
 // We just will skip wrapping/hooking the device/context or intercepting the swap chain.
 static bool verify_intended_target_late()
 {
-	wchar_t exe_path[MAX_PATH];
 	wchar_t target[MAX_PATH];
-	size_t target_len, exe_len;
 
 	if (!GetIniBool(L"Loader", L"check_target_even_without_loader", false, nullptr))
 		return true;
@@ -127,24 +148,7 @@ static bool verify_intended_target_late()
 	if (GetIniString(L"Loader", L"Target", nullptr, target, MAX_PATH) == 0)
 		return true;
 
-	if (!GetModuleFileName(nullptr, exe_path, MAX_PATH))
-		return false;
-
-	// If we are loading into an application with a generic name like "game.exe",
-	// we may want to check part of the directory structure as well.
-	// So we will do the comparison using the end of the full executable path.
-	target_len = wcslen(target);
-	exe_len = wcslen(exe_path);
-	if (exe_len < target_len)
-		return false;
-
-	// Unless we are matching a full path,
-	// we do expect the match be immediately following a directory separator,
-	// even if this was not explicitly stated in the target string:
-	if (target[0] != L'\\' && exe_len > target_len && exe_path[exe_len - target_len - 1] != L'\\')
-		return false;
-
-	return !_wcsicmp(exe_path + exe_len - target_len, target);
+	return exe_path_ends_with(target);
 }
 
 static void initialize_once(const char *image_name)
@@ -438,10 +442,8 @@ static void PinDllForTargetProcess()
     if (InterlockedCompareExchange(&g_module_pin_state, 0, 0) != 0)
         return;
 
-    const auto exe_basename = gExePath.filename();
-
     // Only pin the DLL in the intended game process.
-    if (!matches_exe_name(gConfig.get("Loader", "target"), exe_basename))
+    if (!is_configured_target())
     {
         InterlockedCompareExchange(&g_module_pin_state, -1, 0);
         return;
