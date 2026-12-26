@@ -262,6 +262,8 @@ static void TestSoundPlayOptions()
 	Add(L"SoundOverlap", L"stream", L"0");
 	Add(L"SoundBoth", L"stream", L"true");
 	Add(L"SoundBoth", L"overlap", L"true");
+	Add(L"SoundLoopOverlap", L"loop", L"1");
+	Add(L"SoundLoopOverlap", L"overlap", L"1");
 
 	const SoundPlayOptions plain = ParseSoundPlayOptions(L"SoundPlain", Record);
 	EXPECT_FALSE(plain.loop);
@@ -284,6 +286,14 @@ static void TestSoundPlayOptions()
 	EXPECT_FALSE(both.overlap);
 	EXPECT_TRUE(both.stream);
 	EXPECT_TRUE(HasEvent(warning));
+
+	const std::wstring loop_warning = L"An overlapping sound plays once, so loop is ignored\n - [SoundLoopOverlap]\n";
+	EXPECT_FALSE(HasEvent(loop_warning));
+
+	const SoundPlayOptions loop_overlap = ParseSoundPlayOptions(L"SoundLoopOverlap", Record);
+	EXPECT_FALSE(loop_overlap.loop);
+	EXPECT_TRUE(loop_overlap.overlap);
+	EXPECT_TRUE(HasEvent(loop_warning));
 }
 
 int main()

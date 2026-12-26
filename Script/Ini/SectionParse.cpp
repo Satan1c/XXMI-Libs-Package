@@ -508,6 +508,11 @@ SoundPlayOptions ParseSoundPlayOptions(const wchar_t *section_name, void (*warn)
 		options.overlap = false;
 	}
 
+	if (options.loop && options.overlap) {
+		warn(L"An overlapping sound plays once, so loop is ignored\n - [" + std::wstring(section_name) + L"]\n");
+		options.loop = false;
+	}
+
 	return options;
 }
 
