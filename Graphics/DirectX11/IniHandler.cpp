@@ -401,8 +401,6 @@ static void warn_of_conflicting_d3dx(const wchar_t *dll_ini_path)
 
 void LoadConfigFile()
 {
-	wchar_t setting[MAX_PATH];
-
 	reload_sub_timers = ReloadSubPhaseTimers();
 
 	setlocale(LC_CTYPE, "en_US.UTF-8");
@@ -539,8 +537,7 @@ void LoadConfigFile()
 	// Automatic section
 	LoadDecompilerGlobals();
 
-	if (GetIniString(L"System", L"additional_foreground_window", nullptr, setting, MAX_PATH))
-		input_settings.additional_foreground_window_title = setting;
+	GetIniString(L"System", L"additional_foreground_window", nullptr, &input_settings.additional_foreground_window_title);
 
 	// [Hunting]
 	ParseHuntingSection();

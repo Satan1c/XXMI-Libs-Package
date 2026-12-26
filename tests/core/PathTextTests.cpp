@@ -58,6 +58,12 @@ int main()
 		EXPECT_TRUE(conflicting_shader_paths(L"fixes\\1234-vs").empty());
 	}
 
+	// Empty names are dropped, whichever separators surround them:
+	EXPECT_EQ(split_name_list("A B"), (std::vector<std::string>{ "A", "B" }));
+	EXPECT_EQ(split_name_list(" a,b \tc,, d "), (std::vector<std::string>{ "a", "b", "c", "d" }));
+	EXPECT_TRUE(split_name_list(", ,").empty());
+	EXPECT_TRUE(split_name_list("").empty());
+
 	// One character is kept for the terminator:
 	EXPECT_EQ(fits_path_buffer(259, 260), true);
 	EXPECT_EQ(fits_path_buffer(260, 260), false);
