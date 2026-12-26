@@ -1448,7 +1448,7 @@ void CustomResourcePool::RecordStaticAccess(size_t pool_index, bool is_assignmen
 {
 	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
 
-	// No forward to source_pool: the command holds an element of this pool.
+	// No forward to source_pool: a command that follows it looks the element up there instead.
 	slots.Locked([&](auto& tables) {
 		if (!tables.index.RecordStaticAccess(pool_index, is_assignment, env))
 			return;

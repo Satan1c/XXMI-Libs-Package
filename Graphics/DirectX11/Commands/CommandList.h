@@ -870,12 +870,14 @@ private:
 
 	void StoreInCustomResource(CommandListState *state, const ResourceCopyInfo &binding);
 	void RecordStaticPoolAccess(const CommandListState *state, bool is_assignment, PoolElement::Type accessed_type) const;
+	bool FollowsPoolReference() const;
 
 	CustomResource* MatchPoolResource(CommandListState* state);
 
 	CustomResource* static_custom_resource = nullptr;  // Read access should go via GetCustomResource
 	CommandListVariable* static_pool_variable = nullptr;
 	size_t static_pool_slot = SIZE_MAX;  // Element of custom_resource_pool that either of them belongs to
+	float static_pool_index = 0.0f;  // The index as written, which a referenced pool wraps by its own size
 };
 
 // Buffer types that region hashes and store read from the data cache, collected while the command lists are parsed.
