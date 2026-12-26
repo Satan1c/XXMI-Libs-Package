@@ -248,7 +248,7 @@ void ParseKeyOverrideCycleSection(KeyOverrideCycle &cycle, const LPCWSTR section
 	wchar_t buf[8];
 	OverrideParams params;
 	OverrideVars vars;
-	bool is_conditional;
+	bool is_conditional = false;
 	xxmi::ExpressionNodePtr condition_expression;
 	IniSectionVector *section_vec = nullptr;
 	IniSectionVector::iterator entry;
@@ -298,7 +298,8 @@ void ParseKeyOverrideCycleSection(KeyOverrideCycle &cycle, const LPCWSTR section
 		not_done = release_transition.next() || not_done;
 		not_done = transition_type.next() || not_done;
 		not_done = release_transition_type.next() || not_done;
-		not_done = condition.next() || not_done;
+		const bool new_condition = condition.next();
+		not_done = new_condition || not_done;
 		not_done = run.next() || not_done;
 
 		if (!not_done)
@@ -323,7 +324,10 @@ void ParseKeyOverrideCycleSection(KeyOverrideCycle &cycle, const LPCWSTR section
 			}
 		}
 
-		is_conditional = condition.as_expression(section, &condition_expression);
+		// The last condition repeats for the values after it.
+		// They share its expression, which tells the cycle that it is one condition:
+		if (new_condition)
+			is_conditional = condition.as_expression(section, &condition_expression);
 
 		// New for each value, or a value would also run the lists of the values before it:
 		CommandList activate_command_list, deactivate_command_list;

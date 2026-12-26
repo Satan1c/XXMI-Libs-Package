@@ -231,7 +231,8 @@ public:
 	void UpdateCurrent();
 
 private:
-	void MoveTo(int next);
+	// Moves to the nearest value in the direction (1 or -1) whose condition is true, if there is one.
+	void Step(int direction);
 
 	std::vector<KeyOverride> presets;
 	int current = -1;

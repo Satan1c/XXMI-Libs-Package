@@ -443,42 +443,49 @@ void KeyOverrideCycle::UpdateCurrent()
 	}
 }
 
-void KeyOverrideCycle::MoveTo(const int next)
+void KeyOverrideCycle::Step(const int direction)
 {
-	if (presets[next].Activate(false))
-		current = next;
+	if (presets.empty())
+		return;
+
+	if (smart)
+		UpdateCurrent();
+
+	const int count = static_cast<int>(presets.size());
+	int next = current == -1 && direction < 0 ? count : current;
+	const ExpressionNode *blocked_by = nullptr;
+
+	for (int tried = 0; tried < count; tried++) {
+		next += direction;
+		if (wrap)
+			next = (next + count) % count;
+		else if (next < 0 || next >= count)
+			return;
+
+		KeyOverride &preset = presets[next];
+
+		// Values that share a condition get one answer per press:
+		// asking again could pass one with random() in it.
+		if (preset.is_conditional && preset.condition.get() == blocked_by)
+			continue;
+
+		if (preset.Activate(false)) {
+			current = next;
+			return;
+		}
+
+		blocked_by = preset.condition.get();
+	}
 }
 
 void KeyOverrideCycle::DownEvent()
 {
-	if (presets.empty())
-		return;
-
-	if (smart)
-		UpdateCurrent();
-
-	if (current == -1)
-		MoveTo(0);
-	else if (wrap)
-		MoveTo(static_cast<int>((current + 1) % presets.size()));
-	else if (static_cast<unsigned>(current) < presets.size() - 1)
-		MoveTo(current + 1);
+	Step(1);
 }
 
 void KeyOverrideCycle::BackEvent()
 {
-	if (presets.empty())
-		return;
-
-	if (smart)
-		UpdateCurrent();
-
-	if (current == -1)
-		MoveTo(static_cast<int>(presets.size()) - 1);
-	else if (wrap)
-		MoveTo(static_cast<int>(current ? current : presets.size()) - 1);
-	else if (current > 0)
-		MoveTo(current - 1);
+	Step(-1);
 }
 
 void KeyOverrideCycleBack::DownEvent()
