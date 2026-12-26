@@ -2315,7 +2315,7 @@ static float GetClampedIniFloat(const wchar_t *section, const wchar_t *key,
 	}
 
 	if (val < low || val > high) {
-		IniWarningW(L"  %ls must be between %g and %g\n", key, low, high);
+		IniWarningW(L"  %ls must be between %.8g and %.8g\n", key, low, high);
 		val = min(max(val, low), high);
 	}
 
