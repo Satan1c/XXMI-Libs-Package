@@ -418,6 +418,8 @@ static void bind_custom_shaders(CustomShader &shader, D3D11StateTracker &tracker
 static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker, ID3D11Device *device,
 		ID3D11DeviceContext *context, SavedCustomShaderState &saved)
 {
+	// A state is null when it could not be created, and binding null would set the D3D11 default:
+	// the bound state stays instead, as if the section did not set one.
 	if (shader.blend_override) {
 		xxmi::d3d11::BlendBinding blend = tracker.BlendState();
 
@@ -428,8 +430,10 @@ static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker,
 		if (saved.blend)
 			saved.blend->AddRef();
 		shader.merge_blend_states(saved.blend, saved.blend_factor, saved.sample_mask, device);
-		context->OMSetBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
-		tracker.RecordBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
+		if (shader.blend_state) {
+			context->OMSetBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
+			tracker.RecordBlendState(shader.blend_state, shader.blend_factor, shader.blend_sample_mask);
+		}
 	}
 
 	if (shader.depth_stencil_override) {
@@ -441,8 +445,10 @@ static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker,
 		if (saved.depth_stencil)
 			saved.depth_stencil->AddRef();
 		shader.merge_depth_stencil_states(saved.depth_stencil, saved.stencil_ref, device);
-		context->OMSetDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
-		tracker.RecordDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
+		if (shader.depth_stencil_state) {
+			context->OMSetDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
+			tracker.RecordDepthStencilState(shader.depth_stencil_state, shader.stencil_ref);
+		}
 	}
 
 	if (shader.rs_override) {
@@ -451,8 +457,10 @@ static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker,
 		if (saved.rs)
 			saved.rs->AddRef();
 		shader.merge_rasterizer_states(saved.rs, device);
-		context->RSSetState(shader.rs_state);
-		tracker.RecordRasterizerState(shader.rs_state);
+		if (shader.rs_state) {
+			context->RSSetState(shader.rs_state);
+			tracker.RecordRasterizerState(shader.rs_state);
+		}
 	}
 
 	if (shader.topology != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED) {
@@ -464,8 +472,10 @@ static void bind_custom_states(CustomShader &shader, D3D11StateTracker &tracker,
 	if (shader.sampler_override) {
 		tracker.Samplers(Stage::PS, 0, num_sampler, saved.sampler_states);
 		add_ref_slots(saved.sampler_states, num_sampler);
-		context->PSSetSamplers(0, 1, &shader.sampler_state); //just one slot for the moment TODO: allow more via *.ini file
-		tracker.RecordSamplers(Stage::PS, 0, 1, &shader.sampler_state);
+		if (shader.sampler_state) {
+			context->PSSetSamplers(0, 1, &shader.sampler_state); //just one slot for the moment TODO: allow more via *.ini file
+			tracker.RecordSamplers(Stage::PS, 0, 1, &shader.sampler_state);
+		}
 	}
 }
 

@@ -194,6 +194,7 @@ public:
 	bool writes_compute_slots;
 
 	bool substantiated;
+	bool warned_state_not_created;
 
 	int max_executions_per_frame;
 	unsigned frame_no;
@@ -204,6 +205,7 @@ public:
 
 	bool compile(char type, wchar_t *filename, const wstring *wname, const wstring *mod_namespace);
 	void substantiate(ID3D11Device *mOrigDevice);
+	void check_state_created(HRESULT hr, const wchar_t *state_name);
 
 	void merge_blend_states(ID3D11BlendState *state, const FLOAT blend_factor[4], UINT sample_mask, ID3D11Device *mOrigDevice);
 	void merge_depth_stencil_states(ID3D11DepthStencilState *state, UINT stencil_ref, ID3D11Device *mOrigDevice);
