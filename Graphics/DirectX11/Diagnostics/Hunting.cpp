@@ -1,4 +1,5 @@
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
+#include <algorithm>
 #include <string>
 #include <sstream>
 #include <span>
@@ -10,6 +11,7 @@
 #include "Graphics/DirectX11/D3D11Device.h"
 #include "Core/Hunting/HuntingActions.h"
 #include "Graphics/DirectX11/IniHandler.h"
+#include "Graphics/DirectX11/Ini/Sections.h"
 #include "D3D_Shaders/stdafx.h"
 #include "Graphics/DirectX11/Diagnostics/profiling.h"
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
@@ -226,6 +228,31 @@ static void register_selection_keys(const int repeat)
 	RegisterIniKeyBinding(L"Hunting", L"mark_rendertarget", MarkRenderTarget, nullptr, noRepeat, nullptr);
 }
 
+// A reload from an ini with hunting enabled would otherwise leave its marking and overlay settings active.
+static void ResetHuntingSettings()
+{
+	G->hunting.marking_mode = MarkingMode::INVALID;
+	G->hunting.marking_actions = MarkingAction::INVALID;
+	G->hunting.show_original_enabled = false;
+	G->hunting.verbose_overlay = false;
+	G->analysis.def_analyse_options = FrameAnalysisOptions::INVALID;
+}
+
+static int GetRepeatRate(const int default_rate)
+{
+	static constexpr int MAX_REPEAT_RATE = 1000;
+	const int rate = GetIniInt(L"Hunting", L"repeat_rate", default_rate, nullptr);
+
+	// 0 turns the key repeat off.
+	if (rate >= 0 && rate <= MAX_REPEAT_RATE)
+		return rate;
+
+	const int clamped = std::clamp(rate, 1, MAX_REPEAT_RATE);
+	IniWarning("repeat_rate: %d is outside 0-%d, using %d\n", rate, MAX_REPEAT_RATE, clamped);
+
+	return clamped;
+}
+
 void ParseHuntingSection()
 {
 	wchar_t buf[MAX_PATH];
@@ -248,7 +275,7 @@ void ParseHuntingSection()
 	// or where a broken effect is discovered while playing normally,
 	// where it may not be easy/fast to find the effect again later.
 	G->config.config_reloadable = RegisterIniKeyBinding(L"Hunting", L"reload_config", FlagConfigReload, nullptr, noRepeat, nullptr);
-	G->config.config_reloadable = RegisterIniKeyBinding(L"Hunting", L"wipe_user_config", FlagConfigReload, nullptr, noRepeat, reinterpret_cast<void*>(static_cast<intptr_t>(true)));
+	G->config.config_reloadable |= RegisterIniKeyBinding(L"Hunting", L"wipe_user_config", FlagConfigReload, nullptr, noRepeat, reinterpret_cast<void*>(static_cast<intptr_t>(true)));
 
 	// We're interested in performance measurements even in release mode
 	// (possibly even especially in release mode),
@@ -262,13 +289,16 @@ void ParseHuntingSection()
 	if (G->hunting.hunting == HUNTING_MODE_DISABLED) {
 		// There are glitches related to ShaderRegex processing for reloaded inis and shader compilation with `hunting = 0` So we better make sure that hunting mode won't actually be ever fully disabled
 		G->hunting.hunting = HUNTING_MODE_SOFT_DISABLED;
+
+		ResetHuntingSettings();
+		prev_marking_mode = MarkingMode::INVALID;
 		return;
 	}
 
 	// Let's also allow an easy toggle of hunting itself, for speed and playability.
 	RegisterIniKeyBinding(L"Hunting", L"toggle_hunting", xxmi::hunting::ToggleHunting, nullptr, noRepeat, nullptr);
 
-	repeat = GetIniInt(L"Hunting", L"repeat_rate", repeat, nullptr);
+	repeat = GetRepeatRate(repeat);
 
 	// For a better user experience we avoid resetting the marking mode on config reload if the next_marking_mode key is enabled,
 	// unless marking_mode was actually changed since the last config reload:
@@ -1205,8 +1235,6 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::OMSetRenderTargets(THIS_
 	/* [annotation] */
 	__in_opt ID3D11DepthStencilView *pDepthStencilView)
 {
-	Profiling::State profiling_state;
-
 	if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
 		EnterCriticalSectionPretty(&G->locks.mCriticalSection);
 			mCurrentRenderTargets.clear();
