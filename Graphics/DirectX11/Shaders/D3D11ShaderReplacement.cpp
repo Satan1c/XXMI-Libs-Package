@@ -480,7 +480,7 @@ static bool DecompileAndPossiblyPatchShader(__in UINT64 hash,
 	bool errorOccurred = false;
 	HRESULT hr;
 
-	if (!G->shaders.EXPORT_HLSL && !G->runtime_d3d11.decompiler_settings.fixSvPosition && !G->runtime_d3d11.decompiler_settings.recompileVs)
+	if (!G->shaders.EXPORT_HLSL && !G->runtime_d3d11.decompiler_settings.recompileVs)
 		return false;
 
 	// Skip?

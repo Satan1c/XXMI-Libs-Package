@@ -306,7 +306,6 @@ static void LoadZRepairGlobals()
 
 	read_decompiler_name_list(L"fix_ZRepair_Dependencies1", settings.ZRepair_Dependencies1);
 	read_decompiler_name_list(L"fix_ZRepair_Dependencies2", settings.ZRepair_Dependencies2);
-	read_decompiler_name_list(L"fix_InvTransform", settings.InvTransforms);
 
 	if (GetIniStringAndLog(L"Rendering", L"fix_ZRepair_DepthTextureHash", 0, setting, MAX_PATH))
 	{
@@ -318,12 +317,36 @@ static void LoadZRepairGlobals()
 	}
 }
 
+static void notice_removed_setting(const wchar_t *key)
+{
+	LogOverlayW(LOG_NOTICE, L"NOTICE: [Rendering] %ls is no longer supported, ignoring it\n", key);
+}
+
+// These settings patched decompiled shaders to read StereoParams, which the DLL no longer binds.
+static void notice_removed_stereo_settings()
+{
+	// Every d3dx.ini shipped before the removal has fix_sv_position = 0, which asks for nothing.
+	if (GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr))
+		notice_removed_setting(L"fix_sv_position");
+
+	for (const wchar_t *key : {
+			L"fix_InvTransform",
+			L"fix_ObjectPosition1", L"fix_ObjectPosition1Multiplier",
+			L"fix_ObjectPosition2", L"fix_ObjectPosition2Multiplier",
+			L"fix_MatrixOperand1", L"fix_MatrixOperand1Multiplier" }) {
+		wstring value;
+
+		GetIniString(L"Rendering", key, nullptr, &value);
+		if (!value.empty())
+			notice_removed_setting(key);
+	}
+}
+
 // Automatic section
 void LoadDecompilerGlobals()
 {
 	wchar_t setting[MAX_PATH];
 
-	G->runtime_d3d11.decompiler_settings.fixSvPosition = GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr);
 	G->runtime_d3d11.decompiler_settings.recompileVs = GetIniBool(L"Rendering", L"recompile_all_vs", false, nullptr);
 
 	LoadZRepairGlobals();
@@ -334,23 +357,7 @@ void LoadDecompilerGlobals()
 	if (GetIniStringAndLog(L"Rendering", L"fix_BackProjectionTransform2", 0, setting, MAX_PATH))
 		G->runtime_d3d11.decompiler_settings.BackProject_Vector2 = readStringParameter(setting);
 
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ObjectPos_ID1 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ObjectPos_ID2 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition1Multiplier", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ObjectPos_MUL1 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_ObjectPosition2Multiplier", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.ObjectPos_MUL2 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.MatrixPos_ID1 = readStringParameter(setting);
-
-	if (GetIniStringAndLog(L"Rendering", L"fix_MatrixOperand1Multiplier", 0, setting, MAX_PATH))
-		G->runtime_d3d11.decompiler_settings.MatrixPos_MUL1 = readStringParameter(setting);
+	notice_removed_stereo_settings();
 }
 
 // The overlay is the only channel that works without a log file;

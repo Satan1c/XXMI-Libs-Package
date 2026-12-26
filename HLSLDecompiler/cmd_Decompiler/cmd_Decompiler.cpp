@@ -417,16 +417,14 @@ static HRESULT Decompile(const void *pShaderBytecode, size_t BytecodeLength, str
 	p.asmTextSize = disassembly.size();
 	p.G = &d;
 
-	// Disable IniParams and StereoParams registers. This avoids inserting
-	// these in a shader that already has them, such as some of our test
-	// cases. Also, while cmd_Decompiler is part of 3DMigoto, it is NOT
-	// 3DMigoto so it doesn't really make sense that it should add 3DMigoto
-	// registers, and if someone wants these registers there is nothing
-	// stopping them from adding them by hand. May break scripts that use
-	// cmd_Decompiler and expect these to be here, but those scripts can be
-	// updated to add them or they can keep using an old version.
+	// Disable the IniParams register.
+	// This avoids inserting it in a shader that already has it, such as some of our test cases.
+	// Also, while cmd_Decompiler is part of 3DMigoto, it is NOT 3DMigoto,
+	// so it doesn't really make sense that it should add 3DMigoto registers,
+	// and if someone wants these registers there is nothing stopping them from adding them by hand.
+	// May break scripts that use cmd_Decompiler and expect these to be here,
+	// but those scripts can be updated to add them or they can keep using an old version.
 	d.IniParamsReg = -1;
-	d.StereoParamsReg = -1;
 
 	*hlslText = DecompileBinaryHLSL(p, patched, *shaderModel, errorOccurred);
 	if (!hlslText->size() || errorOccurred) {
