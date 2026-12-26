@@ -60,7 +60,7 @@ post ps-t3 = ref ResourceSavedTexture
 
 `CommandList\CharacterLib\OnCharacterDraw` refers to the library's `[CommandListOnCharacterDraw]` through its namespace. After this assignment, `Run = CommandListOnCharacterDraw` in the library runs `CommandListOutfitHandler`.
 
-A command list of another namespace can be redirected only while it is empty. A consumer can attach to the empty hook, but it cannot replace the library's real command lists.
+A command list of another namespace can be redirected only while it is empty, in any section, `[Constants]` included. A consumer can attach to the empty hook, but it cannot replace the library's real command lists.
 
 ## Detaching and Switching
 
@@ -93,7 +93,7 @@ A `cycle` key runs the command list twice: once before `$outfit` changes and onc
 A consumer that keeps an existing handler can point the hook at its own command list and run the previous handler from there:
 
 ```ini
-; Mods\Effects\effects.ini
+; Mods\OutfitEffects\effects.ini
 namespace = Effects
 
 [Constants]
@@ -113,9 +113,9 @@ ps-t4 = ref ResourceEffectTexture
 post ps-t4 = ref ResourceSavedTexture
 ```
 
-The effects handler runs the outfit handler first, then binds its own texture. The hook holds one reference, so the last assignment wins. Here `effects.ini` must assign the hook after `outfit.ini`.
+The effects handler runs the outfit handler first, then binds its own texture. The hook holds one reference, so the last assignment wins. Here `effects.ini` must assign the hook after `outfit.ini`. Folders load in alphabetical order, so the folder name must sort after `Outfit`.
 
-An assignment that would form a loop, such as the outfit handler referencing the effects handler back, is ignored with a warning. See [Circular references](../command-lists/README.md#circular-references). A loop made of `Run` lines is not detected. It stops at the [recursion limit](../command-lists/README.md#recursion-limit).
+An assignment that would form a loop is ignored with a warning, for example `CommandListEffectsHandler = ref CommandList\CharacterLib\OnCharacterDraw` while the hook refers to `CommandListEffectsHandler`. See [Circular references](../command-lists/README.md#circular-references). A loop made of `Run` lines is not detected. It stops at the [recursion limit](../command-lists/README.md#recursion-limit).
 
 ## Adapting it
 

@@ -37,8 +37,21 @@ The 24-bit limit comes from the `float32` storage of INI variables. See [Literal
 
 ## Adapting it
 
-* Set `$flag_id` in a key section, for example `$flag_id = 3` in a second key, to toggle a different flag with another key.
 * Read a flag with `if ($flags & (1 << 3)) != 0` in any command list.
+* To toggle a different flag with another key, set `$flag_id` in a command list of its own. Do not set it in the key section: the key's `Run` runs before the key writes its new variable values.
+
+```ini
+[KeyToggleFlag3]
+key = F6
+Run = CommandListToggleFlag3
+
+[CommandListToggleFlag3]
+$flag_id = 3
+Run = CommandListToggleFlag
+$flag_id = 0
+```
+
+The last line returns the selection to flag 0 for the first key.
 
 ## Related reference
 

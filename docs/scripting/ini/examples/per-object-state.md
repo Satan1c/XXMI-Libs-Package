@@ -31,7 +31,7 @@ hash = 12345678
 $object_id = @vs-cb1
 
 if $PoolObjects[$object_id] == FRAME_NUMBER
-    ; Second draw of this instance in the same frame. The transform is already saved.
+    ; Second draw of this instance in the same frame: skip the motion vector pass.
 elif $PoolObjects[$object_id] == FRAME_NUMBER - 1
     ; Drawn last frame, so the previous transform is available.
     cs-cb1 = ref PoolObjects[$object_id]
@@ -61,7 +61,7 @@ format = R32G32B32A32_FLOAT
 array = 64
 
 [KeyReset]
-key = F9
+key = F5
 Run = CommandListReset
 
 [CommandListReset]
@@ -77,7 +77,7 @@ The hashes are placeholders. Replace them with the hashes from your own frame an
 
 * `[ShaderOverrideObject]` checks the bound index buffer on each draw of its shader, and the check runs `[TextureOverrideObject]` when the hash matches. See [Running the texture sections](README.md#running-the-texture-sections).
 * [`@vs-cb1`](../resources/resource-metadata.md#resource-identity-) is a number that identifies the buffer bound to `vs-cb1`. It stays the same while the game keeps using that buffer for the instance.
-* `pool_index_type = fifo` gives each `$object_id` its own element. When all 32 elements are taken, a new instance evicts the oldest one.
+* `pool_index_type = fifo` gives each `$object_id` its own element. When all 32 elements are taken, a new instance takes the element of the instance that was added first. The element keeps the old resource and variable until each is assigned, so assign both together, as the last two lines of `[TextureOverrideObject]` do.
 * `pool_variable_default_value = -1` makes `$PoolObjects[$object_id]` return `-1` for an instance that is not tracked. The `if` and the `elif` both fail, and the instance is only recorded.
 * `pool_element_type_switch_reset = 0` lets the resource and the variable of an element be assigned separately. With the default of `1`, the `$PoolObjects[...]` assignment would clear the resource that was copied just before.
 * `pool_expiration_timeout_frames = 1` expires an element that was not assigned for more than one frame. Its key is forgotten, its resource becomes `null` and its variable becomes `-1`. A stale transform is therefore never paired with a new instance that reuses the key.
@@ -88,7 +88,7 @@ Because the timeout is 1 frame, a tracked instance was always updated in the pre
 
 ## Adapting it
 
-* If the game packs all instances into one buffer, `@vs-cb1` is the same for all of them. Use `vs-cb1->Offset` as the key instead, if each instance keeps its window from frame to frame. Also bind the current transform with [`->Region`](constant-buffer-region.md), because a plain `ref vs-cb1` drops the window.
+* If the game packs all instances into one buffer, `@vs-cb1` is the same for all of them. Use `vs-cb1->Offset` as the key instead, if each instance keeps its window from frame to frame. The `copy` and `ref` lines stay the same, because both take only the window that the game bound.
 * Raise `pool_expiration_timeout_frames` to keep an instance through short gaps, such as culled frames.
 * Raise `pool_size` above the number of instances that are visible at the same time.
 
