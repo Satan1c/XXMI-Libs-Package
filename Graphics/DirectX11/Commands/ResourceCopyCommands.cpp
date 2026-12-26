@@ -1856,10 +1856,8 @@ void ClearViewCommand::clear_unknown_view(ID3D11View *view, CommandListState *st
 
 		if (!clear_depth && !clear_stencil)
 			flags = static_cast<D3D11_CLEAR_FLAG>(D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL);
-		else if (clear_depth)
-			flags = D3D11_CLEAR_DEPTH;
-		else if (clear_stencil)
-			flags = D3D11_CLEAR_STENCIL;
+		else
+			flags = static_cast<D3D11_CLEAR_FLAG>((clear_depth ? D3D11_CLEAR_DEPTH : 0) | (clear_stencil ? D3D11_CLEAR_STENCIL : 0));
 
 		state->mOrigContext1->ClearDepthStencilView(dsv, flags, dsv_depth, dsv_stencil);
 	}
