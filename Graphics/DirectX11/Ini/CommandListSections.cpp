@@ -217,6 +217,22 @@ void EnumerateCustomShaderSections()
 	upper = prefix_upper_bound(ini_sections, wstring(L"CustomShader"));
 	_EnumerateCustomShaderSections(lower, upper);
 }
+
+static bool SetsAnyShader(const CustomShader &shader)
+{
+	return shader.vs_override || shader.hs_override || shader.ds_override
+		|| shader.gs_override || shader.ps_override || shader.cs_override;
+}
+
+// Run skips a custom shader without commands, so its shaders would silently never be used.
+static void WarnShaderWithoutCommands(const CustomShader &shader, const wstring &section)
+{
+	if (!SetsAnyShader(shader) || !shader.command_list.commands.empty() || !shader.post_command_list.commands.empty())
+		return;
+
+	IniWarningW(L"Custom shader has no commands such as Draw or Dispatch, so running it does nothing\n - [%ls]\n", section.c_str());
+}
+
 void ParseCustomShaderSections()
 {
 	CustomShaders::iterator i;
@@ -279,6 +295,7 @@ void ParseCustomShaderSections()
 			GetIniInt(shader_id->c_str(), L"max_executions_per_frame", 0, nullptr);
 
 		ParseCommandList(shader_id->c_str(), &custom_shader->command_list, &custom_shader->post_command_list, CustomShaderIniKeys);
+		WarnShaderWithoutCommands(*custom_shader, *shader_id);
 	}
 }
 

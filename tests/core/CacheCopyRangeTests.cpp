@@ -51,6 +51,33 @@ int main()
 	EXPECT_TRUE(!clamp_cache_view(100, SIZE_MAX, 1, &range));
 	EXPECT_TRUE(!clamp_cache_view(0, 0, 0, &range));
 
+	// The size of a region copy counts from the offset, also when the offset is above the size:
+	EXPECT_TRUE(clamp_region_copy(8192, 8192, 0, 256, 1024, &range));
+	EXPECT_EQ(range.offset, static_cast<size_t>(256));
+	EXPECT_EQ(range.size, static_cast<size_t>(1024));
+
+	EXPECT_TRUE(clamp_region_copy(8192, 8192, 0, 4096, 256, &range));
+	EXPECT_EQ(range.offset, static_cast<size_t>(4096));
+	EXPECT_EQ(range.size, static_cast<size_t>(256));
+
+	// It is cut to what is left of the source and to the destination:
+	EXPECT_TRUE(clamp_region_copy(4352, 8192, 0, 4096, 1024, &range));
+	EXPECT_EQ(range.size, static_cast<size_t>(256));
+
+	EXPECT_TRUE(clamp_region_copy(8192, 128, 0, 4096, 256, &range));
+	EXPECT_EQ(range.size, static_cast<size_t>(128));
+
+	// Only a structured buffer needs whole elements, so any other size stays as it is:
+	EXPECT_TRUE(clamp_region_copy(8192, 8192, 48, 0, 256, &range));
+	EXPECT_EQ(range.size, static_cast<size_t>(240));
+
+	EXPECT_TRUE(clamp_region_copy(8192, 8192, 0, 0, 250, &range));
+	EXPECT_EQ(range.size, static_cast<size_t>(250));
+
+	EXPECT_TRUE(!clamp_region_copy(256, 256, 0, 4096, 256, &range));
+	EXPECT_TRUE(!clamp_region_copy(256, 256, 0, 256, 256, &range));
+	EXPECT_TRUE(!clamp_region_copy(256, 256, 64, 0, 48, &range));
+
 	// A readback copies a constant buffer whole and a structured buffer by whole elements:
 	range = widen_readback_range({ 20, 8 }, 256, 0, false);
 	EXPECT_EQ(range.offset, static_cast<size_t>(20));

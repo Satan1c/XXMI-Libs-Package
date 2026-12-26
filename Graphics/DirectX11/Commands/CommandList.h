@@ -823,7 +823,7 @@ public:
 	ID3D11Resource *GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst=nullptr,
 			CustomResource *resolved_custom=nullptr);
 	void SetResource(CommandListState *state, const ResourceCopyInfo &binding);
-	// "this" in a section run for a src- slot, which SetResource() leaves as it is.
+	// "this" in a section run for a src- slot or by a clear call, which SetResource() leaves as it is.
 	bool IsReadOnlyThis(const CommandListState *state) const;
 
 	void FindTextureOverrides(
@@ -961,21 +961,28 @@ public:
 	// So does a destination other than a shader resource, a constant buffer, a custom resource or an input assembler slot:
 	void finalise() override;
 
+	// The parts of a copy to a custom resource that SlotRangeCopyOperation needs too.
+	// False means the copy must not go ahead:
+	static bool PrepareCustomDestination(CommandListState* state, CustomResource* custom_resource, ResourceCopyInfo* src_info);
+	static void SetRefHandleInfo(CustomResource* custom_resource, const ResourceCopyInfo& src_info, UINT size);
+
 private:
 	// src_info by value: each destination refines its own copy of it.
 	void CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info);
 
 	// The stages of CopyResourceToTarget(), in the order it runs them:
 	bool PrepareDestination(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, ResourceCopyCache* cache);
-	bool WithinCopyBudget(CommandListState* state, CustomResource* custom_resource);
+	static bool WithinCopyBudget(CommandListState* state, CustomResource* custom_resource);
 	void LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info) const;
 	bool CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const;
-	void WarnReadOnlyThis() const;
+	void WarnNothingToCopy(CommandListState* state);
+	void WarnReadOnlyThis(const CommandListState* state) const;
 
 	// Several contexts can run this command at once.
+	std::atomic<bool> warned_nothing_to_copy = false;
 	mutable std::atomic<bool> warned_read_only_this = false;
 };
 
@@ -1013,7 +1020,7 @@ private:
 	void BindSlotRef(CommandListState *state, SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *source);
 	void FetchSlotOp(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource);
 	void FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource) const;
-	ID3D11View* ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ID3D11View *src_view);
+	ID3D11View* ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ResourceCopyInfo src_info);
 };
 
 // "PoolFoo[$a:$b] = ref PoolBar[$c:$d]":
@@ -1170,6 +1177,12 @@ public:
 		UINT AlignedByteOffsetForArgs));
 	inline void eval_args(int nargs, INT result[5], CommandListState *state);
 	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	void WarnNotABuffer();
+
+	// Several contexts can run this command at once.
+	std::atomic<bool> warned_not_a_buffer = false;
 };
 
 // The arguments that Store and store_async share: $var, $Pool[index] or $Pool[a:b], then the source and the offset.
@@ -1225,6 +1238,12 @@ public:
 	void clear_unknown_view(ID3D11View*, CommandListState *state) const;
 
 	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	void WarnNotClearable() const;
+
+	// Several contexts can run this command at once.
+	mutable std::atomic<bool> warned_not_clearable = false;
 };
 
 class FrameAnalysisChangeOptionsCommand : public D3D11ScriptCommand {
