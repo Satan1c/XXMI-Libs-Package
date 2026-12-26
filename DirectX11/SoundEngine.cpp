@@ -162,6 +162,23 @@ namespace SoundEngine {
 		reset_failure_logged = true;
 	}
 
+	// Update() throws if its wait on the voice events fails,
+	// which must not unwind into the game's Present().
+	// Such a failure is no lost device, so there is nothing to reset.
+	static bool update_engine()
+	{
+		static bool failure_logged = false;
+
+		try {
+			return engine->Update();
+		} catch (const std::exception &e) {
+			if (!failure_logged)
+				LogInfo("Sound: cannot update the audio engine: %s\n", e.what());
+			failure_logged = true;
+			return true;
+		}
+	}
+
 	void sound_engine_update()
 	{
 		std::lock_guard<std::mutex> held(lock());
@@ -169,7 +186,7 @@ namespace SoundEngine {
 		if (!engine)
 			return;
 
-		if (engine->Update())
+		if (update_engine())
 			return;
 
 		// Update() returns false when the device is lost, and for as long as there is none.
