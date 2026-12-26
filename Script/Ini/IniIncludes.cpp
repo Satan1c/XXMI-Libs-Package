@@ -217,6 +217,24 @@ void ParseIncludedIniFiles(IniSections &sections,
 	} while (!include_sections.empty());
 }
 
+void WarnOfIncludedKeys(const IniSections &sections, const std::wstring_view section,
+		const std::vector<std::wstring_view> &keys, void (*warn)(const wstring &))
+{
+	const auto it = sections.find(section);
+	if (it == sections.end())
+		return;
+
+	for (const IniLine &entry : it->second.kv_vec) {
+		if (entry.ini_namespace.empty())
+			continue;
+
+		const auto same_key = [&](const std::wstring_view key) { return WStringInsensitiveEquality{}(key, entry.first); };
+		if (std::ranges::any_of(keys, same_key))
+			warn(L"Ignored in an included file, it only works in d3dx.ini: " + entry.raw_line
+					+ L"\n - [" + it->first + L"] @ [" + entry.ini_namespace + L"]\n");
+	}
+}
+
 bool IniDirectoryEntries::AddEntry(const wstring &name, const bool directory)
 {
 	if (directory) {

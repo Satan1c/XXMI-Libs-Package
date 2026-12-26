@@ -341,6 +341,20 @@ void ParsePersistentSettings()
 	ParseNamespacedIniFile(G->config.user_config.c_str(), &G->config.user_config);
 }
 
+// Settings that LoadConfigFile reads before the includes are parsed.
+// [Logging] unbuffered is not one of them: it applies when an included log_level opens the log file.
+static void WarnOfIncludedEarlySettings()
+{
+	xxmi::WarnOfIncludedKeys(ini_sections, L"Logging",
+			{ L"calls", L"debug", L"force_cpu_affinity", L"waitfordebugger", L"crash", L"debug_locks", L"show_warnings" }, WarnIniParser);
+	xxmi::WarnOfIncludedKeys(ini_sections, L"System",
+			{ L"dll_initialization_delay", L"skip_early_includes_load", L"config_initialization_delay" }, WarnIniParser);
+
+	// [Input] input only counts on the first load, which skips the includes unless one of these settings says otherwise.
+	if (G->config.gSkipEarlyIncludesLoad && G->config.gConfigInitializationDelay >= 0)
+		xxmi::WarnOfIncludedKeys(ini_sections, L"Input", { L"input" }, WarnIniParser);
+}
+
 static void InsertBuiltInIniSections()
 {
 	static const wchar_t text[] =
@@ -495,6 +509,7 @@ void LoadConfigFile()
 	if (G->config.gConfigInitialized || !G->config.gSkipEarlyIncludesLoad) {
 		phase.emplace("ini file read (includes and user config)");
 		ParseIncludedIniFiles();
+		WarnOfIncludedEarlySettings();
 		// User config is loaded very last to allow it to override all other ini files.
 		ParsePersistentSettings();
 

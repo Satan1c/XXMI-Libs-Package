@@ -44,6 +44,10 @@ void ParseIncludedIniFiles(IniSections &sections,
 		const std::function<void(const std::wstring &, const std::function<void(const std::wstring &)> &load_file)> &include_recursive,
 		void (*log_info)(const std::wstring &), void (*warn)(const std::wstring &));
 
+// Warns about each of the keys that a file other than d3dx.ini sets in the section.
+void WarnOfIncludedKeys(const IniSections &sections, std::wstring_view section,
+		const std::vector<std::wstring_view> &keys, void (*warn)(const std::wstring &));
+
 // Directory entries are ordered case-insensitively, with INIs processed before subdirectories.
 struct IniDirectoryEntries {
 	std::set<std::wstring, WStringInsensitiveLess> ini_files;

@@ -91,6 +91,24 @@ void TestRepeatedIncludes(const IniParsePolicy &xxmi_policy)
 	EXPECT_TRUE((loaded == std::vector<std::wstring>{ L"mods\\b.ini", L"..\\mods\\b.ini" }));
 	EXPECT_EQ(warnings.size(), static_cast<size_t>(2));
 }
+
+void TestIncludedKeyWarnings(const IniParsePolicy &xxmi_policy)
+{
+	IniSections sections;
+	const std::wstring source = L"mods\\a.ini";
+	std::wistringstream d3dx(L"[Logging]\ncalls = 1\n");
+	std::wistringstream included(L"[Logging]\nDebug = 1\nlog_level = info\n");
+	ParseIniStream(sections, d3dx, nullptr, xxmi_policy);
+	ParseIniStream(sections, included, &source, xxmi_policy);
+
+	warnings.clear();
+	const auto warn = [](const std::wstring &message) { warnings.push_back(message); };
+	WarnOfIncludedKeys(sections, L"Logging", { L"calls", L"debug" }, warn);
+	WarnOfIncludedKeys(sections, L"System", { L"calls" }, warn);
+
+	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
+	EXPECT_EQ(warnings[0], std::wstring(L"Ignored in an included file, it only works in d3dx.ini: Debug = 1\n - [Logging] @ [mods\\a.ini]\n"));
+}
 }
 
 int main()
@@ -317,6 +335,7 @@ int main()
 
 	TestIncludeKeys(xxmi_policy);
 	TestRepeatedIncludes(xxmi_policy);
+	TestIncludedKeyWarnings(xxmi_policy);
 
 	return 0;
 }
