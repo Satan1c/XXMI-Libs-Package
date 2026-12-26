@@ -763,6 +763,9 @@
     <ClInclude Include="..\..\Core\ReadbackRing.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\DeviceShaders.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\ShaderText.h">
       <Filter>Core</Filter>
     </ClInclude>

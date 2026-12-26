@@ -251,6 +251,8 @@ xxmi_add_test(ReadableValueCountTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadableValueCountTests.cpp)
 xxmi_add_test(ReadbackRingTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/ReadbackRingTests.cpp)
+xxmi_add_test(DeviceShadersTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/DeviceShadersTests.cpp)
 xxmi_add_test(DxbcSectionBoundsTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/DxbcSectionBoundsTests.cpp)
 xxmi_add_test(BufferPaddingTests

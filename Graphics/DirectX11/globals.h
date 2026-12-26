@@ -14,6 +14,7 @@
 #include "DirectXMath.h"
 #include "Graphics/DirectX11/util.h"
 #include "HLSLDecompiler/DecompileHLSL.h"
+#include "Core/DeviceShaders.h"
 #include "Core/ShaderIncludeList.h"
 #include "Core/State/CoreState.h"
 #include "Core/Overrides/Overrides.h"
@@ -97,6 +98,13 @@ typedef std::unordered_map<ID3D11DeviceChild *, OriginalShaderInfo> ShaderReload
 
 // TODO: We can probably merge this into ShaderReloadMap
 typedef std::unordered_map<ID3D11DeviceChild *, ID3D11DeviceChild *> ShaderReplacementMap;
+
+typedef xxmi::core::DeviceShaders<ShaderReplacementMap, ShaderReloadMap> DeviceShaders;
+
+// Empties the shader maps of the wrapper's shaders, while the wrapper is still registered on its device.
+// The caller must hold G->locks.mCriticalSection, and leave it before ReleaseDeviceShaders().
+DeviceShaders TakeDeviceShaders(const xxmi::d3d11::D3D11Device *wrapper);
+void ReleaseDeviceShaders(DeviceShaders taken);
 
 // Key is shader, value is hash key.
 typedef std::unordered_map<ID3D11DeviceChild *, UINT64> ShaderMap;
