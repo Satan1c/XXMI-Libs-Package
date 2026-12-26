@@ -298,6 +298,42 @@ int main()
 		EXPECT_TRUE(resets == std::vector<size_t>{evicted});
 	}
 
+	// Without element_type_switch_reset, a read that evicts a key keeps what the key left:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = true;
+		pool.element_type_switch_reset = false;
+		pool.reset_expired_elements = true;
+		std::vector<size_t> resets;
+		pool.reset_element = [&](const size_t slot) { resets.push_back(slot); };
+		pool.Initialize(1);
+
+		const PoolIndexEnv env;
+		pool.GetElementIndex(BitCastToFloat(11), false, true, env);
+		pool.GetElementIndex(BitCastToFloat(22), false, false, env);
+		EXPECT_TRUE(resets.empty());
+	}
+
+	// Without reset_expired_elements, a read that takes an expired slot keeps its content.
+	// The slot has a key again after that, so the next read evicts it:
+	{
+		PoolIndex pool;
+		pool.index_type = PoolIndexType::FIFO;
+		pool.allocate_slot_on_missing = true;
+		pool.expiration_timeout_frames = 10;
+		std::vector<size_t> resets;
+		pool.reset_element = [&](const size_t slot) { resets.push_back(slot); };
+		pool.Initialize(1);
+
+		pool.GetElementIndex(BitCastToFloat(11), false, true, {0});
+		pool.GetElementIndex(BitCastToFloat(22), false, false, {20});
+		EXPECT_TRUE(resets.empty());
+
+		pool.GetElementIndex(BitCastToFloat(33), false, false, {20});
+		EXPECT_TRUE(resets == std::vector<size_t>{0});
+	}
+
 	// The same for a spatial pool, where a nearby cell keeps the content of its slot:
 	{
 		PoolIndex pool;

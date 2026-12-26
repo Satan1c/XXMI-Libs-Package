@@ -367,10 +367,14 @@ void PoolIndex::ExpireElements(const PoolIndexEnv &env)
 
 void PoolIndex::AllocateSlot(const size_t slot, const uint32_t key, const bool is_assignment, const PoolIndexEnv &env)
 {
+	// What a free slot holds was left by an expired element, so the option for those decides:
+	const bool evicts_key = index_table[slot].key != UINT32_MAX;
+	const bool reset = evicts_key ? element_type_switch_reset : reset_expired_elements;
+
 	AssignSlot(slot, key, is_assignment, env);
 
 	// An assignment replaces the element, but a read would return what the previous key left in it.
-	if (!is_assignment && reset_element)
+	if (!is_assignment && reset && reset_element)
 		reset_element(slot);
 }
 

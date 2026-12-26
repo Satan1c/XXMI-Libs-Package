@@ -73,7 +73,8 @@ struct PoolIndexEnv
 class PoolIndex
 {
 public:
-	// Called when a slot expires and reset_expired_elements is set, and when a read allocates a slot for a new key.
+	// Called when a slot expires and reset_expired_elements is set, and when a read allocates a slot for a new key:
+	// element_type_switch_reset covers a slot taken from another key, reset_expired_elements a free one.
 	// The backend resets the element's resource and/or variable there.
 	std::function<void(size_t)> reset_element;
 
