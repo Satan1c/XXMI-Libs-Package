@@ -5,6 +5,7 @@
 #include "Script/Commands/TargetParse.h"
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/util.h"
+#include <atomic>
 
 xxmi::BackendObject *FindSoundByKey(const std::wstring &key)
 {
@@ -147,7 +148,7 @@ public:
 	void run(xxmi::ExecutionContext &context) override;
 
 private:
-	bool rejection_logged = false;
+	std::atomic<bool> rejection_logged = false;
 
 	void LogRejectionOnce(float wanted, float used);
 };
@@ -169,10 +170,9 @@ void SetSoundPropertyCommand::run(xxmi::ExecutionContext &context)
 // The line may run every frame.
 void SetSoundPropertyCommand::LogRejectionOnce(const float wanted, const float used)
 {
-	if (rejection_logged)
+	if (rejection_logged.exchange(true))
 		return;
 
-	rejection_logged = true;
 	LogInfoW(L"Sound: %ls: %g is not between %g and %g, using %g\n", ini_line.c_str(), wanted, range.low, range.high, used);
 }
 
