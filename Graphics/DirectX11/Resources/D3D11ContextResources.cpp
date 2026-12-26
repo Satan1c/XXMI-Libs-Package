@@ -370,6 +370,8 @@ void xxmi::d3d11::D3D11Context::TrackAndDivertMap(const HRESULT map_hr, ID3D11Re
 
 		if (read && !deny)
 			memcpy(replace, pMappedResource->pData, map_info->size);
+		else if (deny)
+			memset(replace, 0, map_info->size);
 	}
 
 	map_info->orig_pData = pMappedResource->pData;

@@ -430,6 +430,29 @@ bool override_swapchain_desc(DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLS
 	return modified;
 }
 
+void FillZeroResolution(IDXGISwapChain *swapchain)
+{
+	auto &info = G->runtime.mResolutionInfo;
+	if (info.from != GetResolutionFrom::SWAP_CHAIN || (info.width != 0 && info.height != 0))
+		return;
+
+	DXGI_SWAP_CHAIN_DESC desc = {};
+	const bool was_in_dxgi_runtime = g_in_dxgi_runtime;
+	g_in_dxgi_runtime = true;
+	const HRESULT hr = swapchain->GetDesc(&desc);
+	g_in_dxgi_runtime = was_in_dxgi_runtime;
+
+	if (FAILED(hr))
+	{
+		LogInfo("Failed to get the size of the swap chain: %x\n", hr);
+		return;
+	}
+
+	info.width = desc.BufferDesc.Width;
+	info.height = desc.BufferDesc.Height;
+	LogInfo("Got resolution from swap chain description: %ix%i\n", info.width, info.height);
+}
+
 static bool dump_and_modify_swapchain_desc([[maybe_unused]] reshade::api::device_api api, DXGI_SWAP_CHAIN_DESC &desc, [[maybe_unused]] const UINT &sync_interval)
 {
 	reshade::log::message(reshade::log::level::info, "> Dumping swap chain description:");
@@ -584,6 +607,8 @@ template <typename T>
 static void init_swapchain_proxy(IDXGIFactory *factory, reshade::api::device_api direct3d_version, const com_ptr<IUnknown> &device_proxy, T *&swapchain, DXGI_USAGE usage, [[maybe_unused]] UINT sync_interval, [[maybe_unused]] DXGI_SWAP_CHAIN_DESC orig_desc, [[maybe_unused]] bool desc_modified)
 {
 	T *swapchain_proxy = nullptr;
+
+	FillZeroResolution(swapchain);
 
 	if ((usage & DXGI_USAGE_RENDER_TARGET_OUTPUT) == 0)
 	{

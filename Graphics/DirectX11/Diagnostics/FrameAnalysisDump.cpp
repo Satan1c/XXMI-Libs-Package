@@ -1882,6 +1882,8 @@ HRESULT FrameAnalysisContext::ResolveMSAA(ID3D11Texture2D *src,
 	hr = GetD3D11Device()->GetPassThroughOrigDevice1()->CheckFormatSupport( fmt, &support );
 	if (FAILED(hr) || !(support & D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE)) {
 		FALogErr(L"ResolveMSAA cannot resolve MSAA format %d\n", fmt);
+		if (SUCCEEDED(hr))
+			hr = DXGI_ERROR_UNSUPPORTED;
 		goto err_release;
 	}
 

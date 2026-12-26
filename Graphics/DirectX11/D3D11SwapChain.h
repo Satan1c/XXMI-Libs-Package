@@ -122,3 +122,7 @@ private:
 }
 
 bool ForceDisplayMode(DXGI_MODE_DESC *BufferDesc);
+
+// DXGI replaces a zero width or height with the size of the window,
+// so a stored zero has to be read back from the swap chain after the call.
+void FillZeroResolution(IDXGISwapChain *swapchain);

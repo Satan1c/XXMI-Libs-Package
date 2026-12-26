@@ -1755,9 +1755,12 @@ void CustomResourcePool::ResetResource(CustomResource* custom_resource)
 	if (!custom_resource)
 		return;
 
+	// One that was never read or assigned still loads the template's data, which can need the template's format:
+	const bool loads_template_data = !custom_resource->substantiated && !custom_resource->resource && !custom_resource->view;
+
 	custom_resource->stride = 0;
 	custom_resource->offset = 0;
-	custom_resource->format = DXGI_FORMAT_UNKNOWN;
+	custom_resource->format = loads_template_data ? resource_template->format : DXGI_FORMAT_UNKNOWN;
 	custom_resource->buf_size = 0;
 	custom_resource->is_null = true;
 }
@@ -1768,8 +1771,8 @@ void CustomResourcePool::DropResourceData(CustomResource* custom_resource)
 	if (!custom_resource)
 		return;
 
-	ResetResource(custom_resource);
 	custom_resource->substantiated = true;
+	ResetResource(custom_resource);
 }
 
 // Whatever the element's type is: one that was never assigned has none, but its resource can hold the template's data.
