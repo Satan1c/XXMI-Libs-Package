@@ -43,7 +43,7 @@ static const char* find_3dmigoto_description(const char *buf, const char *module
 		WORD wCodePage;
 	} *translate_query;
 	char id[50];
-	char *file_description = "";
+	char *file_description = nullptr;
 	unsigned int query_size, file_desc_size;
 	HRESULT hr;
 	unsigned i;
