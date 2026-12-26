@@ -171,20 +171,21 @@ static int ParseVKey(const wchar_t *name)
 {
 	int i;
 
-	if (wcslen(name) == 1) {
-		const wchar_t c = towupper(name[0]);
-		if ((c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z'))
-			return c;
-	}
-
 	if (!wcsncmp(name, L"0x", 2)) {
 		unsigned int vkey;
-		swscanf_s(name, L"%x", &vkey);
+		if (swscanf_s(name + 2, L"%x", &vkey) != 1)
+			return -1;
 		return vkey;
 	}
 
 	if (!_wcsnicmp(name, L"VK_", 3))
 		name += 3;
+
+	if (wcslen(name) == 1) {
+		const wchar_t c = towupper(name[0]);
+		if ((c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z'))
+			return c;
+	}
 
 	for (i = 0; i < ARRAYSIZE(VKMappings); i++) {
 		if (!_wcsicmp(name, VKMappings[i].name))
