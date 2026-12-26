@@ -26,7 +26,7 @@ HRESULT STDMETHODCALLTYPE xxmi::d3d11::D3D11Device::CreateUnorderedAccessView(ID
 			if (num_elements != pDesc->Buffer.NumElements) {
 				D3D11_UNORDERED_ACCESS_VIEW_DESC pNewDesc = *pDesc;
 				pNewDesc.Buffer.NumElements = num_elements;
-				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, num_elements);
+				//LogOverlayW(LOG_INFO, L"UAV resized: %d->%d\n", pDesc->Buffer.NumElements, override_num_elements);
 				return _orig->CreateUnorderedAccessView(pResource, &pNewDesc, ppUAView);
 			}
 		}
