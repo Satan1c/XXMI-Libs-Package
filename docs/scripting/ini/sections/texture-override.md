@@ -53,7 +53,7 @@ Two sections with the same `hash` log a `Possible Mod Conflict` warning, unless 
 | `Format` | DXGI format number | -1 (not set) | Format the texture is created with. 2D and 3D textures only. |
 | `Width`, `Height` | Integer | -1 (not set) | Size the texture is created with. 2D and 3D textures only. |
 | `width_multiply`, `height_multiply` | Float | 1.0 | Multiplies the width or height after `Width` or `Height` is applied. The result is truncated to an integer. 1.0 leaves it unchanged. 2D and 3D textures only. |
-| `deny_cpu_read` | `true`, `false` | `false` | When the game maps the first subresource with `D3D11_MAP_READ`, it gets a substitute buffer with undefined contents instead of the real data. Applies when any matching section sets it. |
+| `deny_cpu_read` | `true`, `false` | `false` | When the game maps the first subresource with `D3D11_MAP_READ`, it gets a substitute buffer filled with zeros instead of the real data. Applies when any matching section sets it. |
 | `expand_region_copy` | `true`, `false` | `false` | Widens copies into the texture to its full width. See [Resource Declaration](../resources/resource-declaration.md#uav_byte_stride-and-expand_region_copy). Applies when any matching section sets it. |
 | `Iteration` | Up to 10 positive integers, comma-separated | None | Applies the format and size keys, `override_vertex_count` included, only to these matching resource creations, counted from 1 since the config was loaded. `Iteration = 1, 2` changes the first two. Command lines and the other keys are not affected. |
 

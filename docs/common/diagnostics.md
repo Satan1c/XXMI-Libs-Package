@@ -21,7 +21,7 @@ The loading phases are logged at startup and on each reload; a phase that does n
 | `ShaderFixes index` | listing the replacement shader directory; also part of `globals and Constants` |
 | `globals and Constants` | global settings and `[Constants]` |
 | `Resource sections` | `[Resource]`, pool and `[Sound]` sections |
-| `command list sections` | custom shader and command list sections, the `[Constants]` commands and presets |
+| `command list sections` | custom shader and command list sections, the `[Constants]` commands, keys and presets |
 | `ShaderOverride` | `[ShaderOverride]` sections |
 | `ShaderRegex` | `[ShaderRegex]` sections |
 | `TextureOverride` | `[TextureOverride]` sections |
