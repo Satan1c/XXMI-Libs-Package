@@ -13,7 +13,7 @@ Runs command lists for every draw or dispatch that uses a shader with a given ha
 | `depth_filter` | Deprecated | None | Logs a notice. It still uses the original shader when the depth state does not match. See [Deprecated](../deprecated.md). |
 | `disable_scissor` | Deprecated | None | Adds a built-in custom shader run. See [Deprecated](../deprecated.md). |
 
-Any other line is a command. The command lines follow the rules in [Command Lists](../command-lists/README.md). To skip the draw or dispatch call, use [`Handling = skip`](../commands/handling.md).
+Any other line is a command. The command lines follow the rules in [Command Lists](../command-lists/README.md). To skip the draw or dispatch call, use [`handling = skip`](../commands/handling.md).
 
 ## Duplicate hashes
 
