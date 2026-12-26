@@ -21,6 +21,7 @@
 #include "Platform/Windows/Os/cursor.h"
 #include <D3DCompiler.h>
 #include "Graphics/DirectX11/Commands/CommandListInternal.h"
+#include "Graphics/DirectX11/Commands/SavedComputeSlots.h"
 
 void PresetCommand::run(xxmi::ExecutionContext &context)
 {
@@ -338,6 +339,7 @@ template <class Shader,
 static void save_shader(D3D11StateTracker &tracker, const Stage stage, Shader **saved, saved_shader_inst *inst)
 {
 	if (tracker.HasClassInstances(stage)) {
+		inst->num_instances = ARRAYSIZE(inst->instances);
 		(tracker.Context()->*Get)(saved, inst->instances, &inst->num_instances);
 		return;
 	}
@@ -587,6 +589,7 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	saved.num_viewports = tracker.Viewports(saved.num_viewports, saved.viewports);
 	// Likewise, save off all RTVs, UAVs and DSVs unconditionally:
 	save_om_state(tracker, &saved.om_state);
+	SavedComputeSlots saved_compute_slots(state, custom_shader->writes_compute_slots);
 
 	// Run the command lists.
 	// This should generally include a draw or dispatch call, or call out to another command list which does.
@@ -610,10 +613,11 @@ void RunCustomShaderCommand::run(xxmi::ExecutionContext &context)
 	tracker.RecordViewports(saved.num_viewports, saved.viewports);
 
 	restore_om_state(tracker, &saved.om_state);
+	saved_compute_slots.Restore();
 
 	// restore_om_state() rebinds the render targets, the depth target and the UAVs with one OMSetRenderTargetsAndUnorderedAccessViews() of its own,
-	// so it is the one bind in a command list run that does not pass through SetResource().
-	// A resolve of o#, oD or u# made while this custom shader ran describes what it bound, not what is bound now:
+	// and the compute slots are restored the same way, so these binds do not pass through SetResource().
+	// A resolve of o#, oD, u# or a cs slot made while this custom shader ran describes what it bound, not what is bound now:
 	invalidate_resolved_resources(state);
 
 	release_saved_state(saved);

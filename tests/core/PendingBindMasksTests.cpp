@@ -1,6 +1,9 @@
 #include "Core/BoundSlots.h"
 #include "tests/test_support.h"
 
+#include <utility>
+#include <vector>
+
 using namespace xxmi;
 
 int main()
@@ -19,6 +22,28 @@ int main()
 	EXPECT_TRUE(ValidConstantBufferWindows(2, first, count, 4096));
 	EXPECT_FALSE(ValidConstantBufferWindows(3, first, count, 4096));
 	EXPECT_TRUE(ValidConstantBufferWindows(0, first, count, 4096));
+
+	// A window is bound again as it was:
+	{
+		const ConstantBufferWindow window = WindowToRebind(512, 256, 65536, 4096);
+		EXPECT_EQ(window.offset, 512u);
+		EXPECT_EQ(window.size, 256u);
+		EXPECT_EQ(WindowToRebind(0, 256, 65536, 4096).size, 256u);
+		// Past the end of the buffer, which D3D11 allows:
+		EXPECT_EQ(WindowToRebind(512, 65536, 1024, 4096).size, 65536u);
+	}
+
+	// Whole, however it is reported; a slot shows no more than 4096 constants of a larger buffer:
+	EXPECT_EQ(WindowToRebind(0, 0, 80, 4096).size, 0u);
+	EXPECT_EQ(WindowToRebind(0, 80, 80, 4096).size, 0u);
+	EXPECT_EQ(WindowToRebind(0, 65536, 80, 4096).size, 0u);
+	EXPECT_EQ(WindowToRebind(0, 65536, 1 << 20, 4096).size, 0u);
+
+	// The size of file data that is not a valid window, also when rounding would make it one:
+	EXPECT_EQ(WindowToRebind(0, 100, 112, 4096).size, 0u);
+	EXPECT_EQ(WindowToRebind(0, 264, 272, 4096).size, 0u);
+	EXPECT_EQ(WindowToRebind(8, 256, 1024, 4096).size, 0u);
+	EXPECT_EQ(WindowToRebind(8, 256, 1024, 4096).offset, 0u);
 
 	// Nothing dirty means no run:
 	{
@@ -49,6 +74,32 @@ int main()
 		constexpr uint64_t dirty = 0x3FFFull;
 		EXPECT_EQ(NextDirtySlot(&dirty, 14, 0, true), 0u);
 		EXPECT_EQ(NextDirtySlot(&dirty, 14, 0, false), 14u);
+	}
+
+	// Only the slots that were not marked yet are new, so what was kept for the others stays:
+	{
+		uint64_t marked[2] = {};
+		std::vector<std::pair<unsigned, unsigned>> runs;
+		const auto add_run = [&](const unsigned first, const unsigned count) { runs.emplace_back(first, count); };
+
+		ForEachMarkedRun(marked, 128, add_run);
+		EXPECT_TRUE(runs.empty());
+
+		MarkNewSlots(marked, 3, 2, add_run);
+		MarkNewSlots(marked, 62, 4, add_run);
+		EXPECT_TRUE((runs == std::vector<std::pair<unsigned, unsigned>>{ { 3, 2 }, { 62, 4 } }));
+
+		runs.clear();
+		MarkNewSlots(marked, 4, 1, add_run);
+		MarkNewSlots(marked, 7, 0, add_run);
+		EXPECT_TRUE(runs.empty());
+
+		MarkNewSlots(marked, 0, 128, add_run);
+		EXPECT_TRUE((runs == std::vector<std::pair<unsigned, unsigned>>{ { 0, 3 }, { 5, 57 }, { 66, 62 } }));
+
+		runs.clear();
+		ForEachMarkedRun(marked, 128, add_run);
+		EXPECT_TRUE((runs == std::vector<std::pair<unsigned, unsigned>>{ { 0, 128 } }));
 	}
 
 	// Set bits are visited lowest first, and an empty word visits nothing:

@@ -88,6 +88,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\CommandList.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceCopyCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\DrawCommands.cpp" />
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SavedComputeSlots.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\FilterStoreCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\FrameAnalysisCommands.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\ResourceBindCommands.cpp" />
@@ -362,6 +363,7 @@
     <ClInclude Include="..\..\Core\Hunting\HuntingActions.h" />
     <ClInclude Include="..\..\Common\Utf8.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h" />
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SavedComputeSlots.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h" />
   </ItemGroup>
   <ItemGroup>

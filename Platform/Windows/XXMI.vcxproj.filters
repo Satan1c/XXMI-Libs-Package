@@ -94,6 +94,9 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\DrawCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Graphics\DirectX11\Commands\SavedComputeSlots.cpp">
+      <Filter>INI Runtime</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\FilterStoreCommands.cpp">
       <Filter>INI Runtime</Filter>
     </ClCompile>
@@ -518,6 +521,9 @@
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\PendingBinds.h">
+      <Filter>INI Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Graphics\DirectX11\Commands\SavedComputeSlots.h">
       <Filter>INI Runtime</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Graphics\DirectX11\State\D3D11StateTracker.h">

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <bit>
@@ -162,6 +163,30 @@ inline bool ValidConstantBufferWindows(const uint32_t num, const uint32_t *first
 	return true;
 }
 
+// The part of a constant buffer that a slot shows, in bytes; a size of 0 is all of it.
+struct ConstantBufferWindow {
+	uint32_t offset = 0;
+	uint32_t size = 0;
+};
+
+// What a slot has to be given to show the same part of the buffer again.
+// The runtime reports a buffer that was bound whole with a window over all of it,
+// and a resource made from a file or by the ini records its data size, which need not be a valid window:
+// both are bound whole.
+inline ConstantBufferWindow WindowToRebind(const uint32_t offset, const uint32_t size, const uint32_t byte_width, const uint32_t max_elements)
+{
+	constexpr uint32_t constant_size = 16;
+
+	const bool shows_all = !offset && size >= std::min(byte_width, max_elements * constant_size);
+	const bool whole_constants = !(offset % constant_size) && !(size % constant_size);
+
+	if (shows_all || !whole_constants
+			|| !ValidConstantBufferWindow(offset / constant_size, size / constant_size, max_elements))
+		return {};
+
+	return { offset, size };
+}
+
 // The first slot at or after `from` that is dirty, or clean when want_dirty is false.
 // slot_count when there is none.
 inline unsigned NextDirtySlot(const uint64_t *dirty, const unsigned slot_count, unsigned from, const bool want_dirty)
@@ -180,6 +205,38 @@ inline unsigned NextDirtySlot(const uint64_t *dirty, const unsigned slot_count, 
 	}
 
 	return slot_count;
+}
+
+// Marks the slots [first, first + count), and calls visit(first, count) for each run of them that was not marked yet.
+template <typename Visit>
+void MarkNewSlots(uint64_t *marked, const unsigned first, const unsigned count, Visit visit)
+{
+	const unsigned end = first + count;
+	unsigned run = NextDirtySlot(marked, end, first, false);
+
+	while (run < end) {
+		const unsigned run_end = NextDirtySlot(marked, end, run, true);
+
+		for (unsigned slot = run; slot < run_end; slot++)
+			marked[slot / 64] |= 1ull << (slot % 64);
+		visit(run, run_end - run);
+
+		run = NextDirtySlot(marked, end, run_end, false);
+	}
+}
+
+// Calls visit(first, count) for each run of marked slots, lowest first.
+template <typename Visit>
+void ForEachMarkedRun(const uint64_t *marked, const unsigned slot_count, Visit visit)
+{
+	unsigned run = NextDirtySlot(marked, slot_count, 0, true);
+
+	while (run < slot_count) {
+		const unsigned run_end = NextDirtySlot(marked, slot_count, run, false);
+
+		visit(run, run_end - run);
+		run = NextDirtySlot(marked, slot_count, run_end, true);
+	}
 }
 
 // Calls visit with the index of each set bit, lowest first.

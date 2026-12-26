@@ -282,6 +282,7 @@ void InitialTexturesSnapshot::Clear()
 		}
 	}
 
+	declared_slots.reset();
 	active = false;
 }
 
@@ -380,6 +381,8 @@ void InitialTexturesSnapshot::SnapshotInitialTextures(CommandListState* state)
 		// A value of 65 means no filter has matched yet.
 		for (UINT i = first; i < first + count; ++i)
 		{
+			declared_slots.set(i);
+
 			if (initial_textures[i])
 				hamming_distance[i] = 65;
 		}
@@ -440,11 +443,19 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 
 	for (UINT slot = snapshot.first_srv_slot; slot <= snapshot.last_srv_slot; ++slot)
 	{
+		if (!snapshot.declared_slots[slot])
+			continue;
+
+		dst.spec.slot = slot;
+
 		ID3D11ShaderResourceView* initial_srv = snapshot.initial_textures[slot];
 
-		// Ignore undeclared slots and declared slots that had no bound SRV.
+		// The slot was empty, so anything in it now was bound since:
 		if (!initial_srv)
+		{
+			CopyResourceToResource(state, ResourceCopyInfo());
 			continue;
+		}
 
 		// Retrieve the resource associated with the initial SRV.
 		ID3D11Resource* initial_resource = nullptr;
@@ -454,8 +465,6 @@ void RestoreInitialTexturesOperation::run(xxmi::ExecutionContext &context)
 			continue;
 
 		// Restore this slot through the inherited resource-copy mechanism.
-		dst.spec.slot = slot;
-
 		CopyResourceToResource(state, ResourceCopyInfo(initial_resource, initial_srv));
 
 		initial_resource->Release();

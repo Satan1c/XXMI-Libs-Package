@@ -228,7 +228,10 @@ void Overlay::SaveState()
 	mOrigContext->PSGetSamplers(0, 1, state.samplers);
 	mOrigContext->IAGetPrimitiveTopology(&state.topology);
 	mOrigContext->IAGetInputLayout(&state.pInputLayout);
+	// The counts are array sizes on input: with 0 the runtime reports how many instances are bound, but returns none.
+	state.VSNumClassInstances = ARRAYSIZE(state.pVSClassInstances);
 	mOrigContext->VSGetShader(&state.pVertexShader, state.pVSClassInstances, &state.VSNumClassInstances);
+	state.PSNumClassInstances = ARRAYSIZE(state.pPSClassInstances);
 	mOrigContext->PSGetShader(&state.pPixelShader, state.pPSClassInstances, &state.PSNumClassInstances);
 	mOrigContext->IAGetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
 	mOrigContext->IAGetIndexBuffer(&state.IndexBuffer, &state.Format, &state.Offset);
@@ -270,14 +273,18 @@ void Overlay::RestoreState()
 	mOrigContext->VSSetShader(state.pVertexShader, state.pVSClassInstances, state.VSNumClassInstances);
 	if (state.pVertexShader)
 		state.pVertexShader->Release();
-	for (i = 0; i < state.VSNumClassInstances; i++)
-		state.pVSClassInstances[i]->Release();
+	for (i = 0; i < state.VSNumClassInstances; i++) {
+		if (state.pVSClassInstances[i])
+			state.pVSClassInstances[i]->Release();
+	}
 
 	mOrigContext->PSSetShader(state.pPixelShader, state.pPSClassInstances, state.PSNumClassInstances);
 	if (state.pPixelShader)
 		state.pPixelShader->Release();
-	for (i = 0; i < state.PSNumClassInstances; i++)
-		state.pPSClassInstances[i]->Release();
+	for (i = 0; i < state.PSNumClassInstances; i++) {
+		if (state.pPSClassInstances[i])
+			state.pPSClassInstances[i]->Release();
+	}
 
 	mOrigContext->IASetVertexBuffers(0, 1, state.pVertexBuffers, state.Strides, state.Offsets);
 	if (state.pVertexBuffers[0])

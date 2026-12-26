@@ -210,32 +210,17 @@ void SectionResourceCollector::AddCopy(ResourceCopyTarget &src, ResourceCopyTarg
 	AddTarget(src, src_takes_dst_flags ? &dst : nullptr);
 }
 
-void SectionResourceCollector::AddBranch(const std::shared_ptr<xxmi::ScriptProgram> &branch)
-{
-	if (branch)
-		AddProgram(*branch);
-}
-
 void SectionResourceCollector::AddNestedPrograms(xxmi::ScriptCommand &command)
 {
-	if (auto *run = dynamic_cast<xxmi::RunExplicitCommandList*>(&command)) {
-		if (run->command_list_section) {
-			AddProgram(run->command_list_section->command_list);
-			AddProgram(run->command_list_section->post_command_list);
-		}
-	} else if (const auto *link = dynamic_cast<xxmi::RunLinkedCommandList*>(&command)) {
-		AddProgram(*link->link);
-	} else if (auto *shader = dynamic_cast<RunCustomShaderCommand*>(&command)) {
+	if (auto *shader = dynamic_cast<RunCustomShaderCommand*>(&command)) {
 		if (shader->custom_shader) {
 			AddProgram(shader->custom_shader->command_list);
 			AddProgram(shader->custom_shader->post_command_list);
 		}
-	} else if (const auto *branches = dynamic_cast<xxmi::IfCommand*>(&command)) {
-		AddBranch(branches->true_commands_pre);
-		AddBranch(branches->true_commands_post);
-		AddBranch(branches->false_commands_pre);
-		AddBranch(branches->false_commands_post);
+		return;
 	}
+
+	xxmi::ForEachNestedProgram(command, [this](xxmi::ScriptProgram &program) { AddProgram(program); });
 }
 
 namespace {

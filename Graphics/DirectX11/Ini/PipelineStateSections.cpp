@@ -91,6 +91,11 @@ static bool ParseBlendRenderTarget(
 	wchar_t key[32];
 	bool found;
 
+	// A mask on its own turns blending on, except over an inherited "blend = disable":
+	bool blend_enable = mask->BlendEnable || desc->BlendEnable;
+	bool blend_disabled = false;
+	bool has_alpha;
+
 	wcscpy(key, L"blend");
 	if (index >= 0)
 		swprintf_s(key, ARRAYSIZE(key), L"blend[%i]", index);
@@ -98,12 +103,11 @@ static bool ParseBlendRenderTarget(
 		override = true;
 
 		// Special value to disable blending:
-		if (!_wcsicmp(setting, L"disable")) {
-			desc->BlendEnable = false;
-			mask->BlendEnable = 0;
-			return true;
-		}
+		blend_disabled = !_wcsicmp(setting, L"disable");
+		blend_enable = !blend_disabled;
+	}
 
+	if (override && !blend_disabled) {
 		ParseBlendOp(key, setting,
 				&desc->BlendOp,
 				&desc->SrcBlend,
@@ -116,8 +120,12 @@ static bool ParseBlendRenderTarget(
 	wcscpy(key, L"alpha");
 	if (index >= 0)
 		swprintf_s(key, ARRAYSIZE(key), L"alpha[%i]", index);
-	if (GetIniStringAndLog(section, key, 0, setting, MAX_PATH)) {
+	has_alpha = GetIniStringAndLog(section, key, 0, setting, MAX_PATH);
+	if (has_alpha && blend_disabled) {
+		IniWarningW(L"%ls has no effect when blending is disabled\n - [%ls]\n", key, section);
+	} else if (has_alpha) {
 		override = true;
+		blend_enable = true;
 		ParseBlendOp(key, setting,
 				&desc->BlendOpAlpha,
 				&desc->SrcBlendAlpha,
@@ -130,14 +138,14 @@ static bool ParseBlendRenderTarget(
 	wcscpy(key, L"mask");
 	if (index >= 0)
 		swprintf_s(key, ARRAYSIZE(key), L"mask[%i]", index);
-	desc->RenderTargetWriteMask = GetIniHexString(section, key, D3D11_COLOR_WRITE_ENABLE_ALL, &found);
+	desc->RenderTargetWriteMask = GetIniHexString(section, key, desc->RenderTargetWriteMask, &found);
 	if (found) {
 		override = true;
 		mask->RenderTargetWriteMask = 0;
 	}
 
 	if (override) {
-		desc->BlendEnable = true;
+		desc->BlendEnable = blend_enable;
 		mask->BlendEnable = 0;
 	}
 

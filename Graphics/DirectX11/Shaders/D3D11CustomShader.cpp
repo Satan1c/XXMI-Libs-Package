@@ -4,6 +4,7 @@
 #include "Graphics/DirectX11/Diagnostics/Hunting.h"
 #include "Graphics/DirectX11/globals.h"
 #include "Graphics/DirectX11/util.h"
+#include "Graphics/DirectX11/Ini/Sections.h"
 #include "Graphics/DirectX11/Shaders/ShaderIncludeFiles.h"
 #include "Core/Text.h"
 #include "Core/ShaderText.h"
@@ -22,6 +23,7 @@ CustomShader::CustomShader() :
 	stencil_ref(0), stencil_ref_mask(~0),
 	rs_override(0), rs_state(nullptr),
 	topology(D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED),
+	writes_compute_slots(false),
 	substantiated(false),
 	max_executions_per_frame(0),
 	frame_no(0),
@@ -144,21 +146,18 @@ static const D3D_SHADER_MACRO cs_macros[] = { "COMPUTE_SHADER", "", nullptr, nul
 
 // Prefers the file next to the config it came from, then falls back to the install directory.
 // An empty result means the path is unusable and a warning has been shown.
-static wstring resolve_shader_path(const wchar_t *filename, const wstring &namespace_path)
+static wstring resolve_shader_path(const wchar_t *filename, const wstring &namespace_path, const wchar_t *section)
 {
-	if (!namespace_path.empty()) {
-		const wstring path = install_path({ namespace_path, filename });
-
-		if (xxmi::fits_path_buffer(path.size(), MAX_PATH) && GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES)
-			return path;
-	}
+	wstring path = find_file_beside_ini(namespace_path, filename, section);
+	if (!path.empty())
+		return path;
 
 	if (install_directory().empty()) {
 		LogOverlay(LOG_DIRE, "CustomShader::compile: GetModuleFileName failed\n");
 		return {};
 	}
 
-	wstring path = install_path({ filename });
+	path = install_path({ filename });
 	if (!check_path_length(path, L"custom shader"))
 		return {};
 
@@ -243,7 +242,7 @@ bool CustomShader::compile(char type, wchar_t *filename, const wstring *wname, c
 	// If this section was not in the main d3dx.ini,
 	// look for a file relative to the config it came from first,
 	// then try relative to the 3DMigoto directory:
-	wpath = resolve_shader_path(filename, *namespace_path);
+	wpath = resolve_shader_path(filename, *namespace_path, wname->c_str());
 	if (wpath.empty())
 		goto err;
 

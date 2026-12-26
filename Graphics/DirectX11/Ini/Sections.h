@@ -84,6 +84,8 @@ void LogIniHostInfo(const std::wstring& message);
 void RegisterIniHostPolicy();
 
 bool get_namespaced_section_path(const wchar_t *section, wstring *ret);
+// The file in the directory of its ini, or empty if it is not there or the path is too long.
+wstring find_file_beside_ini(const wstring &namespace_path, const wchar_t *filename, const wchar_t *section);
 
 bool ParseFloatValue(const wchar_t* section, const wchar_t* key, const wstring& val, float& out, bool warn = true, const wstring* ini_namespace_override = nullptr);
 

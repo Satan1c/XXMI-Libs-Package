@@ -190,6 +190,9 @@ public:
 	CommandList command_list;
 	CommandList post_command_list;
 
+	// Whether its command lists may bind a compute shader slot, settled when they are optimised.
+	bool writes_compute_slots;
+
 	bool substantiated;
 
 	int max_executions_per_frame;

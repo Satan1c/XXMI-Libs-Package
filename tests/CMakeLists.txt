@@ -44,6 +44,12 @@ xxmi_add_test(t4_CopyCommandList
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CopyCommandListTests.cpp ${CMAKE_SOURCE_DIR}/Core/Commands/ScriptCommands.cpp
             ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp)
+xxmi_add_test(CanRunCommandTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/CanRunCommandTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Commands/ScriptCommands.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Runtime/ScriptRuntime.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(t5_AssignmentCommands
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/AssignmentCommandsTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp
