@@ -162,7 +162,7 @@
 </Command>
     </PostBuildEvent>
     <PostBuildEvent>
-      <Message>Copy D3Dcompiler_46.dll</Message>
+      <Message>Copy D3Dcompiler_47.dll</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -187,7 +187,7 @@
 </Command>
     </PostBuildEvent>
     <PostBuildEvent>
-      <Message>Copy D3Dcompiler_46.dll</Message>
+      <Message>Copy D3Dcompiler_47.dll</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -216,7 +216,7 @@
 </Command>
     </PostBuildEvent>
     <PostBuildEvent>
-      <Message>Copy D3Dcompiler_46.dll</Message>
+      <Message>Copy D3Dcompiler_47.dll</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -247,7 +247,7 @@
 </Command>
     </PostBuildEvent>
     <PostBuildEvent>
-      <Message>Copy D3Dcompiler_46.dll</Message>
+      <Message>Copy D3Dcompiler_47.dll</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|Win32'">
@@ -276,7 +276,7 @@
 </Command>
     </PostBuildEvent>
     <PostBuildEvent>
-      <Message>Copy D3Dcompiler_46.dll</Message>
+      <Message>Copy D3Dcompiler_47.dll</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Zip Release|x64'">
@@ -305,7 +305,7 @@
 </Command>
     </PostBuildEvent>
     <PostBuildEvent>
-      <Message>Copy D3Dcompiler_46.dll</Message>
+      <Message>Copy D3Dcompiler_47.dll</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
