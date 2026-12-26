@@ -24,6 +24,7 @@
 #include <memory>
 #include <utility>
 #include "Graphics/DirectX11/Commands/PendingBinds.h"
+#include "Graphics/DirectX11/Commands/SavedComputeSlots.h"
 #include "Core/BoundSlots.h"
 #include "Core/Logging/log.h"
 #include <typeinfo>
@@ -479,6 +480,13 @@ bool ResourceCopyTarget::IsReadOnlyThis(const CommandListState *state) const
 	return state->view != nullptr;
 }
 
+// Every script write to a slot of the pipeline passes here first.
+static void save_compute_slots(CommandListState *state, const ResourceTargetSpec &spec, const unsigned first, const unsigned count)
+{
+	if (state->saved_compute_slots && spec.shader_type == L'c')
+		state->saved_compute_slots->Save(spec.type, first, count);
+}
+
 void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopyInfo &binding)
 {
 	ID3D11DeviceContext1 *mOrigContext1 = state->mOrigContext1;
@@ -500,6 +508,8 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 	const unsigned slot = ResolveSlot(state);
 	if (slot == UINT_MAX)
 		return;
+
+	save_compute_slots(state, spec, slot, 1);
 
 	switch(spec.type) {
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
@@ -810,6 +820,36 @@ static void GetSlotRange(CommandListState *state, const ResourceCopyTarget &targ
 	}
 }
 
+void set_constant_buffer_windows(D3D11StateTracker &tracker, const wchar_t shader_type, const UINT first, const UINT count,
+		ID3D11Buffer *const *buffers, const UINT *offsets, const UINT *sizes)
+{
+	UINT cb_first[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
+	UINT cb_counts[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
+	bool cb_regions = false;
+
+	// Same split as SetResource(): a region of a buffer needs XXSetConstantBuffers1,
+	// and its windows are per slot, so one region sends every slot through it.
+	// Without one the plain call stays, since a driver may refuse constant buffer offsetting.
+	for (unsigned i = 0; i < count; i++) {
+		if (sizes[i]) {
+			// Bytes -> constants of 16 bytes each, as in SetResource():
+			cb_first[i] = offsets[i] / 16;
+			cb_counts[i] = sizes[i] / 16;
+			cb_regions = true;
+		} else {
+			// No region: the widest window there is,
+			// which the runtime intersects with the buffer to bind all of it.
+			cb_first[i] = 0;
+			cb_counts[i] = D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT;
+		}
+	}
+
+	if (cb_regions)
+		SetConstantBufferRegionsBatch(tracker, shader_type, first, count, buffers, cb_first, cb_counts);
+	else
+		SetConstantBuffersBatch(tracker, shader_type, first, count, buffers);
+}
+
 static void SetSlotRange(CommandListState *state, const ResourceCopyTarget &target, unsigned first, unsigned count, const SlotRangeBindings &bindings)
 {
 	D3D11StateTracker &tracker = state->mContext->mTracker;
@@ -820,28 +860,7 @@ static void SetSlotRange(CommandListState *state, const ResourceCopyTarget &targ
 	// As in SetResource(): a resolve describes what was bound before this.
 	invalidate_resolved_resources(state);
 
-	UINT cb_first[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
-	UINT cb_counts[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT];
-	bool cb_regions = false;
-
-	if (target.spec.type == ResourceCopyTargetType::CONSTANT_BUFFER) {
-		// Same split as SetResource(): a region of a buffer needs XXSetConstantBuffers1,
-		// and its windows are per slot, so one region sends every slot through it.
-		// Without one the plain call stays, since a driver may refuse constant buffer offsetting.
-		for (unsigned i = 0; i < count; i++) {
-			if (bindings.cb_sizes[i]) {
-				// Bytes -> constants of 16 bytes each, as in SetResource():
-				cb_first[i] = bindings.cb_offsets[i] / 16;
-				cb_counts[i] = bindings.cb_sizes[i] / 16;
-				cb_regions = true;
-			} else {
-				// No region: the widest window there is,
-				// which the runtime intersects with the buffer to bind all of it.
-				cb_first[i] = 0;
-				cb_counts[i] = D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT;
-			}
-		}
-	}
+	save_compute_slots(state, target.spec, first, count);
 
 	switch (target.spec.type) {
 	case ResourceCopyTargetType::SHADER_RESOURCE:
@@ -852,12 +871,7 @@ static void SetSlotRange(CommandListState *state, const ResourceCopyTarget &targ
 				reinterpret_cast<ID3D11UnorderedAccessView *const *>(bindings.views), bindings.uav_counters);
 		break;
 	case ResourceCopyTargetType::CONSTANT_BUFFER:
-		if (cb_regions) {
-			SetConstantBufferRegionsBatch(tracker, target.spec.shader_type, first, count, bindings.buffers, cb_first, cb_counts);
-			break;
-		}
-
-		SetConstantBuffersBatch(tracker, target.spec.shader_type, first, count, bindings.buffers);
+		set_constant_buffer_windows(tracker, target.spec.shader_type, first, count, bindings.buffers, bindings.cb_offsets, bindings.cb_sizes);
 		break;
 	}
 }
@@ -1467,7 +1481,7 @@ xxmi::ConstantBufferWindow constant_buffer_window(const ResourceCopyInfo &info)
 {
 	D3D11_BUFFER_DESC desc;
 
-	if (!info.size || !constant_buffer_desc(static_cast<ID3D11Buffer*>(info.resource), &desc))
+	if (!info.resource || !info.size || !constant_buffer_desc(static_cast<ID3D11Buffer*>(info.resource), &desc))
 		return {};
 
 	return xxmi::WindowToRebind(info.offset, info.size, desc.ByteWidth, D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT);

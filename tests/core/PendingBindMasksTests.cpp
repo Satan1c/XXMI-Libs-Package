@@ -1,6 +1,9 @@
 #include "Core/BoundSlots.h"
 #include "tests/test_support.h"
 
+#include <utility>
+#include <vector>
+
 using namespace xxmi;
 
 int main()
@@ -71,6 +74,32 @@ int main()
 		constexpr uint64_t dirty = 0x3FFFull;
 		EXPECT_EQ(NextDirtySlot(&dirty, 14, 0, true), 0u);
 		EXPECT_EQ(NextDirtySlot(&dirty, 14, 0, false), 14u);
+	}
+
+	// Only the slots that were not marked yet are new, so what was kept for the others stays:
+	{
+		uint64_t marked[2] = {};
+		std::vector<std::pair<unsigned, unsigned>> runs;
+		const auto add_run = [&](const unsigned first, const unsigned count) { runs.emplace_back(first, count); };
+
+		ForEachMarkedRun(marked, 128, add_run);
+		EXPECT_TRUE(runs.empty());
+
+		MarkNewSlots(marked, 3, 2, add_run);
+		MarkNewSlots(marked, 62, 4, add_run);
+		EXPECT_TRUE((runs == std::vector<std::pair<unsigned, unsigned>>{ { 3, 2 }, { 62, 4 } }));
+
+		runs.clear();
+		MarkNewSlots(marked, 4, 1, add_run);
+		MarkNewSlots(marked, 7, 0, add_run);
+		EXPECT_TRUE(runs.empty());
+
+		MarkNewSlots(marked, 0, 128, add_run);
+		EXPECT_TRUE((runs == std::vector<std::pair<unsigned, unsigned>>{ { 0, 3 }, { 5, 57 }, { 66, 62 } }));
+
+		runs.clear();
+		ForEachMarkedRun(marked, 128, add_run);
+		EXPECT_TRUE((runs == std::vector<std::pair<unsigned, unsigned>>{ { 0, 128 } }));
 	}
 
 	// Set bits are visited lowest first, and an empty word visits nothing:

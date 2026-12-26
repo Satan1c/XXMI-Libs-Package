@@ -47,6 +47,9 @@ void GetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t shader_typ
 		ID3D11UnorderedAccessView **views);
 void SetUnorderedAccessViewsBatch(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
 		ID3D11UnorderedAccessView *const *views, const UINT *initial_counts);
+// Offsets and sizes are in bytes, and a size of 0 is all of the buffer:
+void set_constant_buffer_windows(D3D11StateTracker &tracker, wchar_t shader_type, UINT first, UINT count,
+		ID3D11Buffer *const *buffers, const UINT *offsets, const UINT *sizes);
 void flush_pending_binds_action(xxmi::ExecutionContext &context);
 
 bool optimise_command_list_expression(CommandListExpression &expression);

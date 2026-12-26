@@ -13,6 +13,7 @@
 
 class ResourceCopyTarget;
 struct ResolvedResource;
+class SavedComputeSlots;
 
 using CommandListCommand = xxmi::ScriptCommand;
 using CommandListVariable = xxmi::ScriptVariable;
@@ -84,6 +85,9 @@ public:
 	ResolvedResource *resolved_resources;
 	unsigned resolved_count;
 	unsigned resolved_capacity;
+
+	// Of the innermost custom shader that is running, or null:
+	SavedComputeSlots *saved_compute_slots = nullptr;
 
 	std::int64_t profiling_time_recursive = 0;
 

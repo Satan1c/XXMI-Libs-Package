@@ -207,6 +207,38 @@ inline unsigned NextDirtySlot(const uint64_t *dirty, const unsigned slot_count, 
 	return slot_count;
 }
 
+// Marks the slots [first, first + count), and calls visit(first, count) for each run of them that was not marked yet.
+template <typename Visit>
+void MarkNewSlots(uint64_t *marked, const unsigned first, const unsigned count, Visit visit)
+{
+	const unsigned end = first + count;
+	unsigned run = NextDirtySlot(marked, end, first, false);
+
+	while (run < end) {
+		const unsigned run_end = NextDirtySlot(marked, end, run, true);
+
+		for (unsigned slot = run; slot < run_end; slot++)
+			marked[slot / 64] |= 1ull << (slot % 64);
+		visit(run, run_end - run);
+
+		run = NextDirtySlot(marked, end, run_end, false);
+	}
+}
+
+// Calls visit(first, count) for each run of marked slots, lowest first.
+template <typename Visit>
+void ForEachMarkedRun(const uint64_t *marked, const unsigned slot_count, Visit visit)
+{
+	unsigned run = NextDirtySlot(marked, slot_count, 0, true);
+
+	while (run < slot_count) {
+		const unsigned run_end = NextDirtySlot(marked, slot_count, run, false);
+
+		visit(run, run_end - run);
+		run = NextDirtySlot(marked, slot_count, run_end, true);
+	}
+}
+
 // Calls visit with the index of each set bit, lowest first.
 template <typename Visit>
 void ForEachSetBit(uint64_t bits, Visit visit)

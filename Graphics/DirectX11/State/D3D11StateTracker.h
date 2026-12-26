@@ -194,6 +194,8 @@ public:
 	XXMI_TRACKER_NOINLINE void ConstantBuffers(Stage stage, UINT first, UINT num, ID3D11Buffer **buffers, UINT *cb_first, UINT *cb_num);
 	XXMI_TRACKER_NOINLINE void ShaderResources(Stage stage, UINT first, UINT num, ID3D11ShaderResourceView **views);
 	XXMI_TRACKER_NOINLINE void Samplers(Stage stage, UINT first, UINT num, ID3D11SamplerState **samplers);
+	// How many UAV slots a bind can use; a range past it is dropped.
+	unsigned UavCap() const { return mUavCap; }
 	XXMI_TRACKER_NOINLINE void ComputeUavs(UINT first, UINT num, ID3D11UnorderedAccessView **uavs);
 	XXMI_TRACKER_NOINLINE void OutputMergerUavs(UINT first, UINT num, ID3D11UnorderedAccessView **uavs);
 	XXMI_TRACKER_NOINLINE void RenderTargets(UINT num, ID3D11RenderTargetView **rtvs);
