@@ -14,6 +14,7 @@ using namespace xxmi;
 
 namespace {
 std::vector<std::wstring> warnings;
+std::vector<std::wstring> infos;
 
 // Policy stub: everything is a Settings section, values parse,
 // preamble is not a preamble, everything is a key line.
@@ -24,7 +25,9 @@ const IniParsePolicy policy = {
 	.is_regular_section = [](const wchar_t *s) { return std::wstring_view(s) == L"Settings"; },
 	.allow_lines_without_equals = [](const wchar_t *) { return false; },
 	.allow_duplicate_key = [](const wchar_t *, const wchar_t *) { return false; },
+	.get_deprecated_name = [](const wchar_t *, const wchar_t *, std::wstring *) { return false; },
 	.parse_preamble = [](std::wstring *, std::wstring *) { return true; },
+	.log_info = [](const std::wstring &message) { infos.push_back(message); },
 	.warn = [](const std::wstring &message) { warnings.push_back(message); },
 };
 
@@ -133,6 +136,82 @@ void TestIncludedKeyWarnings(const IniParsePolicy &xxmi_policy)
 
 	EXPECT_EQ(warnings.size(), static_cast<size_t>(1));
 	EXPECT_EQ(warnings[0], std::wstring(L"Ignored in an included file, it only works in d3dx.ini: Debug = 1\n - [Logging] @ [mods\\a.ini]\n"));
+}
+
+IniSections ParseDeprecated(const IniParsePolicy &xxmi_policy, const std::wstring &ini, const std::wstring *source = nullptr)
+{
+	warnings.clear();
+	infos.clear();
+
+	IniSections sections;
+	std::wistringstream stream(ini);
+	ParseIniStream(sections, stream, source, xxmi_policy);
+
+	return sections;
+}
+
+void TestDeprecatedSections(const IniParsePolicy &xxmi_policy)
+{
+	// Nothing inside is checked: not a missing value, a line without =, a repeated key or a repeated section.
+	const std::wstring ini =
+		L"[Stereo]\nautomatic_mode = 0\nautomatic_mode = 1\nempty =\nnovalue\n"
+		L"[profile]\nComment = 3DMigoto\n"
+		L"[ConvergenceMap]\n"
+		L"[Stereo]\n"
+		L"[Hunting]\nhunting = 1\n";
+	auto sections = ParseDeprecated(xxmi_policy, ini);
+
+	EXPECT_TRUE(warnings.empty());
+	EXPECT_EQ(sections.size(), static_cast<size_t>(1));
+	EXPECT_EQ(sections.at(L"Hunting").kv_vec.size(), static_cast<size_t>(1));
+	EXPECT_TRUE((infos == std::vector<std::wstring>{
+			L"Ignored deprecated lines: [ConvergenceMap], [Profile], [Stereo] @ []\n" }));
+
+	// A mod file, where other sections get a namespace:
+	const std::wstring source = L"mods\\a.ini";
+	sections = ParseDeprecated(xxmi_policy, ini, &source);
+
+	EXPECT_TRUE(warnings.empty());
+	EXPECT_EQ(sections.size(), static_cast<size_t>(1));
+	EXPECT_TRUE((infos == std::vector<std::wstring>{
+			L"Ignored deprecated lines: [ConvergenceMap], [Profile], [Stereo] @ [mods\\a.ini]\n" }));
+
+	// Misspelt or longer names are not deprecated:
+	ParseDeprecated(xxmi_policy, L"[Stero]\n[ProfileOther]\n", &source);
+	EXPECT_TRUE((warnings == std::vector<std::wstring>{
+			L"Unknown section type\n - [Stero] @ [mods\\a.ini]\n",
+			L"Unknown section type\n - [ProfileOther] @ [mods\\a.ini]\n" }));
+	EXPECT_TRUE(infos.empty());
+}
+
+void TestDeprecatedKeys(const IniParsePolicy &xxmi_policy)
+{
+	const std::wstring source = L"mods\\a.ini";
+	const auto sections = ParseDeprecated(xxmi_policy,
+			L"[Rendering]\nFix_SV_Position = 1\nfix_InvTransform =\nfix_InvTransform = a\ncache_shaders = 1\n"
+			L"[TextureOverrideA]\nhash = 1\nif $a\n\tpost separation = 0\n\tdraw = 3, 0\nendif\nStereoMode = 2\n"
+			L"[TextureOverrideB]\nStereoMode = 1\n"
+			L"[KeyA]\nkey = a\nconvergence = 1\n", &source);
+
+	EXPECT_TRUE(warnings.empty());
+	EXPECT_TRUE((infos == std::vector<std::wstring>{
+			L"Ignored deprecated lines: [Key] convergence, [Rendering] fix_InvTransform, [Rendering] fix_sv_position, "
+			L"[TextureOverride] StereoMode, [command list] separation @ [mods\\a.ini]\n" }));
+
+	// The lines around them stay:
+	EXPECT_EQ(sections.at(L"Rendering").kv_map.size(), static_cast<size_t>(1));
+	const IniSectionVector &commands = sections.at(L"TextureOverride\\mods\\a.ini\\A").kv_vec;
+	EXPECT_EQ(commands.size(), static_cast<size_t>(4));
+	EXPECT_EQ(commands[2].first, std::wstring(L"draw"));
+	EXPECT_EQ(sections.at(L"Key\\mods\\a.ini\\A").kv_vec.size(), static_cast<size_t>(1));
+
+	// The names count only as a key of their own section:
+	std::wstring name;
+	EXPECT_FALSE(get_deprecated_name(L"Input", L"input", &name));
+	EXPECT_FALSE(get_deprecated_name(L"CommandListA", L"StereoMode", &name));
+	EXPECT_FALSE(get_deprecated_name(L"CommandListA", L"separations", &name));
+	EXPECT_FALSE(get_deprecated_name(L"CommandListA", L"$separation", &name));
+	EXPECT_FALSE(get_deprecated_name(L"Rendering", nullptr, &name));
 }
 }
 
@@ -246,6 +325,7 @@ int main()
 	xxmi_policy.is_regular_section = IsRegularSection;
 	xxmi_policy.allow_lines_without_equals = DoesSectionAllowLinesWithoutEquals;
 	xxmi_policy.allow_duplicate_key = whitelisted_duplicate_key;
+	xxmi_policy.get_deprecated_name = get_deprecated_name;
 
 	warnings.clear();
 	IniSections xxmi_sections;
@@ -362,6 +442,8 @@ int main()
 	TestRepeatedIncludes(xxmi_policy);
 	TestIniInFolder();
 	TestIncludedKeyWarnings(xxmi_policy);
+	TestDeprecatedSections(xxmi_policy);
+	TestDeprecatedKeys(xxmi_policy);
 
 	return 0;
 }

@@ -95,7 +95,9 @@ const xxmi::IniParsePolicy ini_parse_policy = {
 	xxmi::IsRegularSection,
 	xxmi::DoesSectionAllowLinesWithoutEquals,
 	xxmi::whitelisted_duplicate_key,
+	xxmi::get_deprecated_name,
 	ParseIniPreamble,
+	LogIniHostInfo,
 	WarnIniParser,
 };
 

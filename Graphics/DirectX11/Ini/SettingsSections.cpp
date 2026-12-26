@@ -342,31 +342,6 @@ static void LoadZRepairGlobals()
 	settings.ZRepair_DepthBuffer = !!G->resources.ZBufferHashToInject;
 }
 
-static void notice_removed_setting(const wchar_t *key)
-{
-	LogOverlayW(LOG_NOTICE, L"NOTICE: [Rendering] %ls is no longer supported, ignoring it\n", key);
-}
-
-// These settings patched decompiled shaders to read StereoParams, which the DLL no longer binds.
-static void notice_removed_stereo_settings()
-{
-	// Every d3dx.ini shipped before the removal has fix_sv_position = 0, which asks for nothing.
-	if (GetIniBool(L"Rendering", L"fix_sv_position", false, nullptr))
-		notice_removed_setting(L"fix_sv_position");
-
-	for (const wchar_t *key : {
-			L"fix_InvTransform",
-			L"fix_ObjectPosition1", L"fix_ObjectPosition1Multiplier",
-			L"fix_ObjectPosition2", L"fix_ObjectPosition2Multiplier",
-			L"fix_MatrixOperand1", L"fix_MatrixOperand1Multiplier" }) {
-		wstring value;
-
-		GetIniString(L"Rendering", key, nullptr, &value);
-		if (!value.empty())
-			notice_removed_setting(key);
-	}
-}
-
 // Automatic section
 void LoadDecompilerGlobals()
 {
@@ -376,8 +351,6 @@ void LoadDecompilerGlobals()
 
 	G->runtime_d3d11.decompiler_settings.BackProject_Vector1 = read_decompiler_text(L"fix_BackProjectionTransform1");
 	G->runtime_d3d11.decompiler_settings.BackProject_Vector2 = read_decompiler_text(L"fix_BackProjectionTransform2");
-
-	notice_removed_stereo_settings();
 }
 
 // The overlay is the only channel that works without a log file;
