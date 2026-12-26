@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "Injector/Injector.h"
+#include "Injector/HookType.h"
 #include "Injector/InjectionCheck.h"
 #include "Injector/IniParserLite.h"
 
@@ -216,6 +217,23 @@ wchar_t* deduce_working_directory(const wchar_t *setting, wchar_t dir[MAX_PATH])
 	return dir;
 }
 
+static int read_hook_type(const char *ini_section)
+{
+	char setting[MAX_PATH];
+
+	if (!find_ini_setting_lite(ini_section, "hook_proc", setting, MAX_PATH))
+		return WH_CBT;
+
+	const std::optional<int> hook_type = parse_hook_type(setting);
+	if (!hook_type) {
+		printf("ERROR: [Loader] \"hook_proc\" is set to \"%s\", which is not a known hook type.\n"
+		       "Use a WH_* name such as WH_CBT, or a number.\n", setting);
+		wait_exit(EXIT_FAILURE);
+	}
+
+	return *hook_type;
+}
+
 int main()
 {
 	char *buf, target[MAX_PATH], setting[MAX_PATH], module_path[MAX_PATH];
@@ -304,7 +322,7 @@ int main()
 			"Make sure this is a recent 3DMigoto d3d11.dll\n");
 	}
 
-	hook_proc = find_ini_int_lite(ini_section, "hook_proc", WH_CBT);
+	hook_proc = read_hook_type(ini_section);
 	hook = SetWindowsHookEx(hook_proc, reinterpret_cast<HOOKPROC>(fn), module, 0);
 	if (!hook)
 		wait_exit(EXIT_FAILURE, "Error installing hook\n");

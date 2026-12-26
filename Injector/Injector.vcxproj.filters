@@ -27,6 +27,9 @@
     <ClInclude Include="Injector.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="HookType.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="InjectionCheck.h">
       <Filter>Header Files</Filter>
     </ClInclude>
