@@ -70,7 +70,8 @@ namespace SoundEngine {
 		// start_ms is where in the sound to begin,
 		// which is what `play = SoundFoo, 500` asks for.
 		// A looping track plays the first pass from there,
-		// and every pass after it from the start of the sound.
+		// and then repeats the file's own loop region,
+		// or the whole sound if it has none or the offset is past it.
 		bool Start(Sound *sound, bool loop, float volume, float speed, double start_ms);
 		void Stop();
 		bool Playing() const;

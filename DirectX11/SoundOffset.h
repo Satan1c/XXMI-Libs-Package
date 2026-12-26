@@ -19,4 +19,19 @@ namespace SoundEngine {
 		*sample = (uint32_t)position;
 		return true;
 	}
+
+	// Drops a wav's own loop region, in samples, where a play cannot use it,
+	// which makes a looping play repeat the whole sound.
+	// XAudio2 refuses the whole buffer for a region on a play that does not loop,
+	// one that ends past the data, or one that ends at or before the first sample played.
+	inline void drop_unusable_loop_region(bool loop, uint32_t play_begin, size_t samples, uint32_t *begin, uint32_t *length)
+	{
+		uint64_t end = (uint64_t)*begin + *length;
+
+		if (loop && *length && end <= samples && play_begin < end)
+			return;
+
+		*begin = 0;
+		*length = 0;
+	}
 }

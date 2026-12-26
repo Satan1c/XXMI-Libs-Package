@@ -411,10 +411,7 @@ namespace SoundEngine {
 		bool have_wma = sound->FillSubmitBuffer(&buffer, &wma);
 		buffer.LoopCount = loop ? XAUDIO2_LOOP_INFINITE : 0;
 
-		// Where in the sound to begin, in samples.
-		// LoopBegin stays 0, which XAudio2 allows before PlayBegin,
-		// and LoopLength 0 loops the whole sound:
-		// the first pass starts at the offset, the passes after it at the start.
+		// Where in the sound to begin, in samples:
 		if (start_ms != 0.0) {
 			UINT32 begin;
 
@@ -429,6 +426,8 @@ namespace SoundEngine {
 			}
 		}
 		this->start_ms = start_ms;
+
+		drop_unusable_loop_region(loop, buffer.PlayBegin, sound->Samples(), &buffer.LoopBegin, &buffer.LoopLength);
 
 		HRESULT hr = voice->SubmitSourceBuffer(&buffer, have_wma ? &wma : NULL);
 		if (FAILED(hr)) {
