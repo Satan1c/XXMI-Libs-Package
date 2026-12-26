@@ -132,6 +132,24 @@ static void TestTooWideHexWarns()
 	EXPECT_EQ(warnings.size(), size_t(1));
 }
 
+static void TestHexAbove32BitsWarns()
+{
+	CustomResourceDesc resource;
+	resource.override_type = CustomResourceType::BUFFER;
+	DxgiFormatCode runtime_format = 0;
+
+	SetData(L"R8_UNORM 0x100000000 0x1000000ff 0x00000000000000007f");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<uint8_t>{0, 0xff, 0x7f});
+	EXPECT_EQ(warnings.size(), size_t(2));
+	EXPECT_EQ(warnings[0], std::wstring(L"Value too wide for the 8-bit channel: 0x100000000\n"));
+	EXPECT_EQ(warnings[1], std::wstring(L"Value too wide for the 8-bit channel: 0x1000000ff\n"));
+
+	SetData(L"R16_SNORM 0x100001234 0x10000000000000000");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	EXPECT_EQ(warnings.size(), size_t(2));
+}
+
 int main()
 {
 	host::SetIniHostPolicy({
@@ -153,6 +171,7 @@ int main()
 	TestInlineFormatOnlyFormatsATypedBuffer();
 	TestHexIsRawBitsInNormalizedFormats();
 	TestTooWideHexWarns();
+	TestHexAbove32BitsWarns();
 
 	CustomResourceDesc resource;
 	resource.override_type = CustomResourceType::BUFFER;

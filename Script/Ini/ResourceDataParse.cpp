@@ -138,13 +138,13 @@ static void scan_data_tokens(std::istringstream *tokens, const OnHex on_hex, con
 	std::string token;
 	T val = 0;
 	int ret, len = 0;
-	unsigned uval;
+	unsigned long long uval;
 
 	while (std::getline(*tokens, token, ' ')) {
 		if (token.empty())
 			continue;
 
-		ret = ScanNumbers(token.c_str(), "0x%x%n", &uval, &len);
+		ret = ScanNumbers(token.c_str(), "0x%llx%n", &uval, &len);
 		if (ret != 0 && ret != EOF && static_cast<size_t>(len) == token.length()) {
 			on_hex(uval);
 			continue;
@@ -163,7 +163,7 @@ static void scan_data_tokens(std::istringstream *tokens, const OnHex on_hex, con
 // Hex tokens are bit patterns, truncated to the destination width.
 // Keep the original little-endian byte interpretation without aliasing.
 template <typename T>
-static T value_from_bits(const unsigned bits)
+static T value_from_bits(const unsigned long long bits)
 {
 	static_assert(sizeof(T) <= sizeof(bits));
 
@@ -181,7 +181,7 @@ static std::vector<T> string_to_typed_array(std::istringstream *tokens)
 	std::vector<T> list;
 
 	scan_data_tokens<T>(tokens,
-		[&list](const unsigned bits) { list.push_back(value_from_bits<T>(bits)); },
+		[&list](const unsigned long long bits) { list.push_back(value_from_bits<T>(bits)); },
 		[&list](const T val) { list.push_back(val); });
 
 	return list;
@@ -238,11 +238,11 @@ static void store_normalized_value(unsigned char *dst, const int bytes, const bo
 	}
 }
 
-static void store_channel_bits(unsigned char *dst, const int bytes, const unsigned bits, const ResourceDataWarning warn_narrow)
+static void store_channel_bits(unsigned char *dst, const int bytes, const unsigned long long bits, const ResourceDataWarning warn_narrow)
 {
 	if (bits >> (bytes * 8)) {
 		char message[80];
-		std::snprintf(message, std::size(message), "Value too wide for the %i-bit channel: 0x%x\n", bytes * 8, bits);
+		std::snprintf(message, std::size(message), "Value too wide for the %i-bit channel: 0x%llx\n", bytes * 8, bits);
 		warn_narrow(message);
 	}
 
@@ -262,7 +262,7 @@ static void ConstructInitialDataNorm(CustomResourceDesc &resource, std::istrings
 	};
 
 	scan_data_tokens<float>(tokens,
-		[&](const unsigned bits) { store_channel_bits(add_channel(), bytes, bits, warn_narrow); },
+		[&](const unsigned long long bits) { store_channel_bits(add_channel(), bytes, bits, warn_narrow); },
 		[&](const float val) { store_normalized_value(add_channel(), bytes, snorm, ClampNormalized(val, snorm, warn_narrow)); });
 
 	resource.initial_data = std::make_shared<const std::vector<unsigned char>>(std::move(buf));
