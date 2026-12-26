@@ -680,6 +680,7 @@ void CustomResource::SubstantiateTexture1D(ID3D11Device *mOrigDevice1)
 	desc.Usage = D3D11_USAGE_DEFAULT;
 	desc.BindFlags = bind_flags;
 	desc.MiscFlags = misc_flags;
+	desc.ArraySize = 1;
 	OverrideTexDesc(&desc);
 
 	hr = mOrigDevice1->CreateTexture1D(&desc, nullptr, &tex1d);
@@ -707,6 +708,8 @@ void CustomResource::SubstantiateTexture2D(ID3D11Device *mOrigDevice1)
 	desc.Usage = D3D11_USAGE_DEFAULT;
 	desc.BindFlags = bind_flags;
 	desc.MiscFlags = misc_flags;
+	desc.ArraySize = ini_desc.override_type == CustomResourceType::CUBE ? 6 : 1;
+	desc.SampleDesc.Count = 1;
 	OverrideTexDesc(&desc);
 
 	hr = mOrigDevice1->CreateTexture2D(&desc, nullptr, &tex2d);
