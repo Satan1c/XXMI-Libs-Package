@@ -13,6 +13,7 @@
 #include <cwctype>
 #include "Script/Commands/CommandSpecs.h"
 #include "Script/Ini/IniDocument.h"
+#include "Script/Ini/IniSettings.h"
 
 namespace xxmi {
 
@@ -533,26 +534,39 @@ bool ReadCopySource(const wchar_t *section, const wchar_t *key, const std::wstri
 	return *src != nullptr;
 }
 
-// Overwriting a list that another namespace filled in would too easily break libraries.
-bool OverwritesForeignCommands(const ExplicitCommandListSection &dst, const std::wstring &ini_namespace, const ParseEnvironment &environment)
+// [Constants] is parsed before the lists are filled, so the lines of the section count as well.
+bool HasCommands(const ExplicitCommandListSection &list, const std::wstring &list_section)
 {
-	if (dst.command_list.commands.empty() && dst.post_command_list.commands.empty())
+	if (!list.command_list.commands.empty() || !list.post_command_list.commands.empty())
+		return true;
+
+	IniSectionVector *lines = nullptr;
+	GetIniSection(&lines, list_section);
+
+	return !lines->empty();
+}
+
+// Overwriting a list that another namespace filled in would too easily break libraries.
+bool OverwritesForeignCommands(const ExplicitCommandListSection &dst, const std::wstring &dst_section,
+		const std::wstring &ini_namespace, const ParseEnvironment &environment)
+{
+	if (!HasCommands(dst, dst_section))
 		return false;
 
 	std::wstring dst_namespace;
 
-	return environment.SectionNamespace(dst.command_list.ini_section.c_str(), &dst_namespace) && ini_namespace != dst_namespace;
+	return environment.SectionNamespace(dst_section.c_str(), &dst_namespace) && ini_namespace != dst_namespace;
 }
 
 }
 
 ExplicitCommandListSection *FindExplicitCommandList(ParseEnvironment &environment, const std::wstring &name,
-		const std::wstring *ini_namespace)
+		const std::wstring *ini_namespace, std::wstring *matched_key)
 {
 	std::wstring lowered = name;
 	std::transform(lowered.begin(), lowered.end(), lowered.begin(), ::towlower);
 
-	return FindBySectionName(environment, lowered, ini_namespace, nullptr,
+	return FindBySectionName(environment, lowered, ini_namespace, matched_key,
 			[&environment](const std::wstring &key) { return environment.FindExplicitCommandList(key); });
 }
 
@@ -581,11 +595,12 @@ bool ParseCopyCommandListCommand(const wchar_t *section, const wchar_t *key, con
 	if (!ReadCopySource(section, key, value, ini_namespace, environment, &spec.src))
 		return false;
 
-	spec.dst = FindExplicitCommandList(environment, key, ini_namespace);
+	std::wstring dst_section;
+	spec.dst = FindExplicitCommandList(environment, key, ini_namespace, &dst_section);
 	if (!spec.dst)
 		return false;
 
-	if (spec.src && OverwritesForeignCommands(*spec.dst, *ini_namespace, environment)) {
+	if (spec.src && OverwritesForeignCommands(*spec.dst, dst_section, *ini_namespace, environment)) {
 		WarnAtSection(environment, L"Overriding non-empty CommandList from different namespace is not allowed: \""
 				+ std::wstring(key) + L" = " + value + L"\"", section, ini_namespace);
 		return false;

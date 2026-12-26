@@ -1,4 +1,5 @@
 #include "Script/Commands/CommandParsers.h"
+#include "Script/Ini/IniSettings.h"
 #include "tests/script/RecordingCommandFactory.h"
 #include "tests/script/RecordingParseEnvironment.h"
 #include "tests/test_support.h"
@@ -120,8 +121,7 @@ static void TestForeignNamespaceMustBeEmpty()
 	Lists lists;
 	auto &dst = env.command_lists[L"commandlistdst"];
 	env.command_lists[L"commandlistsrc"];
-	dst.command_list.ini_section = L"CommandListDst";
-	env.section_namespaces[L"CommandListDst"] = L"other";
+	env.section_namespaces[L"commandlistdst"] = L"other";
 
 	EXPECT_TRUE(ParseCopyCommandListCommand(section, L"commandlistdst", L"commandlistsrc", &ini_namespace, lists.Targets(), env, factory));
 
@@ -130,8 +130,32 @@ static void TestForeignNamespaceMustBeEmpty()
 	EXPECT_EQ(env.warnings.size(), 1u);
 	EXPECT_TRUE(env.warnings[0].message.find(L"Overriding non-empty CommandList from different namespace is not allowed") == 0);
 
-	env.section_namespaces[L"CommandListDst"] = ini_namespace;
+	env.section_namespaces[L"commandlistdst"] = ini_namespace;
 	EXPECT_TRUE(ParseCopyCommandListCommand(section, L"commandlistdst", L"commandlistsrc", &ini_namespace, lists.Targets(), env, factory));
+}
+
+static void TestForeignListNotParsedYetCountsAsFilled()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	static IniSections sections;
+	SetIniSettingsSections(sections);
+	env.command_lists[L"commandlist\\other\\dst"];
+	env.command_lists[L"commandlistsrc"];
+	env.section_namespaces[L"commandlist\\other\\dst"] = L"other";
+
+	sections[L"CommandList\\other\\Dst"];
+	EXPECT_TRUE(ParseCopyCommandListCommand(section, L"commandlist\\other\\dst", L"commandlistsrc", &ini_namespace,
+			lists.Targets(), env, factory));
+
+	sections[L"CommandList\\other\\Dst"].kv_vec.emplace_back(L"run", L"CommandListOther", L"", L"other");
+	EXPECT_TRUE(!ParseCopyCommandListCommand(section, L"commandlist\\other\\dst", L"commandlistsrc", &ini_namespace,
+			lists.Targets(), env, factory));
+	EXPECT_EQ(env.warnings.size(), 1u);
+
+	EXPECT_TRUE(ParseCopyCommandListCommand(section, L"commandlist\\other\\dst", L"null", &ini_namespace,
+			lists.Targets(), env, factory));
 }
 
 int main()
@@ -143,5 +167,6 @@ int main()
 	TestInvalidSourceOptionsWarn();
 	TestUnknownListsAreRejected();
 	TestForeignNamespaceMustBeEmpty();
+	TestForeignListNotParsedYetCountsAsFilled();
 	return 0;
 }
