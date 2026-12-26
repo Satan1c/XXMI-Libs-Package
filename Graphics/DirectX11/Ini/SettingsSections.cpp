@@ -186,6 +186,9 @@ void LoadRenderingGlobals()
 
 	G->runtime.SCISSOR_DISABLE = GetIniBool(L"Rendering", L"rasterizer_disable_scissor", false, nullptr);
 	G->resources.track_texture_updates = GetIniBoolOrInt(L"Rendering", L"track_texture_updates", 0, nullptr);
+	// Any number but 0 and 2 means on, and the code tests for that as 1.
+	if (G->resources.track_texture_updates != 0 && G->resources.track_texture_updates != 2)
+		G->resources.track_texture_updates = 1;
 
 	user_cache_resource_data = DataCacheBindFlags::INVALID;
 	if (GetIniStringAndLog(L"Rendering", L"cache_resource_data", 0, setting, MAX_PATH)) {

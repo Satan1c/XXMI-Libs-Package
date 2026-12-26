@@ -93,6 +93,8 @@ const IniHostPolicy &GetIniHostPolicy();
 // GetIniSection reports whether the section exists.
 bool GetIniSection(IniSections &sections, IniSectionVector **key_vals,
 		std::wstring_view section);
+// Reads the values that GetIniBool takes without evaluating them: 1/true/on/yes and 0/false/off/no.
+bool TryParseBoolKeyword(const std::wstring &value, bool &out);
 int GetIniInt(const IniSections &sections, std::wstring_view section,
 		std::wstring_view key, int def, bool *found, bool warn = true);
 bool GetIniBool(const IniSections &sections, std::wstring_view section,

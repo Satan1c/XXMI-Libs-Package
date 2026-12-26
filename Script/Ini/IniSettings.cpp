@@ -1,5 +1,6 @@
 #include "Script/Ini/IniSettings.h"
 
+#include "Script/Expressions/ExpressionParser.h"
 #include "Script/Host/IniHost.h"
 #include "Core/Text.h"
 #include "Common/Utf8.h"
@@ -374,14 +375,12 @@ int GetIniEnum(const wchar_t *section, const wchar_t *key, const int def, bool *
 
 int GetIniBoolOrInt(const wchar_t *section, const wchar_t *key, const int def, bool *found)
 {
-	bool tmp_found;
+	std::wstring value;
+	bool keyword;
 
-	const int ret = GetIniBool(section, key, !!def, &tmp_found, false);
-	if (tmp_found) {
-		if (found)
-			*found = tmp_found;
-		return ret;
-	}
+	// GetIniBool also evaluates numbers, and would return 1 for all but 0.
+	if (GetIniString(section, key, nullptr, &value) && host::TryParseBoolKeyword(value, keyword))
+		return GetIniBool(section, key, !!def, found, false);
 
 	return GetIniInt(section, key, def, found, false);
 }
@@ -389,7 +388,13 @@ int GetIniBoolOrInt(const wchar_t *section, const wchar_t *key, const int def, b
 int GetIniBoolIntOrEnum(const wchar_t *section, const wchar_t *key, const int def, bool *found,
 		const wchar_t *prefix, const wchar_t *names[], const int names_len, const int first)
 {
+	std::wstring value;
+	int number;
 	bool tmp_found;
+
+	// GetIniEnum would warn that a number is no enum name.
+	if (GetIniString(section, key, nullptr, &value) && TryParseIntLiteral(value, number) && number >= 0 && number < names_len)
+		return GetIniBoolOrInt(section, key, def, found);
 
 	const int ret = GetIniEnum(section, key, def, &tmp_found, prefix, names, names_len, first);
 

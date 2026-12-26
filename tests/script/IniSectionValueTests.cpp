@@ -1,7 +1,9 @@
 #include "Script/Host/IniHost.h"
+#include "Script/Ini/IniIncludes.h"
 #include "Script/Ini/SectionParse.h"
 #include "Script/Ini/IniSettings.h"
 #include "Core/Variables/Variables.h"
+#include "tests/script/RecordingParseEnvironment.h"
 #include "tests/test_support.h"
 
 #include <algorithm>
@@ -17,6 +19,7 @@ namespace {
 IniSections sections;
 std::vector<std::wstring> events;
 std::unordered_map<std::wstring, FilterDesc> filters;
+RecordingParseEnvironment environment;
 
 void Record(const std::wstring &message)
 {
@@ -26,6 +29,14 @@ void Record(const std::wstring &message)
 void NarrowLog(const std::wstring_view key, const std::string &value)
 {
 	Record(L"  " + std::wstring(key) + L"=" + std::wstring(value.begin(), value.end()) + L"\n");
+}
+
+bool Evaluate(const wchar_t *section, const wchar_t *key, const std::wstring &value, const std::wstring &raw,
+		const wchar_t *type_name, const bool warn, bool &warned, bool &parsed, float &out)
+{
+	static const std::wstring ini_namespace;
+
+	return EvaluateIniExpression(environment, ini_namespace, section, key, value, raw, type_name, warn, warned, parsed, out, Record);
 }
 
 void Add(const wchar_t *section, const wchar_t *key, const wchar_t *value,
@@ -218,6 +229,63 @@ static void TestDuplicateShaderOverrides()
 	EXPECT_EQ(CountDuplicateWarnings(), size_t(2));
 }
 
+static void UseExpressions()
+{
+	host::IniHostPolicy policy = host::GetIniHostPolicy();
+	policy.evaluate_expression = Evaluate;
+	host::SetIniHostPolicy(policy);
+}
+
+static void TestBoolOrIntValues()
+{
+	const std::vector<std::pair<const wchar_t *, int>> values = {
+		{ L"0", 0 }, { L"1", 1 }, { L"2", 2 }, { L"-1", -1 }, { L"3", 3 }, { L"1 + 1", 2 },
+		{ L"true", 1 }, { L"On", 1 }, { L"yes", 1 }, { L"FALSE", 0 }, { L"off", 0 }, { L"no", 0 },
+	};
+
+	Reset();
+	UseExpressions();
+
+	for (const auto &[text, expected] : values) {
+		bool found = false;
+		sections[L"Rendering"].kv_map[L"setting"] = text;
+		EXPECT_EQ(GetIniBoolOrInt(L"Rendering", L"setting", 7, &found), expected);
+		EXPECT_TRUE(found);
+	}
+
+	for (const wchar_t *invalid : { L"", L"maybe" }) {
+		bool found = true;
+		sections[L"Rendering"].kv_map[L"setting"] = invalid;
+		EXPECT_EQ(GetIniBoolOrInt(L"Rendering", L"setting", 7, &found), 7);
+		EXPECT_FALSE(found);
+	}
+}
+
+static void TestDuplicateHashNumbers()
+{
+	struct Case {
+		const wchar_t *text;
+		int expected;
+		bool warns;
+	};
+	const std::vector<Case> cases = {
+		{ L"0", 0, false }, { L"1", 1, false }, { L"2", 2, false }, { L"overrule", 2, false },
+		{ L"3", 1, true }, { L"-1", 1, true }, { L"maybe", 0, true },
+	};
+
+	for (const auto &[text, expected, warns] : cases) {
+		ShaderOverrideMap overrides;
+
+		Reset();
+		UseExpressions();
+		Add(L"ShaderOverrideA", L"hash", L"a");
+		Add(L"ShaderOverrideA", L"allow_duplicate_hash", text);
+		ParseShaderOverrideSections(sections, overrides, Compile, CompileLine, Record, Record, Notice);
+		EXPECT_EQ(overrides.at(0xa).allow_duplicate_hashes, expected);
+		EXPECT_EQ(HasEvent(L"Unrecognised Enum: allow_duplicate_hash=" + std::wstring(text) + L"\n - [ShaderOverrideA]\n"), warns);
+	}
+}
+
 static void TestFilters()
 {
 	Reset();
@@ -301,6 +369,8 @@ int main()
 	TestConstants();
 	TestShaderOverrides();
 	TestDuplicateShaderOverrides();
+	TestBoolOrIntValues();
+	TestDuplicateHashNumbers();
 	TestFilters();
 	TestSoundPlayOptions();
 	return 0;
