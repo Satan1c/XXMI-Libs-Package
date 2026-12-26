@@ -374,14 +374,12 @@ int GetIniEnum(const wchar_t *section, const wchar_t *key, const int def, bool *
 
 int GetIniBoolOrInt(const wchar_t *section, const wchar_t *key, const int def, bool *found)
 {
-	bool tmp_found;
+	std::wstring value;
+	bool keyword;
 
-	const int ret = GetIniBool(section, key, !!def, &tmp_found, false);
-	if (tmp_found) {
-		if (found)
-			*found = tmp_found;
-		return ret;
-	}
+	// GetIniBool also evaluates numbers, and would return 1 for all but 0.
+	if (GetIniString(section, key, nullptr, &value) && host::TryParseBoolKeyword(value, keyword))
+		return GetIniBool(section, key, !!def, found, false);
 
 	return GetIniInt(section, key, def, found, false);
 }

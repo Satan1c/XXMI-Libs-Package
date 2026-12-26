@@ -144,6 +144,7 @@ xxmi_add_test(IniSettingsTests
             ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp)
 xxmi_add_test(IniSectionValueTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniSectionValueTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
 xxmi_add_test(MatchOptionParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/MatchOptionParseTests.cpp
