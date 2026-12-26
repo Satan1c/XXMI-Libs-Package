@@ -203,7 +203,7 @@ static bool if_command_noop(xxmi::IfCommand &command, const bool post)
 
 	if (!command.static_evaluated)
 	{
-		command.is_static = as_command_list_expression(*command.expression).static_evaluate(&command.static_val);
+		command.is_static = as_command_list_expression(*command.expression).constant_value(&command.static_val);
 		command.static_evaluated = true;
 	}
 

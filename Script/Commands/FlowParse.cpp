@@ -317,7 +317,7 @@ void WarnConstantOutsideRange(CommandListExpression &expression, const core::Sou
 {
 	float value;
 
-	if (!expression.static_evaluate(&value))
+	if (!expression.constant_value(&value))
 		return;
 
 	const core::SoundClamp clamp = core::clamp_sound_value(value, value, range.low, range.high).clamp;

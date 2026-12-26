@@ -302,6 +302,28 @@ static void test_optimise_folding()
 	EXPECT_FALSE(optimise_expression(timed));
 }
 
+static void test_random_is_not_folded()
+{
+	ExpressionNodePtr random = parse(L"random(500 * 2) + 2 * 3").node;
+	optimise_expression(random);
+
+	const auto *const sum = dynamic_cast<OperatorNode *>(random.get());
+	EXPECT_TRUE(sum != nullptr);
+	EXPECT_TRUE(random->evaluate(nullptr) != random->evaluate(nullptr));
+
+	// The constants in and around it still fold:
+	const auto *const call = dynamic_cast<OperatorNode *>(sum->lhs.get());
+	EXPECT_TRUE(call != nullptr);
+	EXPECT_TRUE(dynamic_cast<ConstantNode *>(call->rhs.get()) != nullptr);
+	EXPECT_TRUE(dynamic_cast<ConstantNode *>(sum->rhs.get()) != nullptr);
+
+	// A setting reads its value once, so it can still use one:
+	float value = -1;
+	EXPECT_FALSE(random->constant_value(&value));
+	EXPECT_TRUE(random->static_evaluate(&value, false));
+	EXPECT_TRUE(value >= 6.0f && value < 1006.0f);
+}
+
 static void expect_error(const std::wstring &expression, const std::wstring &message, const size_t pos)
 {
 	const ExpressionParseResult result = parse(expression);
@@ -454,6 +476,7 @@ int main()
 	test_duplicate_keywords();
 	test_keyword_whole_token();
 	test_optimise_folding();
+	test_random_is_not_folded();
 	test_errors();
 	test_compound_token_budget();
 	test_nesting_limits();
