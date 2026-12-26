@@ -36,6 +36,14 @@ static xxmi::ExpressionNodePtr ParseConditionOrNever(const LPCWSTR section, cons
 	return std::make_shared<xxmi::ConstantNode>(0.0f);
 }
 
+static wstring ReadSettingOfAnyLength(const LPCWSTR section, const LPCWSTR key)
+{
+	std::string setting;
+
+	GetIniStringAndLog(section, key, nullptr, &setting);
+	return utf8_to_wstring(setting);
+}
+
 void ParseOverrideSection(Override &preset, const LPCWSTR section)
 {
 	IniSectionVector *section_vec = nullptr;
@@ -43,7 +51,6 @@ void ParseOverrideSection(Override &preset, const LPCWSTR section)
 	CommandListVariable *var = nullptr;
 	OverrideParam param;
 	float val;
-	wchar_t buf[MAX_PATH];
 	wstring ini_namespace;
 
 	get_section_namespace(section, &ini_namespace);
@@ -79,8 +86,9 @@ void ParseOverrideSection(Override &preset, const LPCWSTR section)
 	preset.transition_type = GetIniEnumClass(section, L"transition_type", TransitionType::LINEAR, nullptr, TransitionTypeNames);
 	preset.release_transition_type = GetIniEnumClass(section, L"release_transition_type", TransitionType::LINEAR, nullptr, TransitionTypeNames);
 
-	if (GetIniStringAndLog(section, L"condition", 0, buf, MAX_PATH)) {
-		preset.condition = ParseConditionOrNever(section, buf, ini_namespace);
+	const wstring condition = ReadSettingOfAnyLength(section, L"condition");
+	if (!condition.empty()) {
+		preset.condition = ParseConditionOrNever(section, condition, ini_namespace);
 		preset.is_conditional = true;
 	}
 
@@ -92,12 +100,11 @@ void ParseOverrideSection(Override &preset, const LPCWSTR section)
 	// subset of the command list syntax it does not itself make it any
 	// harder to turn the entire section into a command list if we wanted
 	// to in the future, provided we can deal with the other problems.
-	if (GetIniStringAndLog(section, L"run", nullptr, buf, MAX_PATH)) {
-		const wstring sbuf(buf);
-
-		if (!xxmi::ParseRunCommandListCommand(section, L"run", sbuf, &ini_namespace,
+	const wstring run = ReadSettingOfAnyLength(section, L"run");
+	if (!run.empty()) {
+		if (!xxmi::ParseRunCommandListCommand(section, L"run", run, &ini_namespace,
 				{nullptr, nullptr, &preset.activate_command_list, &preset.deactivate_command_list}, xxmi::d3d11::GetD3D11ParseEnvironment()))
-			LogOverlayW(LOG_WARNING, L"Invalid run=\"%ls\"\n - [%ls] @ [%ls]\n", sbuf.c_str(), section, ini_namespace.c_str());
+			LogOverlayW(LOG_WARNING, L"Invalid run=\"%ls\"\n - [%ls] @ [%ls]\n", run.c_str(), section, ini_namespace.c_str());
 	}
 }
 
