@@ -170,6 +170,7 @@ public:
 	void Deactivate();
 	void Toggle();
 	bool MatchesCurrent();
+	[[nodiscard]] bool SetsValues() const { return !mOverrideParams.empty() || !mOverrideVars.empty(); }
 
 protected:
 	bool active;

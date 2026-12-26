@@ -433,9 +433,10 @@ void KeyOverrideCycle::UpdateCurrent()
 		return;
 
 	// The current preset doesn't match reality - we've got out of sync.
-	// Search for any other presets that do match:
+	// Search for any other presets that do match.
+	// One that only has a Run always matches, which says nothing about where the cycle is:
 	for (unsigned i = 0; i < presets.size(); i++) {
-		if (static_cast<int>(i) != current && presets[i].MatchesCurrent()) {
+		if (static_cast<int>(i) != current && presets[i].SetsValues() && presets[i].MatchesCurrent()) {
 			LogInfoMessage("Resynced key cycle: %i -> %i\n", current, i);
 			current = static_cast<int>(i);
 			return;
