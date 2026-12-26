@@ -469,7 +469,14 @@ void ResourceCopyTarget::StoreInCustomResource(CommandListState *state, const Re
 
 bool ResourceCopyTarget::IsReadOnlyThis(const CommandListState *state) const
 {
-	return spec.type == ResourceCopyTargetType::THIS_RESOURCE && state->this_target && state->this_target->spec.game_binding;
+	if (spec.type != ResourceCopyTargetType::THIS_RESOURCE)
+		return false;
+
+	if (state->this_target)
+		return state->this_target->spec.game_binding;
+
+	// Only a clear call sets a view, and that call clears its own view whatever "this" becomes:
+	return state->view != nullptr;
 }
 
 void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopyInfo &binding)
@@ -575,7 +582,7 @@ void ResourceCopyTarget::SetResource(CommandListState *state, const ResourceCopy
 
 	case ResourceCopyTargetType::THIS_RESOURCE:
 		if (IsReadOnlyThis(state)) {
-			COMMAND_LIST_LOG(state, "  \"this\" is a src- slot, which is read-only\n");
+			COMMAND_LIST_LOG(state, "  \"this\" is read-only here\n");
 			return;
 		}
 

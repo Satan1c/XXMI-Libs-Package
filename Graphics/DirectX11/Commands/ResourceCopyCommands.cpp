@@ -583,18 +583,19 @@ void ResourceCopyOperation::WarnNothingToCopy(CommandListState* state)
 	LogOverlayW(LOG_WARNING, L"The region to copy has no data in the source buffer, so nothing is copied\n - [%ls]\n", line.c_str());
 }
 
-void ResourceCopyOperation::WarnReadOnlyThis() const
+void ResourceCopyOperation::WarnReadOnlyThis(const CommandListState* state) const
 {
 	if (warned_read_only_this.exchange(true))
 		return;
 
-	LogOverlayW(LOG_WARNING, L"\"this\" is a src- slot here, which is read-only, so the assignment does nothing\n - [%ls]\n", ini_line.c_str());
+	const wchar_t* target = state->this_target ? L"a src- slot" : L"the target of a clear call";
+	LogOverlayW(LOG_WARNING, L"\"this\" is %ls here, which is read-only, so the assignment does nothing\n - [%ls]\n", target, ini_line.c_str());
 }
 
 void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const
 {
 	if (dst_target.IsReadOnlyThis(state))
-		WarnReadOnlyThis();
+		WarnReadOnlyThis(state);
 
 	if (!deferred) {
 		dst_target.SetResource(state, binding);

@@ -823,7 +823,7 @@ public:
 	ID3D11Resource *GetResource(CommandListState *state, ResourceCopyInfo *info, ResourceCopyTarget *dst=nullptr,
 			CustomResource *resolved_custom=nullptr);
 	void SetResource(CommandListState *state, const ResourceCopyInfo &binding);
-	// "this" in a section run for a src- slot, which SetResource() leaves as it is.
+	// "this" in a section run for a src- slot or by a clear call, which SetResource() leaves as it is.
 	bool IsReadOnlyThis(const CommandListState *state) const;
 
 	void FindTextureOverrides(
@@ -974,7 +974,7 @@ private:
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const;
 	void WarnNothingToCopy(CommandListState* state);
-	void WarnReadOnlyThis() const;
+	void WarnReadOnlyThis(const CommandListState* state) const;
 
 	// Several contexts can run this command at once.
 	std::atomic<bool> warned_nothing_to_copy = false;
