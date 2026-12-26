@@ -1,5 +1,6 @@
 #include <d3d11_3.h>
 
+#include <algorithm>
 #include <bit>
 #include <numeric>
 
@@ -72,6 +73,25 @@ HRESULT xxmi::d3d11::D3D11Context::ComputeDHash(ID3D11Texture2D* texture, const 
 	return hr;
 }
 
+// Whether any TextureOverride that matches the resource sets this option.
+// Draw match options are not checked, since a map or a copy has no draw to compare them with.
+static bool AnyTextureOverrideSets(ID3D11Resource *resource, bool TextureOverride::*option)
+{
+	if (G->shaders_d3d11.mTextureOverrideMap.empty() && G->shaders_d3d11.mFuzzyTextureOverrides.empty())
+		return false;
+
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const TextureOverrideCandidates *candidates = get_texture_override_candidates(resource);
+	if (!candidates)
+		return false;
+
+	if (candidates->hash_matches && std::ranges::any_of(*candidates->hash_matches, option))
+		return true;
+
+	return std::ranges::any_of(candidates->fuzzy_matches, option);
+}
+
 bool xxmi::d3d11::D3D11Context::MapDenyCPURead(
 	ID3D11Resource *pResource,
 	UINT Subresource,
@@ -79,26 +99,12 @@ bool xxmi::d3d11::D3D11Context::MapDenyCPURead(
 	UINT MapFlags,
 	D3D11_MAPPED_SUBRESOURCE *pMappedResource)
 {
-	uint32_t hash;
-	TextureOverrideMap::iterator i;
-
 	// Currently only replacing first subresource to simplify map type,
 	// and only on read access as it is unclear how to handle a read/write access.
 	if (Subresource != 0)
 		return false;
 
-	if (G->shaders_d3d11.mTextureOverrideMap.empty())
-		return false;
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-		hash = GetResourceHash(pResource);
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	i = lookup_textureoverride(hash);
-	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
-		return false;
-
-	return i->second.begin()->deny_cpu_read;
+	return AnyTextureOverrideSets(pResource, &TextureOverride::deny_cpu_read);
 }
 
 // Check whether this buffer should have its data cached in RAM.
@@ -500,8 +506,6 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, c
 	ID3D11Texture2D *dstTex = static_cast<ID3D11Texture2D*>(pDstResource);
 	D3D11_TEXTURE2D_DESC dstDesc;
 	D3D11_RESOURCE_DIMENSION srcDim, dstDim;
-	uint32_t dstHash;
-	TextureOverrideMap::iterator i;
 
 	if (!pSrcResource || !pDstResource || !pSrcBox)
 		return false;
@@ -514,18 +518,7 @@ bool xxmi::d3d11::D3D11Context::ExpandRegionCopy(ID3D11Resource *pDstResource, c
 	if (gLogVerbosity >= LogVerbosity::DEBUG)
 		LogRegionCopy(srcTex, dstTex, DstX, DstY, pSrcBox);
 
-	if (G->shaders_d3d11.mTextureOverrideMap.empty())
-		return false;
-
-	EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-		dstHash = GetResourceHash(dstTex);
-	LeaveCriticalSection(&G->locks.mCriticalSection);
-
-	i = lookup_textureoverride(dstHash);
-	if (i == G->shaders_d3d11.mTextureOverrideMap.end())
-		return false;
-
-	if (!i->second.begin()->expand_region_copy)
+	if (!AnyTextureOverrideSets(dstTex, &TextureOverride::expand_region_copy))
 		return false;
 
 	dstTex->GetDesc(&dstDesc);
