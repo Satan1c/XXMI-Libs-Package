@@ -111,6 +111,10 @@ struct ResourceHandleInfo
 	size_t cached_data_size = 0;
 	//uint32_t cached_data_hash = 0;
 
+	// Goes up with every change of the cached data:
+	// a command list keeps the data its recording left here only while the version is the same.
+	uint64_t data_version = 0;
+
 	// Spare buffer reused as the shadow of the next diverted Map.
 	// Never visible to snapshot readers; guarded like cached_data.
 	xxmi::SpareBuffer spare_map_shadow;
@@ -349,6 +353,7 @@ uint32_t GetOrigResourceHash(ID3D11Resource *resource);
 uint32_t GetResourceHash(ID3D11Resource *resource);
 static bool CacheBufferData(xxmi::d3d11::D3D11Context* context, ID3D11Buffer* buffer, ResourceHandleInfo* info);
 void ClearResourceRegionHashCache(ID3D11Resource* resource);
+void ClearSupersededDataCache(ID3D11Resource* resource, uint64_t data_version);
 void MarkResourceWrittenUnseen(ID3D11Resource* resource);
 // The region math moved to Core/ResourceRegions.h;
 // these thin forwards keep the D3D11-facing signatures (DrawCallInfo*,
