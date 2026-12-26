@@ -16,6 +16,7 @@ struct TestKeyHasher {
 	size_t operator()(const TestKey &k) const { return k.ptr * 31 ^ (static_cast<uint64_t>(k.offset) << 16) ^ k.size; }
 };
 using Cache = ResourceRegionCache<TestKey, TestKeyHasher>;
+using SpatialCache = ResourceRegionCache<SpatialHashKey, SpatialHashKeyHasher>;
 }
 
 int main()
@@ -84,6 +85,39 @@ int main()
 
 		cache.invalidate(1, 0, Cache::ALL_REGIONS);
 		EXPECT_TRUE(cache.find_ptr({ .ptr = 1, .offset = 0, .size = 64 }) == nullptr);
+	}
+
+	// The region of a spatial hash covers its three floats, in whatever order they come:
+	{
+		const SpatialHashKey key = make_spatial_hash_key(1, 7, 4, 5, 0.125f);
+		EXPECT_EQ(key.offset, static_cast<uint32_t>(16));
+		EXPECT_EQ(key.size, static_cast<uint32_t>(16));
+	}
+
+	// Spatial hashes over the same bytes differ by the order of the floats and by the cell size:
+	{
+		SpatialCache cache(16);
+		cache.insert(make_spatial_hash_key(1, 4, 5, 7, 0.125f), 1);
+		cache.insert(make_spatial_hash_key(1, 4, 6, 7, 0.125f), 2);
+		cache.insert(make_spatial_hash_key(1, 4, 5, 7, 0.25f), 3);
+
+		EXPECT_EQ(*cache.find_ptr(make_spatial_hash_key(1, 4, 5, 7, 0.125f)), static_cast<uint32_t>(1));
+		EXPECT_EQ(*cache.find_ptr(make_spatial_hash_key(1, 4, 6, 7, 0.125f)), static_cast<uint32_t>(2));
+		EXPECT_EQ(*cache.find_ptr(make_spatial_hash_key(1, 4, 5, 7, 0.25f)), static_cast<uint32_t>(3));
+		EXPECT_TRUE(cache.find_ptr(make_spatial_hash_key(1, 7, 5, 4, 0.125f)) == nullptr);
+	}
+
+	// A write to the last float drops the hash, and a write just past it does not:
+	{
+		SpatialCache cache(16);
+		const SpatialHashKey key = make_spatial_hash_key(1, 4, 5, 7, 0.125f);
+		cache.insert(key, 1);
+
+		cache.invalidate(1, 32, 16);
+		EXPECT_TRUE(cache.find_ptr(key) != nullptr);
+
+		cache.invalidate(1, 28, 4);
+		EXPECT_TRUE(cache.find_ptr(key) == nullptr);
 	}
 
 	return 0;
