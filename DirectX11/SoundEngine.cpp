@@ -208,8 +208,9 @@ namespace SoundEngine {
 
 		// The sections own the voices,
 		// so they go before the sounds those voices are playing.
-		// The commands holding a SoundSection* are already gone:
-		// the ini reload clears registered_command_lists before it declares sounds, on this thread.
+		// Commands of the old lists hold a SoundSection* until later in the same load,
+		// which is safe as it is for custom resources:
+		// the reload runs under the lock on the Present thread, and destroying a command does not touch its section.
 		sections.clear();
 		sounds.clear();
 	}
