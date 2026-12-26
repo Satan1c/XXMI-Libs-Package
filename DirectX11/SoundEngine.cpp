@@ -213,6 +213,9 @@ namespace SoundEngine {
 		// the reload runs under the lock on the Present thread, and destroying a command does not touch its section.
 		sections.clear();
 		sounds.clear();
+
+		// A failed start is tried again, once per reload:
+		attempted = !!engine;
 	}
 
 	SoundSection::SoundSection(const std::wstring &name, const std::wstring &path,
