@@ -4,7 +4,7 @@ This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer re
 
 ## Removed
 
-XXMI does not read these keys. A line that is left in the file is ignored without a warning, except the `[Rendering]` keys below, which show a notice. Delete them.
+XXMI does not read these keys. A line that is left in the file is ignored without a warning, except the `[Rendering]` keys below, which show a notice (`fix_sv_position = 0` shows none). Delete them.
 
 | Section | Key | What it did | Use instead |
 |---|---|---|---|

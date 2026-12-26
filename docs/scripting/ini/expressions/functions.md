@@ -8,7 +8,7 @@ Input outside the domain does not log anything: `sqrt`, `rsqrt`, `log` and `log2
 
 ## Bit Operations
 
-* [`countbits`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/countbits) - counts the set bits in the input, after it is converted to an unsigned 32-bit integer. A value outside the 32-bit range is limited to the nearest value in it.
+* [`countbits`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/countbits) - counts the set bits in the input, after it is converted to an unsigned 32-bit integer. A negative value keeps its two's complement bits, so `countbits(-1)` is `32`. A value below -2147483648 or above 4294967295 is limited to that bound.
 
 ## Trigonometry
 

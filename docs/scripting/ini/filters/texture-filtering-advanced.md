@@ -35,9 +35,7 @@ Only a 2D texture with one array slice, no MSAA and the shader resource bind fla
 
 The dHash is computed on the GPU by a dedicated compute shader. The resulting 64-bit hash is then transferred back to the CPU through a synchronous readback and cached until the game writes to the texture through `Map`, `UpdateSubresource`, `GenerateMips`, `ResolveSubresource` or a copy. After that the texture has no dHash, unless `dhash_allow_rehash = 1` is set. The new dHash then uses only the mips written by the latest update, so there is none when that update skipped mip 0 and wrote only mips below the size limit. Because the hash is cached, the readback is normally a one-time cost per resource rather than work repeated for every draw that uses it.
 
-A typical end-to-end dHash operation takes around 0.5 ms, with most of that time spent transferring the result from the GPU to the CPU rather than running the shader itself. In common modding scenarios, this overhead is generally not noticeable. It could become more significant if hundreds of distinct modded textures need to be hashed in the same frame, since each new resource may require its own readback.
-
-Asynchronous readback could reduce the synchronization cost, but the current implementation uses synchronous readback.
+The first calculation for a texture waits for the GPU to return the result, so many textures hashed in the same frame can cause a visible delay.
 
 ## 2. What Is Hamming Distance?
 

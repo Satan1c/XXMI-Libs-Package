@@ -106,6 +106,8 @@ PoolFoo[*] = ref ResourceFoo
 PoolFoo[*] = copy ps-t0
 ```
 
+After `PoolFoo[*] = null`, no element gives the data of the pool's template until it is assigned or the config is reloaded. `PoolFoo[0] = null` before the first read of the element, or a type switch, still lets the template's data load later. An unknown key of a `fifo` or `spatial` pool still returns the template resource.
+
 `PoolFoo = ResourceFoo` without `[*]` does the same. Without a copy type it is a `copy`.
 
 Variables of the pool are left untouched, use `$PoolFoo[*] = null` to reset those. See [Variables → Full Range Operations](variables.md#full-range-operations).

@@ -44,7 +44,7 @@ local $size = PoolFoo->Size
 
 `ref` is the default copy type, so `PoolFoo = PoolBar` is equivalent.
 
-The proxy always resolves to the root of the chain: if `PoolBar` is itself a proxy of `PoolBaz`, `PoolFoo` is redirected to `PoolBaz` directly. If `PoolBar` is a proxy when the line runs, a later change of `PoolBar` does not change `PoolFoo`. A reference that would form a cycle (`PoolBar = ref PoolFoo` while `PoolFoo` is a proxy of `PoolBar`) is ignored with a warning.
+The proxy always resolves to the root of the chain: if `PoolBar` is itself a proxy of `PoolBaz`, `PoolFoo` is redirected to `PoolBaz` directly. If `PoolBar` is a proxy when the line runs, a later change of `PoolBar` does not change `PoolFoo`. If `PoolBar` was not a proxy at that moment and becomes one later, `PoolFoo` follows it. A reference that would form a cycle (`PoolBar = ref PoolFoo` while `PoolFoo` is a proxy of `PoolBar`) is ignored with a warning.
 
 The proxy is a runtime state and can be changed at any time. This allows a command list to be written against one pool name and switched between several backing pools:
 
@@ -80,7 +80,7 @@ Copies the configuration of `PoolBar` into `PoolFoo`, without copying any elemen
 
 If `PoolFoo` was a proxy, the proxy is dropped first. `PoolFoo` forgets its keys, and the pool is re-initialized with the new size. If `PoolBar` is a proxy, the pool it refers to is copied.
 
-Elements that were already initialized keep their contents, and their expiration timeout starts again at the copy. With `pool_lazy_initialization = 0` in the copied configuration, they keep their resources, and every variable is reset to `pool_variable_default_value`.
+Elements that were already initialized keep their contents and resource options, and their expiration timeout starts again at the copy. With `pool_lazy_initialization = 0` in the copied configuration, they keep their resources, and every variable is reset to `pool_variable_default_value`.
 
 ```ini
 [PoolTemplateA]
@@ -118,3 +118,5 @@ PoolFoo[*] = null
 ; Set every variable to pool_variable_default_value.
 $PoolFoo[*] = null
 ```
+
+After `PoolFoo[*] = null` the elements give no template data until they are assigned or the config is reloaded. See [Pool Resources](resources.md#full-range-operations).

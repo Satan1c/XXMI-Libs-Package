@@ -6,7 +6,7 @@ A shader is checked at the first draw or dispatch that uses it, and again after 
 
 ## Layout
 
-The group name is the section name. Section and subsection names match in any letter case. The subsections are:
+The group name is the section name. It cannot contain a dot, because a dot starts the subsection name: `[ShaderRegexFoo.Bar]` is the unknown subsection `Bar` of `ShaderRegexFoo` and disables that group, or logs `Missing section` when there is no such group. Only a namespace can contain dots. Section and subsection names match in any letter case. The subsections are:
 
 | Section | Required | Effect |
 | --- | --- | --- |

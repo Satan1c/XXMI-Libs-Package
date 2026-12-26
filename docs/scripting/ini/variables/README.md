@@ -24,7 +24,7 @@ The value of `$foo` is evaluated at parse time, and the resulting value is assig
 - Declaring a global again logs `Redeclaration of <name>` and keeps the first declaration.
 - Do not combine `persist` with `locked`: a saved value cannot be assigned to a locked variable.
 
-Section options that take a number or a boolean also accept expressions with variables. They are evaluated once, when the INI loads, so a later change of a variable has no effect on them. The `condition` of a `[Key]` or `[Preset]` section is evaluated at run time.
+Section options that take a number or a boolean also accept expressions with variables. They are evaluated once, when the INI loads, so a later change of a variable has no effect on them. The settings sections of `d3dx.ini`, such as `[System]`, `[Rendering]` and `[Hunting]`, are read before `[Constants]` and cannot use variables. The `match_` options have [their own syntax](../filters/match-syntax.md). The `condition` of a `[Key]` or `[Preset]` section is evaluated at run time.
 
 ## Scope
 

@@ -140,7 +140,7 @@ Like a single assignment, this switches every element to the variable type, so w
 $PoolFoo[*] = null
 ```
 
-Resets every pool variable to `pool_variable_default_value`. `null` on one element or on a range resets those variables the same way, e.g. `$PoolFoo[$index] = null`. Resources of the pool are left untouched, use `PoolFoo[*] = null` to reset those. See [Pool Resource Ranges](resources.md#pool-resource-ranges).
+Resets every pool variable to `pool_variable_default_value` and leaves the resources of the pool untouched. Use `PoolFoo[*] = null` to reset those. `null` on one element or on a range, e.g. `$PoolFoo[$index] = null`, writes the default value like any other assignment, so with the default `pool_element_type_switch_reset = 1` it also sets the resources of those elements to `null`. See [Pool Resource Ranges](resources.md#pool-resource-ranges).
 
 ## Variable Ranges
 

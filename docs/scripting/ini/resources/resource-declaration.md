@@ -79,7 +79,7 @@ With a buffer `type` the file is read as raw bytes. Without one it is loaded as 
 
 ## Initial Data
 
-`data` sets the initial contents of a buffer. It is parsed when the section is loaded, and the buffer is created when a command first uses it. It is only read for `Buffer`, `StructuredBuffer` and `ByteAddressBuffer` types. A `data` line on a texture logs a warning and is ignored.
+`data` sets the initial contents of a buffer. It is parsed when the section is loaded, and the buffer is created when a command first uses it. It is only read for `Buffer`, `StructuredBuffer` and `ByteAddressBuffer` types. A `data` line on a texture, or in a section without `type`, logs a warning and is ignored.
 
 The buffer is as large as the data or the file. A larger `byte_width` pads it with zeros and a smaller one cuts it. A buffer with a size and no data is filled with zeros. A structured buffer with neither `stride` nor `format` is a single structure of the size of the data.
 
@@ -109,7 +109,7 @@ The number formats are:
 - 16-bit `UNORM`, `SNORM`, `UINT` and `SINT`, and `D16_UNORM`.
 - 8-bit `UNORM`, `SNORM`, `UINT` and `SINT`, including the sRGB formats, `B8G8R8A8`, `A8`, `R8G8_B8G8_UNORM` and `G8R8_G8B8_UNORM`.
 
-Other formats, such as 16-bit float, `B8G8R8X8`, packed and compressed formats, log an `Unsupported format` warning. A quoted string needs `R8_UINT`, `R8_SINT` or no format. A number with a `0x` prefix gives the raw bits of the channel, for every format. A decimal value is still normalised for `UNORM` and `SNORM` formats and clamped. A hex value wider than the channel gives a warning and is cut to the channel width.
+Other formats, such as 16-bit float, `B8G8R8X8`, packed and compressed formats, log an `Unsupported format` warning. A quoted string needs `R8_UINT`, `R8_SINT` or no format. A number with a `0x` prefix gives the raw bits of the channel, for every format. A decimal value is still normalised for `UNORM` and `SNORM` formats and clamped. A hex value wider than the channel is cut to the channel width, and `UNORM` and `SNORM` formats also give a warning.
 
 ## Bind Flags
 
@@ -132,7 +132,7 @@ Without this key, the DLL picks the flags from how the resource is used. The key
 - `restricted_content`, `restrict_shared_resource`, `restrict_shared_resource_driver`, `guarded`, `hw_protected`
 - `tile_pool`, `tiled`
 
-The flag that `type` needs is kept, so a `TextureCube` with `misc_flags = generate_mips` is still a cube.
+The flag that `type` needs is added where D3D11 accepts it together with these flags, so a `TextureCube` with `misc_flags = generate_mips` is still a cube. Where it does not, as for a `StructuredBuffer` with `drawindirect_args`, `misc_flags` wins.
 
 ```ini
 ; Arguments for an indirect draw, written by a compute shader.

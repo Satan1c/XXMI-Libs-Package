@@ -152,7 +152,7 @@ When several entries match, the entry is chosen by these rules in order:
 3. The smaller dHash distance. A filter without `match_dhash` counts as distance 0.
 4. The entry stored first.
 
-Rule 1 comes first to be consistent with TextureOverride sections, which also sort by priority before anything else.
+Rule 1 comes first, so between entries with different priorities only `match_priority` decides.
 
 Resources and variables compete in the same list: `Pool->Match(x)` and `$Pool->Match(x)` pick the same entry for the same `x`. If that entry holds only the other kind, the read acts as if nothing matched: `$Pool->Match(x)` gives the default value, and an assignment from `Pool->Match(x)` does nothing. The next best entry is not tried.
 
@@ -183,4 +183,4 @@ These forms give a warning at load time and the line is skipped:
 
 `pool_persist_variables` gives a warning and is turned off, since only `ring` pools can persist variables.
 
-`Pool[ps-t0]` on a pool of another type is the dynamic index lookup and is unchanged.
+`Pool[ps-t0]` on a pool of another type is the dynamic index lookup.
