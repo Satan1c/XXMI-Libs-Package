@@ -2,7 +2,7 @@
 
 #include "Graphics/DirectX11/D3D11Objects.h"
 
-#include <d3d11_1.h>
+#include <d3d11_4.h>
 #include <INITGUID.h>
 
 #include "Graphics/DirectX11/DrawCallInfo.h"
@@ -102,9 +102,10 @@ namespace xxmi::d3d11 {
 
 class D3D11Device;
 
-// XXMI COM wrapper for ID3D11DeviceContext1.
+// XXMI COM wrapper for ID3D11DeviceContext up to ID3D11DeviceContext4.
+// QueryInterface hands out a version above 1 only if the original context supports it.
 
-class DECLSPEC_UUID("A3046B1E-336B-4D90-9FD6-234BC09B8687") D3D11Context : public ID3D11DeviceContext1
+class DECLSPEC_UUID("A3046B1E-336B-4D90-9FD6-234BC09B8687") D3D11Context : public ID3D11DeviceContext4
 {
 private:
 	ID3D11Device1 *mOrigDevice1;
@@ -236,6 +237,7 @@ private:
 
 	void InvalidateResourceWrites(ID3D11Resource *resource);
 	void InvalidateBufferWrites(ID3D11Resource *buffer);
+	void TrackTileWrite(ID3D11Resource *resource);
 	void RecordDeferredWrite(ID3D11Resource *resource, uint64_t data_version = 0);
 	void AttachRecordedWrites(ID3D11CommandList *command_list);
 	void InvalidateCommandListWrites(ID3D11CommandList *command_list);
@@ -1389,6 +1391,30 @@ public:
 		/* [annotation] */
 		_In_reads_opt_(NumRects)  const D3D11_RECT *pRects,
 		UINT NumRects);
+
+	/** ID3D11DeviceContext2 **/
+
+	HRESULT STDMETHODCALLTYPE UpdateTileMappings(ID3D11Resource *pTiledResource, UINT NumTiledResourceRegions, const D3D11_TILED_RESOURCE_COORDINATE *pTiledResourceRegionStartCoordinates, const D3D11_TILE_REGION_SIZE *pTiledResourceRegionSizes, ID3D11Buffer *pTilePool, UINT NumRanges, const UINT *pRangeFlags, const UINT *pTilePoolStartOffsets, const UINT *pRangeTileCounts, UINT Flags) override;
+	HRESULT STDMETHODCALLTYPE CopyTileMappings(ID3D11Resource *pDestTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pDestRegionStartCoordinate, ID3D11Resource *pSourceTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pSourceRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pTileRegionSize, UINT Flags) override;
+	void STDMETHODCALLTYPE CopyTiles(ID3D11Resource *pTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pTileRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pTileRegionSize, ID3D11Buffer *pBuffer, UINT64 BufferStartOffsetInBytes, UINT Flags) override;
+	void STDMETHODCALLTYPE UpdateTiles(ID3D11Resource *pDestTiledResource, const D3D11_TILED_RESOURCE_COORDINATE *pDestTileRegionStartCoordinate, const D3D11_TILE_REGION_SIZE *pDestTileRegionSize, const void *pSourceTileData, UINT Flags) override;
+	HRESULT STDMETHODCALLTYPE ResizeTilePool(ID3D11Buffer *pTilePool, UINT64 NewSizeInBytes) override;
+	void STDMETHODCALLTYPE TiledResourceBarrier(ID3D11DeviceChild *pTiledResourceOrViewAccessBeforeBarrier, ID3D11DeviceChild *pTiledResourceOrViewAccessAfterBarrier) override;
+	BOOL STDMETHODCALLTYPE IsAnnotationEnabled() override;
+	void STDMETHODCALLTYPE SetMarkerInt(LPCWSTR pLabel, INT Data) override;
+	void STDMETHODCALLTYPE BeginEventInt(LPCWSTR pLabel, INT Data) override;
+	void STDMETHODCALLTYPE EndEvent() override;
+
+	/** ID3D11DeviceContext3 **/
+
+	void STDMETHODCALLTYPE Flush1(D3D11_CONTEXT_TYPE ContextType, HANDLE hEvent) override;
+	void STDMETHODCALLTYPE SetHardwareProtectionState(BOOL HwProtectionEnable) override;
+	void STDMETHODCALLTYPE GetHardwareProtectionState(BOOL *pHwProtectionEnable) override;
+
+	/** ID3D11DeviceContext4 **/
+
+	HRESULT STDMETHODCALLTYPE Signal(ID3D11Fence *pFence, UINT64 Value) override;
+	HRESULT STDMETHODCALLTYPE Wait(ID3D11Fence *pFence, UINT64 Value) override;
 
 	bool check_and_upgrade_interface(REFIID riid);
 
