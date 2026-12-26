@@ -2,6 +2,7 @@
 //
 
 #include "stdafx.h"
+#include "Core/Logging/log.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -11,6 +12,7 @@
 using namespace std;
 
 FILE *LogFile = nullptr;
+LogVerbosity gLogVerbosity = LogVerbosity::DISABLED;
 bool gLogDebug = false;
 
 static vector<string> enumerateFiles(string pathName, string filter = "") {

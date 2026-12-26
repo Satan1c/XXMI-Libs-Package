@@ -15,6 +15,7 @@
 using namespace std;
 
 FILE *LogFile = stderr; // Log to stderr by default
+LogVerbosity gLogVerbosity = LogVerbosity::INFO;
 bool gLogDebug = false;
 
 static void PrintHelp(int argc, char *argv[])
@@ -178,6 +179,7 @@ void parse_args(int argc, char *argv[])
 				continue;
 			}
 			if (!strcmp(arg, "-v") || !strcmp(arg, "--verbose")) {
+				gLogVerbosity = LogVerbosity::DEBUG;
 				gLogDebug = true;
 				continue;
 			}
