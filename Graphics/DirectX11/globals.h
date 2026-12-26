@@ -210,8 +210,7 @@ struct Globals : RuntimeGlobals
 		// Set by a config reload when shaders may still hold a ShaderRegex patch.
 		// Draws then look for patches to revert even when no ShaderRegex section is left.
 		std::atomic<bool> may_have_regex_patches{false};
-		// Patches that a draw has swapped out, kept until the next config reload:
-		// SetShader reads the replacement without a lock, so another thread may be about to bind one.
+		// Patches that a draw has swapped out, released at the next config reload instead of in the middle of a draw.
 		std::vector<Microsoft::WRL::ComPtr<ID3D11DeviceChild>> retired_regex_patches;
 		TextureOverrideMap mTextureOverrideMap;
 		FuzzyTextureOverrides mFuzzyTextureOverrides;

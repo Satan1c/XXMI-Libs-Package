@@ -32,6 +32,105 @@ ShaderOverride* xxmi::d3d11::D3D11Context::GetBoundShaderOverride(BoundShaderOve
 	return bound.override;
 }
 
+static bool shader_hash_needed()
+{
+	return !G->shaders_d3d11.mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting.hunting == HUNTING_MODE_ENABLED);
+}
+
+// Under mCriticalSection. A shader without a known hash leaves the current one unchanged.
+static void update_current_shader_hash(ID3D11DeviceChild *shader, std::set<UINT64> *visitedShaders, UINT64 *currentShaderHash)
+{
+	const ShaderMap::iterator i = lookup_shader_hash(shader);
+	if (i == G->shaders_d3d11.mShaders.end()) {
+		LogDebug("  shader %p not found\n", shader);
+		return;
+	}
+
+	*currentShaderHash = i->second;
+	LogDebug("  shader found: handle = %p, hash = %016I64x\n", shader, *currentShaderHash);
+
+	if ((G->hunting.hunting == HUNTING_MODE_ENABLED) && visitedShaders)
+		visitedShaders->insert(*currentShaderHash);
+}
+
+// Under mCriticalSection. Returns the original shader if hunting asks for it, otherwise nullptr.
+static ID3D11DeviceChild *lookup_original_for_hunting(ID3D11DeviceChild *shader, const UINT64 selectedShader, const UINT64 currentShaderHash)
+{
+	if (G->hunting.hunting != HUNTING_MODE_ENABLED)
+		return nullptr;
+
+	if (G->hunting.fix_enabled && (G->hunting.marking_mode != MarkingMode::ORIGINAL || selectedShader != currentShaderHash))
+		return nullptr;
+
+	const ShaderReplacementMap::iterator i = lookup_original_shader(shader);
+
+	return i == G->shaders_d3d11.mOriginalShaders.end() ? nullptr : i->second;
+}
+
+// Under mCriticalSection. Returns the shader live reloaded from ShaderFixes or patched by ShaderRegex, otherwise nullptr.
+static ID3D11DeviceChild *lookup_reloaded_replacement(ID3D11DeviceChild *shader)
+{
+	const ShaderReloadMap::iterator i = lookup_reloaded_shader(shader);
+	if (i == G->shaders_d3d11.mReloadedShaders.end() || i->second.replacement == nullptr)
+		return nullptr;
+
+	LogDebug("  shader replaced by: %p\n", i->second.replacement);
+
+	// It might make sense to Release() the original shader, to recover memory on GPU -Bo3b
+	//
+	// No - we're already not incrementing the refcount since we don't bind it,
+	// and if we released the original it would mean the game has an invalid pointer and can crash.
+	// I wouldn't worry too much about GPU memory usage beyond leaks - the driver has a full virtual memory system and can swap rarely used resources out to system memory.
+	// If we did want to do better here we could return a wrapper object when the game creates the original shader,
+	// and manage original/replaced/reverted/etc from there.
+	//   -DSS
+	return i->second.replacement;
+}
+
+// Updates the current shader hash, and returns the shader to bind in place of the game's, or nullptr to bind the game's own.
+// Other threads change the shader maps when they create or reload shaders or release a device,
+// so the lookups share one lock and the result is referenced before it is left.
+static Microsoft::WRL::ComPtr<ID3D11DeviceChild> find_replacement_shader(ID3D11DeviceChild *shader,
+		std::set<UINT64> *visitedShaders, const UINT64 selectedShader, UINT64 *currentShaderHash)
+{
+	// Store as current shader. Need to do this even while not hunting for ShaderOverride section in BeforeDraw
+	//
+	// We also set the current shader hash, but as an optimization,
+	// we skip the lookup if there are no ShaderOverride The lookup/find takes measurable amounts of CPU time.
+	//
+	// grumble grumble this optimisation caught me out *TWICE* grumble grumble -DSS
+	const bool hash_needed = shader_hash_needed();
+
+	// Not accurate, but if we have a bug where we reference this at least make sure we don't use the *wrong* hash
+	if (!hash_needed)
+		*currentShaderHash = 0;
+
+	// Safe without the lock: a shader's own entry is added before the game gets its handle.
+	if (!hash_needed && G->shaders_d3d11.mReloadedShaders.empty())
+		return nullptr;
+
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	if (hash_needed)
+		update_current_shader_hash(shader, visitedShaders, currentShaderHash);
+
+	// Looked up even when the original is bound instead, so that the log names the replacement.
+	ID3D11DeviceChild *replacement = lookup_reloaded_replacement(shader);
+	ID3D11DeviceChild *original = lookup_original_for_hunting(shader, selectedShader, *currentShaderHash);
+
+	return original ? original : replacement;
+}
+
+// The reference keeps the shader alive once the lock is left.
+static Microsoft::WRL::ComPtr<ID3D11DeviceChild> find_original_shader(ID3D11DeviceChild *shader)
+{
+	CriticalSectionGuard(&G->locks.mCriticalSection);
+
+	const ShaderReplacementMap::iterator i = lookup_original_shader(shader);
+
+	return i == G->shaders_d3d11.mOriginalShaders.end() ? nullptr : i->second;
+}
+
 // C++ function template of common code shared by all XXSetShader functions:
 template <class ID3D11Shader,
 	 void (__stdcall ID3D11DeviceContext::*OrigSetShader)(THIS_
@@ -52,64 +151,15 @@ STDMETHODIMP_(void) xxmi::d3d11::D3D11Context::SetShader(THIS_
 	BoundShaderOverride *currentShaderOverride)
 {
 	ID3D11Shader *repl_shader = pShader;
+	Microsoft::WRL::ComPtr<ID3D11DeviceChild> replacement;
 
 	// Always update the current shader handle no matter what so we can reliably check if a shader of a given type is bound and for certain types of old style filtering:
 	*currentShaderHandle = pShader;
 
 	if (pShader) {
-		// Store as current shader. Need to do this even while not hunting for ShaderOverride section in BeforeDraw
-		//
-		// We also set the current shader hash, but as an optimization,
-		// we skip the lookup if there are no ShaderOverride The lookup/find takes measurable amounts of CPU time.
-		//
-		// grumble grumble this optimisation caught me out *TWICE* grumble grumble -DSS
-		if (!G->shaders_d3d11.mShaderOverrideMap.empty() || !shader_regex_groups.empty() || (G->hunting.hunting == HUNTING_MODE_ENABLED)) {
-			const std::optional<UINT64> shader_hash = find_shader_hash(pShader);
-			if (shader_hash) {
-				*currentShaderHash = *shader_hash;
-				LogDebug("  shader found: handle = %p, hash = %016I64x\n", *currentShaderHandle, *currentShaderHash);
-
-				if ((G->hunting.hunting == HUNTING_MODE_ENABLED) && visitedShaders) {
-					EnterCriticalSectionPretty(&G->locks.mCriticalSection);
-					visitedShaders->insert(*shader_hash);
-					LeaveCriticalSection(&G->locks.mCriticalSection);
-				}
-			}
-			else
-				LogDebug("  shader %p not found\n", pShader);
-		} else {
-			// Not accurate, but if we have a bug where we reference this at least make sure we don't use the *wrong* hash
-			*currentShaderHash = 0;
-		}
-
-		// If the shader has been live reloaded from ShaderFixes,
-		// use the new one.
-		// No longer conditional on G->hunting.hunting now that hunting may be soft enabled via key binding
-		const ShaderReloadMap::iterator it = lookup_reloaded_shader(pShader);
-		if (it != G->shaders_d3d11.mReloadedShaders.end() && it->second.replacement != nullptr) {
-			LogDebug("  shader replaced by: %p\n", it->second.replacement);
-
-			// It might make sense to Release() the original shader, to recover memory on GPU -Bo3b
-			//
-			// No - we're already not incrementing the refcount since we don't bind it,
-			// and if we released the original it would mean the game has an invalid pointer and can crash.
-			// I wouldn't worry too much about GPU memory usage beyond leaks - the driver has a full virtual memory system and can swap rarely used resources out to system memory.
-			// If we did want to do better here we could return a wrapper object when the game creates the original shader,
-			// and manage original/replaced/reverted/etc from there.
-			//   -DSS
-			repl_shader = static_cast<ID3D11Shader*>(it->second.replacement);
-		}
-
-		if (G->hunting.hunting == HUNTING_MODE_ENABLED) {
-			// Replacement map.
-			if (G->hunting.marking_mode == MarkingMode::ORIGINAL || !G->hunting.fix_enabled) {
-				const ShaderReplacementMap::iterator j = lookup_original_shader(pShader);
-				if ((selectedShader == *currentShaderHash || !G->hunting.fix_enabled) && j != G->shaders_d3d11.mOriginalShaders.end()) {
-					repl_shader = static_cast<ID3D11Shader*>(j->second);
-				}
-			}
-		}
-
+		replacement = find_replacement_shader(pShader, visitedShaders, selectedShader, currentShaderHash);
+		if (replacement)
+			repl_shader = static_cast<ID3D11Shader*>(replacement.Get());
 	} else {
 		*currentShaderHash = 0;
 	}
@@ -508,14 +558,14 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		// Deprecated since the logic can be moved into the shaders with far more flexibility
 		if (use_orig) {
 			if (isPixelShader) {
-				const ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentPixelShaderHandle);
-				if (i != G->shaders_d3d11.mOriginalShaders.end() && !data->marked_pink)
-					data->oldPixelShader = SwitchPSShader(static_cast<ID3D11PixelShader*>(i->second));
+				const Microsoft::WRL::ComPtr<ID3D11DeviceChild> original = find_original_shader(mCurrentPixelShaderHandle);
+				if (original && !data->marked_pink)
+					data->oldPixelShader = SwitchPSShader(static_cast<ID3D11PixelShader*>(original.Get()));
 			}
 			else {
-				const ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentVertexShaderHandle);
-				if (i != G->shaders_d3d11.mOriginalShaders.end())
-					data->oldVertexShader = SwitchVSShader(static_cast<ID3D11VertexShader*>(i->second));
+				const Microsoft::WRL::ComPtr<ID3D11DeviceChild> original = find_original_shader(mCurrentVertexShaderHandle);
+				if (original)
+					data->oldVertexShader = SwitchVSShader(static_cast<ID3D11VertexShader*>(original.Get()));
 			}
 		}
 	}
@@ -1019,7 +1069,8 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	};
 
 	ID3D11Shader *patched_shader = nullptr;
-	ID3D11DeviceChild *replacement = nullptr;
+	// Assigned under the lock, so another thread cannot free the shader before it is bound:
+	Microsoft::WRL::ComPtr<ID3D11DeviceChild> replacement;
 	ID3D11ClassLinkage *linkage = nullptr;
 	OriginalShaderInfo *orig_info = nullptr;
 	HRESULT hr;
@@ -1050,7 +1101,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 		replacement = revert_regex_patch(orig_info, shader);
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 
-		bind_replacement(replacement);
+		bind_replacement(replacement.Get());
 		return;
 	}
 
@@ -1073,7 +1124,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	if (replacement) {
 		LeaveCriticalSection(&G->locks.mCriticalSection);
 
-		bind_replacement(replacement);
+		bind_replacement(replacement.Get());
 		return;
 	}
 
@@ -1101,7 +1152,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 			replacement = revert_regex_patch(recheck_deferred_replacement(shader, snapshot), shader);
 			LeaveCriticalSection(&G->locks.mCriticalSection);
 
-			bind_replacement(replacement);
+			bind_replacement(replacement.Get());
 			return;
 		}
 	}
@@ -1116,7 +1167,7 @@ void xxmi::d3d11::D3D11Context::DeferredShaderReplacement(ID3D11DeviceChild *sha
 	// but that now uses a different lock.
 	LeaveCriticalSection(&G->locks.mCriticalSection);
 
-	bind_replacement(replacement);
+	bind_replacement(replacement.Get());
 }
 
 static bool deferred_replacement_needed()
