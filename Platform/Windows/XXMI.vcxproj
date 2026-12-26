@@ -340,6 +340,7 @@
     <ClInclude Include="..\..\Core\FilterMatch.h" />
     <ClInclude Include="..\..\Core\FilterPoolEntries.h" />
     <ClInclude Include="..\..\Core\SlotMatch.h" />
+    <ClInclude Include="..\..\Core\SourceChain.h" />
     <ClInclude Include="..\..\Core\Sound\SoundStatus.h" />
     <ClInclude Include="..\..\Core\Sound\SoundStream.h" />
     <ClInclude Include="..\..\Core\Sound\SoundVoice.h" />
