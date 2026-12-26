@@ -88,7 +88,8 @@ static void TestShowOriginalSwitchesFixes()
 	CHECK(state.fix_enabled);
 }
 
-static void TestShowOriginalNeedsEnabledHunting()
+// The release restores even if hunting was turned off while the key was held.
+static void TestShowOriginalNeedsHuntingOnlyForThePress()
 {
 	HuntingState &state = FreshHuntingState();
 	state.hunting = HUNTING_MODE_SOFT_DISABLED;
@@ -98,7 +99,7 @@ static void TestShowOriginalNeedsEnabledHunting()
 
 	state.fix_enabled = false;
 	hunting::EnableFix(nullptr);
-	CHECK(!state.fix_enabled);
+	CHECK(state.fix_enabled);
 }
 
 static void TestKillDeferredSwitchesDeferredContexts()
@@ -114,7 +115,7 @@ static void TestKillDeferredSwitchesDeferredContexts()
 	CHECK(resources.deferred_contexts_enabled);
 }
 
-static void TestKillDeferredNeedsEnabledHunting()
+static void TestKillDeferredNeedsHuntingOnlyForThePress()
 {
 	HuntingState &state = FreshHuntingState();
 	ResourceState &resources = core_state().resources;
@@ -125,7 +126,7 @@ static void TestKillDeferredNeedsEnabledHunting()
 
 	resources.deferred_contexts_enabled = false;
 	hunting::EnableDeferred(nullptr);
-	CHECK(!resources.deferred_contexts_enabled);
+	CHECK(resources.deferred_contexts_enabled);
 }
 
 static void TestTimeoutClearsVisitedSetsOnly()
@@ -380,9 +381,9 @@ int main()
 	TestNextMarkingModeNeedsEnabledHunting();
 	TestToggleHuntingCyclesBetweenEnabledStates();
 	TestShowOriginalSwitchesFixes();
-	TestShowOriginalNeedsEnabledHunting();
+	TestShowOriginalNeedsHuntingOnlyForThePress();
 	TestKillDeferredSwitchesDeferredContexts();
-	TestKillDeferredNeedsEnabledHunting();
+	TestKillDeferredNeedsHuntingOnlyForThePress();
 	TestTimeoutClearsVisitedSetsOnly();
 	TestPurgeDropsBuffersPastTheLifetime();
 	TestPurgeKeepsBuffersWithoutLastSeenFrame();

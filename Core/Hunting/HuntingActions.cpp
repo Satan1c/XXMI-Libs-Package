@@ -76,9 +76,6 @@ void EnableFix(void *)
 {
 	CoreState &state = core_state();
 
-	if (!HuntingEnabled(state.hunting))
-		return;
-
 	LogInfoMessage("show_original released - switching to replaced shaders\n");
 	state.hunting.fix_enabled = true;
 }
@@ -97,9 +94,6 @@ void DisableDeferred(void *)
 void EnableDeferred(void *)
 {
 	CoreState &state = core_state();
-
-	if (!HuntingEnabled(state.hunting))
-		return;
 
 	LogInfoMessage("Enabling execution of deferred command lists\n");
 	state.resources.deferred_contexts_enabled = true;
