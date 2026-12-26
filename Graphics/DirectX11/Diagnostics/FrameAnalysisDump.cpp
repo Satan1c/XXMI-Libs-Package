@@ -1635,7 +1635,7 @@ void FrameAnalysisContext::link_deduplicated_files(const wchar_t *filename, cons
 		}
 
 		// May fail if developer mode is not enabled on Windows 10:
-		FALogErr(L"Symlinking %ls -> %ls failed (0x%u), trying hard link\n",
+		FALogErr(L"Symlinking %ls -> %ls failed (0x%lx), trying hard link\n",
 				filename, relative_path, GetLastError());
 	}
 
@@ -1649,7 +1649,7 @@ void FrameAnalysisContext::link_deduplicated_files(const wchar_t *filename, cons
 	}
 
 	// Hard links may fail e.g. if running the game off a FAT32 partition:
-	LogDebug("Hard linking %S -> %S failed (0x%u), trying windows shortcut\n",
+	LogDebug("Hard linking %S -> %S failed (0x%lx), trying windows shortcut\n",
 			filename, dedupe_filename, GetLastError());
 
 	if (create_shortcut(filename, dedupe_filename))
