@@ -240,8 +240,8 @@ wstring FilterNameOf(const ParsedFilterTarget &target, const ParseEnvironment &e
 void WarnFilterCopyUnsupported(const wchar_t *section, const wstring *ini_namespace, const wchar_t *option,
 		const ParsedFilterTarget &dst, const ParsedFilterTarget &src, ParseEnvironment &environment)
 {
-	environment.Warn(L"WIP: Filter `" + wstring(option) + L"` is not supported (`" + FilterNameOf(src, environment) + L" = "
-			+ option + L" " + FilterNameOf(dst, environment) + L"`)\n - [" + section + L"] @[" + *ini_namespace + L"]\n", false);
+	environment.Warn(L"WIP: Filter `" + wstring(option) + L"` is not supported (`" + FilterNameOf(dst, environment) + L" = "
+			+ option + L" " + FilterNameOf(src, environment) + L"`)\n - [" + section + L"] @[" + *ini_namespace + L"]\n", false);
 }
 
 }

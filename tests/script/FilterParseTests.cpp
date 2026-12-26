@@ -170,11 +170,11 @@ static void TestFilterCopyWarnsAboutDeepCopy()
 
 	EXPECT_EQ(env.warnings.size(), 3u);
 	EXPECT_TRUE(env.warnings[0].message
-			== L"WIP: Filter `copy` is not supported (`Two = copy One`)\n - [CommandListTest] @[mod]\n");
+			== L"WIP: Filter `copy` is not supported (`One = copy Two`)\n - [CommandListTest] @[mod]\n");
 	EXPECT_TRUE(env.warnings[1].message
-			== L"WIP: Filter `copy_desc` is not supported (`Two = copy_desc One`)\n - [CommandListTest] @[mod]\n");
+			== L"WIP: Filter `copy_desc` is not supported (`One = copy_desc Two`)\n - [CommandListTest] @[mod]\n");
 	EXPECT_TRUE(env.warnings[2].message
-			== L"WIP: Filter `copy` is not supported (`null = copy One`)\n - [CommandListTest] @[mod]\n");
+			== L"WIP: Filter `copy` is not supported (`One = copy null`)\n - [CommandListTest] @[mod]\n");
 }
 
 static void TestFilterCopyUnknownOptions()
