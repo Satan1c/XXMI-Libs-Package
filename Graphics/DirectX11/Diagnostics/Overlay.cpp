@@ -465,7 +465,7 @@ static bool FindInfoText(wchar_t *info, UINT64 selectedShader)
 {
 	CriticalSectionGuard(&G->locks.mCriticalSection);
 
-	for (const pair<ID3D11DeviceChild *, OriginalShaderInfo> loaded : G->shaders_d3d11.mReloadedShaders)
+	for (const auto &loaded : G->shaders_d3d11.mReloadedShaders)
 	{
 		if ((loaded.second.hash == selectedShader) && !loaded.second.infoText.empty())
 		{
