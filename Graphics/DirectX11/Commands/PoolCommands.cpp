@@ -125,7 +125,7 @@ static void copy_pool_to_pool(PoolCopyTargets& targets, const CommandListState* 
 	{
 		if (targets.options & ResourceCopyOptions::COPY_DESC) {
 			COMMAND_LIST_LOG(state, "  copying pool metadata\n");
-			targets.dst.custom_resource_pool->CopyMetadataFrom(*targets.src.custom_resource_pool);
+			targets.dst.custom_resource_pool->CopyMetadataFrom(*targets.src.custom_resource_pool->ResolvePool());
 		}
 	}
 	else {

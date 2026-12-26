@@ -1557,8 +1557,10 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
 
 	// Import pool resource template settings.
-	if (resource_template && src.resource_template)
+	if (resource_template && src.resource_template) {
 		resource_template->CopyMetadataFrom(*src.resource_template);
+		resource_template->format = src.resource_template->format;
+	}
 
 	// Copy variable template.
 	if (variable_template && src.variable_template)
@@ -1574,6 +1576,9 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 		spatial_radius = src.spatial_radius;
 		expiration_timeout_frames = src.expiration_timeout_frames;
 		reset_expired_elements = src.reset_expired_elements;
+		element_type_switch_reset = src.element_type_switch_reset;
+		allocate_slot_on_missing = src.allocate_slot_on_missing;
+		read_refreshes_expiration = src.read_refreshes_expiration;
 
 		MirrorSettings(tables);
 	});
@@ -1658,6 +1663,9 @@ CustomResource* CustomResourcePool::InitializeResource(size_t pool_index)
 		resource->name = resource_id;
 		resource->pool = this;
 		resource->pool_index = static_cast<int>(pool_index);
+
+		// Not part of CopyMetadataFrom, which also runs on a resource that is in use:
+		resource->format = resource_template->format;
 	}
 
 	resource->CopyMetadataFrom(*resource_template);
