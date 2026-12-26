@@ -263,11 +263,17 @@ static void TestBoolOrIntValues()
 
 static void TestDuplicateHashNumbers()
 {
-	const std::vector<std::pair<const wchar_t *, int>> values = {
-		{ L"0", 0 }, { L"1", 1 }, { L"2", 2 }, { L"3", 1 }, { L"-1", 1 },
+	struct Case {
+		const wchar_t *text;
+		int expected;
+		bool warns;
+	};
+	const std::vector<Case> cases = {
+		{ L"0", 0, false }, { L"1", 1, false }, { L"2", 2, false }, { L"overrule", 2, false },
+		{ L"3", 1, true }, { L"-1", 1, true }, { L"maybe", 0, true },
 	};
 
-	for (const auto &[text, expected] : values) {
+	for (const auto &[text, expected, warns] : cases) {
 		ShaderOverrideMap overrides;
 
 		Reset();
@@ -276,6 +282,7 @@ static void TestDuplicateHashNumbers()
 		Add(L"ShaderOverrideA", L"allow_duplicate_hash", text);
 		ParseShaderOverrideSections(sections, overrides, Compile, CompileLine, Record, Record, Notice);
 		EXPECT_EQ(overrides.at(0xa).allow_duplicate_hashes, expected);
+		EXPECT_EQ(HasEvent(L"Unrecognised Enum: allow_duplicate_hash=" + std::wstring(text) + L"\n - [ShaderOverrideA]\n"), warns);
 	}
 }
 

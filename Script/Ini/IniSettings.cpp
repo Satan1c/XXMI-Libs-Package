@@ -1,5 +1,6 @@
 #include "Script/Ini/IniSettings.h"
 
+#include "Script/Expressions/ExpressionParser.h"
 #include "Script/Host/IniHost.h"
 #include "Core/Text.h"
 #include "Common/Utf8.h"
@@ -387,7 +388,13 @@ int GetIniBoolOrInt(const wchar_t *section, const wchar_t *key, const int def, b
 int GetIniBoolIntOrEnum(const wchar_t *section, const wchar_t *key, const int def, bool *found,
 		const wchar_t *prefix, const wchar_t *names[], const int names_len, const int first)
 {
+	std::wstring value;
+	int number;
 	bool tmp_found;
+
+	// GetIniEnum would warn that a number is no enum name.
+	if (GetIniString(section, key, nullptr, &value) && TryParseIntLiteral(value, number) && number >= 0 && number < names_len)
+		return GetIniBoolOrInt(section, key, def, found);
 
 	const int ret = GetIniEnum(section, key, def, &tmp_found, prefix, names, names_len, first);
 
