@@ -1,6 +1,6 @@
 # Hunting
 
-Hunting shows the shaders, render targets and buffers that the game binds in the current scene.
+Hunting shows the shaders and buffers that the game binds in the current scene, and its render targets when `[Rendering] dump_usage = 1`.
 You step through them with keys, and mark one to copy its hash or write its code to `ShaderFixes`.
 Hunting is off by default (`hunting = 0`).
 
