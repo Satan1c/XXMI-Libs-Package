@@ -105,6 +105,23 @@ inline std::optional<std::wstring_view> path_end_for(const std::wstring_view pat
 	return path.substr(start);
 }
 
+// Splits "name1,name2 name3" at any run of commas and whitespace.
+inline std::vector<std::string> split_name_list(const std::string_view text)
+{
+	constexpr std::string_view separators = ", \t\r\n\v\f";
+	std::vector<std::string> names;
+
+	size_t start = text.find_first_not_of(separators);
+	while (start != std::string_view::npos) {
+		const size_t end = std::min(text.find_first_of(separators, start), text.size());
+
+		names.emplace_back(text.substr(start, end - start));
+		start = text.find_first_not_of(separators, end);
+	}
+
+	return names;
+}
+
 // The path with its trailing extension swapped for another; nothing when it does not end with the old one.
 inline std::optional<std::wstring> replace_extension(const std::wstring_view path, const std::wstring_view from,
 		const std::wstring_view to)

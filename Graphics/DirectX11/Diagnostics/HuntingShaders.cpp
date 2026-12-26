@@ -16,6 +16,7 @@
 #include "Graphics/DirectX11/Diagnostics/FrameAnalysis.h"
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 #include "Graphics/DirectX11/Shaders/ShaderCache.h"
+#include "Graphics/DirectX11/Shaders/ShaderIncludeFiles.h"
 #include "Core/Text.h"
 
 //--------------------------------------------------------------------------------------------------
@@ -361,6 +362,15 @@ void MigotoIncludeHandler::push_dir(const char *path)
 		dir_stack.push_back("");
 }
 
+void MigotoIncludeHandler::record_file(const std::string &path, const void *content, const size_t size)
+{
+	const xxmi::core::ShaderInclude file = { path, xxmi::core::fnv_64_buf(content, size) };
+
+	// Include guards make the same file open many times:
+	if (std::find(included_files.begin(), included_files.end(), file) == included_files.end())
+		included_files.push_back(file);
+}
+
 STDMETHODIMP MigotoIncludeHandler::Open(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFileName, LPCVOID pParentData, LPCVOID *ppData, UINT *pBytes)
 {
 	char *buf = nullptr;
@@ -430,6 +440,7 @@ STDMETHODIMP MigotoIncludeHandler::Open(D3D_INCLUDE_TYPE IncludeType, LPCSTR pFi
 
 	*pBytes = size;
 	*ppData = buf;
+	record_file(apath, buf, size);
 	push_dir(apath.c_str());
 	LogDebug("       -> %p\n", buf);
 
@@ -459,15 +470,26 @@ std::string ShaderSourceName(const std::wstring &path)
 	return to_utf8(path);
 }
 
+static bool IncludesMayHaveChanged(const ShaderSource &source, const vector<char> &srcData)
+{
+	if (!source.hlsl)
+		return false;
+
+	if (source.includes.empty())
+		return xxmi::core::mentions_include(std::string_view(srcData.data(), srcData.size()));
+
+	return !ShaderIncludesUnchanged(source.includes);
+}
+
 // Compile a new shader from  HLSL text input, and report on errors if any.
 // Return the binary blob of pCode to be activated with CreateVertexShader or CreatePixelShader.
-// If the timeStamp has not changed from when it was loaded, skip the recompile, and return false as not an  error, but skipped.  On actual errors, return true so that we bail out.
+// If the source has not changed from when it was loaded, skip the recompile, and return false as not an  error, but skipped.  On actual errors, return true so that we bail out.
 
 // Compile example taken from: http://msdn.microsoft.com/en-us/library/windows/desktop/hh968107(v=vs.85).aspx
 
 static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, const char *shaderModel, 
 	UINT64 hash, wstring shaderType, ID3DBlob *origByteCode,
-	__out FILETIME* timeStamp, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText)
+	ShaderSource *source, __out wstring &headerLine, _Outptr_ ID3DBlob** pCode, string *errText)
 {
 	*pCode = nullptr;
 	const std::wstring fullName = std::wstring(shaderFixPath) + L"\\" + fileName;
@@ -501,16 +523,19 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 
 	// Check file time stamp, and only recompile shaders that have been edited since they were loaded.
 	// This dramatically improves the F10 reload speed.
-	if (!CompareFileTime(timeStamp, &curFileTime))
+	const bool hlsl = wcsstr(fileName, L"_replace") != nullptr;
+	if (source->hlsl == hlsl && !CompareFileTime(&source->timeStamp, &curFileTime) && !IncludesMayHaveChanged(*source, srcData))
 	{
 		return false;
 	}
-	*timeStamp = curFileTime;
+	*source = {};
+	source->timeStamp = curFileTime;
+	source->hlsl = hlsl;
 
 	// Now that we are sure to be reloading, let's see if it's an ASM file and assemble instead.
 	ID3DBlob* pByteCode = nullptr;
 	
-	if (wcsstr(fileName, L"_replace"))
+	if (hlsl)
 	{
 		LogInfo("   >Replacement shader found. Re-Loading replacement HLSL code from %ls\n", fileName);
 		LogInfo("    Reload source code loaded. Size = %d\n", srcDataSize);
@@ -521,13 +546,13 @@ static bool RegenerateShader(const wchar_t *shaderFixPath, wchar_t *fileName, co
 		ID3DBlob* pErrorMsgs = nullptr;
 		// Pass the real filename and use the standard include handler,
 		// so that #include will work with a relative path from the shader itself.
-		// Later we could add a custom include handler to track dependencies,
-		// so that we can make reloading work better when using includes:
 		const string apath = ShaderSourceName(fullName);
 		MigotoIncludeHandler include_handler(apath.c_str());
 		const HRESULT ret = D3DCompile(srcData.data(), srcDataSize, apath.c_str(), 0,
 				G->shaders.recursive_include == -1 ? D3D_COMPILE_STANDARD_FILE_INCLUDE : &include_handler,
 			"main", shaderModel, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &pByteCode, &pErrorMsgs);
+
+		source->includes = include_handler.files();
 
 		LogInfo("    compile result for replacement HLSL shader: %x\n", ret);
 
@@ -651,7 +676,7 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 	string shaderModel;
 	wstring shaderType;		// "vs", "ps", "cs" maybe "gs"
 	wstring headerLine;		// First line of the HLSL file.
-	FILETIME timeStamp;
+	ShaderSource source;
 	HRESULT hr = E_FAIL;
 	bool rc = true;
 
@@ -683,7 +708,7 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 			classLinkage = iter.second.linkage;
 			shaderModel = iter.second.shaderModel;
 			shaderType = iter.second.shaderType;
-			timeStamp = iter.second.timeStamp;
+			source = iter.second.source;
 			shaderCode = iter.second.byteCode;
 
 			// If we didn't find an original shader, that is OK, because it might not have been loaded yet.
@@ -720,7 +745,7 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 
 			// Compile anew. If timestamp is unchanged, the code is unchanged, continue to next shader.
 			ID3DBlob *pShaderBytecode = nullptr;
-			if (!RegenerateShader(shaderPath, fileName, shaderModel.c_str(), hash, shaderType, shaderCode, &timeStamp, headerLine, &pShaderBytecode, errText))
+			if (!RegenerateShader(shaderPath, fileName, shaderModel.c_str(), hash, shaderType, shaderCode, &source, headerLine, &pShaderBytecode, errText))
 				continue;
 
 			// If we compiled but got nothing, that's a fatal error we need to report.
@@ -728,7 +753,7 @@ bool ReloadShader(wchar_t *shaderPath, wchar_t *fileName, xxmi::d3d11::D3D11Devi
 				goto err;
 
 			// Update timestamp, since we have an edited file.
-			G->shaders_d3d11.mReloadedShaders[oldShader].timeStamp = timeStamp;
+			G->shaders_d3d11.mReloadedShaders[oldShader].source = source;
 			G->shaders_d3d11.mReloadedShaders[oldShader].infoText = headerLine;
 
 			replacement = nullptr;
@@ -829,7 +854,7 @@ static void RevertMissingShaders()
 
 		replacement->AddRef();
 		i->second.replacement = replacement;
-		i->second.timeStamp = { 0 };
+		i->second.source = {};
 		i->second.infoText.clear();
 
 		// Any shaders that we revert become candidates for auto patching.
@@ -839,12 +864,20 @@ static void RevertMissingShaders()
 	}
 }
 
-// Now that we are adding ASM files to the mix, we need to decide who gets precedence.
-// Given that an ASM file is possibly being used as the more sure approach for a given file,
-// it makes sense to give ASM files precedence, if both files are there.
-// Using the '*' for file match will allow anything with _replace or with no tail to be found.  Since these will use name order, the no tail asm file will come after
-// the hlsl file and replace it.  This dual file scenario is expected to be rare, so
-// not doing anything heroic here to avoid that double load.
+// HLSL takes precedence over ASM when a shader has both files, as it does when the game creates the shader.
+static bool HiddenByHLSLFile(const wchar_t *fileName)
+{
+	if (wcsstr(fileName, L"_replace"))
+		return false;
+
+	const wstring path = wstring(G->shaders.SHADER_PATH) + L"\\" + fileName;
+	const vector<wstring> hlslPaths = xxmi::conflicting_shader_paths(path);
+	if (hlslPaths.empty() || GetFileAttributes(hlslPaths[0].c_str()) == INVALID_FILE_ATTRIBUTES)
+		return false;
+
+	LogInfo("    skipping %S, the HLSL file of this shader takes precedence\n", fileName);
+	return true;
+}
 
 void ReloadFixes(void *private_data)
 {
@@ -881,6 +914,9 @@ void ReloadFixes(void *private_data)
 		if (hFind != INVALID_HANDLE_VALUE)
 		{
 			do {
+				if (HiddenByHLSLFile(findFileData.cFileName))
+					continue;
+
 				success = ReloadShader(G->shaders.SHADER_PATH, findFileData.cFileName, device, nullptr) && success;
 			} while (FindNextFile(hFind, &findFileData));
 			FindClose(hFind);

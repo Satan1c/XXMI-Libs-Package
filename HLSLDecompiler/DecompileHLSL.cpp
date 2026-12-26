@@ -162,11 +162,8 @@ public:
 	//dx9
 
 	// Output register tracking.
-	map<string, string> mOutputRegisterValues;
 	map<string, DataType> mOutputRegisterType;
 	string mShaderType;
-	string mSV_Position;
-	bool mUsesProjection;
 	Instruction *mLastStatement;
 	string mMulOperand, mMulOperand2, mMulTarget;
 	StringStringMap mCorrectedIndexRegisters;
@@ -180,7 +177,6 @@ public:
 	size_t mCodeStartPos;		// Used as index into buffer, name misleadingly suggests pointer usage.
 	bool mErrorOccurred;
 	bool mPatched;
-	int uuidVar;
 
 	// Auto-indent of generated code
 	const char* indent = "  ";
@@ -188,7 +184,6 @@ public:
 
 	Decompiler()
 		: mLastStatement(0),
-		uuidVar(0),
 		nestCount(0)
 	{}
 
@@ -519,7 +514,6 @@ public:
 	{
 		mOutputRegisterType.clear();
 		mRemappedOutputRegisters.clear();
-		mSV_Position.clear();
 		// Read until header.
 		const char *headerid = "// Output signature:";
 		size_t pos = 0;
@@ -592,8 +586,6 @@ public:
 				char buffer[256];
 				sprintf(buffer, "  out %s %s : %s%d,\n", format2, regNameStr.c_str(), name, index);
 				mOutput.insert(mOutput.end(), buffer, buffer + strlen(buffer));
-				if (!strcmp(name, "SV_Position"))
-					mSV_Position = regNameStr;
 				mOutputRegisterType[regNameStr] = TranslateType(format2);
 			}
 			else if (numRead == 3)
@@ -1123,7 +1115,6 @@ public:
 
 	void ParseBufferDefinitions(Shader *shader, const char *c, size_t size)
 	{
-		mUsesProjection = false;
 		mCBufferData.clear();
 		// Immediate buffer.
 		BufferEntry immediateEntry;
@@ -1342,24 +1333,6 @@ public:
 				}
 				}
 				*/
-
-				// Uses projection matrix?
-				if (e.bt == DT_float4x4 && e.Name.find_first_of("Projection") >= 0)
-				{
-					eolPos = strchr(c + pos, '\n');
-					// Used?
-					if (*(eolPos - 1) != ']')
-						mUsesProjection = true;
-				}
-
-				// SR3 variant of projection matrix.
-				if (e.bt == DT_float4x4 && e.Name.find_first_of("projTM") >= 0)
-				{
-					eolPos = strchr(c + pos, '\n');
-					// Used?
-					if (*(eolPos - 1) != ']')
-						mUsesProjection = true;
-				}
 
 				// This section previously made a distinction for the floatYxZ formats, assuming that they were not able to
 				// be arrays.  That's untrue, so they were added into the for loop to create the array elements possible.
@@ -2860,14 +2833,9 @@ public:
 
 	void WritePatches()
 	{
-		bool stereoParamsWritten = false;
-		const char *StereoDecl = "\n\n// Auto-fixed shader\nfloat4 stereo = StereoParams.Load(0);\nfloat separation = stereo.x;\nfloat convergence = stereo.y;";
-		// float4 stereoScreenRes = StereoParams.Load(int3(2,0,0));\n  float4 stereoTune = StereoParams.Load(int3(1,0,0));";
-
 		// Vertex shader patches
 		if (!mShaderType.substr(0, 3).compare("vs_"))
 		{
-			bool isMono = false;
 			bool screenToWorldMatrix1 = false, screenToWorldMatrix2 = false;
 			string backProjectVector1, backProjectVector2;
 			if (!G->BackProject_Vector1.empty())
@@ -2896,11 +2864,9 @@ public:
 					backProjectVector2 += '.';
 					screenToWorldPos = strstr(mOutput.data(), backProjectVector2.c_str());
 				}
-				char *viewProjectMatrix = strstr(mOutput.data(), "ViewProjectionMatrix.");
 				if (screenToWorldPos)
 				{
 					// This is a deferred rendering vertex shader.
-					isMono = true;
 					// Add view direction out parameter.
 					char *lastPos = 0;
 					char *pos = mOutput.data();
@@ -2923,75 +2889,10 @@ public:
 						sprintf(buf, "  viewDirection = float3(%s);\n", G->BackProject_Vector2.c_str());
 					mOutput.insert(mOutput.end() - 1, buf, buf + strlen(buf));
 					mPatched = true;
-
-					// If we have a projection, make mono.
-					if (viewProjectMatrix)
-					{
-						vector<char>::iterator writePos = mOutput.end() - 1;
-						if (*writePos != '\n') --writePos;
-						mOutput.insert(writePos, StereoDecl, StereoDecl + strlen(StereoDecl));
-						stereoParamsWritten = true;
-						char buffer[256];
-						sprintf(buffer, "%s.x -= separation * (%s.w - convergence);\n", mSV_Position.c_str(), mSV_Position.c_str());
-						mOutput.insert(mOutput.end() - 1, buffer, buffer + strlen(buffer));
-					}
 				}
 				mOutput.pop_back();
 			}
 
-			// Process copies of SV_Position.
-			if (!isMono && G->fixSvPosition && mUsesProjection && !mSV_Position.empty())
-			{
-				map<string, string>::iterator positionValue = mOutputRegisterValues.find(mSV_Position);
-				if (positionValue != mOutputRegisterValues.end())
-				{
-					size_t dotPos = positionValue->second.rfind('.');
-					string rvalue = positionValue->second;
-					if (dotPos > 0) rvalue = positionValue->second.substr(0, dotPos);
-					// Search for same value on other outputs.
-					for (map<string, string>::iterator i = mOutputRegisterValues.begin(); i != mOutputRegisterValues.end(); ++i)
-					{
-						// Ignore main output register
-						if (!i->first.compare(mSV_Position)) continue;
-						// Check for float 4 type.
-						map<string, DataType>::iterator dataType = mOutputRegisterType.find(i->first);
-						if (dataType == mOutputRegisterType.end() || dataType->second != DT_float4)
-							continue;
-						dotPos = i->second.rfind('.');
-						string rvalue2 = i->second;
-						if (dotPos > 0) rvalue2 = i->second.substr(0, dotPos);
-						if (!rvalue2.compare(rvalue))
-						{
-							// Write params before return;.
-							if (!stereoParamsWritten)
-							{
-								vector<char>::iterator writePos = mOutput.end() - 1;
-								while (*writePos != '\n')
-									--writePos;
-								--writePos;
-								while (*writePos != '\n')
-									--writePos;
-								mOutput.insert(writePos, StereoDecl, StereoDecl + strlen(StereoDecl));
-								stereoParamsWritten = true;
-							}
-
-							// Back up to before the final return statement to output.
-							vector<char>::iterator writePos = mOutput.end() - 1;
-							while (*writePos != '\n')
-								--writePos;
-							--writePos;
-							while (*writePos != '\n')
-								--writePos;
-							char buffer[256];
-							string outputReg = i->first;
-							if (outputReg.find('.') != string::npos) outputReg = outputReg.substr(0, outputReg.find('.'));
-							sprintf(buffer, "\n%s.x += separation * (%s.w - convergence);", outputReg.c_str(), outputReg.c_str());
-							mOutput.insert(writePos, buffer, buffer + strlen(buffer));
-							mPatched = true;
-						}
-					}
-				}
-			}
 			if (G->recompileVs) mPatched = true;
 		}
 
@@ -3228,241 +3129,6 @@ public:
 				mOutput.insert(mOutput.begin() + (pos - mOutput.data()), PARAM_HEADER, PARAM_HEADER + strlen(PARAM_HEADER));
 				mCodeStartPos += strlen(PARAM_HEADER);
 				wposAvailable = true;
-			}
-
-			if (wposAvailable && G->InvTransforms.size())
-			{
-				CBufferData::iterator keyFind;
-				for (keyFind = mCBufferData.begin(); keyFind != mCBufferData.end(); ++keyFind)
-				{
-					bool found = false;
-					for (vector<string>::iterator j = G->InvTransforms.begin(); j != G->InvTransforms.end(); ++j)
-						if (keyFind->second.Name == *j)
-							found = true;
-					if (found) break;
-					if (!G->ObjectPos_ID1.empty() && keyFind->second.Name.find(G->ObjectPos_ID1) != string::npos)
-						break;
-					if (!G->ObjectPos_ID2.empty() && keyFind->second.Name.find(G->ObjectPos_ID2) != string::npos)
-						break;
-					if (!G->MatrixPos_ID1.empty() && keyFind->second.Name == G->MatrixPos_ID1)
-						break;
-				}
-				if (keyFind != mCBufferData.end())
-				{
-					mOutput.push_back(0);
-					if (!stereoParamsWritten)
-					{
-						if (mOutput[mCodeStartPos] != '\n') --mCodeStartPos;
-						//mCodeStartPos = mOutput.insert(mOutput.begin() + mCodeStartPos, StereoDecl, StereoDecl + strlen(StereoDecl)) - mOutput.begin();
-						vector<char>::iterator iter = mOutput.insert(mOutput.begin() + mCodeStartPos, StereoDecl, StereoDecl + strlen(StereoDecl));
-						mCodeStartPos = iter - mOutput.begin();
-						mCodeStartPos += strlen(StereoDecl);
-						stereoParamsWritten = true;
-					}
-
-					for (vector<string>::iterator invT = G->InvTransforms.begin(); invT != G->InvTransforms.end(); ++invT)
-					{
-						char buf[128];
-						sprintf(buf, " %s._m00", invT->c_str());
-						char *pos = strstr(mOutput.data(), buf);
-						if (pos)
-						{
-							pos += strlen(buf);
-							char *mpos = pos;
-							while (*mpos != '*' && *mpos != '\n') ++mpos;
-							if (*mpos == '*')
-							{
-								char *bpos = mpos + 2;
-								while (*bpos != ' ' && *bpos != ';') ++bpos;
-								string regName(mpos + 2, bpos);
-								size_t dotPos = regName.rfind('.');
-								if (dotPos >= 0) regName = regName.substr(0, dotPos + 2);
-								while (*mpos != '\n') --mpos;
-								sprintf(buf, "\n%s -= separation * (wpos - convergence);", regName.c_str());
-								mOutput.insert(mOutput.begin() + (mpos - mOutput.data()), buf, buf + strlen(buf));
-								mPatched = true;
-							}
-							else
-							{
-								mpos = pos;
-								while (*mpos != '(' && *mpos != '\n') --mpos;
-								if (!strncmp(mpos - 3, "dot(", 4))
-								{
-									char *bpos = mpos + 1;
-									while (*bpos != ' ' && *bpos != ',' && *bpos != ';') ++bpos;
-									string regName(mpos + 1, bpos);
-									size_t dotPos = regName.rfind('.');
-									if (dotPos >= 0) regName = regName.substr(0, dotPos + 2);
-									while (*mpos != '\n') --mpos;
-									sprintf(buf, "\n%s -= separation * (wpos - convergence);", regName.c_str());
-									mOutput.insert(mOutput.begin() + (mpos - mOutput.data()), buf, buf + strlen(buf));
-									mPatched = true;
-								}
-							}
-						}
-					}
-					bool parameterWritten = false;
-					const char *ParamPos1 = "SV_Position0,";
-					const char *ParamPos2 = "\n  out ";
-					const char *NewParam = "\nfloat3 viewDirection : TEXCOORD31,";
-
-					if (!G->ObjectPos_ID1.empty())
-					{
-						size_t offset = strstr(mOutput.data(), "void main(") - mOutput.data();	// pointer difference, but only used as offset.
-						while (offset < mOutput.size())
-						{
-							char *pos = strstr(mOutput.data() + offset, G->ObjectPos_ID1.c_str());
-							if (!pos) break;
-							pos += G->ObjectPos_ID1.length();
-							offset = pos - mOutput.data();
-							if (*pos == '[') pos = strchr(pos, ']') + 1;
-							if ((pos[1] == 'x' || pos[1] == 'y' || pos[1] == 'z') &&
-								(pos[2] == 'x' || pos[2] == 'y' || pos[2] == 'z') &&
-								(pos[3] == 'x' || pos[3] == 'y' || pos[3] == 'z'))
-							{
-								char *lightPosDecl = pos + 1;
-								while (*--pos != '=');
-								char *bpos = pos;
-								while (*--bpos != '\n');
-								size_t size = (pos - 1) - (bpos + 3);
-								memcpy(op1, bpos + 3, size);
-								op1[size] = 0;
-
-								strcpy(op2, op1); applySwizzle(".x", op2);
-								strcpy(op3, op1); applySwizzle(".y", op3);
-								strcpy(op4, op1); applySwizzle(".z", op4);
-								char buf[512];
-								if (G->ObjectPos_MUL1.empty())
-									G->ObjectPos_MUL1 = string("1,1,1");
-								sprintf(buf, "\nfloat3 stereoPos%dMul = float3(%s);"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.x;"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.y;"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.z;",
-									uuidVar, G->ObjectPos_MUL1.c_str(),
-									op2, lightPosDecl[0], uuidVar,
-									op3, lightPosDecl[1], uuidVar,
-									op4, lightPosDecl[2], uuidVar);
-								++uuidVar;
-								pos = strchr(pos, '\n');
-								mOutput.insert(mOutput.begin() + (pos - mOutput.data()), buf, buf + strlen(buf));
-								offset += strlen(buf);
-								mPatched = true;
-								if (!parameterWritten)
-								{
-									char *posParam1 = strstr(mOutput.data(), ParamPos1);
-									char *posParam2 = strstr(mOutput.data(), ParamPos2);
-									char *posParam = posParam1 ? posParam1 : posParam2;
-									while (*posParam != '\n') --posParam;
-									mOutput.insert(mOutput.begin() + (posParam - mOutput.data()), NewParam, NewParam + strlen(NewParam));
-									offset += strlen(NewParam);
-									parameterWritten = true;
-								}
-							}
-						}
-					}
-
-					if (!G->ObjectPos_ID2.empty())
-					{
-						size_t offset = strstr(mOutput.data(), "void main(") - mOutput.data();	// pointer difference, but only used as offset.
-						while (offset < mOutput.size())
-						{
-							char *pos = strstr(mOutput.data() + offset, G->ObjectPos_ID2.c_str());
-							if (!pos) break;
-							pos += G->ObjectPos_ID2.length();
-							offset = pos - mOutput.data();
-							if (*pos == '[') pos = strchr(pos, ']') + 1;
-							if ((pos[1] == 'x' || pos[1] == 'y' || pos[1] == 'z') &&
-								(pos[2] == 'x' || pos[2] == 'y' || pos[2] == 'z') &&
-								(pos[3] == 'x' || pos[3] == 'y' || pos[3] == 'z'))
-							{
-								char *spotPosDecl = pos + 1;
-								while (*--pos != '=');
-								char *bpos = pos;
-								while (*--bpos != '\n');
-								size_t size = (pos - 1) - (bpos + 3);
-								memcpy(op1, bpos + 3, size);
-								op1[size] = 0;
-
-								strcpy(op2, op1); applySwizzle(".x", op2);
-								strcpy(op3, op1); applySwizzle(".y", op3);
-								strcpy(op4, op1); applySwizzle(".z", op4);
-								char buf[512];
-								if (G->ObjectPos_MUL2.empty())
-									G->ObjectPos_MUL2 = string("1,1,1");
-								sprintf(buf, "\nfloat3 stereoPos%dMul = float3(%s);"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.x;"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.y;"
-									"\n%s += viewDirection.%c * separation * (wpos - convergence) * stereoPos%dMul.z;",
-									uuidVar, G->ObjectPos_MUL2.c_str(),
-									op2, spotPosDecl[0], uuidVar,
-									op3, spotPosDecl[1], uuidVar,
-									op4, spotPosDecl[2], uuidVar);
-								++uuidVar;
-								pos = strchr(pos, '\n');
-								mOutput.insert(mOutput.begin() + (pos - mOutput.data()), buf, buf + strlen(buf));
-								offset += strlen(buf);
-								mPatched = true;
-								if (!parameterWritten)
-								{
-									char *posParam1 = strstr(mOutput.data(), ParamPos1);
-									char *posParam2 = strstr(mOutput.data(), ParamPos2);
-									char *posParam = posParam1 ? posParam1 : posParam2;
-									while (*posParam != '\n') --posParam;
-									mOutput.insert(mOutput.begin() + (posParam - mOutput.data()), NewParam, NewParam + strlen(NewParam));
-									offset += strlen(NewParam);
-									parameterWritten = true;
-								}
-							}
-						}
-					}
-
-					if (!G->MatrixPos_ID1.empty())
-					{
-						const string ShadowPos1 = G->MatrixPos_ID1 + "._m00_m10_m20_m30 * ";
-						const string ShadowPos2 = G->MatrixPos_ID1 + "._m01_m11_m21_m31 * ";
-						const string ShadowPos3 = G->MatrixPos_ID1 + "._m02_m12_m22_m32 * ";
-						char *pos1 = strstr(mOutput.data(), ShadowPos1.c_str());
-						char *pos2 = strstr(mOutput.data(), ShadowPos2.c_str());
-						char *pos3 = strstr(mOutput.data(), ShadowPos3.c_str());
-						if (pos1 && pos2 && pos3)
-						{
-							const string regName1(pos1 + ShadowPos1.length(), strchr(pos1 + ShadowPos1.length(), '.') + 2);
-							const string regName2(pos2 + ShadowPos2.length(), strchr(pos2 + ShadowPos2.length(), '.') + 2);
-							const string regName3(pos3 + ShadowPos3.length(), strchr(pos3 + ShadowPos3.length(), '.') + 2);
-							const char *pos = std::min(std::min(pos1, pos2), pos3);
-							while (*--pos != '\n');
-							char buf[512];
-							if (G->MatrixPos_MUL1.empty())
-								G->MatrixPos_MUL1 = string("1,1,1");
-							_snprintf_s(buf, 512, 512, "\nfloat3 stereoMat%dMul = float3(%s);"
-								"\n%s -= viewDirection.x * separation * (wpos - convergence) * stereoMat%dMul.x;"
-								"\n%s -= viewDirection.y * separation * (wpos - convergence) * stereoMat%dMul.y;"
-								"\n%s -= viewDirection.z * separation * (wpos - convergence) * stereoMat%dMul.z;",
-								uuidVar, G->MatrixPos_MUL1.c_str(),
-								regName1.c_str(), uuidVar,
-								regName2.c_str(), uuidVar,
-								regName3.c_str(), uuidVar);
-							++uuidVar;
-							mOutput.insert(mOutput.begin() + (pos - mOutput.data()), buf, buf + strlen(buf));
-							mPatched = true;
-
-							if (!parameterWritten)
-							{
-								char *posParam1 = strstr(mOutput.data(), ParamPos1);
-								char *posParam2 = strstr(mOutput.data(), ParamPos2);
-								const char *posParam = posParam1 ? posParam1 : posParam2;
-								if (posParam != nullptr)
-								{
-									while (*posParam != '\n') --posParam;
-									mOutput.insert(mOutput.begin() + (posParam - mOutput.data()), NewParam, NewParam + strlen(NewParam));
-									parameterWritten = true;
-								}
-							}
-						}
-					}
-
-					mOutput.pop_back();
-				}
 			}
 
 		}
@@ -4057,7 +3723,6 @@ public:
 
 	void ParseCode(Shader *shader, const char *c, size_t size)
 	{
-		mOutputRegisterValues.clear();
 		mBooleanRegisters.clear();
 		mCodeStartPos = mOutput.size();
 
@@ -4614,12 +4279,6 @@ public:
 						else
 							sprintf(buffer, "  %s = saturate(%s);\n", writeTarget(op1), ci(op2).c_str());
 						appendOutput(buffer);
-						if (op1[0] == 'o')
-						{
-							char *dotPos = strchr(op1, '.'); if (dotPos) *dotPos = 0;
-							if (!dotPos || dotPos[1] == 'x')
-								mOutputRegisterValues[op1] = op2;
-						}
 						removeBoolean(op1);
 						break;
 
@@ -6664,7 +6323,6 @@ public:
 
 	void ParseCodeOnlyShaderType(Shader *shader, const char *c, size_t size)
 	{
-		mOutputRegisterValues.clear();
 		mBooleanRegisters.clear();
 		mCodeStartPos = mOutput.size();
 
@@ -6700,8 +6358,7 @@ public:
 	}
 
 
-	// The StereoParams are nearly always useful, but the depth buffer texture is rarely used.
-	// Adding .ini declaration, since declaring it doesn't cost anything and saves typing them in later.
+	// Adding .ini declaration, since declaring it doesn't cost anything and saves typing it in later.
 
 	void WriteAddOnDeclarations()
 	{
@@ -6723,11 +6380,6 @@ public:
 		if (G->IniParamsReg >= 0) {
 			declaration +=
 				"Texture1D<float4> IniParams : register(t" + std::to_string(G->IniParamsReg) + ");\n";
-		}
-
-		if (G->StereoParamsReg >= 0) {
-			declaration +=
-				"Texture2D<float4> StereoParams : register(t" + std::to_string(G->StereoParamsReg) + ");\n";
 		}
 
 		if (G->ZRepair_DepthBuffer)
