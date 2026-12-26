@@ -986,10 +986,8 @@ void UpdateTextureGenerateMipsState(ID3D11ShaderResourceView* pShaderResourceVie
 
 		ResourceHandleInfo* info = FindTrackedTexture2DNoLock(resource);
 
-		if (!info)
-			return;
-		
-		info->ProcessGenerateMips(range.mostDetailedMip, range.mipLevels, range.firstArraySlice, range.arraySize);
+		if (info)
+			info->ProcessGenerateMips(range.mostDetailedMip, range.mipLevels, range.firstArraySlice, range.arraySize);
 	}
 
 	resource->Release();
