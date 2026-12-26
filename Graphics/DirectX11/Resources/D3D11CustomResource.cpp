@@ -768,16 +768,19 @@ void CustomResource::OverrideBufferDesc(D3D11_BUFFER_DESC *desc) const
 
 	if (ini_desc.override_bind_flags != CustomResourceBindFlags::INVALID)
 		desc->BindFlags = static_cast<D3D11_BIND_FLAG>(ini_desc.override_bind_flags);
-	if (ini_desc.override_misc_flags != ResourceMiscFlags::INVALID)
+	const bool explicit_misc_flags = ini_desc.override_misc_flags != ResourceMiscFlags::INVALID;
+	if (explicit_misc_flags)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
 
-	// The type needs its flag whatever misc_flags says:
+	// The type adds its flag, but an explicit misc_flags wins where D3D11 refuses the two together:
 	switch (ini_desc.override_type) {
 		case CustomResourceType::STRUCTURED_BUFFER:
-			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+			if (!explicit_misc_flags || xxmi::CanBeStructuredBuffer(desc->MiscFlags, desc->BindFlags, desc->ByteWidth, desc->StructureByteStride))
+				desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
 			break;
 		case CustomResourceType::RAW_BUFFER:
-			desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+			if (!explicit_misc_flags || xxmi::CanAllowRawViews(desc->MiscFlags, desc->BindFlags))
+				desc->MiscFlags |= D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
 			break;
 	}
 }
@@ -826,10 +829,13 @@ void CustomResource::OverrideTexDesc(D3D11_TEXTURE2D_DESC *desc) const
 
 	if (ini_desc.override_bind_flags != CustomResourceBindFlags::INVALID)
 		desc->BindFlags = static_cast<D3D11_BIND_FLAG>(ini_desc.override_bind_flags);
-	if (ini_desc.override_misc_flags != ResourceMiscFlags::INVALID)
+	const bool explicit_misc_flags = ini_desc.override_misc_flags != ResourceMiscFlags::INVALID;
+	if (explicit_misc_flags)
 		desc->MiscFlags = static_cast<D3D11_RESOURCE_MISC_FLAG>(ini_desc.override_misc_flags);
 
-	if (ini_desc.override_type == CustomResourceType::CUBE)
+	// As for buffers, an explicit misc_flags wins where the texture cannot be a cube:
+	if (ini_desc.override_type == CustomResourceType::CUBE
+		&& (!explicit_misc_flags || xxmi::CanBeCube(desc->Width, desc->Height, desc->ArraySize, desc->SampleDesc.Count)))
 		desc->MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;
 }
 
