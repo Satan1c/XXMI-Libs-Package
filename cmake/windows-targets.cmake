@@ -16,6 +16,12 @@
 
 option(XXMI_SKIP_DEPS_RESTORE "Skip the pinned dependency restore custom command" OFF)
 option(XXMI_SKIP_VERSION_GEN  "Skip the version header generation custom command" OFF)
+# The cache entries are dropped after the read: a flag passed to one configure
+# must not stay ON for the next.
+set(XXMI_SKIP_DEPS_RESTORE "${XXMI_SKIP_DEPS_RESTORE}")
+set(XXMI_SKIP_VERSION_GEN  "${XXMI_SKIP_VERSION_GEN}")
+unset(XXMI_SKIP_DEPS_RESTORE CACHE)
+unset(XXMI_SKIP_VERSION_GEN CACHE)
 
 # CMake before 4.0 ignores MSVC_RUNTIME_CHECKS and keeps /RTC1 in the Debug
 # flags; the vcxproj has no runtime checks, so strip it there.

@@ -16,16 +16,10 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "D3D_Shaders", "D3D_Shaders\D3D_Shaders.vcxproj", "{59A9B0C6-8302-48A9-96E0-126FB32FB9ED}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Build Tools", "Build Tools", "{09915712-7D63-41F9-8110-D5667F1F9FCF}"
-	ProjectSection(SolutionItems) = preProject
-		7zip\7za.exe = 7zip\7za.exe
-		CopyToGames.bat = CopyToGames.bat
-		Publish.bat = Publish.bat
-	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Dependencies", "Dependencies", "{83DCC342-4199-4E03-B720-80E5EDF18500}"
 	ProjectSection(SolutionItems) = preProject
 		Dependencies\d3dx.ini = Dependencies\d3dx.ini
-		Dependencies\uninstall.bat = Dependencies\uninstall.bat
 	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Injector", "Injector\Injector.vcxproj", "{8747D291-5845-4743-B3ED-FB418FCCC817}"
