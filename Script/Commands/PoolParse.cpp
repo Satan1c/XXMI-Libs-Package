@@ -466,6 +466,17 @@ bool IsWholePool(const ParsedResourceTarget &target)
 	return target.spec.type == ResourceCopyTargetType::POOL && !IsRangeDestination(target);
 }
 
+bool RejectWholePool(const StoreSpec &spec, const wchar_t *command, const wchar_t *section, const wstring &value,
+		const wstring *ini_namespace, ParseEnvironment &environment)
+{
+	if (!spec.pool_variable || !IsWholePool(*spec.pool_variable))
+		return false;
+
+	WarnAtSection(environment, command + (L" needs one variable or a range of them: " + value), section, ini_namespace);
+
+	return true;
+}
+
 }
 
 bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
@@ -475,6 +486,9 @@ bool ParseStoreCommand(const wchar_t *section, const wchar_t *key, const wstring
 	StoreSpec spec;
 
 	if (!ReadStoreSpec(args, section, spec))
+		return false;
+
+	if (RejectWholePool(spec, L"store", section, value, ini_namespace, environment))
 		return false;
 
 	// Without a cached copy of its source, store falls back to a GPU readback.
@@ -492,10 +506,8 @@ bool ParseStoreAsyncCommand(const wchar_t *section, const wchar_t *key, const ws
 	if (!ReadStoreSpec(args, section, spec))
 		return false;
 
-	if (spec.pool_variable && IsWholePool(*spec.pool_variable)) {
-		WarnAtSection(environment, L"store_async needs one variable or a range of them: " + value, section, ini_namespace);
+	if (RejectWholePool(spec, L"store_async", section, value, ini_namespace, environment))
 		return false;
-	}
 
 	return AddCommandToList(environment, factory.CreateStoreAsync(std::move(spec)), PreListDefault(lists), section, key, &value);
 }
