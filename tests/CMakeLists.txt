@@ -336,6 +336,8 @@ xxmi_add_test(UavCounterTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/UavCounterTests.cpp)
 xxmi_add_test(GameBindingTableTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/GameBindingTableTests.cpp)
+xxmi_add_test(UnmatchedWarningTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/UnmatchedWarningTests.cpp)
 xxmi_add_test(WavStreamTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/WavStreamTests.cpp
     LIBS xxmi_core)

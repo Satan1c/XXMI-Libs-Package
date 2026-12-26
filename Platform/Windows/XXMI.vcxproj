@@ -351,6 +351,7 @@
     <ClInclude Include="..\..\Core\BoundSlots.h" />
     <ClInclude Include="..\..\Core\BufferWriteList.h" />
     <ClInclude Include="..\..\Core\GameBindingTable.h" />
+    <ClInclude Include="..\..\Core\UnmatchedWarning.h" />
     <ClInclude Include="..\..\Core\Commands\ScriptCommands.h" />
     <ClInclude Include="..\..\Core\Commands\ResourceCommands.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\DrawCallInfo.h" />
