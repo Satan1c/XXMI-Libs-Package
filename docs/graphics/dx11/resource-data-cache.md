@@ -61,4 +61,4 @@ track_region_hashes = 1
 
 The default is `0`. When it is `1`, the cached set also includes vertex and index buffers, and the types of every `->HashRegion()`, `->SpatialHash()` and `Store` target in the loaded INI files. A target that is not a `vb`, `ib`, `cb`, `t` or `u` slot, such as a custom resource, counts as every type.
 
-The key also changes how vertex and index buffers are hashed for `[TextureOverride]` matching, see [`d3dx.ini`](../../../Dependencies/d3dx.ini).
+The key also changes how vertex and index buffers are hashed for `[TextureOverride]` matching, see [`d3dx.ini`](../../../Dependencies/d3dx.ini). A `hash` section then matches such a buffer only if it also sets `match_index_count` (indexed draws) or `match_vertex_count` (other draws) to exact values, see [TextureOverride](../../scripting/ini/sections/texture-override.md#matching).

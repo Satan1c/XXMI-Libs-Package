@@ -55,7 +55,7 @@ To force immediate initialization, set `pool_lazy_initialization = 0`:
 pool_lazy_initialization = 0
 ```
 
-Each initialized pool element costs around 500 bytes of RAM and slows down INI parsing a bit.
+Each element then gets its own custom resource and variable in RAM while the INI is parsed, even if no line uses it.
 
 Initialization covers both the resource and the variable of an element. With lazy initialization, an element's resource is initialized on the first resource access (`PoolFoo[$index]`), and its variable on the first variable access (`$PoolFoo[$index]`).
 

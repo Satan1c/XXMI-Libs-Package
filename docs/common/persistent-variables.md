@@ -44,7 +44,7 @@ The file can hold settings that no loaded mod declares. A saved pool element pas
 
 ## Resetting
 
-`wipe_user_config` (sample `ctrl alt no_shift VK_F10`) deletes the user config file and reloads the config.
+`wipe_user_config` deletes the user config file and reloads the config. It has no default key; the sample `d3dx.ini` binds it to `ctrl alt no_shift VK_F10`.
 After that, each variable has the value in its `global persist` declaration.
 See [Live reload](live-reload.md) for the other reload keys.
 

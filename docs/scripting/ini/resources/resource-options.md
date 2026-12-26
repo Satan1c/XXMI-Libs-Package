@@ -38,7 +38,7 @@ Sets the hidden counter of an append or consume buffer whenever the resource is 
 uav_counter = 0
 ```
 
-The value is passed as the slot's `pUAVInitialCounts` entry. Unset, it stays `-1`, which leaves the current count alone, as before this key existed. Any other negative value is rejected with a warning. Single-slot binds and ranges read it the same way:
+The value is passed as the slot's `pUAVInitialCounts` entry. Unset, it stays `-1`, which leaves the current count alone. Any other negative value is rejected with a warning. Single-slot binds and ranges read it the same way:
 
 ```ini
 cs-u0 = ref ResourceAppendBuffer

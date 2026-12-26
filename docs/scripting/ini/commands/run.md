@@ -8,7 +8,7 @@ Run = CustomShaderFoo
 
 The value names a `[CustomShaderFoo]` section. The line goes to the pre list by default. Values that start with `builtincustomshader` are routed the same way.
 
-The run saves and restores the shaders and the blend, depth stencil, rasterizer, topology and pixel shader sampler states that the section sets, and the `cs-t`, `cs-u` and `cs-cb` slots that it writes. It always saves and restores the viewports, the render targets, the depth target and the unordered access views bound with them. It does not restore other bindings, such as `ps-t` textures, `vs-cb` constant buffers, vertex buffers and index buffers, so reset them in the section, for example with `post ps-t100 = null`.
+The run saves and restores the shaders and the blend, depth stencil, rasterizer, topology and pixel shader sampler states that the section sets, and the `cs-t`, `cs-u` and `cs-cb` slots that it writes. It always saves and restores the viewports, the render targets, the depth target and the unordered access views bound with them. It does not restore other bindings, such as `ps-t` textures, `vs-cb` constant buffers, vertex buffers and index buffers, so reset them in the section, for example with `post ps-t100 = null`. See [Running the section](../sections/custom-shader.md#running-the-section).
 
 The pre list of the section runs first and its post list right after it, in whichever phase the `Run` line is. For the limit of runs per frame, see [execution limit](../command-lists/README.md#execution-limit).
 

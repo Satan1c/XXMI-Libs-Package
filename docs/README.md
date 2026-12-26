@@ -14,8 +14,8 @@ Step-by-step tasks. Read them in the order of the [guide list](guides/README.md)
 - [getting-started.md](guides/getting-started.md): build a small mod and check that XXMI loads it.
 - [replace-a-texture.md](guides/replace-a-texture.md): replace a texture that a pixel shader reads.
 - [replace-a-mesh.md](guides/replace-a-mesh.md): replace the vertex and index buffers of a mesh and draw it.
-- [toggles-and-variants.md](guides/toggles-and-variants.md): cycle a value with a key and read it in a shader.
 - [edit-a-shader.md](guides/edit-a-shader.md): edit a marked game shader and reload it without a restart.
+- [toggles-and-variants.md](guides/toggles-and-variants.md): cycle a value with a key and read it in a shader.
 - [custom-shader-pass.md](guides/custom-shader-pass.md): run a custom pixel shader declared in INI.
 - [shader-regex-patch.md](guides/shader-regex-patch.md): patch shader assembly with a regular expression.
 - [track-objects-with-pools.md](guides/track-objects-with-pools.md): store one buffer per object and read it on the next frame.

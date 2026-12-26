@@ -238,19 +238,26 @@ See [Slot Match](../filters/slot-match.md) for the operands, the operators and t
 
 ### Performance
 
-Accessing `->` attributes from custom resources is extremely inexpensive, as the metadata is stored directly with the custom resource.
+Description attributes such as `->Width`, `->Size` and `->Format` never read data from the GPU.
+
+A custom resource answers from its own stored values when it has them: the keys of its section, such as `width`, and the size of a buffer.
 
 ```ini
 ResourceFoo->Size
 ```
 
-Accessing attributes through pipeline slots is slower because the underlying D3D11 resource must be queried.
+For a pipeline slot, or a custom resource without a stored value, the DLL queries the D3D11 resource.
 
 ```ini
 vb0->Size
 ```
 
-Typical access times are approximately ~1 ns for custom resources and ~10–100 ns for slots, depending on the operation and environment.
+The DLL keeps the answer while the command list runs, until a binding changes, so reading several attributes of `vb0` queries it once. A slot whose index is an expression or a filter, such as `ps-t[$i]`, is queried on every read.
+
+These members can read data back from the GPU, which stalls it:
+
+* [`->HashRegion`](#hashregionbyte_offset-byte_size) and `->SpatialHash` read back only when the buffer has no CPU copy.
+* `->HammingDistance`, and `->Match` with a filter that sets `match_dhash`, compute the dHash on the GPU and read it back once. The result is [cached](../filters/texture-filtering-advanced.md#computation-and-performance) until the game writes to the texture.
 
 ### Error Values
 

@@ -43,7 +43,7 @@ analyse_options = dump_rt dump_tex jps txt
 
 | Value | Output |
 |-------|--------|
-| `jps`, `jpg`, `jpeg` | 2D textures as JPEG (`.jpg`). |
+| `jps`, `jpg`, `jpeg` | 2D textures as JPEG (`.jpg`). Depth buffers cannot be saved as JPEG, so `dump_depth` writes no image. |
 | `dds` | 2D textures as DDS. |
 | `jps_dds`, `jpg_dds`, `jpeg_dds` | 2D textures as JPEG, or as DDS when the JPEG save fails. This is the default for textures. |
 | `buf` | Buffers as binary. |

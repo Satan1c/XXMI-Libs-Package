@@ -1,6 +1,6 @@
 # Match Option Syntax
 
-The `match_` options of `[TextureOverride]` and `[Filter]` sections share one value syntax. Each option takes one value, or a list joined by `|`. Ranges use `:` and exclusions use `!`. A single value works as before, so existing sections keep their meaning.
+The `match_` options of `[TextureOverride]` and `[Filter]` sections share one value syntax. Each option takes one value, or a list joined by `|`. Ranges use `:` and exclusions use `!`.
 
 ## Numbers
 
@@ -9,7 +9,7 @@ This applies to `match_width`, `match_height`, `match_depth`, `match_mips`, `mat
 | Form | Meaning |
 | ---- | ------- |
 | `1024`, `= 1024` | Equal to 1024. |
-| `>= 256`, `<= 1024`, `> 0`, `< 4096`, `!0` | One comparison, as before. |
+| `>= 256`, `<= 1024`, `> 0`, `< 4096`, `!0` | One comparison. |
 | `!1024` | Not 1024. |
 | `256 \| 512 \| 1024` | Any of these. |
 | `>= 256 & <= 1024` | Both bounds. |
