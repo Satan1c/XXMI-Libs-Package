@@ -961,13 +961,18 @@ public:
 	// So does a destination other than a shader resource, a constant buffer, a custom resource or an input assembler slot:
 	void finalise() override;
 
+	// The parts of a copy to a custom resource that SlotRangeCopyOperation needs too.
+	// False means the copy must not go ahead:
+	static bool PrepareCustomDestination(CommandListState* state, CustomResource* custom_resource, ResourceCopyInfo* src_info);
+	static void SetRefHandleInfo(CustomResource* custom_resource, const ResourceCopyInfo& src_info, UINT size);
+
 private:
 	// src_info by value: each destination refines its own copy of it.
 	void CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info);
 
 	// The stages of CopyResourceToTarget(), in the order it runs them:
 	bool PrepareDestination(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, ResourceCopyCache* cache);
-	bool WithinCopyBudget(CommandListState* state, CustomResource* custom_resource);
+	static bool WithinCopyBudget(CommandListState* state, CustomResource* custom_resource);
 	void LogBindFlags(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyCache& cache, const ResourceCopyInfo& src_info) const;
 	bool CopyToCachedResource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
@@ -1015,7 +1020,7 @@ private:
 	void BindSlotRef(CommandListState *state, SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *source);
 	void FetchSlotOp(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource);
 	void FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource) const;
-	ID3D11View* ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ID3D11View *src_view);
+	ID3D11View* ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ResourceCopyInfo src_info);
 };
 
 // "PoolFoo[$a:$b] = ref PoolBar[$c:$d]":

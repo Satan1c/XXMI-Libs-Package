@@ -885,8 +885,10 @@ bool SlotRangeCopyOperation::optimise(xxmi::d3d11::D3D11Device *device)
 // View of the slot's type for resource, AddRef'd.
 // Prefers the source's own view when it is already of that type
 // (e.g. the SRV saved from this very slot), otherwise creates one and caches it per slot.
-ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ID3D11View *src_view)
+ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigned index, ID3D11Resource *resource, ResourceCopyInfo src_info)
 {
+	ID3D11View *src_view = src_info.view;
+
 	if (src_view && ViewMatchesResource(src_view, resource)) {
 		REFIID iid = dst.spec.type == ResourceCopyTargetType::UNORDERED_ACCESS_VIEW
 			? __uuidof(ID3D11UnorderedAccessView) : __uuidof(ID3D11ShaderResourceView);
@@ -907,9 +909,10 @@ ID3D11View* SlotRangeCopyOperation::ViewForSlot(CommandListState *state, unsigne
 		cached_views[index] = nullptr;
 	}
 
-	// Nothing to describe the resource with:
-	// a range binds whole elements, and a buffer one would have come with a view of its own above.
-	ID3D11View *view = CreateCompatibleView(&dst, resource, state, ResourceCopyInfo(), options);
+	// A buffer loaded from a file has no view yet,
+	// so its format and stride come from the custom resource:
+	FillInMissingInfo(ResourceCopyTargetType::CUSTOM_RESOURCE, resource, &src_info);
+	ID3D11View *view = CreateCompatibleView(&dst, resource, state, src_info, options);
 	if (view) {
 		cached_views[index] = view;
 		view->AddRef();
@@ -999,17 +1002,13 @@ void SlotRangeCopyOperation::BindSlotOp(CommandListState *state, SlotRangeBindin
 void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *source)
 {
 	ID3D11Resource *resource = nullptr;
-	ID3D11View *src_view = nullptr;
-	UINT uav_counter = xxmi::UAV_COUNT_KEEP;
+	ResourceCopyInfo element_info;
 
 	if (source) {
 		ResourceCopyTarget element;
 		element.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
 		element.SetCustomResource(source);
-		ResourceCopyInfo element_info;
 		resource = element.GetResource(state, &element_info, &dst);
-		src_view = element_info.view;
-		uav_counter = element_info.uav_counter;
 	}
 
 	// A source still loading keeps the slot's binding, as unless_null does:
@@ -1036,13 +1035,13 @@ void SlotRangeCopyOperation::BindSlotRef(CommandListState *state, SlotRangeBindi
 	if (bindings.is_cb) {
 		bindings.buffers[index] = static_cast<ID3D11Buffer*>(resource); // takes the GetResource() reference
 	} else {
-		bindings.views[index] = ViewForSlot(state, index, resource, src_view);
-		bindings.uav_counters[index] = uav_counter;
+		bindings.views[index] = ViewForSlot(state, index, resource, element_info);
+		bindings.uav_counters[index] = element_info.uav_counter;
 		resource->Release();
 	}
 
-	if (src_view)
-		src_view->Release();
+	if (element_info.view)
+		element_info.view->Release();
 }
 
 void SlotRangeCopyOperation::RunBind(CommandListState *state, unsigned first, unsigned count, int pool_first)
@@ -1098,6 +1097,25 @@ void SlotRangeCopyOperation::FetchSlotOp(CommandListState *state, const SlotRang
 	state->extra_indent -= 2;
 }
 
+// The setup a single slot "ref" gives its custom resource.
+// False means the element must be left as it is.
+static bool prepare_slot_ref(CommandListState *state, const ResourceCopyTargetType type, CustomResource *element, ResourceCopyInfo *binding)
+{
+	if (!ResourceCopyOperation::PrepareCustomDestination(state, element, binding))
+		return false;
+
+	element->source_stride = binding->stride;
+
+	// The element stores the bound window, where 0 is all of the buffer,
+	// while its hash data needs the size in bytes:
+	const UINT bound_size = binding->size;
+	FillInMissingInfo(type, binding->resource, binding);
+	ResourceCopyOperation::SetRefHandleInfo(element, *binding, binding->size);
+	binding->size = bound_size;
+
+	return true;
+}
+
 // Stores one slot's contents in the pool element,
 // as "PoolFoo[n] = ref <slot>" would.
 void SlotRangeCopyOperation::FetchSlotRef(CommandListState *state, const SlotRangeBindings &bindings, unsigned index, unsigned slot, CustomResource *element, ID3D11Resource *resource) const
@@ -1106,15 +1124,20 @@ void SlotRangeCopyOperation::FetchSlotRef(CommandListState *state, const SlotRan
 
 	SLOT_RANGE_LOG(state, "  %S = ref %s%s\n", element->name.c_str(), slot_log_name(src, slot).c_str(), resource ? "" : ": source is NULL");
 
-	// Same accounting as a single-slot "ref" copy (CopyResourceToResource):
-	if (resource)
-		Profiling::resource_reference_copies++;
-
-	target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
-	target.SetCustomResource(element);
 	ResourceCopyInfo binding(resource, bindings.View(index));
 	binding.offset = bindings.Offset(index);
 	binding.size = bindings.Size(index);
+
+	if (resource) {
+		if (!prepare_slot_ref(state, src.spec.type, element, &binding))
+			return;
+
+		// Same accounting as a single-slot "ref" copy (CopyResourceToResource):
+		Profiling::resource_reference_copies++;
+	}
+
+	target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
+	target.SetCustomResource(element);
 	target.SetResource(state, binding);
 }
 

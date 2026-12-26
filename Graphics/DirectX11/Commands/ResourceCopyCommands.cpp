@@ -360,10 +360,8 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	cache->pool = &custom_resource->resource_pool;
 	cache->view = &custom_resource->view;
 
-	if (!WithinCopyBudget(state, custom_resource))
+	if (!PrepareCustomDestination(state, custom_resource, src_info))
 		return false;
-
-	custom_resource->OverrideOutOfBandInfo(&src_info->format, &src_info->stride);
 
 	// Recorded for ->SourceStride:
 	// the stride the data was written with, rather than the destination's own.
@@ -376,6 +374,15 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 		custom_resource->source_stride = src_info->stride;
 	}
 
+	return true;
+}
+
+bool ResourceCopyOperation::PrepareCustomDestination(CommandListState* state, CustomResource* custom_resource, ResourceCopyInfo* src_info)
+{
+	if (!WithinCopyBudget(state, custom_resource))
+		return false;
+
+	custom_resource->OverrideOutOfBandInfo(&src_info->format, &src_info->stride);
 	return true;
 }
 
@@ -486,6 +493,13 @@ bool ResourceCopyOperation::CopyToCachedResource(CommandListState* state, Resour
 	return true;
 }
 
+// Points the hash data of a custom resource at the part of the source it refers to.
+void ResourceCopyOperation::SetRefHandleInfo(CustomResource* custom_resource, const ResourceCopyInfo& src_info, UINT size)
+{
+	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID)
+		custom_resource->SetHandleInfo(src_info.resource, src_info.offset, size, src_info.offset);
+}
+
 // A "ref" copy binds the source resource itself.
 // Nothing is copied and no resource is created.
 // At most it needs a view of the kind the destination's slot takes,
@@ -496,9 +510,8 @@ void ResourceCopyOperation::ReferenceSource(CommandListState* state, ResourceCop
 		src_info->stride, src_info->offset, src_info->size, dst_info->size);
 	Profiling::resource_reference_copies++;
 
-	if (G->resources.cache_resource_data != DataCacheBindFlags::INVALID && cache.custom_resource)
-		cache.custom_resource->SetHandleInfo(src_info->resource, src_info->offset, dst_info->size ? dst_info->size : src_info->size,
-				src_info->offset);
+	if (cache.custom_resource)
+		SetRefHandleInfo(cache.custom_resource, *src_info, dst_info->size ? dst_info->size : src_info->size);
 
 	dst_info->resource = src_info->resource;
 	dst_info->view = UsableRefView(&dst_target, state, src_info->view, dst_info->resource);
