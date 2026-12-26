@@ -61,17 +61,16 @@ bool ResourceFilter::SetSource(ResourceFilter* src)
 		return true;
 	}
 
-	// Prevent a loop, which would never resolve.
-	for (const ResourceFilter* link = src; link; link = link->source_filter) {
-		if (link == this) {
-			LogOverlayW(LOG_NOTICE, L"Ignoring cyclic filter reference `%ls` <=> `%ls`\n",
-				name.c_str(), src->name.c_str());
-			return false;
-		}
+	ResourceFilter* root = src->ResolveFilter();
+
+	// Prevent self-reference.
+	if (root == this) {
+		LogOverlayW(LOG_NOTICE, L"Ignoring cyclic filter reference `%ls` <=> `%ls`\n",
+			name.c_str(), src->name.c_str());
+		return false;
 	}
 
-	// Not the root: a later change of src must reach this filter too.
-	source_filter = src;
+	source_filter = root;
 	BumpFilterRulesRevision();
 	return true;
 }

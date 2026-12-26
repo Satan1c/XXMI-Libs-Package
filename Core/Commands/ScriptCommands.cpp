@@ -6,7 +6,7 @@ namespace xxmi {
 
 void CopyCommandListCommand::run(ExecutionContext &context)
 {
-	// Operation enters "failed" state when the references of SRC lead to DST.
+	// Operation enters "failed" state when recursively resolved SRC root is DST.
 	// It allows to bail on cyclic reference to avoid runtime overhead from warnings spam.
 	if (failed_root) {
 		if (src && failed_root != src->command_list.ResolveCommandList())
