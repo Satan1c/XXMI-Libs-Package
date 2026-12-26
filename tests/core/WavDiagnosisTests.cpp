@@ -72,6 +72,12 @@ static void test_disguised_files()
 	const Bytes mp3_frame = padded({0xff, 0xfb});
 	EXPECT_TRUE(DescribeWavProblem(mp3_frame) == L"it is not a RIFF WAVE file, it looks like an MP3");
 
+	const Bytes aac_frame = padded({0xff, 0xf1});
+	EXPECT_TRUE(DescribeWavProblem(aac_frame) == L"it is not a RIFF WAVE file, it looks like an AAC");
+
+	const Bytes wma = padded({0x30, 0x26, 0xb2, 0x75});
+	EXPECT_TRUE(DescribeWavProblem(wma) == L"it is not a RIFF WAVE file, it looks like a WMA");
+
 	const Bytes ogg = padded({'O', 'g', 'g', 'S'});
 	EXPECT_TRUE(DescribeWavProblem(ogg) == L"it is not a RIFF WAVE file, it looks like an Ogg");
 

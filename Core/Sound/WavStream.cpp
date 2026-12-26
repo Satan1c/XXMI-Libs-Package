@@ -26,8 +26,10 @@ void check_riff_header(ByteSource &bytes)
 	if (head.size() < riff_header_size)
 		throw std::runtime_error("it is too short to hold a wav header");
 
-	if (!IsRiffWave(head.data()))
-		throw std::runtime_error("it is not a RIFF WAVE file" + narrow_low_bytes(DescribeDisguise(head)));
+	if (!IsRiffWave(head.data())) {
+		throw std::runtime_error("it is not a RIFF WAVE file" + narrow_low_bytes(DescribeDisguise(head)) +
+			(LooksLikeMp3(head) ? " - rename it to .mp3" : convert_to_streamed_hint));
+	}
 }
 
 WavFormat read_fmt_chunk(ByteSource &bytes, const WavChunk &chunk)

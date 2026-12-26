@@ -152,7 +152,7 @@ struct FakeHost {
 
 				return std::make_unique<FakeStream>(file);
 			},
-			.report_failure = [this](const std::wstring &name, const char *reason) {
+			.report_failure = [this](const std::wstring &name, const std::wstring &, const char *reason) {
 				failures.push_back(xxmi::narrow_low_bytes(name) + ": " + reason);
 
 				if (on_failure)

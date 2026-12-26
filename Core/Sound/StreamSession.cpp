@@ -64,7 +64,7 @@ bool StreamSession::Advance(const StreamHost &host)
 		Refill();
 	} catch (const std::exception &error) {
 		if (Fail())
-			host.report_failure(play.sound_name, error.what());
+			host.report_failure(play.sound_name, play.path, error.what());
 	}
 
 	if (Active())

@@ -49,15 +49,27 @@ const wchar_t *WavFormatName(const uint16_t format)
 	return nullptr;
 }
 
+bool LooksLikeMp3(const std::vector<uint8_t> &head)
+{
+	if (head.size() >= 3 && !memcmp(head.data(), "ID3", 3))
+		return true;
+
+	// An AAC frame has the same sync bits, but its layer is 0:
+	return head.size() >= 2 && head[0] == 0xff && (head[1] & 0xe0) == 0xe0 && (head[1] & 0x06) != 0;
+}
+
 // A file named .wav that is something else is the usual reason,
 // so say what it looks like rather than leaving the author to guess.
 const wchar_t *DescribeDisguise(const std::vector<uint8_t> &head)
 {
-	if (head.size() >= 3 && !memcmp(head.data(), "ID3", 3))
+	if (LooksLikeMp3(head))
 		return L", it looks like an MP3";
 
-	if (head.size() >= 2 && head[0] == 0xff && (head[1] & 0xe0) == 0xe0)
-		return L", it looks like an MP3";
+	if (head.size() >= 2 && head[0] == 0xff && (head[1] & 0xf6) == 0xf0)
+		return L", it looks like an AAC";
+
+	if (head.size() >= 4 && !memcmp(head.data(), "\x30\x26\xb2\x75", 4))
+		return L", it looks like a WMA";
 
 	if (head.size() >= 4 && !memcmp(head.data(), "OggS", 4))
 		return L", it looks like an Ogg";

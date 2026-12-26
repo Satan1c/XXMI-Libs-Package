@@ -4,6 +4,8 @@
 #include <limits>
 #include <stdexcept>
 #include <vector>
+#include "Core/Sound/WavHeader.h"
+#include "Core/Text.h"
 #include "ThirdPartyLibs/dr_libs/dr_mp3.h"
 
 namespace xxmi::core {
@@ -90,13 +92,24 @@ struct Mp3DecoderDeleter {
 
 using Mp3Decoder = std::unique_ptr<drmp3, Mp3DecoderDeleter>;
 
+// What a file named .mp3 is instead, if that can be told, and what to do about it.
+std::string describe_other_format(ByteSource &bytes)
+{
+	std::vector<uint8_t> head(riff_header_size);
+	head.resize(bytes.ReadAt(0, head.data(), head.size()));
+
+	return (LooksLikeMp3(head) ? "" : narrow_low_bytes(DescribeDisguise(head))) + convert_to_streamed_hint;
+}
+
 Mp3Decoder open_mp3_decoder(Mp3Input &input)
 {
 	auto decoder = std::make_unique<drmp3>();
 
 	if (!drmp3_init(decoder.get(), read_input, seek_input, tell_input, nullptr, &input, nullptr)) {
 		input.ThrowFailure();
-		throw std::runtime_error(input.readable_bytes ? "it holds no MP3 audio" : "it holds no MP3 audio in its first megabyte");
+
+		const std::string problem = input.readable_bytes ? "it holds no MP3 audio" : "it holds no MP3 audio in its first megabyte";
+		throw std::runtime_error(problem + describe_other_format(*input.bytes));
 	}
 
 	return Mp3Decoder(decoder.release());
@@ -107,7 +120,7 @@ Mp3Decoder open_mp3_decoder(Mp3Input &input)
 void check_mp3_frame_format(const drmp3 &decoder)
 {
 	if (decoder.mp3FrameChannels != decoder.channels || decoder.mp3FrameSampleRate != decoder.sampleRate)
-		throw std::runtime_error("its audio format changes part way");
+		throw std::runtime_error("its MP3 format changes part way, which cannot be streamed - convert it to one sample rate and channel count");
 }
 
 uint64_t without_delay(const drmp3 &decoder, const uint64_t frames)

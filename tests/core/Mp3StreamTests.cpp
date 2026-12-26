@@ -29,6 +29,10 @@ static constexpr size_t mp3_buffer_bytes = 65536;
 // The ID3v1 and APE tags at the end and the ID3v2 header at the start.
 static constexpr size_t mp3_tag_probe_bytes = 3 + 32 + 10;
 
+static const std::string no_mp3_audio = "it holds no MP3 audio - convert it to MP3 or WAV";
+static const std::string format_change =
+	"its MP3 format changes part way, which cannot be streamed - convert it to one sample rate and channel count";
+
 static Bytes read_asset(const std::string &name)
 {
 	std::ifstream asset(std::string(XXMI_SOUND_ASSETS) + "/" + name, std::ios::binary);
@@ -611,7 +615,7 @@ static void test_every_truncation_ends_cleanly()
 			EXPECT_FALSE(pcm.empty());
 			EXPECT_TRUE(starts_alike(pcm, whole, std::min(frame_count(pcm), intact_samples - std::min(intact_samples, delay_frames))));
 		} else {
-			EXPECT_TRUE(failure == "it holds no MP3 audio" || failure == "it holds no complete audio");
+			EXPECT_TRUE(failure == no_mp3_audio || failure == "it holds no complete audio");
 		}
 	}
 
@@ -703,15 +707,16 @@ static Bytes make_noise(const size_t size, uint32_t state)
 
 static void test_files_without_audio_are_refused()
 {
-	EXPECT_EQ(mp3_failure({}), "it holds no MP3 audio");
-	EXPECT_EQ(mp3_failure(Bytes(5, 0xff)), "it holds no MP3 audio");
-	EXPECT_EQ(mp3_failure(Bytes(100000, 0)), "it holds no MP3 audio");
+	EXPECT_EQ(mp3_failure({}), no_mp3_audio);
+	EXPECT_EQ(mp3_failure(Bytes(5, 0xff)), no_mp3_audio);
+	EXPECT_EQ(mp3_failure(Bytes(100000, 0)), no_mp3_audio);
+	EXPECT_EQ(mp3_failure({'O', 'g', 'g', 'S', 0, 0, 0, 0}), "it holds no MP3 audio, it looks like an Ogg - convert it to MP3 or WAV");
 
 	// An ID3v2 tag that claims 256 MB.
-	EXPECT_EQ(mp3_failure({'I', 'D', '3', 4, 0, 0, 0x7f, 0x7f, 0x7f, 0x7f, 0, 0, 0, 0}), "it holds no MP3 audio");
+	EXPECT_EQ(mp3_failure({'I', 'D', '3', 4, 0, 0, 0x7f, 0x7f, 0x7f, 0x7f, 0, 0, 0, 0}), no_mp3_audio);
 
 	ReadLog log;
-	EXPECT_EQ(failure_of([&] { open_mp3(Bytes(8 * 1024 * 1024, 0), &log); }), "it holds no MP3 audio in its first megabyte");
+	EXPECT_EQ(failure_of([&] { open_mp3(Bytes(8 * 1024 * 1024, 0), &log); }), "it holds no MP3 audio in its first megabyte - convert it to MP3 or WAV");
 	EXPECT_TRUE(log.bytes_read < 1024 * 1024 + 2 * mp3_buffer_bytes);
 }
 
@@ -814,7 +819,7 @@ static void test_format_change_is_reported()
 		overwrite(mp3, offset + 4, Bytes(mp3_frame_bytes - 4, 0));
 	}
 
-	EXPECT_EQ(failure_of([&] { decode(mp3); }), "its audio format changes part way");
+	EXPECT_EQ(failure_of([&] { decode(mp3); }), format_change);
 }
 
 static void test_opening_reads_only_the_front()

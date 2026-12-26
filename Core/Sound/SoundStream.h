@@ -58,6 +58,9 @@ public:
 	}
 };
 
+// Ends the reason a file of another format gives.
+constexpr const char *convert_to_streamed_hint = " - convert it to MP3 or WAV";
+
 // Picks the reader by the extension, and reads no more than the front of the file and any tags at its end.
 // Throws a std::exception whose text says why, in words a mod author can act on.
 std::unique_ptr<SoundStream> OpenSoundStream(const std::wstring &path);

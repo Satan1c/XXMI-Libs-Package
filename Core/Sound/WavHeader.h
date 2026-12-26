@@ -51,6 +51,9 @@ WavFormat ParseFmtChunk(const uint8_t *chunk, size_t size);
 // nullptr for a format not worth naming.
 const wchar_t *WavFormatName(uint16_t format);
 
+// Whether it starts with an ID3v2 tag or an MP3 frame.
+bool LooksLikeMp3(const std::vector<uint8_t> &head);
+
 // What a file that is no wav looks like, as the end of a sentence, or empty.
 const wchar_t *DescribeDisguise(const std::vector<uint8_t> &head);
 

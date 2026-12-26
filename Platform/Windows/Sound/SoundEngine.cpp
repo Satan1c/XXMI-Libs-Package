@@ -295,7 +295,7 @@ namespace SoundEngine {
 		try {
 			return std::make_unique<xxmi::core::StreamedSound>(name, path, loop, *xxmi::core::OpenSoundStream(path));
 		} catch (const std::exception &e) {
-			log_stream_failure(name, e.what());
+			log_stream_failure(name, path, e.what());
 			return nullptr;
 		}
 	}

@@ -200,8 +200,9 @@ static void test_damaged_headers_are_refused()
 	const Bytes data = chunk("data", make_samples(400));
 
 	EXPECT_EQ(wav_failure({}), "it is too short to hold a wav header");
-	EXPECT_EQ(wav_failure(Bytes(64, 0)), "it is not a RIFF WAVE file");
-	EXPECT_EQ(wav_failure({'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0, 0, 0}), "it is not a RIFF WAVE file, it looks like an MP3");
+	EXPECT_EQ(wav_failure(Bytes(64, 0)), "it is not a RIFF WAVE file - convert it to MP3 or WAV");
+	EXPECT_EQ(wav_failure({'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0, 0, 0}), "it is not a RIFF WAVE file, it looks like an MP3 - rename it to .mp3");
+	EXPECT_EQ(wav_failure({'O', 'g', 'g', 'S', 0, 0, 0, 0, 0, 0, 0, 0}), "it is not a RIFF WAVE file, it looks like an Ogg - convert it to MP3 or WAV");
 	EXPECT_EQ(wav_failure(riff({})), "it has no fmt chunk");
 	EXPECT_EQ(wav_failure(riff({data})), "it has no fmt chunk");
 	EXPECT_EQ(wav_failure(riff({fmt})), "it has no data chunk");

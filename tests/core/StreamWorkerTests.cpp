@@ -172,7 +172,7 @@ static void test_a_count_that_fails_names_the_sound()
 	std::vector<std::wstring> failed;
 	StreamWorker worker({
 		.open = [](const std::wstring &) -> std::unique_ptr<SoundStream> { throw std::runtime_error("the file is gone"); },
-		.report_failure = [&failed](const std::wstring &name, const char *) { failed.push_back(name); },
+		.report_failure = [&failed](const std::wstring &name, const std::wstring &, const char *) { failed.push_back(name); },
 		.report_start_outside = [](const std::wstring &, double) {},
 		.report_silence_cut = [](const std::wstring &, double) {},
 	});

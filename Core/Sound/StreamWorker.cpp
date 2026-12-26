@@ -85,7 +85,7 @@ void StreamWorker::CountLength(const StreamCount &count) const
 	try {
 		*length = host.open(count.path)->CountTotalFrames();
 	} catch (const std::exception &error) {
-		host.report_failure(count.sound_name, error.what());
+		host.report_failure(count.sound_name, count.path, error.what());
 	}
 }
 

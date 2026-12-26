@@ -3,17 +3,31 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <set>
+#include <string>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include "Core/Logging/log.h"
 
 namespace SoundEngine {
 
 	static xxmi::core::StreamWorker *worker = nullptr;
 
-	void log_stream_failure(const std::wstring &sound_name, const char *reason)
+	void log_stream_failure(const std::wstring &sound_name, const std::wstring &path, const char *reason)
 	{
-		LogOverlayW(LOG_NOTICE, L"Sound: cannot stream [%ls]: %hs\n", sound_name.c_str(), reason);
+		LogOverlayW(LOG_WARNING, L"Sound: cannot stream %ls for [%ls]: %hs\n", path.c_str(), sound_name.c_str(), reason);
+	}
+
+	// Worker only. A sound that fails does so on every play, and one warning on the overlay is enough.
+	static void report_failure_once(const std::wstring &sound_name, const std::wstring &path, const char *reason)
+	{
+		static std::set<std::pair<std::wstring, std::string>> reported;
+
+		if (reported.emplace(sound_name, reason).second)
+			log_stream_failure(sound_name, path, reason);
+		else
+			LogInfo("Sound: cannot stream [%S] again: %s\n", sound_name.c_str(), reason);
 	}
 
 	static void log_start_outside(const std::wstring &sound_name, const double start_ms)
@@ -48,7 +62,7 @@ namespace SoundEngine {
 
 		auto starting = std::make_unique<xxmi::core::StreamWorker>(xxmi::core::StreamHost{
 			.open = xxmi::core::OpenSoundStream,
-			.report_failure = log_stream_failure,
+			.report_failure = report_failure_once,
 			.report_start_outside = log_start_outside,
 			.report_silence_cut = log_silence_cut,
 		});

@@ -27,7 +27,7 @@ using CreateSoundVoice = std::function<std::unique_ptr<SoundVoice>(const SoundSt
 struct StreamHost {
 	// Throws a std::exception whose text says why, as OpenSoundStream does.
 	std::function<std::unique_ptr<SoundStream>(const std::wstring &path)> open;
-	std::function<void(const std::wstring &sound_name, const char *reason)> report_failure;
+	std::function<void(const std::wstring &sound_name, const std::wstring &path, const char *reason)> report_failure;
 	std::function<void(const std::wstring &sound_name, double start_ms)> report_start_outside;
 	std::function<void(const std::wstring &sound_name, double start_ms)> report_silence_cut;
 };
