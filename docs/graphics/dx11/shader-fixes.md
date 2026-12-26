@@ -32,7 +32,7 @@ The hash is 16 hex digits. The stage is one of `vs`, `hs`, `ds`, `gs`, `ps` or `
 | `<hash>-<stage>_replace.bin` | Compiled HLSL | Written by the DLL when `cache_shaders` is 1. |
 | `<hash>-<stage>.bin` | Compiled assembly | Written by the DLL when `cache_shaders` is 1. |
 
-Only the `.txt` files are source files. A file with the `.hlsl` or `.asm` extension is not read.
+Only the `.txt` files are source files. A file with the `.hlsl` or `.asm` extension is not read. A file with extra text in the name, such as `<hash>-<stage>_old.txt`, is not loaded.
 
 ## Load order
 
@@ -71,7 +71,7 @@ The DLL compiles with `D3DCompiler_47.dll`, which Windows finds by its normal DL
 
 If compilation fails when the game creates the shader, the compiler errors go to the log file only, and the next step runs.
 An assembler error is shown as an overlay warning, and the next step runs. A line the assembler cannot parse is shown as an overlay notice; the shader is still used but not cached.
-On `reload_fixes`, compile and assembler errors are shown as overlay notices, and the replacement in use stays (see [overlay](overlay.md)).
+On `reload_fixes`, compile and assembler errors are shown as overlay notices, and the next step runs. If no step produces a shader, the replacement in use stays (see [overlay](overlay.md)).
 
 ## Caching
 
@@ -90,7 +90,7 @@ The key is registered only when hunting is enabled, so set `hunting` to a value 
 
 On reload, the DLL:
 
-- Reads the `.txt` files only. `.bin` files are not reloaded.
+- Tries steps 1 to 4 of the [load order](#load-order), with the same checks on `.bin` files. If you delete a `.txt` file and leave its `.bin` file, the `.bin` file is loaded.
 - Compiles or assembles a file again only when it or one of its HLSL include files changed.
 - Does not write `.bin` files, so a changed file is compiled again at the next launch.
 - Goes back to the game's shader when there is no file for it in the folder. This also removes a `[ShaderRegex]` patch until the next config reload.

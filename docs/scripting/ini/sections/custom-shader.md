@@ -147,6 +147,10 @@ The keys and the groups they affect:
 - `depth_stencil_state_merge`: the keys in the depth and stencil table.
 - `rasterizer_state_merge`: the keys in the rasterizer table.
 
+## States that fail
+
+If Direct3D cannot create the blend, depth stencil, rasterizer or sampler state of a section, the game's state stays bound. The rest of the section still applies. The overlay shows `Failed to create the <state> state` once per section, so it names only the first state that failed.
+
 ## Examples
 
 Minimal: the game's draw call, repeated with another pixel shader.

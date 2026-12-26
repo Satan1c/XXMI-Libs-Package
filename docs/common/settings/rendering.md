@@ -23,7 +23,7 @@ The Sample column shows the value in the sample `d3dx.ini`, and `not in sample` 
 | `cache_shaders` | bool | `false` | `0` | Saves compiled ShaderFixes shaders as `.bin` files in `override_directory` and the ShaderRegex cache in `cache_directory`, so later launches skip that work. The ShaderRegex cache needs this on. See [shader-regex-cache.md](../../graphics/dx11/shader-regex-cache.md). | Yes |
 | `disable_shader_regex_cache` | bool | `false` | `0` | Turns off the ShaderRegex cache while `cache_shaders` is on. | Yes |
 | `shader_cache_read_ahead` | integer, bytes | `131072` | `131072` | Read-ahead size for the regex cache. Negative values become `0` with a warning. Values above `4194304` are clamped with a warning. | Yes |
-| `override_directory` | path | none | `ShaderFixes` | Folder for shader fixes. A relative path is under the install directory. Shader fixes load only when this key and `cache_directory` are both set. | Yes |
+| `override_directory` | path | none | `ShaderFixes` | Folder for shader fixes. A relative path is under the install directory. Shader fixes load only when this key and `cache_directory` are both set. Without this key, marking saves no shader file or screenshot. | Yes |
 | `cache_directory` | path | none | `ShaderCache` | Folder for cached data. A relative path is under the install directory. Two games that run at the same time must not share it. | Yes |
 
 ## Resource data and async loading

@@ -54,11 +54,11 @@ A section can also have a `condition` and a `Run` command list. With `wrap = fal
 
 ## Key syntax
 
-- Keyboard keys use their name, such as `z`, `RBUTTON` or `VK_F8`. The `VK_` prefix is optional, so `VK_A` is the same key as `A`. A key can also be a hex code that starts with `0x`.
+- Keyboard keys use their name, such as `z`, `RBUTTON` or `VK_F8`. The `VK_` prefix is optional, so `VK_A` is the same key as `A`. A key can also be a hex code that starts with `0x`, such as `0x41`.
 - `no_` before a key means the key must not be held. `NO_VK_DECIMAL` is an example.
 - `ctrl`, `alt` and `shift` are modifier names. `no_modifiers` means none of them and no Windows key may be held.
 - Put several keys on one line, separated by spaces, to require all of them together.
-- A key that cannot be read is ignored, and the overlay shows `WARNING: UNABLE TO PARSE KEY BINDING <key>=<value>`.
+- A binding with a key that cannot be read is ignored, and the overlay shows `WARNING: UNABLE TO PARSE KEY BINDING <key>=<value>`. Extra text after a key code, as in `0x41zz`, and a comment on the same line, as in `z ; next`, have this effect.
 - With `[System] check_foreground_window = 1`, as in the sample, keys work only while the game window is in front. See [System settings](settings/system.md).
 
 ### Gamepad
@@ -112,4 +112,4 @@ transition_type = linear
 
 `input_disable_mode` in the `[Input]` section takes `mods` or `all`. The default is `mods`.
 
-Each key has a scope. Keys in sections under an `include_recursive` path get `mods`, and all other keys get `all`.
+Each key has a scope. Keys in sections under an `include_recursive` path get `mods`, and all other keys get `all`. The path check ignores letter case, the slash direction, doubled or trailing slashes and `.\`. It compares whole folder names, so `ModsOld` is not part of `Mods`.

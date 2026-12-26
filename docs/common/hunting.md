@@ -106,12 +106,15 @@ The sample sets `verbose_overlay = 1`. Its comment recommends the file route ove
 
 Marking writes into `ShaderFixes`, which is the `[Rendering] override_directory` folder.
 Each marked shader gets one shader file: `regex` is tried first, then `hlsl`, then `asm`.
+Without `override_directory`, the overlay shows a warning and no shader file or screenshot is saved. The `clipboard` action still works.
 
 | File | Written by | Content |
 |------|------------|---------|
 | `<hash>-<type>.txt` | `asm`, `regex` | The disassembly, patched when `regex` wrote it. HLSL that did not compile is added in a comment block. |
-| `<hash>-<type>_replace.txt` | `hlsl` | The decompiled HLSL, with the disassembly in a comment block. Reloaded by [Live reload](live-reload.md). |
+| `<hash>-<type>_replace.txt` | `hlsl` | The decompiled HLSL, with the disassembly in a comment block. |
 | `<hash>-<type>.jpg` | `mono_snapshot` | The back buffer screenshot. |
+
+[Live reload](live-reload.md) loads both kinds of shader file.
 
 `<type>` is `ps`, `vs`, `cs`, `gs`, `ds` or `hs`. Snapshots of buffers and render targets use `vb`, `ib` or `rt`, with an 8-digit hash.
 

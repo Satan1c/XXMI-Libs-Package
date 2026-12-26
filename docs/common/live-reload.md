@@ -32,15 +32,15 @@ Some settings take effect only after a restart. The comments in the sample `d3dx
 
 Pressing `reload_fixes` does these steps:
 
-1. Reads every `.txt` file in `ShaderFixes` whose name is 16 characters, a dash, then two or more characters. Examples are `0123456789abcdef-ps_replace.txt` and `0123456789abcdef-vs.txt`. A file is skipped when neither it nor a file it includes changed since the last load.
-2. Replaces the shader with that hash, using the code in the file. A shader that the game has not created yet gets the file when it is created.
+1. Looks in `ShaderFixes` for the files of each shader. It tries `<hash>-<type>_replace.bin`, `<hash>-<type>_replace.txt`, `<hash>-<type>.bin` and `<hash>-<type>.txt` in this order, as [shader creation](../graphics/dx11/shader-fixes.md#load-order) does. A file with extra text in the name, such as `0123456789abcdef-vs_bad.txt`, is not loaded. A file is skipped when neither it nor a file it includes changed since the last load.
+2. Replaces the shader with the first file that loads. When a `_replace.txt` file does not compile, the assembly file is used. Without one, the replacement in use stays. A shader that the game has not created yet gets its file when it is created.
 3. Reverts every replaced shader without a file in `ShaderFixes` to its original code. The log shows `Reverting <hash> not found in ShaderFixes`. This also removes `[ShaderRegex]` patches. They come back at the next config reload, or when the game creates the shader again. The sample binds both reload keys to F10, so one press does both.
 
-When the reload finishes, the overlay shows `successfully reloaded shaders from ShaderFixes` or `FAILED to reload shaders from ShaderFixes`.
+When the reload finishes, the overlay shows `successfully reloaded shaders from ShaderFixes` or `FAILED to reload shaders from ShaderFixes`. One file that does not compile or assemble is enough for `FAILED`, even when the assembly file is used instead.
 
 ## Example: test a fix without restarting
 
 1. Set `hunting = 1` in `d3dx.ini` if it is `0`. Press `reload_config` to apply it without a restart.
 2. Edit `ShaderFixes/0123456789abcdef-ps_replace.txt` (the hash is a placeholder).
 3. Press `reload_fixes` (`F10`) and check the game.
-4. Delete the file and press `reload_fixes` again to revert the shader.
+4. Delete the file, and its `.bin` file if there is one, and press `reload_fixes` again to revert the shader.

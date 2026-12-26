@@ -71,13 +71,14 @@ Messages about limits, names and config syntax are in [Limit errors and warnings
 | `marked shader file already exists: <path>` | Marking found a file with the same name in `ShaderFixes`. | None. The old file is kept. Rename or delete it to write it again. |
 | `cached shader found, but lacks a matching .txt file: <path>` | A `.bin` shader cache file has no source text file in `ShaderFixes`. | Add the matching `.txt` file or delete the `.bin` file. |
 | `FAILED to copy Marked shader to ShaderFixes` | Marking wrote no file. The shader is not selected, the HLSL did not decompile, or `ShaderFixes` is not writable. | Add `asm` to `marking_actions` when `hlsl` or `regex` is set, or check that `ShaderFixes` is writable. |
+| `override_directory is not set in [Rendering], so the marked shader is not saved` | A shader was marked with no folder for shader fixes. With `mono_snapshot`, a message of the same form names the screenshot. | Set `override_directory` in `[Rendering]`. |
 | `FAILED to reload shaders from ShaderFixes` | `reload_fixes` found a file that did not compile or assemble. The message above it names the error. | Correct the file and press `reload_fixes` again. |
-| `Reverting <hash> not found in ShaderFixes` | The fix file for this shader was removed, so the original code runs again. | None needed. Restore the file and press `reload_fixes` to use it again. |
+| `Reverting <hash> not found in ShaderFixes` | ShaderFixes has no file for this shader any more, `.bin` files included, so the original code runs again. | None needed. Restore the file and press `reload_fixes` to use it again. |
 | `Cleared <n> unknown user settings from d3dx_user.ini` | The settings are not declared by any loaded mod, and `clear_unknown_settings` is on. | Declare the variables with `persist`, or set `clear_unknown_settings = 0` in `[System]` to keep them. |
 | `Unable to save settings in <file>` | The user config file cannot be written. | Check the write permission of the file and its folder. |
 | `Recursive include path "<path>" not found` | An `include_recursive` folder does not exist. The path in the message ends in `\*`. | Correct the path in `[Include]`. |
 | `NOTICE: Detected <n> unknown user settings in d3dx_user.ini` | The user config has settings that no loaded mod declares. | See [Unknown settings](persistent-variables.md#unknown-settings). |
-| `WARNING: UNABLE TO PARSE KEY BINDING <key>=<value>` | The key name is not known. The binding is ignored. | See [Key syntax](key-bindings.md#key-syntax). |
+| `WARNING: UNABLE TO PARSE KEY BINDING <key>=<value>` | The key name is not known, a key code has extra text, as in `0x41zz`, or the line ends with a comment. The binding is ignored. | See [Key syntax](key-bindings.md#key-syntax). |
 | `HLSL decompilation failed. Falling back to assembly` | The marked shader could not be decompiled or its HLSL did not compile. | None needed. The disassembly is written. |
 | `error copying <type> hash <hash> to clipboard` | The clipboard could not be written. | Mark the shader again. |
 | `Frame analysis hold mode ended after <n> complete frames` | The key of a `hold` analysis was released. | None. |

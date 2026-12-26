@@ -73,7 +73,7 @@ See [ShaderRegex](../scripting/ini/sections/shader-regex.md) for the full replac
 
 ### 4. Check the result
 
-XXMI does not patch a shader that it loads from `ShaderFixes`. Delete the marked files of the shaders you want to patch.
+XXMI does not patch a shader that it loads from `ShaderFixes`. Delete the marked files of the shaders you want to patch, and their `.bin` files if there are any.
 Then start the game with `log_level = info` in `[Logging]`.
 Objects drawn with a matching shader should be darker. Other passes can match too, so more than one thing can change.
 To patch fewer shaders, add more lines of the marked assembly to the pattern.

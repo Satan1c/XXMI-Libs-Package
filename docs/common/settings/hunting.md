@@ -28,7 +28,7 @@ The syntax is described in [key-bindings.md](../key-bindings.md).
 | Key | Action |
 |-----|--------|
 | `done_hunting` | Clears the selection, so skipped shaders are drawn again, and empties the lists of visited shaders and buffers. Works only while hunting is on. |
-| `reload_fixes` | Reloads the ShaderFixes files that changed since the last load, and puts back the original shader where a file was removed. Without a config reload, it also removes ShaderRegex patches. See [live-reload.md](../live-reload.md). |
+| `reload_fixes` | Reloads the ShaderFixes files that changed since the last load, and puts back the original shader where no file is left. Without a config reload, it also removes ShaderRegex patches. See [live-reload.md](../live-reload.md). |
 | `reload_config` | Reloads `d3dx.ini`. |
 | `wipe_user_config` | Deletes the user config file and reloads settings. |
 | `show_original` | Holds the fixes off while the key is held, to compare with the original output. Works only while hunting is on. |

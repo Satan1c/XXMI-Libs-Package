@@ -59,6 +59,7 @@ See [Limits](../../scripting/ini/expressions/limits.md) for the exact values.
 | `No input layout so far has an element <NAME><index> in vb<slot> to override` | `ElementFormat` or `ElementOffset` ran for 300 frames and no input layout had that element in that slot. Check the semantic name, its index and the slot. |
 | `<key> has no effect when blending is disabled` | A `[CustomShader*]` section sets `alpha` for a target with `blend = disable`. Remove the `alpha` line, or give `blend` an operation. |
 | `Custom shader has no commands such as Draw or Dispatch, so running it does nothing` | Add a draw or dispatch command, such as `Draw = from_caller`. |
+| `Failed to create the <state> state (hr=0x...), so the section does not set it` | Direct3D rejected the blend, depth stencil, rasterizer or sampler state of a `[CustomShader*]` section, so the game's state stays bound. Correct the state keys. Shown once per section. |
 | `[X] only picks a slot to assign to: read the matching slot with src-, as in src-ps-t[X]` | A slot filter was read, as in `ResourceA = ps-t[FilterFoo]`. Write `src-ps-t[FilterFoo]`. |
 | `"this" is the target of a clear call here, which is read-only, so the assignment does nothing` | A section that runs on a clear assigns to `this`. Assign to a slot or resource by name. Shown once per line. |
 | `The arguments of an indirect draw must be in a buffer, so the draw is skipped` | `DrawInstancedIndirect`, `DrawIndexedInstancedIndirect` or `DispatchIndirect` got a texture. Use a buffer. Shown once per line. |
