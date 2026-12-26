@@ -8,7 +8,7 @@ This applies to `match_width`, `match_height`, `match_depth`, `match_mips`, `mat
 
 | Form | Meaning |
 | ---- | ------- |
-| `1024` | Equal to 1024. |
+| `1024`, `= 1024` | Equal to 1024. |
 | `>= 256`, `<= 1024`, `> 0`, `< 4096`, `!0` | One comparison, as before. |
 | `!1024` | Not 1024. |
 | `256 \| 512 \| 1024` | Any of these. |
@@ -24,9 +24,20 @@ Each term can still use a resource field and a multiplier, such as `width / 2` o
 
 Draw call options never match a value that reads a resource field.
 
+An option also limits the resource types that can match:
+
+| Option | Resource types |
+| ------ | -------------- |
+| `match_byte_width`, `match_stride` | Buffers. |
+| `match_format`, `match_width`, `match_mips` | Textures. |
+| `match_height` | 2D and 3D textures. |
+| `match_depth` | 3D textures. |
+| `match_array` | 1D and 2D textures. |
+| `match_msaa`, `match_msaa_quality` | 2D textures. |
+
 ## Names
 
-`match_format`, `match_usage` and `match_type` take names joined by `|`, and `!` excludes a name.
+`match_format`, `match_usage` and `match_type` take names joined by `|`, and `!` excludes a name. Join exclusions with `&`: `!staging & !dynamic` excludes both, while `!staging | !dynamic` matches everything.
 
 ```ini
 match_format = BC7_UNORM | BC7_UNORM_SRGB
@@ -51,6 +62,7 @@ Names take no ranges and no bounds. `match_type = !buffer` allows every type exc
 | `shader_resource render_target` | Exactly these flags and no others. |
 | `+shader_resource -render_target` | `shader_resource` is set and `render_target` is not. Other flags do not matter. |
 | `0x28` | Exactly this value. |
+| `0x<value> / 0x<mask>` | Compares only the bits in the mask. `0x8 / 0xc` matches when `0x8` is set and `0x4` is not. |
 | `0` | No flags. |
 
 ```ini
@@ -58,13 +70,19 @@ match_bind_flags = shader_resource | shader_resource render_target
 match_bind_flags = +shader_resource | +render_target
 ```
 
+| Option | Names |
+| ------ | ----- |
+| `match_bind_flags` | See [Bind Flags](../resources/resource-declaration.md#bind-flags). |
+| `match_cpu_access_flags` | `write`, `read`. |
+| `match_misc_flags` | See [Misc Flags](../resources/resource-declaration.md#misc-flags). |
+
 ## Hashes
 
 `match_hash` and `match_dhash` of a filter take hex values joined by `|`, each with an optional `0x` prefix. Texture hashes have up to 8 digits and dHashes up to 16.
 
 ## Fuzzy Matching
 
-`match_dhash` compares the dHash of each candidate texture with the reference. The distance is the number of bits that differ between the two 64-bit values, from 0 to 64.
+`match_dhash` compares the dHash of each candidate texture with the reference. The distance is the number of bits that differ between the two 64-bit values, from 0 to 64. When only one of the two hashes is 0, the distance is 64.
 
 `match_confidence` sets the threshold. Its default is `0.75`, and values outside `0` to `1` are clamped. The largest accepted distance is `floor((1 - match_confidence) * 64)`, so the default accepts up to 16 differing bits. A candidate matches when its distance is at most that limit.
 
@@ -101,6 +119,6 @@ A single value that cannot be parsed gives a warning, and the result depends on 
 - An unknown `match_type` name is ignored.
 - An unknown or repeated flag makes the DLL ignore the whole flag option.
 - A bad `match_hash` makes the filter match nothing.
-- A bad single `match_dhash` is ignored. In a list joined by `|`, a bad item makes the filter match nothing.
+- An invalid `match_dhash` never matches. In a list joined by `|`, the valid entries still match.
 
 A section whose options exclude each other, such as `match_type = buffer` with `match_width`, logs `Section can never match any resources` and is skipped.

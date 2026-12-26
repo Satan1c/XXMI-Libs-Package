@@ -4,7 +4,7 @@ This page lists INI lines from an older `d3dx.ini` or mod that XXMI no longer re
 
 ## Removed
 
-XXMI does not read these keys. A line that is left in the file is ignored without a warning. Delete it.
+XXMI does not read these keys. A line that is left in the file is ignored without a warning, except the `[Rendering]` keys below, which show a notice. Delete them.
 
 | Section | Key | What it did | Use instead |
 |---|---|---|---|
@@ -14,14 +14,15 @@ XXMI does not read these keys. A line that is left in the file is ignored withou
 | `[Hunting]` | `tune_enable` | Nothing. The value was never used. | Nothing |
 | `[Hunting]` | `tune_step` | Set the step for the tune keys below. | Nothing |
 | `[Hunting]` | `tune1_up`, `tune1_down` to `tune4_up`, `tune4_down` | Changed a number and logged it. Nothing else read the number. | Nothing |
+| `[Rendering]` | `fix_sv_position`, `fix_InvTransform`, `fix_ObjectPosition1`, `fix_ObjectPosition1Multiplier`, `fix_ObjectPosition2`, `fix_ObjectPosition2Multiplier`, `fix_MatrixOperand1`, `fix_MatrixOperand1Multiplier` | Changed decompiled shaders for 3D Vision stereo. | Nothing |
 
 ## Accepted but ignored
 
-These lines load without a warning and have no effect. This was already so in upstream XXMI-Libs.
+These lines have no effect. The rows other than the first load without a warning. This was already so in upstream XXMI-Libs.
 
 | Where | Line | Notes |
 |---|---|---|
-| Whole section | `[Stereo]`, `[Profile]`, `[ConvergenceMap]` | No key in these sections is read. |
+| Whole section | `[Stereo]`, `[Profile]`, `[ConvergenceMap]` | Logs `Unknown section type`. No key in these sections is read. |
 | Expressions | `sli`, `stereo_active`, `stereo_available` | Always `0`. A condition that needs one of them is never true. |
 | `[Hunting]` | `marking_mode = mono` | The selected shader is not highlighted. Use `skip`, `pink` or `original`. |
 | `[Hunting]` | `mark_snapshot` | Use `mono_snapshot` in `marking_actions`. |
@@ -43,7 +44,7 @@ These lines load without a warning and have no effect. This was already so in up
 | `VertexLimitRaise` in a `[TextureOverride]` section name | `override_vertex_count` with `override_byte_stride` | See [buffer resizing](resources/buffer-resizing.md#legacy-vertexlimitraise-behavior). |
 | `analyse_options = dump_rt_jps` | `dump_rt jps` | |
 | `analyse_options = dump_rt_dds` | `dump_rt dds buf` | |
-| `analyse_options = dump_depth_jps` | `dump_depth jps` | The code marks this as not working yet. |
+| `analyse_options = dump_depth_jps` | `dump_depth jps` | Writes no depth buffer, because a depth format cannot be saved as JPEG. Use `dump_depth dds`. |
 | `analyse_options = dump_depth_dds` | `dump_depth dds buf` | |
 | `analyse_options = dump_tex_jps` | `dump_tex jps` | |
 | `analyse_options = dump_tex_dds` | `dump_tex dds buf` | |
@@ -51,7 +52,7 @@ These lines load without a warning and have no effect. This was already so in up
 | `analyse_options = dump_vb_txt` | `dump_vb txt` | |
 | `analyse_options = dump_ib_txt` | `dump_ib txt` | |
 
-See [frame analysis](../../graphics/dx11/frame-analysis.md) for the other options.
+See [frame analysis options](../../common/frame-analysis.md#options) for the other options.
 
 To replace `depth_filter`, pass the depth slot to the shader:
 
@@ -72,7 +73,8 @@ Compared with upstream XXMI-Libs:
 | `[Rendering] cache_resource_data = all` | Also caches shader resource and unordered access buffers. | Files that set `all`. More buffers are held in RAM, and their `Map` calls go through a CPU copy. | To keep the old set, use `vertex_buffer index_buffer constant_buffer`. See [resource data cache](../../graphics/dx11/resource-data-cache.md). |
 | `[Rendering] track_region_hashes = 1` | No longer always caches constant buffers. They are cached when a loaded INI file hashes or stores one, or a custom resource. | No mod has to change. `->HashRegion()`, `->SpatialHash()` and `Store` are the only readers of cached constant buffers. | Nothing |
 | Shader regex cache files | `*_regex.dat` and `*_regex.bin` are no longer read. `ShaderRegexCache.dat` and `.blob` replace them. | Users with an old cache, and mods that ship one. Shaders are processed again. | Delete the old files. See [shader regex cache](../../graphics/dx11/shader-regex-cache.md). |
-| `[Logging] log_level` in an included INI file | Now applies. Upstream read it only from `d3dx.ini`. | Setups where an included file sets it. | Remove it from the included file if you do not want it. `calls` and `debug` still work only in `d3dx.ini`. |
+| Shader with a `_replace.txt` file and a compiled assembly `.bin` file | When the game creates the shader, `_replace.txt` now wins. | ShaderFixes folders that hold both for one shader. | Delete the file you do not want. See [load order](../../graphics/dx11/shader-fixes.md#load-order). |
+| `[Logging] log_level` in an included INI file | Now applies. Upstream read it only from `d3dx.ini`. | Setups where an included file sets it. | Remove it from the included file if you do not want it. Other keys, such as `calls` and `debug`, still work only in `d3dx.ini`. See [logging settings](../../common/settings/logging.md#keys). |
 
 ## Example
 

@@ -4,7 +4,7 @@
 
 Limits how many times per frame a custom resource can be assigned with `copy` or `ref`. Further assignments to that resource are skipped until the next frame. Use it for a copy that is too expensive to repeat.
 
-The count belongs to the destination resource, so every command that writes to it shares one limit. Assigning `null` does not count. The default is `0`, which is no limit.
+The count belongs to the destination resource, so every command that writes to it shares one limit. For a pool, each element has its own count, also in a range copy. Assigning `null` does not count. The default is `0`, which is no limit. [`reset_per_frame_limits = ResourceTexture`](../commands/run.md#reset-per-frame-limits) sets the count back to zero.
 
 ```ini
 [ResourceTexture]
@@ -16,6 +16,8 @@ max_copies_per_frame = 1
 Controls the color space used when loading a texture resource.
 
 By default, the texture's color space is determined by the texture format and/or metadata. 
+
+[`force_detect_color_space = 1`](../../../common/settings/system.md) loads a PNG with an sRGB chunk as sRGB.
 
 `color_space` allows to explicitly override that behavior:
 * `sRGB` — force the texture to be loaded as an sRGB texture.

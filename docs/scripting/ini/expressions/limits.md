@@ -43,6 +43,8 @@ IniParams can have at most **16384** rows. The highest row number of an IniParam
 
 A path can have at most **259** characters. A longer path is not used, and the log shows `Path for <what> is too long (<length> characters, the limit is <limit>): <path>`.
 
+For `filename` of `[Resource]` and `[Sound]` and for custom shader files, a path next to the INI file that is too long logs `Path is too long (<length> characters, the limit is 259), trying the DLL folder instead: <path>`.
+
 The frame analysis directory is limited to **227** characters. The directory settings are limited to **211** characters, to leave room for the file names created inside them.
 
 ## INI Value Length
@@ -52,12 +54,13 @@ Some settings are read into a fixed buffer of 260 characters. A longer value is 
 The settings with this limit include:
 
 - `[Resource]`: `filename`, `format`, `bind_flags`, `misc_flags`.
-- `[TextureOverride]` and `[Filter]`: `Iteration` and the `match_` keys, except `match_priority`, `match_confidence` and a `match_dhash` with one value.
+- `[Sound]`: `filename`.
+- `[TextureOverride]` and `[Filter]`: `Iteration` and the `match_` keys, except `match_priority` and `match_confidence`.
 - `[ShaderOverride]`: `model`.
 - `[CustomShader]`: shader paths, `flags`, `blend`, `alpha`, `stencil_front`, `stencil_back`, `topology`, `sampler`.
-- `[Key]` and `[Preset]`: `condition` and `Run`, except in a cycle, which has no limit.
-- `[Rendering]`: `override_directory`, `cache_directory`, `cache_resource_data` and the text values of the `fix_` keys.
+- `[Rendering]`: `cache_resource_data` and the text values of the `fix_` keys.
 - `[Hunting]`: `marking_actions` and `analyse_options`.
+- Key bindings in `[Hunting]`, `[Device]` and `[Input]`.
 - Any setting that takes one name from a fixed list, except `transition_type` and `release_transition_type`, which have no limit.
 
 Command lines and `data` have no such limit.

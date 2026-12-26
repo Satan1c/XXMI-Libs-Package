@@ -18,7 +18,7 @@ The same strategy is used for both [resources](resources.md) and [variables](var
 | ----------------- | -------------------------------------- | ------------------------------------------- |
 | `ring`            | No eviction: the index picks the element | Applies. With `pool_expiration_reset_elements = 1` (default) the element is reset |
 | `static`          | No eviction, as `ring`                 | Applies, as `ring`                          |
-| `fifo`            | The next slot in rotation is evicted   | Applies. The key is forgotten, and the element is reset with `pool_expiration_reset_elements = 1` (default) |
+| `fifo`            | A free slot first. Otherwise the slot with the oldest assignment is evicted | Applies. The key is forgotten, and the element is reset with `pool_expiration_reset_elements = 1` (default) |
 | `spatial`         | Nearest key within the radius is reused, else an empty slot, else the next slot in rotation is evicted | Applies. The key is forgotten, and the element is reset with `pool_expiration_reset_elements = 1` (default) |
 | `filter`          | Not applicable: entries are keyed by filter | Not applicable, the expiration options do not apply |
 
@@ -59,6 +59,8 @@ For a pool of size 4:
 
 This allows continuous cyclic access without manual modulo operations.
 
+Fractional indices are truncated toward zero: `1.9` addresses element 1 and `-0.5` element 0. `NaN` addresses element 0.
+
 ### Example
 
 A ring pool with a realistic use is in [Pool-Based Tracker](../examples/pool-based-tracker.md). It keeps the `cs-u0` results of the last two frames in a `pool_size = 2` ring pool, indexed by a frame counter.
@@ -80,7 +82,7 @@ $PoolFooStatic[5]
 PoolFooStatic[$i]
 ```
 
-Since the element is known when the line is parsed, it is accessed directly with no per-run index evaluation. Use a static pool when the indices are fixed and the pool is accessed in hot command lists.
+Since the element is known when the line is parsed, it is accessed directly with no per-run index evaluation. Only when the pool is a proxy, the element of the referenced pool is looked up at run time, and the index wraps around the size of that pool. Use a static pool when the indices are fixed and the pool is accessed in hot command lists.
 
 > [Full range operations](variables.md#full-range-operations) and [pool ranges](../resources/slot-indexing.md#pool-ranges) accept expressions on static pools, since they do not resolve a single element.
 
@@ -116,7 +118,7 @@ Both indices are literals, so each line resolves its element when the ini is par
 
 Unlike Ring mode, the value inside brackets is treated as a user-defined key (UID), rather than a direct pool index.
 
-Any floating point value or INI variable can be used as a UID:
+Any expression can be used as a UID. Keys are compared as exact 32-bit floats, so `0` and `-0` are different keys:
 
 ```ini
 PoolFooFIFO[123]
@@ -140,8 +142,8 @@ A read of an unknown UID does not allocate an element unless `pool_allocate_slot
 When assignment happens for UID:
 
 1. If UID already exists, assignment re-uses previously assigned element slot.
-2. If UID is new, assignment uses the next slot in rotation, which is the slot after the last one assigned, wrapping at `pool_size`. It is not the first free slot.
-3. The UID already in that slot is evicted and its element is overwritten.
+2. If UID is new, assignment uses a free slot: one that was never used, or one whose element has expired.
+3. If no slot is free, the UID with the oldest assignment is evicted and its element is overwritten. With `pool_element_type_switch_reset = 0` only the assigned kind is overwritten: assigning the variable of a new UID leaves the resource of the evicted one.
 
 ### Recycling
 
@@ -200,13 +202,13 @@ When a spatial hash is accessed:
 
 1. If an element is assigned to the exact same cell, it is returned.
 2. Otherwise, the assigned element closest to the requested cell is returned, if it is within `pool_spatial_radius` cells. On read and on assignment, the element is re-keyed to the requested cell, so it keeps following the object.
-3. Otherwise, the lookup misses. On assignment (or with `pool_allocate_slot_on_missing = 1`), the first unassigned element is allocated. When there is none, the next element in rotation is evicted, as in FIFO mode. On read, the default element value is returned.
+3. Otherwise, the lookup misses. On assignment (or with `pool_allocate_slot_on_missing = 1`), the first unassigned element is allocated. When there is none, the next element in rotation is evicted. On read, the default element value is returned.
 
 Distance between cells is the Chebyshev distance: the largest difference along any axis, so a diagonal neighbor is as close as an axis-aligned one.
 
 ### Radius Scaling
 
-`pool_spatial_radius` is defined for a 120 FPS reference frame and is scaled by the frame time, so an object moving at constant speed is allowed the same displacement per frame regardless of FPS:
+`pool_spatial_radius` is defined for a 120 FPS reference frame and is scaled by the frame time and rounded up to whole cells, so an object moving at constant speed is allowed the same displacement per frame regardless of FPS:
 
 | FPS   | `pool_spatial_radius = 1` | `pool_spatial_radius = 2` |
 | ----- | ------------------------- | ------------------------- |

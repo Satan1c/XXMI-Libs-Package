@@ -7,6 +7,7 @@ A pool itself, without an element index, can be the target of a few operations t
 | `PoolFoo = ref PoolBar`      | Turn `PoolFoo` into a proxy of `PoolBar`. See [Pool Reference](#pool-reference). |
 | `PoolFoo = copy_desc PoolBar`| Copy the configuration of `PoolBar` into `PoolFoo`. See [Pool Descriptor Copy](#pool-descriptor-copy). |
 | `PoolFoo = null`             | Drop the proxy, or clear the pool's index state. See [Pool Reset](#pool-reset). |
+| `PoolFoo = ResourceFoo`      | Write the resource into every element, same as `PoolFoo[*] = ResourceFoo`. See [Full Range Operations](resources.md#full-range-operations). |
 
 `PoolFoo = copy PoolBar` is not supported: a whole pool has no resource of its own to copy, so the line is rejected with a warning. To copy the resources of a pool, copy its elements one by one or as a [pool range](resources.md#pool-to-pool-ranges), which accepts `copy`, `ref` and the other [copy options](../commands/copy.md#options):
 
@@ -43,7 +44,7 @@ local $size = PoolFoo->Size
 
 `ref` is the default copy type, so `PoolFoo = PoolBar` is equivalent.
 
-The proxy always resolves to the root of the chain: if `PoolBar` is itself a proxy of `PoolBaz`, `PoolFoo` is redirected to `PoolBaz` directly. A reference that would form a cycle (`PoolBar = ref PoolFoo` while `PoolFoo` is a proxy of `PoolBar`) is ignored with a warning.
+The proxy always resolves to the root of the chain: if `PoolBar` is itself a proxy of `PoolBaz`, `PoolFoo` is redirected to `PoolBaz` directly. If `PoolBar` is a proxy when the line runs, a later change of `PoolBar` does not change `PoolFoo`. A reference that would form a cycle (`PoolBar = ref PoolFoo` while `PoolFoo` is a proxy of `PoolBar`) is ignored with a warning.
 
 The proxy is a runtime state and can be changed at any time. This allows a command list to be written against one pool name and switched between several backing pools:
 
@@ -62,7 +63,7 @@ The bind flags of the `[PoolFoo]` template are propagated to `PoolBar` at parse 
 
 `PoolFoo`'s own elements are not touched by the reference and become accessible again once the proxy is dropped with `PoolFoo = null`.
 
-> `@PoolFoo` returns the identity of the pool it currently resolves to, so `@PoolFoo == @PoolBar` checks whether `PoolFoo` is a proxy of `PoolBar`.
+> `@PoolFoo` returns the identity of the pool it currently resolves to, so `@PoolFoo == @PoolBar` checks whether `PoolFoo` is a proxy of `PoolBar`. It is also true when both are proxies of a third pool.
 
 ## Pool Descriptor Copy
 
@@ -73,14 +74,13 @@ Copies the configuration of `PoolBar` into `PoolFoo`, without copying any elemen
 * `pool_size`, `pool_index_type` and `pool_lazy_initialization`
 * `pool_spatial_radius`
 * `pool_expiration_timeout_frames` and `pool_expiration_reset_elements`
-* [Template resource](resources.md#template-resource) options and initial data
+* `pool_allocate_slot_on_missing`, `pool_expiration_refresh_on_read` and `pool_element_type_switch_reset`
+* [Template resource](resources.md#template-resource) options, initial data and `format`
 * [Variable template](variables.md): `pool_variable_default_value` and `pool_persist_variables`
 
-`pool_allocate_slot_on_missing`, `pool_expiration_refresh_on_read` and `pool_element_type_switch_reset` are not copied.
+If `PoolFoo` was a proxy, the proxy is dropped first. `PoolFoo` forgets its keys, and the pool is re-initialized with the new size. If `PoolBar` is a proxy, the pool it refers to is copied.
 
-If `PoolFoo` was a proxy, the proxy is dropped first. The index state of `PoolFoo` is cleared as with `PoolFoo = null`, and the pool is re-initialized with the new size.
-
-Elements that were already initialized keep their contents. With `pool_lazy_initialization = 0` in the copied configuration, they keep their resources, and every variable is reset to `pool_variable_default_value`.
+Elements that were already initialized keep their contents, and their expiration timeout starts again at the copy. With `pool_lazy_initialization = 0` in the copied configuration, they keep their resources, and every variable is reset to `pool_variable_default_value`.
 
 ```ini
 [PoolTemplateA]

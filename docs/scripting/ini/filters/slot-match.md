@@ -23,9 +23,9 @@ $is_vertex_source = vb0->Match(cafe86c8)
 | Operand | Meaning |
 | ------- | ------- |
 | `FilterName` | True when the resource passes every option of the Filter section. The section can be declared later in the ini or in another file. Namespaces work as for other Filter references. |
-| `cafe86c8`, `0xcafe86c8` | True when the texture hash of the resource is this value. |
+| `cafe86c8`, `0xcafe86c8` | True when the hash of the whole resource is this value. `track_region_hashes` does not change it. |
 
-A texture hash is exactly 8 hex digits with an optional `0x`. Inside `Match` it is always read as a hash, even `12345678`, and it wins over a Filter section with the same name. A name that only starts like a hash, such as `face` or `deadbeef0`, is a Filter name. Any other number is an error, since only hashes are numbers here.
+A texture hash is exactly 8 hex digits with an optional `0x`. Inside `Match` it is always read as a hash, even `12345678`. Any other word is read as a Filter name. Filter names start with `Filter`, so `face` or `deadbeef0` gives an `Unknown filter` warning. A word that starts with a digit and is not a hash gives a `Not a texture hash` warning.
 
 A resource without a hash never matches a hash operand. This holds for resources that XXMI creates itself, including custom resources filled by a script `copy`, and for the swap chain, the `iniparams` resource and the cursor resources. Filters still match them by description.
 

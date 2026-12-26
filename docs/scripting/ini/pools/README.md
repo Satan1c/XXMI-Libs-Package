@@ -2,7 +2,7 @@
 
 Pools provide indexed storage for INI scripting entities.
 
-A pool manages a fixed number of elements that can be accessed using different indexing strategies. Every element can store a resource, an INI variable, or both.
+A pool manages a fixed number of elements (a [filter pool](filter-pools.md) has no limit) that can be accessed using different indexing strategies. Every element can store a resource, an INI variable, or both.
 
 ## When to Use
 

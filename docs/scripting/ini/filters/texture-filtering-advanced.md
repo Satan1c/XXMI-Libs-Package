@@ -6,7 +6,7 @@ This page explains how Filter matching compares texture fingerprints and how `ma
 
 | Option | Default | Description |
 | ------ | ------- | ----------- |
-| `match_dhash` | - | Reference 64-bit dHash, as 16 hex digits. |
+| `match_dhash` | - | Reference 64-bit dHash, as up to 16 hex digits, or a list joined by `\|`. |
 | `match_confidence` | `0.75` | Minimum similarity, from `0.0` to `1.0`. Converted to a maximum distance in [section 4](#4-how-match_confidence-becomes-a-distance-limit-and-how-to-tune-it). |
 
 ## Minimal Example
@@ -25,11 +25,15 @@ A **difference hash (dHash)** is a compact fingerprint of an image or texture. R
 
 The Filter system uses dHash to find texture resources that are visually similar even when their underlying bytes or resource hashes differ. It is a similarity signal, not a unique identifier: different textures can produce the same or similar dHashes.
 
-The DLL chooses the mip level used to create the fingerprint. By default, it **prefers a 256×256 mip when one is available**; otherwise, it hashes the best-quality mip available. This gives the comparison a consistent image size when the preferred mip exists, while still allowing textures without that mip to be processed.
+The DLL reads 9x8 samples from the texture and averages the four channels of each one. A bit is 1 when a sample is brighter than its right neighbour. When all 64 bits are 0, as for a single-colour texture, the hash is made from the RGBA value of the centre sample instead, so flat textures of different colours can be told apart.
+
+The DLL chooses the mip level used to create the fingerprint. By default, it uses the smallest mip whose shorter side is at least 256 pixels, with mip 0 as the fallback. The size is set by `dhash_mip_size` in [`[Rendering]`](../../../common/settings/rendering.md). `0` uses the largest mip with uploaded data.
+
+Only a 2D texture with one array slice, no MSAA and the shader resource bind flag has a dHash, and only when the game uploaded or copied data into it. Texture arrays, cube maps, 3D textures and render targets that are only drawn to have none, so a filter with `match_dhash` never matches them. The first calculation also needs the immediate context: on a deferred context a texture that was not hashed before has no dHash.
 
 ### Computation and Performance
 
-The dHash is computed on the GPU by a dedicated compute shader. The resulting 64-bit hash is then transferred back to the CPU through a synchronous readback and cached until the game writes to the texture through `Map`, `UpdateSubresource` or a copy. After that the texture has no dHash, unless `dhash_allow_rehash = 1` is set. Because the hash is cached, the readback is normally a one-time cost per resource rather than work repeated for every draw that uses it.
+The dHash is computed on the GPU by a dedicated compute shader. The resulting 64-bit hash is then transferred back to the CPU through a synchronous readback and cached until the game writes to the texture through `Map`, `UpdateSubresource`, `GenerateMips`, `ResolveSubresource` or a copy. After that the texture has no dHash, unless `dhash_allow_rehash = 1` is set. The new dHash then uses only the mips written by the latest update, so there is none when that update skipped mip 0 and wrote only mips below the size limit. Because the hash is cached, the readback is normally a one-time cost per resource rather than work repeated for every draw that uses it.
 
 A typical end-to-end dHash operation takes around 0.5 ms, with most of that time spent transferring the result from the GPU to the CPU rather than running the shader itself. In common modding scenarios, this overhead is generally not noticeable. It could become more significant if hundreds of distinct modded textures need to be hashed in the same frame, since each new resource may require its own readback.
 
@@ -43,6 +47,8 @@ The **Hamming distance** between two bit strings is the number of bit positions 
 - `1`: one bit differs.
 - `6`: six bits differ.
 - `64`: every bit differs.
+
+When only one of the two hashes is 0, the distance is 64.
 
 The distance is calculated by XOR-ing the two hashes and counting the number of set bits in the result. This count is also called the *population count* or *popcount*.
 
@@ -173,7 +179,7 @@ Start with the default confidence of `0.75`. Adjust it according to the kind of 
 - **Wet/dry or material-state variants are confused:** try a stricter threshold, because these textures may share a broadly similar pattern but differ in enough sampled comparisons to distinguish them.
 - **You need a predictable adjustment:** think in terms of the resulting bit budget rather than changing the decimal value by tiny increments. Each one-bit reduction raises the required bit similarity by 1.5625 percentage points.
 
-Before relaxing the threshold, check that `match_dhash` was copied from the intended texture and that it represents the mip variant the DLL will use for hashing. Add `match_format` when the format is known and should be required. Lowering confidence increases tolerance but also increases the risk of false positives; raising it reduces false positives but may reject legitimate variants.
+Before relaxing the threshold, check that `match_dhash` was copied from the intended texture and that it represents the mip variant the DLL will use for hashing. `ps-t0->HammingDistance(FilterTexture)` returns the actual distance; see [Resource Metadata](../resources/resource-metadata.md#hammingdistancefilterreferencetexture). Add `match_format` when the format is known and should be required. Lowering confidence increases tolerance but also increases the risk of false positives; raising it reduces false positives but may reject legitimate variants.
 
 ### How the Best-Match Selection Works
 

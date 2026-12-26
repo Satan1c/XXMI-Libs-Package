@@ -13,9 +13,9 @@ ResourceCopy = ref so0
 
 ## Bind Flags
 
-A custom resource bound to `so0` needs `D3D11_BIND_STREAM_OUTPUT`. The flag is added automatically if the `so` assignment is the **first** use of that resource, because a custom resource picks up the bind flags of whatever it is first assigned to.
+A custom resource bound to `so0` needs `D3D11_BIND_STREAM_OUTPUT`. When the ini loads, the DLL collects the flags of every slot a `ref` line binds the resource to. `so0 = ref ResourceSkinned` and `ps-t0 = ref ResourceSkinned` together give it both flags, in any order.
 
-That is not enough for the usual case. Capturing geometry means writing it through `so0` and then reading it back somewhere, so the resource needs both flags, and whichever assignment happens to run first decides what it is created with. Declare them instead of relying on the order:
+Capturing geometry usually means writing it through `so0` and reading it back, so the resource needs both flags. Declaring the flags in the section is the explicit alternative:
 
 ```ini
 [ResourceSkinned]

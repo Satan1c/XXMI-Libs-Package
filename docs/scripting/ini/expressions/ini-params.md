@@ -1,6 +1,6 @@
 # Indexed IniParams
 
-IniParams are stored as rows of four floats in `x, y, z, w` order. `param[index]` counts individual floats across rows. `x[index]`, `y[index]`, `z[index]` and `w[index]` count rows and select one component. The existing names still work. For example, `param[5]`, `y[1]` and `y1` address the same value.
+IniParams are stored as rows of four floats in `x, y, z, w` order. `param[index]` counts individual floats across rows. `x[index]`, `y[index]`, `z[index]` and `w[index]` count rows and select one component. The existing names still work. For example, `param[5]`, `y[1]` and `y1` address the same value. Rows go from `0` to `16383`. `x` is the same as `x0`. The names are not case-sensitive.
 
 ```ini
 [Constants]

@@ -38,13 +38,15 @@ $size = ps-t[$index]->Size
 
 > [Input layout](../input-layouts/README.md) overrides require a fixed slot, so `vb[$index]->ElementFormat(...)` is not supported.
 
+Brackets can also hold a filter instead of a number: `ps-t[FilterFace] = ref ResourceFoo` assigns to the slot whose texture matches. Such a slot can only be assigned to; use `src-ps-t[FilterFace]` to read it. See [Texture Filtering](../filters/texture-filtering.md). `PoolFoo[*]` stands for every element of a pool, see [Pool Resources](../pools/resources.md#full-range-operations).
+
 ## Slot Ranges
 
 ### `<slot>[$first:$last]`
 
 Selects slots `$first` through `$last`, inclusive. Both bounds are expressions evaluated at runtime.
 
-Ranges are supported for `t` and `cb` slots of every shader stage, and for `ps-u` and `cs-u` slots. The whole range is processed by a single D3D11 call, such as `PSSetShaderResources`, which is significantly cheaper than binding the slots one by one.
+Ranges are supported for `t` and `cb` slots of every shader stage, and for `ps-u` and `cs-u` slots. The whole range is bound by a single D3D11 call, such as `PSSetShaderResources`, which is cheaper than binding the slots one by one. A fetch needs at most one call.
 
 A slot range is used in a resource copy with a pool, a custom resource or `null` on the other side:
 
@@ -95,13 +97,13 @@ Slot ranges accept the same copy types and options as a single-slot copy, such a
 * `unless_null` - slots whose source is `null` keep their current binding, and pool elements whose source slot is empty are left untouched, including their [expiration](../pools/declaration.md#element-expiration): a skipped element does not count as updated.
 * `no_view_cache` - views created for the range are released after each run instead of being cached per slot.
 
-A plain `ref` (optionally with `unless_null` and `no_view_cache`) is the fast path: the range only resolves views and issues one bind or fetch call. When a pool element already holds a view of the slot's type, for example because it was fetched from a slot of the same type, that view is bound directly instead of creating a new one.
+A plain `ref` (optionally with `unless_null` and `no_view_cache`) is the fast path: the range only resolves views and issues one bind call, or at most one fetch call. When a pool element already holds a view of the slot's type, for example because it was fetched from a slot of the same type, that view is bound directly instead of creating a new one.
 
-Any other copy type or option runs a regular single-slot copy per slot, exactly as the equivalent `ps-tN = copy ...` line would, and only the final bind call is shared. A `copy` into constant buffer slots binds each slot separately, since the copied region has to be bound with `XXSetConstantBuffers1`.
+Any other copy type or option runs a regular single-slot copy per slot, exactly as the equivalent `ps-tN = copy ...` line would, and only the final bind call is shared. When a `copy` gives any constant buffer slot a region, one `XXSetConstantBuffers1` call binds the whole range.
 
 ### Frame Analysis Log
 
-The frame analysis log lists every slot of the range as the equivalent single-slot line, e.g. `ps-t3 = ref PoolFoo_3`, with the copy details nested under it for `copy` operations.
+The frame analysis log lists every slot of the range as the equivalent single-slot line, e.g. `ps-t3 = ref poolfoo_3`, with the copy details nested under it for `copy` operations.
 
 ### Frame Analysis Dump
 
@@ -124,7 +126,7 @@ CheckTextureOverride = ps-t[0:9]
 CheckTextureOverride = PoolFoo[0:3]
 ```
 
-A single pool element, `CheckTextureOverride = PoolFoo[$i]`, works as any custom resource does. Checking an element does not count as updating it either. A whole pool (`CheckTextureOverride = PoolFoo`) has no resource of its own to check. Commands other than `Dump` and `CheckTextureOverride` do not accept ranges.
+A single pool element, `CheckTextureOverride = PoolFoo[$i]`, works as any custom resource does. Checking an element does not count as updating it either. A whole pool (`CheckTextureOverride = PoolFoo`) has no resource of its own to check. Other commands do not accept a slot range or a range of pool resources. `Store` and `store_async` accept a range of pool variables, such as `$PoolFoo[0:15]`.
 
 ## Examples
 
