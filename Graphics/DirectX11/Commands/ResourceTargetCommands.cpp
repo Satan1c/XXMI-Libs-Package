@@ -946,6 +946,16 @@ float ResourceCopyTarget::GetResourceSize(CommandListState* state)
 	}, custom_resource);
 }
 
+// Where a buffer view starts, in bytes.
+// Only a structured buffer's view has no format, and its elements are as long as the stride.
+static UINT view_byte_offset(ResourceCopyTargetType type, ResolvedResource &resolved)
+{
+	const ViewInfo view = GetViewInfo(type, resolved.info.view);
+	const UINT element_size = view.format == DXGI_FORMAT_UNKNOWN ? resolved.Description().stride : dxgi_format_size(view.format);
+
+	return view.first_element * element_size;
+}
+
 float ResourceCopyTarget::GetResourceOffset(CommandListState* state)
 {
 	return ResourceProperty(state, [&](ResolvedResource &resolved) {
@@ -957,9 +967,13 @@ float ResourceCopyTarget::GetResourceOffset(CommandListState* state)
 			case ResourceCopyTargetType::INDEX_BUFFER:
 			case ResourceCopyTargetType::CONSTANT_BUFFER:
 				return static_cast<float>(BufferRegionOffset(state, resolved.info));
+			case ResourceCopyTargetType::CUSTOM_RESOURCE:
+				return static_cast<float>(resolved.info.offset);
+			case ResourceCopyTargetType::SHADER_RESOURCE:
+			case ResourceCopyTargetType::UNORDERED_ACCESS_VIEW:
+				return static_cast<float>(view_byte_offset(spec.type, resolved));
 		}
 
-		// Every other buffer slot is bound whole:
 		return ResourcePropertyResult::UNKNOWN;
 	});
 }
