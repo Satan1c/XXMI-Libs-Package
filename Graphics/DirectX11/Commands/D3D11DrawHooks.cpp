@@ -269,6 +269,7 @@ void xxmi::d3d11::D3D11Context::SnapshotSelectedDraw(DrawContext &data)
 	else if (G->hunting.marking_mode == MarkingMode::PINK)
 	{
 		data.oldPixelShader = SwitchPSShader(mDevice->mPinkingShader);
+		data.marked_pink = true;
 	}
 }
 
@@ -411,10 +412,11 @@ void xxmi::d3d11::D3D11Context::AfterDraw(DrawContext &data)
 		if (ret)
 			ret->Release();
 	}
-	if (data.oldPixelShader) {
+	if (data.oldPixelShader || data.marked_pink) {
 		ID3D11PixelShader *ret;
 		ret = SwitchPSShader(data.oldPixelShader);
-		data.oldPixelShader->Release();
+		if (data.oldPixelShader)
+			data.oldPixelShader->Release();
 		if (ret)
 			ret->Release();
 	}

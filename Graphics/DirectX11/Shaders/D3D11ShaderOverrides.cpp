@@ -509,7 +509,7 @@ void xxmi::d3d11::D3D11Context::ProcessShaderOverride(ShaderOverride *shaderOver
 		if (use_orig) {
 			if (isPixelShader) {
 				const ShaderReplacementMap::iterator i = lookup_original_shader(mCurrentPixelShaderHandle);
-				if (i != G->shaders_d3d11.mOriginalShaders.end())
+				if (i != G->shaders_d3d11.mOriginalShaders.end() && !data->marked_pink)
 					data->oldPixelShader = SwitchPSShader(static_cast<ID3D11PixelShader*>(i->second));
 			}
 			else {
