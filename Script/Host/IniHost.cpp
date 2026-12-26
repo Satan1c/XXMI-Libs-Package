@@ -337,10 +337,8 @@ bool GetIniBool(const IniSections &sections, const std::wstring_view section,
 	const std::wstring normalized = normalize_expression(*val);
 
 	bool result{};
-	// The legacy ParseBoolValue tries no literal form:
-	// after the keyword shortcuts,
-	// the text goes straight to the expression parser, lower-cased
-	// (legacy hands it normalize=false since the text is already normalized).
+	// The keywords are the only literal forms.
+	// Any other value goes to the expression parser, as normalized text in both arguments.
 	const bool ok = parse_ini_value(section, key, normalized, normalized,
 			warn,
 			TryParseBoolKeyword,
