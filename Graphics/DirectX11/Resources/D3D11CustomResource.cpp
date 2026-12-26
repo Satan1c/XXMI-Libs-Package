@@ -1538,6 +1538,15 @@ CustomResourcePool* CustomResourcePool::ResolvePool()
 	return source ? source->ResolvePool() : this;
 }
 
+// Runs under the pool lock. An element without a type holds nothing that could time out.
+static void RestartElementExpiration(xxmi::core::PoolSlots<PoolElement>::Tables& tables, const xxmi::core::PoolIndexEnv& env)
+{
+	for (size_t i = 0; i < tables.elements.size(); ++i) {
+		if (tables.elements[i].type != PoolElement::Type::None)
+			tables.index.RestartExpiration(i, env);
+	}
+}
+
 void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 {
 	// Disable pool proxy mode.
@@ -1545,6 +1554,7 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 
 	// The two pool locks are taken one after the other, never nested:
 	const size_t src_size = src.TableSize();
+	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
 
 	// Import pool resource template settings.
 	if (resource_template && src.resource_template)
@@ -1554,9 +1564,10 @@ void CustomResourcePool::CopyMetadataFrom(const CustomResourcePool& src)
 	if (variable_template && src.variable_template)
 		variable_template->CopyStateFrom(*src.variable_template);
 
-	// Reset index metadata, keep resources in slots untouched, and resize to the source's size.
-	slots.Rebuild(src_size, [this, &src](auto& tables) {
+	// Reset index metadata, keep resources in slots until they time out, and resize to the source's size.
+	slots.Rebuild(src_size, [this, &src, &env](auto& tables) {
 		xxmi::core::reset_pool_keys(tables.index, filter_entries);
+		RestartElementExpiration(tables, env);
 
 		index_type = src.index_type;
 		lazy_initialization = src.lazy_initialization;
