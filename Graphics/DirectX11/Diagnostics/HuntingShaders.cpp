@@ -326,7 +326,11 @@ void CopyToFixes(const UINT64 hash)
 
 		// There can be more than one in the map with the same hash,
 		// but we only need a single copy to make the hlsl file output.
-		success = copy_shader_to_fixes(hash, iter.second, device);
+		// Reloading the saved file can erase this entry and release its bytecode, so work on a copy.
+		const OriginalShaderInfo info = iter.second;
+		const Microsoft::WRL::ComPtr<ID3DBlob> byteCode(info.byteCode);
+
+		success = copy_shader_to_fixes(hash, info, device);
 		break;
 	}
 
@@ -671,17 +675,40 @@ static HRESULT CreateReplacement(xxmi::d3d11::D3D11Device *device, const wstring
 	return E_FAIL;
 }
 
+// Installing a replacement can erase entries of mReloadedShaders, including the one being replaced:
+// callers loop over this list and look each entry up again.
+static vector<ID3D11DeviceChild *> ShadersWithHash(const UINT64 hash)
+{
+	vector<ID3D11DeviceChild *> shaders;
+
+	for (const auto &[shader, info] : G->shaders_d3d11.mReloadedShaders) {
+		if (info.hash == hash)
+			shaders.push_back(shader);
+	}
+
+	return shaders;
+}
+
 // The caller must hold G->locks.mCriticalSection.
 static bool InstallReplacement(xxmi::d3d11::D3D11Device *device, ID3D11DeviceChild *oldShader, const void *code, const SIZE_T codeSize,
 	const ShaderSource &source, const wstring &headerLine)
 {
-	OriginalShaderInfo &info = G->shaders_d3d11.mReloadedShaders[oldShader];
+	const OriginalShaderInfo &old = G->shaders_d3d11.mReloadedShaders[oldShader];
 	ID3D11DeviceChild *replacement = nullptr;
 
-	if (FAILED(CreateReplacement(device, info.shaderType, code, codeSize, info.linkage, &replacement)))
+	if (FAILED(CreateReplacement(device, old.shaderType, code, codeSize, old.linkage, &replacement)))
 		return false;
 
 	CleanupShaderMaps(replacement);
+
+	const ShaderReloadMap::iterator entry = lookup_reloaded_shader(oldShader);
+	if (entry == G->shaders_d3d11.mReloadedShaders.end()) {
+		// The game had released oldShader and the replacement got its address: nothing is left to replace.
+		replacement->Release();
+		return true;
+	}
+
+	OriginalShaderInfo &info = entry->second;
 
 	// Update timestamp, since we have an edited file.
 	info.source = source;
@@ -752,15 +779,16 @@ bool ReloadShader(const UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxm
 	// We include ShaderCache because that allows moving files into ShaderFixes as they are identified.
 	// This needs to use the value to find the key, so a linear search.
 	// It's notable that the map can contain multiple copies of the same hash, used for different visual items, but with same original code.  We need to update all copies.
-	for (const pair<ID3D11DeviceChild *, OriginalShaderInfo> iter : G->shaders_d3d11.mReloadedShaders)
+	for (ID3D11DeviceChild *const shader : ShadersWithHash(hash))
 	{
-		if (iter.second.hash == hash)
+		const ShaderReloadMap::iterator iter = lookup_reloaded_shader(shader);
+		if (iter != G->shaders_d3d11.mReloadedShaders.end())
 		{
-			oldShader = iter.first;
-			shaderModel = iter.second.shaderModel;
-			shaderType = iter.second.shaderType;
-			source = iter.second.source;
-			shaderCode = iter.second.byteCode;
+			oldShader = iter->first;
+			shaderModel = iter->second.shaderModel;
+			shaderType = iter->second.shaderType;
+			source = iter->second.source;
+			shaderCode = iter->second.byteCode;
 
 			// If we didn't find an original shader, that is OK, because it might not have been loaded yet.
 			// Just skip it in that case, because the new version will be loaded when it is used.
@@ -770,12 +798,7 @@ bool ReloadShader(const UINT64 hash, wchar_t *shaderPath, wchar_t *fileName, xxm
 				continue;
 			}
 
-			// Is there a good reason we are operating on a copy of the map and not the original?
-			// Took me a while to work out why this wasn't working: iter.second.found = true;
-			//   -DarkStarSword Not a _good_ reason, but I was worried about breaking something I didn't understand, 
-			// if I were to modify the original. Too many moving parts for me, no good way to test regressions.
-			//   -bo3b
-			G->shaders_d3d11.mReloadedShaders[oldShader].found = true;
+			iter->second.found = true;
 
 			// Check if the user has overridden the shader model:
 			const ShaderOverrideMap::iterator override = lookup_shaderoverride(hash);
@@ -881,12 +904,13 @@ static bool ReloadCachedShader(const UINT64 hash, const wstring &shaderType, con
 
 	const std::unique_ptr<char[]> codeOwner(code);
 
-	for (auto &[oldShader, info] : G->shaders_d3d11.mReloadedShaders) {
-		if (info.hash != hash)
+	for (ID3D11DeviceChild *const oldShader : ShadersWithHash(hash)) {
+		const ShaderReloadMap::iterator entry = lookup_reloaded_shader(oldShader);
+		if (entry == G->shaders_d3d11.mReloadedShaders.end())
 			continue;
 
-		info.found = true;
-		if (!IsLive(source, info))
+		entry->second.found = true;
+		if (!IsLive(source, entry->second))
 			*success = InstallReplacement(device, oldShader, code, codeSize, source, L"") && *success;
 	}
 
