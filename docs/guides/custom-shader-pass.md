@@ -47,11 +47,11 @@ Draw = from_caller
 - `alpha` uses the same rule for the alpha channel.
 - `depth_enable = false` turns off the depth test, so the colour also shows where another object covers this one.
 - `cull = NONE` turns off back-face culling.
-- `Draw = from_caller` repeats the game's draw with these settings. Without a draw command the section draws nothing.
+- `Draw = from_caller` repeats the game's draw with these settings. Without a draw command the section draws nothing, and a section without any command also gives a warning.
 
 The section keeps the game's vertex shader, buffers and render targets, because it does not set them.
-After the section, XXMI restores the shaders, the blend, depth and rasterizer states, the viewports and the render targets.
-It does not restore textures or buffers. If you bind one in the section, for example `ps-t100`, add `post ps-t100 = null`.
+After the section, XXMI restores the shaders, the blend, depth and rasterizer states, the viewports and the render targets, and the compute slots that the section wrote.
+It does not restore textures or buffers of the other stages. If you bind one in the section, for example `ps-t100`, add `post ps-t100 = null`.
 
 See [custom shader](../scripting/ini/sections/custom-shader.md) for the other keys.
 
@@ -84,7 +84,7 @@ post Run = CustomShaderGlow
 ### 4. Check the result
 
 Reload the config with `reload_config` (F10 in the sample `d3dx.ini`), or restart the game.
-The draws of the shader should look brighter. The log shows the section name when XXMI reads it.
+The draws of the shader should look brighter. The log shows `[customshader\mods\myfirstmod\mod.ini\glow]` when XXMI reads the section.
 If the pass does nothing, check the log for a compile error on `glow.hlsl`.
 
 ## Common mistakes

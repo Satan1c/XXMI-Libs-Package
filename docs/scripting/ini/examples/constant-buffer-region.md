@@ -61,7 +61,7 @@ local $base = vs-cb1->Offset
 ResourceBones = copy vs-cb1->Region($base + 256, 3072)
 ```
 
-Only `3072` bytes are copied, and they start at offset `0` of `ResourceBones`. `ResourceBones->Size` reads `3072` afterwards. `->Offset` is available only on `vb`, `ib` and constant buffer slots. On a custom resource it returns an [error value](../resources/resource-metadata.md#error-values).
+Only `3072` bytes are copied, and they start at offset `0` of `ResourceBones`. `ResourceBones->Size` reads `3072` afterwards. `->Offset` works on buffer slots and custom resources. It returns the offset of the region, or `0` for a whole buffer.
 
 ## Checking the Window Size
 
@@ -77,7 +77,7 @@ else
 endif
 ```
 
-The `4096` is a placeholder for the size your game uses. A plain `ref vs-cb1` binds the buffer from its start and drops the game's window, so use it only when the whole buffer is bound.
+The `4096` is a placeholder for the size your game uses. A plain `ref vs-cb1` keeps the game's window. Use `->Region` to choose another range.
 
 ## Adapting it
 

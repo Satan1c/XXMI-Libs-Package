@@ -1,6 +1,14 @@
 # CustomShader
 
-Replaces one or more shader stages with compiled shaders, and sets blend, depth, stencil, rasterizer, topology and sampler state. The section runs as a custom shader when another section calls it with `Run = Name`.
+Replaces one or more shader stages with compiled shaders, and sets blend, depth, stencil, rasterizer, topology and sampler state. The section runs as a custom shader when another section calls it with `Run = CustomShaderName`.
+
+## Running the section
+
+A section with no command line, such as `Draw`, draws nothing, and the INI read logs `Custom shader has no commands such as Draw or Dispatch, so running it does nothing`. Any command counts, so a section that only binds a texture still draws nothing.
+
+`Run` binds the shaders and the state of the section, runs its commands and then its `post` commands. After that it restores the game's shaders, viewports, render targets, depth target and UAVs, and the states that the section set: blend, depth and stencil, rasterizer, topology and the sampler of pixel shader slot 0.
+
+After the section runs, the `cs-t`, `cs-u` and `cs-cb` slots that it wrote get their old bindings back, after its `post` commands. Textures and buffers of the other stages, such as `ps-t` and `vs-cb`, are not restored, so unbind them in `post` lines, for example `post ps-t100 = null`. A section that binds a resource as an output that is also bound to a compute slot leaves that compute slot empty.
 
 ## Shader stages
 
@@ -18,10 +26,10 @@ If any stage fails to compile, the parser beeps and warns, and the section does 
 ### File paths
 
 - In the main `d3dx.ini`, a relative path is taken from the 3DMigoto install directory.
-- In an included INI file, the parser first looks next to that INI file. If the file is not there, it uses the install directory.
+- In an included INI file, the parser first looks next to that INI file. If the file is not there, it uses the install directory. It also does so when the first path has more than 259 characters, with the warning `Path is too long (...), trying the DLL folder instead`.
 - A file that is not found logs `Shader not found`, and the section is skipped as a compile failure.
 
-Compiled bytecode is cached next to the HLSL file, as `name.ps_5_0.FLAGS.bin` with `FLAGS` in hexadecimal. The cache is used only when its timestamp matches the HLSL file's timestamp.
+With `cache_shaders` on, compiled bytecode is saved next to the HLSL file, as `name.ps_5_0.FLAGS.bin` with `FLAGS` in hexadecimal. A saved file is used only when its timestamp matches the HLSL file's timestamp and no file that it includes has changed. With `recursive_include = -1` the included files are not checked. See [Rendering settings](../../../common/settings/rendering.md).
 
 ## Compile flags
 
@@ -40,7 +48,7 @@ Compiled bytecode is cached next to the HLSL file, as `name.ps_5_0.FLAGS.bin` wi
 | `enable_strictness` | Rejects legacy syntax. |
 | `enable_backwards_compatibility` | Accepts legacy syntax. |
 | `ieee_strictness` | Uses IEEE rules for floating point. |
-| `force_vs_software_no_opt`, `force_ps_software_no_opt` | Forces a software vertex or pixel shader with no optimisation. |
+| `force_vs_software_no_opt`, `force_ps_software_no_opt` | Compiles the vertex or pixel shader for the next highest shader profile, with debugging on and optimisation off. |
 | `warnings_are_errors` | Treats compiler warnings as errors. |
 | `resources_may_alias`, `enable_unbounded_descriptor_tables`, `all_resources_bound` | Need d3dcompiler_47. Other versions ignore them. |
 
@@ -55,13 +63,15 @@ Compiled bytecode is cached next to the HLSL file, as `name.ps_5_0.FLAGS.bin` wi
 | Key | Values | Effect |
 | --- | --- | --- |
 | `blend` | `op src dst` or `disable` | Blend operation and factors for the colour channels. Without an index, it applies to every render target. |
-| `alpha` | `op src dst` | Blend operation and factors for the alpha channel. |
-| `mask` | Hexadecimal write mask | Colour channels that can be written. Default all channels. |
+| `alpha` | `op src dst` | Blend operation and factors for the alpha channel. With `blend = disable` it has no effect and gives a warning. |
+| `mask` | Hexadecimal write mask | Colour channels that can be written, on every render target. Works without `blend` and with `blend = disable`. Default all channels. |
 | `blend[0-7]`, `alpha[0-7]`, `mask[0-7]` | Same as above | Settings for one render target. |
 | `alpha_to_coverage` | Boolean | Alpha to coverage. Default `false`. |
 | `sample_mask` | Hexadecimal | Sample mask. Default `0xffffffff`. |
 | `blend_factor[0-3]` | Float | Blend factor for each component. Default `0.0`. |
 | `blend_state_merge` | Boolean | Merges the blend keys with the game's state. See [Merge keys](#merge-keys). |
+
+Setting `blend`, `alpha` or `mask` turns blending on for the render targets it applies to. `blend = disable` turns it off, and a `mask` on its own does not turn it on again. A key with an index overrides the key without one for that render target.
 
 Operations: `ADD`, `SUBTRACT`, `REV_SUBTRACT`, `MIN`, `MAX`. The `D3D11_BLEND_OP_` prefix is optional.
 
@@ -75,7 +85,7 @@ Factors: `ZERO`, `ONE`, `SRC_COLOR`, `INV_SRC_COLOR`, `SRC_ALPHA`, `INV_SRC_ALPH
 | `depth_write_mask` | `ZERO`, `ALL` | `ALL` | Whether depth values are written. |
 | `depth_func` | Comparison function | `LESS` | Depth comparison. |
 | `stencil_enable` | Boolean | `false` | Stencil test on or off. |
-| `stencil_read_mask`, `stencil_write_mask` | Hexadecimal | D3D11 defaults | Stencil masks. |
+| `stencil_read_mask`, `stencil_write_mask` | Hexadecimal | `0xff` | Stencil masks. |
 | `stencil_front`, `stencil_back` | `func pass depth_fail stencil_fail` | Operations `KEEP` | Stencil settings for front or back faces. |
 | `stencil_ref` | Integer | 0 | Stencil reference value. |
 | `depth_stencil_state_merge` | Boolean | `false` | Merges the depth and stencil keys with the game's state. See [Merge keys](#merge-keys). |
@@ -134,16 +144,21 @@ The three `*_merge` keys change how a state group combines with the game's state
 The keys and the groups they affect:
 
 - `blend_state_merge`: `blend`, `alpha`, `mask`, `alpha_to_coverage`, `sample_mask` and `blend_factor[0-3]`.
-- `depth_stencil_state_merge`: `depth_*`, `stencil_*` and `stencil_ref`.
+- `depth_stencil_state_merge`: the keys in the depth and stencil table.
 - `rasterizer_state_merge`: the keys in the rasterizer table.
+
+## States that fail
+
+If Direct3D cannot create the blend, depth stencil, rasterizer or sampler state of a section, the game's state stays bound. The rest of the section still applies. The overlay shows `Failed to create the <state> state` once per section, so it names only the first state that failed.
 
 ## Examples
 
-Minimal:
+Minimal: the game's draw call, repeated with another pixel shader.
 
 ```ini
 [CustomShaderPlain]
 ps = plain.hlsl
+Draw = from_caller
 ```
 
 Realistic: a pixel shader that adds its colour on top of the target, with depth testing and back-face culling turned off.
@@ -155,12 +170,14 @@ blend = ADD ONE ONE
 alpha = ADD ONE ONE
 depth_enable = false
 cull = NONE
+Draw = from_caller
 ```
 
 - `ps = soft_add.hlsl` compiles the pixel shader from the file in the 3DMigoto install directory.
 - `blend = ADD ONE ONE` adds the shader's colour to the render target without scaling it.
 - `alpha = ADD ONE ONE` does the same for alpha.
 - `depth_enable = false` and `cull = NONE` turn off depth testing and back-face culling, so the effect draws on top of the scene.
+- `Draw = from_caller` repeats the game's draw call with this shader and state.
 
 The section runs when another section calls `Run = CustomShaderSoftAdd`.
 

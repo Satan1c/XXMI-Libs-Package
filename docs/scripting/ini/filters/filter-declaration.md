@@ -13,11 +13,11 @@ match_confidence = 0.75
 
 | Option | Default | Description |
 | ------ | -------- | ----------- |
-| `match_dhash` | - | Reference texture dHash. A list joined by `\|` is allowed; the smallest distance counts. |
+| `match_dhash` | - | Reference texture dHash. A list joined by `\|` is allowed; the smallest distance counts. A bad item is left out with a warning. |
 | `match_format` | - | Restricts matching to slots whose texture SRV format matches the specified `DXGI_FORMAT`. A list is allowed. |
-| `match_confidence` | `0.75` | Minimum required dHash similarity, from `0.0` to `1.0`. Values outside this range are clamped to it. |
-| `match_hash` | - | Matches textures with one of these hashes, the hash that `hash =` compares. A list joined by `\|` is allowed. |
-| `match_priority` | `0` | Orders filters that match the same resource, as in `[TextureOverride]`. |
+| `match_confidence` | `0.75` | Minimum required dHash similarity, from `0.0` to `1.0`. Values outside this range are clamped to it. A value that is not a number gives the default. |
+| `match_hash` | - | Matches resources with one of these hashes. This is the hash of the whole resource, also for vertex and index buffers when `track_region_hashes` is on, where `hash =` compares the region hash. A list joined by `\|` is allowed. |
+| `match_priority` | `0` | Orders the filters of a [filter pool](../pools/filter-pools.md) when more than one matches. `ps-t[Filter]`, `src-ps-t[Filter]` and `->Match(...)` on a slot ignore it. |
 | `match_type`, `match_usage` | - | Resource type and usage, with the names of [Match Option Syntax](match-syntax.md). |
 | `match_width`, `match_height`, `match_depth`, `match_mips`, `match_array`, `match_byte_width`, `match_stride`, `match_msaa`, `match_msaa_quality` | - | Size and count of the resource, as numbers in [Match Option Syntax](match-syntax.md). |
 | `match_bind_flags`, `match_cpu_access_flags`, `match_misc_flags` | - | Resource flags, as in [Match Option Syntax](match-syntax.md). |
@@ -29,7 +29,7 @@ Filters do not default `match_usage` to `default` the way `[TextureOverride]` se
 
 The checks run in this order: `match_hash`, the description options, the draw call options, and `match_dhash` last. The dHash is only calculated when the other options matched. The draw call options need a draw call, so a filter that has them never matches where there is none.
 
-A filter with no option, or with only `match_confidence`, compares the dHash against 0 as before, so it matches only textures whose dHash is 0. A filter with any other option, `match_format` included, has no dHash condition unless it has `match_dhash`. A filter with only `match_format` matches every resource of that format.
+A filter with no option, or with only `match_confidence` or `match_priority`, compares the dHash against 0. It matches only textures whose dHash is 0, unless `match_confidence` is `0`, which accepts every texture that has a dHash. A filter with any other option, `match_format` included, has no dHash condition unless it has `match_dhash`. A filter with only `match_format` matches every texture of that format.
 
 ## Difference Hash (DHash)
 
@@ -56,7 +56,7 @@ match_dhash = 1363895a02495a04
 match_format = BC7_UNORM
 ```
 
-When specified, slots with a different SRV format are excluded from matching.
+When specified, slots with a different SRV format are excluded from matching. The format of the resource itself is used when there is no SRV or its format is `UNKNOWN`.
 
 ## Confidence
 
@@ -93,7 +93,7 @@ if ps-t0 == 3
 endif
 ```
 
-The value comes from the matching [TextureOverride] that sets `filter_index` and has the highest `match_priority`.
+The value comes from the matching [TextureOverride] that sets `filter_index` and has the highest `match_priority`. With equal priorities, the section whose name comes last in alphabetical order wins.
 A match by `match_` options wins over a match by `hash`, whatever the priorities.
 
 When no value is found, the slot reads:

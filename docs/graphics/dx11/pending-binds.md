@@ -20,6 +20,8 @@ ps-t0 = ref ResourceSecond
 
 `ResourceFirst` is never bound to the device. A draw, a slot read or `CheckTextureOverride` after the run sees `ResourceSecond`.
 
+A shader resource bind that equals what the slot already holds is not sent. During a draw, the binds of all `[ShaderOverride]` lists are sent once, before the draw.
+
 ## Settings
 
 There is no INI key for pending binds, and no log line is written for them.

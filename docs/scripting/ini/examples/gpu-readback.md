@@ -86,7 +86,7 @@ cache_resource_data = constant_buffer
 
 While a copy is held, `Store` does not stall, so the conditions above are not needed for that buffer. The cache does not help with buffers that the GPU writes or that the game updates with `UpdateSubresource`. Each such write drops the copy, and `Store` reads from the GPU again.
 
-If the value may be a few frames old, [`store_async`](../commands/state.md#store_async) reads any buffer from the GPU without a stall, and one line can read many values.
+If the value may be a few frames old, [`store_async`](../commands/state.md#store_async) reads any buffer from the GPU without a stall, and one line can read many values. `store_async` does nothing on a deferred context.
 
 ## Storing Into a Pool Variable
 

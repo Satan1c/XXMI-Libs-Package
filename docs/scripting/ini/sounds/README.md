@@ -17,14 +17,16 @@ overlap = true
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `filename` | - | The audio file to play, see [File Formats](#file-formats). Resolved beside the DLL, or inside the namespace of the INI that declared it, exactly as `[Resource*]` filenames are. A section without it logs a warning and is not declared, so `Play`, `Stop` and the properties on it report an unknown sound. |
-| `volume` | `1.0` | A multiplier on the file's own level. |
+| `filename` | - | The audio file to play, see [File Formats](#file-formats). Looked up in the folder of the INI that declared it, then in the DLL folder, as `[Resource*]` filenames are. A section without it logs a warning and is not declared, so `Play`, `Stop` and the properties on it report an unknown sound. |
+| `volume` | `1.0` | A multiplier on the file's own level, from `0` to `16777216`. Values above `1.0` amplify and can clip. |
 | `speed` | `1.0` | A multiplier on the file's own rate, from `0.5` to `2.0`. |
-| `loop` | `false` | Whether playback repeats until stopped. |
+| `loop` | `false` | Whether playback repeats until stopped. Ignored with `overlap = true`, with a warning. |
 | `overlap` | `false` | Whether each play starts a voice of its own. See [Overlap](#overlap). Ignored, with a warning, when `stream` is `true`. |
-| `stream` | `false` | Whether the file is read from disk in pieces instead of kept decoded in RAM. WAV and MP3 only. See [Streaming](#streaming). |
+| `stream` | `false` | Whether the file is read from disk in pieces instead of kept decoded in RAM. MP3 and some WAV files only. See [Streaming](#streaming). |
 
-The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A streamed file only has its header read then, and a worker thread reads its audio later. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level. In both cases the sound is silent and the mod keeps working.
+The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A streamed file only has its header read then, and a worker thread reads its audio later. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level. It is tried again at each config reload. In both cases the sound is silent and the mod keeps working.
+
+When the audio device is lost, all sounds stop. The DLL looks for a device once a second, and the files stay loaded. A sound does not resume by itself: use `Play` again. Without a device, `Play` on a sound that owns its voice sets `Status` to `4`.
 
 An out-of-range `volume` or `speed` is clamped to its range with a warning. A value that is not a number falls back to the default.
 
@@ -36,7 +38,7 @@ The extension of the file, in any case, chooses what reads it:
 
 | Extension | Read by | Needs |
 | --- | --- | --- |
-| `.wav` | DirectXTK | PCM, IEEE float or MS ADPCM data. |
+| `.wav` | DirectXTK | PCM (8, 16, 24 or 32 bits), 32-bit float or MS ADPCM data. |
 | `.mp3` | A decoder inside the DLL | Nothing. |
 | `.aac`, `.m4a`, `.wma` | Windows Media Foundation | A codec for the file in Windows. Windows N editions have none until the Media Feature Pack is installed. |
 
@@ -46,7 +48,7 @@ Any other extension is read as a `.wav`. An MP3 or Ogg renamed to `.wav` is the 
 ffmpeg -i music.ogg -c:a pcm_s16le music.wav
 ```
 
-A sound without `stream` holds the whole file in RAM. All formats but `.wav` are held decoded, so one minute of 44.1 kHz 16-bit stereo takes about 10 MB however small the file is. A file that decodes to more than 2 GB is rejected unless it streams. A sound with `stream = true` reads its file in pieces instead, see [Streaming](#streaming).
+A sound without `stream` holds the whole file in RAM. All formats but `.wav` are held decoded, so one minute of 44.1 kHz 16-bit stereo takes about 10 MB however small the file is. An MP3, AAC, M4A or WMA that decodes to more than 2 GB is rejected. An MP3 of that size can stream. A sound with `stream = true` reads its file in pieces instead, see [Streaming](#streaming).
 
 The overlay notice names the file and the reason: it cannot be read, it holds no audio of its format, its sample rate or channel count changes part way, Media Foundation is missing, or Windows has no codec for it. The sound is then silent until the next reload of the INI. An MP3 that is damaged or cut short part way still loads, and plays what could be decoded, unless the damage changes a frame's sample rate or channel count.
 
@@ -78,15 +80,15 @@ The rules below were measured against the output of BASS 2.4.18.3 with prescan o
 
 For example, with delay_raw 576 and padding_raw 1105, and a tag that passes the size check: delay is 1105 and padding is 576. The sound drops 1105 samples at the start and 576 at the end.
 
-ffmpeg's default trimming differs in two cases: it does not trim for encoder names other than LAME, Lavf and Lavc, and it trims when both values are 0.
+ffmpeg's default trimming is not identical. Among other differences, it does not trim for encoder names other than LAME, Lavf and Lavc, it trims when both values are 0, and it does not trim the end when the tag has no frame count.
 
 ## Overlap
 
 A `[Sound*]` is played in one of two ways, and `overlap` chooses which:
 
-**`overlap = false`** - the section owns one voice for the life of the process. Each `Play` restarts that voice, cutting off whatever it was already playing, and because the voice is the DLL's own it can be stopped, started part way in, and asked where it is. This is what a music track wants.
+**`overlap = false`** - the section owns one voice until the next reload of the INI. Each `Play` restarts that voice, cutting off whatever it was already playing, and because the voice is the DLL's own it can be stopped, started part way in, and asked where it is. This is what a music track wants.
 
-**`overlap = true`** - each `Play` takes a voice from the engine, which recycles it once the sound ends. Several plays sound at once, so hits in quick succession pile up rather than cutting each other off. Nothing holds those voices afterwards, so such a sound cannot be stopped, cannot be started part way in, and has no single position to report. `Playing` still answers, from the engine's count of the plays of that file still sounding. This is what a click or a hit wants.
+**`overlap = true`** - each `Play` takes a voice from the engine, which recycles it once the sound ends. Each play sounds once: `loop` is ignored, with the warning `An overlapping sound plays once, so loop is ignored`. Several plays sound at once, so hits in quick succession pile up rather than cutting each other off. Nothing holds those voices afterwards, so such a sound cannot be stopped, cannot be started part way in, and has no single position to report. `Playing` still answers, from the count of the overlapping plays of that file still sounding. Setting `Volume` or `Speed` changes only plays that start later. This is what a click or a hit wants.
 
 Each sounding voice costs a resample and a mix on the audio thread, so hundreds of overlapping plays are a CPU cost like any other. There is no count at which a play is refused.
 
@@ -94,7 +96,7 @@ Each sounding voice costs a resample and a mix on the audio thread, so hundreds 
 
 `stream = true` plays the file from disk in pieces, instead of keeping it decoded in RAM. Use it for music. Short effects are better without it.
 
-Only `.wav` and `.mp3` files can stream. Any other file is an error: the overlay names the section and the reason, and the sound reads `Status` 4. This includes `.aac`, `.m4a` and `.wma`.
+Only `.mp3` files and `.wav` files with PCM (8, 16, 24 or 32 bits) or 32-bit float data can stream. Any other file gives a warning on the overlay with the file, the section, the reason and the format to convert it to, and the sound reads `Status` 4. This includes `.aac`, `.m4a`, `.wma` and `.wav` files with MS ADPCM data. The warning shows once, and later plays only log it until the next reload.
 
 `overlap` is ignored, with a warning, when `stream` is `true`, since a streamed sound has one voice.
 
@@ -123,6 +125,7 @@ Play = SoundTheme, -1800
 - `Status` is `2` during the silence.
 - The file is opened while the silence plays, so opening it does not delay the clock. If the song is not ready when the silence ends, `Position` waits at `0` until it is.
 - One worker thread serves all streamed sounds. While it is busy opening or reading another file, or scanning an MP3 for its length, the silence starts late and `Position` stays at the start offset until then.
+- A start far into an MP3 takes longer, because the file is scanned up to that place first. The sound reads `Status` 1 until then, and other streamed sounds keep playing.
 - If the file cannot be opened or read, the silence stops, `Status` reads `4` and `Position` keeps its last value.
 - The silence plays once. A loop does not repeat it.
 - The offset is in the sound's own time, as `Position` is. With `speed = 1.5`, an offset of `-1800` is 1200 ms of silence.
@@ -152,7 +155,7 @@ Play = SoundMap, $resume_at
 
 An offset is only meaningful for a sound that owns its voice; giving one to an overlapping sound is a warning and is ignored. One that is past the end of the sound is logged and plays from the start. So is a negative one, unless the sound is streamed: see [Starting Before the Sound](#starting-before-the-sound).
 
-With `loop`, an offset only applies to the first pass. The passes after it repeat the loop region of the file's `smpl` chunk, or the whole sound if the file has none or the offset is past it.
+With `loop`, an offset only applies to the first pass. The passes after it repeat the first forward loop in the file's `wsmp` chunk, or else its `smpl` chunk. Audio after the loop region is not played. The whole sound repeats if the file has no such loop, if the loop ends past the audio, or if the offset is at or past the end of the loop.
 
 `Stop` stops a sound that owns its voice, and does nothing to one that overlaps:
 
@@ -160,20 +163,31 @@ With `loop`, an offset only applies to the first pass. The passes after it repea
 Stop = SoundMap
 ```
 
+A reload of the INI stops every sound, overlapping ones too, and resets `Position` and `Status` to `0`.
+
 Both commands work wherever a command list runs. `[Key]` and `[Preset]` sections do not take them: run a command list that holds them with `Run = CommandList...`.
 
 ## Properties
 
-A declared sound answers for its own state through `->`, which makes it a clock to place anything else against:
+A declared sound answers for its own state through `->`, which makes it a clock to place anything else against. The properties can also be read in the `condition` of a `[Key]` or `[Preset]` section, but not in the initializer of a global. Sound and property names are not case-sensitive.
 
 | Property | Meaning |
 | --- | --- |
-| `Position` | How far into the sound playback is, in milliseconds, counted from the samples XAudio2 has played rather than from frames. Includes the offset it was started at. No device, platform or user offset is added. |
-| `Length` | The length of the file, in milliseconds. An MP3 has its encoder delay and padding removed, see [MP3 Start and End Trimming](#mp3-start-and-end-trimming). |
+| `Position` | How far into the sound playback is, in milliseconds, counted from the samples XAudio2 has played rather than from frames. Includes the offset it was started at. Keeps its last value after the sound ends, and is `0` before the first `Play` and after `Stop`. No device, platform or user offset is added. |
+| `Length` | The length of the file, in whole milliseconds, rounded down. `0` when the file could not be loaded. An MP3 has its encoder delay and padding removed, see [MP3 Start and End Trimming](#mp3-start-and-end-trimming). |
 | `Playing` | `1` from `Play` until the sound ends, is stopped or fails, including while a streamed sound loads. `0` otherwise. |
 | `Status` | The state of the sound, as a number. See the values below. |
-| `Speed` | The `speed` the section was declared with. |
-| `Volume` | The `volume` the section was declared with. |
+| `Speed` | The current speed. It starts as the `speed` of the section and can be set, from `0.5` to `2`. |
+| `Volume` | The current volume. It starts as the `volume` of the section and can be set, from `0` to `16777216`. |
+
+`Speed` and `Volume` are set in a command list, with `=` or a compound operator:
+
+```ini
+SoundMap->Volume = 0.5
+SoundMap->Speed += 0.1
+```
+
+A value outside the range is clamped. A playing sound changes at once, unless it has `overlap = true`. The new value also counts for later plays, until a reload of the INI brings back the values of the section.
 
 The values of `Status` are:
 
@@ -195,8 +209,8 @@ if SoundMap->Playing && SoundMap->Position > SoundMap->Length - 2000
 endif
 ```
 
-`Position` only answers for a sound that owns its voice, since an overlapping one may have several plays sounding at different points; it reports `0`. `Playing` answers for both, but for an overlapping sound it counts every play of that **file**, so two sections naming one file answer for each other.
+`Position` only answers for a sound that owns its voice, since an overlapping one may have several plays sounding at different points; it reports `0`. `Playing` answers for both. For an overlapping sound it is `1` while any play of that **file** from a section with `overlap = true` still sounds, so two such sections naming one file answer for each other. Plays of the file from other sections are not counted.
 
-A looping sound's `Position` is not wrapped by its length: it keeps counting up through each pass, so it can exceed `Length`. Use a modulo to find the place within the current pass.
+A looping sound's `Position` is not wrapped by its length: it keeps counting up through each pass, so it can exceed `Length`. When the whole sound loops, `SoundMap->Position % SoundMap->Length` is the place within the current pass. `Length` is cut to whole milliseconds, so this drifts by up to 1 ms per pass. When the file has a loop region, passes after the first repeat only that region, and the modulo does not give the place.
 
 The position is in the sound's own time, so `speed` does not change what `Position` and `Length` mean.

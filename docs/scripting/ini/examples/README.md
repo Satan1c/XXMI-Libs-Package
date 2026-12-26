@@ -8,7 +8,7 @@ Practical scripts that combine several INI features. Each page has the full INI,
 | [Hold to Preview](hold-to-preview.md) | A preview texture shows while a key is held | Hold key, `if`, `post` restore | Beginner |
 | [Hide Draw by Index Range](hide-draw-by-index-range.md) | Skips one part of a mesh by its first index and index count | `match_first_index`, `match_index_count`, `handling = skip` | Beginner |
 | [Conditional Draw](conditional-draw.md) | Chooses a vertex buffer from the index count of the draw | `index_count` operand, `if`/`elif`, `post` restore | Beginner |
-| [Sound on Toggle](sound-on-toggle.md) | Plays a sound when a toggle key switches a feature on | Toggle key, `Run` in a key section, `pre Play` | Beginner |
+| [Sound on Toggle](sound-on-toggle.md) | Plays a sound when a toggle key switches a feature on | Toggle key, `Run` in a key section, `Play` | Beginner |
 | [Dump on Key](dump-on-key.md) | Saves a constant buffer to the frame analysis folder on a key press | `analyse_frame` key, `frame_analysis` operand, `copy`, `Dump` | Beginner |
 | [Binary Flags](binary-flags.md) | Stores up to 24 on/off flags in one variable | `local`, bitwise operators, `if`/`else` | Intermediate |
 | [Buffer From Data](buffer-from-data.md) | Defines a lookup buffer inside the INI file and reads it in a shader | `data` on a buffer, `ps-t` binding | Intermediate |

@@ -7,7 +7,7 @@ These keys are in the `[Input]` section. Key binding syntax is described in [key
 | Key | Values | Default | Sample | Effect | Reload |
 |-----|--------|---------|--------|--------|--------|
 | `input` | bool | `true` | `1` | When false, input is disabled from the start. | Restart |
-| `input_disable_mode` | `mods`, `all` | `mods` | `mods` | Which key bindings are disabled while input is off. `mods` disables only bindings from mod INI files. `all` disables every binding. | Yes |
+| `input_disable_mode` | `mods`, `all` | `mods` | `mods` | Which key bindings are disabled while input is off. `mods` disables only bindings from mod INI files, see [Disabling keys](../key-bindings.md#disabling-keys). `all` disables every binding. | Yes |
 | `toggle_input` | key binding | none | `ctrl alt shift VK_END` | Turns input on and off. The toggle itself cannot be disabled. | Yes |
 
 ## Examples
@@ -20,7 +20,8 @@ input = 0
 ```
 
 The value of `input` is read only at the first load.
-Change it and restart the game to take effect.
+With the default `[System]` delay settings, `input` in an included file is ignored and a warning is logged.
+Change it in `d3dx.ini` and restart the game.
 
 ### Disable every binding while input is off
 

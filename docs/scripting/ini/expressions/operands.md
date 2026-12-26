@@ -6,14 +6,16 @@ Operands are the names an expression reads. Each name below is a keyword. Names 
 
 | Name | Value |
 | --- | --- |
-| `res_width`, `res_height` | Game resolution. |
+| `res_width`, `res_height` | Game resolution, taken from the swap chain or the depth buffer as `[Device] get_resolution_from` selects. `-1` until it is known, and always when that key is not set. |
 | `time` | Seconds since the DLL started, updated on each `Present`. |
-| `frame_number` | Current frame number. |
-| `hunting` | Hunting mode, as an integer. |
-| `frame_time` | Seconds between the last two `Present` calls. Read only inside command lists. |
+| `frame_number` | Number of `Present` calls since the DLL started. |
+| `hunting` | Hunting mode: `0` off, `1` on, `2` available but switched off with `toggle_hunting`. |
+| `frame_time` | Seconds between the last two `Present` calls. Read in command lists and in key and preset conditions. It is `0` in the first frame. |
 | `fps` | Frames per second, from an exponential moving average of the frame time. Read only inside command lists. |
-| `frame_analysis` | Frame analysis state. Read only inside command lists. |
+| `frame_analysis` | `1` while a frame analysis runs, otherwise `0`. Read only inside command lists. |
 | `sli`, `stereo_active`, `stereo_available` | Unsupported. They parse, but always read `0`. |
+
+`time`, `frame_time` and `frame_number` can be used in the initializer of a global. `res_width`, `res_height` and `effective_dpi` cannot: assign them in a command list. `hunting` works in an initializer only while hunting is off, where it is `0`.
 
 ## Command List State
 
@@ -21,15 +23,17 @@ These read the state of the draw or dispatch call that is running. Use them insi
 
 | Name | Value |
 | --- | --- |
-| `vertex_count`, `index_count`, `instance_count`, `first_vertex`, `first_index`, `first_instance` | Draw arguments. Read `0` when there is no draw call. |
-| `thread_group_count_x`, `thread_group_count_y`, `thread_group_count_z` | Dispatch arguments. Read `0` when there is no dispatch call. |
-| `indirect_offset`, `draw_type`, `draw_number`, `dispatch_number` | Draw and dispatch identity. |
-| `rt_width`, `rt_height` | Size in pixels of the first render target. `-1` when no render target view is set. |
-| `window_width`, `window_height` | Client area size in pixels. When the window size is unknown, the value falls back to `res_width`, then to the render target width, then to a fixed size. |
+| `vertex_count`, `index_count`, `instance_count`, `first_vertex`, `first_index`, `first_instance` | Draw arguments. Read `0` when there is no draw call, and for indirect draws and `DrawAuto`, whose counts only the GPU knows. |
+| `thread_group_count_x`, `thread_group_count_y`, `thread_group_count_z` | Dispatch arguments. Read `0` when there is no dispatch call, and for `DispatchIndirect`. |
+| `draw_type` | Kind of the running call: `0` none, `1` Draw, `2` DrawIndexed, `3` DrawInstanced, `4` DrawIndexedInstanced, `5` DrawInstancedIndirect, `6` DrawIndexedInstancedIndirect, `7` DrawAuto, `8` Dispatch, `9` DispatchIndirect. |
+| `draw_number`, `dispatch_number` | Number of the draw or dispatch call on this device context since the last `Present`. The first call is `1`. On a deferred context the count restarts after each finished command list. |
+| `indirect_offset` | Byte offset of the arguments in the indirect buffer. `0` for a direct call. |
+| `rt_width`, `rt_height` | Size in pixels of the first render target, at the mip level that is bound. `-1` when no render target view is set, or when the view is of a buffer. |
+| `window_width`, `window_height` | Client area size in pixels. A width below 640 or a height below 480 is not used. The value then comes from the first of these that is large enough: `res_width` / `res_height`, the render target size, `[System] screen_width` / `screen_height` (default 1920 and 1080). |
 | `cursor_showing` | `1` when the cursor is shown, otherwise `0`. |
 | `cursor_screen_x`, `cursor_screen_y` | Cursor position in screen pixels. |
 | `cursor_window_x`, `cursor_window_y` | Cursor position in client area pixels. |
-| `cursor_x`, `cursor_y` | Cursor position divided by the window size. Uses the screen position when the window position is unknown, and `0` when neither is known. |
+| `cursor_x`, `cursor_y` | Cursor position in the client area divided by `window_width` or `window_height`. Below `0` or above `1` when the cursor is outside the window. Uses the screen position when the window position is unknown. |
 | `cursor_hotspot_x`, `cursor_hotspot_y` | Hotspot of the cursor icon. |
 
 ## Scissor Rectangles
@@ -56,6 +60,7 @@ These read the state of the draw or dispatch call that is running. Use them insi
 
 ## Related Operands
 
+- Slots, such as `ps-t0`, which read the filter index of the bound texture: [filter index](../filters/filter-declaration.md#filter-index).
 - Shader stages, such as `ps` and `ps->srv_type(0)`: [shader operands](shader-operands.md).
 - Indexed IniParams, such as `x[row]`: [IniParams](ini-params.md).
 - Resource members, such as `ResourceFoo->width`: [resource metadata](../resources/resource-metadata.md).

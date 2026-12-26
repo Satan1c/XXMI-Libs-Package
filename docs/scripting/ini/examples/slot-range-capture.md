@@ -41,12 +41,12 @@ The hashes and the slots are placeholders. Replace them with the values from you
 ## How it works
 
 * `[ShaderOverrideCharacter]` checks the bound index buffer on each draw of its shader, and the check runs `[TextureOverrideCharacter]` when the hash matches. See [Running the texture sections](README.md#running-the-texture-sections).
-* `PoolCapturedSlots[0:2] = ref ps-t[3:5]` reads the three slots with one `PSGetShaderResources` call. `ref` stores references only, so the textures are not copied.
+* `PoolCapturedSlots[0:2] = ref ps-t[3:5]` reads the three slots in one step, with at most one `PSGetShaderResources` call. `ref` stores references only, so the textures are not copied.
 * `post ps-t[3:5] = ref PoolCapturedSlots[0:2]` runs after the draw and binds the captured textures with one `PSSetShaderResources` call. It creates no views, because an element captured from a slot already holds a view of the right type.
 * Both ends of a range are included. The two sides state their own bounds and only have to match in size, so the pool holds just the overridden slots.
 * The release must not use `unless_null`. A slot that the game left empty is captured as an empty element, and restoring that element has to unbind the slot. With `unless_null` the mod's texture would stay bound.
 
-`ref` is the fast path for ranges. With `copy` or other options such as `raw`, each slot goes through a separate single-slot copy, and only the final bind call is shared. See [Copy options](../resources/slot-indexing.md#copy-options).
+`ref` is the fast path for ranges. With `copy` or other options such as `raw`, each slot goes through a separate single-slot copy, and only the one call that reads or binds the slots is shared. See [Copy options](../resources/slot-indexing.md#copy-options).
 
 ## Capturing Once for Many Draws
 
@@ -74,7 +74,7 @@ endif
 ```
 
 * Run `CommandListCaptureSlots` before the first override, and `CommandListReleaseSlots` once after the last draw that needs the mod's textures.
-* `PoolCapturedSlots[*] = null` clears every element, so the pool does not keep the game's textures alive between captures.
+* `PoolCapturedSlots[*] = null` marks every element as empty, so a later read of the pool returns `null` and not an old texture. Each element keeps its reference to the texture until the next capture replaces it.
 
 ## Adapting it
 

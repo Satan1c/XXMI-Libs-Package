@@ -21,9 +21,19 @@ Operators bind in this order, tightest first. Operators on the same row have the
 
 Parentheses override the order. `++` and `--` are not operators.
 
+## Results
+
+- Operators on the same row are evaluated from left to right, except `**`.
+- Relational, equality and logical operators give `1` or `0`.
+- `&&` and `||` always evaluate both sides.
+- `//` rounds down, so `-7 // 2` is `-4`. `%` keeps the sign of the left operand, so `-7 % 3` is `-1`.
+- Division by zero gives `inf`, `-inf` or `nan`, and `%` by zero gives `nan`. Nothing is logged.
+- In `if`, `&&` and `||`, every value except `0` is true. `nan` is true too, and `!nan` is `0`.
+- `>>` keeps the sign.
+
 ## Limitations
 
-INI expression operands are represented as floating-point values. Before being processed by bitwise or bitshift operators, operands are implicitly converted to signed integers.
+INI expression operands are represented as floating-point values. Before being processed by bitwise or bitshift operators, operands are implicitly converted to signed 32-bit integers.
 
 ### Integer Conversion
 
@@ -35,6 +45,8 @@ For example:
 1.1 → 1
 -1.9 → -1
 ```
+
+A value outside the signed 32-bit range becomes the nearest limit, and NaN becomes `0`.
 
 ### Integer Precision
 
@@ -64,9 +76,11 @@ The following bitwise operators are supported:
 | `<<`     | Left shift  |
 | `>>`     | Right shift |
 
+Only the low five bits of the shift count are used, so a shift by `32` changes nothing.
+
 ## Compound Assignment Operators
 
-Any binary operator can be combined with `=` to apply it to the current value of the target:
+An arithmetic, bitwise, shift or logical operator can be combined with `=` to apply it to the current value of the target:
 
 ```ini
 ; Same as $x = ($x) + (1)
@@ -79,4 +93,4 @@ x0 |= 4
 
 Supported operators: `+=`, `-=`, `*=`, `/=`, `//=`, `%=`, `**=`, `<<=`, `>>=`, `&=`, `|=`, `^=`, `&&=` and `||=`.
 
-The right-hand side is evaluated as a whole before the operator is applied. The target can be an INI variable, a pool variable or an IniParam, and the `pre` and `post` [prefixes](../commands/README.md#phases) are accepted.
+The right-hand side is evaluated as a whole before the operator is applied. The target can be an INI variable, a pool variable or an IniParam, and the `pre` and `post` [prefixes](../commands/README.md#phases) are accepted. `local` cannot be combined with a compound operator: declare the variable first.

@@ -10,9 +10,9 @@ On `DLL_PROCESS_ATTACH`, the DLL does the following in order:
 
 1. Records the DLL and game executable paths.
 2. Reads `d3dx.ini` from the DLL directory. If the file cannot be read, attach fails and the DLL does not load.
-3. Opens the ReShade hook log `com_log.txt` when `[Logging] log_level` is set and not `disabled`.
-4. Installs the graphics hooks for the system `d3d11.dll` and `dxgi.dll`.
-5. Checks that the DLL is in the intended game. The check passes when the DLL and the executable share a directory, or when the executable name matches `[Loader] loader` or `[Loader] target`. If the check fails, attach fails and the DLL does not load.
+3. Opens the ReShade hook log `com_log.txt` when `[Logging] log_level` is set and not `disabled`. If another process holds the file, `com_log1.txt` to `com_log10.txt` are tried.
+4. Checks that the DLL is in the intended game. The check passes when the DLL and the executable share a directory, when the path of the executable ends with `[Loader] target`, or when its file name matches `[Loader] loader`. If the check fails, attach fails and the DLL does not load.
+5. Installs the graphics hooks for the system `d3d11.dll` and `dxgi.dll`.
 
 The first call to `D3D11CreateDevice*`, `CreateDXGIFactory1` or `CreateDXGIFactory2` runs the one-time setup:
 
@@ -39,15 +39,17 @@ It reads these `[Loader]` keys:
 |-----|---------|---------|
 | `target` | required | Executable name to wait for |
 | `module` | required | DLL to load, such as `d3d11.dll` |
-| `check_version` | `true` | Check the DLL version against the minimum version |
+| `check_version` | `true` | Check that the DLL is 3DMigoto 1.3.15 or later |
 | `require_admin` | `false` | Relaunch the loader elevated |
 | `entry_point` | `CBTProc` | Exported hook procedure in the DLL |
-| `hook_proc` | `WH_CBT` | Windows hook type |
+| `hook_proc` | `WH_CBT` | Windows hook type, as a `WH_*` name or a number |
 | `launch` | unset | Program to start before waiting |
 | `wait_for_target` | `true` | Wait until 3DMigoto is seen loaded in the target |
-| `delay` | `0` | Seconds to wait after the target starts before the loader exits |
+| `delay` | `0` | Seconds the loader stays open after 3DMigoto is loaded in the target, or from the start with `wait_for_target = false`. `-1` keeps it open. |
 
-If `d3dx.ini` is missing, the loader prints its usage text and waits for Enter before it exits.
+If `d3dx.ini`, its `[Loader]` section, `target` or `module` is missing, the loader prints its usage text and waits for Enter before it exits.
+Only one loader can run at a time. A second one stops with `Another instance of the 3DMigoto Loader is already running`.
+Other launchers can use the [loader exports](../graphics/dx11/loader-exports.md).
 `target` and `module` are required in `[Loader]`. Key details are in [Loader settings](settings/loader.md).
 
 ## Failure behavior

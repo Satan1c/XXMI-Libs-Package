@@ -22,12 +22,13 @@ Replace them with the hashes from your game.
 ### 1. Find the hashes
 
 Turn on hunting and find the shader hash as in the [texture guide](replace-a-texture.md#1-find-the-hashes).
+Press `done_hunting` (numpad +), so that the object is drawn again.
 Then press `next_indexbuffer` (numpad 8) or `previous_indexbuffer` (numpad 7) until the object disappears.
-Press `mark_indexbuffer` (numpad 9) to copy the index buffer hash.
+Press `mark_indexbuffer` (numpad 9) to copy the index buffer hash, and then `done_hunting` again.
 
 ### 2. Find the vertex layout
 
-Set `analyse_options = dump_vb dump_ib txt` in `[Hunting]` and press `analyse_frame` (F8).
+Set `analyse_options = dump_vb dump_ib txt` in `[Hunting]`, press `reload_config` (F10), and then press `analyse_frame` (F8).
 In the `FrameAnalysis-<date>` folder, open the `vb0` and `ib` text files of the draw.
 They give the `stride` of the vertex buffer and the `format` of the index buffer.
 Your files can hold another number of vertices and indices, but the vertex layout must be the same.

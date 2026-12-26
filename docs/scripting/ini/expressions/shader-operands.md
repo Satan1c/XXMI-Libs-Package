@@ -38,7 +38,7 @@ The mesh gets the new texture only in draws that use the pixel shader with `filt
 
 ## Members
 
-The members read the constant buffer (`cb`) and shader resource (`srv`, the `t` slots) declarations in the shader's bytecode. They do not look at what is bound to the slots.
+The members read the constant buffer (`cb`) and shader resource (`srv`, the `t` slots) declarations in the shader's bytecode. They do not look at what is bound to the slots. The declarations come from the game's original shader, not from a replacement or a `[ShaderRegex]` patch.
 
 | Member | Value | Slot not declared |
 | --- | --- | --- |

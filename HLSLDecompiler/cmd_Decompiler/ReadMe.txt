@@ -28,8 +28,8 @@ cmd_Decompiler.cpp
 Other standard files:
 
 StdAfx.h, StdAfx.cpp
-    These files are used to build a precompiled header (PCH) file
-    named cmd_Decompiler.pch and a precompiled types file named StdAfx.obj.
+    These files hold the standard includes.
+    No configuration builds a precompiled header from them.
 
 /////////////////////////////////////////////////////////////////////////////
 Other notes:
@@ -40,5 +40,5 @@ should add to or customize.
 /////////////////////////////////////////////////////////////////////////////
 
 Created as a way to access the Decompiler via the Cmd window/console.  
-This will allow us to test and Debug the Decompiler without needing anything except an ASM file,
+This will allow us to test and Debug the Decompiler without needing anything except a compiled shader file,
 and will also allow us to create some unit tests of previously known good shaders.

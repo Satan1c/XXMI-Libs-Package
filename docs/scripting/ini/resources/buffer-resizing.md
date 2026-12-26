@@ -32,7 +32,11 @@ Specifies the size of a single vertex data, in bytes.
 Buffer ByteWidth = override_vertex_count * override_byte_stride
 ```
 
-A missing or non-positive stride causes the buffer size override to fail.
+A missing or non-positive stride, or a size that does not fit in 32 bits, skips the resize with an error. The rest of the section still works.
+
+The override only makes a buffer larger. A result smaller than the size the game asked for has no effect, and the same holds for the UAV element count. When several sections have the same `hash`, the largest size applies to all of them.
+
+A `CopyResource` call into a resized buffer is run as `CopySubresourceRegion`, because D3D11 does not copy between buffers of different sizes.
 
 ## `uav_byte_stride`
 
@@ -66,7 +70,7 @@ In this example:
 
 ### Legacy `VertexLimitRaise` behavior
 
-For backward compatibility with older mods, a `[TextureOverride]` section containing `VertexLimitRaise` in its name still receives a default buffer size of approximately 8.8 MB when no positive `override_vertex_count` is specified.
+For backward compatibility with older mods, a `[TextureOverride]` section containing `VertexLimitRaise` in its name (in any letter case) still receives a default buffer size of approximately 8.8 MB when no positive `override_vertex_count` is specified.
 
 Explicit buffer resizing takes precedence over this legacy fallback.
 

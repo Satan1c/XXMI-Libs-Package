@@ -39,8 +39,9 @@ The key names below are the ones in the sample `d3dx.ini`.
 4. Press `analyse_frame` (F8). XXMI writes the textures of every draw to a `FrameAnalysis-<date>` folder next to the DLL.
 5. In that folder, find the files whose names contain your shader hash after `ps=`.
    Open them and pick the texture that you want to replace.
+6. Press `done_hunting` (numpad +) to clear the selection. Until then the object stays hidden, even after a reload.
 
-The file name gives the slot and the texture hash.
+The file name gives the slot and the texture hash. A marker such as `!U!` before the hash means that the game changed the texture after creating it. It is not part of the hash.
 This file is the texture `1111aaaa` in slot `ps-t0`, in a draw that uses the pixel shader `2222bbbb3333cccc`:
 
 ```text

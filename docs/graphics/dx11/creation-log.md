@@ -1,6 +1,6 @@
 # Shader Creation Log Lines
 
-Lines about shader creation (the call, the shader hash and the result) and 3D texture creation are written only at the `debug` log level. At `info` they are not logged.
+Lines about the creation of shaders (the call, the shader hash and the result), buffers, textures, views and rasterizer states are written only at the `debug` log level. Some lines, such as `Shader handle ... reused`, stay at `info`.
 
 ```ini
 [Logging]

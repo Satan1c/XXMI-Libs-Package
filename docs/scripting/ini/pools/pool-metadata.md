@@ -1,30 +1,37 @@
 # Pool Metadata
 
-Pool metadata can be accessed using two operators:
+Pool metadata can be accessed using three operators:
 
 * `@` returns the identity of a pool or resolved pool resource.
 * `->` returns attributes. Three of them are pool-specific: `->Index` and `->LastFrame` of a pool element and `->Size` of a pool. All other [resource attributes](../resources/resource-metadata.md), such as `->Stride` or `->Format`, work on a pool element exactly as on a custom resource.
+* `#` is a short form: `#PoolFoo[$index]` is `PoolFoo[$index]->Index`, and `#PoolFoo` is `PoolFoo->Size`. `PoolFoo->Index` without an index also returns the pool size.
 
 ## Evaluation Modes
 
-These forms of a pool target are accepted in the destination or source of an assignment. Each one resolves to a different value.
+These forms of a pool target are accepted in the destination or source of an assignment. Each one resolves to a different value. The `@` and `->` forms are only valid as a source.
 
 | Form | Result | Missing entry | Example |
 | --- | --- | --- | --- |
 | `@PoolFoo` | Identity of the pool | Not applicable | `$pool_id = @PoolFoo` |
+| `@PoolFoo[$index]` | Identity of the resource of the element, `0` when it is `null` | `fifo` and `spatial`: identity of the template resource | `$id = @PoolFoo[$index]` |
 | `PoolFoo->Size` | Configured pool size | Not applicable | `$size = PoolFoo->Size` |
-| `PoolFoo[$index]->Index` | Element index. For `fifo` and `spatial`, the element the key is assigned to | `-1` for an unassigned `fifo` or `spatial` key, nothing is allocated | `$index = PoolFooFIFO[$uid]->Index` |
-| `PoolFoo[$index]->LastFrame` | Frame of the last update of the element, needs expiration | `-1`, nothing is allocated | `$frame = PoolFoo[$index]->LastFrame` |
-| `PoolFoo[$index]` | Resource of the element | `fifo` and `spatial`: the template resource, nothing is allocated | `vs-cb0 = ref PoolFoo[$index]` |
-| `$PoolFoo[$index]` | Variable of the element | `fifo` and `spatial`: `pool_variable_default_value`, nothing is allocated | `$x = $PoolFoo[$index]` |
+| `PoolFoo[$index]->Index` | Element index. For `fifo` and `spatial`, the element the key is assigned to | `-1` for an unassigned `fifo` or `spatial` key | `$index = PoolFooFIFO[$uid]->Index` |
+| `PoolFoo[$index]->LastFrame` | Frame of the last update of the element, needs expiration | `-1` | `$frame = PoolFoo[$index]->LastFrame` |
+| `PoolFoo[$index]` | Resource of the element | `fifo` and `spatial`: the template resource | `vs-cb0 = ref PoolFoo[$index]` |
+| `$PoolFoo[$index]` | Variable of the element | `fifo` and `spatial`: `pool_variable_default_value` | `$x = $PoolFoo[$index]` |
 | `PoolFoo[*]` | Resources of all elements, assignment target only | Not applicable | `PoolFoo[*] = null` |
 | `$PoolFoo[*]` | Variables of all elements, assignment target only | Not applicable | `$PoolFoo[*] = 0` |
 | `PoolFoo[a:b]` | Resources of elements `a` to `b`, both included | Not applicable | `PoolFoo[0:3] = ref ps-t[0:3]` |
 | `$PoolFoo[a:b]` | Variables of elements `a` to `b`, both included | Not applicable | `$PoolFoo[0:3] = 0` |
+| `$PoolFoo` | Variables of all elements. As a source, a [buffer](variables.md#binding-pool-variables-to-a-shader) for a `t` slot | Not applicable | `cs-t2 = $PoolFoo` |
+| `PoolFilter[Filter.Name]` | Resource of the filter entry, assignment target only | Not applicable | `PoolFilter[Filter.Alice.Icon] = ref ResourceFoo` |
 | `$PoolFilter[Filter.Name]` | Variable of the filter entry | `pool_variable_default_value` | `$PoolFilter[Filter.Alice.Icon] = 1` |
+| `PoolFilter->Match(x)` | Resource of the entry whose filter matches `x` | See [Filter Pools](filter-pools.md) | `ps-t0 = ref PoolFilter->Match(ps-t0)` |
 | `$PoolFilter->Match(x)` | Variable of the entry whose filter matches `x` | See [Filter Pools](filter-pools.md) | `$value = $PoolFilter->Match(ps-t0)` |
 
-`Filter.Name` and `->Match(x)` are covered in [Filter Pools](filter-pools.md). `PoolFoo[*]`, `PoolFoo[a:b]` and their `$` forms are covered in [Variables](variables.md#full-range-operations) and [Pool Resource Ranges](resources.md#pool-resource-ranges).
+A lookup miss allocates nothing, unless `pool_allocate_slot_on_missing = 1` is set.
+
+`Filter.Name` and `->Match(x)` are covered in [Filter Pools](filter-pools.md). `PoolFoo[*]`, `PoolFoo[a:b]` and their `$` forms are covered in [Variables](variables.md#full-range-operations), [Variable Ranges](variables.md#variable-ranges) and [Pool Resource Ranges](resources.md#pool-resource-ranges).
 
 ## Pool Resource Identity (`@`)
 
@@ -45,6 +52,8 @@ endif
 ```
 
 This condition is `true` when both pool resources reference the same underlying buffer.
+
+The identity of a null resource is `0`, so two elements without a resource also compare equal. The identity is a 30-bit hash, so a match of two different buffers is unlikely but possible.
 
 See [Resource Metadata → Resource Identity (`@`)](../resources/resource-metadata.md#resource-identity-) for details about resource identities.
 
@@ -82,7 +91,7 @@ $index = PoolFooFIFO[$uid]->Index
 
 This is useful when a script needs to determine which pool element was selected by FIFO assignment.
 
-For a UID that is not assigned to any element, `Index` returns `-1` and does not allocate an element (see [Lookup Misses](declaration.md#lookup-misses)):
+For a UID that is not assigned to any element, `Index` returns `-1` and does not allocate an element, unless `pool_allocate_slot_on_missing = 1` is set. With it, the read allocates an element and returns its index (see [Lookup Misses](declaration.md#lookup-misses)):
 
 ```ini
 if PoolFooFIFO[$uid]->Index == -1
@@ -140,7 +149,7 @@ endif
 
 ### `Size`
 
-When applied directly to a pool, `Size` returns the configured pool capacity.
+When applied directly to a pool, `Size` returns the configured pool capacity. For a [filter pool](filter-pools.md) it returns the number of stored entries.
 
 For `[PoolFoo]` with `pool_size = 4`:
 
