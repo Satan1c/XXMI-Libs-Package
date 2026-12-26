@@ -44,6 +44,9 @@ void ParseIncludedIniFiles(IniSections &sections,
 		const std::function<void(const std::wstring &, const std::function<void(const std::wstring &)> &load_file)> &include_recursive,
 		void (*log_info)(const std::wstring &), void (*warn)(const std::wstring &));
 
+// Whether the INI file lies in the folder or below it, compared as Windows does: without case and with either slash.
+bool IsIniInFolder(std::wstring_view ini_path, std::wstring_view folder);
+
 // Warns about each of the keys that a file other than d3dx.ini sets in the section.
 void WarnOfIncludedKeys(const IniSections &sections, std::wstring_view section,
 		const std::vector<std::wstring_view> &keys, void (*warn)(const std::wstring &));
