@@ -103,7 +103,7 @@ static void test_files_that_do_not_open()
 	write_file(directory.path / "empty.wav", {});
 	write_file(directory.path / "empty.mp3", {});
 	EXPECT_EQ(failure(directory.path / "empty.wav"), "it is too short to hold a wav header");
-	EXPECT_EQ(failure(directory.path / "empty.mp3"), "it holds no MP3 audio - convert it to MP3 or WAV");
+	EXPECT_EQ(failure(directory.path / "empty.mp3"), "it holds no MP3 audio");
 
 	fs::create_directory(directory.path / "directory.wav");
 	fs::create_directory(directory.path / "directory.mp3");
