@@ -16,7 +16,7 @@ This page lists the slot numbers the INI accepts and the limits that Direct3D 11
 | Unordered access view | `<stage>-u` | 0 to 63, for `ps` and `cs` only |
 
 `<stage>` is one of `vs`, `hs`, `ds`, `gs`, `ps` or `cs`.
-The depth target `od` has no number.
+The index buffer `ib` and the depth target `od` have no number.
 
 A slot number outside its range is not accepted.
 
@@ -45,6 +45,7 @@ So `ps-uN` unbinds every render target in slot N and above.
 With `o0` and `o1` bound, the first free UAV slot is `u2`, and `ps-u0` unbinds both render targets.
 
 - `oN` replaces only that render target and keeps the others.
+- `oN` and `od` also keep the pixel shader UAVs in slots above the highest bound render target.
 - Setting render targets while keeping UAVs unbinds UAVs in slots below the new render target count.
   So set the render targets first, then bind UAVs at or above the render target count.
 
@@ -54,6 +55,8 @@ A resource cannot be bound for writing (as a UAV, render target or stream output
 
 - When it is bound for writing and then bound as an input, D3D11 sets the input slot to NULL. The write slot keeps the resource.
 - When it is bound as an input and then bound for writing, D3D11 sets the input slots that hold it to NULL.
+
+When one section binds a resource to an output slot and then to an input slot, the config load warns `<resource> bound as input <slot> and output <slot>, the input bind will be dropped - [<section>] @ [<namespace>]`.
 
 ## Stream output
 

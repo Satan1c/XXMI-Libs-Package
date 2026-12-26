@@ -21,6 +21,12 @@ It does not check the contents of a chunk.
 | Message | When |
 |---------|------|
 | `disassembly failed. Error: <code>` | A shader could not be disassembled. `<code>` is hexadecimal; `1` means the bytecode is not a usable DXBC container. Level `info`. |
-| `error while decompiling.` | A shader could not be decompiled to HLSL. |
-| `Error assembling <path>: assembler: Bad shader binary` | Shown in the overlay for a replacement assembly file. |
+| `disassembly failed. Exception: <text>` | The disassembler raised an exception. Level `info`. |
+| `error while decompiling.` | A shader could not be decompiled to HLSL. Level `info`. |
+| `Error assembling <path>: assembler: Bad shader binary` | Shown in the overlay for a replacement assembly file when the code chunk of the game's shader runs past the end of the buffer. |
+| `disassembly of original shader failed.` | The game's shader could not be disassembled, so its replacement assembly file is not used. Level `info`. |
 | `Error assembling ShaderRegex patched <hash>-<type>`, with `assembler: Bad shader binary` | Shown in the overlay for a shader that `[ShaderRegex]` patched. |
+
+## Shader hash
+
+With `shader_hash = bytecode`, a buffer whose chunk offset table or sections do not fit gets the `3dmigoto` hash instead.

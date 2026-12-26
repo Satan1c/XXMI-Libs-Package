@@ -21,7 +21,7 @@ The value is a space-separated list of names. The default is `none`.
 | `all` | All five types above |
 | `none` | Nothing |
 
-A buffer is cached when any of its bind flags is listed. An unknown name logs a warning.
+A buffer is cached when any of its bind flags is listed. An unknown name logs a warning. `none` works only on its own; in a list it counts as an unknown name.
 
 A config reload that changes the cached set drops every copy.
 
@@ -31,7 +31,8 @@ A config reload that changes the cached set drops every copy.
 * A `D3D11_MAP_WRITE` or `D3D11_MAP_WRITE_NO_OVERWRITE` map is not captured: the copy is dropped when the buffer is unmapped. See [HashRegion and SpatialHash](#hashregion-and-spatialhash) for how the buffer is hashed after that.
 * `CopySubresourceRegion` into a cached buffer writes the source's range into the destination's copy. When the source has no copy of that range, the destination's copy is dropped. A destination with no copy gets one only when the source's range covers the whole destination buffer.
 * `CopyResource`, `CopySubresourceRegion1`, `CopyStructureCount`, `UpdateSubresource`, `UpdateSubresource1` and `DiscardResource` drop the copy and capture nothing.
-* A GPU write drops the copy: a draw or dispatch with the buffer bound as a UAV, a draw with it bound as a stream output target, a render target view or UAV clear, `ClearView`, or the INI `clear` command.
+* A GPU write drops the copy: a draw or dispatch with the buffer bound as a UAV, a draw with it bound as a render target or a stream output target, a render target view or UAV clear, `ClearView`, or the INI `Clear` command.
+* A write recorded on a deferred context drops the copy when it is recorded, and again each time its command list is executed.
 
 ## Readers
 
@@ -41,13 +42,13 @@ A config reload that changes the cached set drops every copy.
 
 For a cached pipeline buffer with no copy held, the first hash reads the whole buffer from the GPU, which stalls the pipeline, and keeps the copy.
 
-After a `D3D11_MAP_WRITE` or `D3D11_MAP_WRITE_NO_OVERWRITE` map this changes until the next captured write: a hash reads back only the bytes it hashes and keeps the hash, not a copy. A constant buffer is read back whole, and a structured buffer by whole elements.
+After a `D3D11_MAP_WRITE` or `D3D11_MAP_WRITE_NO_OVERWRITE` map this changes until the next captured write: a hash reads back only the bytes it hashes and keeps the hash, not a copy. `->SpatialHash()` reads back at most once per frame for the same offsets and cell size, and again after a write. A constant buffer is read back whole, and a structured buffer by whole elements.
 
 A custom resource is hashed from the copy its source held when it was assigned with `ref` or `copy`. A later `Map` or GPU write to the source does not change that value until the line runs again. `CopySubresourceRegion` into the source can change the shared bytes: `->SpatialHash()` and new `->HashRegion()` ranges see them, but a range already hashed keeps its old value. If the source held no copy but is of a cached type, the hash reads from the GPU: through `ref` it behaves as for the source buffer itself, and a `copy` is read back on every hash. Otherwise, and for a custom resource never assigned from a buffer, the value is `-1.0`.
 
 ### Store
 
-Caching is optional for [`Store`](../../scripting/ini/commands/state.md#store). With a copy held, it reads the value from RAM with no stall. Without one, it reads through a staging buffer and stalls. `Store` does not create a copy. [`store_async`](../../scripting/ini/commands/state.md#store_async) always reads from the GPU.
+Caching is optional for [`Store`](../../scripting/ini/commands/state.md#store). With a copy held, it reads the value from RAM with no stall. Without one, it reads through a staging buffer and stalls. On a deferred context it cannot read from the GPU, so without a copy it stores `0` and warns once per line. `Store` does not create a copy. [`store_async`](../../scripting/ini/commands/state.md#store_async) always reads from the GPU.
 
 A custom resource assigned with `ref` is the game's buffer itself, so `Store` uses that buffer's copy. A `copy` custom resource is a separate buffer, and `Store` always reads it from the GPU.
 

@@ -2,6 +2,7 @@
 
 An unordered access view (UAV) lets a pixel or compute shader read and write a resource in the same pass.
 In INI, a UAV is a custom resource with the `unordered_access` bind flag, bound to a `u` slot.
+A resource bound with `ref` to a `u` slot gets the flag without the key.
 
 ## Declaring the resource
 
@@ -46,12 +47,12 @@ See [uav_counter](../../scripting/ini/resources/resource-options.md#uav_counter)
 
 ## Byte stride
 
-`uav_byte_stride` in a `[TextureOverride]` section sets the element count of the UAV made for an overridden buffer.
-The element count is the buffer size divided by the stride. See [uav_byte_stride](../../scripting/ini/resources/buffer-resizing.md#uav_byte_stride).
+`uav_byte_stride` in a `[TextureOverride]` section sets the element count of the UAV that the game makes for an overridden buffer. The DLL only raises the count: a view that already has more elements keeps its count.
+The element count is `override_vertex_count * override_byte_stride` divided by the stride, less the first element of the view. See [uav_byte_stride](../../scripting/ini/resources/buffer-resizing.md#uav_byte_stride).
 
 ```ini
 [TextureOverrideSkinning]
-hash = 0123456789abcdef
+hash = 01234567
 override_vertex_count = 100000
 override_byte_stride = 16
 uav_byte_stride = 16
@@ -67,7 +68,7 @@ It is off by default.
 
 ```ini
 [TextureOverrideRefraction]
-hash = 0123456789abcdef
+hash = 01234567
 expand_region_copy = 1
 ```
 
@@ -76,4 +77,4 @@ When the game copies a region into this texture, the DLL widens the copy. Both t
 - The copy starts at x = 0 in the destination.
 - The source box spans the full width of the destination.
 
-The height and the vertical position are not changed.
+The height and the vertical position are not changed. A copy without a source box is not changed.

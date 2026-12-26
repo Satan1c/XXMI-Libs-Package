@@ -2,6 +2,15 @@
 
 These pages cover the parts of the DLL that work on Direct3D 11 calls: replacement shaders, shader inputs, resource binds and the loader.
 
+## Supported devices
+
+The DLL wraps `ID3D11Device` to `ID3D11Device5` and `ID3D11DeviceContext` to `ID3D11DeviceContext4`, up to the version that Windows supports.
+A game that asks for a version Windows does not support gets `E_NOINTERFACE`.
+
+`D3D11CreateDevice` and `D3D11CreateDeviceAndSwapChain` return the system device, not the wrapper, for WARP and reference devices and for the Microsoft Basic Render Driver.
+`D3D11On12CreateDevice` always returns the system device.
+When a swap chain is created with such a device, the DLL wraps the device for that swap chain.
+
 ## Shaders
 
 - [Shader fixes](shader-fixes.md): replacement shaders in the ShaderFixes folder, their file names, load order and reload.
