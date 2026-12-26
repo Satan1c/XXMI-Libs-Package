@@ -86,13 +86,14 @@ bool ScriptProgram::SetSourceCommandList(ScriptProgram* src)
 		return true;
 	}
 
-	ScriptProgram* root = src->ResolveCommandList();
+	// Prevent a loop, which would never resolve.
+	for (const ScriptProgram* link = src; link; link = link->source_command_list) {
+		if (link == this)
+			return false;
+	}
 
-	// Prevent self-reference.
-	if (root == this)
-		return false;
-
-	source_command_list = root;
+	// Not the root: a later change of src must reach this list too.
+	source_command_list = src;
 	return true;
 }
 
