@@ -90,6 +90,48 @@ static void TestInlineFormatOnlyFormatsATypedBuffer()
 	ExpectInlineFormatUnused(with_format);
 }
 
+static void TestHexIsRawBitsInNormalizedFormats()
+{
+	CustomResourceDesc resource;
+	resource.override_type = CustomResourceType::BUFFER;
+	DxgiFormatCode runtime_format = 0;
+
+	SetData(L"R8G8B8A8_UNORM 0xff 0x80 1 0.5");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<uint8_t>{0xff, 0x80, 0xff, 0x7f});
+
+	SetData(L"R8_SNORM 0x81 0x7f -1");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<int8_t>{-127, 127, -127});
+
+	SetData(L"R16_UNORM 0xffff 0x1234 1");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<uint16_t>{0xffff, 0x1234, 0xffff});
+
+	SetData(L"R16_SNORM 0x8001 0x0000ffff");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<int16_t>{-32767, -1});
+	EXPECT_TRUE(warnings.empty());
+}
+
+static void TestTooWideHexWarns()
+{
+	CustomResourceDesc resource;
+	resource.override_type = CustomResourceType::BUFFER;
+	DxgiFormatCode runtime_format = 0;
+
+	SetData(L"R8_UNORM 0x1ff 0xff");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<uint8_t>{0xff, 0xff});
+	EXPECT_EQ(warnings.size(), size_t(1));
+	EXPECT_EQ(warnings[0], std::wstring(L"Value too wide for the 8-bit channel: 0x1ff\n"));
+
+	SetData(L"R16_SNORM 0x3f800000");
+	ParseResourceInitialData(resource, L"ResourceA", runtime_format, PlainNarrowWarning);
+	ExpectData(resource, std::vector<int16_t>{0});
+	EXPECT_EQ(warnings.size(), size_t(1));
+}
+
 int main()
 {
 	host::SetIniHostPolicy({
@@ -109,6 +151,8 @@ int main()
 
 	TestInitialDataNeedsABufferWithoutAFile();
 	TestInlineFormatOnlyFormatsATypedBuffer();
+	TestHexIsRawBitsInNormalizedFormats();
+	TestTooWideHexWarns();
 
 	CustomResourceDesc resource;
 	resource.override_type = CustomResourceType::BUFFER;
