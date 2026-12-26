@@ -464,8 +464,9 @@ static void TestFlagsAndMasks()
 	ExpectFlags(L"match_bind_flags", L"-render_target", FuzzyMatchOp::EQUAL, 0, 0x20);
 
 	ExpectFlags(L"match_bind_flags", L"0x28", FuzzyMatchOp::EQUAL, 0x28, 0xffffffff);
-	// The parser resets the mask to all ones when a hex mask is given, so the mask part has no effect.
-	ExpectFlags(L"match_bind_flags", L"0x8 / 0xc", FuzzyMatchOp::EQUAL, 0x8, 0xffffffff);
+	ExpectFlags(L"match_bind_flags", L"0x8 / 0xc", FuzzyMatchOp::EQUAL, 0x8, 0xc);
+	ExpectFlags(L"match_cpu_access_flags", L"0x0 / 0x10000", FuzzyMatchOp::EQUAL, 0, 0x10000);
+	ExpectFlags(L"match_misc_flags", L"0x4 / 0x4", FuzzyMatchOp::EQUAL, 0x4, 0x4);
 	ExpectFlags(L"match_bind_flags", L"0", FuzzyMatchOp::EQUAL, 0, 0xffffffff);
 
 	ExpectFlags(L"match_cpu_access_flags", L"write", FuzzyMatchOp::EQUAL, 0x10000, 0xffffffff);
@@ -737,6 +738,12 @@ static void TestFlagLists()
 	EXPECT_TRUE(Matches(masked, 0x8));
 	EXPECT_TRUE(Matches(masked, 0x20));
 	EXPECT_FALSE(Matches(masked, 0x10));
+
+	const FuzzyMatch hex_masked = ParseKey(L"match_bind_flags", L"0x8 / 0xc | 0x20");
+	EXPECT_TRUE(Matches(hex_masked, 0x18));
+	EXPECT_FALSE(Matches(hex_masked, 0xc));
+	EXPECT_TRUE(Matches(hex_masked, 0x20));
+	EXPECT_FALSE(Matches(hex_masked, 0x30));
 
 	EXPECT_TRUE(ParseKey(L"match_bind_flags", L"shader_resource | bogus", true).op == FuzzyMatchOp::NEVER);
 	EXPECT_TRUE(ParseKey(L"match_bind_flags", L"shader_resource & render_target", true).op == FuzzyMatchOp::NEVER);
