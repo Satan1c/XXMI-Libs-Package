@@ -5,6 +5,7 @@
 #include "Platform/Windows/Sound/StreamVoice.h"
 #include "Core/Sound/Sound.h"
 #include <windows.h>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -665,7 +666,13 @@ namespace SoundEngine {
 		if (streamed)
 			return streamed->PositionMs();
 
-		return overlap ? 0.0 : track.PositionMs();
+		if (overlap)
+			return 0.0;
+
+		if (waiting_start_ms)
+			return std::isfinite(*waiting_start_ms) ? *waiting_start_ms : 0.0;
+
+		return track.PositionMs();
 	}
 
 	double SoundSection::LengthMs()
