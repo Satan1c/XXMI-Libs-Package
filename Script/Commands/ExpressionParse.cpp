@@ -76,4 +76,25 @@ std::unique_ptr<CommandListExpression> ParseCompoundCommandExpression(ParseEnvir
 	return Finish(environment, result.error_in_target ? compound.target : rhs, result);
 }
 
+std::unique_ptr<CommandListExpression> ParseCompoundRightHandSide(ParseEnvironment &environment,
+		const CompoundAssignment &compound, const wstring &rhs, const wstring *ini_namespace, VariableScope *scope,
+		std::shared_ptr<OperatorNode> &compound_operator)
+{
+	// Parses "0 + (1)" for "$PoolFoo[$i] += 1", which leaves the operator at the root of the tree.
+	CompoundAssignment bound_target = compound;
+	bound_target.target = L"0";
+
+	std::unique_ptr<CommandListExpression> expression = ParseCompoundCommandExpression(environment, bound_target, rhs, ini_namespace, scope);
+	if (!expression)
+		return nullptr;
+
+	compound_operator = TakeOperator(expression->evaluatable);
+	if (!compound_operator) {
+		environment.Dire(L"BUG: Compound assignment " + compound.line + L" did not parse to an operator\n");
+		return nullptr;
+	}
+
+	return expression;
+}
+
 }

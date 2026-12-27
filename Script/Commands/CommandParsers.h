@@ -27,6 +27,12 @@ std::unique_ptr<CommandListExpression> ParseCompoundCommandExpression(ParseEnvir
 		const CompoundAssignment &compound, const std::wstring &rhs, const std::wstring *ini_namespace,
 		VariableScope *scope);
 
+// Parses only the right hand side of a compound assignment and sets `compound_operator`,
+// so that a command evaluates the index of its target once and applies the operator to what it reads there.
+std::unique_ptr<CommandListExpression> ParseCompoundRightHandSide(ParseEnvironment &environment,
+		const CompoundAssignment &compound, const std::wstring &rhs, const std::wstring *ini_namespace,
+		VariableScope *scope, std::shared_ptr<OperatorNode> &compound_operator);
+
 }
 
 namespace xxmi {

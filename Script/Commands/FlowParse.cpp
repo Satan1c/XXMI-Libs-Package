@@ -60,32 +60,18 @@ std::wstring FormatLogFloat(const float value)
 
 namespace {
 
-// parse_compound builds "0 + (1)" for "param[0:3] += 1":
-// the operator is split off so that a range evaluates the right hand side once,
-// and applies the operator to each element.
 bool ParseIndexedIniParamValue(IndexedParamOverride &command, const std::wstring *val, const ScriptProgram *command_list,
 		const std::wstring *ini_namespace, ParseEnvironment &environment, const CompoundAssignment *compound)
 {
 	std::unique_ptr<CommandListExpression> expression;
 
-	if (!compound) {
+	if (compound)
+		expression = ParseCompoundRightHandSide(environment, *compound, *val, ini_namespace, command_list->scope, command.compound_operator);
+	else
 		expression = ParseCommandExpression(environment, *val, ini_namespace, command_list->scope);
-		if (!expression)
-			return false;
-	} else {
-		CompoundAssignment bound_target = *compound;
-		bound_target.target = L"0";
 
-		expression = ParseCompoundCommandExpression(environment, bound_target, *val, ini_namespace, command_list->scope);
-		if (!expression)
-			return false;
-
-		command.compound_operator = TakeOperator(expression->evaluatable);
-		if (!command.compound_operator) {
-			environment.Dire(L"BUG: Compound assignment " + compound->line + L" did not parse to an operator\n");
-			return false;
-		}
-	}
+	if (!expression)
+		return false;
 
 	command.expression = std::move(expression);
 	return true;
