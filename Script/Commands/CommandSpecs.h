@@ -306,6 +306,8 @@ struct SetSoundPropertySpec {
 	ParsedSoundTarget target;
 	SoundProperty property = SoundProperty::INVALID;
 	std::unique_ptr<Expression> value;
+	// Set for a compound assignment, where value is only the right hand side.
+	std::shared_ptr<OperatorNode> compound_operator;
 };
 
 }

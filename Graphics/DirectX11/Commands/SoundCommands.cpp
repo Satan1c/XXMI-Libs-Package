@@ -198,7 +198,8 @@ public:
 		target(std::move(spec.target)),
 		property(spec.property),
 		range(xxmi::SettableSoundRange(spec.property).value()),
-		value(std::move(spec.value))
+		value(std::move(spec.value)),
+		compound_operator(std::move(spec.compound_operator))
 	{
 	}
 
@@ -209,9 +210,10 @@ private:
 	SoundProperty property;
 	xxmi::core::SoundRange range;
 	std::unique_ptr<xxmi::Expression> value;
+	std::shared_ptr<xxmi::OperatorNode> compound_operator;
 	std::atomic<bool> rejection_logged = false;
 
-	void Set(SoundEngine::SoundSection *sound, float wanted);
+	void Set(SoundEngine::SoundSection *sound, float operand);
 	void LogRejectionOnce(float wanted, float used);
 };
 
@@ -219,20 +221,22 @@ void SetSoundPropertyCommand::run(xxmi::ExecutionContext &context)
 {
 	context.ScriptLog((ini_line + L"\n").c_str());
 
-	std::optional<float> wanted;
+	std::optional<float> operand;
 
 	target.ForEach(&context, [&](SoundEngine::SoundSection *sound) {
-		if (!wanted)
-			wanted = value->evaluate(context);
+		if (!operand)
+			operand = value->evaluate(context);
 
-		Set(sound, *wanted);
+		Set(sound, *operand);
 	});
 }
 
-void SetSoundPropertyCommand::Set(SoundEngine::SoundSection *sound, const float wanted)
+void SetSoundPropertyCommand::Set(SoundEngine::SoundSection *sound, const float operand)
 {
-	const xxmi::core::ClampedSoundValue result = xxmi::core::clamp_sound_value(
-			wanted, read_sound_property(sound, property), range.low, range.high);
+	const float current = read_sound_property(sound, property);
+	const float wanted = compound_operator ? compound_operator->combine(current, operand) : operand;
+
+	const xxmi::core::ClampedSoundValue result = xxmi::core::clamp_sound_value(wanted, current, range.low, range.high);
 
 	if (result.clamp != xxmi::core::SoundClamp::IN_RANGE)
 		LogRejectionOnce(wanted, result.value);

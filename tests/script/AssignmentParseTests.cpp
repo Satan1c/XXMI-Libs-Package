@@ -393,7 +393,7 @@ static void TestNotACompoundLineIsLeftAlone()
 	EXPECT_TRUE(lists.pre.commands.empty());
 }
 
-// What one line on SoundFoo left behind. SoundFoo reads as 0.25.
+// What one line on SoundFoo left behind.
 struct SoundLine {
 	RecordingParseEnvironment env;
 	RecordingCommandFactory factory;
@@ -402,14 +402,6 @@ struct SoundLine {
 	SoundLine()
 	{
 		env.sounds[L"soundfoo"].name = L"soundfoo";
-		env.operands.add_resolver(OperandStage::Target, ReadVolume);
-	}
-
-	static std::shared_ptr<OperandNode> ReadVolume(const std::wstring &token, const OperandLookupScope &)
-	{
-		const bool is_read = token == L"soundfoo->volume" || token == L"poolfoo[$i]->speed";
-
-		return is_read ? std::make_shared<ConstantNode>(0.25f) : nullptr;
 	}
 
 	bool Assign(const wchar_t *key, const std::wstring &value)
@@ -440,6 +432,7 @@ static void TestSoundPropertiesAreSetByTheNamesTheyAreReadBy()
 		EXPECT_TRUE(spec.target.sound == &line.env.sounds[L"soundfoo"]);
 		EXPECT_TRUE(spec.property == entry.property);
 		EXPECT_EQ(EvaluateParsed(*spec.value), 1.5f);
+		EXPECT_TRUE(spec.compound_operator == nullptr);
 
 		EXPECT_EQ(line.lists.pre.commands.size(), 1u);
 		EXPECT_TRUE(line.lists.pre.commands[0]->ini_line == L"[CommandListTest] " + std::wstring(entry.key) + L" = $x * 0.75");
@@ -559,13 +552,17 @@ static void TestConstantSoundValueOutsideItsRangeWarns()
 	}
 }
 
-static void TestCompoundSoundPropertyReadsAndSetsIt()
+// Reading the target in the value would evaluate an index such as random(4) a second time.
+static void TestCompoundSoundPropertyLeavesItsTargetOutOfTheValue()
 {
 	SoundLine line;
 
-	EXPECT_TRUE(line.Compound(L"soundfoo->volume *", L"$x", L"SoundFoo->Volume *= $x") == CompoundAssignmentResult::PARSED);
+	EXPECT_TRUE(line.Compound(L"soundfoo->volume -", L"$x", L"SoundFoo->Volume -= $x") == CompoundAssignmentResult::PARSED);
 	EXPECT_EQ(line.factory.sound_settings.size(), 1u);
-	EXPECT_EQ(EvaluateParsed(*line.factory.sound_settings[0].value), 0.5f);
+
+	const SetSoundPropertySpec &spec = line.factory.sound_settings[0];
+	EXPECT_EQ(EvaluateParsed(*spec.value), 2.0f);
+	EXPECT_EQ(spec.compound_operator->combine(3.0f, 2.0f), 1.0f);
 	EXPECT_EQ(line.lists.pre.commands.size(), 1u);
 	EXPECT_TRUE(line.env.warnings.empty());
 
@@ -605,6 +602,6 @@ int main()
 	TestLinesThatNameNoSoundPropertyAreLeftAlone();
 	TestUnparsableSoundValueAddsNothing();
 	TestConstantSoundValueOutsideItsRangeWarns();
-	TestCompoundSoundPropertyReadsAndSetsIt();
+	TestCompoundSoundPropertyLeavesItsTargetOutOfTheValue();
 	return 0;
 }
