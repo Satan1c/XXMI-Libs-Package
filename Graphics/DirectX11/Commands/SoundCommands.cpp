@@ -6,7 +6,7 @@
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/util.h"
 #include <atomic>
-#include <vector>
+#include <optional>
 
 xxmi::BackendObject *FindSoundByKey(const std::wstring &key)
 {
@@ -46,18 +46,15 @@ public:
 	}
 
 	// For the lines that also take a range: every sound the target holds, none of them null and none twice.
-	std::vector<SoundEngine::SoundSection *> ResolveAll(xxmi::ExecutionContext *context)
+	template <typename Use>
+	void ForEach(xxmi::ExecutionContext *context, Use use)
 	{
-		std::vector<SoundEngine::SoundSection *> sounds;
-
 		if (is_range) {
 			for (xxmi::BackendObject *sound : element.GetPoolRangeSounds(&as_d3d11_state(*context)))
-				sounds.push_back(static_cast<SoundEngine::SoundSection *>(sound));
+				use(static_cast<SoundEngine::SoundSection *>(sound));
 		} else if (SoundEngine::SoundSection *sound = Resolve(context)) {
-			sounds.push_back(sound);
+			use(sound);
 		}
-
-		return sounds;
 	}
 
 	bool NamesSection() const { return named; }
@@ -177,8 +174,7 @@ void StopSoundCommand::run(xxmi::ExecutionContext &context)
 {
 	context.ScriptLog((ini_line + L"\n").c_str());
 
-	for (SoundEngine::SoundSection *sound : target.ResolveAll(&context))
-		sound->Stop();
+	target.ForEach(&context, [](SoundEngine::SoundSection *sound) { sound->Stop(); });
 }
 
 std::unique_ptr<xxmi::ScriptCommand> MakeStopSoundCommand(xxmi::StopSoundSpec &&spec)
@@ -223,14 +219,14 @@ void SetSoundPropertyCommand::run(xxmi::ExecutionContext &context)
 {
 	context.ScriptLog((ini_line + L"\n").c_str());
 
-	const std::vector<SoundEngine::SoundSection *> sounds = target.ResolveAll(&context);
-	if (sounds.empty())
-		return;
+	std::optional<float> wanted;
 
-	const float wanted = value->evaluate(context);
+	target.ForEach(&context, [&](SoundEngine::SoundSection *sound) {
+		if (!wanted)
+			wanted = value->evaluate(context);
 
-	for (SoundEngine::SoundSection *sound : sounds)
-		Set(sound, wanted);
+		Set(sound, *wanted);
+	});
 }
 
 void SetSoundPropertyCommand::Set(SoundEngine::SoundSection *sound, const float wanted)
