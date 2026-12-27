@@ -174,6 +174,7 @@ namespace SoundEngine {
 	private:
 		std::wstring name;
 		std::wstring path;
+		std::wstring path_key; // Of the decoded sounds. Made once: an ini can ask for the status every frame.
 		float volume;
 		// A multiplier on the sound's own rate,
 		// so it is a pitch shift as much as a tempo change:

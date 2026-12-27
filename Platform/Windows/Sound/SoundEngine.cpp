@@ -436,6 +436,7 @@ namespace SoundEngine {
 			const float volume, const float speed, const bool loop, const bool overlap) :
 		name(name),
 		path(path),
+		path_key(key_of(path)),
 		volume(volume),
 		speed(speed),
 		loop(loop),
@@ -489,7 +490,7 @@ namespace SoundEngine {
 		if (sound || load_failed)
 			return sound;
 
-		const auto found = sounds.find(key_of(path));
+		const auto found = sounds.find(path_key);
 		if (found == sounds.end())
 			return nullptr;
 
