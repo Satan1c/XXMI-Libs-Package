@@ -290,7 +290,17 @@ static ID3D11View* UsableRefView(const ResourceCopyTarget *dst, const CommandLis
 // SetResource() and the pending binds AddRef() what they are handed.
 void ResourceCopyOperation::CopyResourceToResource(CommandListState* state, const ResourceCopyInfo& src_info)
 {
-	CopyResourceToTarget(state, dst, src_info);
+	// Resolving an element that the copy leaves alone would postpone its expiration.
+	const bool keeps_destination = !src_info.resource && (options & ResourceCopyOptions::UNLESS_NULL);
+
+	if (keeps_destination || !names_pool_element(dst)) {
+		CopyResourceToTarget(state, dst, src_info);
+		return;
+	}
+
+	// The stages below ask for the destination more than once, and each time would evaluate its index again.
+	ResourceCopyTarget element_target = target_of_element(dst.GetCustomResource(state, true));
+	CopyResourceToTarget(state, element_target, src_info);
 }
 
 void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info)
@@ -390,7 +400,7 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	// A custom resource source passes on the stride it recorded in turn,
 	// so that a chain of copies still reports the stride it started out with:
 	if (src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE) {
-		const CustomResource* src_custom_resource = src.spec.pool_match ? src_info->custom_source : src.GetCustomResource(state);
+		const CustomResource* src_custom_resource = src_info->custom_source;
 		custom_resource->source_stride = src_custom_resource->source_stride > 0 ? src_custom_resource->source_stride : source_stride;
 	} else {
 		custom_resource->source_stride = source_stride;
