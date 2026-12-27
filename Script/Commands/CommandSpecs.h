@@ -250,6 +250,8 @@ struct PoolVariableSpec {
 	ParsedResourceTarget dst;
 	ParsedResourceTarget src;
 	std::unique_ptr<Expression> expression;
+	// Set for a compound assignment to a dynamic index, where expression is only the right hand side.
+	std::shared_ptr<OperatorNode> compound_operator;
 };
 
 // param[$a:$b] = $PoolFoo[$c:$d]: one pool variable per index of the target.

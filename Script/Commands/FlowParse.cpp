@@ -60,9 +60,6 @@ std::wstring FormatLogFloat(const float value)
 
 namespace {
 
-// parse_compound builds "0 + (1)" for "param[0:3] += 1":
-// the operator is split off so that the command evaluates the index and the right hand side once,
-// and applies the operator to each target it finds.
 std::unique_ptr<CommandListExpression> ParseSplitAssignmentExpression(ParseEnvironment &environment, const std::wstring *val,
 		const std::wstring *ini_namespace, VariableScope *scope, const CompoundAssignment *compound,
 		std::shared_ptr<OperatorNode> &compound_operator)
@@ -70,20 +67,7 @@ std::unique_ptr<CommandListExpression> ParseSplitAssignmentExpression(ParseEnvir
 	if (!compound)
 		return ParseCommandExpression(environment, *val, ini_namespace, scope);
 
-	CompoundAssignment bound_target = *compound;
-	bound_target.target = L"0";
-
-	std::unique_ptr<CommandListExpression> expression = ParseCompoundCommandExpression(environment, bound_target, *val, ini_namespace, scope);
-	if (!expression)
-		return nullptr;
-
-	compound_operator = TakeOperator(expression->evaluatable);
-	if (!compound_operator) {
-		environment.Dire(L"BUG: Compound assignment " + compound->line + L" did not parse to an operator\n");
-		return nullptr;
-	}
-
-	return expression;
+	return ParseCompoundRightHandSide(environment, *compound, *val, ini_namespace, scope, compound_operator);
 }
 
 bool IsPoolVariableRange(const std::wstring &val)

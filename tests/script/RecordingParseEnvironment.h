@@ -53,10 +53,10 @@ inline std::shared_ptr<xxmi::OperandNode> ResolveFakeVariable(const std::wstring
 	return std::make_shared<xxmi::ConstantNode>(it->second);
 }
 
-// Stands for the pool variable the compound assignment tests write to.
+// Stands for the pool variables the compound assignment tests write to.
 inline std::shared_ptr<xxmi::OperandNode> ResolveFakePoolVariable(const std::wstring &token, const xxmi::OperandLookupScope &)
 {
-	if (token != L"$poolfoo[$i]")
+	if (token != L"$poolfoo[$i]" && token != L"$poolfoo[0]")
 		return nullptr;
 
 	return std::make_shared<xxmi::ConstantNode>(5.0f);

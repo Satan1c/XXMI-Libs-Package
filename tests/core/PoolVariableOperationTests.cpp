@@ -75,6 +75,38 @@ void test_new_keys_on_both_sides_allocate_in_1_4_6_order()
 	assert(pool.slots[1].fval == 1.0f);
 }
 
+// `$\pool\[$a] += $\pool\[$b] + 1` where the index is another key each time it is evaluated:
+// the key that was read is also the one written to, after the right hand side allocated its own.
+void test_compound_assignment_evaluates_the_index_once()
+{
+	LogContext ctx;
+	FifoPool pool;
+	constexpr int key_a = 10;
+	constexpr int key_b = 20;
+	int next_index = key_a;
+	std::vector<bool> lookups;
+	pool.lookup(key_a)->fval = 5.0f;
+
+	PoolVariableOperation op;
+	op.expression = std::make_unique<PoolReadExpr>(pool, key_b);
+	op.target_kind = PoolVariableOperation::TargetKind::VARIABLE;
+	op.compound_operator = std::make_shared<OperatorNode>([](const float lhs, const float rhs) { return lhs - rhs; }, false, nullptr, nullptr);
+	op.evaluate_index = [&](ExecutionContext &) { return static_cast<float>(next_index++); };
+	op.variable_at = [&](const float index, const bool is_assignment) {
+		assert(pool.keys.back() == key_b);
+		lookups.push_back(is_assignment);
+		return pool.lookup(static_cast<int>(index));
+	};
+	op.analyse_frame = [] { return false; };
+	op.run(ctx);
+
+	assert(next_index == key_a + 1);
+	assert(lookups == (std::vector<bool>{false, true}));
+	assert(pool.keys == (std::vector<int>{key_a, key_b}));
+	assert(pool.slots[0].fval == 4.0f);
+	assert(pool.slots[1].fval == 0.0f);
+}
+
 class CountingExpr : public Expression {
 public:
 	int evaluations = 0;
@@ -422,6 +454,7 @@ void test_null_stores_the_default()
 int main()
 {
 	test_new_keys_on_both_sides_allocate_in_1_4_6_order();
+	test_compound_assignment_evaluates_the_index_once();
 	test_none_target_evaluates_and_sets_nothing();
 	test_range_fill_evaluates_once_before_the_target();
 	test_range_fill_with_a_bad_range_sets_nothing_but_still_evaluates();
