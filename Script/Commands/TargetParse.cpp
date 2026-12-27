@@ -269,6 +269,7 @@ public:
 	}
 
 	bool Parse(const wchar_t *target, bool is_source, bool allow_custom, bool allow_range);
+	bool ParseSoundSource(const wchar_t *target);
 
 private:
 	ParsedResourceTarget &m_out;
@@ -281,6 +282,7 @@ private:
 	// The target names one variable of a pool.
 	// A member such as ->Match(x) replaces the evaluation mode that says so.
 	bool m_is_pool_variable = false;
+	bool m_reads_sound = false;
 
 	bool Accept(IniParserResult ret, bool allow_range);
 	IniParserResult ParsePrefix(const wchar_t *&target, size_t &length);
@@ -367,6 +369,13 @@ bool ResourceTargetParser::Parse(const wchar_t *target, const bool is_source, co
 	}
 
 	return false;
+}
+
+bool ResourceTargetParser::ParseSoundSource(const wchar_t *target)
+{
+	m_reads_sound = true;
+
+	return Parse(target, true, true, false);
 }
 
 void ResourceTargetParser::WarnIfNullMatch(const IniParserResult ret)
@@ -772,7 +781,7 @@ IniParserResult ResourceTargetParser::ParsePoolMatch(bool is_source)
 }
 
 // The key must be a filter that tells resources apart by hash or dhash.
-// A resource under it is only the target of a store; a variable can be read as well.
+// A resource under it is only the target of a store; a variable or a sound can be read as well.
 IniParserResult ResourceTargetParser::ParseFilterPoolKey(const wstring &index_text, bool is_source)
 {
 	const wstring &name = m_environment.PoolName(*m_out.pool);
@@ -782,7 +791,7 @@ IniParserResult ResourceTargetParser::ParseFilterPoolKey(const wstring &index_te
 		return WarnSyntax({ L"Filter pool ", name, L" is keyed by filters, but ", index_text, L" is not one: write ",
 				FilterPoolText(), L"[Filter.Name]" });
 
-	if (!m_is_pool_variable && (is_source || m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE))
+	if (!m_is_pool_variable && ((is_source && !m_reads_sound) || m_spec.evaluation_mode != ResourceCopyTargetEvaluationMode::RESOURCE))
 		return WarnSyntax({ L"A resource under a filter key of pool ", name, L" can only be assigned to: read it with ", name,
 				L"->Match(x), or a variable with $", name, L"[Filter.Name]" });
 
@@ -1074,6 +1083,16 @@ IniParserResult ResourceTargetParser::ParseGameBinding(const wchar_t *target, co
 
 }
 
+bool NamesPoolElement(const ParsedResourceTarget &target)
+{
+	if (!target.pool)
+		return false;
+
+	return target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_FILTER_ENTRY
+			|| (target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE
+				&& target.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE);
+}
+
 bool NamesPoolVariable(const std::wstring_view target)
 {
 	if (!target.starts_with(L"$pool"))
@@ -1115,6 +1134,17 @@ bool ParseResourceTarget(const wchar_t *target, const bool is_source, const wstr
 	ResourceTargetParser parser(*out, ini_namespace, scope, environment);
 
 	return parser.Parse(target, is_source, allow_custom, allow_range);
+}
+
+bool ParsePoolSoundSource(const wstring &target, const wstring *ini_namespace, VariableScope *scope,
+		ParseEnvironment &environment, ParsedResourceTarget *out)
+{
+	if (!target.starts_with(L"pool"))
+		return false;
+
+	ResourceTargetParser parser(*out, ini_namespace, scope, environment);
+
+	return parser.ParseSoundSource(target.c_str()) && NamesPoolElement(*out);
 }
 
 }

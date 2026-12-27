@@ -407,7 +407,9 @@ struct SoundLine {
 
 	static std::shared_ptr<OperandNode> ReadVolume(const std::wstring &token, const OperandLookupScope &)
 	{
-		return token == L"soundfoo->volume" ? std::make_shared<ConstantNode>(0.25f) : nullptr;
+		const bool is_read = token == L"soundfoo->volume" || token == L"poolfoo[$i]->speed";
+
+		return is_read ? std::make_shared<ConstantNode>(0.25f) : nullptr;
 	}
 
 	bool Assign(const wchar_t *key, const std::wstring &value)
@@ -435,7 +437,7 @@ static void TestSoundPropertiesAreSetByTheNamesTheyAreReadBy()
 		EXPECT_EQ(line.factory.sound_settings.size(), 1u);
 
 		const SetSoundPropertySpec &spec = line.factory.sound_settings[0];
-		EXPECT_TRUE(spec.sound == &line.env.sounds[L"soundfoo"]);
+		EXPECT_TRUE(spec.target.sound == &line.env.sounds[L"soundfoo"]);
 		EXPECT_TRUE(spec.property == entry.property);
 		EXPECT_EQ(EvaluateParsed(*spec.value), 1.5f);
 
@@ -451,7 +453,26 @@ static void TestSoundPropertyFindsTheSoundOfItsNamespace()
 	line.env.sounds[L"sound\\mod\\foo"].name = L"sound\\mod\\foo";
 
 	EXPECT_TRUE(line.Assign(L"soundfoo->volume", L"1"));
-	EXPECT_TRUE(line.factory.sound_settings[0].sound == &line.env.sounds[L"sound\\mod\\foo"]);
+	EXPECT_TRUE(line.factory.sound_settings[0].target.sound == &line.env.sounds[L"sound\\mod\\foo"]);
+}
+
+static void TestSoundPropertiesOfAPoolElement()
+{
+	SoundLine line;
+	line.env.pools[L"poolfoo"].name = L"PoolFoo";
+
+	EXPECT_TRUE(line.Assign(L"poolfoo[$i]->volume", L"$x * 0.75"));
+	EXPECT_TRUE(line.Compound(L"poolfoo[$i]->speed +", L"0.5", L"PoolFoo[$i]->Speed += 0.5") == CompoundAssignmentResult::PARSED);
+	EXPECT_FALSE(line.Assign(L"poolfoo[$i]->position", L"1"));
+	EXPECT_EQ(line.env.warnings.size(), 1u);
+	EXPECT_TRUE(Contains(line.env.warnings[0].message, L"poolfoo[$i]->position can only be read"));
+
+	EXPECT_EQ(line.factory.sound_settings.size(), 2u);
+	for (const SetSoundPropertySpec &spec : line.factory.sound_settings) {
+		EXPECT_TRUE(spec.target.element->pool == &line.env.pools[L"poolfoo"]);
+		EXPECT_EQ(EvaluateParsed(*spec.target.element->pool_dynamic_index), 3.0f);
+	}
+	EXPECT_TRUE(line.factory.sound_settings[1].property == SoundProperty::SPEED);
 }
 
 static void TestReadOnlySoundPropertiesWarn()
@@ -551,6 +572,7 @@ int main()
 	TestNotACompoundLineIsLeftAlone();
 	TestSoundPropertiesAreSetByTheNamesTheyAreReadBy();
 	TestSoundPropertyFindsTheSoundOfItsNamespace();
+	TestSoundPropertiesOfAPoolElement();
 	TestReadOnlySoundPropertiesWarn();
 	TestLinesThatNameNoSoundPropertyAreLeftAlone();
 	TestUnparsableSoundValueAddsNothing();

@@ -392,23 +392,10 @@ std::unique_ptr<ScriptCommand> ParseFilterPoolDirective(const DirectiveLine &lin
 			line.environment, line.factory);
 }
 
-// One element, one filter pool entry or every element, not a variable, a property or a range.
+// One element or every element, not a variable, a property or a range.
 bool AssignsPoolElement(const ParsedResourceTarget &dst)
 {
-	if (!dst.pool)
-		return false;
-
-	switch (dst.spec.evaluation_mode) {
-	case ResourceCopyTargetEvaluationMode::POOL_FILTER_ENTRY:
-	case ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_RESOURCE:
-		return true;
-
-	case ResourceCopyTargetEvaluationMode::RESOURCE:
-		return dst.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE;
-
-	default:
-		return false;
-	}
+	return NamesPoolElement(dst) || dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_RESOURCE;
 }
 
 // The sound of "SoundFoo" or "ref SoundFoo", or null: an element only links to it, so there is no copy.

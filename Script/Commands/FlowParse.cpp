@@ -339,12 +339,12 @@ bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, co
 		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,
 		const CompoundAssignment *compound)
 {
-	ParsedSoundOperand target;
+	ParsedSoundOperand operand;
 
-	if (!ParseSoundOperand(environment, key, ini_namespace, &target))
+	if (!ParseSoundOperand(environment, key, ini_namespace, command_list->scope, &operand))
 		return false;
 
-	const std::optional<core::SoundRange> range = SettableSoundRange(target.property);
+	const std::optional<core::SoundRange> range = SettableSoundRange(operand.property);
 	if (!range) {
 		WarnAtSection(environment, std::wstring(key) + L" can only be read", section, ini_namespace);
 		return false;
@@ -357,7 +357,7 @@ bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, co
 	WarnConstantOutsideRange(*value, *range, key, section, ini_namespace, environment);
 
 	std::unique_ptr<ScriptCommand> command = factory.CreateSetSoundProperty(
-			{.sound = target.sound, .property = target.property, .value = std::move(value)});
+			{.target = std::move(operand.target), .property = operand.property, .value = std::move(value)});
 	command->ini_line = FormatIniLine(section, std::wstring(key) + L" = " + *val, compound);
 
 	return AddCommandToList(environment, std::move(command), {nullptr, command_list, nullptr, nullptr}, nullptr, nullptr, nullptr);
@@ -392,7 +392,7 @@ CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const w
 		parsed = ParseVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, ini_namespace, environment, &compound);
 	} else if (IndexedIniParamPrefixLength(target) || IsIniParamTarget(target)) {
 		parsed = ParseIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, environment, &compound);
-	} else if (ParsedSoundOperand sound; ParseSoundOperand(environment, target, ini_namespace, &sound)) {
+	} else if (ParsedSoundOperand sound; ParseSoundOperand(environment, target, ini_namespace, command_list->scope, &sound)) {
 		parsed = ParseSoundPropertyAssignment(section, target.c_str(), &rhs, command_list, ini_namespace, environment, factory, &compound);
 	} else {
 		// Not an assignable target: leave the line to "Unrecognised entry".

@@ -16,7 +16,17 @@ void AddSound(RecordingParseEnvironment &env, const std::wstring &key)
 
 bool Parse(RecordingParseEnvironment &env, const std::wstring &token, ParsedSoundOperand *out)
 {
-	return ParseSoundOperand(env, token, &ini_namespace, out);
+	return ParseSoundOperand(env, token, &ini_namespace, nullptr, out);
+}
+
+void AddPools(RecordingParseEnvironment &env)
+{
+	env.pools[L"poolfoo"].name = L"PoolFoo";
+	env.pools[L"poolstatic"].name = L"PoolStatic";
+	env.static_pools.insert(L"poolstatic");
+	env.pools[L"poolf"].name = L"PoolF";
+	env.filter_pools.insert(L"poolf");
+	env.filters[L"filtera"].name = L"FilterA";
 }
 
 }
@@ -41,7 +51,7 @@ static void TestEveryPropertyName()
 
 		EXPECT_TRUE(Parse(env, entry.token, &parsed));
 		EXPECT_TRUE(parsed.property == entry.property);
-		EXPECT_TRUE(parsed.sound == &env.sounds[L"soundfoo"]);
+		EXPECT_TRUE(parsed.target.sound == &env.sounds[L"soundfoo"]);
 	}
 }
 
@@ -53,7 +63,7 @@ static void TestOwnNamespaceWinsOverTheGlobalSound()
 	ParsedSoundOperand parsed;
 
 	EXPECT_TRUE(Parse(env, L"soundfoo->volume", &parsed));
-	EXPECT_TRUE(parsed.sound == &env.sounds[L"sound\\mod\\foo"]);
+	EXPECT_TRUE(parsed.target.sound == &env.sounds[L"sound\\mod\\foo"]);
 }
 
 static void TestRejectedTokens()
@@ -66,7 +76,74 @@ static void TestRejectedTokens()
 	EXPECT_TRUE(!Parse(env, L"soundfoo->pitch", &parsed));
 	EXPECT_TRUE(!Parse(env, L"soundbar->volume", &parsed));
 	EXPECT_TRUE(!Parse(env, L"->volume", &parsed));
-	EXPECT_TRUE(parsed.sound == nullptr);
+	EXPECT_TRUE(parsed.target.sound == nullptr);
+	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestEveryPropertyOfAnIndexedElement()
+{
+	const struct { const wchar_t *member; SoundProperty property; } cases[] = {
+		{L"->position", SoundProperty::POSITION},
+		{L"->length", SoundProperty::LENGTH},
+		{L"->playing", SoundProperty::PLAYING},
+		{L"->status", SoundProperty::STATUS},
+		{L"->speed", SoundProperty::SPEED},
+		{L"->volume", SoundProperty::VOLUME},
+	};
+
+	for (const auto &entry : cases) {
+		RecordingParseEnvironment env;
+		AddPools(env);
+		ParsedSoundOperand parsed;
+
+		EXPECT_TRUE(Parse(env, std::wstring(L"poolfoo[$i + 1]") + entry.member, &parsed));
+		EXPECT_TRUE(parsed.property == entry.property);
+		EXPECT_TRUE(parsed.target.sound == nullptr);
+		EXPECT_TRUE(parsed.target.element->pool == &env.pools[L"poolfoo"]);
+		EXPECT_EQ(EvaluateParsed(*parsed.target.element->pool_dynamic_index), 4.0f);
+		EXPECT_TRUE(env.warnings.empty());
+	}
+}
+
+static void TestAStaticIndexIsReadNotAssigned()
+{
+	RecordingParseEnvironment env;
+	AddPools(env);
+	ParsedSoundOperand parsed;
+
+	EXPECT_TRUE(Parse(env, L"poolstatic[2]->volume", &parsed));
+	EXPECT_EQ(parsed.target.element->static_pool_index.value(), 2.0f);
+	EXPECT_EQ(env.static_resource_calls.size(), 1u);
+	EXPECT_FALSE(env.static_resource_calls[0].is_assignment);
+}
+
+static void TestElementsOfAFilterPool()
+{
+	RecordingParseEnvironment env;
+	AddPools(env);
+	ParsedSoundOperand key, match;
+
+	EXPECT_TRUE(Parse(env, L"poolf[filtera]->volume", &key));
+	EXPECT_TRUE(key.target.element->pool_filter == &env.filters[L"filtera"]);
+
+	EXPECT_TRUE(Parse(env, L"poolf->match(ps-t0)->volume", &match));
+	EXPECT_TRUE(match.target.element->spec.pool_match);
+	EXPECT_TRUE(match.property == SoundProperty::VOLUME);
+	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestPoolTokensThatNameNoElement()
+{
+	RecordingParseEnvironment env;
+	AddPools(env);
+
+	for (const wchar_t *token : {L"poolfoo->volume", L"poolfoo[*]->volume", L"poolfoo[$a:$b]->volume", L"poolbar[$i]->volume",
+			L"poolfoo[$i]->pitch", L"poolfoo[$i]", L"$poolfoo[$i]->volume"}) {
+		ParsedSoundOperand parsed;
+
+		EXPECT_TRUE(!Parse(env, token, &parsed));
+	}
+
 	EXPECT_TRUE(env.warnings.empty());
 }
 
@@ -75,5 +152,9 @@ int main()
 	TestEveryPropertyName();
 	TestOwnNamespaceWinsOverTheGlobalSound();
 	TestRejectedTokens();
+	TestEveryPropertyOfAnIndexedElement();
+	TestAStaticIndexIsReadNotAssigned();
+	TestElementsOfAFilterPool();
+	TestPoolTokensThatNameNoElement();
 	return 0;
 }

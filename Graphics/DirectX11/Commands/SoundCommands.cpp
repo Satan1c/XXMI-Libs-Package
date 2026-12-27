@@ -21,15 +21,33 @@ namespace {
 
 using xxmi::SoundProperty;
 
-// Loads the sound of a line that names it, so that its first play does not have to wait.
-SoundEngine::SoundSection *load_named_sound(xxmi::BackendObject *object)
-{
-	auto *sound = static_cast<SoundEngine::SoundSection *>(object);
+// The one place that turns the target of a line into a sound: the section it names, or what its pool element holds.
+class SoundTarget {
+public:
+	explicit SoundTarget(xxmi::ParsedSoundTarget &&parsed) : named(static_cast<SoundEngine::SoundSection *>(parsed.sound))
+	{
+		// Loaded with the config, so that the first play does not have to wait.
+		if (named)
+			named->Preload();
+		else
+			element.Adopt(std::move(*parsed.element));
+	}
 
-	sound->Preload();
+	// Null when the element holds no sound. Only an element needs the state.
+	SoundEngine::SoundSection *Resolve(xxmi::ExecutionContext *context)
+	{
+		if (named)
+			return named;
 
-	return sound;
-}
+		return static_cast<SoundEngine::SoundSection *>(element.GetPoolSound(&as_d3d11_state(*context)));
+	}
+
+	bool NamesSection() const { return named; }
+
+private:
+	SoundEngine::SoundSection *named;
+	ResourceCopyTarget element;
+};
 
 // A sound that overlaps has no voice of its own to ask,
 // so it can say that it is playing but not where it is.
@@ -57,17 +75,22 @@ float read_sound_property(SoundEngine::SoundSection *sound, const SoundProperty 
 	return 0;
 }
 
-// Reads the engine under its own lock, so it needs no command list state.
+// Reads the engine under its own lock, so a named sound needs no command list state.
 class SoundOperand final : public xxmi::OperandNode {
 public:
-	SoundOperand(SoundEngine::SoundSection *sound, const SoundProperty property) : sound(sound), property(property) {}
+	explicit SoundOperand(xxmi::ParsedSoundOperand &&parsed) : target(std::move(parsed.target)), property(parsed.property) {}
 
-	float evaluate(xxmi::ExecutionContext *) override { return read_sound_property(sound, property); }
+	float evaluate(xxmi::ExecutionContext *context) override
+	{
+		SoundEngine::SoundSection *sound = target.Resolve(context);
 
-	bool allowed_outside_command_list() const override { return true; }
+		return sound ? read_sound_property(sound, property) : 0.0f;
+	}
+
+	bool allowed_outside_command_list() const override { return target.NamesSection(); }
 
 private:
-	SoundEngine::SoundSection *sound;
+	SoundTarget target;
 	SoundProperty property;
 };
 
@@ -77,10 +100,10 @@ std::shared_ptr<xxmi::OperandNode> ResolveSoundOperand(const std::wstring &token
 {
 	xxmi::ParsedSoundOperand parsed;
 
-	if (!xxmi::ParseSoundOperand(xxmi::d3d11::GetD3D11ParseEnvironment(), token, context.ini_namespace, &parsed))
+	if (!xxmi::ParseSoundOperand(xxmi::d3d11::GetD3D11ParseEnvironment(), token, context.ini_namespace, context.scope, &parsed))
 		return nullptr;
 
-	return std::make_shared<SoundOperand>(load_named_sound(parsed.sound), parsed.property);
+	return std::make_shared<SoundOperand>(std::move(parsed));
 }
 
 // A [Sound*] with overlap starts a voice of its own each time;
@@ -89,53 +112,55 @@ std::shared_ptr<xxmi::OperandNode> ResolveSoundOperand(const std::wstring &token
 // and it takes the engine's lock inside SoundSection::Play() on whichever thread runs the list.
 class PlaySoundCommand : public CommandListCommand {
 public:
-	SoundEngine::SoundSection *sound = nullptr;
-	// Empty unless the line gave a start offset:
-	std::unique_ptr<xxmi::Expression> start_ms = nullptr;
+	explicit PlaySoundCommand(xxmi::PlaySoundSpec &&spec) : target(std::move(spec.target)), start_ms(std::move(spec.start_ms)) {}
 
 	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	SoundTarget target;
+	// Empty unless the line gave a start offset:
+	std::unique_ptr<xxmi::Expression> start_ms;
 };
 
 void PlaySoundCommand::run(xxmi::ExecutionContext &context)
 {
 	context.ScriptLog((ini_line + L"\n").c_str());
 
+	SoundEngine::SoundSection *sound = target.Resolve(&context);
+	if (!sound)
+		return;
+
 	sound->Play(start_ms ? static_cast<double>(start_ms->evaluate(context)) : 0.0);
 }
 
 std::unique_ptr<xxmi::ScriptCommand> MakePlaySoundCommand(xxmi::PlaySoundSpec &&spec)
 {
-	auto operation = std::make_unique<PlaySoundCommand>();
-
-	operation->sound = load_named_sound(spec.sound);
-	operation->start_ms = std::move(spec.start_ms);
-
-	return operation;
+	return std::make_unique<PlaySoundCommand>(std::move(spec));
 }
 
-// Nothing to stop on a section that overlaps, since each of its plays belongs to the engine.
+// A section that overlaps only drops the plays that wait for its file: each one that has started belongs to the engine.
 // Like play, it takes the engine's lock inside SoundSection::Stop() on whichever thread runs the list.
 class StopSoundCommand : public CommandListCommand {
 public:
-	SoundEngine::SoundSection *sound = nullptr;
+	explicit StopSoundCommand(xxmi::StopSoundSpec &&spec) : target(std::move(spec.target)) {}
 
 	void run(xxmi::ExecutionContext &context) override;
+
+private:
+	SoundTarget target;
 };
 
 void StopSoundCommand::run(xxmi::ExecutionContext &context)
 {
 	context.ScriptLog((ini_line + L"\n").c_str());
 
-	sound->Stop();
+	if (SoundEngine::SoundSection *sound = target.Resolve(&context))
+		sound->Stop();
 }
 
 std::unique_ptr<xxmi::ScriptCommand> MakeStopSoundCommand(xxmi::StopSoundSpec &&spec)
 {
-	auto operation = std::make_unique<StopSoundCommand>();
-
-	operation->sound = load_named_sound(spec.sound);
-
-	return operation;
+	return std::make_unique<StopSoundCommand>(std::move(spec));
 }
 
 // Only the properties that SettableSoundRange gives a range reach the parser's factory call.
@@ -150,14 +175,21 @@ static void write_sound_property(SoundEngine::SoundSection *sound, const SoundPr
 // Like play, it takes the engine's lock inside the section on whichever thread runs the list.
 class SetSoundPropertyCommand : public CommandListCommand {
 public:
-	SoundEngine::SoundSection *sound = nullptr;
-	SoundProperty property = SoundProperty::INVALID;
-	xxmi::core::SoundRange range = {};
-	std::unique_ptr<xxmi::Expression> value;
+	explicit SetSoundPropertyCommand(xxmi::SetSoundPropertySpec &&spec) :
+		target(std::move(spec.target)),
+		property(spec.property),
+		range(xxmi::SettableSoundRange(spec.property).value()),
+		value(std::move(spec.value))
+	{
+	}
 
 	void run(xxmi::ExecutionContext &context) override;
 
 private:
+	SoundTarget target;
+	SoundProperty property;
+	xxmi::core::SoundRange range;
+	std::unique_ptr<xxmi::Expression> value;
 	std::atomic<bool> rejection_logged = false;
 
 	void LogRejectionOnce(float wanted, float used);
@@ -166,6 +198,10 @@ private:
 void SetSoundPropertyCommand::run(xxmi::ExecutionContext &context)
 {
 	context.ScriptLog((ini_line + L"\n").c_str());
+
+	SoundEngine::SoundSection *sound = target.Resolve(&context);
+	if (!sound)
+		return;
 
 	const float wanted = value->evaluate(context);
 	const xxmi::core::ClampedSoundValue result = xxmi::core::clamp_sound_value(
@@ -188,12 +224,5 @@ void SetSoundPropertyCommand::LogRejectionOnce(const float wanted, const float u
 
 std::unique_ptr<xxmi::ScriptCommand> MakeSetSoundPropertyCommand(xxmi::SetSoundPropertySpec &&spec)
 {
-	auto operation = std::make_unique<SetSoundPropertyCommand>();
-
-	operation->sound = load_named_sound(spec.sound);
-	operation->property = spec.property;
-	operation->range = xxmi::SettableSoundRange(spec.property).value();
-	operation->value = std::move(spec.value);
-
-	return operation;
+	return std::make_unique<SetSoundPropertyCommand>(std::move(spec));
 }

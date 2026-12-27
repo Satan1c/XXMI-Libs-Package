@@ -291,19 +291,19 @@ namespace xxmi {
 
 // "play = SoundFoo" or "play = SoundFoo, <expression>": the sound is the backend's own object.
 struct PlaySoundSpec {
-	BackendObject *sound = nullptr;
+	ParsedSoundTarget target;
 	// Empty unless the line gave a start offset in milliseconds.
 	std::unique_ptr<Expression> start_ms;
 };
 
 // "stop = SoundFoo"
 struct StopSoundSpec {
-	BackendObject *sound = nullptr;
+	ParsedSoundTarget target;
 };
 
 // "SoundFoo->volume = <expression>", for a property that SettableSoundRange gives a range.
 struct SetSoundPropertySpec {
-	BackendObject *sound = nullptr;
+	ParsedSoundTarget target;
 	SoundProperty property = SoundProperty::INVALID;
 	std::unique_ptr<Expression> value;
 };
