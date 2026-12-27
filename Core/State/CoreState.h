@@ -49,6 +49,10 @@ struct ConfigState
 	bool gSkipEarlyIncludesLoad = true;
 	int gFallbackScreenWidth = 0;
 	int gFallbackScreenHeight = 0;
+
+	// The first load can skip the includes, which leaves user_config empty:
+	// the root ini's namespace is empty too, and must not pass for the user config.
+	bool IsUserConfig(const std::wstring &ini_namespace) const { return !user_config.empty() && ini_namespace == user_config; }
 };
 
 enum class FrameAnalysisOptions {

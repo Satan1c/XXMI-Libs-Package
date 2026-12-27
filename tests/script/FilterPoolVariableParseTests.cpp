@@ -483,6 +483,19 @@ static void TestUserConfigValueIsUnknown()
 	EXPECT_EQ(unknown_variables[L"$poolf[0]"], 3.0f);
 }
 
+// The first load can run before the user config is known, and the root ini has no namespace either.
+static void TestRootIniIsNotAnUnknownUserConfig()
+{
+	Fixture f;
+	state.config.user_config.clear();
+	unknown_variables.clear();
+
+	EXPECT_FALSE(f.Assign(L"$poolf", L"40", L""));
+	EXPECT_TRUE(f.Warned(L"PoolF"));
+	EXPECT_TRUE(f.factory.pool_variable_operations.empty());
+	EXPECT_TRUE(unknown_variables.empty());
+}
+
 int main()
 {
 	TestWrite();
@@ -513,5 +526,6 @@ int main()
 	TestOtherPoolTypes();
 	TestKindsDoNotMix();
 	TestUserConfigValueIsUnknown();
+	TestRootIniIsNotAnUnknownUserConfig();
 	return 0;
 }

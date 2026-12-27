@@ -236,6 +236,24 @@ static void TestUserConfigRemembersWhatIsNoLongerPersistent()
 	core_state().config.user_config = saved_user_config;
 }
 
+// The first load can run before the user config is known, and the root ini has no namespace either.
+static void TestRootIniIsNotAnUnknownUserConfig()
+{
+	RecordingParseEnvironment env;
+	Lists lists;
+	const std::wstring saved_user_config = core_state().config.user_config;
+	DeclareGlobal(L"$rootglobal");
+	core_state().config.user_config.clear();
+
+	EXPECT_TRUE(ParseVariable(env, lists, L"$rootglobal", L"2.5", nullptr, L""));
+	EXPECT_EQ(lists.pre.commands.size(), 1u);
+	EXPECT_TRUE(!ParseVariable(env, lists, L"$rootmissing", L"1.5", nullptr, L""));
+	EXPECT_TRUE(!unknown_variables.contains(L"$rootglobal"));
+	EXPECT_TRUE(!unknown_variables.contains(L"$rootmissing"));
+
+	core_state().config.user_config = saved_user_config;
+}
+
 static void TestIniParamOverrideReservesItsSlot()
 {
 	RecordingParseEnvironment env;
@@ -586,6 +604,7 @@ int main()
 	TestIllegalLocalNamesWarn();
 	TestLocalMaskingAGlobalIsOnlyANotice();
 	TestUserConfigRemembersWhatIsNoLongerPersistent();
+	TestRootIniIsNotAnUnknownUserConfig();
 	TestIniParamOverrideReservesItsSlot();
 	TestIniParamOverrideRejectsOtherKeys();
 	TestIndexedIniParamWarnsOnABadKey();

@@ -279,7 +279,7 @@ bool CanTakeFromFilterPool(const DirectiveLine &line, const ParsedResourceTarget
 bool CanAssignToPool(const DirectiveLine &line, const ParsedResourceTarget &dst)
 {
 	if (!line.environment.PoolIsFilterIndexed(*dst.pool) || line.value == L"null"
-			|| *line.ini_namespace == core_state().config.user_config)
+			|| core_state().config.IsUserConfig(*line.ini_namespace))
 		return true;
 
 	return WarnOnLine(line, { FilterPoolAdvice(line.environment.PoolName(*dst.pool), FilterPoolUse::WRITE) });
