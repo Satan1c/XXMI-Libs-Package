@@ -14,11 +14,15 @@ uint8_t silent_byte(const SoundStreamFormat &format)
 }
 
 SilentStart::SilentStart(const double start_ms, const SoundStreamFormat &format) :
-	frames(static_cast<uint64_t>(-start_ms * format.sample_rate / 1000.0)),
-	bytes(static_cast<size_t>(frames) * format.BytesPerFrame())
+	format(format),
+	chunk(static_cast<size_t>(format.sample_rate) * format.BytesPerFrame(), silent_byte(format))
 {
-	const size_t second_bytes = static_cast<size_t>(format.sample_rate) * format.BytesPerFrame();
-	chunk.assign(std::min(bytes, second_bytes), silent_byte(format));
+	Restart(start_ms);
+}
+
+void SilentStart::Restart(const double start_ms)
+{
+	frames = static_cast<uint64_t>(-start_ms * format.sample_rate / 1000.0);
 }
 
 uint64_t SilentStart::Frames() const
@@ -26,12 +30,12 @@ uint64_t SilentStart::Frames() const
 	return frames;
 }
 
-void SilentStart::SubmitTo(SoundVoice &voice) const
+void SilentStart::Submit(const std::function<void(const uint8_t *samples, size_t bytes)> &submit) const
 {
-	for (size_t left = bytes; left;) {
+	for (size_t left = static_cast<size_t>(frames) * format.BytesPerFrame(); left;) {
 		const size_t count = std::min(left, chunk.size());
 
-		voice.Submit(chunk.data(), count);
+		submit(chunk.data(), count);
 		left -= count;
 	}
 }

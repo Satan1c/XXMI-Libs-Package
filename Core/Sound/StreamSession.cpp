@@ -185,7 +185,7 @@ void StreamSession::StartSilence(const StreamHost &host)
 	std::unique_ptr<SoundVoice> silent_voice = play.create_voice(play.format);
 
 	silence.emplace(start_ms, play.format);
-	silence->SubmitTo(*silent_voice);
+	silence->Submit([&silent_voice](const uint8_t *samples, const size_t bytes) { silent_voice->Submit(samples, bytes); });
 	StartVoice(std::move(silent_voice), start_ms, play.format.sample_rate);
 }
 

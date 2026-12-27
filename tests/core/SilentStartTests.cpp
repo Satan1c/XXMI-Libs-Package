@@ -307,6 +307,33 @@ static void test_silence_in_8_bit_is_the_middle_of_its_range()
 	EXPECT_TRUE(player.voice->heard == join({silent_frames(1500, four_silent_channels), frame_range(0, 100)}));
 }
 
+static size_t silent_bytes(const SilentStart &silence, const uint8_t **samples)
+{
+	size_t total = 0;
+
+	silence.Submit([&](const uint8_t *chunk, const size_t bytes) {
+		*samples = chunk;
+		total += bytes;
+	});
+
+	return total;
+}
+
+static void test_a_restart_changes_the_length_and_not_the_samples()
+{
+	const SoundStreamFormat format = {.sample_rate = 1000, .channels = 2, .bits_per_sample = 16, .is_float = false};
+	const uint8_t *before = nullptr;
+	const uint8_t *after = nullptr;
+	SilentStart silence(-100.0, format);
+
+	EXPECT_EQ(silent_bytes(silence, &before), size_t{100 * 4});
+
+	silence.Restart(-2500.0);
+	EXPECT_EQ(silence.Frames(), uint64_t{2500});
+	EXPECT_EQ(silent_bytes(silence, &after), size_t{2500 * 4});
+	EXPECT_TRUE(before == after);
+}
+
 static void test_a_start_that_is_not_below_zero_has_no_silence()
 {
 	for (const double start_ms : {-0.0, std::numeric_limits<double>::quiet_NaN(), infinity}) {
@@ -342,6 +369,7 @@ int main()
 	test_a_short_sound_finishes_after_its_last_frame();
 	test_the_silence_is_limited();
 	test_silence_in_8_bit_is_the_middle_of_its_range();
+	test_a_restart_changes_the_length_and_not_the_samples();
 	test_a_start_that_is_not_below_zero_has_no_silence();
 
 	return 0;

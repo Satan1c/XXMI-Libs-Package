@@ -2,9 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <vector>
 #include "Core/Sound/SoundStream.h"
-#include "Core/Sound/SoundVoice.h"
 
 namespace xxmi::core {
 
@@ -19,15 +19,18 @@ public:
 	// start_ms is negative, and no further from 0 than max_silence_ms.
 	SilentStart(double start_ms, const SoundStreamFormat &format);
 
+	// For the next play on the same voice, which may still read the samples: they stay as they are.
+	void Restart(double start_ms);
+
 	// Rounded down, so the silence is never longer than asked.
 	[[nodiscard]] uint64_t Frames() const;
 
-	// Queues all of it, as one chunk of up to a second over and over.
-	void SubmitTo(SoundVoice &voice) const;
+	// Hands out all of it, as one chunk of up to a second over and over.
+	void Submit(const std::function<void(const uint8_t *samples, size_t bytes)> &submit) const;
 
 private:
+	SoundStreamFormat format;
 	uint64_t frames;
-	size_t bytes;
 	std::vector<uint8_t> chunk;
 };
 

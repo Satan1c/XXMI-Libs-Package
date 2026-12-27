@@ -21,6 +21,7 @@ namespace SoundEngine {
 
 	// Any thread.
 	void log_stream_failure(const std::wstring &sound_name, const std::wstring &path, const char *reason);
+	void log_silence_cut(const std::wstring &sound_name, double start_ms);
 
 	// Any thread. After a reload a sound that still fails is worth a new warning.
 	void forget_reported_failures();

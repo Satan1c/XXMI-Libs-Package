@@ -2,7 +2,9 @@
 
 #include <string>
 #include <memory>
+#include <optional>
 #include <Audio.h>
+#include "Core/Sound/SilentStart.h"
 #include "Core/Sound/Sound.h"
 #include "Core/Sound/SoundLoader.h"
 #include "Core/Sound/SoundStatus.h"
@@ -82,6 +84,8 @@ namespace SoundEngine {
 
 		// start_ms is where in the sound to begin,
 		// which is what `play = SoundFoo, 500` asks for.
+		// A negative one, down to -max_silence_ms, plays that much silence first:
+		// only a wav that stores its samples compressed has to do without.
 		// A looping track plays the first pass from there,
 		// and then repeats the file's own loop region,
 		// or the whole sound if it has none or the offset is past it.
@@ -112,8 +116,11 @@ namespace SoundEngine {
 		// so a position is measured from where the last Start() began:
 		uint64_t samples_at_start = 0;
 		double start_ms = 0.0;
+		// Made by the first play with a negative start, and kept until the voice is gone.
+		std::optional<xxmi::core::SilentStart> silence;
 		bool started = false;
 
+		bool QueueSilence(const WAVEFORMATEX &format);
 		bool Live() const;
 		void DropStale();
 	};

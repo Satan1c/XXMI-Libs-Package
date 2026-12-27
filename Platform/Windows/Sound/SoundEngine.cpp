@@ -498,13 +498,18 @@ namespace SoundEngine {
 		return sound;
 	}
 
-	void SoundSection::Play(const double start_ms)
+	void SoundSection::Play(double start_ms)
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
 		if (streamed) {
 			start_failed = !StartStream(start_ms);
 			return;
+		}
+
+		if (start_ms < -xxmi::core::max_silence_ms && !overlap) {
+			log_silence_cut(name, start_ms);
+			start_ms = -xxmi::core::max_silence_ms;
 		}
 
 		if (Sound *loaded = Loaded())
@@ -723,6 +728,22 @@ namespace SoundEngine {
 			engine->DestroyVoice(voice);
 	}
 
+	static DWORD sample_format_tag(const WAVEFORMATEX &format)
+	{
+		if (format.wFormatTag != WAVE_FORMAT_EXTENSIBLE)
+			return format.wFormatTag;
+
+		return reinterpret_cast<const WAVEFORMATEXTENSIBLE &>(format).SubFormat.Data1;
+	}
+
+	// The bytes of compressed samples cannot be filled in as silence.
+	static bool can_start_behind_silence(const WAVEFORMATEX &format)
+	{
+		const DWORD tag = sample_format_tag(format);
+
+		return tag == WAVE_FORMAT_PCM || tag == WAVE_FORMAT_IEEE_FLOAT;
+	}
+
 	// Returns the offset the track starts at, which is 0 when it falls outside the sound.
 	static double apply_start_offset(XAUDIO2_BUFFER *buffer, Sound *sound, const uint32_t rate, const double start_ms)
 	{
@@ -760,13 +781,39 @@ namespace SoundEngine {
 		hr = voice->Start(0);
 		if (FAILED(hr)) {
 			LogInfo("Sound: cannot start the voice: 0x%08x\n", static_cast<unsigned>(hr));
-			// Stop() would not flush a voice that never started,
-			// and the queued buffer would play on the next Start():
-			voice->FlushSourceBuffers();
 			return false;
 		}
 
 		return true;
+	}
+
+	bool Track::QueueSilence(const WAVEFORMATEX &format)
+	{
+		if (silence)
+			silence->Restart(start_ms);
+		else
+			silence.emplace(start_ms, xxmi::core::SoundStreamFormat{
+				.sample_rate = format.nSamplesPerSec,
+				.channels = format.nChannels,
+				.bits_per_sample = format.wBitsPerSample,
+				.is_float = sample_format_tag(format) == WAVE_FORMAT_IEEE_FLOAT,
+			});
+
+		HRESULT hr = S_OK;
+
+		silence->Submit([this, &hr](const uint8_t *samples, const size_t bytes) {
+			XAUDIO2_BUFFER buffer = {};
+			buffer.AudioBytes = static_cast<UINT32>(bytes);
+			buffer.pAudioData = samples;
+
+			if (SUCCEEDED(hr))
+				hr = voice->SubmitSourceBuffer(&buffer);
+		});
+
+		if (FAILED(hr))
+			LogInfo("Sound: cannot queue the silence before the sound: 0x%08x\n", static_cast<unsigned>(hr));
+
+		return SUCCEEDED(hr);
 	}
 
 	bool Track::Start(Sound *sound, bool loop, float volume, float speed, double start_ms)
@@ -809,15 +856,21 @@ namespace SoundEngine {
 		buffer.LoopCount = loop ? XAUDIO2_LOOP_INFINITE : 0;
 
 		// Where in the sound to begin, in samples:
-		this->start_ms = apply_start_offset(&buffer, sound, rate, start_ms);
+		const bool behind_silence = start_ms < 0.0 && can_start_behind_silence(*sound->Format());
+		this->start_ms = behind_silence ? start_ms : apply_start_offset(&buffer, sound, rate, start_ms);
 
 		const xxmi::core::LoopRegion region = xxmi::core::usable_loop_region(
 				{.begin = buffer.LoopBegin, .length = buffer.LoopLength}, loop, buffer.PlayBegin, sound->Samples());
 		buffer.LoopBegin = region.begin;
 		buffer.LoopLength = region.length;
 
-		if (!submit_and_start(voice, &buffer, &wma, have_wma, volume, speed))
+		if ((behind_silence && !QueueSilence(*sound->Format()))
+				|| !submit_and_start(voice, &buffer, &wma, have_wma, volume, speed)) {
+			// Stop() would not flush a voice that never started,
+			// and the queued buffers would play on the next Start():
+			voice->FlushSourceBuffers();
 			return false;
+		}
 
 		started = true;
 		return true;
@@ -881,6 +934,10 @@ namespace SoundEngine {
 			return 0.0;
 
 		voice->GetState(&voice_state);
+
+		if (start_ms < 0.0)
+			return xxmi::core::silent_start_position_ms(start_ms, voice_state.SamplesPlayed - samples_at_start, silence->Frames(), rate);
+
 		return xxmi::core::track_position_ms(start_ms, voice_state.SamplesPlayed, samples_at_start, rate);
 	}
 }
