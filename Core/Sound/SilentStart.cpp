@@ -1,5 +1,6 @@
 #include "Core/Sound/SilentStart.h"
 #include <algorithm>
+#include <cassert>
 
 namespace xxmi::core {
 
@@ -42,6 +43,8 @@ void SilentStart::Submit(const std::function<void(const uint8_t *samples, size_t
 
 LoopedSilence SilentStart::Looped() const
 {
+	assert(frames > 0);
+
 	const uint64_t chunk_frames = format.sample_rate;
 	const uint64_t loop_count = (frames - 1) / chunk_frames;
 	const uint64_t play_frames = frames - loop_count * chunk_frames;

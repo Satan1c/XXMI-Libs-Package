@@ -37,7 +37,7 @@ public:
 	// Hands out all of it, as one chunk of up to a second over and over.
 	void Submit(const std::function<void(const uint8_t *samples, size_t bytes)> &submit) const;
 
-	// All of it, for a voice whose earlier plays may still be in its queue. Not for a silence without frames.
+	// All of it, for a voice whose earlier plays may still be in its queue.
 	[[nodiscard]] LoopedSilence Looped() const;
 
 private:
