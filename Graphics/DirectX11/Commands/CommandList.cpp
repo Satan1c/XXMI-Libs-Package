@@ -185,6 +185,8 @@ static void optimise_core_command(CommandListCommand *command, const xxmi::d3d11
 		optimise_command_list_expression(as_command_list_expression(*if_command->expression));
 	else if (const auto *pool_variable = dynamic_cast<PoolVariableOperation*>(command))
 		optimise_pool_variable_operation(*pool_variable);
+	else if (const auto *param_range = dynamic_cast<IniParamRangeCopy*>(command))
+		optimise_range_bounds(param_range->pools->src);
 }
 
 static void optimise_command(CommandListCommand *command, xxmi::d3d11::D3D11Device *device)

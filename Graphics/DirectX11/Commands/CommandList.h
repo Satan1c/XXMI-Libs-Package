@@ -1143,6 +1143,12 @@ public:
 	std::shared_ptr<PoolVariableTarget> target;
 };
 
+// Carries the source for the optimisation pass, like PoolVariableOperation.
+class IniParamRangeCopy : public xxmi::IniParamRangeCopy {
+public:
+	std::shared_ptr<PoolVariableTarget> pools;
+};
+
 class CommandPlaceholder : public D3D11ScriptCommand {
 public:
 	CommandPlaceholder() { keeps_binds = true; }

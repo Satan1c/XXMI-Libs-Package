@@ -239,11 +239,12 @@ static void TestUserConfigRemembersWhatIsNoLongerPersistent()
 static void TestIniParamOverrideReservesItsSlot()
 {
 	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
 	Lists lists;
 	const std::wstring val = L"$x * 2";
 	const int reserved_before = core_state().config.iniParamsReserved;
 
-	EXPECT_TRUE(ParseIniParamOverride(section, L"y3", &val, &lists.pre, &ini_namespace, env));
+	EXPECT_TRUE(ParseIniParamOverride(section, L"y3", &val, &lists.pre, &ini_namespace, env, factory));
 	EXPECT_EQ(lists.pre.commands.size(), 1u);
 
 	const auto &command = dynamic_cast<ParamOverride &>(*lists.pre.commands[0]);
@@ -255,20 +256,22 @@ static void TestIniParamOverrideReservesItsSlot()
 static void TestIniParamOverrideRejectsOtherKeys()
 {
 	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
 	Lists lists;
 	const std::wstring val = L"1";
 
-	EXPECT_TRUE(!ParseIniParamOverride(section, L"notaparam", &val, &lists.pre, &ini_namespace, env));
+	EXPECT_TRUE(!ParseIniParamOverride(section, L"notaparam", &val, &lists.pre, &ini_namespace, env, factory));
 	EXPECT_TRUE(lists.pre.commands.empty());
 }
 
 static void TestIndexedIniParamWarnsOnABadKey()
 {
 	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
 	Lists lists;
 	const std::wstring val = L"1";
 
-	EXPECT_TRUE(!ParseIniParamOverride(section, L"param[]", &val, &lists.pre, &ini_namespace, env));
+	EXPECT_TRUE(!ParseIniParamOverride(section, L"param[]", &val, &lists.pre, &ini_namespace, env, factory));
 	EXPECT_EQ(env.warnings.size(), 1u);
 	EXPECT_TRUE(env.warnings[0].message == L"Empty IniParam index: param[]\n - [CommandListTest] @ [mod]\n");
 	EXPECT_TRUE(!env.warnings[0].monospace);

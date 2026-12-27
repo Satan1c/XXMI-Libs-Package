@@ -85,7 +85,7 @@ bool HasPoolIndexRange(std::wstring_view token);
 bool IsPoolIndexRange(std::wstring_view text);
 
 inline constexpr const wchar_t *POOL_VARIABLE_RANGE_ERROR =
-	L"A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: ";
+	L"A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]`, `param[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: ";
 
 }
 

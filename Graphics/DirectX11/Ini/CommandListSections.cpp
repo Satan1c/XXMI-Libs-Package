@@ -61,7 +61,8 @@ bool ParseCommandListLine(const wchar_t *ini_section,
 					line.explicit_destination, line.pre, line.post, line.name_space);
 		},
 		[](const IniCommandLine &line) {
-			return xxmi::ParseIniParamOverride(line.section, line.key, line.value, line.destination, line.name_space, *line.environment);
+			return xxmi::ParseIniParamOverride(line.section, line.key, line.value, line.destination, line.name_space,
+					*line.environment, *line.factory);
 		},
 		// An invalid indexed key is already reported.
 		[](const IniCommandLine &line) {

@@ -214,6 +214,11 @@ static xxmi::PoolVariableRange pool_variable_range(const std::shared_ptr<PoolVar
 	return range;
 }
 
+static void warn_pool_range(const std::wstring &text)
+{
+	LogOverlayW(LOG_WARNING, L"%ls", text.c_str());
+}
+
 static void wire_pool_variable_range(xxmi::PoolVariableOperation& portable, const std::shared_ptr<PoolVariableTarget>& target,
 		const bool copy)
 {
@@ -228,9 +233,7 @@ static void wire_pool_variable_range(xxmi::PoolVariableOperation& portable, cons
 	portable.locate_ring = [target](const int src_first, const int dst_first, xxmi::core::PoolRingPositions *ring) {
 		return locate_pool_ring(target->dst, target->src, src_first, dst_first, ring);
 	};
-	portable.warn = [](const std::wstring &text) {
-		LogOverlayW(LOG_WARNING, L"%ls", text.c_str());
-	};
+	portable.warn = warn_pool_range;
 }
 
 // Resolved links, not views: storing an entry loads no file.
@@ -329,6 +332,23 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 	operation->expression = std::move(spec.expression);
 	operation->target = target;
 	wire_pool_variable_operation(*operation, target);
+
+	return operation;
+}
+
+std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreateIniParamRangeCopy(xxmi::IniParamRangeCopySpec &&spec)
+{
+	const auto pools = std::make_shared<PoolVariableTarget>();
+	pools->src.Adopt(std::move(spec.src));
+
+	auto operation = std::make_unique<::IniParamRangeCopy>();
+	operation->target = std::move(spec.target);
+	operation->source = pool_variable_range(pools, &PoolVariableTarget::src, false);
+	operation->pools = pools;
+	operation->enter_command = flush_pending_binds_action;
+	operation->warn = warn_pool_range;
+	operation->analyse_frame = []() { return G->analysis.analyse_frame; };
+	operation->format_value = xxmi::FormatLogFloat;
 
 	return operation;
 }

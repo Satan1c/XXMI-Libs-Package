@@ -20,6 +20,7 @@ public:
 
 	std::vector<xxmi::PoolCopySpec> pool_copies;
 	std::vector<xxmi::PoolVariableSpec> pool_variable_operations;
+	std::vector<xxmi::IniParamRangeCopySpec> ini_param_range_copies;
 	std::vector<xxmi::PoolBindingSpec> pool_bindings;
 	std::vector<xxmi::FilterPoolStoreSpec> filter_pool_stores;
 
@@ -70,6 +71,12 @@ public:
 	std::unique_ptr<xxmi::ScriptCommand> CreatePoolVariableOperation(xxmi::PoolVariableSpec &&spec) override
 	{
 		pool_variable_operations.push_back(std::move(spec));
+		return std::make_unique<NoopCommand>();
+	}
+
+	std::unique_ptr<xxmi::ScriptCommand> CreateIniParamRangeCopy(xxmi::IniParamRangeCopySpec &&spec) override
+	{
+		ini_param_range_copies.push_back(std::move(spec));
 		return std::make_unique<NoopCommand>();
 	}
 
