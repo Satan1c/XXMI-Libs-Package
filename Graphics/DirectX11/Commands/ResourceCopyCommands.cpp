@@ -31,6 +31,22 @@ static bool names_pool_element(const ResourceCopyTarget &target)
 	return target.custom_resource_pool && !target.IsRange() && target.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE;
 }
 
+// An element is assigned as if it had been named directly,
+// through a local target rather than `dst` rewritten for the duration:
+// `dst` belongs to the command and is shared by every context running it.
+// A bare target is enough:
+// a custom resource destination is only asked for its type and its element,
+// and caches the resource and view on the element itself,
+// so none of the expressions `dst` owns (and cannot copy) apply.
+static ResourceCopyTarget target_of_element(CustomResource *element)
+{
+	ResourceCopyTarget target;
+	target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
+	target.SetCustomResource(element);
+
+	return target;
+}
+
 static void SetViewportFromResource(const CommandListState *state, ID3D11Resource *resource)
 {
 	D3D11_RESOURCE_DIMENSION dimension;
@@ -574,22 +590,25 @@ void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const Re
 {
 	CustomResourcePool* custom_resource_pool = dst.custom_resource_pool;
 
-	// Each element is copied to as if it had been named directly,
-	// through a local target rather than `dst` rewritten for the duration:
-	// `dst` belongs to the command and is shared by every context running it.
-	// A bare target is enough:
-	// a custom resource destination is only asked for its type and its element,
-	// and caches the resource and view on the element itself,
-	// so none of the expressions `dst` owns (and cannot copy) apply.
-	ResourceCopyTarget element_target;
-	element_target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
-
 	for (size_t slot_index = 0; slot_index < custom_resource_pool->GetPoolSize(); ++slot_index)
 	{
 		// Force ring index usage to directly get custom resources from pool slots.
-		element_target.SetCustomResource(custom_resource_pool->GetResource(static_cast<float>(slot_index), false, true, true));
+		ResourceCopyTarget element_target = target_of_element(custom_resource_pool->GetResource(static_cast<float>(slot_index), false, true, true));
 		CopyResourceToTarget(state, element_target, src_info);
 	}
+}
+
+// Resolves the element once: PoolFoo[random(4)] names another one each time it is evaluated.
+void ResourceCopyOperation::ClearPoolElement(CommandListState* state)
+{
+	CustomResource* element = dst.GetCustomResource(state, true);
+
+	// Without element_type_switch_reset, assigning a resource leaves the sound.
+	if (sound_of_element(element))
+		element->pool->SetSound(static_cast<float>(element->pool_index), true, nullptr);
+
+	ResourceCopyTarget element_target = target_of_element(element);
+	SetOrDeferResource(state, element_target, ResourceCopyInfo());
 }
 
 void ResourceCopyOperation::WarnNothingToCopy(CommandListState* state)
@@ -676,9 +695,10 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 
 	if (src.spec.type == ResourceCopyTargetType::EMPTY) {
 		if (names_pool_element(dst))
-			dst.SetPoolSound(state, nullptr);
+			ClearPoolElement(state);
+		else
+			SetOrDeferResource(state, dst, ResourceCopyInfo());
 
-		SetOrDeferResource(state, dst, ResourceCopyInfo());
 		return;
 	}
 

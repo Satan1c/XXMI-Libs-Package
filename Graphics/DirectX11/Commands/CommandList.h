@@ -1001,6 +1001,7 @@ private:
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const;
 	bool LinkSound(CommandListState* state, xxmi::BackendObject* sound);
+	void ClearPoolElement(CommandListState* state);
 	void WarnNothingToCopy(CommandListState* state);
 	void WarnReadOnlyThis(const CommandListState* state) const;
 
