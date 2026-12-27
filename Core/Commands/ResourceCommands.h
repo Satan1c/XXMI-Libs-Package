@@ -419,7 +419,7 @@ private:
 			*user_config_dirty = true;
 	}
 
-	// The right hand side runs before the target is read, as in 1.4.6:
+	// The index and the right hand side run before the target is read:
 	// both may allocate pool slots for new keys, so the order decides which key evicts which.
 	void ApplyCompoundOperator(ExecutionContext &context, const bool analyse) const
 	{
