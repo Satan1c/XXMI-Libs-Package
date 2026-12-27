@@ -636,6 +636,19 @@ void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, Resource
 	deferred->assigned = true;
 }
 
+// Only pool elements take a sound. A sound has no resource to copy, so every copy option links it.
+bool ResourceCopyOperation::LinkSound(CommandListState* state, xxmi::BackendObject* sound)
+{
+	if (!sound)
+		return false;
+
+	COMMAND_LIST_LOG(state, "  linking the sound of the source\n");
+	dst.SetPoolSound(state, sound);
+	invalidate_resolved_resources(state);
+
+	return true;
+}
+
 // Only the destinations that merely record a binding or fill a resource can leave the binds pending.
 // Any other one may bind an output over a resource a pending view reads, or change the viewport.
 void ResourceCopyOperation::finalise()
@@ -662,12 +675,21 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
 	if (src.spec.type == ResourceCopyTargetType::EMPTY) {
+		if (names_pool_element(dst))
+			dst.SetPoolSound(state, nullptr);
+
 		SetOrDeferResource(state, dst, ResourceCopyInfo());
 		return;
 	}
 
+	const bool takes_sounds = names_pool_element(dst) || dst.spec.type == ResourceCopyTargetType::POOL;
+
 	// Matched once: the entry is what gets loaded, bound and referenced, as if it had been named on the right side.
-	CustomResource* matched = src.spec.pool_match ? src.GetCustomResource(state) : nullptr;
+	const xxmi::core::FilterPoolEntry* entry = src.spec.pool_match ? src.MatchPoolEntry(state) : nullptr;
+	if (takes_sounds && LinkSound(state, static_cast<xxmi::BackendObject*>(xxmi::core::FilterPoolEntries::SoundToRead(entry))))
+		return;
+
+	CustomResource* matched = static_cast<CustomResource*>(xxmi::core::FilterPoolEntries::ResourceToRead(entry));
 	if (src.spec.pool_match && !matched) {
 		COMMAND_LIST_LOG(state, "  no resource matched, nothing assigned\n");
 		return;
@@ -682,6 +704,9 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 
 	const bool named = names_pool_element(src);
 	CustomResource *named_element = src.spec.pool_match ? matched : (named ? src.GetCustomResource(state) : nullptr);
+
+	if (takes_sounds && LinkSound(state, sound_of_element(named_element)))
+		return;
 
 	// A named element that resolved to null is a null source, as GetResource would find it:
 	// asking it again would evaluate the index a second time.

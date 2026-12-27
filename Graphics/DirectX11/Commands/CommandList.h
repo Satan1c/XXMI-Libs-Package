@@ -448,6 +448,7 @@ struct PoolElement
 		None,
 		Resource,
 		Variable,
+		Sound,
 		Mixed,
 	};
 
@@ -461,6 +462,7 @@ struct PoolElement
 	Type type = Type::None;
 	CustomResource* resource = nullptr;      // Lifetime managed by global resource registry `customResources`.
 	CommandListVariable* variable = nullptr; // Lifetime managed by global variable registry `command_list_globals`.
+	xxmi::BackendObject* sound = nullptr;    // Lifetime managed by the sound engine.
 	bool template_data_dropped = false;      // Set by `PoolFoo[*] = null`, for a resource that is created after it.
 };
 
@@ -481,7 +483,7 @@ public:
 	CustomResource* resource_template = nullptr;
 	std::unique_ptr<CommandListVariable> variable_template;
 
-	// Filter index type: resources (CustomResource) and variables, picked by the filter (ResourceFilter) that matches a resource.
+	// Filter index type: resources (CustomResource), variables and sounds, picked by the filter (ResourceFilter) that matches a resource.
 	// Storing a resource loads nothing; its file is loaded when the resource a match returns is bound.
 	xxmi::core::FilterPoolEntries filter_entries;
 
@@ -492,6 +494,11 @@ public:
 	CustomResource* GetResource(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	CommandListVariable* GetVariable(float id, bool template_lookup, bool use_ring_index, bool is_assignment);
 	bool SnapshotVariableValues(std::vector<float>& values);
+
+	// Null when the element does not exist or holds no sound.
+	xxmi::BackendObject* GetSound(float id);
+	xxmi::BackendObject* SoundAt(int pool_index) const;
+	void SetSound(float id, bool use_ring_index, xxmi::BackendObject* sound);
 
 	// Elements of a static pool are looked up once, while parsing, which is no update of the element.
 	// Each run then reports its access through RecordStaticAccess:
@@ -820,6 +827,8 @@ public:
 	CommandListVariable* GetPoolVariable(CommandListState* state, bool is_assignment = false);
 	float ReadPoolVariable(CommandListState* state);
 	void WritePoolVariable(CommandListState* state, float value);
+	xxmi::BackendObject* GetPoolSound(CommandListState* state);
+	void SetPoolSound(CommandListState* state, xxmi::BackendObject* sound);
 	ResourceFilter* GetSlotFilter() const { return slot_filter ? slot_filter->ResolveFilter() : nullptr; };
 
 	// What the target holds right now, with the layout it is bound with filled into info.
@@ -881,6 +890,7 @@ private:
 	bool FollowsPoolReference() const;
 
 	CustomResource* MatchPoolResource(CommandListState* state);
+	float PoolElementId(CommandListState* state) const;
 
 	CustomResource* static_custom_resource = nullptr;  // Read access should go via GetCustomResource
 	CommandListVariable* static_pool_variable = nullptr;
@@ -988,6 +998,7 @@ private:
 	void ReferenceSource(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo* src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void BindCopyResult(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& src_info, const ResourceCopyCache& cache, ResourceCopyInfo* dst_info);
 	void SetOrDeferResource(CommandListState* state, ResourceCopyTarget& dst_target, const ResourceCopyInfo& binding) const;
+	bool LinkSound(CommandListState* state, xxmi::BackendObject* sound);
 	void WarnNothingToCopy(CommandListState* state);
 	void WarnReadOnlyThis(const CommandListState* state) const;
 

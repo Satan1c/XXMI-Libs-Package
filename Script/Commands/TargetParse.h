@@ -49,6 +49,9 @@ struct ParsedSoundOperand {
 	SoundProperty property = SoundProperty::INVALID;
 };
 
+// The [Sound*] section of that name, preferring one of the ini's own namespace, or null.
+BackendObject *FindSoundByName(ParseEnvironment &environment, const std::wstring &name, const std::wstring *ini_namespace);
+
 // `SoundFoo->position`: the sound the name finds, preferring one of the ini's own namespace, and the property it is asked for.
 bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token, const std::wstring *ini_namespace,
 		ParsedSoundOperand *out);

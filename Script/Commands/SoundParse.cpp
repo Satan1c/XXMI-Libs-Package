@@ -9,13 +9,18 @@ using std::wstring;
 
 namespace xxmi {
 
+BackendObject *FindSoundByName(ParseEnvironment &environment, const wstring &name, const wstring *ini_namespace)
+{
+	return FindBySectionName(environment, name, ini_namespace, nullptr,
+			[&environment](const wstring &candidate) { return environment.FindSound(candidate); });
+}
+
 namespace {
 
 BackendObject *FindSoundOrWarn(ParseEnvironment &environment, const wstring &name, const wstring *ini_namespace,
 		const wchar_t *section, const wchar_t *key)
 {
-	BackendObject *sound = FindBySectionName(environment, name, ini_namespace, nullptr,
-			[&environment](const wstring &candidate) { return environment.FindSound(candidate); });
+	BackendObject *sound = FindSoundByName(environment, name, ini_namespace);
 
 	if (!sound)
 		environment.Warn(L"Unknown sound \"" + name + L"\"\n - [" + section + L"] " + key + L"\n", false);
@@ -97,8 +102,7 @@ bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token,
 	if (member == std::wstring::npos)
 		return false;
 
-	BackendObject *sound = FindBySectionName(environment, token.substr(0, member), ini_namespace, nullptr,
-			[&environment](const std::wstring &candidate) { return environment.FindSound(candidate); });
+	BackendObject *sound = FindSoundByName(environment, token.substr(0, member), ini_namespace);
 	if (!sound)
 		return false;
 

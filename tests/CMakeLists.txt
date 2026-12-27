@@ -461,6 +461,10 @@ xxmi_add_test(SoundParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/SoundParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
+xxmi_add_test(PoolSoundParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/PoolSoundParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
 xxmi_add_test(FixedKeywordParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/FixedKeywordParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp

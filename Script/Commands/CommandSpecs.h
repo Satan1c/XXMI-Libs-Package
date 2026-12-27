@@ -237,6 +237,12 @@ struct FilterPoolStoreSpec {
 	BackendResource *resource = nullptr;
 };
 
+// Pool[0] = SoundFoo, or every element for Pool[*], or an entry for Pool[Filter.Name].
+struct PoolSoundSpec {
+	ParsedResourceTarget dst;
+	BackendObject *sound = nullptr;
+};
+
 // $Pool[0] = expression, or every variable of the pool for $Pool[*], or a range for $Pool[$a:$b].
 // $PoolFoo[$a:$b] = $PoolBar[$c:$d] has a source and no expression.
 // $PoolFoo[0] = null has neither and stores the pool's declared default.
@@ -334,6 +340,7 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreatePoolVariableOperation(PoolVariableSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateBindPoolVariables(PoolBindingSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFilterPoolStore(FilterPoolStoreSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreatePoolSoundStore(PoolSoundSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFilterCopy(FilterCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSlotFilter(SlotFilterSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSlotRangeCopy(SlotRangeSpec &&spec) = 0;
