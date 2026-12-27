@@ -11,7 +11,7 @@ Stop = PoolFoo[*]
 ```
 
 - `Play` starts the named sound. The optional second argument is a start offset in milliseconds.
-- A negative offset plays that much silence first, up to 30 seconds, and the sound starts at `Position` `0`. See [Starting Before the Sound](../sounds/README.md#starting-before-the-sound). An offset past the end of the sound also plays from the start.
+- A negative offset plays that much silence first, up to 30 seconds, and the sound starts at `Position` `0`. See [Starting Before the Sound](../sounds/README.md#starting-before-the-sound). An offset past the end of the sound plays from the start.
 - `Stop` stops the named sound.
 - A [pool element](../pools/sounds.md) can stand in for the name in every line on this page. The index is evaluated each time the line runs. An element without a sound does nothing and reads `0`.
 - `Stop` and assignments to `Volume` and `Speed` take a [range of a pool](../pools/sounds.md#ranges) as well. `Play` and reads take one element.

@@ -34,7 +34,7 @@ An out-of-range `volume` or `speed` is clamped to its range with a warning. A va
 
 ## Loading
 
-Reading and decoding a file never happens inside a frame. When it happens depends on how the sound is used:
+Decoding a file never happens inside a frame. When it happens depends on how the sound is used:
 
 | Sound | At config load | At `Play` |
 | --- | --- | --- |
