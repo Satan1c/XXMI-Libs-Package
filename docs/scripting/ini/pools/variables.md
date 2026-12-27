@@ -161,12 +161,16 @@ The expression is evaluated once, before the range is resolved, and the result i
 $PoolFoo[0:3] = $PoolBar[4:7]
 ; Overlapping ranges are copied correctly.
 $PoolFoo[1:4] = $PoolFoo[0:3]
+; param[208] gets $PoolFoo[0], param[209] gets $PoolFoo[1], and so on.
+param[208:223] = $PoolFoo[0:15]
 ```
+
+The target can also be an [IniParam range](../expressions/ini-params.md), where each `param` index is one float. The opposite direction, `$PoolFoo[0:3] = param[0:3]`, is an error.
 
 Both ranges must have the same size, otherwise the warning `Pool range sizes differ (<target size> vs <source size>)` is logged and nothing is copied. The source is read as a whole: the value is a single range, not a part of a larger expression, so `$PoolFoo[0:3] = $PoolBar[0:3] * 2` is an error. A range in any other form logs:
 
 ```text
-A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: <line>
+A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]`, `param[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: <line>
 ```
 
 ### Indexing
