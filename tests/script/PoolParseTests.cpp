@@ -39,24 +39,24 @@ bool ParseCopyLine(RecordingParseEnvironment &env, RecordingCommandFactory &fact
 }
 
 bool ParseVariableLine(RecordingParseEnvironment &env, RecordingCommandFactory &factory, const std::wstring &key,
-		const std::wstring &value)
+		const std::wstring &value, const std::wstring &name_space = ini_namespace)
 {
 	ParsedResourceTarget dst;
 	ParseTarget(env, key, &dst);
 
-	return ParsePoolVariableOperation(section, key.c_str(), value, &ini_namespace, nullptr, nullptr, std::move(dst), env,
+	return ParsePoolVariableOperation(section, key.c_str(), value, &name_space, nullptr, nullptr, std::move(dst), env,
 			factory) != nullptr;
 }
 
 bool ParseCompoundLine(RecordingParseEnvironment &env, RecordingCommandFactory &factory, const std::wstring &target,
-		const std::wstring &op, const std::wstring &rhs)
+		const std::wstring &op, const std::wstring &rhs, const std::wstring &name_space = ini_namespace)
 {
 	CompoundAssignment compound;
 	compound.target = target;
 	compound.op = op;
 	compound.line = target + L" " + op + L"= " + rhs;
 
-	return ParseCompoundPoolVariable(section, compound, rhs, &ini_namespace, nullptr, env, factory) != nullptr;
+	return ParseCompoundPoolVariable(section, compound, rhs, &name_space, nullptr, env, factory) != nullptr;
 }
 
 void AddPools(RecordingParseEnvironment &env)
@@ -221,6 +221,28 @@ static void TestUnknownPoolVariableInUserConfig()
 	state.config.user_config.clear();
 }
 
+// The first load can run before the user config is known, and the root ini has no namespace either.
+static void TestRootIniIsNotAnUnknownUserConfig()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	const std::wstring root_namespace;
+	AddPools(env);
+	env.pool_size = 4;
+	state.config.user_config.clear();
+	unknown_variables.clear();
+
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[$i]", L"2.5", root_namespace));
+	EXPECT_TRUE(ParseVariableLine(env, factory, L"$poolfoo[4]", L"2.5", root_namespace));
+	EXPECT_TRUE(ParseCompoundLine(env, factory, L"$poolfoo[$i]", L"+", L"1", root_namespace));
+	EXPECT_EQ(factory.pool_variable_operations.size(), 3u);
+	EXPECT_TRUE(unknown_variables.empty());
+	EXPECT_TRUE(env.warnings.empty());
+
+	EXPECT_TRUE(!ParseVariableLine(env, factory, L"$poolmissing[0]", L"2.5", root_namespace));
+	EXPECT_TRUE(unknown_variables.empty());
+}
+
 static void TestSavedIndexPastTheEndIsUnknown()
 {
 	RecordingParseEnvironment env;
@@ -325,6 +347,7 @@ int main()
 	TestPoolVariableNull();
 	TestPoolVariableRange();
 	TestUnknownPoolVariableInUserConfig();
+	TestRootIniIsNotAnUnknownUserConfig();
 	TestSavedIndexPastTheEndIsUnknown();
 	TestCompoundPoolVariable();
 	TestCompoundPoolVariableRejected();

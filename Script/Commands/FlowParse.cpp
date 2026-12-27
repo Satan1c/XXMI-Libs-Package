@@ -258,7 +258,7 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 
 	ScriptVariable *var = nullptr;
 
-	const bool loading_user_config = *ini_namespace == core_state().config.user_config;
+	const bool loading_user_config = core_state().config.IsUserConfig(*ini_namespace);
 
 	// Persistent user config may only assign variables that are still persistent.
 	// Treat variables that lost the "persist" flag since the previous config load as unknown,

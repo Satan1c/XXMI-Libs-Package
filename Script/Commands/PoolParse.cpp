@@ -151,7 +151,7 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 		const CompoundAssignment *compound, ParsedResourceTarget &&dst, ParseEnvironment &environment,
 		CommandFactory &factory)
 {
-	const bool loading_user_config = *ini_namespace == core_state().config.user_config;
+	const bool loading_user_config = core_state().config.IsUserConfig(*ini_namespace);
 
 	if (!IsKnownPoolVariable(dst, key, loading_user_config, environment)) {
 		if (loading_user_config)
