@@ -84,6 +84,12 @@ bool HasPoolIndexRange(std::wstring_view token);
 // True when the whole text is one such token, so no operator or second token follows it.
 bool IsPoolIndexRange(std::wstring_view text);
 
+// True for a token like `PoolFoo[$a:$b]->Volume` or `PoolFoo[*]->Volume`.
+bool ReadsPoolIndexRange(std::wstring_view token);
+
+inline constexpr const wchar_t *POOL_RANGE_READ_ERROR =
+	L"A value is read from one pool element, as in `PoolFoo[$i]->Volume`, not from a range: ";
+
 inline constexpr const wchar_t *POOL_VARIABLE_RANGE_ERROR =
 	L"A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: ";
 

@@ -137,7 +137,7 @@ static void TestPoolTokensThatNameNoElement()
 	RecordingParseEnvironment env;
 	AddPools(env);
 
-	for (const wchar_t *token : {L"poolfoo->volume", L"poolfoo[*]->volume", L"poolfoo[$a:$b]->volume", L"poolbar[$i]->volume",
+	for (const wchar_t *token : {L"poolfoo->volume", L"poolfoo[*]->match(filtera)->volume", L"poolbar[$i]->volume",
 			L"poolfoo[$i]->pitch", L"poolfoo[$i]", L"$poolfoo[$i]->volume"}) {
 		ParsedSoundOperand parsed;
 
@@ -145,6 +145,19 @@ static void TestPoolTokensThatNameNoElement()
 	}
 
 	EXPECT_TRUE(env.warnings.empty());
+}
+
+static void TestRangesOfAPool()
+{
+	for (const wchar_t *token : {L"poolfoo[*]->volume", L"poolfoo[$i:$x]->volume"}) {
+		RecordingParseEnvironment env;
+		AddPools(env);
+		ParsedSoundOperand parsed;
+
+		EXPECT_TRUE(Parse(env, token, &parsed));
+		EXPECT_TRUE(parsed.target.NamesRange());
+		EXPECT_TRUE(parsed.target.element->pool == &env.pools[L"poolfoo"]);
+	}
 }
 
 int main()
@@ -156,5 +169,6 @@ int main()
 	TestAStaticIndexIsReadNotAssigned();
 	TestElementsOfAFilterPool();
 	TestPoolTokensThatNameNoElement();
+	TestRangesOfAPool();
 	return 0;
 }

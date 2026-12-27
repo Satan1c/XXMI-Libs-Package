@@ -39,6 +39,14 @@ bool ParseSoundTargetOrWarn(ParseEnvironment &environment, const wstring &name, 
 	return false;
 }
 
+void WarnPlayOfRange(ParseEnvironment &environment, const ParsedResourceTarget &range, const wstring *ini_namespace)
+{
+	const wstring &pool = environment.PoolName(*range.pool);
+
+	WarnLine(environment, ini_namespace, { L"Play starts one sound, not a range of pool ", pool,
+			L": name one element, as in Play = ", pool, L"[$i]" });
+}
+
 }
 
 bool ParsePlaySoundCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
@@ -54,6 +62,12 @@ bool ParsePlaySoundCommand(const wchar_t *section, const wchar_t *key, const wst
 
 	if (!ParseSoundTargetOrWarn(environment, name, ini_namespace, scope, section, key, &spec.target))
 		return false;
+
+	if (spec.target.NamesRange()) {
+		WarnPlayOfRange(environment, *spec.target.element, ini_namespace);
+		// The line is handled, or the parser would report it as unrecognised too.
+		return true;
+	}
 
 	// No comma means no offset,
 	// and a missing separator is only an error once something follows the name:

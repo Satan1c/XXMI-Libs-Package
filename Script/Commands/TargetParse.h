@@ -205,6 +205,9 @@ struct ParsedResourceTarget {
 // PoolFoo[$i], PoolFoo[Filter.A] or PoolFoo->Match(x): one element, for what it holds rather than for a property of it.
 bool NamesPoolElement(const ParsedResourceTarget &target);
 
+// PoolFoo[$a:$b] or PoolFoo[*].
+bool NamesPoolRange(const ParsedResourceTarget &target);
+
 // $PoolFoo[...] or $PoolFoo->Match(x): the ways to name one variable of a pool.
 bool NamesPoolVariable(std::wstring_view target);
 
@@ -218,7 +221,7 @@ std::wstring FilterPoolAdvice(const std::wstring &pool_name, FilterPoolUse use);
 bool ParseResourceTarget(const wchar_t *target, bool is_source, const std::wstring *ini_namespace, VariableScope *scope,
 		bool allow_custom, bool allow_range, ParseEnvironment &environment, ParsedResourceTarget *out);
 
-// The element of a pool to read a sound from. A filter key names one here, unlike for a resource.
+// The element or range of a pool to take sounds from. A filter key names an element here, unlike for a resource.
 bool ParsePoolSoundSource(const std::wstring &target, const std::wstring *ini_namespace, VariableScope *scope,
 		ParseEnvironment &environment, ParsedResourceTarget *out);
 
@@ -226,11 +229,13 @@ bool ParsePoolSoundSource(const std::wstring &target, const std::wstring *ini_na
 
 namespace xxmi {
 
-// What a line names where a sound goes: a [Sound*] section, or a pool element that may hold one when the line runs.
+// What a line names where a sound goes: a [Sound*] section, or a pool element or range that may hold some when the line runs.
 struct ParsedSoundTarget {
 	BackendObject *sound = nullptr;
 	// Set when the name is not a section's, also for a target that was rejected.
 	std::optional<ParsedResourceTarget> element;
+
+	bool NamesRange() const { return element && NamesPoolRange(*element); }
 };
 
 struct ParsedSoundOperand {

@@ -496,7 +496,7 @@ public:
 	bool SnapshotVariableValues(std::vector<float>& values);
 
 	// Null when the element does not exist or holds no sound.
-	xxmi::BackendObject* GetSound(float id);
+	xxmi::BackendObject* GetSound(float id, bool use_ring_index);
 	xxmi::BackendObject* SoundAt(int pool_index) const;
 	void SetSound(float id, bool use_ring_index, xxmi::BackendObject* sound);
 
@@ -828,6 +828,8 @@ public:
 	float ReadPoolVariable(CommandListState* state);
 	void WritePoolVariable(CommandListState* state, float value);
 	xxmi::BackendObject* GetPoolSound(CommandListState* state);
+	// The sounds of PoolFoo[$a:$b] or PoolFoo[*], each one once. Elements without a sound are left out.
+	std::vector<xxmi::BackendObject*> GetPoolRangeSounds(CommandListState* state);
 	void SetPoolSound(CommandListState* state, xxmi::BackendObject* sound);
 	ResourceFilter* GetSlotFilter() const { return slot_filter ? slot_filter->ResolveFilter() : nullptr; };
 

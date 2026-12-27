@@ -351,6 +351,10 @@ bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, co
 		return true;
 	}
 
+	// The current value is read from one sound.
+	if (compound && operand.target.NamesRange())
+		return ReportCompoundError(environment, L"Compound assignment target must be a single sound, not [*] or a range", compound->line, section, ini_namespace);
+
 	std::unique_ptr<CommandListExpression> value = ParseAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound);
 	if (!value)
 		return false;

@@ -475,6 +475,32 @@ static void TestSoundPropertiesOfAPoolElement()
 	EXPECT_TRUE(line.factory.sound_settings[1].property == SoundProperty::SPEED);
 }
 
+static void TestSoundPropertiesOfAPoolRange()
+{
+	SoundLine line;
+	line.env.pools[L"poolfoo"].name = L"PoolFoo";
+
+	EXPECT_TRUE(line.Assign(L"poolfoo[*]->volume", L"$x * 0.75"));
+	EXPECT_TRUE(line.Assign(L"poolfoo[$i:$x]->speed", L"1.5"));
+	EXPECT_TRUE(line.env.warnings.empty());
+	EXPECT_EQ(line.factory.sound_settings.size(), 2u);
+	for (const SetSoundPropertySpec &spec : line.factory.sound_settings)
+		EXPECT_TRUE(spec.target.NamesRange());
+}
+
+static void TestCompoundOnASoundRangeIsRefused()
+{
+	for (const wchar_t *key : {L"poolfoo[*]->volume *", L"poolfoo[0:3]->volume *"}) {
+		SoundLine line;
+		line.env.pools[L"poolfoo"].name = L"PoolFoo";
+
+		EXPECT_TRUE(line.Compound(key, L"0.5", L"PoolFoo[*]->Volume *= 0.5") == CompoundAssignmentResult::INVALID);
+		EXPECT_EQ(line.env.warnings.size(), 1u);
+		EXPECT_TRUE(Contains(line.env.warnings[0].message, L"must be a single sound"));
+		EXPECT_TRUE(line.lists.pre.commands.empty());
+	}
+}
+
 static void TestReadOnlySoundPropertiesWarn()
 {
 	for (const wchar_t *key : {L"soundfoo->position", L"soundfoo->length", L"soundfoo->playing", L"soundfoo->status"}) {
@@ -573,6 +599,8 @@ int main()
 	TestSoundPropertiesAreSetByTheNamesTheyAreReadBy();
 	TestSoundPropertyFindsTheSoundOfItsNamespace();
 	TestSoundPropertiesOfAPoolElement();
+	TestSoundPropertiesOfAPoolRange();
+	TestCompoundOnASoundRangeIsRefused();
 	TestReadOnlySoundPropertiesWarn();
 	TestLinesThatNameNoSoundPropertyAreLeftAlone();
 	TestUnparsableSoundValueAddsNothing();

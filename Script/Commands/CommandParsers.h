@@ -52,6 +52,7 @@ bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const s
 		ParseEnvironment &environment, const CompoundAssignment *compound = nullptr);
 
 // SoundFoo->volume = <expression>, with the names an expression reads the properties by.
+// Also PoolFoo[$i]->volume, and PoolFoo[$a:$b]->volume or PoolFoo[*]->volume for every sound in the range.
 // A property that can only be read gets a warning and adds nothing, and the line still counts as parsed.
 bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
 		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,

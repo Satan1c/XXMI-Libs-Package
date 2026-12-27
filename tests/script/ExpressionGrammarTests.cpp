@@ -345,6 +345,9 @@ static void test_errors()
 	expect_error(L"$poolfoo[$a]", L"Variable not recognized: $poolfoo[$a]", 0);
 	expect_error(L"$poolfoo[$a:$b]", POOL_VARIABLE_RANGE_ERROR + std::wstring(L"$poolfoo[$a:$b]"), 0);
 	expect_error(L"1 + $poolfoo[0:3] * 2", POOL_VARIABLE_RANGE_ERROR + std::wstring(L"$poolfoo[0:3]"), 4);
+	expect_error(L"1 + poolfoo[*]->position", POOL_RANGE_READ_ERROR + std::wstring(L"poolfoo[*]->position"), 4);
+	expect_error(L"poolfoo[$a:$b]->volume * 2", POOL_RANGE_READ_ERROR + std::wstring(L"poolfoo[$a:$b]->volume"), 0);
+	expect_error(L"poolfoo[$a]->volume", L"Unrecognised identifier: poolfoo[$a]->volume", 0);
 	expect_error(L"", L"Empty expression", 0);
 	expect_error(L"()", L"Empty expression", 0);
 	expect_error(L"1 +", L"Unexpected", 2);
@@ -465,6 +468,18 @@ static void test_pool_index_range_detection()
 	EXPECT_FALSE(HasPoolIndexRange(L"$A[0:1"));
 }
 
+static void test_reads_of_a_pool_index_range()
+{
+	EXPECT_TRUE(ReadsPoolIndexRange(L"poolfoo[*]->volume"));
+	EXPECT_TRUE(ReadsPoolIndexRange(L"poolfoo[$a:$b + 1]->volume"));
+	EXPECT_TRUE(ReadsPoolIndexRange(L"pool\\mod\\foo[poolbar[0]:2]->length"));
+
+	EXPECT_FALSE(ReadsPoolIndexRange(L"poolfoo[$a]->volume"));
+	EXPECT_FALSE(ReadsPoolIndexRange(L"poolfoo[poolbar[*]->volume]->volume"));
+	EXPECT_FALSE(ReadsPoolIndexRange(L"poolfoo[*]"));
+	EXPECT_FALSE(ReadsPoolIndexRange(L"resourcefoo[0:1]->size"));
+}
+
 int main()
 {
 	RegisterCoreOperands(registry);
@@ -482,6 +497,7 @@ int main()
 	test_compound_token_budget();
 	test_nesting_limits();
 	test_pool_index_range_detection();
+	test_reads_of_a_pool_index_range();
 
 	// A registry nobody registered in knows no operands at all:
 	const OperandRegistry empty;

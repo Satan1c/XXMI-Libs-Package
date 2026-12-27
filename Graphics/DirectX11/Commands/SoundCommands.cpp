@@ -6,6 +6,7 @@
 #include "Core/Logging/log.h"
 #include "Graphics/DirectX11/util.h"
 #include <atomic>
+#include <vector>
 
 xxmi::BackendObject *FindSoundByKey(const std::wstring &key)
 {
@@ -21,10 +22,12 @@ namespace {
 
 using xxmi::SoundProperty;
 
-// The one place that turns the target of a line into a sound: the section it names, or what its pool element holds.
+// The one place that turns the target of a line into sounds:
+// the section it names, or what its pool element or range holds.
 class SoundTarget {
 public:
-	explicit SoundTarget(xxmi::ParsedSoundTarget &&parsed) : named(static_cast<SoundEngine::SoundSection *>(parsed.sound))
+	explicit SoundTarget(xxmi::ParsedSoundTarget &&parsed) :
+		named(static_cast<SoundEngine::SoundSection *>(parsed.sound)), is_range(parsed.NamesRange())
 	{
 		// Loaded with the config, so that the first play does not have to wait.
 		if (named)
@@ -42,10 +45,26 @@ public:
 		return static_cast<SoundEngine::SoundSection *>(element.GetPoolSound(&as_d3d11_state(*context)));
 	}
 
+	// For the lines that also take a range: every sound the target holds, none of them null and none twice.
+	std::vector<SoundEngine::SoundSection *> ResolveAll(xxmi::ExecutionContext *context)
+	{
+		std::vector<SoundEngine::SoundSection *> sounds;
+
+		if (is_range) {
+			for (xxmi::BackendObject *sound : element.GetPoolRangeSounds(&as_d3d11_state(*context)))
+				sounds.push_back(static_cast<SoundEngine::SoundSection *>(sound));
+		} else if (SoundEngine::SoundSection *sound = Resolve(context)) {
+			sounds.push_back(sound);
+		}
+
+		return sounds;
+	}
+
 	bool NamesSection() const { return named; }
 
 private:
 	SoundEngine::SoundSection *named;
+	bool is_range;
 	ResourceCopyTarget element;
 };
 
@@ -103,6 +122,10 @@ std::shared_ptr<xxmi::OperandNode> ResolveSoundOperand(const std::wstring &token
 	if (!xxmi::ParseSoundOperand(xxmi::d3d11::GetD3D11ParseEnvironment(), token, context.ini_namespace, context.scope, &parsed))
 		return nullptr;
 
+	// The expression parser says why.
+	if (parsed.target.NamesRange())
+		return nullptr;
+
 	return std::make_shared<SoundOperand>(std::move(parsed));
 }
 
@@ -154,7 +177,7 @@ void StopSoundCommand::run(xxmi::ExecutionContext &context)
 {
 	context.ScriptLog((ini_line + L"\n").c_str());
 
-	if (SoundEngine::SoundSection *sound = target.Resolve(&context))
+	for (SoundEngine::SoundSection *sound : target.ResolveAll(&context))
 		sound->Stop();
 }
 
@@ -192,6 +215,7 @@ private:
 	std::unique_ptr<xxmi::Expression> value;
 	std::atomic<bool> rejection_logged = false;
 
+	void Set(SoundEngine::SoundSection *sound, float wanted);
 	void LogRejectionOnce(float wanted, float used);
 };
 
@@ -199,11 +223,18 @@ void SetSoundPropertyCommand::run(xxmi::ExecutionContext &context)
 {
 	context.ScriptLog((ini_line + L"\n").c_str());
 
-	SoundEngine::SoundSection *sound = target.Resolve(&context);
-	if (!sound)
+	const std::vector<SoundEngine::SoundSection *> sounds = target.ResolveAll(&context);
+	if (sounds.empty())
 		return;
 
 	const float wanted = value->evaluate(context);
+
+	for (SoundEngine::SoundSection *sound : sounds)
+		Set(sound, wanted);
+}
+
+void SetSoundPropertyCommand::Set(SoundEngine::SoundSection *sound, const float wanted)
+{
 	const xxmi::core::ClampedSoundValue result = xxmi::core::clamp_sound_value(
 			wanted, read_sound_property(sound, property), range.low, range.high);
 

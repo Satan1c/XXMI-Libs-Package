@@ -244,7 +244,7 @@ static void TestPlayAndStopTakeAFilterPoolEntry()
 
 static void TestTargetsThatAreNoElementStayUnknownSounds()
 {
-	for (const wchar_t *target : {L"poolfoo", L"poolfoo[*]", L"poolfoo[$a:$b]", L"poolbar[$i]", L"$poolfoo[$i]", L"ps-t0"}) {
+	for (const wchar_t *target : {L"poolfoo", L"poolbar[$i]", L"poolbar[*]", L"$poolfoo[$i]", L"ps-t0"}) {
 		RecordingParseEnvironment env;
 		RecordingCommandFactory factory;
 		Lists lists;
@@ -254,6 +254,43 @@ static void TestTargetsThatAreNoElementStayUnknownSounds()
 		EXPECT_TRUE(!Stop(env, factory, lists, target));
 		EXPECT_EQ(env.warnings.size(), 2u);
 		EXPECT_TRUE(env.warnings[0].message == L"Unknown sound \"" + std::wstring(target) + L"\"\n - [CommandListTest] play\n");
+		EXPECT_TRUE(lists.pre.commands.empty());
+	}
+}
+
+static void TestStopTakesARange()
+{
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	Lists lists;
+	AddPools(env);
+
+	EXPECT_TRUE(Stop(env, factory, lists, L"poolfoo[$i:$x + 5]"));
+	EXPECT_TRUE(Stop(env, factory, lists, L"poolfoo[*]"));
+	EXPECT_EQ(lists.pre.commands.size(), 2u);
+	EXPECT_TRUE(env.warnings.empty());
+
+	const ParsedSoundTarget &range = factory.sound_stops[0].target;
+	EXPECT_TRUE(range.NamesRange());
+	EXPECT_TRUE(range.element->pool == &env.pools[L"poolfoo"]);
+	EXPECT_EQ(EvaluateParsed(*range.element->range_start), 3.0f);
+	EXPECT_EQ(EvaluateParsed(*range.element->range_end), 7.0f);
+
+	EXPECT_TRUE(factory.sound_stops[1].target.NamesRange());
+}
+
+static void TestPlayRefusesARange()
+{
+	for (const wchar_t *value : {L"poolfoo[*]", L"poolfoo[$i:$x]", L"poolfoo[0:3], -2000"}) {
+		RecordingParseEnvironment env;
+		RecordingCommandFactory factory;
+		Lists lists;
+		AddPools(env);
+
+		EXPECT_TRUE(Play(env, factory, lists, value));
+		EXPECT_EQ(env.warnings.size(), 1u);
+		EXPECT_TRUE(env.warnings[0].message.find(L"not a range of pool PoolFoo") != std::wstring::npos);
+		EXPECT_TRUE(factory.sound_plays.empty());
 		EXPECT_TRUE(lists.pre.commands.empty());
 	}
 }
@@ -287,6 +324,8 @@ int main()
 	TestPlayAndStopTakeAPoolElement();
 	TestPlayAndStopTakeAFilterPoolEntry();
 	TestTargetsThatAreNoElementStayUnknownSounds();
+	TestStopTakesARange();
+	TestPlayRefusesARange();
 	TestABadFilterKeyWarnsOnce();
 
 	return 0;

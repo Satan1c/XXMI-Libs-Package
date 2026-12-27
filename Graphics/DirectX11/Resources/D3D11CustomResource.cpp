@@ -1486,12 +1486,12 @@ bool CustomResourcePool::SnapshotVariableValues(std::vector<float>& values)
 	});
 }
 
-xxmi::BackendObject* CustomResourcePool::GetSound(float id)
+xxmi::BackendObject* CustomResourcePool::GetSound(float id, bool use_ring_index)
 {
 	if (CustomResourcePool* source = source_pool)
-		return source->GetSound(id);
+		return source->GetSound(id, use_ring_index);
 
-	return LookupElement(id, false, false, PoolElement::Type::None).element.sound;
+	return LookupElement(id, use_ring_index, false, PoolElement::Type::None).element.sound;
 }
 
 // The template and a plain custom resource have a negative index.

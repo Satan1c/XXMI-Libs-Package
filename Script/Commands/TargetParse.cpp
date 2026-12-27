@@ -375,7 +375,7 @@ bool ResourceTargetParser::ParseSoundSource(const wchar_t *target)
 {
 	m_reads_sound = true;
 
-	return Parse(target, true, true, false);
+	return Parse(target, true, true, true);
 }
 
 void ResourceTargetParser::WarnIfNullMatch(const IniParserResult ret)
@@ -654,9 +654,9 @@ IniParserResult ResourceTargetParser::ParsePoolIndex(const wstring &pool_index_t
 		return IniParserResult::TOKEN_FOUND;
 	}
 
-	// Pool range operation. Only DST is supported for now.
+	// Pool range operation. Only DST and the sounds of a pool are supported for now.
 	if (pool_index_text == L"*") {
-		if (is_source)
+		if (is_source && !(m_reads_sound && m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::RESOURCE))
 			return IniParserResult::SYNTAX_ERROR;
 		m_spec.type = ResourceCopyTargetType::POOL;
 		if (m_spec.evaluation_mode == ResourceCopyTargetEvaluationMode::VARIABLE)
@@ -1093,6 +1093,13 @@ bool NamesPoolElement(const ParsedResourceTarget &target)
 				&& target.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE);
 }
 
+bool NamesPoolRange(const ParsedResourceTarget &target)
+{
+	return target.pool
+			&& (target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE
+				|| target.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_RESOURCE);
+}
+
 bool NamesPoolVariable(const std::wstring_view target)
 {
 	if (!target.starts_with(L"$pool"))
@@ -1144,7 +1151,7 @@ bool ParsePoolSoundSource(const wstring &target, const wstring *ini_namespace, V
 
 	ResourceTargetParser parser(*out, ini_namespace, scope, environment);
 
-	return parser.ParseSoundSource(target.c_str()) && NamesPoolElement(*out);
+	return parser.ParseSoundSource(target.c_str()) && (NamesPoolElement(*out) || NamesPoolRange(*out));
 }
 
 }
