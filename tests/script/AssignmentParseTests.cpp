@@ -463,7 +463,7 @@ static void TestSoundPropertiesOfAPoolElement()
 
 	EXPECT_TRUE(line.Assign(L"poolfoo[$i]->volume", L"$x * 0.75"));
 	EXPECT_TRUE(line.Compound(L"poolfoo[$i]->speed +", L"0.5", L"PoolFoo[$i]->Speed += 0.5") == CompoundAssignmentResult::PARSED);
-	EXPECT_FALSE(line.Assign(L"poolfoo[$i]->position", L"1"));
+	EXPECT_TRUE(line.Assign(L"poolfoo[$i]->position", L"1"));
 	EXPECT_EQ(line.env.warnings.size(), 1u);
 	EXPECT_TRUE(Contains(line.env.warnings[0].message, L"poolfoo[$i]->position can only be read"));
 
@@ -480,7 +480,7 @@ static void TestReadOnlySoundPropertiesWarn()
 	for (const wchar_t *key : {L"soundfoo->position", L"soundfoo->length", L"soundfoo->playing", L"soundfoo->status"}) {
 		SoundLine line;
 
-		EXPECT_FALSE(line.Assign(key, L"1"));
+		EXPECT_TRUE(line.Assign(key, L"1"));
 		EXPECT_EQ(line.env.warnings.size(), 1u);
 		EXPECT_TRUE(Contains(line.env.warnings[0].message, L" can only be read"));
 		EXPECT_TRUE(line.lists.pre.commands.empty());
@@ -543,7 +543,7 @@ static void TestCompoundSoundPropertyReadsAndSetsIt()
 	EXPECT_EQ(line.lists.pre.commands.size(), 1u);
 	EXPECT_TRUE(line.env.warnings.empty());
 
-	EXPECT_TRUE(line.Compound(L"soundfoo->position +", L"1", L"SoundFoo->Position += 1") == CompoundAssignmentResult::INVALID);
+	EXPECT_TRUE(line.Compound(L"soundfoo->position +", L"1", L"SoundFoo->Position += 1") == CompoundAssignmentResult::PARSED);
 	EXPECT_TRUE(Contains(line.env.warnings[0].message, L" can only be read"));
 }
 

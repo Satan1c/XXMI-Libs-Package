@@ -347,7 +347,8 @@ bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, co
 	const std::optional<core::SoundRange> range = SettableSoundRange(operand.property);
 	if (!range) {
 		WarnAtSection(environment, std::wstring(key) + L" can only be read", section, ini_namespace);
-		return false;
+		// The line is handled, or the parser would report it as unrecognised too.
+		return true;
 	}
 
 	std::unique_ptr<CommandListExpression> value = ParseAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound);
