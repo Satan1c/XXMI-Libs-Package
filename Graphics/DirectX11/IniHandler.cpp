@@ -29,6 +29,7 @@
 #include "Graphics/DirectX11/Shaders/ShaderRegex.h"
 #include "Platform/Windows/Profiling/ScopedPhaseTimer.h"
 #include "Platform/Windows/Os/cursor.h"
+#include "Platform/Windows/Sound/SoundEngine.h"
 #include <chrono>
 #include <locale>
 
@@ -673,6 +674,7 @@ void LoadConfigFile()
 	PropagateDeferredBindFlags();
 	apply_cache_resource_data();
 	G->resources.track_game_bindings = G->config.game_bindings_used;
+	SoundEngine::check_undecoded_sounds();
 
 
 	reload_sub_timers.Log();

@@ -49,6 +49,11 @@ const wchar_t *WavFormatName(const uint16_t format)
 	return nullptr;
 }
 
+bool IsFormatDirectXTKTakes(const uint16_t format)
+{
+	return format == format_pcm || format == format_ms_adpcm || format == format_ieee_float;
+}
+
 bool LooksLikeMp3(const std::vector<uint8_t> &head)
 {
 	if (head.size() >= 3 && !memcmp(head.data(), "ID3", 3))

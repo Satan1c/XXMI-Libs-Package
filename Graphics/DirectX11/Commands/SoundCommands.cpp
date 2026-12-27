@@ -21,6 +21,16 @@ namespace {
 
 using xxmi::SoundProperty;
 
+// Loads the sound of a line that names it, so that its first play does not have to wait.
+SoundEngine::SoundSection *load_named_sound(xxmi::BackendObject *object)
+{
+	auto *sound = static_cast<SoundEngine::SoundSection *>(object);
+
+	sound->Preload();
+
+	return sound;
+}
+
 // A sound that overlaps has no voice of its own to ask,
 // so it can say that it is playing but not where it is.
 float read_sound_property(SoundEngine::SoundSection *sound, const SoundProperty property)
@@ -70,7 +80,7 @@ std::shared_ptr<xxmi::OperandNode> ResolveSoundOperand(const std::wstring &token
 	if (!xxmi::ParseSoundOperand(xxmi::d3d11::GetD3D11ParseEnvironment(), token, context.ini_namespace, &parsed))
 		return nullptr;
 
-	return std::make_shared<SoundOperand>(static_cast<SoundEngine::SoundSection *>(parsed.sound), parsed.property);
+	return std::make_shared<SoundOperand>(load_named_sound(parsed.sound), parsed.property);
 }
 
 // A [Sound*] with overlap starts a voice of its own each time;
@@ -97,7 +107,7 @@ std::unique_ptr<xxmi::ScriptCommand> MakePlaySoundCommand(xxmi::PlaySoundSpec &&
 {
 	auto operation = std::make_unique<PlaySoundCommand>();
 
-	operation->sound = static_cast<SoundEngine::SoundSection *>(spec.sound);
+	operation->sound = load_named_sound(spec.sound);
 	operation->start_ms = std::move(spec.start_ms);
 
 	return operation;
@@ -123,7 +133,7 @@ std::unique_ptr<xxmi::ScriptCommand> MakeStopSoundCommand(xxmi::StopSoundSpec &&
 {
 	auto operation = std::make_unique<StopSoundCommand>();
 
-	operation->sound = static_cast<SoundEngine::SoundSection *>(spec.sound);
+	operation->sound = load_named_sound(spec.sound);
 
 	return operation;
 }
@@ -180,7 +190,7 @@ std::unique_ptr<xxmi::ScriptCommand> MakeSetSoundPropertyCommand(xxmi::SetSoundP
 {
 	auto operation = std::make_unique<SetSoundPropertyCommand>();
 
-	operation->sound = static_cast<SoundEngine::SoundSection *>(spec.sound);
+	operation->sound = load_named_sound(spec.sound);
 	operation->property = spec.property;
 	operation->range = xxmi::SettableSoundRange(spec.property).value();
 	operation->value = std::move(spec.value);

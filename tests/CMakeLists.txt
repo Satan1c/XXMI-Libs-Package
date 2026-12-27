@@ -374,6 +374,9 @@ xxmi_add_test(StreamSessionTests
 xxmi_add_test(StreamWorkerTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/StreamWorkerTests.cpp
     LIBS xxmi_core)
+xxmi_add_test(SoundLoaderTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundLoaderTests.cpp
+    LIBS xxmi_core)
 foreach(name Mp3StreamTests SoundStreamTests)
     target_compile_definitions(${name} PRIVATE XXMI_SOUND_ASSETS="${CMAKE_SOURCE_DIR}/tests/assets/sound")
 endforeach()

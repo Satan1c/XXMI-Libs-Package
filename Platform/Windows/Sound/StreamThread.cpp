@@ -60,7 +60,7 @@ namespace SoundEngine {
 
 	// A FreeLibrary would otherwise unload the code the thread runs,
 	// and joining it from DllMain would wait forever under the loader lock.
-	static bool pin_module()
+	bool pin_module()
 	{
 		HMODULE pinned_module = nullptr;
 
@@ -68,7 +68,7 @@ namespace SoundEngine {
 				reinterpret_cast<LPCWSTR>(&pin_module), &pinned_module))
 			return true;
 
-		LogInfo("Sound: cannot pin the module for streaming: %u\n", GetLastError());
+		LogInfo("Sound: cannot pin the module for a sound thread: %u\n", GetLastError());
 		return false;
 	}
 

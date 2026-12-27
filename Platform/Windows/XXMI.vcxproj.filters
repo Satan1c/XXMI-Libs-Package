@@ -124,6 +124,9 @@
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundFile.cpp">
       <Filter>Platform\Windows\Sound</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Platform\Windows\Sound\DecodeThread.cpp">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Platform\Windows\Sound\StreamThread.cpp">
       <Filter>Platform\Windows\Sound</Filter>
     </ClCompile>
@@ -424,6 +427,9 @@
     <ClCompile Include="..\..\Core\Sound\StreamedSound.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Core\Sound\WavAudio.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Core\Sound\WavChunks.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -539,6 +545,9 @@
       <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundFile.h">
+      <Filter>Platform\Windows\Sound</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Platform\Windows\Sound\DecodeThread.h">
       <Filter>Platform\Windows\Sound</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Platform\Windows\Sound\StreamThread.h">
@@ -829,6 +838,9 @@
     <ClInclude Include="..\..\Core\SlotMatch.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\SoundLoader.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\Core\Sound\SoundStatus.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -845,6 +857,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\StreamedSound.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Core\Sound\WavAudio.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Core\Sound\WavChunks.h">

@@ -99,6 +99,7 @@
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\SoundCommands.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundEngine.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\SoundFile.cpp" />
+    <ClCompile Include="..\..\Platform\Windows\Sound\DecodeThread.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\StreamThread.cpp" />
     <ClCompile Include="..\..\Platform\Windows\Sound\StreamVoice.cpp" />
     <ClCompile Include="..\..\Graphics\DirectX11\Commands\D3D11Operands.cpp" />
@@ -200,6 +201,7 @@
     <ClCompile Include="..\..\Core\Sound\StreamSession.cpp" />
     <ClCompile Include="..\..\Core\Sound\StreamWorker.cpp" />
     <ClCompile Include="..\..\Core\Sound\StreamedSound.cpp" />
+    <ClCompile Include="..\..\Core\Sound\WavAudio.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavChunks.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavHeader.cpp" />
     <ClCompile Include="..\..\Core\Sound\WavLoopRegion.cpp" />
@@ -274,6 +276,7 @@
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\SoundCommands.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundEngine.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\SoundFile.h" />
+    <ClInclude Include="..\..\Platform\Windows\Sound\DecodeThread.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\StreamThread.h" />
     <ClInclude Include="..\..\Platform\Windows\Sound\StreamVoice.h" />
     <ClInclude Include="..\..\Graphics\DirectX11\Commands\CommandListType.h" />
@@ -343,12 +346,14 @@
     <ClInclude Include="..\..\Core\FilterMatch.h" />
     <ClInclude Include="..\..\Core\FilterPoolEntries.h" />
     <ClInclude Include="..\..\Core\SlotMatch.h" />
+    <ClInclude Include="..\..\Core\Sound\SoundLoader.h" />
     <ClInclude Include="..\..\Core\Sound\SoundStatus.h" />
     <ClInclude Include="..\..\Core\Sound\SoundStream.h" />
     <ClInclude Include="..\..\Core\Sound\SoundVoice.h" />
     <ClInclude Include="..\..\Core\Sound\StreamSession.h" />
     <ClInclude Include="..\..\Core\Sound\StreamWorker.h" />
     <ClInclude Include="..\..\Core\Sound\StreamedSound.h" />
+    <ClInclude Include="..\..\Core\Sound\WavAudio.h" />
     <ClInclude Include="..\..\Core\Sound\WavChunks.h" />
     <ClInclude Include="..\..\Core\Sound\WavHeader.h" />
     <ClInclude Include="..\..\Core\Sound\WavLoopRegion.h" />

@@ -15,6 +15,10 @@ namespace SoundEngine {
 	// Whether the thread ever started, and so runs until the process ends.
 	bool stream_worker_started();
 
+	// Keeps the code of a sound thread loaded until the process ends.
+	// False with a logged reason if that fails.
+	bool pin_module();
+
 	// Any thread.
 	void log_stream_failure(const std::wstring &sound_name, const std::wstring &path, const char *reason);
 
