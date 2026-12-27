@@ -1,4 +1,5 @@
 // tests/core/WavStreamTests.cpp
+#include "Core/Sound/WavAudio.h"
 #include "Core/Sound/WavStream.h"
 #include "tests/support/SoundBytes.h"
 #include "tests/test_support.h"
@@ -363,6 +364,81 @@ static void test_damaged_loop_chunks_name_no_region()
 	EXPECT_EQ(open_wav(riff({fmt, data, past_the_file}))->FileLoopRegion().length, 0u);
 }
 
+static WavAudio find_audio(const Bytes &wav, ReadLog *log)
+{
+	MemoryBytes bytes(wav, log);
+
+	return FindWavAudio(bytes);
+}
+
+static std::string audio_failure(const Bytes &wav)
+{
+	ReadLog log;
+
+	return failure_of([&] { find_audio(wav, &log); });
+}
+
+static Bytes adpcm_fmt_content(const uint16_t claimed_extension)
+{
+	Bytes bytes = fmt_content(ms_adpcm, 2, 4);
+
+	put16(bytes, claimed_extension);
+	bytes.resize(bytes.size() + 32);
+
+	return bytes;
+}
+
+static void test_audio_is_found_without_reading_it()
+{
+	const Bytes samples = make_samples(100000);
+	const Bytes fmt = fmt_content(pcm, 2, 16);
+	const Bytes wav = riff({chunk("LIST", make_samples(7)), chunk("fmt ", fmt), chunk("data", samples)});
+
+	ReadLog log;
+	const WavAudio audio = find_audio(wav, &log);
+
+	EXPECT_TRUE(Bytes(wav.begin() + audio.format.offset, wav.begin() + audio.format.offset + audio.format.bytes) == fmt);
+	EXPECT_TRUE(Bytes(wav.begin() + audio.samples.offset, wav.begin() + audio.samples.offset + audio.samples.bytes) == samples);
+	EXPECT_TRUE(log.bytes_read < 200);
+}
+
+static void test_audio_formats()
+{
+	const Bytes data = chunk("data", make_samples(400));
+
+	for (const Bytes &fmt : {fmt_content(pcm, 1, 8), fmt_content(ieee_float, 2, 32), extensible_fmt_content(pcm, 2, 24), adpcm_fmt_content(32)})
+		EXPECT_EQ(audio_failure(riff({chunk("fmt ", fmt), data})), "");
+
+	EXPECT_FALSE(audio_failure(riff({chunk("fmt ", fmt_content(0x55, 2, 16)), data})).empty());
+	EXPECT_FALSE(audio_failure(riff({chunk("fmt ", extensible_fmt_content(0x55, 2, 16)), data})).empty());
+	EXPECT_FALSE(audio_failure(riff({chunk("fmt ", fmt_content(pcm, 0, 16)), data})).empty());
+}
+
+// XAudio2 would read as far as the extension claims to go.
+static void test_a_format_extension_past_its_chunk_is_refused()
+{
+	const Bytes data = chunk("data", make_samples(400));
+
+	EXPECT_FALSE(audio_failure(riff({chunk("fmt ", adpcm_fmt_content(33)), data})).empty());
+	EXPECT_FALSE(audio_failure(riff({chunk("fmt ", adpcm_fmt_content(0)), data})).empty());
+	EXPECT_FALSE(audio_failure(riff({chunk("fmt ", fmt_content(ms_adpcm, 2, 4)), data})).empty());
+}
+
+static void test_incomplete_audio_is_refused()
+{
+	const Bytes fmt = chunk("fmt ", fmt_content(pcm, 2, 16));
+	const Bytes samples = make_samples(400);
+	const Bytes wav = riff({fmt, chunk("data", samples)});
+
+	EXPECT_FALSE(audio_failure(riff({fmt})).empty());
+	EXPECT_FALSE(audio_failure(riff({fmt, chunk("data", {})})).empty());
+	EXPECT_FALSE(audio_failure(riff({fmt, chunk("data", samples, 402)})).empty());
+	EXPECT_FALSE(audio_failure(riff({chunk("data", samples)})).empty());
+
+	for (size_t size = 0; size < wav.size(); size++)
+		EXPECT_FALSE(audio_failure(Bytes(wav.begin(), wav.begin() + size)).empty());
+}
+
 int main()
 {
 	test_formats_pass_through();
@@ -378,6 +454,10 @@ int main()
 	test_a_failed_read_is_not_the_end();
 	test_loop_regions();
 	test_damaged_loop_chunks_name_no_region();
+	test_audio_is_found_without_reading_it();
+	test_audio_formats();
+	test_a_format_extension_past_its_chunk_is_refused();
+	test_incomplete_audio_is_refused();
 
 	return 0;
 }

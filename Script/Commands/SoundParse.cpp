@@ -9,18 +9,42 @@ using std::wstring;
 
 namespace xxmi {
 
+BackendObject *FindSoundByName(ParseEnvironment &environment, const wstring &name, const wstring *ini_namespace)
+{
+	return FindBySectionName(environment, name, ini_namespace, nullptr,
+			[&environment](const wstring &candidate) { return environment.FindSound(candidate); });
+}
+
+bool ParseSoundTarget(ParseEnvironment &environment, const wstring &name, const wstring *ini_namespace,
+		VariableScope *scope, ParsedSoundTarget *out)
+{
+	out->sound = FindSoundByName(environment, name, ini_namespace);
+	if (out->sound)
+		return true;
+
+	return ParsePoolSoundSource(name, ini_namespace, scope, environment, &out->element.emplace());
+}
+
 namespace {
 
-BackendObject *FindSoundOrWarn(ParseEnvironment &environment, const wstring &name, const wstring *ini_namespace,
-		const wchar_t *section, const wchar_t *key)
+bool ParseSoundTargetOrWarn(ParseEnvironment &environment, const wstring &name, const wstring *ini_namespace,
+		VariableScope *scope, const wchar_t *section, const wchar_t *key, ParsedSoundTarget *out)
 {
-	BackendObject *sound = FindBySectionName(environment, name, ini_namespace, nullptr,
-			[&environment](const wstring &candidate) { return environment.FindSound(candidate); });
+	if (ParseSoundTarget(environment, name, ini_namespace, scope, out))
+		return true;
 
-	if (!sound)
+	if (!out->element->rejected)
 		environment.Warn(L"Unknown sound \"" + name + L"\"\n - [" + section + L"] " + key + L"\n", false);
 
-	return sound;
+	return false;
+}
+
+void WarnPlayOfRange(ParseEnvironment &environment, const ParsedResourceTarget &range, const wstring *ini_namespace)
+{
+	const wstring &pool = environment.PoolName(*range.pool);
+
+	WarnLine(environment, ini_namespace, { L"Play starts one sound, not a range of pool ", pool,
+			L": name one element, as in Play = ", pool, L"[$i]" });
 }
 
 }
@@ -28,16 +52,22 @@ BackendObject *FindSoundOrWarn(ParseEnvironment &environment, const wstring &nam
 bool ParsePlaySoundCommand(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
 		const CommandListTargets &lists, ParseEnvironment &environment, CommandFactory &factory)
 {
-	ArgumentReader args(L"play", value, section, ini_namespace, lists.pre_list->scope, environment);
+	VariableScope *scope = lists.pre_list->scope;
+	ArgumentReader args(L"play", value, section, ini_namespace, scope, environment);
 	PlaySoundSpec spec;
 	wstring name;
 
 	if (!args.GetToken(&name))
 		return args.Fail();
 
-	spec.sound = FindSoundOrWarn(environment, name, ini_namespace, section, key);
-	if (!spec.sound)
+	if (!ParseSoundTargetOrWarn(environment, name, ini_namespace, scope, section, key, &spec.target))
 		return false;
+
+	if (spec.target.NamesRange()) {
+		WarnPlayOfRange(environment, *spec.target.element, ini_namespace);
+		// The line is handled, or the parser would report it as unrecognised too.
+		return true;
+	}
 
 	// No comma means no offset,
 	// and a missing separator is only an error once something follows the name:
@@ -46,7 +76,7 @@ bool ParsePlaySoundCommand(const wchar_t *section, const wchar_t *key, const wst
 			return false; // The expression parser said what was wrong with it.
 
 		// A one shot is submitted whole, so there is nowhere to start it from:
-		if (environment.SoundOverlaps(*spec.sound))
+		if (spec.target.sound && environment.SoundOverlaps(*spec.target.sound))
 			environment.Warn(wstring(L"An overlapping sound cannot be started part way in\n - [") + section + L"] " + key + L"\n", false);
 	}
 
@@ -62,8 +92,7 @@ bool ParseStopSoundCommand(const wchar_t *section, const wchar_t *key, const wst
 {
 	StopSoundSpec spec;
 
-	spec.sound = FindSoundOrWarn(environment, value, ini_namespace, section, key);
-	if (!spec.sound)
+	if (!ParseSoundTargetOrWarn(environment, value, ini_namespace, lists.pre_list->scope, section, key, &spec.target))
 		return false;
 
 	return AddCommandToList(environment, factory.CreateStopSound(std::move(spec)), PreListDefault(lists), section, key, &value);
@@ -90,16 +119,12 @@ constexpr size_t kMemberSeparatorLength = 2;
 }
 
 bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token, const std::wstring *ini_namespace,
-		ParsedSoundOperand *out)
+		VariableScope *scope, ParsedSoundOperand *out)
 {
-	const size_t member = token.find(L"->");
+	// The last one: an index or a ->Match(x) before it can hold others.
+	const size_t member = token.rfind(L"->");
 
 	if (member == std::wstring::npos)
-		return false;
-
-	BackendObject *sound = FindBySectionName(environment, token.substr(0, member), ini_namespace, nullptr,
-			[&environment](const std::wstring &candidate) { return environment.FindSound(candidate); });
-	if (!sound)
 		return false;
 
 	const SoundProperty property = core::lookup_enum_val<const wchar_t *, SoundProperty>(SoundPropertyNames,
@@ -107,7 +132,9 @@ bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token,
 	if (property == SoundProperty::INVALID)
 		return false;
 
-	out->sound = sound;
+	if (!ParseSoundTarget(environment, token.substr(0, member), ini_namespace, scope, &out->target))
+		return false;
+
 	out->property = property;
 
 	return true;

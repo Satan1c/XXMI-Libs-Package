@@ -65,6 +65,7 @@ struct Pool {
 
 	void Write(FakeFilter &filter, const float value) { entries.StoreVariable(entries.EntryOf(&filter), value); }
 	void WriteResource(FakeFilter &filter, int &resource) { entries.StoreResource(entries.EntryOf(&filter), &resource); }
+	void WriteSound(FakeFilter &filter, int &sound) { entries.StoreSound(entries.EntryOf(&filter), &sound); }
 	void Remove(FakeFilter &filter) { entries.Remove(entries.EntryOf(&filter)); }
 
 	float Read(FakeFilter &filter) { return entries.VariableToRead(&entries.EntryOf(&filter)); }
@@ -86,6 +87,7 @@ struct Pool {
 
 	float MatchVariable(const uint32_t hash) { return entries.VariableToRead(Match(hash)); }
 	void *MatchResource(const uint32_t hash) { return FilterPoolEntries::ResourceToRead(Match(hash)); }
+	void *MatchSound(const uint32_t hash) { return FilterPoolEntries::SoundToRead(Match(hash)); }
 };
 
 class SilentContext : public ExecutionContext {
@@ -236,6 +238,59 @@ static void TestBothKindsStayWithoutTheReset()
 
 	pool.Write(filter, 41);
 	EXPECT_TRUE(pool.Resource(filter) == &resource);
+}
+
+static void TestStoringASoundDropsTheOthers()
+{
+	Pool pool;
+	FakeFilter filter = HashFilter(0x11);
+	int resource = 0;
+	int sound = 0;
+
+	pool.WriteResource(filter, resource);
+	pool.WriteSound(filter, sound);
+	EXPECT_TRUE(pool.MatchSound(0x11) == &sound);
+	EXPECT_TRUE(pool.MatchResource(0x11) == nullptr);
+
+	pool.Write(filter, 40);
+	EXPECT_TRUE(pool.MatchSound(0x11) == nullptr);
+
+	pool.WriteSound(filter, sound);
+	EXPECT_EQ(pool.MatchVariable(0x11), DEFAULT_VALUE);
+
+	pool.WriteResource(filter, resource);
+	EXPECT_TRUE(pool.MatchSound(0x11) == nullptr);
+	EXPECT_EQ(pool.entries.Size(), 1u);
+}
+
+static void TestASoundStaysWithoutTheReset()
+{
+	Pool pool(false);
+	FakeFilter filter = HashFilter(0x11);
+	int resource = 0;
+	int sound = 0;
+
+	pool.WriteSound(filter, sound);
+	pool.WriteResource(filter, resource);
+	pool.Write(filter, 40);
+	EXPECT_TRUE(pool.MatchSound(0x11) == &sound);
+	EXPECT_TRUE(pool.MatchResource(0x11) == &resource);
+	EXPECT_EQ(pool.MatchVariable(0x11), 40.0f);
+
+	pool.Remove(filter);
+	pool.Write(filter, 41);
+	EXPECT_TRUE(pool.MatchSound(0x11) == nullptr);
+}
+
+static void TestSoundReadNeedsAMatch()
+{
+	Pool pool;
+	FakeFilter filter = HashFilter(0x11);
+	int sound = 0;
+
+	pool.WriteSound(filter, sound);
+	EXPECT_TRUE(pool.MatchSound(0x22) == nullptr);
+	EXPECT_TRUE(pool.MatchSound(0x11) == &sound);
 }
 
 // The winner comes from all entries, so a resource can hide a variable that also matches.
@@ -458,6 +513,9 @@ int main()
 	TestWinnerOrder();
 	TestStoringOneKindDropsTheOther();
 	TestBothKindsStayWithoutTheReset();
+	TestStoringASoundDropsTheOthers();
+	TestASoundStaysWithoutTheReset();
+	TestSoundReadNeedsAMatch();
 	TestWinnerOfTheOtherKind();
 	TestResourceReadNeedsAResource();
 	TestVariableHidesAResource();

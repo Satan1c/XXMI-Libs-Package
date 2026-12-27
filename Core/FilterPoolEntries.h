@@ -1,4 +1,4 @@
-// What a FILTER pool stores under each of its filters: a resource, a variable, or both.
+// What a FILTER pool stores under each of its filters: a resource, a variable or a sound.
 #pragma once
 
 #include "Core/FilterMatch.h"
@@ -14,7 +14,7 @@ namespace xxmi::core {
 
 // One filter used as a key. The address holds for the life of the pool, so commands keep it from load time.
 // Values change in place: readers see a new one without an index rebuild.
-// An entry that is not stored has no resource and the default value.
+// An entry that is not stored has no resource, no sound and the default value.
 struct FilterPoolEntry {
 	FilterPoolEntry(void *filter, const float unset) : filter(filter), variable(unset) {}
 
@@ -22,6 +22,7 @@ struct FilterPoolEntry {
 	uint32_t id = 0;
 	std::atomic<void *> resource = nullptr;
 	std::atomic<float> variable;
+	std::atomic<void *> sound = nullptr;
 };
 
 // How the entries get at the filters of the backend. Both run on every match, so they must be cheap.
@@ -35,7 +36,7 @@ struct FilterRulesSource {
 class FilterPoolEntries {
 public:
 	// unset: what a variable read gives when nothing matches or the entry is not stored.
-	// reset_on_type_switch: storing one kind drops the other.
+	// reset_on_type_switch: storing one kind drops the others.
 	void Configure(const FilterRulesSource &source, float unset, bool reset_on_type_switch);
 
 	// Adds the filter when it is not a key yet, without storing anything. Called while the config loads.
@@ -43,6 +44,7 @@ public:
 
 	void StoreResource(FilterPoolEntry &entry, void *resource);
 	void StoreVariable(FilterPoolEntry &entry, float value);
+	void StoreSound(FilterPoolEntry &entry, void *sound);
 	void Remove(FilterPoolEntry &entry);
 	void Clear();
 
@@ -57,6 +59,7 @@ public:
 	}
 	// The resource to read: nullptr when nothing matched, and the same when the entry holds only a variable.
 	[[nodiscard]] static void *ResourceToRead(const FilterPoolEntry *entry) { return entry ? entry->resource.load() : nullptr; }
+	[[nodiscard]] static void *SoundToRead(const FilterPoolEntry *entry) { return entry ? entry->sound.load() : nullptr; }
 
 private:
 	class RulesSnapshot;

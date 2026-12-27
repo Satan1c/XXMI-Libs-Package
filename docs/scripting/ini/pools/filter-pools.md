@@ -1,6 +1,6 @@
 # Filter Pools
 
-A filter pool is keyed by [Filter](../filters/filter-declaration.md) sections instead of numbers. It stores custom resources and variables under filters. `Pool->Match(x)` returns the stored resource whose filter matches `x`, and `$Pool->Match(x)` returns the stored variable. The file of a resource is loaded only when it is matched.
+A filter pool is keyed by [Filter](../filters/filter-declaration.md) sections instead of numbers. It stores custom resources and variables under filters. `Pool->Match(x)` returns the stored resource whose filter matches `x`, and `$Pool->Match(x)` returns the stored variable. An entry can also hold a [sound](sounds.md). The file of a resource is loaded only when it is matched.
 
 ```ini
 [Filter.Alice.Icon]
@@ -96,6 +96,7 @@ local $tag = $PoolTags->Match(ps-t0)
 | ---- | ------ |
 | `Pool[Filter.X] = ref Resource.Y` | Store a link to the custom resource under the filter. |
 | `Pool[Filter.X] = Resource.Y` | Same, with the usual rules for the missing keyword, which lead to a reference. |
+| `Pool[Filter.X] = Sound.Z` | Store a link to the [sound](sounds.md) under the filter. |
 | `$Pool[Filter.X] = expression` | Store the value of the expression under the filter. `null` stores the default value and keeps the entry. |
 | `$Pool[Filter.X] += expression` | [Compound assignment](../expressions/operators.md#compound-assignment-operators) with any of its operators. An entry that is not set starts from the default value. |
 | `Pool[Filter.X] = null` | Remove the entry, whatever it holds. |

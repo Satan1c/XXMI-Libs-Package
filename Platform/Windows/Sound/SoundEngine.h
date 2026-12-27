@@ -2,8 +2,11 @@
 
 #include <string>
 #include <memory>
+#include <optional>
 #include <Audio.h>
+#include "Core/Sound/SilentStart.h"
 #include "Core/Sound/Sound.h"
+#include "Core/Sound/SoundLoader.h"
 #include "Core/Sound/SoundStatus.h"
 #include "Core/Sound/StreamedSound.h"
 #include "Script/Commands/TargetSpecs.h"
@@ -33,6 +36,10 @@ namespace SoundEngine {
 // The free functions and SoundSection's methods take it,
 // bar those marked as called with the lock held;
 // Sound and Track never take it themselves.
+//
+// A sound that a command names is decoded as the ini is read.
+// One that only a pool can reach is decoded by its first play, on a thread of its own, see DecodeThread.h:
+// that play starts in the first sound_engine_update() after the thread is done.
 //
 // A sound with `stream` set is read and released by a thread of its own, see StreamThread.h.
 // Its play keeps a reference to the XAudio2 it started on:
@@ -77,6 +84,8 @@ namespace SoundEngine {
 
 		// start_ms is where in the sound to begin,
 		// which is what `play = SoundFoo, 500` asks for.
+		// A negative one, down to -max_silence_ms, plays that much silence first:
+		// only a wav that stores its samples compressed has to do without.
 		// A looping track plays the first pass from there,
 		// and then repeats the file's own loop region,
 		// or the whole sound if it has none or the offset is past it.
@@ -107,8 +116,11 @@ namespace SoundEngine {
 		// so a position is measured from where the last Start() began:
 		uint64_t samples_at_start = 0;
 		double start_ms = 0.0;
+		// Made by the first play with a negative start, and kept until the voice is gone.
+		std::optional<xxmi::core::SilentStart> silence;
 		bool started = false;
 
+		bool QueueSilence(const WAVEFORMATEX &format);
 		bool Live() const;
 		void DropStale();
 	};
@@ -139,12 +151,21 @@ namespace SoundEngine {
 		// Nothing changes this once the section is declared, so it needs no lock:
 		bool Overlaps() const { return overlap; }
 
-		// Loads the file up front, so that no play has to read it in a frame.
-		// Called by Declare() with the lock held.
-		bool Preload();
+		// Loads the file up front, so that no play has to wait for it.
+		// Called for each command that names the sound, as the ini is read.
+		void Preload();
 
-		// The same for a section that streams, whose file Declare() opened.
+		// Reports a file that will not load, without decoding it.
+		// Called with the lock held.
+		void CheckUndecoded();
+
+		// Starts the play that waited, if the file is decoded by now.
+		// Called with the lock held.
+		void StartWaiting();
+
+		// Takes the file Declare() opened for a section that streams.
 		// nullptr if that failed, which makes the section silent.
+		// Called with the lock held.
 		void PreloadStream(std::unique_ptr<xxmi::core::StreamedSound> opened);
 
 		// Stops the play if it is streamed. Called with the lock held.
@@ -153,6 +174,7 @@ namespace SoundEngine {
 	private:
 		std::wstring name;
 		std::wstring path;
+		std::wstring path_key; // Of the decoded sounds. Made once: an ini can ask for the status every frame.
 		float volume;
 		// A multiplier on the sound's own rate,
 		// so it is a pitch shift as much as a tempo change:
@@ -167,14 +189,18 @@ namespace SoundEngine {
 		Sound *sound = nullptr;
 		bool load_failed = false;
 		bool start_failed = false; // Whether the last play did not start
+		// The start of the play that waits for the file to be decoded.
+		// The newest replaces the one before, also when plays overlap: they would all start at once.
+		std::optional<double> waiting_start_ms;
 		Track track; // Unused while overlap is set
 		std::unique_ptr<xxmi::core::StreamedSound> streamed; // Takes the place of sound and track
 
-		// The file, read on the first ask.
-		// Preload() makes that the ini being read;
-		// a section whose file would not load plays silently.
+		// nullptr until the file is decoded, whichever section asked for that,
+		// and for good if it would not load: such a section plays silently.
 		Sound *Loaded();
 
+		void StartLoaded(Sound *loaded, double start_ms);
+		void StartOnceDecoded(double start_ms);
 		bool StartStream(double start_ms);
 	};
 
@@ -187,6 +213,8 @@ namespace SoundEngine {
 	// Drops every declaration on an ini reload. Sounds already playing stop,
 	// since the sections they belong to are about to be replaced.
 	void forget_sounds();
+	// Called once every command is read, so that only the sounds none of them names are left to check.
+	void check_undecoded_sounds();
 
 	void sound_engine_update();
 

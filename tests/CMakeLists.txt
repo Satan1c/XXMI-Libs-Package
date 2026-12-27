@@ -374,6 +374,9 @@ xxmi_add_test(StreamSessionTests
 xxmi_add_test(StreamWorkerTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/StreamWorkerTests.cpp
     LIBS xxmi_core)
+xxmi_add_test(SoundLoaderTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/core/SoundLoaderTests.cpp
+    LIBS xxmi_core)
 foreach(name Mp3StreamTests SoundStreamTests)
     target_compile_definitions(${name} PRIVATE XXMI_SOUND_ASSETS="${CMAKE_SOURCE_DIR}/tests/assets/sound")
 endforeach()
@@ -456,6 +459,10 @@ xxmi_add_test(OverrideParseTests
     LIBS xxmi_script)
 xxmi_add_test(SoundParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/SoundParseTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
+xxmi_add_test(PoolSoundParseTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/PoolSoundParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
 xxmi_add_test(FixedKeywordParseTests

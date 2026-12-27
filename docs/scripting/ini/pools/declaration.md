@@ -8,7 +8,7 @@ pool_size = 4
 pool_index_type = ring
 ```
 
-Every element of a pool can hold a [resource](resources.md), a [variable](variables.md), or both. No separate declaration is needed: `PoolFoo[$index]` accesses the resource of an element, `$PoolFoo[$index]` accesses its variable.
+Every element of a pool can hold a [resource](resources.md), a [variable](variables.md) or a [sound](sounds.md), or [several of them](#element-types). No separate declaration is needed: `PoolFoo[$index]` accesses the resource or sound of an element, `$PoolFoo[$index]` accesses its variable.
 
 ## Pool Options
 
@@ -24,7 +24,7 @@ All pool options start with the `pool_` prefix. Any other option in a `[Pool]` s
 | `pool_expiration_timeout_frames` | Integer | `-1` | A negative value disables expiration. Filter pools warn and ignore values of `0` or more. | Expire elements that were not updated for more than N frames. See [Element Expiration](#element-expiration). |
 | `pool_expiration_reset_elements` | `0` or `1` | `1` | No effect without expiration or on filter pools. | Reset expired elements to their default values. |
 | `pool_expiration_refresh_on_read` | `0` or `1` | `0` | No effect without expiration or on filter pools. | Reading an element also postpones its expiration. |
-| `pool_element_type_switch_reset` | `0` or `1` | `1` | None. | Reset an element when it switches between resource and variable. With `0`, a slot that goes to a new key can still hold the resource or variable of the old key. See [Element Types](#element-types). |
+| `pool_element_type_switch_reset` | `0` or `1` | `1` | None. | Reset an element when it switches between resource, variable and sound. With `0`, a slot that goes to a new key can still hold what the old key left. See [Element Types](#element-types). |
 | `pool_variable_default_value` | Float | `0` | None. | Initial and reset value of pool variables. See [Variables](#variables). |
 | `pool_persist_variables` | `0` or `1` | `0` | `ring` only. Other index types warn and disable it. | Save pool variables to `d3dx_user.ini`. See [Variables](#variables). |
 
@@ -226,8 +226,8 @@ $index = PoolFoo[$id]->Index
 When an element expires:
 
 * For `fifo` and `spatial` pools, its key is forgotten and the element behaves like it was never assigned. This happens whatever the reset setting.
-* With `pool_expiration_reset_elements = 1` (default), the element is reset: its resource becomes `null` and its variable is set to `pool_variable_default_value`.
-* With `pool_expiration_reset_elements = 0`, the element keeps its resource and variable until it is assigned again.
+* With `pool_expiration_reset_elements = 1` (default), the element is reset: its resource becomes `null`, its sound link is removed and its variable is set to `pool_variable_default_value`.
+* With `pool_expiration_reset_elements = 0`, the element keeps its resource, variable and sound until it is assigned again.
 
 > `pool_expiration_timeout_frames = 0` keeps an element only for the frame it was updated in: it expires at the first access to the pool in the next frame, even if it is assigned every frame.
 
@@ -261,7 +261,7 @@ PoolFoo[0] = ref this
 
 ## Element Types
 
-Each pool element has a resource and a variable. By default, they are not meant to be used together: assigning one type resets the other.
+Each pool element has a resource, a variable and a link to a [sound](sounds.md). By default, they are not meant to be used together: assigning one type resets the others.
 
 With `pool_element_type_switch_reset = 1` (default):
 
@@ -272,11 +272,13 @@ PoolFoo[0] = ref ResourceFoo
 $PoolFoo[0] = 1
 ; Element 0 switches back to a resource, its variable is reset to pool_variable_default_value.
 PoolFoo[0] = ref ResourceBar
+; Element 0 switches to a sound, its resource is set to null.
+PoolFoo[0] = SoundFoo
 ```
 
 If the INI assigns both types to the same element, the last line sets its first type.
 
-Set `pool_element_type_switch_reset = 0` to let the resource and the variable of an element coexist:
+Set `pool_element_type_switch_reset = 0` to let the resource, the variable and the sound of an element coexist:
 
 ```ini
 [PoolFoo]
@@ -292,6 +294,8 @@ PoolFoo[0] = ref ResourceFoo
 ; ...and a variable, both are kept.
 $PoolFoo[0] = 1
 ```
+
+In such an element `PoolFoo[0] = null` clears the resource and the sound. `PoolFoo[1] = PoolFoo[0]` copies the sound if element 0 holds one, and the resource otherwise.
 
 A new key can take a slot that still holds the data of the old key. Assign the resource and the variable together for a new key.
 

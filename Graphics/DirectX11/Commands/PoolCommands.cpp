@@ -39,6 +39,12 @@ bool pool_source_pending(const CustomResource *element)
 	return element && element->IsFileLoadPending();
 }
 
+// Null for a resource that is not in a pool, too.
+xxmi::BackendObject *sound_of_element(const CustomResource *element)
+{
+	return element && element->pool ? element->pool->SoundAt(element->pool_index) : nullptr;
+}
+
 ResourcePool::~ResourcePool()
 {
 	ResourcePoolCache::iterator i;
@@ -270,6 +276,36 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreateFil
 		static_cast<ResourceFilter*>(spec.dst.pool_filter), static_cast<CustomResource*>(spec.resource));
 }
 
+// Links a sound to a pool element, which loads nothing.
+// The sound engine owns the sound and keeps it until the config reload, which also drops this command.
+namespace {
+
+class PoolSoundStoreCommand : public xxmi::ScriptCommand {
+public:
+	explicit PoolSoundStoreCommand(xxmi::PoolSoundSpec&& spec) : sound(spec.sound) { dst.Adopt(std::move(spec.dst)); }
+
+	void run(xxmi::ExecutionContext& context) override
+	{
+		CommandListState* state = &as_d3d11_state(context);
+
+		context.ScriptLog((ini_line + L"\n").c_str());
+
+		dst.SetPoolSound(state, sound);
+		invalidate_resolved_resources(state);
+	}
+
+private:
+	ResourceCopyTarget dst;
+	xxmi::BackendObject* sound;
+};
+
+}
+
+std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoolSoundStore(xxmi::PoolSoundSpec &&spec)
+{
+	return std::make_unique<PoolSoundStoreCommand>(std::move(spec));
+}
+
 // The variable-write shape is portable (Core ResourceCommands.h):
 // it flushes the pending binds and evaluates the expression,
 // then resolves the target variable, range or pool size on each run.
@@ -390,6 +426,13 @@ void PoolRangeCopyOperation::CopyElement(CommandListState *state, ResourceCopyOp
 	}
 
 	CustomResource *source = pool_element(src.custom_resource_pool, src_first, index, false);
+
+	if (xxmi::BackendObject *sound = sound_of_element(source)) {
+		SLOT_RANGE_LOG(state, "  %S = %S: linking its sound\n", dst_name.c_str(), src_name.c_str());
+		dst.custom_resource_pool->SetSound(static_cast<float>(dst_first + static_cast<int>(index)), true, sound);
+		return;
+	}
+
 	element_op.src.SetCustomResource(source);
 	// Only read for its bind flags, which come from the pool's template:
 	// the real destination waits until the source is known to be copied.

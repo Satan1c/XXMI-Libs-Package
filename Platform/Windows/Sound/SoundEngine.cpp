@@ -1,9 +1,11 @@
 #include "Platform/Windows/Sound/SoundEngine.h"
+#include "Platform/Windows/Sound/DecodeThread.h"
 #include "Platform/Windows/Sound/SoundFile.h"
 #include "Platform/Windows/Sound/StreamThread.h"
 #include "Platform/Windows/Sound/StreamVoice.h"
 #include "Core/Sound/Sound.h"
 #include <windows.h>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -78,13 +80,13 @@ namespace SoundEngine {
 	static std::unordered_map<std::wstring, std::unique_ptr<Sound>> sounds;
 	static std::unordered_map<std::wstring, std::unique_ptr<SoundSection>> sections;
 
-	// Destroyed before the three above, whose destructors must not run once the streaming thread has started:
+	// Destroyed before the three above, whose destructors must not run once a sound thread has started:
 	// that thread pins the module, so this is the end of the process,
 	// which may have killed it while it held a lock they would wait for.
-	static struct LeakWithStreamingThread {
-		~LeakWithStreamingThread()
+	static struct LeakWithSoundThreads {
+		~LeakWithSoundThreads()
 		{
-			if (!stream_worker_started())
+			if (!stream_worker_started() && !decode_worker_started())
 				return;
 
 			for (auto &section : sections)
@@ -95,7 +97,17 @@ namespace SoundEngine {
 
 			static_cast<void>(engine.release());
 		}
-	} leak_with_streaming_thread;
+	} leak_with_sound_threads;
+
+	// Leaked as well, for the same reason.
+	static xxmi::core::SoundLoader<DecodedSound> &loader()
+	{
+		static auto *const loader = new xxmi::core::SoundLoader<DecodedSound>([](const std::wstring &path) {
+			return decode_sound_file(path, xxmi::core::SoundDecoderFor(path));
+		});
+
+		return *loader;
+	}
 
 	// Set once the engine has been asked for, whether or not it came up:
 	// a machine with no audio device must not be asked again every frame.
@@ -171,14 +183,29 @@ namespace SoundEngine {
 	}
 
 	// SoundEffect takes the decoded buffer over, with the format and samples inside it.
+	static std::unique_ptr<DirectX::SoundEffect> make_effect(DirectX::AudioEngine *audio, DecodedSound sound)
+	{
+		return std::make_unique<DirectX::SoundEffect>(audio, sound.buffer, sound.format, sound.samples, sound.sample_bytes,
+				sound.loop_region.begin, sound.loop_region.length);
+	}
+
 	static std::unique_ptr<DirectX::SoundEffect> load_effect(
 			DirectX::AudioEngine *audio, const std::wstring &path, const xxmi::core::SoundDecoder decoder)
 	{
 		if (decoder == xxmi::core::SoundDecoder::WAV)
 			return std::make_unique<DirectX::SoundEffect>(audio, path.c_str());
 
-		DecodedSound sound = decode_sound_file(path, decoder);
-		return std::make_unique<DirectX::SoundEffect>(audio, sound.buffer, sound.format, sound.samples, sound.sample_bytes);
+		return make_effect(audio, decode_sound_file(path, decoder));
+	}
+
+	static void remember_unloadable(const std::wstring &path, const char *reason)
+	{
+		LogOverlayW(LOG_NOTICE, L"Sound: cannot load %ls: %ls\n", path.c_str(),
+				load_problem(path, xxmi::core::SoundDecoderFor(path), reason).c_str());
+		LogInfo("Sound: %s\n", reason);
+
+		// A per draw call sound must not open a missing file every frame.
+		sounds.emplace(key_of(path), nullptr);
 	}
 
 	// The sound at this path, loaded on the first ask and cached.
@@ -199,16 +226,11 @@ namespace SoundEngine {
 
 		QueryPerformanceCounter(&before);
 
-		const xxmi::core::SoundDecoder decoder = xxmi::core::SoundDecoderFor(path);
 		std::unique_ptr<DirectX::SoundEffect> effect;
 		try {
-			effect = load_effect(audio, path, decoder);
+			effect = load_effect(audio, path, xxmi::core::SoundDecoderFor(path));
 		} catch (const std::exception &e) {
-			LogOverlayW(LOG_NOTICE, L"Sound: cannot load %ls: %ls\n", path.c_str(), load_problem(path, decoder, e.what()).c_str());
-			LogInfo("Sound: %s\n", e.what());
-			// Remembered as unloadable:
-			// a per draw call sound must not open a missing file every frame.
-			sounds.emplace(key, nullptr);
+			remember_unloadable(path, e.what());
 			return nullptr;
 		}
 
@@ -217,6 +239,60 @@ namespace SoundEngine {
 
 		const auto added = sounds.emplace(key, std::make_unique<Sound>(std::move(effect)));
 		return added.first->second.get();
+	}
+
+	// False with a logged reason if there is no thread to decode it.
+	static bool request_decode(const std::wstring &path)
+	{
+		xxmi::core::BackgroundWorker *worker = decode_worker();
+
+		if (!worker)
+			return false;
+
+		try {
+			loader().Request(*worker, key_of(path), path);
+		} catch (const std::exception &e) {
+			LogInfo("Sound: cannot start the decoding thread: %s\n", e.what());
+			return false;
+		}
+
+		return true;
+	}
+
+	static void keep_decoded(xxmi::core::SoundLoader<DecodedSound>::Finished finished)
+	{
+		// A command read later than the request may have loaded the same file.
+		if (sounds.contains(finished.key))
+			return;
+
+		if (!finished.decoded) {
+			remember_unloadable(finished.path, finished.error.c_str());
+			return;
+		}
+
+		try {
+			auto effect = make_effect(engine.get(), std::move(*finished.decoded));
+
+			LogInfo("Sound: loaded %S: %zu ms of audio, read by the decoding thread\n",
+					finished.path.c_str(), effect->GetSampleDurationMS());
+			sounds.emplace(finished.key, std::make_unique<Sound>(std::move(effect)));
+		} catch (const std::exception &e) {
+			remember_unloadable(finished.path, e.what());
+		}
+	}
+
+	static void take_decoded_sounds()
+	{
+		std::vector<xxmi::core::SoundLoader<DecodedSound>::Finished> decoded = loader().TakeFinished();
+
+		if (decoded.empty())
+			return;
+
+		for (auto &finished : decoded)
+			keep_decoded(std::move(finished));
+
+		for (const auto &section : sections)
+			section.second->StartWaiting();
 	}
 
 	// Counted before the reset, which destroys the old XAudio2 and its voices:
@@ -273,6 +349,8 @@ namespace SoundEngine {
 		if (!engine)
 			return;
 
+		take_decoded_sounds();
+
 		if (update_engine())
 			return;
 
@@ -310,13 +388,12 @@ namespace SoundEngine {
 		const auto added = sections.emplace(key_of(name), std::make_unique<SoundSection>(name, path, volume, speed, loop, overlap));
 		SoundSection *section = added.first->second.get();
 
-		// The engine and the file are wanted now, while the ini is being read:
-		// a device opening and a file being read are a few ms either way,
-		// and the first play is inside a frame, where that is a hitch.
+		// The engine is wanted now, while the ini is being read:
+		// a device opening is a few ms, and the first play is inside a frame, where that is a hitch.
 		if (stream)
 			section->PreloadStream(std::move(streamed));
 		else
-			section->Preload();
+			get_engine();
 
 		return section;
 	}
@@ -327,6 +404,14 @@ namespace SoundEngine {
 
 		const auto found = sections.find(key_of(name));
 		return found == sections.end() ? nullptr : found->second.get();
+	}
+
+	void check_undecoded_sounds()
+	{
+		const std::lock_guard<std::mutex> held(lock());
+
+		for (const auto &section : sections)
+			section.second->CheckUndecoded();
 	}
 
 	void forget_sounds()
@@ -340,6 +425,7 @@ namespace SoundEngine {
 		// the reload runs under the lock on the Present thread, and destroying a command does not touch its section.
 		sections.clear();
 		sounds.clear();
+		loader().Forget();
 		forget_reported_failures();
 
 		// A failed start is tried again, once per reload:
@@ -350,6 +436,7 @@ namespace SoundEngine {
 			const float volume, const float speed, const bool loop, const bool overlap) :
 		name(name),
 		path(path),
+		path_key(key_of(path)),
 		volume(volume),
 		speed(speed),
 		loop(loop),
@@ -357,9 +444,28 @@ namespace SoundEngine {
 	{
 	}
 
-	bool SoundSection::Preload()
+	void SoundSection::Preload()
 	{
-		return !!Loaded();
+		const std::lock_guard<std::mutex> held(lock());
+
+		if (streamed || sound || load_failed)
+			return;
+
+		sound = load_locked(path);
+		load_failed = !sound;
+	}
+
+	void SoundSection::CheckUndecoded()
+	{
+		if (streamed || Loaded() || load_failed)
+			return;
+
+		try {
+			check_sound_file(path, xxmi::core::SoundDecoderFor(path));
+			LogInfo("Sound: %S is decoded by its first play\n", name.c_str());
+		} catch (const std::exception &e) {
+			remember_unloadable(path, e.what());
+		}
 	}
 
 	void SoundSection::PreloadStream(std::unique_ptr<xxmi::core::StreamedSound> opened)
@@ -384,12 +490,16 @@ namespace SoundEngine {
 		if (sound || load_failed)
 			return sound;
 
-		sound = load_locked(path);
+		const auto found = sounds.find(path_key);
+		if (found == sounds.end())
+			return nullptr;
+
+		sound = found->second.get();
 		load_failed = !sound;
 		return sound;
 	}
 
-	void SoundSection::Play(const double start_ms)
+	void SoundSection::Play(double start_ms)
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
@@ -398,10 +508,44 @@ namespace SoundEngine {
 			return;
 		}
 
-		Sound *loaded = Loaded();
-		if (!loaded)
+		if (start_ms < -xxmi::core::max_silence_ms && !overlap) {
+			log_silence_cut(name, start_ms);
+			start_ms = -xxmi::core::max_silence_ms;
+		}
+
+		if (Sound *loaded = Loaded())
+			StartLoaded(loaded, start_ms);
+		else if (!load_failed)
+			StartOnceDecoded(start_ms);
+	}
+
+	void SoundSection::StartOnceDecoded(const double start_ms)
+	{
+		start_failed = !engine || !request_decode(path);
+
+		if (start_failed)
+			LogInfo("Sound: cannot play %S\n", name.c_str());
+		else
+			waiting_start_ms = start_ms;
+	}
+
+	void SoundSection::StartWaiting()
+	{
+		if (!waiting_start_ms)
 			return;
 
+		Sound *loaded = Loaded();
+		if (!loaded && !load_failed)
+			return;
+
+		if (loaded)
+			StartLoaded(loaded, *waiting_start_ms);
+
+		waiting_start_ms.reset();
+	}
+
+	void SoundSection::StartLoaded(Sound *loaded, const double start_ms)
+	{
 		if (overlap) {
 			// Nothing to seek or restart:
 			// each play is its own voice, which the engine takes back at the end.
@@ -481,6 +625,7 @@ namespace SoundEngine {
 		const std::lock_guard<std::mutex> held(lock());
 
 		start_failed = false;
+		waiting_start_ms.reset();
 		StopStream();
 
 		if (!overlap)
@@ -497,12 +642,17 @@ namespace SoundEngine {
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
+		if (waiting_start_ms)
+			return SoundStatus::LOADING;
+
+		const Sound *loaded = Loaded();
+
 		// A one shot has no voice of its own to ask,
 		// so the engine's count of the plays still sounding stands in.
 		// That count belongs to the file rather than to this section,
 		// so two sections naming one file answer for each other.
 		if (overlap)
-			return sound && sound->InUse() ? SoundStatus::PLAYING : SoundStatus::STOPPED;
+			return loaded && loaded->InUse() ? SoundStatus::PLAYING : SoundStatus::STOPPED;
 
 		if (load_failed || start_failed)
 			return SoundStatus::FAILED;
@@ -517,7 +667,13 @@ namespace SoundEngine {
 		if (streamed)
 			return streamed->PositionMs();
 
-		return overlap ? 0.0 : track.PositionMs();
+		if (overlap)
+			return 0.0;
+
+		if (waiting_start_ms)
+			return std::isfinite(*waiting_start_ms) ? *waiting_start_ms : 0.0;
+
+		return track.PositionMs();
 	}
 
 	double SoundSection::LengthMs()
@@ -579,6 +735,22 @@ namespace SoundEngine {
 			engine->DestroyVoice(voice);
 	}
 
+	static DWORD sample_format_tag(const WAVEFORMATEX &format)
+	{
+		if (format.wFormatTag != WAVE_FORMAT_EXTENSIBLE)
+			return format.wFormatTag;
+
+		return reinterpret_cast<const WAVEFORMATEXTENSIBLE &>(format).SubFormat.Data1;
+	}
+
+	// The bytes of compressed samples cannot be filled in as silence.
+	static bool can_start_behind_silence(const WAVEFORMATEX &format)
+	{
+		const DWORD tag = sample_format_tag(format);
+
+		return tag == WAVE_FORMAT_PCM || tag == WAVE_FORMAT_IEEE_FLOAT;
+	}
+
 	// Returns the offset the track starts at, which is 0 when it falls outside the sound.
 	static double apply_start_offset(XAUDIO2_BUFFER *buffer, Sound *sound, const uint32_t rate, const double start_ms)
 	{
@@ -616,13 +788,42 @@ namespace SoundEngine {
 		hr = voice->Start(0);
 		if (FAILED(hr)) {
 			LogInfo("Sound: cannot start the voice: 0x%08x\n", static_cast<unsigned>(hr));
-			// Stop() would not flush a voice that never started,
-			// and the queued buffer would play on the next Start():
-			voice->FlushSourceBuffers();
 			return false;
 		}
 
 		return true;
+	}
+
+	bool Track::QueueSilence(const WAVEFORMATEX &format)
+	{
+		if (silence)
+			silence->Restart(start_ms);
+		else
+			silence.emplace(start_ms, xxmi::core::SoundStreamFormat{
+				.sample_rate = format.nSamplesPerSec,
+				.channels = format.nChannels,
+				.bits_per_sample = format.wBitsPerSample,
+				.is_float = sample_format_tag(format) == WAVE_FORMAT_IEEE_FLOAT,
+			});
+
+		if (!silence->Frames())
+			return true;
+
+		// One buffer however long the silence is:
+		// a stopped play keeps its buffers in the queue until the engine's next pass.
+		const xxmi::core::LoopedSilence looped = silence->Looped();
+		XAUDIO2_BUFFER buffer = {};
+		buffer.AudioBytes = static_cast<UINT32>(looped.bytes);
+		buffer.pAudioData = looped.samples;
+		buffer.PlayBegin = looped.play_begin;
+		buffer.PlayLength = looped.play_frames;
+		buffer.LoopCount = looped.loop_count;
+
+		const HRESULT hr = voice->SubmitSourceBuffer(&buffer);
+		if (FAILED(hr))
+			LogInfo("Sound: cannot queue the silence before the sound: 0x%08x\n", static_cast<unsigned>(hr));
+
+		return SUCCEEDED(hr);
 	}
 
 	bool Track::Start(Sound *sound, bool loop, float volume, float speed, double start_ms)
@@ -665,15 +866,21 @@ namespace SoundEngine {
 		buffer.LoopCount = loop ? XAUDIO2_LOOP_INFINITE : 0;
 
 		// Where in the sound to begin, in samples:
-		this->start_ms = apply_start_offset(&buffer, sound, rate, start_ms);
+		const bool behind_silence = start_ms < 0.0 && can_start_behind_silence(*sound->Format());
+		this->start_ms = behind_silence ? start_ms : apply_start_offset(&buffer, sound, rate, start_ms);
 
 		const xxmi::core::LoopRegion region = xxmi::core::usable_loop_region(
 				{.begin = buffer.LoopBegin, .length = buffer.LoopLength}, loop, buffer.PlayBegin, sound->Samples());
 		buffer.LoopBegin = region.begin;
 		buffer.LoopLength = region.length;
 
-		if (!submit_and_start(voice, &buffer, &wma, have_wma, volume, speed))
+		if ((behind_silence && !QueueSilence(*sound->Format()))
+				|| !submit_and_start(voice, &buffer, &wma, have_wma, volume, speed)) {
+			// Stop() would not flush a voice that never started,
+			// and the queued buffers would play on the next Start():
+			voice->FlushSourceBuffers();
 			return false;
+		}
 
 		started = true;
 		return true;
@@ -737,6 +944,10 @@ namespace SoundEngine {
 			return 0.0;
 
 		voice->GetState(&voice_state);
+
+		if (start_ms < 0.0)
+			return xxmi::core::silent_start_position_ms(start_ms, voice_state.SamplesPlayed - samples_at_start, silence->Frames(), rate);
+
 		return xxmi::core::track_position_ms(start_ms, voice_state.SamplesPlayed, samples_at_start, rate);
 	}
 }

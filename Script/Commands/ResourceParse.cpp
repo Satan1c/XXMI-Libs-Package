@@ -392,8 +392,35 @@ std::unique_ptr<ScriptCommand> ParseFilterPoolDirective(const DirectiveLine &lin
 			line.environment, line.factory);
 }
 
+// One element or every element, not a variable, a property or a range.
+bool AssignsPoolElement(const ParsedResourceTarget &dst)
+{
+	return NamesPoolElement(dst) || dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_FULL_RANGE_RESOURCE;
+}
+
+// The sound of "SoundFoo" or "ref SoundFoo", or null: an element only links to it, so there is no copy.
+BackendObject *FindSoundSource(const DirectiveLine &line)
+{
+	ArgumentReader args(L"pool_sound", line.value, line.section, line.ini_namespace, line.scope, line.environment);
+	ResourceCopyOptions option = ResourceCopyOptions::INVALID;
+	wstring name;
+
+	if (args.GetEnum(ResourceCopyOptionNames, ResourceCopyOptions::INVALID, &option)
+			&& option != ResourceCopyOptions::REFERENCE)
+		return nullptr;
+
+	if (!args.GetToken(&name) || !args.Finished())
+		return nullptr;
+
+	return FindSoundByName(line.environment, name, line.ini_namespace);
+}
+
 std::unique_ptr<ScriptCommand> ParseOperationByDestination(const DirectiveLine &line, ParsedResourceTarget &&dst)
 {
+	BackendObject *sound = AssignsPoolElement(dst) ? FindSoundSource(line) : nullptr;
+	if (sound)
+		return line.factory.CreatePoolSoundStore({.dst = std::move(dst), .sound = sound});
+
 	switch (dst.spec.evaluation_mode) {
 	case ResourceCopyTargetEvaluationMode::LAYOUT_ELEMENT_FORMAT:
 	case ResourceCopyTargetEvaluationMode::LAYOUT_ELEMENT_OFFSET:

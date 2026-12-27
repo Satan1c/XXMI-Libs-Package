@@ -29,7 +29,7 @@ Without a prefix, a command goes to its default list when it has one:
 | `handling` | Skip the game's draw call or stop the command lists | [handling.md](handling.md) |
 | `special` | Draw the overlay | [flow.md](flow.md) |
 | `Store`, `store_async`, `SnapshotInitialTextures`, `RestoreInitialTextures` | Read a GPU value into a variable, save and restore texture state | [state.md](state.md) |
-| `Play`, `Stop`, `SoundFoo->Volume`, `SoundFoo->Speed` | Start or stop a sound, set its volume or speed | [sound.md](sound.md) |
+| `Play`, `Stop`, `SoundFoo->Volume`, `SoundFoo->Speed` | Start or stop a sound, set its volume or speed. `PoolFoo[$i]` can stand in for `SoundFoo` | [sound.md](sound.md) |
 | `analyse_options`, `Dump` | Set frame analysis options and dump resources | [debug.md](debug.md) |
 | `FilterFoo = ref FilterBar`, `FilterFoo = null` | Set or clear a filter reference | [filter operations](../filters/filter-operations.md) |
 | `ps-t[FilterFoo] = ...` | Bind to the slot that matches a filter | [slot match](../filters/slot-match.md) |

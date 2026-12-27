@@ -52,7 +52,7 @@ namespace SoundEngine {
 		LogInfo("Sound: start offset %g ms is outside [%S], playing from the start\n", start_ms, sound_name.c_str());
 	}
 
-	static void log_silence_cut(const std::wstring &sound_name, const double start_ms)
+	void log_silence_cut(const std::wstring &sound_name, const double start_ms)
 	{
 		LogWarning("Sound: start offset %g ms of [%S] is below the limit, starting at %g ms\n",
 				start_ms, sound_name.c_str(), -xxmi::core::max_silence_ms);
@@ -60,7 +60,7 @@ namespace SoundEngine {
 
 	// A FreeLibrary would otherwise unload the code the thread runs,
 	// and joining it from DllMain would wait forever under the loader lock.
-	static bool pin_module()
+	bool pin_module()
 	{
 		HMODULE pinned_module = nullptr;
 
@@ -68,7 +68,7 @@ namespace SoundEngine {
 				reinterpret_cast<LPCWSTR>(&pin_module), &pinned_module))
 			return true;
 
-		LogInfo("Sound: cannot pin the module for streaming: %u\n", GetLastError());
+		LogInfo("Sound: cannot pin the module for a sound thread: %u\n", GetLastError());
 		return false;
 	}
 

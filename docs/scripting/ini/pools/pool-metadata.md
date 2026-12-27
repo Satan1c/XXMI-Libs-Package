@@ -8,7 +8,7 @@ Pool metadata can be accessed using three operators:
 
 ## Evaluation Modes
 
-These forms of a pool target are accepted in the destination or source of an assignment. Each one resolves to a different value. The `@` and `->` forms are only valid as a source.
+These forms of a pool target are accepted in the destination or source of an assignment. Each one resolves to a different value. The `@` and `->` forms are only valid as a source, except `->Volume` and `->Speed` of a sound.
 
 | Form | Result | Missing entry | Example |
 | --- | --- | --- | --- |
@@ -18,6 +18,7 @@ These forms of a pool target are accepted in the destination or source of an ass
 | `PoolFoo[$index]->Index` | Element index. For `fifo` and `spatial`, the element the key is assigned to | `-1` for an unassigned `fifo` or `spatial` key | `$index = PoolFooFIFO[$uid]->Index` |
 | `PoolFoo[$index]->LastFrame` | Frame of the last update of the element, needs expiration | `-1` | `$frame = PoolFoo[$index]->LastFrame` |
 | `PoolFoo[$index]` | Resource of the element | `fifo` and `spatial`: the template resource | `vs-cb0 = ref PoolFoo[$index]` |
+| `PoolFoo[$index]->Volume` | [Property](../sounds/README.md#properties) of the sound of the element, as are `Speed`, `Position`, `Length`, `Playing` and `Status`. `Volume` and `Speed` can be assigned to, also for a [range](sounds.md#ranges) | `0` | `$volume = PoolFoo[$index]->Volume` |
 | `$PoolFoo[$index]` | Variable of the element | `fifo` and `spatial`: `pool_variable_default_value` | `$x = $PoolFoo[$index]` |
 | `PoolFoo[*]` | Resources of all elements, assignment target only | Not applicable | `PoolFoo[*] = null` |
 | `$PoolFoo[*]` | Variables of all elements, assignment target only | Not applicable | `$PoolFoo[*] = 0` |

@@ -393,7 +393,7 @@ static void TestNotACompoundLineIsLeftAlone()
 	EXPECT_TRUE(lists.pre.commands.empty());
 }
 
-// What one line on SoundFoo left behind. SoundFoo reads as 0.25.
+// What one line on SoundFoo left behind.
 struct SoundLine {
 	RecordingParseEnvironment env;
 	RecordingCommandFactory factory;
@@ -402,12 +402,6 @@ struct SoundLine {
 	SoundLine()
 	{
 		env.sounds[L"soundfoo"].name = L"soundfoo";
-		env.operands.add_resolver(OperandStage::Target, ReadVolume);
-	}
-
-	static std::shared_ptr<OperandNode> ReadVolume(const std::wstring &token, const OperandLookupScope &)
-	{
-		return token == L"soundfoo->volume" ? std::make_shared<ConstantNode>(0.25f) : nullptr;
 	}
 
 	bool Assign(const wchar_t *key, const std::wstring &value)
@@ -435,9 +429,10 @@ static void TestSoundPropertiesAreSetByTheNamesTheyAreReadBy()
 		EXPECT_EQ(line.factory.sound_settings.size(), 1u);
 
 		const SetSoundPropertySpec &spec = line.factory.sound_settings[0];
-		EXPECT_TRUE(spec.sound == &line.env.sounds[L"soundfoo"]);
+		EXPECT_TRUE(spec.target.sound == &line.env.sounds[L"soundfoo"]);
 		EXPECT_TRUE(spec.property == entry.property);
 		EXPECT_EQ(EvaluateParsed(*spec.value), 1.5f);
+		EXPECT_TRUE(spec.compound_operator == nullptr);
 
 		EXPECT_EQ(line.lists.pre.commands.size(), 1u);
 		EXPECT_TRUE(line.lists.pre.commands[0]->ini_line == L"[CommandListTest] " + std::wstring(entry.key) + L" = $x * 0.75");
@@ -451,7 +446,52 @@ static void TestSoundPropertyFindsTheSoundOfItsNamespace()
 	line.env.sounds[L"sound\\mod\\foo"].name = L"sound\\mod\\foo";
 
 	EXPECT_TRUE(line.Assign(L"soundfoo->volume", L"1"));
-	EXPECT_TRUE(line.factory.sound_settings[0].sound == &line.env.sounds[L"sound\\mod\\foo"]);
+	EXPECT_TRUE(line.factory.sound_settings[0].target.sound == &line.env.sounds[L"sound\\mod\\foo"]);
+}
+
+static void TestSoundPropertiesOfAPoolElement()
+{
+	SoundLine line;
+	line.env.pools[L"poolfoo"].name = L"PoolFoo";
+
+	EXPECT_TRUE(line.Assign(L"poolfoo[$i]->volume", L"$x * 0.75"));
+	EXPECT_TRUE(line.Compound(L"poolfoo[$i]->speed +", L"0.5", L"PoolFoo[$i]->Speed += 0.5") == CompoundAssignmentResult::PARSED);
+	EXPECT_TRUE(line.Assign(L"poolfoo[$i]->position", L"1"));
+	EXPECT_EQ(line.env.warnings.size(), 1u);
+	EXPECT_TRUE(Contains(line.env.warnings[0].message, L"poolfoo[$i]->position can only be read"));
+
+	EXPECT_EQ(line.factory.sound_settings.size(), 2u);
+	for (const SetSoundPropertySpec &spec : line.factory.sound_settings) {
+		EXPECT_TRUE(spec.target.element->pool == &line.env.pools[L"poolfoo"]);
+		EXPECT_EQ(EvaluateParsed(*spec.target.element->pool_dynamic_index), 3.0f);
+	}
+	EXPECT_TRUE(line.factory.sound_settings[1].property == SoundProperty::SPEED);
+}
+
+static void TestSoundPropertiesOfAPoolRange()
+{
+	SoundLine line;
+	line.env.pools[L"poolfoo"].name = L"PoolFoo";
+
+	EXPECT_TRUE(line.Assign(L"poolfoo[*]->volume", L"$x * 0.75"));
+	EXPECT_TRUE(line.Assign(L"poolfoo[$i:$x]->speed", L"1.5"));
+	EXPECT_TRUE(line.env.warnings.empty());
+	EXPECT_EQ(line.factory.sound_settings.size(), 2u);
+	for (const SetSoundPropertySpec &spec : line.factory.sound_settings)
+		EXPECT_TRUE(spec.target.NamesRange());
+}
+
+static void TestCompoundOnASoundRangeIsRefused()
+{
+	for (const wchar_t *key : {L"poolfoo[*]->volume *", L"poolfoo[0:3]->volume *"}) {
+		SoundLine line;
+		line.env.pools[L"poolfoo"].name = L"PoolFoo";
+
+		EXPECT_TRUE(line.Compound(key, L"0.5", L"PoolFoo[*]->Volume *= 0.5") == CompoundAssignmentResult::INVALID);
+		EXPECT_EQ(line.env.warnings.size(), 1u);
+		EXPECT_TRUE(Contains(line.env.warnings[0].message, L"must be a single sound"));
+		EXPECT_TRUE(line.lists.pre.commands.empty());
+	}
 }
 
 static void TestReadOnlySoundPropertiesWarn()
@@ -459,7 +499,7 @@ static void TestReadOnlySoundPropertiesWarn()
 	for (const wchar_t *key : {L"soundfoo->position", L"soundfoo->length", L"soundfoo->playing", L"soundfoo->status"}) {
 		SoundLine line;
 
-		EXPECT_FALSE(line.Assign(key, L"1"));
+		EXPECT_TRUE(line.Assign(key, L"1"));
 		EXPECT_EQ(line.env.warnings.size(), 1u);
 		EXPECT_TRUE(Contains(line.env.warnings[0].message, L" can only be read"));
 		EXPECT_TRUE(line.lists.pre.commands.empty());
@@ -512,17 +552,21 @@ static void TestConstantSoundValueOutsideItsRangeWarns()
 	}
 }
 
-static void TestCompoundSoundPropertyReadsAndSetsIt()
+// Reading the target in the value would evaluate an index such as random(4) a second time.
+static void TestCompoundSoundPropertyLeavesItsTargetOutOfTheValue()
 {
 	SoundLine line;
 
-	EXPECT_TRUE(line.Compound(L"soundfoo->volume *", L"$x", L"SoundFoo->Volume *= $x") == CompoundAssignmentResult::PARSED);
+	EXPECT_TRUE(line.Compound(L"soundfoo->volume -", L"$x", L"SoundFoo->Volume -= $x") == CompoundAssignmentResult::PARSED);
 	EXPECT_EQ(line.factory.sound_settings.size(), 1u);
-	EXPECT_EQ(EvaluateParsed(*line.factory.sound_settings[0].value), 0.5f);
+
+	const SetSoundPropertySpec &spec = line.factory.sound_settings[0];
+	EXPECT_EQ(EvaluateParsed(*spec.value), 2.0f);
+	EXPECT_EQ(spec.compound_operator->combine(3.0f, 2.0f), 1.0f);
 	EXPECT_EQ(line.lists.pre.commands.size(), 1u);
 	EXPECT_TRUE(line.env.warnings.empty());
 
-	EXPECT_TRUE(line.Compound(L"soundfoo->position +", L"1", L"SoundFoo->Position += 1") == CompoundAssignmentResult::INVALID);
+	EXPECT_TRUE(line.Compound(L"soundfoo->position +", L"1", L"SoundFoo->Position += 1") == CompoundAssignmentResult::PARSED);
 	EXPECT_TRUE(Contains(line.env.warnings[0].message, L" can only be read"));
 }
 
@@ -551,10 +595,13 @@ int main()
 	TestNotACompoundLineIsLeftAlone();
 	TestSoundPropertiesAreSetByTheNamesTheyAreReadBy();
 	TestSoundPropertyFindsTheSoundOfItsNamespace();
+	TestSoundPropertiesOfAPoolElement();
+	TestSoundPropertiesOfAPoolRange();
+	TestCompoundOnASoundRangeIsRefused();
 	TestReadOnlySoundPropertiesWarn();
 	TestLinesThatNameNoSoundPropertyAreLeftAlone();
 	TestUnparsableSoundValueAddsNothing();
 	TestConstantSoundValueOutsideItsRangeWarns();
-	TestCompoundSoundPropertyReadsAndSetsIt();
+	TestCompoundSoundPropertyLeavesItsTargetOutOfTheValue();
 	return 0;
 }

@@ -1486,6 +1486,39 @@ bool CustomResourcePool::SnapshotVariableValues(std::vector<float>& values)
 	});
 }
 
+xxmi::BackendObject* CustomResourcePool::GetSound(float id, bool use_ring_index)
+{
+	if (CustomResourcePool* source = source_pool)
+		return source->GetSound(id, use_ring_index);
+
+	return LookupElement(id, use_ring_index, false, PoolElement::Type::None).element.sound;
+}
+
+// The template and a plain custom resource have a negative index.
+xxmi::BackendObject* CustomResourcePool::SoundAt(int pool_index) const
+{
+	return pool_index < 0 ? nullptr : ElementAt(static_cast<size_t>(pool_index)).sound;
+}
+
+void CustomResourcePool::SetSound(float id, bool use_ring_index, xxmi::BackendObject* sound)
+{
+	if (CustomResourcePool* source = source_pool)
+		return source->SetSound(id, use_ring_index, sound);
+
+	const xxmi::core::PoolIndexEnv env = CurrentIndexEnv();
+
+	slots.Locked([&](auto& tables) {
+		const size_t pool_index = tables.index.GetElementIndex(id, use_ring_index, true, env);
+		if (pool_index == SIZE_MAX)
+			return;
+
+		PoolElement& element = tables.elements[pool_index];
+
+		AssignElementType(element, PoolElement::Type::Sound);
+		element.sound = sound;
+	});
+}
+
 size_t CustomResourcePool::GetPoolSize()
 {
 	const CustomResourcePool* pool = ResolvePool();
@@ -1745,6 +1778,10 @@ void CustomResourcePool::SwitchElementType(PoolElement& element, PoolElement::Ty
 	case PoolElement::Type::Variable:
 		ResetVariable(element.variable);
 		break;
+
+	case PoolElement::Type::Sound:
+		element.sound = nullptr;
+		break;
 	}
 
 	element.type = new_type;
@@ -1776,12 +1813,14 @@ void CustomResourcePool::DropResourceData(CustomResource* custom_resource)
 }
 
 // Whatever the element's type is: one that was never assigned has none, but its resource can hold the template's data.
+// A sound is a link like a resource, and goes with it.
 void CustomResourcePool::DropElementResource(PoolElement& element)
 {
 	DropResourceData(element.resource);
 	element.template_data_dropped = true;
+	element.sound = nullptr;
 
-	if (element.type == PoolElement::Type::Resource)
+	if (element.type == PoolElement::Type::Resource || element.type == PoolElement::Type::Sound)
 		element.type = PoolElement::Type::None;
 }
 
@@ -1819,6 +1858,14 @@ void CustomResourcePool::ResetElement(PoolElement& element, PoolElement::ResetTy
 		}
 		return;
 
+	case PoolElement::Type::Sound:
+		if (reset_type == PoolElement::ResetType::All)
+		{
+			element.sound = nullptr;
+			element.type = PoolElement::Type::None;
+		}
+		return;
+
 	case PoolElement::Type::Mixed:
 		// For Mixed type we do not reset element type.
 		// As of now, it's only used for SwitchElementType, which is effectively disabled for Mixed type pools.
@@ -1826,6 +1873,7 @@ void CustomResourcePool::ResetElement(PoolElement& element, PoolElement::ResetTy
 		case PoolElement::ResetType::All:
 			ResetResource(element.resource);
 			ResetVariable(element.variable);
+			element.sound = nullptr;
 			return;
 
 		case PoolElement::ResetType::Variable:

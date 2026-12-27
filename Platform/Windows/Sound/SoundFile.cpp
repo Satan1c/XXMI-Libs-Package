@@ -4,11 +4,14 @@
 #include <mfreadwrite.h>
 #include <wrl/client.h>
 #include <xaudio2.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
 #include <vector>
 #include "Core/Logging/log.h"
+#include "Core/Sound/WavAudio.h"
+#include "Core/Sound/WavLoopRegion.h"
 #include "ThirdPartyLibs/dr_libs/dr_mp3.h"
 
 namespace SoundEngine {
@@ -27,12 +30,17 @@ namespace SoundEngine {
 		pcm->insert(pcm->end(), start, start + bytes);
 	}
 
+	static size_t aligned_samples_offset(const size_t format_bytes)
+	{
+		return (format_bytes + sample_alignment - 1) / sample_alignment * sample_alignment;
+	}
+
 	static DecodedSound pack_sound(const WAVEFORMATEX &format, const size_t format_bytes, const std::vector<uint8_t> &pcm)
 	{
 		if (!xxmi::core::holds_whole_samples(pcm.size(), format.nBlockAlign))
 			throw std::runtime_error("it holds no complete audio");
 
-		const size_t offset = (format_bytes + sample_alignment - 1) / sample_alignment * sample_alignment;
+		const size_t offset = aligned_samples_offset(format_bytes);
 		auto buffer = std::make_unique_for_overwrite<uint8_t[]>(offset + pcm.size());
 
 		std::memcpy(buffer.get(), &format, format_bytes);
@@ -42,6 +50,36 @@ namespace SoundEngine {
 		const uint8_t *samples = buffer.get() + offset;
 
 		return {.buffer = std::move(buffer), .format = stored_format, .samples = samples, .sample_bytes = pcm.size()};
+	}
+}
+
+namespace SoundEngine {
+
+	// Does what DirectXTK does with a path, which would also tie the file to the engine while it is read.
+	static DecodedSound read_wav(const std::wstring &path)
+	{
+		const std::unique_ptr<xxmi::core::ByteSource> file = xxmi::core::OpenFileBytes(path);
+		const xxmi::core::WavAudio wav = xxmi::core::FindWavAudio(*file);
+
+		// The shortest fmt chunk ends before cbSize, which then has to read as 0.
+		const size_t format_bytes = std::max(static_cast<size_t>(wav.format.bytes), sizeof(WAVEFORMATEX));
+		const size_t offset = aligned_samples_offset(format_bytes);
+		const auto sample_bytes = static_cast<size_t>(wav.samples.bytes);
+		auto buffer = std::make_unique<uint8_t[]>(offset + sample_bytes);
+
+		file->ReadAt(wav.format.offset, buffer.get(), static_cast<size_t>(wav.format.bytes));
+		file->ReadAt(wav.samples.offset, buffer.get() + offset, sample_bytes);
+
+		const auto *format = reinterpret_cast<const WAVEFORMATEX *>(buffer.get());
+		const uint8_t *samples = buffer.get() + offset;
+
+		return {
+			.buffer = std::move(buffer),
+			.format = format,
+			.samples = samples,
+			.sample_bytes = sample_bytes,
+			.loop_region = xxmi::core::FindWavLoopRegion(*file),
+		};
 	}
 }
 
@@ -75,18 +113,32 @@ namespace SoundEngine {
 			throw std::runtime_error(format_change_error);
 	}
 
-	static DecodedSound decode_mp3(const std::wstring &path)
-	{
-		drmp3 decoder;
+	using Mp3Cleanup = std::unique_ptr<drmp3, decltype(&drmp3_uninit)>;
 
+	static Mp3Cleanup open_mp3(drmp3 &decoder, const std::wstring &path)
+	{
 		if (!drmp3_init_file_w(&decoder, path.c_str(), nullptr))
 			throw std::runtime_error("it holds no MP3 audio");
 
-		const std::unique_ptr<drmp3, decltype(&drmp3_uninit)> cleanup(&decoder, drmp3_uninit);
+		Mp3Cleanup cleanup(&decoder, drmp3_uninit);
 
 		if (!decoder.channels || decoder.channels > mp3_max_channels || !decoder.sampleRate)
 			throw std::runtime_error("its MP3 header has a bad channel count or sample rate");
 
+		return cleanup;
+	}
+
+	static void check_mp3_file(const std::wstring &path)
+	{
+		drmp3 decoder;
+
+		open_mp3(decoder, path);
+	}
+
+	static DecodedSound decode_mp3(const std::wstring &path)
+	{
+		drmp3 decoder;
+		const Mp3Cleanup cleanup = open_mp3(decoder, path);
 		const WAVEFORMATEX format = pcm16_format(decoder);
 		std::vector<uint8_t> pcm;
 		drmp3_int16 chunk[mp3_chunk_frames * mp3_max_channels];
@@ -294,18 +346,32 @@ namespace SoundEngine {
 		return pack_sound(*format.wave, format.bytes, pcm);
 	}
 
-	static DecodedSound decode_media(const std::wstring &path)
+	static ComPtr<IMFSourceReader> open_media(const MediaFoundation &media, const std::wstring &path)
 	{
-		// Destroyed last to first: the COM objects must go before what they run on.
-		const ComScope com;
-		const MediaFoundation media;
-
 		ComPtr<IMFSourceReader> reader;
 		check_media(media.open_reader(path.c_str(), nullptr, reader.GetAddressOf()), "open the file");
 
 		select_pcm_output(media, reader.Get());
 
+		return reader;
+	}
+
+	static DecodedSound decode_media(const std::wstring &path)
+	{
+		// Destroyed last to first: the COM objects must go before what they run on.
+		const ComScope com;
+		const MediaFoundation media;
+		const ComPtr<IMFSourceReader> reader = open_media(media, path);
+
 		return read_sound(media, reader.Get());
+	}
+
+	static void check_media_file(const std::wstring &path)
+	{
+		const ComScope com;
+		const MediaFoundation media;
+
+		open_media(media, path);
 	}
 }
 
@@ -314,11 +380,28 @@ namespace SoundEngine {
 	DecodedSound decode_sound_file(const std::wstring &path, const xxmi::core::SoundDecoder decoder)
 	{
 		switch (decoder) {
+			case xxmi::core::SoundDecoder::WAV: return read_wav(path);
 			case xxmi::core::SoundDecoder::MP3: return decode_mp3(path);
 			case xxmi::core::SoundDecoder::MEDIA_FOUNDATION: return decode_media(path);
-			case xxmi::core::SoundDecoder::WAV: break;
 		}
 
-		throw std::logic_error("DirectXTK loads a wav itself");
+		throw std::logic_error("unknown sound decoder");
+	}
+
+	void check_sound_file(const std::wstring &path, const xxmi::core::SoundDecoder decoder)
+	{
+		switch (decoder) {
+			case xxmi::core::SoundDecoder::WAV:
+				xxmi::core::FindWavAudio(*xxmi::core::OpenFileBytes(path));
+				break;
+
+			case xxmi::core::SoundDecoder::MP3:
+				check_mp3_file(path);
+				break;
+
+			case xxmi::core::SoundDecoder::MEDIA_FOUNDATION:
+				check_media_file(path);
+				break;
+		}
 	}
 }

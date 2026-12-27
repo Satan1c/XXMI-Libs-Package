@@ -1,5 +1,6 @@
 #include "Core/Sound/SilentStart.h"
 #include <algorithm>
+#include <cassert>
 
 namespace xxmi::core {
 
@@ -14,11 +15,15 @@ uint8_t silent_byte(const SoundStreamFormat &format)
 }
 
 SilentStart::SilentStart(const double start_ms, const SoundStreamFormat &format) :
-	frames(static_cast<uint64_t>(-start_ms * format.sample_rate / 1000.0)),
-	bytes(static_cast<size_t>(frames) * format.BytesPerFrame())
+	format(format),
+	chunk(static_cast<size_t>(format.sample_rate) * format.BytesPerFrame(), silent_byte(format))
 {
-	const size_t second_bytes = static_cast<size_t>(format.sample_rate) * format.BytesPerFrame();
-	chunk.assign(std::min(bytes, second_bytes), silent_byte(format));
+	Restart(start_ms);
+}
+
+void SilentStart::Restart(const double start_ms)
+{
+	frames = static_cast<uint64_t>(-start_ms * format.sample_rate / 1000.0);
 }
 
 uint64_t SilentStart::Frames() const
@@ -26,14 +31,31 @@ uint64_t SilentStart::Frames() const
 	return frames;
 }
 
-void SilentStart::SubmitTo(SoundVoice &voice) const
+void SilentStart::Submit(const std::function<void(const uint8_t *samples, size_t bytes)> &submit) const
 {
-	for (size_t left = bytes; left;) {
+	for (size_t left = static_cast<size_t>(frames) * format.BytesPerFrame(); left;) {
 		const size_t count = std::min(left, chunk.size());
 
-		voice.Submit(chunk.data(), count);
+		submit(chunk.data(), count);
 		left -= count;
 	}
+}
+
+LoopedSilence SilentStart::Looped() const
+{
+	assert(frames > 0);
+
+	const uint64_t chunk_frames = format.sample_rate;
+	const uint64_t loop_count = (frames - 1) / chunk_frames;
+	const uint64_t play_frames = frames - loop_count * chunk_frames;
+
+	return {
+		.samples = chunk.data(),
+		.bytes = chunk.size(),
+		.play_begin = static_cast<uint32_t>(chunk_frames - play_frames),
+		.play_frames = static_cast<uint32_t>(play_frames),
+		.loop_count = static_cast<uint32_t>(loop_count),
+	};
 }
 
 double silent_start_position_ms(const double start_ms, const uint64_t samples_played, const uint64_t silence_frames, const uint32_t rate)

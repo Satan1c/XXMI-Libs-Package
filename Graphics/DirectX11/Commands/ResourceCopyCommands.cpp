@@ -31,6 +31,22 @@ static bool names_pool_element(const ResourceCopyTarget &target)
 	return target.custom_resource_pool && !target.IsRange() && target.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE;
 }
 
+// An element is assigned as if it had been named directly,
+// through a local target rather than `dst` rewritten for the duration:
+// `dst` belongs to the command and is shared by every context running it.
+// A bare target is enough:
+// a custom resource destination is only asked for its type and its element,
+// and caches the resource and view on the element itself,
+// so none of the expressions `dst` owns (and cannot copy) apply.
+static ResourceCopyTarget target_of_element(CustomResource *element)
+{
+	ResourceCopyTarget target;
+	target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
+	target.SetCustomResource(element);
+
+	return target;
+}
+
 static void SetViewportFromResource(const CommandListState *state, ID3D11Resource *resource)
 {
 	D3D11_RESOURCE_DIMENSION dimension;
@@ -274,7 +290,17 @@ static ID3D11View* UsableRefView(const ResourceCopyTarget *dst, const CommandLis
 // SetResource() and the pending binds AddRef() what they are handed.
 void ResourceCopyOperation::CopyResourceToResource(CommandListState* state, const ResourceCopyInfo& src_info)
 {
-	CopyResourceToTarget(state, dst, src_info);
+	// Resolving an element that the copy leaves alone would postpone its expiration.
+	const bool keeps_destination = !src_info.resource && (options & ResourceCopyOptions::UNLESS_NULL);
+
+	if (keeps_destination || !names_pool_element(dst)) {
+		CopyResourceToTarget(state, dst, src_info);
+		return;
+	}
+
+	// The stages below ask for the destination more than once, and each time would evaluate its index again.
+	ResourceCopyTarget element_target = target_of_element(dst.GetCustomResource(state, true));
+	CopyResourceToTarget(state, element_target, src_info);
 }
 
 void ResourceCopyOperation::CopyResourceToTarget(CommandListState* state, ResourceCopyTarget& dst_target, ResourceCopyInfo src_info)
@@ -374,7 +400,7 @@ bool ResourceCopyOperation::PrepareDestination(CommandListState* state, Resource
 	// A custom resource source passes on the stride it recorded in turn,
 	// so that a chain of copies still reports the stride it started out with:
 	if (src.spec.type == ResourceCopyTargetType::CUSTOM_RESOURCE) {
-		const CustomResource* src_custom_resource = src.spec.pool_match ? src_info->custom_source : src.GetCustomResource(state);
+		const CustomResource* src_custom_resource = src_info->custom_source;
 		custom_resource->source_stride = src_custom_resource->source_stride > 0 ? src_custom_resource->source_stride : source_stride;
 	} else {
 		custom_resource->source_stride = source_stride;
@@ -574,22 +600,25 @@ void ResourceCopyOperation::CopyResourceToPool(CommandListState* state, const Re
 {
 	CustomResourcePool* custom_resource_pool = dst.custom_resource_pool;
 
-	// Each element is copied to as if it had been named directly,
-	// through a local target rather than `dst` rewritten for the duration:
-	// `dst` belongs to the command and is shared by every context running it.
-	// A bare target is enough:
-	// a custom resource destination is only asked for its type and its element,
-	// and caches the resource and view on the element itself,
-	// so none of the expressions `dst` owns (and cannot copy) apply.
-	ResourceCopyTarget element_target;
-	element_target.spec.type = ResourceCopyTargetType::CUSTOM_RESOURCE;
-
 	for (size_t slot_index = 0; slot_index < custom_resource_pool->GetPoolSize(); ++slot_index)
 	{
 		// Force ring index usage to directly get custom resources from pool slots.
-		element_target.SetCustomResource(custom_resource_pool->GetResource(static_cast<float>(slot_index), false, true, true));
+		ResourceCopyTarget element_target = target_of_element(custom_resource_pool->GetResource(static_cast<float>(slot_index), false, true, true));
 		CopyResourceToTarget(state, element_target, src_info);
 	}
+}
+
+// Resolves the element once: PoolFoo[random(4)] names another one each time it is evaluated.
+void ResourceCopyOperation::ClearPoolElement(CommandListState* state)
+{
+	CustomResource* element = dst.GetCustomResource(state, true);
+
+	// Without element_type_switch_reset, assigning a resource leaves the sound.
+	if (sound_of_element(element))
+		element->pool->SetSound(static_cast<float>(element->pool_index), true, nullptr);
+
+	ResourceCopyTarget element_target = target_of_element(element);
+	SetOrDeferResource(state, element_target, ResourceCopyInfo());
 }
 
 void ResourceCopyOperation::WarnNothingToCopy(CommandListState* state)
@@ -636,6 +665,19 @@ void ResourceCopyOperation::SetOrDeferResource(CommandListState* state, Resource
 	deferred->assigned = true;
 }
 
+// Only pool elements take a sound. A sound has no resource to copy, so every copy option links it.
+bool ResourceCopyOperation::LinkSound(CommandListState* state, xxmi::BackendObject* sound)
+{
+	if (!sound)
+		return false;
+
+	COMMAND_LIST_LOG(state, "  linking the sound of the source\n");
+	dst.SetPoolSound(state, sound);
+	invalidate_resolved_resources(state);
+
+	return true;
+}
+
 // Only the destinations that merely record a binding or fill a resource can leave the binds pending.
 // Any other one may bind an output over a resource a pending view reads, or change the viewport.
 void ResourceCopyOperation::finalise()
@@ -662,12 +704,22 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 	COMMAND_LIST_LOG(state, "%S\n", ini_line.c_str());
 
 	if (src.spec.type == ResourceCopyTargetType::EMPTY) {
-		SetOrDeferResource(state, dst, ResourceCopyInfo());
+		if (names_pool_element(dst))
+			ClearPoolElement(state);
+		else
+			SetOrDeferResource(state, dst, ResourceCopyInfo());
+
 		return;
 	}
 
+	const bool takes_sounds = names_pool_element(dst) || dst.spec.type == ResourceCopyTargetType::POOL;
+
 	// Matched once: the entry is what gets loaded, bound and referenced, as if it had been named on the right side.
-	CustomResource* matched = src.spec.pool_match ? src.GetCustomResource(state) : nullptr;
+	const xxmi::core::FilterPoolEntry* entry = src.spec.pool_match ? src.MatchPoolEntry(state) : nullptr;
+	if (takes_sounds && LinkSound(state, static_cast<xxmi::BackendObject*>(xxmi::core::FilterPoolEntries::SoundToRead(entry))))
+		return;
+
+	CustomResource* matched = static_cast<CustomResource*>(xxmi::core::FilterPoolEntries::ResourceToRead(entry));
 	if (src.spec.pool_match && !matched) {
 		COMMAND_LIST_LOG(state, "  no resource matched, nothing assigned\n");
 		return;
@@ -682,6 +734,9 @@ void ResourceCopyOperation::run(xxmi::ExecutionContext &context)
 
 	const bool named = names_pool_element(src);
 	CustomResource *named_element = src.spec.pool_match ? matched : (named ? src.GetCustomResource(state) : nullptr);
+
+	if (takes_sounds && LinkSound(state, sound_of_element(named_element)))
+		return;
 
 	// A named element that resolved to null is a null source, as GetResource would find it:
 	// asking it again would evaluate the index a second time.

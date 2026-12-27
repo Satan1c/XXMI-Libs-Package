@@ -10,7 +10,7 @@
 
 namespace SoundEngine {
 
-	// A compressed sound file decoded whole to PCM.
+	// A sound file read whole, and decoded to PCM if it was compressed.
 	// `format` and `samples` point into `buffer`,
 	// because DirectX::SoundEffect takes the buffer over and keeps both pointers.
 	struct DecodedSound {
@@ -18,8 +18,12 @@ namespace SoundEngine {
 		const WAVEFORMATEX *format;
 		const uint8_t *samples;
 		size_t sample_bytes;
+		xxmi::core::LoopRegion loop_region = {}; // Only a wav can name one
 	};
 
 	// Throws a std::exception whose text says why, in words a mod author can act on.
 	DecodedSound decode_sound_file(const std::wstring &path, xxmi::core::SoundDecoder decoder);
+
+	// Opens the file as decode_sound_file does and throws what that would, but decodes nothing.
+	void check_sound_file(const std::wstring &path, xxmi::core::SoundDecoder decoder);
 }

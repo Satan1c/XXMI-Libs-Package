@@ -42,11 +42,6 @@ WavHead scan_wav_chunks(const std::vector<uint8_t> &head)
 	return wav;
 }
 
-bool is_format_directxtk_takes(const uint16_t format)
-{
-	return format == format_pcm || format == format_ms_adpcm || format == format_ieee_float;
-}
-
 // In lower case with its dot, or empty for a file name without one.
 std::wstring extension_of(const std::wstring &path)
 {
@@ -84,7 +79,7 @@ std::wstring DescribeWavProblem(const std::vector<uint8_t> &head)
 
 	// A supported format and a rejected file leaves the data itself:
 	// truncated, or longer than the header says.
-	if (is_format_directxtk_takes(format)) {
+	if (IsFormatDirectXTKTakes(format)) {
 		return std::wstring(L"its header reads as ") + name + L", " + std::to_wstring(channels) +
 			L" channels, " + std::to_wstring(bits) + L"-bit, " + std::to_wstring(rate) +
 			L" Hz, so the file itself is damaged";

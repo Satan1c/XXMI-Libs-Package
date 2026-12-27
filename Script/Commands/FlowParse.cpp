@@ -61,34 +61,29 @@ std::wstring FormatLogFloat(const float value)
 namespace {
 
 // parse_compound builds "0 + (1)" for "param[0:3] += 1":
-// the operator is split off so that a range evaluates the right hand side once,
-// and applies the operator to each element.
-bool ParseIndexedIniParamValue(IndexedParamOverride &command, const std::wstring *val, const ScriptProgram *command_list,
-		const std::wstring *ini_namespace, ParseEnvironment &environment, const CompoundAssignment *compound)
+// the operator is split off so that the command evaluates the index and the right hand side once,
+// and applies the operator to each target it finds.
+std::unique_ptr<CommandListExpression> ParseSplitAssignmentExpression(ParseEnvironment &environment, const std::wstring *val,
+		const std::wstring *ini_namespace, VariableScope *scope, const CompoundAssignment *compound,
+		std::shared_ptr<OperatorNode> &compound_operator)
 {
-	std::unique_ptr<CommandListExpression> expression;
+	if (!compound)
+		return ParseCommandExpression(environment, *val, ini_namespace, scope);
 
-	if (!compound) {
-		expression = ParseCommandExpression(environment, *val, ini_namespace, command_list->scope);
-		if (!expression)
-			return false;
-	} else {
-		CompoundAssignment bound_target = *compound;
-		bound_target.target = L"0";
+	CompoundAssignment bound_target = *compound;
+	bound_target.target = L"0";
 
-		expression = ParseCompoundCommandExpression(environment, bound_target, *val, ini_namespace, command_list->scope);
-		if (!expression)
-			return false;
+	std::unique_ptr<CommandListExpression> expression = ParseCompoundCommandExpression(environment, bound_target, *val, ini_namespace, scope);
+	if (!expression)
+		return nullptr;
 
-		command.compound_operator = TakeOperator(expression->evaluatable);
-		if (!command.compound_operator) {
-			environment.Dire(L"BUG: Compound assignment " + compound->line + L" did not parse to an operator\n");
-			return false;
-		}
+	compound_operator = TakeOperator(expression->evaluatable);
+	if (!compound_operator) {
+		environment.Dire(L"BUG: Compound assignment " + compound->line + L" did not parse to an operator\n");
+		return nullptr;
 	}
 
-	command.expression = std::move(expression);
-	return true;
+	return expression;
 }
 
 bool ParseIndexedIniParamAssignment(const wchar_t *section, const wchar_t *key, const size_t open, const std::wstring *val,
@@ -109,7 +104,8 @@ bool ParseIndexedIniParamAssignment(const wchar_t *section, const wchar_t *key, 
 		return false;
 	}
 
-	if (!ParseIndexedIniParamValue(*command, val, command_list, ini_namespace, environment, compound))
+	command->expression = ParseSplitAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound, command->compound_operator);
+	if (!command->expression)
 		return false;
 
 	command->target.Reserve();
@@ -339,25 +335,33 @@ bool ParseSoundPropertyAssignment(const wchar_t *section, const wchar_t *key, co
 		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,
 		const CompoundAssignment *compound)
 {
-	ParsedSoundOperand target;
+	ParsedSoundOperand operand;
 
-	if (!ParseSoundOperand(environment, key, ini_namespace, &target))
+	if (!ParseSoundOperand(environment, key, ini_namespace, command_list->scope, &operand))
 		return false;
 
-	const std::optional<core::SoundRange> range = SettableSoundRange(target.property);
+	const std::optional<core::SoundRange> range = SettableSoundRange(operand.property);
 	if (!range) {
 		WarnAtSection(environment, std::wstring(key) + L" can only be read", section, ini_namespace);
-		return false;
+		// The line is handled, or the parser would report it as unrecognised too.
+		return true;
 	}
 
-	std::unique_ptr<CommandListExpression> value = ParseAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound);
+	// The current value is read from one sound.
+	if (compound && operand.target.NamesRange())
+		return ReportCompoundError(environment, L"Compound assignment target must be a single sound, not [*] or a range", compound->line, section, ini_namespace);
+
+	std::shared_ptr<OperatorNode> compound_operator;
+	std::unique_ptr<CommandListExpression> value = ParseSplitAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound, compound_operator);
 	if (!value)
 		return false;
 
-	WarnConstantOutsideRange(*value, *range, key, section, ini_namespace, environment);
+	// The right hand side of a compound assignment is not what the property becomes.
+	if (!compound)
+		WarnConstantOutsideRange(*value, *range, key, section, ini_namespace, environment);
 
-	std::unique_ptr<ScriptCommand> command = factory.CreateSetSoundProperty(
-			{.sound = target.sound, .property = target.property, .value = std::move(value)});
+	std::unique_ptr<ScriptCommand> command = factory.CreateSetSoundProperty({.target = std::move(operand.target),
+			.property = operand.property, .value = std::move(value), .compound_operator = std::move(compound_operator)});
 	command->ini_line = FormatIniLine(section, std::wstring(key) + L" = " + *val, compound);
 
 	return AddCommandToList(environment, std::move(command), {nullptr, command_list, nullptr, nullptr}, nullptr, nullptr, nullptr);
@@ -392,7 +396,7 @@ CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const w
 		parsed = ParseVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, ini_namespace, environment, &compound);
 	} else if (IndexedIniParamPrefixLength(target) || IsIniParamTarget(target)) {
 		parsed = ParseIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, environment, &compound);
-	} else if (ParsedSoundOperand sound; ParseSoundOperand(environment, target, ini_namespace, &sound)) {
+	} else if (ParsedSoundOperand sound; ParseSoundOperand(environment, target, ini_namespace, command_list->scope, &sound)) {
 		parsed = ParseSoundPropertyAssignment(section, target.c_str(), &rhs, command_list, ini_namespace, environment, factory, &compound);
 	} else {
 		// Not an assignable target: leave the line to "Unrecognised entry".

@@ -58,8 +58,10 @@ void FilterPoolEntries::StoreResource(FilterPoolEntry &entry, void *resource)
 {
 	const std::lock_guard<std::mutex> lock(writer);
 
-	if (reset_other_kind)
+	if (reset_other_kind) {
 		entry.variable.store(unset_variable, std::memory_order_relaxed);
+		entry.sound = nullptr;
+	}
 
 	entry.resource = resource;
 	StoreInTable(entry);
@@ -70,10 +72,25 @@ void FilterPoolEntries::StoreVariable(FilterPoolEntry &entry, const float value)
 {
 	const std::lock_guard<std::mutex> lock(writer);
 
-	if (reset_other_kind)
+	if (reset_other_kind) {
 		entry.resource = nullptr;
+		entry.sound = nullptr;
+	}
 
 	entry.variable.store(value, std::memory_order_relaxed);
+	StoreInTable(entry);
+}
+
+void FilterPoolEntries::StoreSound(FilterPoolEntry &entry, void *sound)
+{
+	const std::lock_guard<std::mutex> lock(writer);
+
+	if (reset_other_kind) {
+		entry.resource = nullptr;
+		entry.variable.store(unset_variable, std::memory_order_relaxed);
+	}
+
+	entry.sound = sound;
 	StoreInTable(entry);
 }
 
@@ -126,6 +143,7 @@ void FilterPoolEntries::ResetValues(FilterPoolEntry &entry) const
 {
 	entry.resource = nullptr;
 	entry.variable.store(unset_variable, std::memory_order_relaxed);
+	entry.sound = nullptr;
 }
 
 } // namespace xxmi::core

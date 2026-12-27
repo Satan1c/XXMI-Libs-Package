@@ -253,6 +253,17 @@ bool IsPoolIndexRange(const std::wstring_view text)
 	}
 }
 
+bool ReadsPoolIndexRange(const std::wstring_view token)
+{
+	const size_t member = token.rfind(L"]->");
+	if (member == std::wstring_view::npos || !token.starts_with(L"pool"))
+		return false;
+
+	const std::wstring_view source = token.substr(0, member + 1);
+
+	return source.ends_with(L"[*]") || HasPoolIndexRange(source);
+}
+
 }
 
 namespace xxmi {

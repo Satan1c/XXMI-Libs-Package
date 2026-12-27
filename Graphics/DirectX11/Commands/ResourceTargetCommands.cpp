@@ -154,6 +154,52 @@ void ResourceCopyTarget::WritePoolVariable(CommandListState* state, float value)
 	GetPoolVariable(state, true)->fval = value;
 }
 
+float ResourceCopyTarget::PoolElementId(CommandListState* state) const
+{
+	return pool_dynamic_index_expression ? pool_dynamic_index_expression->evaluate(state) : static_pool_index;
+}
+
+xxmi::BackendObject* ResourceCopyTarget::GetPoolSound(CommandListState* state)
+{
+	if (filter_entry || spec.pool_match)
+		return static_cast<xxmi::BackendObject*>(xxmi::core::FilterPoolEntries::SoundToRead(spec.pool_match ? MatchPoolEntry(state) : filter_entry));
+
+	return custom_resource_pool->GetSound(PoolElementId(state), false);
+}
+
+std::vector<xxmi::BackendObject*> ResourceCopyTarget::GetPoolRangeSounds(CommandListState* state)
+{
+	int first = 0;
+	unsigned count = RangeLimit();
+
+	if (IsRange() && !ResolveRange(state, &first, &count))
+		return {};
+
+	std::vector<xxmi::BackendObject*> sounds;
+	for (unsigned i = 0; i < count; ++i) {
+		if (xxmi::BackendObject* sound = custom_resource_pool->GetSound(static_cast<float>(first + static_cast<int>(i)), true))
+			sounds.push_back(sound);
+	}
+
+	std::ranges::sort(sounds);
+	sounds.erase(std::ranges::unique(sounds).begin(), sounds.end());
+
+	return sounds;
+}
+
+void ResourceCopyTarget::SetPoolSound(CommandListState* state, xxmi::BackendObject* sound)
+{
+	if (filter_entry)
+		return custom_resource_pool->filter_entries.StoreSound(*filter_entry, sound);
+
+	if (spec.type != ResourceCopyTargetType::POOL)
+		return custom_resource_pool->SetSound(PoolElementId(state), false, sound);
+
+	const size_t pool_size = custom_resource_pool->GetPoolSize();
+	for (size_t i = 0; i < pool_size; ++i)
+		custom_resource_pool->SetSound(static_cast<float>(i), true, sound);
+}
+
 unsigned ResourceCopyTarget::MatchGameSlot(CommandListState *state) const
 {
 	const std::shared_ptr<const xxmi::core::FilterRules> rules = GetSlotFilter()->RulesSnapshot();

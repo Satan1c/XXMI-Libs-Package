@@ -237,6 +237,12 @@ struct FilterPoolStoreSpec {
 	BackendResource *resource = nullptr;
 };
 
+// Pool[0] = SoundFoo, or every element for Pool[*], or an entry for Pool[Filter.Name].
+struct PoolSoundSpec {
+	ParsedResourceTarget dst;
+	BackendObject *sound = nullptr;
+};
+
 // $Pool[0] = expression, or every variable of the pool for $Pool[*], or a range for $Pool[$a:$b].
 // $PoolFoo[$a:$b] = $PoolBar[$c:$d] has a source and no expression.
 // $PoolFoo[0] = null has neither and stores the pool's declared default.
@@ -285,21 +291,23 @@ namespace xxmi {
 
 // "play = SoundFoo" or "play = SoundFoo, <expression>": the sound is the backend's own object.
 struct PlaySoundSpec {
-	BackendObject *sound = nullptr;
+	ParsedSoundTarget target;
 	// Empty unless the line gave a start offset in milliseconds.
 	std::unique_ptr<Expression> start_ms;
 };
 
 // "stop = SoundFoo"
 struct StopSoundSpec {
-	BackendObject *sound = nullptr;
+	ParsedSoundTarget target;
 };
 
 // "SoundFoo->volume = <expression>", for a property that SettableSoundRange gives a range.
 struct SetSoundPropertySpec {
-	BackendObject *sound = nullptr;
+	ParsedSoundTarget target;
 	SoundProperty property = SoundProperty::INVALID;
 	std::unique_ptr<Expression> value;
+	// Set for a compound assignment, where value is only the right hand side.
+	std::shared_ptr<OperatorNode> compound_operator;
 };
 
 }
@@ -334,6 +342,7 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreatePoolVariableOperation(PoolVariableSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateBindPoolVariables(PoolBindingSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFilterPoolStore(FilterPoolStoreSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreatePoolSoundStore(PoolSoundSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFilterCopy(FilterCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSlotFilter(SlotFilterSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateSlotRangeCopy(SlotRangeSpec &&spec) = 0;

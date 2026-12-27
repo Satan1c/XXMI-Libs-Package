@@ -44,14 +44,8 @@ enum class SoundProperty {
 	VOLUME,
 };
 
-struct ParsedSoundOperand {
-	BackendObject *sound = nullptr;
-	SoundProperty property = SoundProperty::INVALID;
-};
-
-// `SoundFoo->position`: the sound the name finds, preferring one of the ini's own namespace, and the property it is asked for.
-bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token, const std::wstring *ini_namespace,
-		ParsedSoundOperand *out);
+// The [Sound*] section of that name, preferring one of the ini's own namespace, or null.
+BackendObject *FindSoundByName(ParseEnvironment &environment, const std::wstring &name, const std::wstring *ini_namespace);
 
 // What the property can be set to, or empty for one that can only be read.
 std::optional<core::SoundRange> SettableSoundRange(SoundProperty property);
@@ -208,6 +202,12 @@ struct ParsedResourceTarget {
 	bool rejected = false;
 };
 
+// PoolFoo[$i], PoolFoo[Filter.A] or PoolFoo->Match(x): one element, for what it holds rather than for a property of it.
+bool NamesPoolElement(const ParsedResourceTarget &target);
+
+// PoolFoo[$a:$b] or PoolFoo[*].
+bool NamesPoolRange(const ParsedResourceTarget &target);
+
 // $PoolFoo[...] or $PoolFoo->Match(x): the ways to name one variable of a pool.
 bool NamesPoolVariable(std::wstring_view target);
 
@@ -220,6 +220,35 @@ std::wstring FilterPoolAdvice(const std::wstring &pool_name, FilterPoolUse use);
 // allow_range accepts ps-t[$a:$b], PoolFoo[$a:$b] and the bare forms, for commands that iterate the range.
 bool ParseResourceTarget(const wchar_t *target, bool is_source, const std::wstring *ini_namespace, VariableScope *scope,
 		bool allow_custom, bool allow_range, ParseEnvironment &environment, ParsedResourceTarget *out);
+
+// The element or range of a pool to take sounds from. A filter key names an element here, unlike for a resource.
+bool ParsePoolSoundSource(const std::wstring &target, const std::wstring *ini_namespace, VariableScope *scope,
+		ParseEnvironment &environment, ParsedResourceTarget *out);
+
+}
+
+namespace xxmi {
+
+// What a line names where a sound goes: a [Sound*] section, or a pool element or range that may hold some when the line runs.
+struct ParsedSoundTarget {
+	BackendObject *sound = nullptr;
+	// Set when the name is not a section's, also for a target that was rejected.
+	std::optional<ParsedResourceTarget> element;
+
+	bool NamesRange() const { return element && NamesPoolRange(*element); }
+};
+
+struct ParsedSoundOperand {
+	ParsedSoundTarget target;
+	SoundProperty property = SoundProperty::INVALID;
+};
+
+bool ParseSoundTarget(ParseEnvironment &environment, const std::wstring &name, const std::wstring *ini_namespace,
+		VariableScope *scope, ParsedSoundTarget *out);
+
+// `SoundFoo->position` or `PoolFoo[$i]->position`: where the sound comes from, and the property it is asked for.
+bool ParseSoundOperand(ParseEnvironment &environment, const std::wstring &token, const std::wstring *ini_namespace,
+		VariableScope *scope, ParsedSoundOperand *out);
 
 }
 

@@ -349,6 +349,9 @@ public:
 			return lexed;
 
 		// The token still holds the last candidate that was tried.
+		if (ReadsPoolIndexRange(token))
+			throw ExpressionSyntaxError(POOL_RANGE_READ_ERROR + token, pos);
+
 		throw ExpressionSyntaxError(L"Unrecognised identifier: " + token, pos);
 	}
 
