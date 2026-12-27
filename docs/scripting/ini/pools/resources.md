@@ -110,7 +110,7 @@ After `PoolFoo[*] = null`, no element gives the data of the pool's template unti
 
 `PoolFoo = ResourceFoo` without `[*]` does the same. Without a copy type it is a `copy`.
 
-Variables of the pool are left untouched, use `$PoolFoo[*] = null` to reset those. See [Variables → Full Range Operations](variables.md#full-range-operations).
+`PoolFoo[*] = null` also removes the [sounds](sounds.md) of the pool. Variables are left untouched, use `$PoolFoo[*] = null` to reset those. See [Variables → Full Range Operations](variables.md#full-range-operations).
 
 ## Pool Resource Usage
 

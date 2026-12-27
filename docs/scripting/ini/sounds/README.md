@@ -24,13 +24,29 @@ overlap = true
 | `overlap` | `false` | Whether each play starts a voice of its own. See [Overlap](#overlap). Ignored, with a warning, when `stream` is `true`. |
 | `stream` | `false` | Whether the file is read from disk in pieces instead of kept decoded in RAM. MP3 and some WAV files only. See [Streaming](#streaming). |
 
-The audio device is opened and the files are read and decoded while the INI is read, so neither happens inside a frame. A streamed file only has its header read then, and a worker thread reads its audio later. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level, and the DLL looks for one again once a second. If the audio engine itself cannot start, it is tried again only at a config reload. In all these cases the sound is silent and the mod keeps working.
+The audio device is opened while the INI is read, and [Loading](#loading) says when the files are read. A file that is missing or cannot be loaded shows a notice on the overlay. A missing audio device is only logged at the info level, and the DLL looks for one again once a second. If the audio engine itself cannot start, it is tried again only at a config reload. In all these cases the sound is silent and the mod keeps working.
 
 When the audio device is lost, all sounds stop. The DLL opens a device again at once, or looks for one once a second while there is none, and the files stay loaded. A sound does not resume by itself: use `Play` again. Without a device, `Play` on a sound that owns its voice sets `Status` to `4`.
 
 An out-of-range `volume` or `speed` is clamped to its range with a warning. A value that is not a number falls back to the default.
 
 `speed` resamples a single buffer on a single voice, so it shifts the pitch as much as it changes the tempo. XAudio2 creates its voices with a maximum frequency ratio of two, which is where the range comes from.
+
+## Loading
+
+Reading and decoding a file never happens inside a frame. When it happens depends on how the sound is used:
+
+| Sound | At config load | At `Play` |
+| --- | --- | --- |
+| Named by a line, as in `Play = SoundFoo`, `Stop = SoundFoo` or `SoundFoo->Volume` | Read and decoded. | Starts at once. |
+| Not named by such a line, for example only stored in a [pool](../pools/sounds.md) | The file and its header are checked. | The first `Play` decodes the file on a worker thread and starts the sound when it is ready. It then stays loaded until the next reload of the INI. |
+| `stream = true` | The header is read. | A worker thread reads the file in pieces, see [Streaming](#streaming). |
+
+While the first `Play` waits for the file, `Status` is `1`, `Length` is `0`, and `Volume` and `Speed` can be set. `Stop` cancels the waiting play. Another `Play` replaces it, or adds to it when `overlap = true`, and does not decode the file again.
+
+The check finds a missing file, a wrong format and a missing codec at config load. Damage further into the file is found by the first `Play`, which shows the notice once. The sound then reads `Status` `4` until the next reload.
+
+At `log_level = info` the log has a line `Sound: SoundFoo is decoded by its first play` for each sound that waits, and a line `Sound: loaded <path>` for each file that was decoded.
 
 ## File Formats
 
@@ -157,13 +173,21 @@ An offset is only meaningful for a sound that owns its voice; giving one to an o
 
 With `loop`, an offset only applies to the first pass. The passes after it repeat the first forward loop in the file's `wsmp` chunk, or else its `smpl` chunk. Audio after the loop region is not played. The whole sound repeats if the file has no such loop, if the loop ends past the audio, or if the offset is at or past the end of the loop.
 
-`Stop` stops a sound that owns its voice, and does nothing to one that overlaps:
+`Stop` stops a sound that owns its voice, and does nothing to one that overlaps, except to cancel plays that wait for the file to load:
 
 ```ini
 Stop = SoundMap
 ```
 
 A reload of the INI stops every sound, overlapping ones too, and resets `Position` and `Status` to `0`.
+
+Both commands, and the properties below, also take a [pool element](../pools/sounds.md), so a variable can pick the sound:
+
+```ini
+Play = PoolSounds[$i]
+Stop = PoolSounds[$i]
+PoolSounds[$i]->Volume = 0.5
+```
 
 Both commands work wherever a command list runs. `[Key]` and `[Preset]` sections do not take them: run a command list that holds them with `Run = CommandList...`.
 
@@ -174,8 +198,8 @@ A declared sound answers for its own state through `->`, which makes it a clock 
 | Property | Meaning |
 | --- | --- |
 | `Position` | How far into the sound playback is, in milliseconds, counted from the samples XAudio2 has played rather than from frames. Includes the offset it was started at. Keeps its last value after the sound ends, and is `0` before the first `Play` and after `Stop`. No device, platform or user offset is added. |
-| `Length` | The length of the file, in whole milliseconds, rounded down. `0` when the file could not be loaded. An MP3 has its encoder delay and padding removed, see [MP3 Start and End Trimming](#mp3-start-and-end-trimming). |
-| `Playing` | `1` from `Play` until the sound ends, is stopped or fails, including while a streamed sound loads. `0` otherwise. |
+| `Length` | The length of the file, in whole milliseconds, rounded down. `0` when the file could not be loaded, or is not [loaded](#loading) yet. An MP3 has its encoder delay and padding removed, see [MP3 Start and End Trimming](#mp3-start-and-end-trimming). |
+| `Playing` | `1` from `Play` until the sound ends, is stopped or fails, including while the sound loads. `0` otherwise. |
 | `Status` | The state of the sound, as a number. See the values below. |
 | `Speed` | The current speed. It starts as the `speed` of the section and can be set, from `0.5` to `2`. |
 | `Volume` | The current volume. It starts as the `volume` of the section and can be set, from `0` to `16777216`. |
@@ -194,12 +218,12 @@ The values of `Status` are:
 | Value | Meaning |
 | --- | --- |
 | `0` | Stopped. |
-| `1` | Loading. Only a streamed sound reads this. |
+| `1` | Loading. A streamed sound reads this, and the first `Play` of a sound that was not [loaded](#loading) with the config. |
 | `2` | Playing. |
 | `3` | Finished, after the sound reached its end. |
 | `4` | Failed: the file could not be loaded or read, or the sound could not start. |
 
-A sound that owns its voice reads `4` when its file could not be loaded, also after `Stop`. An overlapping sound reads `2` or `0`, and never `4`.
+A sound that owns its voice reads `4` when its file could not be loaded, also after `Stop`. An overlapping sound reads `1`, `2` or `0`, and never `4`.
 
 ```ini
 [CommandListBeat]

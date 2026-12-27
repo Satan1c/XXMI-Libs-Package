@@ -32,6 +32,7 @@ Complete INI scripts that combine several features. The [examples index](scripti
 - [hide-draw-by-index-range.md](scripting/ini/examples/hide-draw-by-index-range.md): skip one part of a mesh by its index range.
 - [conditional-draw.md](scripting/ini/examples/conditional-draw.md): choose a vertex buffer by the index count of a draw.
 - [sound-on-toggle.md](scripting/ini/examples/sound-on-toggle.md): play a sound when a toggle turns a feature on.
+- [sound-pool.md](scripting/ini/examples/sound-pool.md): play the sound that a variable picks.
 - [dump-on-key.md](scripting/ini/examples/dump-on-key.md): save a copied buffer to the frame analysis folder.
 - [binary-flags.md](scripting/ini/examples/binary-flags.md): store up to 24 on/off flags in one variable.
 - [buffer-from-data.md](scripting/ini/examples/buffer-from-data.md): define a lookup buffer inside the INI file.
@@ -139,13 +140,14 @@ Settings and behavior that apply to every graphics API.
 
 ## Pools
 
-- [README.md](scripting/ini/pools/README.md): indexed storage for resources and variables.
+- [README.md](scripting/ini/pools/README.md): indexed storage for resources, variables and sounds.
 - [declaration.md](scripting/ini/pools/declaration.md): declaring a `[Pool]` section.
 - [indexing.md](scripting/ini/pools/indexing.md): `pool_index_type` and how elements are picked.
 - [variables.md](scripting/ini/pools/variables.md): variables stored in pool elements.
 - [resources.md](scripting/ini/pools/resources.md): the template resource and resource elements.
 - [pool-metadata.md](scripting/ini/pools/pool-metadata.md): `@` and `->` on pools.
 - [pool-operations.md](scripting/ini/pools/pool-operations.md): operations on a whole pool.
+- [sounds.md](scripting/ini/pools/sounds.md): sounds in pool elements, played by index.
 - [threads.md](scripting/ini/pools/threads.md): pools used from several threads.
 - [filter-pools.md](scripting/ini/pools/filter-pools.md): pools keyed by filters.
 
