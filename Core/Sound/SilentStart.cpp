@@ -40,6 +40,21 @@ void SilentStart::Submit(const std::function<void(const uint8_t *samples, size_t
 	}
 }
 
+LoopedSilence SilentStart::Looped() const
+{
+	const uint64_t chunk_frames = format.sample_rate;
+	const uint64_t loop_count = (frames - 1) / chunk_frames;
+	const uint64_t play_frames = frames - loop_count * chunk_frames;
+
+	return {
+		.samples = chunk.data(),
+		.bytes = chunk.size(),
+		.play_begin = static_cast<uint32_t>(chunk_frames - play_frames),
+		.play_frames = static_cast<uint32_t>(play_frames),
+		.loop_count = static_cast<uint32_t>(loop_count),
+	};
+}
+
 double silent_start_position_ms(const double start_ms, const uint64_t samples_played, const uint64_t silence_frames, const uint32_t rate)
 {
 	const double frames_from_sound = static_cast<double>(samples_played) - static_cast<double>(silence_frames);

@@ -805,17 +805,20 @@ namespace SoundEngine {
 				.is_float = sample_format_tag(format) == WAVE_FORMAT_IEEE_FLOAT,
 			});
 
-		HRESULT hr = S_OK;
+		if (!silence->Frames())
+			return true;
 
-		silence->Submit([this, &hr](const uint8_t *samples, const size_t bytes) {
-			XAUDIO2_BUFFER buffer = {};
-			buffer.AudioBytes = static_cast<UINT32>(bytes);
-			buffer.pAudioData = samples;
+		// One buffer however long the silence is:
+		// a stopped play keeps its buffers in the queue until the engine's next pass.
+		const xxmi::core::LoopedSilence looped = silence->Looped();
+		XAUDIO2_BUFFER buffer = {};
+		buffer.AudioBytes = static_cast<UINT32>(looped.bytes);
+		buffer.pAudioData = looped.samples;
+		buffer.PlayBegin = looped.play_begin;
+		buffer.PlayLength = looped.play_frames;
+		buffer.LoopCount = looped.loop_count;
 
-			if (SUCCEEDED(hr))
-				hr = voice->SubmitSourceBuffer(&buffer);
-		});
-
+		const HRESULT hr = voice->SubmitSourceBuffer(&buffer);
 		if (FAILED(hr))
 			LogInfo("Sound: cannot queue the silence before the sound: 0x%08x\n", static_cast<unsigned>(hr));
 

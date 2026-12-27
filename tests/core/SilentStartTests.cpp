@@ -334,6 +334,35 @@ static void test_a_restart_changes_the_length_and_not_the_samples()
 	EXPECT_TRUE(before == after);
 }
 
+// Plays the buffer as XAudio2 does: its play region, and then all of it once for each loop.
+static uint64_t frames_heard(const LoopedSilence &looped, const SoundStreamFormat &format)
+{
+	const uint64_t buffer_frames = looped.bytes / format.BytesPerFrame();
+
+	EXPECT_TRUE(looped.play_frames > 0);
+	EXPECT_EQ(looped.play_begin + looped.play_frames, buffer_frames);
+
+	return looped.play_frames + looped.loop_count * buffer_frames;
+}
+
+static void test_a_looped_silence_has_every_frame()
+{
+	constexpr uint32_t longest_loop_count = 29;
+
+	for (const uint32_t rate : {8000u, 22050u, 44100u, 48000u}) {
+		const SoundStreamFormat format = {.sample_rate = rate, .channels = 2, .bits_per_sample = 16, .is_float = false};
+		SilentStart silence(-1.0, format);
+
+		for (const double start_ms : {-0.2, -1.0, -999.9, -1000.0, -1000.2, -1234.567, -2000.0, -29'999.9, -max_silence_ms}) {
+			silence.Restart(start_ms);
+
+			const LoopedSilence looped = silence.Looped();
+			EXPECT_EQ(frames_heard(looped, format), static_cast<uint64_t>(-start_ms * rate / 1000.0));
+			EXPECT_TRUE(looped.loop_count <= longest_loop_count);
+		}
+	}
+}
+
 static void test_a_start_that_is_not_below_zero_has_no_silence()
 {
 	for (const double start_ms : {-0.0, std::numeric_limits<double>::quiet_NaN(), infinity}) {
@@ -370,6 +399,7 @@ int main()
 	test_the_silence_is_limited();
 	test_silence_in_8_bit_is_the_middle_of_its_range();
 	test_a_restart_changes_the_length_and_not_the_samples();
+	test_a_looped_silence_has_every_frame();
 	test_a_start_that_is_not_below_zero_has_no_silence();
 
 	return 0;

@@ -9,8 +9,17 @@
 namespace xxmi::core {
 
 // XAudio2 takes at most 64 queued buffers per voice:
-// at one a second this uses 30 of them, which leaves room for the sound.
+// a streamed play queues one a second, which leaves room for the sound.
 constexpr double max_silence_ms = 30'000.0;
+
+// One buffer that plays its last play_frames frames, and then loops through all of it.
+struct LoopedSilence {
+	const uint8_t *samples;
+	size_t bytes;
+	uint32_t play_begin;
+	uint32_t play_frames;
+	uint32_t loop_count;
+};
 
 // The silence that a play with a negative start hears before the sound.
 // The voice reads its samples from here, so it must be destroyed first.
@@ -27,6 +36,9 @@ public:
 
 	// Hands out all of it, as one chunk of up to a second over and over.
 	void Submit(const std::function<void(const uint8_t *samples, size_t bytes)> &submit) const;
+
+	// All of it, for a voice whose earlier plays may still be in its queue. Not for a silence without frames.
+	[[nodiscard]] LoopedSilence Looped() const;
 
 private:
 	SoundStreamFormat format;
