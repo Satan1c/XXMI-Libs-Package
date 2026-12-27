@@ -63,6 +63,7 @@ public:
 	std::unique_ptr<ScriptCommand> CreateResourceCopy(ResourceCopySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreatePoolCopy(PoolCopySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreatePoolVariableOperation(PoolVariableSpec &&spec) override;
+	std::unique_ptr<ScriptCommand> CreateIniParamRangeCopy(IniParamRangeCopySpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateBindPoolVariables(PoolBindingSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreateFilterPoolStore(FilterPoolStoreSpec &&spec) override;
 	std::unique_ptr<ScriptCommand> CreatePoolSoundStore(PoolSoundSpec &&spec) override;

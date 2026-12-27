@@ -43,8 +43,10 @@ std::wstring FormatLogFloat(float value);
 // y2 = ps-t0 (use parameter for texture filtering based on texture slot of shader type)
 // z3 = rt_width / rt_height (set parameter to render target width/height)
 // w4 = res_width / res_height (set parameter to resolution width/height)
+// param[0:3] = $PoolFoo[4:7] (set each parameter to the pool variable at the same position in its range)
 bool ParseIniParamOverride(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
-		const std::wstring *ini_namespace, ParseEnvironment &environment, const CompoundAssignment *compound = nullptr);
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,
+		const CompoundAssignment *compound = nullptr);
 
 // "$x = ..." and "local $x = ...", or a bare "local $x" declaration when raw_line holds it.
 bool ParseVariableAssignment(const wchar_t *section, const wchar_t *key, const std::wstring *val, const std::wstring *raw_line,
@@ -182,6 +184,10 @@ std::unique_ptr<ScriptCommand> ParsePoolVariableOperation(const wchar_t *section
 		const std::wstring &value, const std::wstring *ini_namespace, VariableScope *scope,
 		const CompoundAssignment *compound, ParsedResourceTarget &&dst, ParseEnvironment &environment,
 		CommandFactory &factory);
+
+// The `$PoolFoo[$c:$d]` a range is copied from. False, after a warning, when value is not a pool variable range.
+bool ParseRangeCopySource(const wchar_t *section, const wchar_t *key, const std::wstring &value,
+		const std::wstring *ini_namespace, VariableScope *scope, ParseEnvironment &environment, ParsedResourceTarget *src);
 
 // "$Pool[0] += 1": parses the target the compound names, which must be a single pool variable.
 std::unique_ptr<ScriptCommand> ParseCompoundPoolVariable(const wchar_t *section, const CompoundAssignment &compound,

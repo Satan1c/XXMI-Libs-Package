@@ -11,20 +11,25 @@ namespace {
 constexpr size_t SYNTAX_ERROR_CARET_INDENT = 14;
 
 // The caret sits under the character the error points at, in the monospace overlay.
-void WarnSyntaxError(ParseEnvironment &environment, const wstring &text, const ExpressionParseResult &result)
+void WarnSyntaxError(ParseEnvironment &environment, const wstring &text, const ExpressionParseResult &result,
+		const wstring *ini_namespace)
 {
 	wstring message = L"Syntax Error: " + text + L"\n";
 
-	message += wstring(SYNTAX_ERROR_CARET_INDENT + result.error_pos, L' ') + L"^: " + result.error + L"\n";
+	// Whether a pool variable range is allowed depends on the target too, which only the whole line shows.
+	const bool names_line = result.error.starts_with(POOL_VARIABLE_RANGE_ERROR);
+
+	message += wstring(SYNTAX_ERROR_CARET_INDENT + result.error_pos, L' ') + L"^: " + result.error
+			+ (names_line ? environment.LineSuffix(ini_namespace) : L"\n");
 
 	environment.Warn(message, true);
 }
 
 std::unique_ptr<CommandListExpression> Finish(ParseEnvironment &environment, const wstring &text,
-		ExpressionParseResult &result)
+		ExpressionParseResult &result, const wstring *ini_namespace)
 {
 	if (!result.node) {
-		WarnSyntaxError(environment, text, result);
+		WarnSyntaxError(environment, text, result, ini_namespace);
 		return nullptr;
 	}
 
@@ -46,7 +51,7 @@ std::unique_ptr<CommandListExpression> ParseCommandExpression(ParseEnvironment &
 
 	ExpressionParseResult result = ParseExpression(text, *operands, OperandLookupScope{ini_namespace, scope});
 
-	return Finish(environment, text, result);
+	return Finish(environment, text, result, ini_namespace);
 }
 
 bool ParseOverrideCondition(ParseEnvironment &environment, const wstring &text, const wstring *ini_namespace,
@@ -73,7 +78,7 @@ std::unique_ptr<CommandListExpression> ParseCompoundCommandExpression(ParseEnvir
 	ExpressionParseResult result = ParseCompoundExpression(compound.target, compound.op, rhs, *operands,
 			OperandLookupScope{ini_namespace, scope});
 
-	return Finish(environment, result.error_in_target ? compound.target : rhs, result);
+	return Finish(environment, result.error_in_target ? compound.target : rhs, result, ini_namespace);
 }
 
 }

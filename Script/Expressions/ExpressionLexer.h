@@ -91,7 +91,7 @@ inline constexpr const wchar_t *POOL_RANGE_READ_ERROR =
 	L"A value is read from one pool element, as in `PoolFoo[$i]->Volume`, not from a range: ";
 
 inline constexpr const wchar_t *POOL_VARIABLE_RANGE_ERROR =
-	L"A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: ";
+	L"A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]`, `param[a:b] = $PoolB[c:d]`, `x[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: ";
 
 }
 

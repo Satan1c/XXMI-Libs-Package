@@ -86,9 +86,29 @@ std::unique_ptr<CommandListExpression> ParseSplitAssignmentExpression(ParseEnvir
 	return expression;
 }
 
+bool IsPoolVariableRange(const std::wstring &val)
+{
+	return val.starts_with(L'$') && IsPoolIndexRange(val);
+}
+
+bool ParseIniParamRangeCopy(const wchar_t *section, const wchar_t *key, const std::wstring *val, IndexedIniParam &&target,
+		ScriptProgram *command_list, const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory)
+{
+	IniParamRangeCopySpec spec;
+
+	if (!ParseRangeCopySource(section, key, *val, ini_namespace, command_list->scope, environment, &spec.src))
+		return false;
+
+	target.Reserve();
+	spec.target = std::move(target);
+
+	return AddCommandToList(environment, factory.CreateIniParamRangeCopy(std::move(spec)),
+			{nullptr, command_list, nullptr, nullptr}, section, key, val);
+}
+
 bool ParseIndexedIniParamAssignment(const wchar_t *section, const wchar_t *key, const size_t open, const std::wstring *val,
 		ScriptProgram *command_list, const std::wstring *ini_namespace, ParseEnvironment &environment,
-		const CompoundAssignment *compound)
+		CommandFactory &factory, const CompoundAssignment *compound)
 {
 	auto command = std::make_unique<IndexedParamOverride>();
 	std::wstring error;
@@ -104,6 +124,9 @@ bool ParseIndexedIniParamAssignment(const wchar_t *section, const wchar_t *key, 
 		return false;
 	}
 
+	if (!compound && command->target.last && IsPoolVariableRange(*val))
+		return ParseIniParamRangeCopy(section, key, val, std::move(command->target), command_list, ini_namespace, environment, factory);
+
 	command->expression = ParseSplitAssignmentExpression(environment, val, ini_namespace, command_list->scope, compound, command->compound_operator);
 	if (!command->expression)
 		return false;
@@ -118,12 +141,13 @@ bool ParseIndexedIniParamAssignment(const wchar_t *section, const wchar_t *key, 
 }
 
 bool ParseIniParamOverride(const wchar_t *section, const wchar_t *key, const std::wstring *val, ScriptProgram *command_list,
-		const std::wstring *ini_namespace, ParseEnvironment &environment, const CompoundAssignment *compound)
+		const std::wstring *ini_namespace, ParseEnvironment &environment, CommandFactory &factory,
+		const CompoundAssignment *compound)
 {
 	core::IniParamRef param(-1, core::IniParamComponent::Type::INVALID);
 
 	if (const size_t open = IndexedIniParamPrefixLength(key))
-		return ParseIndexedIniParamAssignment(section, key, open, val, command_list, ini_namespace, environment, compound);
+		return ParseIndexedIniParamAssignment(section, key, open, val, command_list, ini_namespace, environment, factory, compound);
 
 	if (!core::ParseIniParamName(key, &param))
 		return false;
@@ -395,7 +419,7 @@ CompoundAssignmentResult ParseCompoundAssignment(const wchar_t *section, const w
 	} else if (target[0] == L'$') {
 		parsed = ParseVariableAssignment(section, target.c_str(), &rhs, nullptr, command_list, pre_command_list, ini_namespace, environment, &compound);
 	} else if (IndexedIniParamPrefixLength(target) || IsIniParamTarget(target)) {
-		parsed = ParseIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, environment, &compound);
+		parsed = ParseIniParamOverride(section, target.c_str(), &rhs, command_list, ini_namespace, environment, factory, &compound);
 	} else if (ParsedSoundOperand sound; ParseSoundOperand(environment, target, ini_namespace, command_list->scope, &sound)) {
 		parsed = ParseSoundPropertyAssignment(section, target.c_str(), &rhs, command_list, ini_namespace, environment, factory, &compound);
 	} else {

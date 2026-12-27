@@ -471,4 +471,72 @@ private:
 	}
 };
 
+// `param[$a:$b] = $PoolFoo[$c:$d]`: each ini param takes the value of the pool element at the same position.
+class IniParamRangeCopy : public ScriptCommand {
+public:
+	IndexedIniParam target;
+	PoolVariableRange source;
+
+	ContextAction enter_command;  // EnterD3D11Command(context, false): flush the pending binds
+	std::function<void(const std::wstring &)> warn;
+	std::function<bool()> analyse_frame;
+	std::function<std::wstring(float)> format_value;
+
+	void run(ExecutionContext &context) override
+	{
+		if (enter_command)
+			enter_command(context);
+
+		context.ScriptLogLine(ini_line);
+
+		int source_first = 0, target_first = 0;
+		unsigned count = 0;
+		if (!ResolveRanges(context, &source_first, &target_first, &count))
+			return;
+
+		const bool log_values = analyse_frame() && context.ScriptLogEnabled();
+
+		for (unsigned index = 0; index < count; ++index) {
+			const float value = source.element(source_first, index)->fval;
+			float &dest = target.At(target_first + static_cast<int>(index));
+
+			context.update_params |= dest != value;
+			dest = value;
+
+			if (log_values)
+				context.ScriptLog((L"  ini param override = " + format_value(value) + L"\n").c_str());
+		}
+	}
+
+private:
+	bool ResolveSource(ExecutionContext &context, int *first, unsigned *count) const
+	{
+		const unsigned invalid_reads = context.invalid_ini_param_reads;
+
+		// As in EvaluateIniParamAssignment, a failed ini param read in a bound drops the write.
+		return source.resolve(context, first, count) && invalid_reads == context.invalid_ini_param_reads;
+	}
+
+	bool ResolveTarget(ExecutionContext &context, int *first, unsigned *count)
+	{
+		int last = 0;
+		if (!target.Resolve(&context, first, &last))
+			return false;
+
+		*count = static_cast<unsigned>(last - *first + 1);
+		return true;
+	}
+
+	bool ResolveRanges(ExecutionContext &context, int *source_first, int *target_first, unsigned *count)
+	{
+		return core::ResolveEqualRanges(
+			[&](int *first, unsigned *size) { return ResolveSource(context, first, size); },
+			[&](int *first, unsigned *size) { return ResolveTarget(context, first, size); },
+			[&](const unsigned target_count, const unsigned source_count) {
+				warn(core::PoolRangeSizesDifferText(target_count, source_count, ini_line));
+			},
+			source_first, target_first, count);
+	}
+};
+
 }

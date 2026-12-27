@@ -252,6 +252,12 @@ struct PoolVariableSpec {
 	std::unique_ptr<Expression> expression;
 };
 
+// param[$a:$b] = $PoolFoo[$c:$d]: one pool variable per index of the target.
+struct IniParamRangeCopySpec {
+	IndexedIniParam target;
+	ParsedResourceTarget src;
+};
+
 // ps-t0 = $Pool: the whole variable pool as one shader buffer.
 struct PoolBindingSpec {
 	ParsedResourceTarget dst;
@@ -340,6 +346,7 @@ public:
 	virtual std::unique_ptr<ScriptCommand> CreateResourceCopy(ResourceCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreatePoolCopy(PoolCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreatePoolVariableOperation(PoolVariableSpec &&spec) = 0;
+	virtual std::unique_ptr<ScriptCommand> CreateIniParamRangeCopy(IniParamRangeCopySpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateBindPoolVariables(PoolBindingSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreateFilterPoolStore(FilterPoolStoreSpec &&spec) = 0;
 	virtual std::unique_ptr<ScriptCommand> CreatePoolSoundStore(PoolSoundSpec &&spec) = 0;

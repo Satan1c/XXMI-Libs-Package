@@ -104,6 +104,8 @@ bool IsRangeDestination(const ParsedResourceTarget &dst)
 	return dst.spec.evaluation_mode == ResourceCopyTargetEvaluationMode::POOL_RANGE_VARIABLE;
 }
 
+}
+
 // A value that is only one pool variable range copies it; any other value is a fill expression.
 bool ParseRangeCopySource(const wchar_t *section, const wchar_t *key, const wstring &value, const wstring *ini_namespace,
 		VariableScope *scope, ParseEnvironment &environment, ParsedResourceTarget *src)
@@ -117,8 +119,6 @@ bool ParseRangeCopySource(const wchar_t *section, const wchar_t *key, const wstr
 	}
 
 	return true;
-}
-
 }
 
 std::unique_ptr<ScriptCommand> ParsePoolCopyOperation(const wchar_t *section, const wstring *ini_namespace,

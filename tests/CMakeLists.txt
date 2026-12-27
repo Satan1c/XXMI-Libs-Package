@@ -485,6 +485,10 @@ xxmi_add_test(AssignmentParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/AssignmentParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
     LIBS xxmi_script)
+xxmi_add_test(IniParamRangeCopyTests
+    SOURCES ${CMAKE_SOURCE_DIR}/tests/script/IniParamRangeCopyTests.cpp
+            ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp
+    LIBS xxmi_script)
 xxmi_add_test(SoundOperandParseTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/script/SoundOperandParseTests.cpp
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp

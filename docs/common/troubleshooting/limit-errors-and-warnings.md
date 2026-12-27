@@ -18,6 +18,7 @@
 | `Slot index <n> out of range for <stage>s slot type (max <n>)` | The slot does not exist. | Use a slot up to the number shown. |
 | `Range [<a>:<b>] is invalid (limit <n>)` | A range is reversed or goes past the limit. | Correct the range. |
 | `Slot range and pool range sizes differ (<n> vs <n>)` | The two ranges of a copy have different lengths. | Use ranges of the same length. |
+| `Pool range sizes differ (<n> vs <n>)` | The two ranges of a copy have different lengths. Nothing is written, and the warning is logged on every run. | Use ranges of the same length. |
 | `dump needs a pool element or a pool range: <target>` | `Dump` names a whole pool. | Add an index or a range. |
 | `checktextureoverride needs a pool element or a pool range: <value>` | `CheckTextureOverride` names a whole pool. | Add an index or a range. |
 
@@ -46,6 +47,7 @@ See [Limits](../../scripting/ini/expressions/limits.md) for the exact values.
 | `release_transition only works with type = hold or toggle` | The key ignores it. Remove the line, or change the type. |
 | `Invalid condition = "...", so it never runs` | The `condition` of a key or preset is not a valid expression. Correct it. |
 | `Pool variables are not supported here: $...` | A key or preset sets a pool variable. Set it in a command list, and use `Run`. |
+| `A pool variable range is only allowed as ...` | A pool variable range is in a place that takes none, such as a resource copy or a value inside an expression. The line is not loaded: use one element, or one of the forms the message lists. |
 | `Option ini_params=<n> out of range` | The slot does not exist, so the IniParams texture is not bound. Use a slot from 0 to 127. |
 | `NOTICE: <n> requested IniParams exceeds the recommended 256` | A mod uses an IniParams number above the recommended count. Use lower numbers or named variables. |
 | `Invalid flag <flag>`, `Duplicate flag <flag>` | A flag name in `match_bind_flags`, `match_cpu_access_flags` or `match_misc_flags` is unknown or repeated. |
