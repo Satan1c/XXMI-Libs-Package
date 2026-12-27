@@ -173,6 +173,8 @@ Both ranges must have the same size, otherwise the warning `Pool range sizes dif
 A pool variable range is only allowed as `$PoolA[a:b] = $PoolB[c:d]`, `param[a:b] = $PoolB[c:d]` or `$PoolA[a:b] = expression`, with both bounds: <line>
 ```
 
+Inside an expression, the message ends with the range, and the section and line follow on the next log lines.
+
 ### Indexing
 
 Bounds are direct element indices, regardless of the pool's index type, and wrap like a single index (`-1` is the last element). A range is invalid when it is larger than the pool, when `$first` is greater than `$last`, or when a bound is not a number or has a magnitude above 16777216. An invalid range logs `Range [first:last] is invalid (limit N)`, where `N` is the pool size, and nothing is changed. A range copy that wraps onto itself within one pool is skipped with the warning `Pool range wraps onto itself, skipping the copy`.
