@@ -153,29 +153,6 @@ static void test_a_file_is_decoded_again_after_a_reload()
 	EXPECT_EQ(test.decoder.DecodedPaths().size(), 2u);
 }
 
-static void test_waiting_plays()
-{
-	WaitingPlays restarting(false);
-
-	EXPECT_FALSE(restarting.Any());
-	restarting.Add(100);
-	restarting.Add(200);
-	EXPECT_TRUE(restarting.Any());
-	EXPECT_TRUE(restarting.Take() == std::vector<double>{200});
-	EXPECT_FALSE(restarting.Any());
-
-	WaitingPlays overlapping(true);
-
-	overlapping.Add(0);
-	overlapping.Add(0);
-	EXPECT_EQ(overlapping.Take().size(), 2u);
-
-	overlapping.Add(0);
-	overlapping.Cancel();
-	EXPECT_FALSE(overlapping.Any());
-	EXPECT_TRUE(overlapping.Take().empty());
-}
-
 int main()
 {
 	test_a_decoded_file_is_taken_once();
@@ -183,7 +160,6 @@ int main()
 	test_an_error_is_taken_once();
 	test_a_reload_drops_what_is_on_its_way();
 	test_a_file_is_decoded_again_after_a_reload();
-	test_waiting_plays();
 
 	return 0;
 }

@@ -159,7 +159,7 @@ namespace SoundEngine {
 		// Called with the lock held.
 		void CheckUndecoded();
 
-		// Starts the plays that waited, if the file is decoded by now.
+		// Starts the play that waited, if the file is decoded by now.
 		// Called with the lock held.
 		void StartWaiting();
 
@@ -188,7 +188,9 @@ namespace SoundEngine {
 		Sound *sound = nullptr;
 		bool load_failed = false;
 		bool start_failed = false; // Whether the last play did not start
-		xxmi::core::WaitingPlays waiting; // For the file to be decoded
+		// The start of the play that waits for the file to be decoded.
+		// The newest replaces the one before, also when plays overlap: they would all start at once.
+		std::optional<double> waiting_start_ms;
 		Track track; // Unused while overlap is set
 		std::unique_ptr<xxmi::core::StreamedSound> streamed; // Takes the place of sound and track
 

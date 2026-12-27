@@ -438,8 +438,7 @@ namespace SoundEngine {
 		volume(volume),
 		speed(speed),
 		loop(loop),
-		overlap(overlap),
-		waiting(overlap)
+		overlap(overlap)
 	{
 	}
 
@@ -525,22 +524,22 @@ namespace SoundEngine {
 		if (start_failed)
 			LogInfo("Sound: cannot play %S\n", name.c_str());
 		else
-			waiting.Add(start_ms);
+			waiting_start_ms = start_ms;
 	}
 
 	void SoundSection::StartWaiting()
 	{
-		if (!waiting.Any())
+		if (!waiting_start_ms)
 			return;
 
 		Sound *loaded = Loaded();
 		if (!loaded && !load_failed)
 			return;
 
-		for (const double start_ms : waiting.Take()) {
-			if (loaded)
-				StartLoaded(loaded, start_ms);
-		}
+		if (loaded)
+			StartLoaded(loaded, *waiting_start_ms);
+
+		waiting_start_ms.reset();
 	}
 
 	void SoundSection::StartLoaded(Sound *loaded, const double start_ms)
@@ -624,7 +623,7 @@ namespace SoundEngine {
 		const std::lock_guard<std::mutex> held(lock());
 
 		start_failed = false;
-		waiting.Cancel();
+		waiting_start_ms.reset();
 		StopStream();
 
 		if (!overlap)
@@ -641,7 +640,7 @@ namespace SoundEngine {
 	{
 		const std::lock_guard<std::mutex> held(lock());
 
-		if (waiting.Any())
+		if (waiting_start_ms)
 			return SoundStatus::LOADING;
 
 		const Sound *loaded = Loaded();

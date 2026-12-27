@@ -89,38 +89,4 @@ private:
 	std::vector<std::shared_ptr<Load>> loads;
 };
 
-// The start offsets of the plays that wait for their sound to be decoded.
-// The newest replaces the others, as it does for a sound that plays, unless the plays overlap.
-class WaitingPlays {
-public:
-	explicit WaitingPlays(const bool overlap) : overlap(overlap) {}
-
-	void Add(const double start_ms)
-	{
-		if (!overlap)
-			offsets.clear();
-
-		offsets.push_back(start_ms);
-	}
-
-	void Cancel()
-	{
-		offsets.clear();
-	}
-
-	[[nodiscard]] bool Any() const
-	{
-		return !offsets.empty();
-	}
-
-	[[nodiscard]] std::vector<double> Take()
-	{
-		return std::exchange(offsets, {});
-	}
-
-private:
-	bool overlap;
-	std::vector<double> offsets;
-};
-
 }
