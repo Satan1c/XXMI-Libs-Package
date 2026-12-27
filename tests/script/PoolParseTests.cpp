@@ -249,12 +249,44 @@ static void TestCompoundPoolVariable()
 	RecordingParseEnvironment env;
 	RecordingCommandFactory factory;
 	AddPools(env);
+	env.static_pools.insert(L"poolfoo");
 	state.config.user_config = L"user";
 
-	EXPECT_TRUE(ParseCompoundLine(env, factory, L"$poolfoo[$i]", L"+", L"1"));
+	EXPECT_TRUE(ParseCompoundLine(env, factory, L"$poolfoo[0]", L"+", L"1"));
 	EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
-	EXPECT_EQ(EvaluateParsed(*factory.pool_variable_operations[0].expression), 6.0f);
+
+	const PoolVariableSpec &spec = factory.pool_variable_operations[0];
+	EXPECT_EQ(EvaluateParsed(*spec.expression), 6.0f);
+	EXPECT_TRUE(spec.compound_operator == nullptr);
 	EXPECT_TRUE(env.warnings.empty());
+}
+
+// The command reads the target itself: in the expression it would evaluate the index a second time.
+static void TestCompoundPoolVariableWithDynamicIndex()
+{
+	struct Case { const wchar_t *op; float result; };
+	RecordingParseEnvironment env;
+	RecordingCommandFactory factory;
+	AddPools(env);
+	state.config.user_config = L"user";
+
+	for (const Case &line : { Case{L"+", 9.0f}, Case{L"-", 1.0f}, Case{L"*", 20.0f}, Case{L"/", 1.25f}, Case{L"//", 1.0f},
+			Case{L"%", 1.0f}, Case{L"**", 625.0f}, Case{L"<<", 80.0f}, Case{L">>", 0.0f}, Case{L"&", 4.0f}, Case{L"|", 5.0f},
+			Case{L"^", 1.0f}, Case{L"&&", 1.0f}, Case{L"||", 1.0f} }) {
+		factory.pool_variable_operations.clear();
+		EXPECT_TRUE(ParseCompoundLine(env, factory, L"$poolfoo[$i]", line.op, L"$x + 2"));
+		EXPECT_EQ(factory.pool_variable_operations.size(), 1u);
+
+		const PoolVariableSpec &spec = factory.pool_variable_operations[0];
+		EXPECT_TRUE(spec.dst.pool_dynamic_index != nullptr);
+		EXPECT_EQ(EvaluateParsed(*spec.expression), 4.0f);
+		EXPECT_EQ(spec.compound_operator->combine(5.0f, 4.0f), line.result);
+	}
+
+	EXPECT_TRUE(env.warnings.empty());
+
+	EXPECT_TRUE(!ParseCompoundLine(env, factory, L"$poolfoo[$i]", L"+", L"bad"));
+	EXPECT_EQ(env.warnings.size(), 1u);
 }
 
 static void TestCompoundPoolVariableRejected()
@@ -327,6 +359,7 @@ int main()
 	TestUnknownPoolVariableInUserConfig();
 	TestSavedIndexPastTheEndIsUnknown();
 	TestCompoundPoolVariable();
+	TestCompoundPoolVariableWithDynamicIndex();
 	TestCompoundPoolVariableRejected();
 	TestPoolBinding();
 	TestPoolBindingOnlyForShaderResources();

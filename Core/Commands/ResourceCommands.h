@@ -321,6 +321,12 @@ public:
 	// resolved on each run (dst.GetPoolVariable(state, true)):
 	std::function<ScriptVariable*(ExecutionContext &)> resolve_variable;
 
+	// Set for a compound assignment to a dynamic index, where expression is only the right hand side:
+	// the index is evaluated once, and variable_at finds the variable by it for the read and for the write.
+	std::shared_ptr<OperatorNode> compound_operator;
+	std::function<float(ExecutionContext &)> evaluate_index;
+	std::function<ScriptVariable*(float index, bool is_assignment)> variable_at;
+
 	// For FILTER_ENTRY: FilterPoolEntries::StoreVariable, which takes the value instead of giving out a variable:
 	std::function<void(float)> store_entry;
 
@@ -353,6 +359,12 @@ public:
 
 		if (target_kind == TargetKind::RANGE_COPY) {
 			CopyRange(context, analyse);
+
+			return;
+		}
+
+		if (compound_operator) {
+			ApplyCompoundOperator(context, analyse);
 
 			return;
 		}
@@ -405,6 +417,17 @@ private:
 
 		if (dst->flags & VariableFlags::PERSIST && dst->fval != orig && user_config_dirty)
 			*user_config_dirty = true;
+	}
+
+	// The right hand side runs before the target is read, as in 1.4.6:
+	// both may allocate pool slots for new keys, so the order decides which key evicts which.
+	void ApplyCompoundOperator(ExecutionContext &context, const bool analyse) const
+	{
+		const float index = evaluate_index(context);
+		const float operand = expression->evaluate(context);
+		const float current = variable_at(index, false)->fval;
+
+		SetVariableValue(context, variable_at(index, true), compound_operator->combine(current, operand), analyse);
 	}
 
 	void SetAllPoolVariables(ExecutionContext &context, const float value, const unsigned size, const bool analyse) const

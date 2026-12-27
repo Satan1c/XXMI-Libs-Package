@@ -78,6 +78,7 @@ xxmi_add_test(HuntingTests
             ${CMAKE_SOURCE_DIR}/tests/support/RuntimeBackendStubs.cpp)
 xxmi_add_test(t6_PoolVariableOperation
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolVariableOperationTests.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/Expressions.cpp
             ${CMAKE_SOURCE_DIR}/Core/Variables/Variables.cpp)
 xxmi_add_test(t7_PoolCopyOperation
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/PoolCopyOperationTests.cpp)
@@ -308,6 +309,7 @@ xxmi_add_test(FilterPoolTests
 xxmi_add_test(FilterPoolEntriesTests
     SOURCES ${CMAKE_SOURCE_DIR}/tests/core/FilterPoolEntriesTests.cpp
             ${CMAKE_SOURCE_DIR}/Core/FilterPoolEntries.cpp
+            ${CMAKE_SOURCE_DIR}/Core/Expressions/Expressions.cpp
             ${CMAKE_SOURCE_DIR}/Core/FilterMatch.cpp
             ${CMAKE_SOURCE_DIR}/Core/PoolIndex.cpp
             ${CMAKE_SOURCE_DIR}/Core/FuzzyMatch.cpp

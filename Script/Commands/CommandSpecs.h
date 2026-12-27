@@ -244,6 +244,8 @@ struct PoolVariableSpec {
 	ParsedResourceTarget dst;
 	ParsedResourceTarget src;
 	std::unique_ptr<Expression> expression;
+	// Set for a compound assignment to a dynamic index, where expression is only the right hand side.
+	std::shared_ptr<OperatorNode> compound_operator;
 };
 
 // ps-t0 = $Pool: the whole variable pool as one shader buffer.

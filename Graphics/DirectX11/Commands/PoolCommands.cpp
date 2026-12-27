@@ -317,6 +317,13 @@ static void wire_pool_variable_operation(xxmi::PoolVariableOperation& portable, 
 	portable.resolve_variable = [target](xxmi::ExecutionContext &context) {
 		return target->dst.GetPoolVariable(&as_d3d11_state(context), true);
 	};
+	portable.evaluate_index = [target](xxmi::ExecutionContext &context) {
+		return target->dst.pool_dynamic_index_expression->evaluate(&as_d3d11_state(context));
+	};
+	portable.variable_at = [target](const float index, const bool is_assignment) {
+		// GetVariable(id, template_lookup, use_ring_index, is_assignment):
+		return target->dst.custom_resource_pool->GetVariable(index, false, false, is_assignment);
+	};
 }
 
 std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoolVariableOperation(xxmi::PoolVariableSpec &&spec)
@@ -327,6 +334,7 @@ std::unique_ptr<xxmi::ScriptCommand> xxmi::d3d11::D3D11CommandFactory::CreatePoo
 
 	auto operation = std::make_unique<::PoolVariableOperation>();
 	operation->expression = std::move(spec.expression);
+	operation->compound_operator = std::move(spec.compound_operator);
 	operation->target = target;
 	wire_pool_variable_operation(*operation, target);
 
