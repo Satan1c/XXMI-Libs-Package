@@ -25,5 +25,5 @@ A single resource or variable needs no pool.
 ## Examples
 
 - [Pool-Based Tracker](../examples/pool-based-tracker.md) - keep resource results from the last N frames using a Ring pool
-- [Sound Pool](../examples/sound-pool.md) - play the sound that a variable picks
+- [Sound Pool](../examples/sound-pool.md) - play the song that a variable picks, after a lead-in
 - [Per-Object State](../examples/per-object-state.md) - track per-object variables and resources with a FIFO pool and expiration

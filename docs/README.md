@@ -32,7 +32,7 @@ Complete INI scripts that combine several features. The [examples index](scripti
 - [hide-draw-by-index-range.md](scripting/ini/examples/hide-draw-by-index-range.md): skip one part of a mesh by its index range.
 - [conditional-draw.md](scripting/ini/examples/conditional-draw.md): choose a vertex buffer by the index count of a draw.
 - [sound-on-toggle.md](scripting/ini/examples/sound-on-toggle.md): play a sound when a toggle turns a feature on.
-- [sound-pool.md](scripting/ini/examples/sound-pool.md): play the sound that a variable picks.
+- [sound-pool.md](scripting/ini/examples/sound-pool.md): play the song that a variable picks, after a lead-in.
 - [dump-on-key.md](scripting/ini/examples/dump-on-key.md): save a copied buffer to the frame analysis folder.
 - [binary-flags.md](scripting/ini/examples/binary-flags.md): store up to 24 on/off flags in one variable.
 - [buffer-from-data.md](scripting/ini/examples/buffer-from-data.md): define a lookup buffer inside the INI file.

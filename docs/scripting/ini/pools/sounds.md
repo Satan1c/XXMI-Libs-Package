@@ -58,6 +58,22 @@ $status = PoolFoo[$i]->Status
 
 When the element holds no sound, `Play`, `Stop` and assignments to its properties do nothing, and every property reads `0`.
 
+### Ranges
+
+`Stop` and assignments to `Volume` and `Speed` also take a [range](resources.md#pool-to-pool-ranges) or `[*]`:
+
+```ini
+Stop = PoolFoo[*]
+Stop = PoolFoo[$a:$b]
+PoolFoo[*]->Volume = 0.5
+PoolFoo[0:3]->Speed = 1.5
+```
+
+* Elements without a sound are skipped. A sound that is in the range twice is set or stopped once.
+* No file is loaded by these lines. `Stop` also cancels a `Play` that waits for its file.
+* `Play` starts one sound and a read gives one value, so both refuse a range or `[*]`. The line logs a warning at config load and does nothing. Compound operators such as `+=` refuse it too.
+* A [filter pool](filter-pools.md) has no index range, so it takes neither form.
+
 ## Loading
 
 A sound that no line names in `Play`, `Stop` or a property is decoded by its first `Play`, not at config load. A pool with many sounds therefore uses RAM only for the ones that were played. See [Loading](../sounds/README.md#loading).

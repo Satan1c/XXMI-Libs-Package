@@ -42,7 +42,7 @@ Reading and decoding a file never happens inside a frame. When it happens depend
 | Not named by such a line, for example only stored in a [pool](../pools/sounds.md) | The file and its header are checked. | The first `Play` decodes the file on a worker thread and starts the sound when it is ready. It then stays loaded until the next reload of the INI. |
 | `stream = true` | The header is read. | A worker thread reads the file in pieces, see [Streaming](#streaming). |
 
-While the first `Play` waits for the file, `Status` is `1`, `Length` is `0`, and `Volume` and `Speed` can be set. `Stop` cancels the waiting play. Another `Play` replaces it, or adds to it when `overlap = true`, and does not decode the file again.
+While the first `Play` waits for the file, `Status` is `1`, `Length` is `0`, `Position` stays at the start offset of the play, and `Volume` and `Speed` can be set. `Stop` cancels the waiting play. Another `Play` replaces it, also with `overlap = true`, so one play starts when the file is ready. The file is not decoded again.
 
 The check finds a missing file, a wrong format and a missing codec at config load. Damage further into the file is found by the first `Play`, which shows the notice once. The sound then reads `Status` `4` until the next reload.
 
@@ -125,13 +125,13 @@ loop = true
 
 A streamed song starts shortly after `Play`, because a worker thread opens the file first. For a streamed sound:
 
-- A negative start offset plays silence first, see [Starting Before the Sound](#starting-before-the-sound).
 - `Position` stays at the start offset until audio starts, pauses if the disk stalls, keeps rising across loops, holds its final value after the natural end, and is `0` after `Stop`.
+- A start far into an MP3 takes longer, because the file is scanned up to that place first. The sound reads `Status` 1 until then, and other streamed sounds keep playing.
 - `Length` comes from the file's header. An MP3 without a usable header length reads `0` until a background scan finishes. For a damaged MP3 the length can be off.
 
-### Starting Before the Sound
+## Starting Before the Sound
 
-A streamed sound can start at a negative offset. It then plays that much silence first, and the first sample of the file plays at `Position` `0`. A rhythm game can use this to show its notes before the music starts:
+A sound that owns its voice can start at a negative offset. It then plays that much silence first, and the first sample of the file plays at `Position` `0`. A rhythm game can use this to show its notes before the music starts:
 
 ```ini
 ; Position runs from -1800 to 0 in silence, then the song starts
@@ -139,13 +139,16 @@ Play = SoundTheme, -1800
 ```
 
 - `Status` is `2` during the silence.
-- The file is opened while the silence plays, so opening it does not delay the clock. If the song is not ready when the silence ends, `Position` waits at `0` until it is.
-- One worker thread serves all streamed sounds. While it is busy opening or reading another file, or scanning an MP3 for its length, the silence starts late and `Position` stays at the start offset until then.
-- A start far into an MP3 takes longer, because the file is scanned up to that place first. The sound reads `Status` 1 until then, and other streamed sounds keep playing.
-- If the file cannot be opened or read, the silence stops, `Status` reads `4` and `Position` keeps its last value.
 - The silence plays once. A loop does not repeat it.
 - The offset is in the sound's own time, as `Position` is. With `speed = 1.5`, an offset of `-1800` is 1200 ms of silence.
 - The silence is at most 30 seconds. A start further back logs a warning and starts at `-30000`.
+- A `.wav` file with MS ADPCM data cannot start before the sound. It logs a line and plays from the start.
+
+For a streamed sound:
+
+- The file is opened while the silence plays, so opening it does not delay the clock. If the song is not ready when the silence ends, `Position` waits at `0` until it is.
+- One worker thread serves all streamed sounds. While it is busy opening or reading another file, or scanning an MP3 for its length, the silence starts late and `Position` stays at the start offset until then.
+- If the file cannot be opened or read, the silence stops, `Status` reads `4` and `Position` keeps its last value.
 
 ## Playing and Stopping
 
@@ -169,11 +172,11 @@ Play = SoundMap, 500
 Play = SoundMap, $resume_at
 ```
 
-An offset is only meaningful for a sound that owns its voice; giving one to an overlapping sound is a warning and is ignored. One that is past the end of the sound is logged and plays from the start. So is a negative one, unless the sound is streamed: see [Starting Before the Sound](#starting-before-the-sound).
+An offset is only meaningful for a sound that owns its voice; giving one to an overlapping sound is a warning and is ignored. One that is past the end of the sound is logged and plays from the start. A negative one plays silence first: see [Starting Before the Sound](#starting-before-the-sound).
 
 With `loop`, an offset only applies to the first pass. The passes after it repeat the first forward loop in the file's `wsmp` chunk, or else its `smpl` chunk. Audio after the loop region is not played. The whole sound repeats if the file has no such loop, if the loop ends past the audio, or if the offset is at or past the end of the loop.
 
-`Stop` stops a sound that owns its voice, and does nothing to one that overlaps, except to cancel plays that wait for the file to load:
+`Stop` stops a sound that owns its voice, and does nothing to one that overlaps, except to cancel a play that waits for the file to load:
 
 ```ini
 Stop = SoundMap
@@ -187,6 +190,8 @@ Both commands, and the properties below, also take a [pool element](../pools/sou
 Play = PoolSounds[$i]
 Stop = PoolSounds[$i]
 PoolSounds[$i]->Volume = 0.5
+; Every sound of the pool
+Stop = PoolSounds[*]
 ```
 
 Both commands work wherever a command list runs. `[Key]` and `[Preset]` sections do not take them: run a command list that holds them with `Run = CommandList...`.
@@ -197,8 +202,8 @@ A declared sound answers for its own state through `->`, which makes it a clock 
 
 | Property | Meaning |
 | --- | --- |
-| `Position` | How far into the sound playback is, in milliseconds, counted from the samples XAudio2 has played rather than from frames. Includes the offset it was started at. Keeps its last value after the sound ends, and is `0` before the first `Play` and after `Stop`. No device, platform or user offset is added. |
-| `Length` | The length of the file, in whole milliseconds, rounded down. `0` when the file could not be loaded, or is not [loaded](#loading) yet. An MP3 has its encoder delay and padding removed, see [MP3 Start and End Trimming](#mp3-start-and-end-trimming). |
+| `Position` | How far into the sound playback is, in milliseconds, counted from the samples XAudio2 has played rather than from frames. Includes the offset it was started at. Keeps its last value after the sound ends, and is `0` before the first `Play` and after `Stop`. Stays at the start offset while the sound [loads](#loading). No device, platform or user offset is added. |
+| `Length` | The length of the file, in whole milliseconds, rounded down. `0` when the file could not be loaded. A sound that is only used through pools reads `0` until its first `Play` has [loaded](#loading) it. An MP3 has its encoder delay and padding removed, see [MP3 Start and End Trimming](#mp3-start-and-end-trimming). |
 | `Playing` | `1` from `Play` until the sound ends, is stopped or fails, including while the sound loads. `0` otherwise. |
 | `Status` | The state of the sound, as a number. See the values below. |
 | `Speed` | The current speed. It starts as the `speed` of the section and can be set, from `0.5` to `2`. |
